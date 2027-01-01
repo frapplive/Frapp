@@ -420,6 +420,7 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   readOnlyWord: "Recruitment managers only",
   /** Said by the API when it refuses, and by both apps in the form's place. */
   nphc: "Sign-up forms aren't offered for NPHC chapters, whose intake works differently.",
+  loading: "Loading the sign-up form",
   loadFailed: "Couldn't load the sign-up form.",
   saveFailed: "Couldn't save.",
 } as const;

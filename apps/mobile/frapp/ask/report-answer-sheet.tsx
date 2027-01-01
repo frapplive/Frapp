@@ -1,143 +1,73 @@
-import { aiReportProblem } from "@repo/hooks/use-ai-report";
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
-  AI_REPORT_COPY,
-  AI_REPORT_NOTE_MAX_LENGTH,
-  AI_REPORT_REASONS,
-  aiReportAttachedLine,
-  aiReportKeepsText,
-  type AiReportReason,
-  type AiReportSubject,
-  toastLine,
-} from "@repo/validation";
+  AI_REPORT_REASON_CHOICES,
+  useAiReportForm,
+  type AiReportFormProps,
+} from "@repo/hooks/use-ai-report-form";
+import { AI_REPORT_COPY, AI_REPORT_NOTE_MAX_LENGTH } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import {
-  actionFailure,
-  useFailureToast,
-  type ActionFailure,
-} from "@repo/ui/phone/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { toast } from "@repo/ui/phone/toast";
-
-const REASONS = AI_REPORT_REASONS.map((reason) => ({
-  value: reason,
-  label: AI_REPORT_COPY.reasons[reason],
-}));
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /**
- * Report this, for an Ask answer on the phone's new Ask page (3E5, #7366;
- * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...",
- * for a line of "While you were away" (#8298), which reports the summary, and
- * for a suggested task from minutes (#7289), which has no receipt.
- * Web's `frapp/ask/report-answer-dialog.tsx` as a sheet, drawn as chat's
- * report sheet is (`frapp/chat/report-sheet.tsx`, whose reasons and send
- * are a message's, so it isn't bent to this): why, a few words more if the
- * member wants, and before Send exactly what goes with it, who reads it and
- * for how long, because this is the one place Frapp keeps AI text. It can't
- * be closed while the report is out: closing would throw it away. Like
- * every form sheet, Cancel and Send are at its foot, and
- * Cancel, a tap outside or a drag asks first once a reason or a note is
- * set.
+ * Report this, for an Ask answer on the phone (3E5, #7366), opened from the
+ * answer's "...", for a line of "While you were away" (#8298), which reports
+ * the summary, and for a suggested task from minutes (#7289). Web's
+ * `apps/web/frapp/ask/report-answer-dialog.tsx` as a sheet, on the same form
+ * (`useAiReportForm`), drawn as chat's report sheet is
+ * (`frapp/chat/report-sheet.tsx`, whose reasons and send are a message's, so
+ * it isn't bent to this).
  */
-export function ReportAnswerSheet({
-  askId,
-  subject = "ask_answer",
-  receipt,
-  initialReason = null,
-  onClose,
-  onReported,
-}: {
-  /** The turn's, the summary's or the suggestion's id, which the report names. */
-  askId: string;
-  subject?: Extract<
-    AiReportSubject,
-    "ask_answer" | "chat_summary" | "ai_suggestion"
-  >;
-  /** The answer's `report_receipt`, as it came. */
-  receipt: string | null;
-  /** The reason a thumbs down already gave, so it isn't picked twice. */
-  initialReason?: AiReportReason | null;
-  /** Called once it closes, sent or not. Mounted while open. */
-  onClose: () => void;
-  onReported: () => void;
-}) {
-  const policy = useAiReportPolicy();
-  const report = useReportAi();
-  const [reason, setReason] = useState<AiReportReason | null>(initialReason);
-  const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-
-  // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen (`aiReportKeepsText`, every "Report this" reads it). An
-  // answer with no receipt keeps none of its text.
-  const keepsText = aiReportKeepsText(policy, subject, receipt);
-
-  async function send() {
-    if (!reason || keepsText === null || report.isPending) return;
-    setFailure(null);
-    try {
-      const filed = await report.mutateAsync({
-        subject,
-        subjectId: askId,
-        reason,
-        note,
-        receipt,
-      });
-      toast({
-        line: filed.already_reported
-          ? toastLine(AI_REPORT_COPY.already_title, AI_REPORT_COPY.already_body)
-          : toastLine(AI_REPORT_COPY.sent_title, AI_REPORT_COPY.sent_body),
-      });
-      onReported();
-      onClose();
-    } catch (error) {
-      setFailure(actionFailure(error, aiReportProblem(error, subject)));
-    }
-  }
-  useFailureToast(failure, {
+export function ReportAnswerSheet(props: AiReportFormProps) {
+  const form = useAiReportForm({
+    ...props,
+    policy: useAiReportPolicy(),
+    report: useReportAi(),
+    toast,
+    errorToast,
+  });
+  useFailureToast(form.failure, {
     track: "Report an answer: failed",
-    retry: () => void send(),
+    retry: form.send,
   });
 
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={props.onClose}
       title={AI_REPORT_COPY.prompt}
       meta={AI_REPORT_COPY.who_reads}
-      track={AI_REPORT_COPY.titles[subject]}
-      changed={reason !== initialReason || note.trim().length > 0}
-      busy={report.isPending}
+      track={form.title}
+      changed={form.changed}
+      busy={form.sending}
       commit={{
         label: AI_REPORT_COPY.send,
-        unmet: reason ? null : AI_REPORT_COPY.reasonNeeded,
-        pending: report.isPending || keepsText === null,
-        onPress: () => void send(),
+        unmet: form.unmet,
+        pending: form.waiting,
+        onPress: form.send,
       }}
     >
       <View style={styles.body}>
         <PickerList
           inline
           label={AI_REPORT_COPY.prompt}
-          value={reason}
-          options={REASONS}
-          onPick={setReason}
+          value={form.reason}
+          options={AI_REPORT_REASON_CHOICES}
+          onPick={form.setReason}
         />
         <Field label={AI_REPORT_COPY.note_label}>
           <TextArea
-            value={note}
+            value={form.note}
             maxLength={AI_REPORT_NOTE_MAX_LENGTH}
-            onChangeText={setNote}
+            onChangeText={form.setNote}
           />
         </Field>
         {/* What goes with it, said before Send. */}
-        <Text style={styles.attached}>
-          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
-        </Text>
+        <Text style={styles.attached}>{form.attached}</Text>
       </View>
     </Sheet>
   );

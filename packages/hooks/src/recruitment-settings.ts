@@ -25,7 +25,7 @@ import {
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
-import { onFirstTry } from "./first-try";
+import { onFirstTry, useScreenRead } from "./first-try";
 import { savedOrSaid } from "./saved-or-said";
 import {
   interestQuestionProblem,
@@ -640,11 +640,16 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
     }
   };
   const settings = query.data;
+  const { shows, failed: loadFailed } = useScreenRead(
+    query,
+    RECRUITMENT_WORDS.form.loadFailed,
+  );
   const form = settings?.offered ? settings.form : null;
   const questions = (form?.questions ?? []) as InterestFormQuestion[];
   return {
     access,
-    query,
+    shows,
+    loadFailed,
     settings,
     form,
     questions,
@@ -780,7 +785,7 @@ export function useRecruitmentStages({ tell }: { tell: Tell }) {
     (error) =>
       tell(failureLine(error, RUSH_SETTINGS_COPY.stages.failed), "failed"),
   );
-  return { access, pipeline, ...editor, saving: save.isPending };
+  return { access, pipeline, ...editor };
 }
 
 /** The tags view: by name, with add, rename and delete. */
@@ -808,7 +813,6 @@ export function useRecruitmentTags({ tell }: { tell: Tell }) {
     pipeline,
     tags,
     full: tags.length >= RUSH_TAGS_MAX,
-    pending: create.isPending || rename.isPending || remove.isPending,
     add: (typed: string): Promise<boolean> => {
       const label = typed.trim();
       if (!label) return Promise.resolve(false);

@@ -48,6 +48,47 @@ export function useFailedRead(
 }
 
 /**
+ * What a screen of one read draws. `shows` is what was read (`"read"`), its
+ * shape while it is on its way (`"loading"`), or nothing (`null`): it failed,
+ * or it isn't this member's to read. `failed` is the error card, which stands
+ * alone, or over what was read before. It keeps its place, its Try again
+ * busy, until the read answers.
+ */
+export function useScreenRead(
+  read: Pick<
+    UseQueryResult,
+    | "data"
+    | "error"
+    | "errorUpdateCount"
+    | "fetchStatus"
+    | "isFetching"
+    | "refetch"
+  >,
+  /** What the card says didn't load. */
+  title: string,
+) {
+  const lost = useFailedRead(read);
+  const has = read.data !== undefined;
+  const error = lost ? lost.error : read.error;
+  const shows: "read" | "loading" | null = has
+    ? "read"
+    : lost || read.fetchStatus === "idle"
+      ? null
+      : "loading";
+  return {
+    shows,
+    failed: error
+      ? {
+          title,
+          error,
+          onRetry: () => void read.refetch(),
+          retrying: read.isFetching,
+        }
+      : null,
+  };
+}
+
+/**
  * Where a part of a screen stands with the reads it draws from: `coming`
  * while one is out for the first time, `in` once every one answered, and
  * `missing` when one failed or isn't being read (offline).

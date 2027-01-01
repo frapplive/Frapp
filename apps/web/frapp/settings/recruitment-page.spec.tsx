@@ -1,6 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { RUSH_SETTINGS_COPY } from "@repo/validation";
 
 const MANAGE = ["members:view", "rush:view", "rush:manage"];
@@ -11,10 +12,13 @@ const state = vi.hoisted(() => ({
   offline: false,
   pipelineFailed: false,
   pipelineComing: false,
+  pipelineAgain: false,
+  refetch: vi.fn(),
   settingsSave: vi.fn(),
   formUpdate: vi.fn(),
   stagesSave: vi.fn(),
   createTag: vi.fn(),
+  deleteTag: vi.fn(),
   removeLabel: vi.fn(),
   form: null as unknown,
   voting: {} as Record<string, unknown>,
@@ -77,14 +81,18 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 
+const DOWN = new TypeError("Failed to fetch");
 const query = (data: unknown, failed = false) => ({
   data: failed ? undefined : data,
   isPending: false,
   isError: failed,
   isSuccess: !failed,
   isFetching: false,
-  error: failed ? new TypeError("Failed to fetch") : null,
-  refetch: vi.fn(),
+  error: failed ? DOWN : null,
+  errorUpdateCount: failed ? 1 : 0,
+  failureCount: 0,
+  fetchStatus: "idle",
+  refetch: state.refetch,
 });
 const mutation = (fn: (value: unknown) => unknown) => ({
   mutate: (
@@ -136,8 +144,10 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       ? {
           ...query(undefined),
           isPending: true,
-          failureCount: 0,
+          isFetching: true,
           fetchStatus: "fetching",
+          // Read again after it failed, its failure is forgotten but counted.
+          errorUpdateCount: state.pipelineAgain ? 1 : 0,
         }
       : query(
           {
@@ -173,7 +183,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useSaveRushStages: () => mutation(state.stagesSave),
   useCreateRushTag: () => mutation(state.createTag),
   useRenameRushTag: () => mutation(vi.fn()),
-  useDeleteRushTag: () => mutation(vi.fn()),
+  useDeleteRushTag: () => mutation(state.deleteTag),
 }));
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -235,6 +245,7 @@ describe("Settings › Chapter › Recruitment", () => {
     state.offline = false;
     state.pipelineFailed = false;
     state.pipelineComing = false;
+    state.pipelineAgain = false;
     state.form = FORM;
     state.voting = {};
     for (const fn of [
@@ -242,6 +253,8 @@ describe("Settings › Chapter › Recruitment", () => {
       state.formUpdate,
       state.stagesSave,
       state.createTag,
+      state.deleteTag,
+      state.refetch,
     ]) {
       fn.mockReset();
       fn.mockResolvedValue({});
@@ -348,6 +361,53 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(
       screen.getByText("Couldn't load the stages and tags."),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the card, its Try again busy, while the stages are read again", async () => {
+    const { loading, loadFailed } = RECRUITMENT_WORDS.stages;
+    state.pipelineComing = true;
+    const page = render(<RecruitmentPage view="stages" />);
+    expect(screen.getByLabelText(loading)).toBeInTheDocument();
+
+    state.pipelineComing = false;
+    state.pipelineFailed = true;
+    page.rerender(<RecruitmentPage view="stages" />);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetch).toHaveBeenCalledOnce();
+
+    state.pipelineFailed = false;
+    state.pipelineComing = true;
+    state.pipelineAgain = true;
+    page.rerender(<RecruitmentPage view="stages" />);
+    expect(screen.getByText(loadFailed)).toBeInTheDocument();
+    expect(screen.queryByLabelText(loading)).toBeNull();
+  });
+
+  it("keeps a tag's question open until it is deleted, and when it couldn't be", async () => {
+    let refuse!: (error: Error) => void;
+    state.deleteTag.mockReturnValueOnce(
+      new Promise((_, reject) => (refuse = reject)),
+    );
+    const { deleteTitle, deleteAction } = RECRUITMENT_WORDS.tags;
+    render(<RecruitmentPage view="tags" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: RECRUITMENT_WORDS.moreFor("legacy") }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: deleteAction }));
+    const asked = { name: deleteTitle("legacy") };
+    const press = (name: string) =>
+      userEvent.click(
+        within(screen.getByRole("dialog", asked)).getByRole("button", { name }),
+      );
+    await press(deleteAction);
+    await press("Cancel");
+    await userEvent.keyboard("{Escape}");
+    expect(state.deleteTag).toHaveBeenCalledExactlyOnceWith("t1");
+    expect(screen.getByRole("dialog", asked)).toBeInTheDocument();
+    await act(async () => refuse(new Error("boom")));
+    expect(toast).toHaveBeenCalled();
+    await press(deleteAction);
+    expect(screen.queryByRole("dialog", asked)).toBeNull();
   });
 
   it("opens and closes the interest form", async () => {

@@ -11,6 +11,10 @@ const state = vi.hoisted(() => ({
   offline: false,
   pipelineFailed: false,
   pipelineComing: false,
+  pipelineAgain: false,
+  /** Not read at all: a role that can't see it. */
+  unread: false,
+  refetch: vi.fn(),
   rolesRead: true,
   fontScale: 1,
   voteRoles: ["actives"] as string[],
@@ -18,6 +22,7 @@ const state = vi.hoisted(() => ({
   formUpdate: vi.fn(),
   stagesSave: vi.fn(),
   createTag: vi.fn(),
+  deleteTag: vi.fn(),
   nav: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -85,20 +90,25 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 
+const DOWN = new TypeError("Failed to fetch");
 const query = (data: unknown, failed = false) => ({
-  data: failed ? undefined : data,
+  data: failed || state.unread ? undefined : data,
   isPending: false,
   isError: failed,
   isSuccess: !failed,
   isFetching: false,
-  error: failed ? new TypeError("Failed to fetch") : null,
-  refetch: vi.fn(),
+  error: failed ? DOWN : null,
+  errorUpdateCount: failed ? 1 : 0,
+  failureCount: 0,
+  fetchStatus: "idle",
+  refetch: state.refetch,
 });
 const reading = () => ({
   ...query(undefined),
   isPending: true,
   isSuccess: false,
   isFetching: true,
+  fetchStatus: "fetching",
 });
 const mutation = (fn: (value: unknown) => unknown) => ({
   mutate: (
@@ -140,7 +150,8 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRushPipeline: () =>
     state.pipelineComing
-      ? { ...reading(), failureCount: 0, fetchStatus: "fetching" }
+      ? // Read again after it failed, its failure is forgotten but counted.
+        { ...reading(), errorUpdateCount: state.pipelineAgain ? 1 : 0 }
       : query(
           {
             stale_days: 7,
@@ -174,7 +185,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useSaveRushStages: () => mutation(state.stagesSave),
   useCreateRushTag: () => mutation(state.createTag),
   useRenameRushTag: () => mutation(vi.fn()),
-  useDeleteRushTag: () => mutation(vi.fn()),
+  useDeleteRushTag: () => mutation(state.deleteTag),
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -183,22 +194,29 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useInterestFormSettings: () =>
-    query({
-      offered: true,
-      labels: [],
-      form: {
-        id: "f1",
-        slug: "abc",
-        path: "/f/abc",
-        is_open: true,
-        blurb: null,
-        ask_referrer: false,
-        updated_at: "",
-        questions: [
-          { id: "q1", type: "short_answer", title: "Major", required: false },
-        ],
-      },
-    }),
+    state.pipelineComing
+      ? reading()
+      : query({
+          offered: true,
+          labels: [],
+          form: {
+            id: "f1",
+            slug: "abc",
+            path: "/f/abc",
+            is_open: true,
+            blurb: null,
+            ask_referrer: false,
+            updated_at: "",
+            questions: [
+              {
+                id: "q1",
+                type: "short_answer",
+                title: "Major",
+                required: false,
+              },
+            ],
+          },
+        }),
   useUpdateInterestForm: () => mutation(state.formUpdate),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(vi.fn()),
@@ -252,10 +270,17 @@ describe("the phone's Chapter › Recruitment", () => {
     state.offline = false;
     state.pipelineFailed = false;
     state.pipelineComing = false;
+    state.pipelineAgain = false;
+    state.unread = false;
     state.rolesRead = true;
     state.fontScale = 1;
     state.voteRoles = ["actives"];
-    for (const fn of [state.settingsSave, state.formUpdate, state.createTag]) {
+    for (const fn of [
+      state.settingsSave,
+      state.formUpdate,
+      state.createTag,
+      state.deleteTag,
+    ]) {
       fn.mockResolvedValue({});
     }
     state.stagesSave.mockResolvedValue(STAGES);
@@ -553,6 +578,94 @@ describe("the phone's Chapter › Recruitment", () => {
     state.pipelineFailed = true;
     await draw(<RecruitmentScreen />);
     expect(screenText(tree!)).toContain("Couldn't load the stages and tags.");
+  });
+
+  describe("Stages, Tags and the sign-up form, until they are read", () => {
+    const SCREENS = [
+      ["Stages", () => <StagesScreen />, RECRUITMENT_WORDS.stages],
+      ["Tags", () => <TagsScreen />, RECRUITMENT_WORDS.tags],
+      ["Sign-up form", () => <InterestFormScreen />, RECRUITMENT_WORDS.form],
+      [
+        "Question",
+        () => <InterestFormScreen item="q1" />,
+        RECRUITMENT_WORDS.form,
+      ],
+    ] as const;
+    const loads = (label: string) =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === label,
+      ).length > 0;
+
+    it.each(SCREENS)(
+      "%s draws the shape of its rows",
+      async (_, screen, words) => {
+        state.pipelineComing = true;
+        await draw(screen());
+        expect(loads(words.loading)).toBe(true);
+        expect(screenText(tree!)).not.toContain("New stage");
+      },
+    );
+
+    it.each(SCREENS)(
+      "%s loads nothing for a role that can't see it",
+      async (_, screen, words) => {
+        state.permissions = ["members:view"];
+        state.unread = true;
+        await draw(screen());
+        expect(loads(words.loading)).toBe(false);
+      },
+    );
+
+    it("keeps the card, its Try again busy, while it is read again", async () => {
+      state.pipelineFailed = true;
+      await draw(<StagesScreen />);
+      expect(screenText(tree!)).toContain(RECRUITMENT_WORDS.stages.loadFailed);
+      const { press } = pressByLabel(() => tree!);
+      await press("Try again");
+      expect(state.refetch).toHaveBeenCalledOnce();
+
+      state.pipelineFailed = false;
+      state.pipelineComing = true;
+      state.pipelineAgain = true;
+      await act(async () =>
+        tree!.update(
+          <FrappUi>
+            <StagesScreen />
+          </FrappUi>,
+        ),
+      );
+      expect(screenText(tree!)).toContain(RECRUITMENT_WORDS.stages.loadFailed);
+      expect(loads(RECRUITMENT_WORDS.stages.loading)).toBe(false);
+      expect(
+        named("Try again", "onPress").props.accessibilityState,
+      ).toMatchObject({ busy: true });
+    });
+  });
+
+  it("keeps a tag's question open until it is deleted, and when it couldn't be", async () => {
+    let refuse!: (error: Error) => void;
+    state.deleteTag.mockReturnValueOnce(
+      new Promise((_, reject) => (refuse = reject)),
+    );
+    const { press } = pressByLabel(() => tree!);
+    await draw(<TagsScreen />);
+    const row = tree!.root.find(
+      (node) => node.type === Row && node.props.title === "legacy",
+    );
+    await act(async () => row.props.menu.at(-1).onSelect());
+    const asked = RECRUITMENT_WORDS.tags.deleteTitle("legacy");
+    await press(RECRUITMENT_WORDS.tags.deleteAction);
+    await press(RECRUITMENT_WORDS.tags.deleteAction);
+    await press("Cancel");
+    expect(state.deleteTag).toHaveBeenCalledExactlyOnceWith("t1");
+    expect(screenText(tree!)).toContain(asked);
+    await act(async () => refuse(new Error("boom")));
+    expect(toast).toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(asked);
+    await press(RECRUITMENT_WORDS.tags.deleteAction);
+    expect(screenText(tree!)).not.toContain(asked);
   });
 
   it("opens the stages as their own screen", async () => {

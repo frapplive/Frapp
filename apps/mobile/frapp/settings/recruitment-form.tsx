@@ -57,7 +57,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { RECRUITMENT_TITLE } from "./recruitment-lists";
+import { RECRUITMENT_TITLE, ToolLoading } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
 import { CopyButton } from "@repo/ui/phone/copy-button";
 
@@ -138,18 +138,15 @@ function FormScreen() {
     bar: { backTo: RECRUITMENT_TITLE },
     header: <Header title={WORDS.form.title} />,
   };
-  const form = editor.form;
+  const { form } = editor;
+  const failed = editor.loadFailed ? (
+    <ErrorCard {...editor.loadFailed} />
+  ) : null;
   let body = null;
-  if (editor.query.isError) {
-    body = (
-      <ErrorCard
-        title={WORDS.form.loadFailed}
-        error={editor.query.error}
-        onRetry={() => void editor.query.refetch()}
-      />
-    );
+  if (editor.shows === "loading") {
+    body = <ToolLoading label={WORDS.form.loading} />;
   } else if (!editor.settings) {
-    body = null;
+    body = failed;
   } else if (!form) {
     body = <EmptyLine line={WORDS.form.nphc} />;
   } else {
@@ -166,6 +163,7 @@ function FormScreen() {
       );
     body = (
       <AtInset style={styles.stack}>
+        {failed}
         {manage ? (
           <GroupNote>{WORDS.form.intro}</GroupNote>
         ) : (
@@ -395,21 +393,15 @@ function QuestionScreen({ item }: { item: string }) {
     bar: { backTo: WORDS.form.title },
     header: <Header title={WORDS.question} />,
   };
-  if (editor.query.isError) {
-    return (
-      <Screen {...top}>
-        <ErrorCard
-          title={WORDS.form.loadFailed}
-          error={editor.query.error}
-          onRetry={() => void editor.query.refetch()}
-        />
-      </Screen>
-    );
-  }
-  if (!editor.settings) return <Screen {...top}>{null}</Screen>;
   return (
     <Screen {...top}>
-      <QuestionBody item={item} editor={editor} />
+      {editor.shows === "loading" ? (
+        <ToolLoading label={WORDS.form.loading} />
+      ) : editor.shows ? (
+        <QuestionBody item={item} editor={editor} />
+      ) : editor.loadFailed ? (
+        <ErrorCard {...editor.loadFailed} />
+      ) : null}
     </Screen>
   );
 }

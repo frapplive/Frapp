@@ -48,6 +48,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -143,28 +144,24 @@ export function InterestFormView({ item }: { item?: string }) {
   ) : (
     <ReadOnlyLine why={WORDS.form.readOnlyWord} />
   );
-  if (editor.query.isPending) {
+  if (editor.shows === "loading") {
     return (
       <div className={VIEW_CLASS}>
         {intro}
-        <TwoColumns
-          coming
-          first={<SkeletonSection headed={false} rows={3} row={{}} />}
-          side={<SkeletonSection rows={1} row={{}} />}
-        />
+        <Skeleton label={WORDS.form.loading}>
+          <TwoColumns
+            coming
+            first={<SkeletonSection headed={false} rows={3} row={{}} />}
+            side={<SkeletonSection rows={1} row={{}} />}
+          />
+        </Skeleton>
       </div>
     );
   }
-  if (editor.query.isError || !editor.settings) {
-    return (
-      <ErrorCard
-        title={WORDS.form.loadFailed}
-        error={editor.query.error ?? undefined}
-        onRetry={() => void editor.query.refetch()}
-        retrying={editor.query.isFetching}
-      />
-    );
-  }
+  const failed = editor.loadFailed ? (
+    <ErrorCard {...editor.loadFailed} />
+  ) : null;
+  if (!editor.settings) return failed;
   const form = editor.form;
   if (!form) return <EmptyLine line={WORDS.form.nphc} />;
 
@@ -184,6 +181,7 @@ export function InterestFormView({ item }: { item?: string }) {
   const role = manage ? false : WORDS.form.readOnlyWord;
   return (
     <div className={VIEW_CLASS}>
+      {failed}
       {intro}
       <TwoColumns
         first={
