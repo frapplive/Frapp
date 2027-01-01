@@ -115,6 +115,25 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
     expect(state.prepared).toEqual(["file:///a.heic"]);
   });
 
+  it("never shows a tile for a library cancelled, however long after", async () => {
+    const { photos, added } = photosOf();
+    state.pick = { status: "cancelled" };
+    await act(async () => {
+      tree = create(<Probe photos={photos} onRefused={vi.fn()} />);
+    });
+    vi.useFakeTimers();
+    await act(async () => {
+      await seen!.pick("library");
+    });
+    act(() => {
+      vi.advanceTimersByTime(timing.pickerCoversBox * 2);
+    });
+    vi.useRealTimers();
+    expect(seen!.coming).toBe(false);
+    expect(seen!.pending).toBe(false);
+    expect(added).toEqual([]);
+  });
+
   it("takes a photo the gate turns away off the field, and says why", async () => {
     const { photos, added, removed } = photosOf();
     const onRefused = vi.fn();

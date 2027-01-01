@@ -1,5 +1,10 @@
 import { ProgressRing } from "@repo/ui/phone/progress";
-import { Keyboard } from "react-native";
+import {
+  AppState,
+  Keyboard,
+  Platform,
+  type AppStateStatus,
+} from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -1019,6 +1024,78 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(seen!.coming).toBe(false);
     expect(seen!.landed).toBe(1);
     expect(chat.addPhotos).toHaveBeenCalledOnce();
+  });
+
+  // Android's library is a screen of its own, so the app is left and comes back.
+  describe("on Android", () => {
+    let hear: ((next: AppStateStatus) => void)[] = [];
+    const become = (next: AppStateStatus) =>
+      act(() => [...hear].forEach((listener) => listener(next)));
+    beforeEach(() => {
+      hear = [];
+      vi.useFakeTimers();
+      vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+      vi.spyOn(AppState, "addEventListener").mockImplementation(((
+        _event: string,
+        listener: (next: AppStateStatus) => void,
+      ) => {
+        hear.push(listener);
+        return {
+          remove: () => {
+            hear = hear.filter((one) => one !== listener);
+          },
+        };
+      }) as never);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    const openLibrary = async () => {
+      let answer: (result: unknown) => void = () => undefined;
+      state.pick = new Promise((resolve) => {
+        answer = resolve;
+      });
+      await mount(chatOf());
+      await act(async () => seen!.pickPhotos!());
+      become("background");
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(seen!.picking).toBe(true);
+      expect(seen!.coming).toBe(false);
+      return answer;
+    };
+
+    it("says a pick's photos are coming once the app is back from the library", async () => {
+      const answer = await openLibrary();
+      become("active");
+      act(() => {
+        vi.advanceTimersByTime(timing.pickerAnswers);
+      });
+      expect(seen!.coming).toBe(true);
+      await act(async () =>
+        answer({
+          status: "picked",
+          photos: [
+            { previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} },
+          ],
+        }),
+      );
+      expect(seen!.coming).toBe(false);
+      expect(seen!.picking).toBe(false);
+    });
+
+    it("never says so for one cancelled, which answers as the app comes back", async () => {
+      const answer = await openLibrary();
+      become("active");
+      await act(async () => answer({ status: "cancelled" }));
+      act(() => {
+        vi.advanceTimersByTime(timing.pickerAnswers * 2);
+      });
+      expect(seen!.coming).toBe(false);
+      expect(seen!.picking).toBe(false);
+    });
   });
 
   it("still waits for a pick's photos after the member leaves and comes back (#8182)", async () => {

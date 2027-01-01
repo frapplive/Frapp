@@ -1595,10 +1595,12 @@ export const timing = {
    */
   pickHeldAfterLeaving: 60_000,
   /**
-   * The iPhone: how long after opening the library or the camera it surely
-   * covers the message box, on a slow phone too.
+   * The iPhone: how long after opening the library or the camera it covers the
+   * message box. Long enough for one slow to come up, and under the time a
+   * member takes to pick: of 60 picks over 90 days, the quickest had answered
+   * 1.6 s after the press and 19 in 20 took over 2 s (PostHog, 2027-01-01).
    */
-  pickerCoversBox: 1_500,
+  pickerCoversBox: 2_000,
   /** Android: how long after the picker closes a cancel has been answered. */
   pickerAnswers: 250,
   /**

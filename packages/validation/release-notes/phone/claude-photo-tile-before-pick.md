@@ -1,1 +1,1 @@
-Chat no longer shows a photo uploading before you've picked one.
+Opening your photos in chat no longer shows one uploading.
