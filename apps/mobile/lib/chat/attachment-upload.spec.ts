@@ -1846,14 +1846,18 @@ describe("an upload cut off by leaving the app", () => {
       cutOffAfter("background", "active") as never,
     );
     const requestUploadUrls = vi.fn(oneAtATime(async () => TICKET));
+    const removed = new AbortController();
     const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls, {
       forThread: true,
+      removed: [removed.signal],
     });
 
-    const landed = await upload!(undefined, new AbortController().signal);
+    const landed = await upload!(undefined, removed.signal);
 
     expect(landed.status).toBe("attached");
     expect(requestUploadUrls).toHaveBeenCalledTimes(2);
+    // So removing the photo stops that request too.
+    expect(requestUploadUrls.mock.calls[1]![0].signal).toBe(removed.signal);
     expect(requestUploadUrls.mock.calls[1]![0].body).toMatchObject({
       files: [expect.objectContaining({ content_type: "image/png" })],
       for_thread: true,
@@ -1920,6 +1924,14 @@ describe("an upload cut off by leaving the app", () => {
     expect(
       await recorded(new TypeError("uploadAsync is not a function")),
     ).toEqual([{ kind: "error", status: "none", code: "TypeError" }]);
+
+    // Or the phone drops it and says nothing.
+    vi.mocked(captureUiEvent).mockClear();
+    fs.uploadAsync.mockResolvedValueOnce(null as never);
+    await uploadPickedImage(photo, async () => TICKET);
+    expect(vi.mocked(captureUiEvent).mock.calls[0]![1]).toMatchObject({
+      kind: "network",
+    });
 
     fs.getInfoAsync.mockResolvedValue({ exists: false } as never);
     expect(await recorded(lost())).toEqual([

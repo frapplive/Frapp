@@ -19,6 +19,7 @@ import {
   chatPickLinks,
   chatUploadLink,
   type RequestChatUploadUrls,
+  UPLOAD_LINK_LIFE_MS,
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
@@ -944,9 +945,6 @@ export function uploadPickedImage(
   return trackUpload(() => uploadPickedImageUntracked(...args));
 }
 
-/** Storage's signed upload links last two hours. */
-const LINK_GOOD_FOR_MS = 90 * 60_000;
-
 /**
  * The links one file of a batch PUTs to, for {@link uploadPickedImage}, which
  * asks again for a second try: the one asked for with the rest (`batch`) the
@@ -957,7 +955,7 @@ export function batchLink(
   batch: Promise<unknown>,
   own: RequestSignedUpload,
 ): RequestSignedUpload {
-  const lapses = batch.then(() => Date.now() + LINK_GOOD_FOR_MS);
+  const lapses = batch.then(() => Date.now() + UPLOAD_LINK_LIFE_MS);
   // Heard only once the file's turn comes; one removed first never listens,
   // so its failure is not left unhandled.
   lapses.catch(() => undefined);
@@ -1032,8 +1030,12 @@ async function putFile(
       throw file?.exists === false ? new UploadFileGoneError() : error;
     })
     .finally(() => signal?.removeEventListener("abort", stop));
-  // No answer at all is a failure with no status.
-  if (!response) throw new Error("The upload got no answer.");
+  // No answer at all, without an error either: the phone dropped the request.
+  if (!response) {
+    throw Object.assign(new Error("The upload got no answer."), {
+      failure: "network",
+    });
+  }
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
       storageRefusalStatus(response.status, response.body),
