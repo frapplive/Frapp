@@ -41,6 +41,7 @@ export function ReportAnswerDialog(props: AiReportFormProps) {
       changed={form.changed}
       busy={form.sending}
       title={form.title}
+      track={form.title}
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
