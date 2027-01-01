@@ -827,7 +827,7 @@ export const size = {
    * next one wraps under it, the wax seal its points are pressed in, and the
    * nail it hangs from.
    */
-  questNotice: 184,
+  questNotice: 160,
   questSeal: 52,
   questNail: 12,
 } as const;

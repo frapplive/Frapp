@@ -14,9 +14,9 @@ export const questBoardLook = look({
       base: {
         width: "full",
         gap: 4,
-        paddingVertical: 5,
-        paddingLeft: 5,
-        paddingRight: 5,
+        paddingVertical: 4,
+        paddingLeft: 3.5,
+        paddingRight: 3.5,
         borderRadius: "group",
         paper: "wood",
         shadow: "paper",
@@ -32,10 +32,15 @@ export const questBoardLook = look({
     notices: {
       base: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
     },
+    // A notice and what can be done with it, which stands on the wood under
+    // it, where the controls read as they do everywhere else.
     notice: {
+      // Shrinks to a narrow board, down to the narrowest a notice reads at.
+      base: { flexGrow: 1, flexShrink: 1, minWidth: "questNotice", gap: 2.5 },
+    },
+    paper: {
       base: {
-        flexGrow: 1,
-        minWidth: "questNotice",
+        width: "full",
         alignItems: "center",
         gap: 2,
         paddingTop: 3,

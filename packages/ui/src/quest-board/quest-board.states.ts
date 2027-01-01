@@ -18,9 +18,20 @@ export const questNoticeStates: Record<
       facts: "Up to 3 times",
       points: "100",
       place: 0,
-      spoken: "Bring a prospect to Thursday cookout, 100 recruitment points, up to 3 times",
+      spoken:
+        "Bring a prospect to Thursday cookout, 100 recruitment points, up to 3 times",
     },
-    draws: ["notice", "nail", "says", "wanted", "title", "facts", "seal", "points"],
+    draws: [
+      "notice",
+      "paper",
+      "nail",
+      "says",
+      "wanted",
+      "title",
+      "facts",
+      "seal",
+      "points",
+    ],
   },
   "one you are working on": {
     props: {
@@ -30,10 +41,12 @@ export const questNoticeStates: Record<
       points: "80",
       state: "Working on",
       place: 1,
-      spoken: "Work the tabling table, two hours, 80 recruitment points, working on",
+      spoken:
+        "Work the tabling table, two hours, 80 recruitment points, working on",
     },
     draws: [
       "notice",
+      "paper",
       "nail",
       "says",
       "wanted",
@@ -51,8 +64,18 @@ export const questNoticeStates: Record<
         "Get a prospect you met at the involvement fair to come to the house for dinner",
       points: "10,000",
       place: 2,
-      spoken: "Get a prospect you met at the involvement fair to come to the house for dinner, 10,000 recruitment points",
+      spoken:
+        "Get a prospect you met at the involvement fair to come to the house for dinner, 10,000 recruitment points",
     },
-    draws: ["notice", "nail", "says", "wanted", "title", "seal", "points"],
+    draws: [
+      "notice",
+      "paper",
+      "nail",
+      "says",
+      "wanted",
+      "title",
+      "seal",
+      "points",
+    ],
   },
 };

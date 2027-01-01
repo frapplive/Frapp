@@ -48,6 +48,8 @@ export const RUSH_BOUNTY_WORDS = {
   confirm: "Confirm",
   sendBack: "Send back",
   end: "Take it down",
+  endTitle: "Take this bounty down?",
+  endLine: "Nobody can start it again.",
   empty: "No bounties posted yet.",
   emptyRun: "Post the first bounty.",
   nothingToCheck: "Nothing to check.",

@@ -33,18 +33,20 @@ export function QuestNotice({
   children,
 }: QuestNoticeProps) {
   return (
-    <View {...ui("notice", { tilt: questTilt(place) })}>
-      <View {...ui("nail")} />
-      <View {...ui("says")} accessible accessibilityLabel={spoken}>
-        <Text {...ui("wanted")}>{wanted}</Text>
-        <Text {...ui("title")}>{title}</Text>
-        {facts ? <Text {...ui("facts")}>{facts}</Text> : null}
-        <View {...ui("seal")}>
-          <Text {...ui("points")} numberOfLines={1}>
-            {points}
-          </Text>
+    <View {...ui("notice")}>
+      <View {...ui("paper", { tilt: questTilt(place) })}>
+        <View {...ui("nail")} />
+        <View {...ui("says")} accessible accessibilityLabel={spoken}>
+          <Text {...ui("wanted")}>{wanted}</Text>
+          <Text {...ui("title")}>{title}</Text>
+          {facts ? <Text {...ui("facts")}>{facts}</Text> : null}
+          <View {...ui("seal")}>
+            <Text {...ui("points")} numberOfLines={1}>
+              {points}
+            </Text>
+          </View>
+          {state ? <Text {...ui("state")}>{state}</Text> : null}
         </View>
-        {state ? <Text {...ui("state")}>{state}</Text> : null}
       </View>
       {children ? <View {...ui("actions")}>{children}</View> : null}
     </View>

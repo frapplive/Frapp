@@ -31,30 +31,38 @@ export function QuestNotice({
   children,
 }: QuestNoticeProps) {
   return (
-    <li className={uiClass("notice", { tilt: questTilt(place) })}>
-      <span aria-hidden="true" className={uiClass("nail")} />
-      <span role="group" aria-label={spoken} className={uiClass("says")}>
-        <span aria-hidden="true" className={uiClass("wanted")}>
-          {wanted}
-        </span>
-        <span aria-hidden="true" className={uiClass("title", {}, WORDS_CLASS)}>
-          {title}
-        </span>
-        {facts ? (
-          <span aria-hidden="true" className={uiClass("facts", {}, WORDS_CLASS)}>
-            {facts}
+    <li className={uiClass("notice")}>
+      <span className={uiClass("paper", { tilt: questTilt(place) })}>
+        <span aria-hidden="true" className={uiClass("nail")} />
+        <span role="group" aria-label={spoken} className={uiClass("says")}>
+          <span aria-hidden="true" className={uiClass("wanted")}>
+            {wanted}
           </span>
-        ) : null}
-        <span aria-hidden="true" className={uiClass("seal")}>
-          <span className={uiClass("points", {}, "fr:tabular-nums")}>
-            {points}
+          <span
+            aria-hidden="true"
+            className={uiClass("title", {}, WORDS_CLASS)}
+          >
+            {title}
           </span>
+          {facts ? (
+            <span
+              aria-hidden="true"
+              className={uiClass("facts", {}, WORDS_CLASS)}
+            >
+              {facts}
+            </span>
+          ) : null}
+          <span aria-hidden="true" className={uiClass("seal")}>
+            <span className={uiClass("points", {}, "fr:tabular-nums")}>
+              {points}
+            </span>
+          </span>
+          {state ? (
+            <span aria-hidden="true" className={uiClass("state")}>
+              {state}
+            </span>
+          ) : null}
         </span>
-        {state ? (
-          <span aria-hidden="true" className={uiClass("state")}>
-            {state}
-          </span>
-        ) : null}
       </span>
       {children ? <span className={uiClass("actions")}>{children}</span> : null}
     </li>
