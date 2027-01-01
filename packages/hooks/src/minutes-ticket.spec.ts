@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { minutesTicketOf } from "./minutes-ticket";
 import type { MeetingMinutes } from "./use-meetings";
 
@@ -23,6 +23,14 @@ const timed = {
 };
 
 describe("minutesTicketOf", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("is its event's ticket: the color, the day and when it was", () => {
     expect(minutesTicketOf(meeting(), timed, "lime", now)).toEqual({
       color: "lime",

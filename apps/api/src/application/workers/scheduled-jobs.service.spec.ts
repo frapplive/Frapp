@@ -1081,6 +1081,10 @@ describe('ScheduledJobsService', () => {
   });
 
   describe('sweepTaskReminders', () => {
+    // The overdue line says a due date's year outside the clock's own.
+    beforeEach(() => jest.useFakeTimers({ now: MORNING }));
+    afterEach(() => jest.useRealTimers());
+
     it('notifies the assignee one day before the due date', async () => {
       findIncompleteTasksDueBetween.mockResolvedValue([TASK]);
 

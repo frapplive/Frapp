@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeSuggestionServer } from "./suggestion-fixtures";
 import { createHookWrapper } from "./test-utils";
 import {
@@ -58,6 +58,14 @@ const TESS = row("tess", "Tess Vaughn", "Northfield");
 const elsewhere = { id: "b1", created_at: "2026-12-01T12:00:00.000Z" };
 
 describe("Settings' Blocked members (#8869)", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("names your chapter's, and says only when for another chapter's", async () => {
     const { result } = blocked({ members: [TESS], blocks: [elsewhere] });
     await waitFor(() => expect(result.current.list.status).toBe("ready"));
