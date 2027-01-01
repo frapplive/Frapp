@@ -454,7 +454,7 @@ describe('ChatPushWorkerService', () => {
       await post({
         kind: 'event',
         content:
-          'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+          'Jane scheduled "Spring formal" — Mar 6, 2055, 7:00 PM UTC at The Lodge',
         payload: {
           event_id: SPRING_ID,
           name: 'Spring formal',
@@ -462,7 +462,7 @@ describe('ChatPushWorkerService', () => {
       });
       expect(timeZonesFor).toHaveBeenCalledWith(['ana', 'bea']);
       expect(bodies()).toEqual({
-        ana: 'Jane scheduled "Spring formal" — Saturday, March 6, 2027, 7–11 PM at The Lodge',
+        ana: 'Jane scheduled "Spring formal" — Saturday, March 6, 2055, 7–11 PM at The Lodge',
         bea: `Jane scheduled ${SPRING_LINE}`,
       });
     });
@@ -2011,7 +2011,7 @@ describe('ChatPushWorkerService', () => {
         stored('m-1', {
           kind: 'event',
           content:
-            'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+            'Jane scheduled "Spring formal" — Mar 6, 2055, 7:00 PM UTC at The Lodge',
           payload: { event_id: SPRING_ID, name: 'Spring formal' } as never,
         }),
       ]);

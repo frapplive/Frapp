@@ -140,6 +140,9 @@ describe('formatEventWhen', () => {
 });
 
 describe('eventLine', () => {
+  beforeEach(() => jest.useFakeTimers({ now: NOW }));
+  afterEach(() => jest.useRealTimers());
+
   const event = {
     name: 'Chapter',
     location: 'The Lodge',

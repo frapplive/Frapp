@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STUDY_TIMER_MAX_MINUTES } from "@repo/validation";
 import {
   EMPTY_STUDY_DRAFT,
@@ -498,6 +498,14 @@ describe("how many hours, as it is typed", () => {
 });
 
 describe("who owes hours, the form", () => {
+  // A due day that has passed doesn't count.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const draft = (over: Partial<StudyHoursDraft> = {}): StudyHoursDraft => ({
     ...EMPTY_STUDY_DRAFT,
     ...over,

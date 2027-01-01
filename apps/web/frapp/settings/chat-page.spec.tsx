@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { BETWEEN_WORDS, EMPTY_PLACES } from "@repo/validation";
 
@@ -135,6 +135,14 @@ import { ChatPage } from "./chat-page";
 
 /** Settings › Chat in the new look (3F2, #7444; R12You). */
 describe("Chat", () => {
+  // A date is said without its year only in that year.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     state.blocked = new Set(["u2", "u1"]);
     state.others = [];

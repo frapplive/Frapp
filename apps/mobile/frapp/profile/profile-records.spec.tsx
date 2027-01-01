@@ -238,6 +238,14 @@ const field = (label: string) =>
       node.props.accessibilityLabel === label,
   );
 
+// A date is said without its year only in that year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 30, 12) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   pointWords.current = { point: "point", points: "points" };
