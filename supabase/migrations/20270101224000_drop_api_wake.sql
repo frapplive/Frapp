@@ -30,6 +30,10 @@ begin
 end
 $$;
 
+-- Dropping the trigger needs `chat_messages` to itself for a moment, and while it
+-- waits every chat read and send waits behind it. Give up after 5 seconds.
+set local lock_timeout = '5s';
+
 drop trigger if exists chat_messages_wake_api on public.chat_messages;
 
 drop function if exists public.chat_messages_wake_api();
