@@ -98,6 +98,29 @@ describe("moveChannelEntry", () => {
       "announcements moved to 1 of 2 in Exec",
     );
   });
+
+  // The categories are the older copy: "rush" has one they don't have yet.
+  it("saves no channel as in no category for a category it doesn't have yet", () => {
+    const stale = arrangeEntries(
+      [...CHANNELS, channel("rush", "new-category", 0)],
+      CATEGORIES,
+    );
+    expect(keys(stale).slice(0, 4)).toEqual([
+      "[Channels]",
+      "announcements",
+      "rush",
+      "general",
+    ]);
+    expect(moveChannelEntry(stale, 3, 1)!.write).toEqual({
+      category_id: null,
+      channel_ids: ["general", "announcements"],
+    });
+    expect(moveChannelEntry(stale, 2, 1)).toBeNull();
+    expect(moveChannelEntry(stale, 2, 5)!.write).toEqual({
+      category_id: "exec",
+      channel_ids: ["board", "rush"],
+    });
+  });
 });
 
 describe("moveCategory (#4478)", () => {
