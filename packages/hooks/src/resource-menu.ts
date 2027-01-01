@@ -203,7 +203,9 @@ function row(
 
 /**
  * A member's level on a file: its folder's (§ Folder levels, "A file's
- * level is its folder's"). The top level has no folder to hold a level in,
+ * level is its folder's"), which the API already gives a documents manager as
+ * Can manage, or as Can view for one they see only to find a file that adds
+ * them as a reader. The top level has no folder to hold a level in,
  * so a file there is managed by `chapter_docs:manage` alone, and so is one
  * whose folder this member can't see (their own upload, left in a folder
  * whose list later dropped them): `folder` is null for both.
@@ -212,8 +214,7 @@ export function fileLevel(
   folder: Pick<ResourceMenuFolder, "my_level"> | null | undefined,
   viewer: Pick<ResourceViewer, "manages">,
 ): FolderLevel {
-  if (viewer.manages) return "manage";
-  return folder?.my_level ?? "view";
+  return folder?.my_level ?? (viewer.manages ? "manage" : "view");
 }
 
 /**

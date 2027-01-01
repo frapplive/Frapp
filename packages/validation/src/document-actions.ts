@@ -1,9 +1,11 @@
 /**
  * Who may do what to a file in Documents (`spec/behavior/chapter-docs.md`
  * § Folder levels, § Rename and move, § Google Drive). The API refuses by
- * these and the file's menu (`fileMenu` in `@repo/hooks`) offers by them, so
- * neither can offer or refuse what the other wouldn't. Who can see the file at
- * all is asked first and only by the API (its `document-access.ts`).
+ * these, and the file's menu (`fileMenu` in `@repo/hooks`) and the minutes'
+ * readers offer by them, so none offers what the API refuses. The menu leaves
+ * out a row with nothing to choose: Move with nowhere to put the file, and
+ * Who can see for someone its choices aren't read for. Who can see the file
+ * at all is asked first and only by the API (its `document-access.ts`).
  */
 
 /** What a member may do in a folder they see, lowest first. */

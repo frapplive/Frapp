@@ -263,12 +263,15 @@ export function NotificationsScreen() {
         ) : null}
 
         <View testID={settingTestId("chapter-alerts")}>
-          <SectionHeader title={chapterName} />
-          {sync.chapterId ? (
-            <Group>{groups.chapter.map(switchRow)}</Group>
-          ) : (
-            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
+          {/* A council member who can't invite has no switch here. */}
+          {sync.chapterId && groups.chapter.length === 0 ? null : (
+            <SectionHeader title={chapterName} />
           )}
+          {!sync.chapterId ? (
+            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
+          ) : groups.chapter.length > 0 ? (
+            <Group>{groups.chapter.map(switchRow)}</Group>
+          ) : null}
           {note ? (
             <GroupNote tone={noteIsBad ? "bad" : "muted"}>{note}</GroupNote>
           ) : null}

@@ -244,6 +244,27 @@ describe("fileMenu, by level (R4Levels)", () => {
     expect(fileLevel({ my_level: "edit" }, MEMBER)).toBe("edit");
   });
 
+  it("a documents manager gets what the API gives them in a folder shown only to find a file: Can view", () => {
+    const folder = folderRow("Exec", { my_level: "view" });
+    const packet = documentRow("Packet", { uploaded_by: "user-other" });
+    expect(
+      labels(fileMenu(packet, { folder, folders: [folder], viewer: OFFICER })),
+    ).toEqual(["Open", "Download", "Copy link", "Send in chat", "Details"]);
+  });
+
+  it("an uploader who lost Upload documents isn't asked who can see it, with no choices to read", () => {
+    const folder = folderRow("Rush");
+    const rows = labels(
+      fileMenu(upload, {
+        folder,
+        folders: [folder],
+        viewer: { ...UPLOADER, uploads: false },
+      }),
+    );
+    expect(rows).toContain("Rename");
+    expect(rows).not.toContain("Who can see");
+  });
+
   it("a pinned file offers Unpin in Pin's place", () => {
     const folder = folderRow("Rush", { my_level: "manage" });
     const pinned = documentRow("House rules", {

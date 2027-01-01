@@ -91,7 +91,7 @@ export function IdentityView({
   const disabled = isOffline;
   const locked = !settings.canManage;
   const stored = chapterIdentityDraftOf(settings.branding);
-  const field = chapterIdentityFieldSave(settings, save);
+  const field = chapterIdentityFieldSave(save);
   return (
     <ConfigGate settings={settings} bars={<FieldBars count={4} />}>
       {settings.canManage ? null : <ReadOnlyLine />}
@@ -138,9 +138,7 @@ export function IdentityView({
             placeholder={WORDS.foundedYearPlaceholder}
             disabled={disabled}
             locked={locked}
-            check={(next) =>
-              foundedYearProblem(next, settings.branding.founded_at)
-            }
+            check={foundedYearProblem}
             onSave={field("foundedYear")}
           />
         </div>

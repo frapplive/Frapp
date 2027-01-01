@@ -61,7 +61,7 @@ describe("SavedNumberRow", () => {
     expect(box).toHaveAttribute("aria-invalid", "true");
     await userEvent.clear(box);
     await userEvent.type(box, "14{Enter}");
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith("14"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("14", "7"));
     expect(
       await screen.findByRole("img", { name: "Saved" }),
     ).toBeInTheDocument();

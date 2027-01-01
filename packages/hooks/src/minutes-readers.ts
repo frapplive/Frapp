@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { MINUTES_READERS_COPY, can } from "@repo/validation";
+import { MINUTES_READERS_COPY, can, mayDoToDocument } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { onFirstTry } from "./first-try";
-import { fileMenu } from "./resource-menu";
+import { fileLevel, fileMenu } from "./resource-menu";
 import { useDocumentFolders, useUpdateDocument } from "./use-documents";
 import { useMyPermissions } from "./use-user";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -316,10 +316,15 @@ export function useMinutesReadersPicker(
   const folderRow = view?.folder
     ? (folders.data ?? []).find((folder) => folder.id === view.folder!.id)
     : undefined;
-  const manages =
-    folderRow?.my_level === "manage" ||
-    (!!view?.folder && can("chapter_docs:manage", permissions));
-  const canChange = posted ? !!row && manages : !!saveReaders;
+  const level = view?.folder
+    ? fileLevel(folderRow, {
+        manages: can("chapter_docs:manage", permissions),
+      })
+    : null;
+  const { userId, uploads } = resources.viewer;
+  const canChange = posted
+    ? !!row && mayDoToDocument("readers", row, { userId, level, uploads })
+    : !!saveReaders;
 
   async function toggle(entry: string): Promise<string | null> {
     const cantSave = MINUTES_READERS_COPY.cantSave;
@@ -350,7 +355,7 @@ export function useMinutesReadersPicker(
     error: read.error,
     retry: () => void read.refetch(),
     canChange,
-    canEditFolder: !!view?.folder && manages,
+    canEditFolder: level === "manage",
     row,
     resources: posted ? resources : null,
     canMove:

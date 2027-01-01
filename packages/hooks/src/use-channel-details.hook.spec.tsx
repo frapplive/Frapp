@@ -187,8 +187,8 @@ describe("what a channel's details say when a change fails", () => {
     let name: true | string = true;
     let about: true | string = true;
     await act(async () => {
-      name = await result.current.saveName("Actives");
-      about = await result.current.saveDescription("For actives");
+      name = await result.current.saveName("Actives", "Brothers");
+      about = await result.current.saveDescription("For actives", "");
     });
     expect([name, about]).toEqual([
       CHANNEL_EDIT_WORDS.failed,
@@ -206,7 +206,7 @@ describe("what a channel's details say when a change fails", () => {
     state.update.mockResolvedValue({});
     let saved: true | string = "";
     await act(async () => {
-      saved = await result.current.saveName("Actives");
+      saved = await result.current.saveName("Actives", "Brothers");
     });
     expect(saved).toBe(true);
     expect(toasts.toast).toHaveBeenCalledWith(
@@ -215,6 +215,21 @@ describe("what a channel's details say when a change fails", () => {
         action: expect.objectContaining({ label: CHANNEL_EDIT_WORDS.undo }),
       }),
     );
+  });
+
+  it("sends the old name typed back over a save this render hasn't read, and its Undo puts that save back", async () => {
+    const result = details();
+    state.update.mockResolvedValue({});
+    await act(async () => {
+      await result.current.saveName("Brothers", "Actives");
+    });
+    const sent = () => state.update.mock.calls.map(([call]) => call.body);
+    expect(sent()).toEqual([{ name: "Brothers" }]);
+    const [{ action }] = toasts.toast.mock.calls.at(-1) as unknown as [
+      { action: { onAction: () => void } },
+    ];
+    await act(async () => action.onAction());
+    expect(sent()).toEqual([{ name: "Brothers" }, { name: "Actives" }]);
   });
 });
 

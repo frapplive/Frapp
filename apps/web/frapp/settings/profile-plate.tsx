@@ -61,7 +61,7 @@ export function ProfilePlate({
   const accent = useAccentPicker({ settings, update, isOffline, say });
   const [picking, setPicking] = useState(colorOpen);
   const locked = !settings.canEditProfile;
-  const save = chapterProfileFieldSave(profile, update);
+  const save = chapterProfileFieldSave(update);
   const swatch = (
     <span
       aria-hidden="true"

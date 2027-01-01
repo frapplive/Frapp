@@ -151,8 +151,8 @@ export function useChannelDetails(
   /** A typed field says its own failure under itself, so its save is quiet. */
   const saveTyped =
     (field: "name" | "description") =>
-    async (next: string): Promise<true | string> =>
-      (await edit.change(field, next, { quiet: true }))
+    async (next: string, stored: string): Promise<true | string> =>
+      (await edit.change(field, next, { quiet: true, stored }))
         ? true
         : CHANNEL_EDIT_WORDS.failed;
 

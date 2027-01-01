@@ -424,22 +424,25 @@ function Overview({
         </>
       }
       side={
-        <section
-          id="chapter-alerts"
-          {...settingMark("chapter-alerts")}
-          className="fr:flex fr:flex-col fr:gap-1"
-        >
-          <SectionHeader title={chapterName} />
-          {switches ? (
-            <Group>{groups.chapter.map(switchRow)}</Group>
-          ) : (
-            <ErrorCard
-              title={NOTIFICATION_PAGE_WORDS.loadFailed}
-              error={preferences.error}
-              onRetry={() => void preferences.refetch()}
-            />
-          )}
-        </section>
+        // A council member who can't invite has no switch here.
+        switches && groups.chapter.length === 0 ? null : (
+          <section
+            id="chapter-alerts"
+            {...settingMark("chapter-alerts")}
+            className="fr:flex fr:flex-col fr:gap-1"
+          >
+            <SectionHeader title={chapterName} />
+            {switches ? (
+              <Group>{groups.chapter.map(switchRow)}</Group>
+            ) : (
+              <ErrorCard
+                title={NOTIFICATION_PAGE_WORDS.loadFailed}
+                error={preferences.error}
+                onRetry={() => void preferences.refetch()}
+              />
+            )}
+          </section>
+        )
       }
     />
   );

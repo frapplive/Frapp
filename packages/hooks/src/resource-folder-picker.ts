@@ -1,4 +1,4 @@
-import { DOCUMENT_FOLDER_PATH_SEPARATOR } from "@repo/validation";
+import { DOCUMENT_FOLDER_PATH_SEPARATOR, isOwnUpload } from "@repo/validation";
 import { moveAccessNote } from "./document-library";
 import type { ResourceViewer } from "./resource-menu";
 import { optionMatchesSearch } from "./fuzzy-match";
@@ -60,7 +60,10 @@ export function placeNamer(index: {
     for (let at = place.parent; at; at = at.parent as typeof at) {
       above.unshift(at.label);
     }
-    return { label: place.label, path: above.length > 0 ? above.join(SEPARATOR) : null };
+    return {
+      label: place.label,
+      path: above.length > 0 ? above.join(SEPARATOR) : null,
+    };
   };
 }
 
@@ -107,9 +110,8 @@ export function uploadFolderChoices(
 }
 
 /** A Move's files, as far as where they may go depends on them. */
-export type MovingFile = {
+export type MovingFile = Parameters<typeof isOwnUpload>[0] & {
   folder?: string | null;
-  uploaded_by?: string | null;
   who_can_see?: readonly string[] | null;
 };
 
@@ -129,9 +131,7 @@ export function moveFolderChoices(
   named?: FolderNamer,
 ): FolderChoice[] {
   const ownsAll =
-    !!viewer.userId &&
-    files.length > 0 &&
-    files.every((file) => file.uploaded_by === viewer.userId);
+    files.length > 0 && files.every((file) => isOwnUpload(file, viewer.userId));
   const free = viewer.manages || ownsAll;
   const from = new Set(files.map((file) => file.folder ?? null));
   const already = (name: string | null) => from.size === 1 && from.has(name);

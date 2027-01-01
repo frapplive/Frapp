@@ -294,7 +294,12 @@ describe("fileMenu on the phone (R4Phones2)", () => {
     const { index, documents } = library();
     const sheet = documents[0]!;
     const viewer = { userId: "u", manages: true, uploads: true };
-    const args = { folder: menuFolderOf(index, sheet), folders: null, viewer };
+    // As the API answers a documents manager: Can manage on every folder.
+    const folder = {
+      ...menuFolderOf(index, sheet)!,
+      my_level: "manage" as const,
+    };
+    const args = { folder, folders: null, viewer };
     const web = fileMenu(sheet, args).map((row) => row.label);
     const phone = fileMenu(sheet, { ...args, platform: "phone" }).map(
       (row) => row.label,
@@ -392,7 +397,13 @@ describe("who sees what", () => {
 
 describe("a page that holds only some of its files (#7680)", () => {
   const partly = resourcesDataFixture({
-    folders: [folderRow("House", { files: 9, changed_at: null })],
+    folders: [
+      folderRow("House", {
+        files: 9,
+        changed_at: null,
+        my_level: "manage",
+      }),
+    ],
     documents: [
       documentRow("Loose"),
       ...[1, 2, 3].map((n) => documentRow(`Chart ${n}`, { folder: "House" })),

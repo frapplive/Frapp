@@ -4095,6 +4095,10 @@ describe('ChapterDocumentService', () => {
         const refused = [
           () => service.setDocumentPinned('doc-1', 'ch-1', 'user-1', true),
           () => service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null),
+          () =>
+            service.updateDocument('doc-1', 'ch-1', 'user-1', {
+              also_seen_by: ['role:new'],
+            }),
           () => service.setFolderPinned('folder-rush', 'ch-1', 'user-1', true),
           () =>
             service.updateFolder('folder-rush', 'ch-1', 'user-1', {
@@ -4112,6 +4116,7 @@ describe('ChapterDocumentService', () => {
           await expect(write()).rejects.toBeInstanceOf(NotAllowedError);
         }
         expect(mockFolderRepo.setAccess).not.toHaveBeenCalled();
+        expect(mockDocumentRepo.setAlsoSeenBy).not.toHaveBeenCalled();
       });
 
       describe('a folder inside the folder', () => {

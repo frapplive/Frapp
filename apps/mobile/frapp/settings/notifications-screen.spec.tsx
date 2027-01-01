@@ -311,6 +311,16 @@ describe("the phone's Notifications", () => {
     expect(said).not.toContain("Events");
   });
 
+  it("draws no empty group for a council member with no switch of its own", async () => {
+    state.council = true;
+    state.permissions = ["members:view"];
+    await draw(<NotificationsScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("Reactions");
+    expect(said).not.toContain("New members");
+    expect(said).not.toContain("Northfield");
+  });
+
   it("opens Conversations you changed as its own screen", async () => {
     await draw(<NotificationsScreen />);
     await press("Conversations you changed");

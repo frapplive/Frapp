@@ -188,6 +188,14 @@ describe("Notifications", () => {
     ).toEqual(["Reactions", "New members"]);
   });
 
+  it("draws no empty group for a council member with no switch of its own", () => {
+    state.council = true;
+    state.permissions = ["members:view"];
+    const { container } = render(<NotificationsPage />);
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(container.querySelector("#chapter-alerts")).toBeNull();
+  });
+
   it("reads Off with no window, and turning on brings 10 PM to 8 AM", async () => {
     state.settings = { data: {} };
     render(<NotificationsPage />);

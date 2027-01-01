@@ -279,7 +279,7 @@ function Overview({
     );
   }
   const locked = !settings.canEditProfile;
-  const save = chapterProfileFieldSave(profile, update);
+  const save = chapterProfileFieldSave(update);
   const row = (view: ChapterProfileView, value: string | null) => (
     <Row
       key={view}

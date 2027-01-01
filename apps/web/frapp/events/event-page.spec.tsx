@@ -949,6 +949,25 @@ function draftOf(meeting: { id: string; event_name: string }) {
 describe("who reads the minutes (#7891)", () => {
   const meeting = { id: "meeting-1", event_name: "Chapter" };
 
+  it("says why a draft under its event didn't post", () => {
+    state.page = ready({ phase: "past" });
+    const draft = draftOf(meeting);
+    state.minutes = {
+      ...draft,
+      editor: {
+        ...draft.editor,
+        failure: { kind: "post", error: { status: 429 } },
+        clearFailure: vi.fn(),
+      },
+    };
+    render(<EventPage eventId="e1" />);
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+      }),
+    );
+  });
+
   it("puts a draft's readers on its ticket, where they are picked before it posts", () => {
     state.page = ready({ phase: "past" });
     state.minutes = draftOf(meeting);

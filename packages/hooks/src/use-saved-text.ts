@@ -7,10 +7,18 @@ const SAVED_MS = 2000;
 export type SavedTextOptions = {
   /** What is stored. The control follows it until something is typed. */
   value: string;
-  /** Resolves `true` once stored, or the words of the failure. */
-  onSave: (next: string) => Promise<true | string>;
-  /** What is wrong with what was typed, or `null` when it can be sent. */
-  check?: (next: string) => string | null;
+  /**
+   * Resolves `true` once stored, or the words of the failure. Both are
+   * trimmed-and-weighed already: a save that compares `next` with the page's
+   * own copy, which can be older than `stored`, drops the old text typed back
+   * while the change was still saving.
+   */
+  onSave: (next: string, stored: string) => Promise<true | string>;
+  /**
+   * What is wrong with what was typed, over what is stored, or `null` when it
+   * can be sent.
+   */
+  check?: (next: string, stored: string) => string | null;
   /** A blank is never sent: leaving it blank puts the stored text back. */
   required?: boolean;
 };
@@ -26,7 +34,7 @@ export type SavedTextOptions = {
  * - A `commit` while a save is out waits for it, and is weighed against what
  *   that save stored: typing the old text back is a change, and is sent.
  *   Typing again before the save lands takes the wait back, so half a word
- *   is never sent.
+ *   is never sent. Closing the control doesn't: what waits still goes.
  * - A save that fails puts the stored text back and says why in an error
  *   toast, also when the control has closed since.
  * - A problem `check` finds is said before anything is sent, and what was
@@ -69,10 +77,14 @@ export function useSavedText(
   const waiting = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
-  const sayToast = useRef(toasts.errorToast);
+  // What the newest render handed in, for a save that waited, and for what is
+  // said after the control closed.
+  const latest = useRef({ onSave, check, errorToast: toasts.errorToast });
   useEffect(() => {
-    sayToast.current = toasts.errorToast;
-  }, [toasts.errorToast]);
+    latest.current = { onSave, check, errorToast: toasts.errorToast };
+  });
+  const toastLine = (line: string) =>
+    latest.current.errorToast({ line, track: TRACK });
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -80,15 +92,17 @@ export function useSavedText(
       if (timer.current) clearTimeout(timer.current);
       // Closed on what couldn't be sent: its reason goes with the control.
       if (problemRef.current) {
-        sayToast.current({ line: problemRef.current, track: TRACK });
+        latest.current.errorToast({ line: problemRef.current, track: TRACK });
       }
     };
   }, []);
 
   const stored = landed ?? value;
 
-  // `base` is what is stored as far as this call knows.
-  const commit = async (base: string): Promise<void> => {
+  // `base` is what is stored as far as this call knows. `waited` is one that
+  // went in behind a save that was out: it leaves that save's failure said
+  // until it lands itself.
+  const commit = async (base: string, waited = false): Promise<void> => {
     const typed = draftRef.current;
     if (typed === null) return;
     if (sending.current) {
@@ -101,22 +115,29 @@ export function useSavedText(
       setProblem(null);
       return;
     }
-    const found = check?.(next) ?? null;
+    const found = latest.current.check?.(next, base) ?? null;
     setProblem(found);
-    if (found) return;
-    setFailure(null);
-    setSaved(false);
-    sending.current = true;
-    const result = await onSave(next);
-    sending.current = false;
-    if (!mounted.current) {
-      if (result !== true) sayToast.current({ line: result, track: TRACK });
+    if (found) {
+      if (!mounted.current) toastLine(found);
       return;
     }
+    if (!waited) setFailure(null);
+    setSaved(false);
+    sending.current = true;
+    const over = valueRef.current;
+    const result = await latest.current.onSave(next, base);
+    sending.current = false;
     const untouched = draftRef.current === typed;
-    if (result === true) {
-      setLanded(next === valueRef.current ? null : next);
+    if (!mounted.current) {
+      if (result !== true) toastLine(result);
+    } else if (result === true) {
+      // A page that read the save back while it was out shows what was
+      // stored ("50"), not what was typed ("050").
+      const now = valueRef.current;
+      const readBack = now !== over && now !== base;
+      setLanded(readBack || next === now ? null : next);
       if (untouched) setDraft(null);
+      setFailure(null);
       setSaved(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setSaved(false), SAVED_MS);
@@ -126,7 +147,7 @@ export function useSavedText(
     }
     if (waiting.current) {
       waiting.current = false;
-      await commit(result === true ? next : base);
+      await commit(result === true ? next : base, true);
     }
   };
 

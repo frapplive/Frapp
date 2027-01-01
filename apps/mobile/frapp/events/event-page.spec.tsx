@@ -823,6 +823,19 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = null;
   });
 
+  it("says why a draft under its event didn't post", async () => {
+    state.minutes = draftMinutes({
+      failure: { kind: "post", error: { status: 429 } },
+    });
+    await draw();
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+      }),
+    );
+  });
+
   it("asks before its back leaves words someone else's save kept from saving", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = draftMinutes({ stale: true, dirty: true });

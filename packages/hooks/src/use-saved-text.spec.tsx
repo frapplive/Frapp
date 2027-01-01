@@ -51,7 +51,7 @@ describe("useSavedText", () => {
     await name.leave();
     await name.leave();
     await save.land();
-    expect(save.onSave.mock.calls).toEqual([["Rush week"]]);
+    expect(save.onSave.mock.calls).toEqual([["Rush week", "Rush"]]);
     expect(name.now()).toMatchObject({ shown: "Rush week", saved: true });
     act(() => vi.advanceTimersByTime(2000));
     expect(name.now().saved).toBe(false);
@@ -75,7 +75,11 @@ describe("useSavedText", () => {
     await name.leave();
     expect(save.onSave).toHaveBeenCalledTimes(1);
     await save.land();
-    expect(save.onSave.mock.calls).toEqual([["Recruitment"], ["Rush"]]);
+    // Each with what is stored by then, for a save that needs to know.
+    expect(save.onSave.mock.calls).toEqual([
+      ["Recruitment", "Rush"],
+      ["Rush", "Recruitment"],
+    ]);
     await save.land();
     expect(name.now().shown).toBe("Rush");
   });
@@ -88,7 +92,18 @@ describe("useSavedText", () => {
     name.type("Rush week");
     await name.leave();
     await save.land("That name is taken.");
-    expect(save.onSave.mock.calls).toEqual([["Recruitment"], ["Rush week"]]);
+    expect(save.onSave.mock.calls).toEqual([
+      ["Recruitment", "Rush"],
+      ["Rush week", "Rush"],
+    ]);
+    // The first one's failure is said all the same, until the second lands.
+    expect(toasts.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "That name is taken." }),
+    );
+    expect(toasts.dismissToast).not.toHaveBeenCalled();
+    await save.land();
+    expect(toasts.dismissToast).toHaveBeenCalled();
+    expect(name.now()).toMatchObject({ shown: "Rush week", saved: true });
   });
 
   it("never sends half a word: typing again before the save lands takes the wait back", async () => {
@@ -104,7 +119,7 @@ describe("useSavedText", () => {
     expect(name.now().shown).toBe("Rush we");
     name.type("Rush week");
     await name.leave();
-    expect(save.onSave).toHaveBeenLastCalledWith("Rush week");
+    expect(save.onSave).toHaveBeenLastCalledWith("Rush week", "Recruitment");
   });
 
   it("shows what it stored until the page reads it, then what the page reads", async () => {
@@ -116,6 +131,76 @@ describe("useSavedText", () => {
     // Put back from somewhere else.
     name.read("Rush");
     expect(name.now().shown).toBe("Rush");
+  });
+
+  it("shows what was stored, not what was typed, once the page read it back during the save", async () => {
+    const save = slowSave();
+    const limit = field({ value: "30", onSave: save.onSave });
+    limit.type("050");
+    await limit.leave();
+    limit.read("50");
+    await save.land();
+    expect(limit.now().shown).toBe("50");
+  });
+
+  it("keeps newer text shown while the page is still reading the save before it", async () => {
+    const save = slowSave();
+    const name = field({ value: "Rush", onSave: save.onSave });
+    name.type("Recruitment");
+    await name.leave();
+    name.type("Rush week");
+    await name.leave();
+    await save.land();
+    name.read("Recruitment");
+    await save.land();
+    expect(name.now().shown).toBe("Rush week");
+  });
+
+  it("still sends what was waiting when the control closes first, and says why if it can't", async () => {
+    const save = slowSave();
+    const name = field({ value: "Rush", onSave: save.onSave });
+    name.type("Recruitment");
+    await name.leave();
+    name.type("Rush week");
+    await name.leave();
+    name.close();
+    await save.land();
+    expect(save.onSave).toHaveBeenLastCalledWith("Rush week", "Recruitment");
+    await save.land("That name is taken.");
+    expect(toasts.errorToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "That name is taken." }),
+    );
+
+    const limit = field({
+      value: "50",
+      onSave: save.onSave,
+      check: (next) => (Number(next) > 100 ? "Up to 100." : null),
+    });
+    limit.type("60");
+    await limit.leave();
+    limit.type("400");
+    await limit.leave();
+    limit.close();
+    await save.land();
+    expect(save.onSave).toHaveBeenCalledTimes(3);
+    expect(toasts.errorToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Up to 100." }),
+    );
+  });
+
+  it("checks what waited against what the save before it stored", async () => {
+    const save = slowSave();
+    const check = vi.fn((next: string, stored: string) =>
+      !next && stored ? "It can't be removed." : null,
+    );
+    const year = field({ value: "", onSave: save.onSave, check });
+    year.type("1901");
+    await year.leave();
+    year.type("");
+    await year.leave();
+    await save.land();
+    expect(year.now().problem).toBe("It can't be removed.");
+    expect(save.onSave).toHaveBeenCalledTimes(1);
   });
 
   it("puts the stored text back and says why when a save fails", async () => {

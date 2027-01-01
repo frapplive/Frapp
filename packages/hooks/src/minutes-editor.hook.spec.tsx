@@ -250,6 +250,28 @@ describe("useMinutesEditor", () => {
     expect(ready(result).failure).toBeNull();
   });
 
+  it("says a failed autosave once and waits for the next keystroke, keeping Not saved", async () => {
+    state.update = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    const errorToast = vi.fn(() => 1);
+    const { result } = renderHook(() => {
+      const editor = useMinutesEditor("m1");
+      useMinutesFailureToast(
+        errorToast,
+        editor.status === "ready" ? editor : null,
+      );
+      return editor;
+    });
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS * 5);
+    });
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(ready(result).failure?.kind).toBe("save");
+  });
+
   it("reports a failed post and keeps every word", async () => {
     state.post = vi.fn(async () => {
       throw { status: 500 };
