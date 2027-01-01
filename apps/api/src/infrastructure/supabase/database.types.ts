@@ -1265,7 +1265,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20270101220721` (#9507). Moves a turned-in bounty claim to confirmed
+       * `20270101233330` (#9507). Moves a turned-in bounty claim to confirmed
        * and writes its rush points entry in one transaction. Empty when the
        * claim isn't turned in or the decider is its member. Service role only.
        */
@@ -3564,7 +3564,7 @@ export interface Database {
         Returns: SuggestionReadResult;
       };
       /**
-       * `20270101220721` (#9507). Starts a member's claim on a bounty under a
+       * `20270101233330` (#9507). Starts a member's claim on a bounty under a
        * lock on it, so its seats and per-member limit hold. Raises
        * `rush_bounty.<reason>` when it can't. Service role only.
        */

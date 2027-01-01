@@ -2,7 +2,7 @@
  * The recruitment bounty board's limits and words (#9507,
  * `spec/behavior/rush.md` § Bounties), shared by the API's checks and both
  * apps' forms. The database holds the same limits as check constraints
- * (`20270101220721_rush_bounties.sql`).
+ * (`20270101233330_rush_bounties.sql`).
  */
 
 export const RUSH_BOUNTY_TITLE_MAX = 80;
