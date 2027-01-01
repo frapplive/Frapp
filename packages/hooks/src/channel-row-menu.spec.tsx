@@ -55,10 +55,11 @@ const on = {
   delete: vi.fn(),
   pinFailed: vi.fn(),
 };
-const model = (unread = false) =>
+const COMMITTEES = [{ id: CATEGORY, name: "Committees" }];
+const model = (unread = false, categories = COMMITTEES) =>
   renderHook(() =>
     useChannelRowMenuModel({
-      categories: [{ id: CATEGORY, name: "Committees" }],
+      categories,
       isUnread: () => unread,
       onError: vi.fn(),
       on,
@@ -112,6 +113,16 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     expect(on.newChannel).toHaveBeenLastCalledWith(null);
     expect(menus.sectionRowsFor("pinned")).toEqual([]);
     expect(menus.sectionRowsFor("direct")).toEqual([]);
+  });
+
+  it("offers nothing in a category it doesn't have yet, where New channel would be open to everyone", () => {
+    state.permissions = ["channels:create", "channels:manage"];
+    const menus = model(false, []);
+    expect(menus.sectionRowsFor(`category:${CATEGORY}`)).toEqual([]);
+    expect(
+      rowsOnly(menus.rowsFor(channel)).map((row) => row.key),
+    ).not.toContain("new-channel");
+    expect(rowsOnly(menus.sectionRowsFor("channels"))).toHaveLength(1);
   });
 
   it("lists a channel's rows in one order: details first, then Notifications, Pinned messages, Photo album, Mark as read, Pin, Copy link; Delete last", () => {

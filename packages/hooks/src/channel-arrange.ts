@@ -40,6 +40,10 @@ export type ArrangeEntry =
       key: string;
       id: string;
       name: string;
+      /**
+       * The channel's own category. One the categories don't have (theirs is
+       * the older copy) draws the channel in the default group.
+       */
       categoryId: string | null;
       isPrivate: boolean;
     };
@@ -69,7 +73,7 @@ export function arrangeEntries(
         key: `channel:${c.id}`,
         id: c.id,
         name: c.name,
-        categoryId,
+        categoryId: c.category_id,
         isPrivate: c.type === "PRIVATE",
       }));
   return [
@@ -102,6 +106,10 @@ function dropIndex(from: number, rows: number, count: number): number {
  * that saves it: the whole section it landed in, top to bottom, which also
  * moves it there from another section (`PUT /v1/channels/order` files every
  * listed channel under that category). `null` when nothing moved.
+ *
+ * A channel only drawn in the default group, its own category not in the list
+ * yet, is never saved as in no category: that would take it out of its
+ * category for the whole chapter.
  */
 export function moveChannelEntry(
   entries: readonly ArrangeEntry[],
@@ -124,11 +132,15 @@ export function moveChannelEntry(
   const heading = next[headingAt]!;
   if (heading.kind !== "heading") return null;
   const categoryId = heading.categoryId;
+  const categoryMissing = !entries.some(
+    (entry) => entry.kind === "heading" && entry.categoryId === held.categoryId,
+  );
+  if (categoryId === null && categoryMissing) return null;
   const ids: string[] = [];
   for (let i = headingAt + 1; i < next.length; i += 1) {
     const entry = next[i]!;
     if (entry.kind === "heading") break;
-    ids.push(entry.id);
+    if (i === target || entry.categoryId === categoryId) ids.push(entry.id);
   }
   next[target] = { ...held, categoryId };
   return {
