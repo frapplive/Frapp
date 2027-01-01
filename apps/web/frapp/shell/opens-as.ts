@@ -1,4 +1,8 @@
-import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  DOCKED_PANELS,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
 import { addressWith } from "@/lib/address/address";
 import {
@@ -6,7 +10,7 @@ import {
   CALENDAR_TASKS_PATH,
   NEW_TASK_INTENT,
 } from "../tasks/task-paths";
-import { MINUTES_PATH } from "../resources/resource-paths";
+import { MINUTES_PATH, NEW_MINUTES_INTENT } from "../resources/resource-paths";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /**
@@ -31,8 +35,45 @@ export type RecordKind =
   | "minutes"
   | "edit-minutes"
   | "transcript"
+  | "file"
+  | "folder"
+  | "permissions"
+  | "upload"
+  | "import-folder"
+  | "drive-settings"
+  | "new-minutes"
+  | "album"
+  | "conversation"
+  | "profile"
+  | "prospect"
+  | "bid-vote"
+  | "candidate"
+  | "recruiting-chapter"
+  | "council-form"
+  | "council-chapter"
+  | "council-event"
+  | "edit-council-event"
+  | "new-council-event"
+  | "suggestion"
+  | "edit-suggestion"
+  | "new-suggestion"
   | "whats-new"
   | "settings";
+
+/**
+ * A level of its own place too. Opened there, or by a link from outside, it
+ * is one of the place's pages; over another page it is a record.
+ */
+export type LevelKind = "folder" | "album" | "conversation";
+
+const LEVELS: readonly RecordKind[] = [
+  "folder",
+  "album",
+  "conversation",
+] satisfies LevelKind[];
+
+export const isLevel = (kind: RecordKind): kind is LevelKind =>
+  LEVELS.includes(kind);
 
 /** Where a record opens when the press doesn't say. */
 export type RecordAt =
@@ -56,16 +97,21 @@ export type OpenRecord = {
   key: string;
   /** `null`: as a place, unless the press says where (a conversation). */
   at: RecordAt | null;
-  /**
-   * A level of its own place too: a folder, an album, a conversation. Opened
-   * there, or by a link from outside, its place draws it as one of its pages.
-   */
-  level?: boolean;
   /** The place it is opened over from a link, and its arrow's name then. */
   home: string;
 };
 
-const { events } = WEB_ADDRESS_PARAMS;
+const {
+  events,
+  documents,
+  photos,
+  rush,
+  chat,
+  councilRecruitment,
+  councilChapters,
+  councilEvents,
+  suggestions,
+} = WEB_ADDRESS_PARAMS;
 const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /** What a record adds to its place's address, which its home leaves out. */
@@ -92,8 +138,11 @@ const without = (address: string, names: readonly string[]) =>
 
 type Row = Omit<OpenRecord, "home" | "key"> & { key?: string; home?: string };
 
+/** What a place's address opens over it, `null` when that is the place. */
+type Rows = (query: URLSearchParams, address: string) => Row | null;
+
 /** What Calendar's address opens over its list, most specific first. */
-function inCalendar(query: URLSearchParams, address: string): Row | null {
+const inCalendar: Rows = (query, address) => {
   const id = (name: string) => query.get(name);
   const editing = query.has(events.edit);
   // A form that changes a record closes to it.
@@ -134,7 +183,182 @@ function inCalendar(query: URLSearchParams, address: string): Row | null {
   return editing
     ? { kind: "edit-posting", id: posting, at: "side", home: changed }
     : { kind: "posting", id: posting, at: "side", home: tasks };
-}
+};
+
+/** Resources: a file, its forms, and every folder, meeting list and class. */
+const inResources: Rows = (query, address) => {
+  const closed = (...names: string[]) => without(address, [NEW, ...names]);
+  const id = (name: string) => query.get(name);
+  if (id(NEW) === NEW_MINUTES_INTENT) {
+    return { kind: "new-minutes", id: "", at: "side", home: MINUTES_PATH };
+  }
+  const access = id(documents.access);
+  if (access) {
+    return {
+      kind: "permissions",
+      id: access,
+      at: "side",
+      home: closed(documents.access),
+    };
+  }
+  const form = (
+    {
+      [DOCKED_PANELS.documents.upload]: "upload",
+      [DOCKED_PANELS.documents.import]: "import-folder",
+      drive: "drive-settings",
+    } as const satisfies Record<string, RecordKind>
+  )[id(documents.panel) ?? ""];
+  if (form) {
+    return { kind: form, id: "", at: "side", home: closed(documents.panel) };
+  }
+  const file = id(documents.document);
+  if (file) {
+    return {
+      kind: "file",
+      id: file,
+      at: "middle",
+      home: closed(documents.document),
+    };
+  }
+  return [documents.folder, documents.type, documents.view].some((name) =>
+    query.has(name),
+  )
+    ? levelOf(PLACE_PATHS.resources, "folder")
+    : null;
+};
+
+/** A level a place draws itself, in one pane however deep it goes. */
+const levelOf = (path: string, kind: LevelKind): Row => ({
+  kind,
+  id: "",
+  key: path,
+  at: "middle",
+  home: path,
+});
+
+const inPhotos: Rows = (query) =>
+  query.has(photos.album) ? levelOf(PLACE_PATHS.photos, "album") : null;
+
+/** A conversation is a place, unless the press says to open it beside one. */
+const conversationOn =
+  (path: string): Rows =>
+  (query) => {
+    const id = query.get(chat.channel);
+    return id ? { kind: "conversation", id, at: null, home: path } : null;
+  };
+
+/** The first of these the address names, closing to the address without it. */
+const firstOf =
+  (...rows: readonly [param: string, kind: RecordKind, at: RecordAt][]): Rows =>
+  (query, address) => {
+    const row = rows.find(([param]) => query.has(param));
+    if (!row) return null;
+    const [param, kind, at] = row;
+    return {
+      kind,
+      id: query.get(param)!,
+      at,
+      home: without(
+        address,
+        rows.map(([each]) => each),
+      ),
+    };
+  };
+
+/** A council's Calendar: an event, with one chapter's people a part of it. */
+const inCouncilCalendar: Rows = (query, address) => {
+  const closed = (...names: string[]) => without(address, names);
+  if (query.has(NEW)) {
+    return {
+      kind: "new-council-event",
+      id: "",
+      at: "middle",
+      home: closed(NEW),
+    };
+  }
+  const id = query.get(councilEvents.event);
+  if (!id) return null;
+  return query.has(councilEvents.edit)
+    ? {
+        kind: "edit-council-event",
+        id,
+        at: "middle",
+        home: closed(councilEvents.edit),
+      }
+    : {
+        kind: "council-event",
+        id,
+        at: "side",
+        home: closed(councilEvents.event, councilEvents.chapter),
+      };
+};
+
+/** The suggestions board: one of them, and the form for a new one. */
+const inSuggestions: Rows = (query, address) => {
+  const closed = (...names: string[]) => without(address, names);
+  if (query.get(suggestions.panel) === DOCKED_PANELS.suggestions.new) {
+    return {
+      kind: "new-suggestion",
+      id: "",
+      at: "side",
+      home: closed(suggestions.panel),
+    };
+  }
+  const id = query.get(suggestions.suggestion);
+  if (!id) return null;
+  return query.has(suggestions.edit)
+    ? {
+        kind: "edit-suggestion",
+        id,
+        at: "side",
+        home: closed(suggestions.edit),
+      }
+    : {
+        kind: "suggestion",
+        id,
+        at: "side",
+        home: closed(suggestions.suggestion),
+      };
+};
+
+/** Each place that something opens over. */
+const AT_PLACES: Readonly<Record<string, Rows>> = {
+  [CHAT_PATH]: conversationOn(CHAT_PATH),
+  [PLACE_PATHS.messages]: conversationOn(PLACE_PATHS.messages),
+  [PLACE_PATHS.calendar]: inCalendar,
+  [PLACE_PATHS.resources]: inResources,
+  [PLACE_PATHS.photos]: inPhotos,
+  // A vote is the whole chapter's to look at, by itself.
+  [PLACE_PATHS.recruitment]: firstOf(
+    [rush.vote, "bid-vote", "alone"],
+    [rush.prospect, "prospect", "side"],
+  ),
+  [PAGE_PATHS.councilRecruitment]: firstOf(
+    [councilRecruitment.form, "council-form", "alone"],
+    [councilRecruitment.candidate, "candidate", "side"],
+    [councilRecruitment.chapter, "recruiting-chapter", "side"],
+  ),
+  [PAGE_PATHS.chapters]: firstOf([
+    councilChapters.chapter,
+    "council-chapter",
+    "side",
+  ]),
+  [PAGE_PATHS.councilCalendar]: inCouncilCalendar,
+  [PAGE_PATHS.suggestions]: inSuggestions,
+  // Your Profile, over the Directory from a link.
+  [PAGE_PATHS.profile]: () => ({
+    kind: "profile",
+    id: "",
+    at: "side",
+    home: PLACE_PATHS.directory,
+  }),
+  [PAGE_PATHS.whatsNew]: () => ({
+    kind: "whats-new",
+    id: "",
+    at: "alone",
+    home: CHAT_PATH,
+  }),
+};
 
 /** `/meetings/<id>`: minutes to read, and `/transcript` theirs. */
 const MEETING_PATH = /^\/meetings\/([^/]+)(?:\/(notes|transcript))?$/;
@@ -178,19 +402,9 @@ function rowAt(
       home: MINUTES_PATH,
     };
   }
-  switch (pathname) {
-    case PLACE_PATHS.calendar:
-      return inCalendar(query, address);
-    case PAGE_PATHS.whatsNew:
-      return {
-        kind: "whats-new",
-        id: "",
-        at: "alone",
-        home: CHAT_PATH,
-      };
-    default:
-      return null;
-  }
+  return Object.hasOwn(AT_PLACES, pathname)
+    ? AT_PLACES[pathname]!(query, address)
+    : null;
 }
 
 /** The path and the query of an address of ours. */
@@ -227,6 +441,16 @@ const IN_THE_SAME_PANE: Readonly<
   task: ["task", "edit-task"],
   posting: ["edit-posting"],
   minutes: ["edit-minutes"],
+  // A study session in your hours.
+  profile: ["event"],
+  // A chapter's candidate, a candidate's chapter, an event a chapter came to.
+  candidate: ["recruiting-chapter"],
+  "recruiting-chapter": ["candidate"],
+  "council-chapter": ["council-event"],
+  "council-event": ["council-event"],
+  // One like what is being written.
+  "new-suggestion": ["suggestion"],
+  suggestion: ["edit-suggestion"],
 };
 
 export const opensInPlaceOf = (from: RecordKind, to: RecordKind): boolean =>

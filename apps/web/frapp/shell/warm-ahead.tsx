@@ -18,7 +18,7 @@ import {
   prefetchConversationMessages,
 } from "../chat/prefetch-conversation";
 import { useKeepPagesReady } from "./page-views";
-import { recordAt, type OpenRecord } from "./opens-as";
+import { isLevel, recordAt, type OpenRecord } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS, SHELL_PAGES } from "./pages";
 import { usePlacePathname } from "./use-address";
 import { usePrefetchPages } from "@repo/ui/web/page-move";
@@ -44,7 +44,7 @@ function readsAt(path: string): PageWithReads | null {
 
 /** Whether what an address opens stands over the page, and not as a place. */
 const isOver = (record: OpenRecord | null): boolean =>
-  record !== null && !record.level;
+  record !== null && !isLevel(record.kind);
 
 /** Reads an address of one of the shell's places, or `null` for any other. */
 export function warmTargetOf(address: string): WarmTarget | null {

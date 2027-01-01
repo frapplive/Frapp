@@ -33,6 +33,46 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "edit-minutes m1 middle",
     "/documents?type=minutes",
   ],
+  [
+    "/documents?folder=f1&document=d1",
+    "file d1 middle",
+    "/documents?folder=f1",
+  ],
+  [
+    "/documents?document=d1&access=d1",
+    "permissions d1 side",
+    "/documents?document=d1",
+  ],
+  ["/documents?folder=f1&panel=upload", "upload  side", "/documents?folder=f1"],
+  [
+    "/documents?type=minutes&new=minutes",
+    "new-minutes  side",
+    "/documents?type=minutes",
+  ],
+  ["/documents?view=backwork&class=MATH 2010", "folder  middle", "/documents"],
+  ["/photos?album=a1", "album  middle", "/photos"],
+  ["/messages?channel=c1", "conversation c1 null", "/messages"],
+  ["/profile?open=points", "profile  side", "/members"],
+  ["/rush?view=signups&prospect=p1", "prospect p1 side", "/rush?view=signups"],
+  ["/rush?vote=v1", "bid-vote v1 alone", "/rush"],
+  [
+    "/recruitment?season=s1&candidate=c1",
+    "candidate c1 side",
+    "/recruitment?season=s1",
+  ],
+  ["/recruitment?form=1", "council-form 1 alone", "/recruitment"],
+  ["/chapters?chapter=c1", "council-chapter c1 side", "/chapters"],
+  [
+    "/council-events?council-event=v1",
+    "council-event v1 side",
+    "/council-events",
+  ],
+  [
+    "/suggestions?suggestion=s1&edit=1",
+    "edit-suggestion s1 side",
+    "/suggestions?suggestion=s1",
+  ],
+  ["/suggestions?panel=new", "new-suggestion  side", "/suggestions"],
   ["/whats-new", "whats-new  alone", "/chat"],
   ["/settings/roles", "settings  window", "/chat"],
 ];
@@ -44,12 +84,10 @@ describe("what each address opens", () => {
     expect(record?.home).toBe(home);
   });
 
-  it.each([
-    "/chat?channel=c1",
-    "/events?day=2026-08-04",
-    "/documents",
-    "/photos",
-  ])("%s is a place", (address) => expect(recordAt(address)).toBeNull());
+  it.each(["/chat", "/events?day=2026-08-04", "/documents", "/photos"])(
+    "%s is a place",
+    (address) => expect(recordAt(address)).toBeNull(),
+  );
 
   it("keeps an event in its pane through its parts, and a file in its own", () => {
     expect(recordAt("/events?event=e1&part=tasks")?.key).toBe(

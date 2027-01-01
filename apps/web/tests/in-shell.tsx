@@ -43,7 +43,7 @@ export function inShell({
   wrapper: Wrapper = ({ children }) => children,
 }: {
   at: string;
-  draw: (screen: Screen) => ReactNode;
+  draw: (at: { address: string }) => ReactNode;
   /** The window's width: room for two panes, for one, or one and a rail. */
   form?: "wide" | "narrow" | "rail";
   /** Frapp Intelligence, open beside the page or over it. */
@@ -56,10 +56,12 @@ export function inShell({
     window.dispatchEvent(new Event("resize"));
   };
   resize({ wide: 1440, narrow: 1000, rail: 600 }[form]);
-  const drawn = vi.spyOn(pageViews, "drawnAt").mockImplementation((screen) => ({
-    warm: () => Promise.resolve(),
-    draw: () => draw(screen),
-  }));
+  const drawn = vi
+    .spyOn(pageViews, "drawnAt")
+    .mockImplementation((address) => ({
+      warm: () => Promise.resolve(),
+      draw: () => draw({ address }),
+    }));
   onTestFinished(() => {
     drawn.mockRestore();
     act(() => {

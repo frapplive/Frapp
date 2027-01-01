@@ -39,7 +39,6 @@ import { warmQuietly } from "./page-code";
 import { drawnAt, isOwnPage, type Drawn } from "./page-views";
 import { shellPageFor } from "./pages";
 import {
-  landsAs,
   paneKeyOf,
   panesOf,
   underWindow,
@@ -85,7 +84,7 @@ function ownAddress(href: string): { page: Drawn; address: string } | null {
   if (url.origin !== window.location.origin) return null;
   const to = landsAt(url);
   const address = to.pathname + to.search + to.hash;
-  const page = drawnAt(landsAs(address));
+  const page = drawnAt(address);
   return page && { page, address };
 }
 
@@ -181,7 +180,7 @@ export function ScreenPanes({
   const arriving = useOldAddressArrival();
   useTitleFollowsAddress(screen);
   if (arriving) return <FrappLoading />;
-  if (!drawnAt(screen)) return children;
+  if (!drawnAt(screen.address)) return children;
   const front = underWindow(screen);
   const placed = panesOf(screen, single);
   const middle = placed.find((pane) => pane.spot === "middle")!;
@@ -382,7 +381,7 @@ function Framed({
   ]);
   const { pathname } = partsOf(screen.address);
   const drawn = useMemo(
-    () => drawnAt(screen),
+    () => drawnAt(screen.address),
     // Which page it is, not where that page's address has moved to since.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [paneKey, pathname],
@@ -395,7 +394,7 @@ function WindowHost({ screen }: { screen: Screen }) {
   return (
     <PageHost paneKey={paneKeyOf(screen)} screen={screen}>
       <PaneFrameContext value={null}>
-        {drawnAt(screen)?.draw()}
+        {drawnAt(screen.address)?.draw()}
       </PaneFrameContext>
     </PageHost>
   );
@@ -432,7 +431,7 @@ function useTitleFollowsAddress(screen: Screen) {
       ? (shellPageFor(partsOf(at.address).pathname)?.title ?? page(at.over))
       : undefined;
   // A dead address keeps the title its own page has.
-  const name = drawnAt(screen) ? page(screen) : undefined;
+  const name = drawnAt(screen.address) ? page(screen) : undefined;
   useEffect(() => {
     if (!name) return;
     const at = document.title.lastIndexOf(" · ");

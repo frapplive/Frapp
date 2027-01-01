@@ -1,5 +1,11 @@
 import type { OpensAt } from "@repo/ui/web/page-move";
-import { opensInPlaceOf, partsOf, recordAt, type OpenRecord } from "./opens-as";
+import {
+  isLevel,
+  opensInPlaceOf,
+  partsOf,
+  recordAt,
+  type OpenRecord,
+} from "./opens-as";
 
 /**
  * What the window shows: one page, or a record over the page it was pressed
@@ -52,7 +58,7 @@ export const paneKeyOf = (screen: Screen): string =>
 function keyAt(screen: Screen, address: string): string {
   const record = recordAt(address);
   // A place draws its own levels, a folder or an album, over nothing.
-  return record && (screen.over || !record.level)
+  return record && (screen.over || !isLevel(record.kind))
     ? record.key
     : pathOf(address);
 }
@@ -60,7 +66,7 @@ function keyAt(screen: Screen, address: string): string {
 /** How an address opens from outside: a link, the address bar, a new tab. */
 export function landsAs(address: string): Screen {
   const record = recordAt(address);
-  if (!record || record.level) return placeAt(address);
+  if (!record || isLevel(record.kind)) return placeAt(address);
   const over = landsAs(record.home);
   const opener = over.over && recordAt(over.address);
   if (opener && opensInPlaceOf(opener.kind, record.kind)) {
@@ -215,7 +221,7 @@ export function opened(
   const record = recordAt(address);
   /** Whether `address` is the page `screen` has open, or a part of it. */
   const same = (screen: Screen) =>
-    at && record?.level
+    at && record && isLevel(record.kind)
       ? recordAt(screen.address)?.key === record.key
       : keyAt(screen, address) === paneKeyOf(screen);
   const moved = (screen: Screen): Move | null =>

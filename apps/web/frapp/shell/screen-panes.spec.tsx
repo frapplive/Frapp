@@ -7,8 +7,7 @@ import { Link, useOpen, usePathname } from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
-import { recordAt } from "./opens-as";
-import type { Screen } from "./screen";
+import { isLevel, recordAt } from "./opens-as";
 import { useAddress, useCameBack, useOpenId } from "./use-address";
 
 vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
@@ -82,13 +81,15 @@ const ALL = [
   "/chat",
 ];
 
-function Drawn({ address }: Screen) {
+function Drawn({ address }: { address: string }) {
   usePathname();
   const record = recordAt(address);
   return (
     <Page
       name={
-        record ? `${record.kind} ${record.id}`.trim() : address.split("?")[0]!
+        record && !isLevel(record.kind)
+          ? `${record.kind} ${record.id}`.trim()
+          : address.split("?")[0]!
       }
       links={ALL}
     />

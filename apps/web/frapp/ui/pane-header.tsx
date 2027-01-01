@@ -87,7 +87,8 @@ import { Symbol } from "@repo/ui/web/symbol";
  * from, its expand and its X are the shell's (`PaneFrame`): a page passes
  * `back` only for a level of its own, and `onClose` only in a pane it opened
  * beside itself. The shell's arrow is the crumb for a page that draws its own
- * name (`titleHidden`), and stands before the title of any other (R4File).
+ * name (`titleHidden`), and stands before the title of any other (R4File), or
+ * before a page's `path`: a folder opened over a chat goes back to the chat.
  *
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
@@ -403,7 +404,7 @@ export function PaneHeader(given: PaneHeaderProps) {
   const compact = wantsCompact || frame?.spot === "side";
   const framed = frame?.back;
   const out =
-    framed && !ownBack && !path
+    framed && !ownBack
       ? { to: framed.to, onBack: () => onLeave(framed.onBack, "back") }
       : undefined;
   // A page that draws its own name has the arrow say where it goes. Any other
@@ -570,7 +571,9 @@ export function PaneHeader(given: PaneHeaderProps) {
             ) : path && tight && !compact ? (
               // No room for two names at the title's size: the arrow goes back.
               <>
-                <PaneBack to={path.from} onBack={path.onBack} />
+                {arrow ? null : (
+                  <PaneBack to={path.from} onBack={path.onBack} />
+                )}
                 <h1
                   ref={setTitle}
                   className={cn(

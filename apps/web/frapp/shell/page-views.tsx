@@ -14,9 +14,14 @@ import {
 } from "../settings/settings-page-views";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { partsOf, recordAt, type RecordKind } from "./opens-as";
+import {
+  isLevel,
+  partsOf,
+  recordAt,
+  type LevelKind,
+  type RecordKind,
+} from "./opens-as";
 import { view, warmQuietly, type View } from "./page-code";
-import { landsAs, type Screen } from "./screen";
 
 /**
  * The shell's pages, drawn by the shell (#9423).
@@ -139,8 +144,13 @@ const PAGES: Readonly<Record<string, Drawn>> = {
   "/recruitment": drawnBy(councilRecruitment),
 };
 
-/** What each record draws, over a page (`opens-as.ts`). */
-const RECORDS: Readonly<Record<Exclude<RecordKind, "settings">, Drawn>> = {
+/**
+ * What each record draws, over a page (`opens-as.ts`). A level of a place (a
+ * folder, an album, a conversation) is drawn by the place's own page.
+ */
+const RECORDS: Readonly<
+  Record<Exclude<RecordKind, "settings" | LevelKind>, Drawn>
+> = {
   event: drawnBy(calendarRecord),
   "edit-event": drawnBy(calendarRecord),
   "new-event": drawnBy(calendarRecord),
@@ -153,6 +163,28 @@ const RECORDS: Readonly<Record<Exclude<RecordKind, "settings">, Drawn>> = {
   minutes: drawnBy(meeting),
   transcript: drawnBy(meeting),
   "edit-minutes": drawnBy(calendarRecord),
+  file: drawnBy(resources),
+  permissions: drawnBy(resources),
+  upload: drawnBy(resources),
+  "import-folder": drawnBy(resources),
+  "drive-settings": drawnBy(resources),
+  "new-minutes": drawnBy(resources),
+  profile: {
+    warm: directory.warm,
+    draw: () => <directory.Draw own />,
+  },
+  prospect: drawnBy(recruitment),
+  "bid-vote": drawnBy(recruitment),
+  candidate: drawnBy(councilRecruitment),
+  "recruiting-chapter": drawnBy(councilRecruitment),
+  "council-form": drawnBy(councilRecruitment),
+  "council-chapter": drawnBy(chapters),
+  "council-event": drawnBy(councilCalendar),
+  "edit-council-event": drawnBy(councilCalendar),
+  "new-council-event": drawnBy(councilCalendar),
+  suggestion: drawnBy(suggestions),
+  "edit-suggestion": drawnBy(suggestions),
+  "new-suggestion": drawnBy(suggestions),
   "whats-new": drawnBy(whatsNew),
 };
 
@@ -187,21 +219,18 @@ function settingsAt(pathname: string): Drawn | null {
     : null;
 }
 
-/** What a screen's own pane draws, `null` for an address left to Next. */
-export function drawnAt({ address, over }: Screen): Drawn | null {
+/** What an address's pane draws, `null` for an address left to Next. */
+export function drawnAt(address: string): Drawn | null {
   const { pathname } = partsOf(address);
   const opens = recordAt(address);
-  if (opens && (over || !opens.level)) {
-    return opens.kind === "settings"
-      ? settingsAt(pathname)
-      : RECORDS[opens.kind];
-  }
+  if (opens?.kind === "settings") return settingsAt(pathname);
+  if (opens && !isLevel(opens.kind)) return RECORDS[opens.kind];
   return Object.hasOwn(PAGES, pathname) ? PAGES[pathname]! : null;
 }
 
 /** Whether the shell draws the page at a path, whatever its query says. */
 export const isOwnPage = (pathname: string): boolean =>
-  drawnAt(landsAs(pathname)) !== null;
+  drawnAt(pathname) !== null;
 
 /**
  * Fetches every page's code once the app is idle, one at a time, so a press
