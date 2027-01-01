@@ -85,7 +85,7 @@ describe('caught failures reach Sentry', () => {
     const { scanned, offenders } = findUnreported();
     // A wrong root would scan nothing and pass; pin a file the rule exists for.
     expect(scanned).toContain(
-      join('application', 'workers', 'scheduled-jobs.service.ts'),
+      join('application', 'workers', 'event-sweep.service.ts'),
     );
     expect(offenders).toEqual([]);
   });
