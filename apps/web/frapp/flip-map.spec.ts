@@ -19,10 +19,6 @@ import nextConfig from "../next.config.js";
 import { resolveRedirectPath } from "@/lib/auth/redirect";
 import { rootTarget } from "@/lib/auth/root-redirect";
 import { answeredHere } from "@/lib/release-ring.js";
-import {
-  CHAT_SETTINGS_PATH,
-  REPORTS_SETTINGS_PATH,
-} from "@/lib/settings/settings-paths";
 import { STANDING_DOORS, standingHref } from "@/lib/standing/standing-doors";
 import {
   AUTH_FLIP_MAP,
@@ -454,10 +450,10 @@ describe("the map's addresses match the modules that spell them", () => {
   // map and the window never disagree.
   it.each([
     ["/affiliations", "/settings?tab=org&page=type"],
-    ["/chat-admin", CHAT_SETTINGS_PATH],
+    ["/chat-admin", "/settings?tab=chat&page=chat-admin"],
     ["/discord-import", "/settings?tab=chat&tool=discord-import"],
     ["/geofences", "/settings?tab=geofences&page=study-zones"],
-    ["/reports", REPORTS_SETTINGS_PATH],
+    ["/reports", "/settings?tab=reports&page=reports"],
     ["/roles", "/settings?tab=roles"],
   ])("%s goes where the window opens %s", (route, address) => {
     expect(to(route)).toBe(oldSettingsAddressTarget(address));

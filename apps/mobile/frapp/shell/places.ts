@@ -1011,7 +1011,7 @@ export function settingsPageRoute(
     semester?: string;
     /** A feature page's tab (3F7, #7449). A list it opens has none. */
     tab?: string;
-    /** One permission's Who can, opened from a feature page's row. */
+    /** One permission, opened from a feature page's row. */
     can?: string;
     /** The row it opens scrolled to (#8526). */
     setting?: string;

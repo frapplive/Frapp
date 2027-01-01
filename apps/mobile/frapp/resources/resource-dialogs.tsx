@@ -192,8 +192,8 @@ function NewFolderForm({
     useNewFolder({
       target,
       onClose,
-      // A top-level folder made by someone who manages it opens its Who can
-      // see and edit straight away (#7891), as the folder menu's row opens
+      // A top-level folder made by someone who manages it opens its
+      // Permissions straight away (#7891), as the folder menu's row opens
       // it: a folder starts closed to the chapter's Actives and the maker's
       // tier and above (#7889), and this is where its maker says otherwise.
       // One made inside another starts with that one's lists, so opens

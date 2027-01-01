@@ -22,11 +22,11 @@ import { RolePills } from "./role-pills";
 const TELL_SAVED = tellNoticeAs("category-access-sheet: list");
 
 /**
- * A category's who can see and who can post on the phone (#7899 row 11), as
+ * A category's Permissions on the phone (#7899 row 11), as
  * web's `CategoryAccessDialog` (`apps/web/frapp/chat/
  * category-access-dialog.tsx`): from the category heading's menu, for
  * whoever may manage channels. Details' pills (`RolePills`), each change
- * saved at once with Undo, and the channels that follow the category named
+ * saved at once, and the channels that follow the category named
  * under them as a fact, with a count for the ones the officer can't read
  * (#7906). Done closes it. `category` is `null` while it's
  * closed.
@@ -61,7 +61,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     body = (
       <Skeleton label={WORDS.title}>
         <Group>
-          {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map((label) => (
+          {[WORDS.canSee, WORDS.canPost, WORDS.following].map((label) => (
             <ChannelFact key={label} label={label}>
               <SkeletonControl size="chip" width="pill" />
             </ChannelFact>
@@ -86,8 +86,8 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     };
     body = (
       <Group>
-        <ChannelFact label={WORDS.whoCanSee}>{pills("see")}</ChannelFact>
-        <ChannelFact label={WORDS.whoCanPost}>{pills("post")}</ChannelFact>
+        <ChannelFact label={WORDS.canSee}>{pills("see")}</ChannelFact>
+        <ChannelFact label={WORDS.canPost}>{pills("post")}</ChannelFact>
         {edit.followingFailed ? null : edit.following === null ? (
           <ChannelFact label={WORDS.following}>
             <Skeleton label={WORDS.following}>

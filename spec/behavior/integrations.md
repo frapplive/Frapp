@@ -10,6 +10,7 @@ What every module shares: how it shows up in chat, how it is switched on and off
 ## Module Gating
 - A module is on unless `enabled_modules` says `false` for it. A missing key means on, so a chapter older than the module still has it, and a misspelled key never switches anything off.
 - Switching a module off hides it and refuses its writes. It never deletes anything, so switching it on again brings everything back.
+- Switching Tasks, Events or Recruitment off also stops its reminders, and no repeating task makes a new copy. An event that ends while Events is off never marks anyone absent.
 
 ## Actor Identity
 - Who did something always comes from the signed-in session. An id sent by the client is never trusted for it.

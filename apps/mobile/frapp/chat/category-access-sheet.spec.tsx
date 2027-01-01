@@ -170,7 +170,7 @@ describe("a category's who can see and post on the phone", () => {
       body: { who_can_see: ["tier:t1", "role:r1"] },
     });
     expect(toast).toHaveBeenCalledWith({
-      line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+      line: "Permissions changed",
       track: "category-access-sheet: list",
     });
   });

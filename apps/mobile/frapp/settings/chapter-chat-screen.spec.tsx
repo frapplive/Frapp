@@ -190,7 +190,7 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChapterChatScreen tab="polls" />);
     expect(switchNamed("Polls").props.value).toBe(false);
     expect(screenText(tree!)).toContain("Nothing was deleted.");
-    expect(screenText(tree!)).not.toContain("Who can");
+    expect(screenText(tree!)).not.toContain("Permissions");
   });
 
   it("turns Polls off at once and says only a failure", async () => {
@@ -205,7 +205,7 @@ describe("the phone's Chapter › Chat", () => {
     );
   });
 
-  it("opens one permission's Who can as its own screen", async () => {
+  it("opens one permission as its own screen", async () => {
     await draw(<ChapterChatScreen tab="polls" />);
     const first = modulePermissions("polls")[0]!;
     await press(first.label);

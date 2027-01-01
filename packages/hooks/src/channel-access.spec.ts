@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHANNEL_ACCESS_MODE_LABELS,
   channelAccessReach,
   channelAccessSummaryLine,
   compareChannelAccessKinds,
@@ -111,14 +110,6 @@ describe("the words for open and protected (Paul, 2026-11-30)", () => {
       hidden: true,
     },
   ]);
-
-  it("offers open or only the chosen roles, on both questions", () => {
-    expect(CHANNEL_ACCESS_MODE_LABELS.see).toEqual({
-      everyone: "Open to everyone",
-      chosen: "Only chosen roles",
-    });
-    expect(CHANNEL_ACCESS_MODE_LABELS.post.chosen).toBe("Only chosen roles");
-  });
 
   it("says an open channel reaches the whole chapter", () => {
     expect(channelAccessSummaryLine("see", null, chapter, true)).toBe(

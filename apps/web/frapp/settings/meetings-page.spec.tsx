@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(""),
 }));
 vi.mock("./who-can", () => ({
-  WhoCanGroup: () => <p>Who can</p>,
+  WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
@@ -79,12 +79,12 @@ describe("Settings › Chapter › Meetings", () => {
     toast.mockReset();
   });
 
-  it("counts the sections under Rules, then Who can", () => {
+  it("counts the sections under Rules, then Permissions", () => {
     render(<MeetingsPage />);
     expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
     expect(screen.getByText("Sections in the minutes")).toBeInTheDocument();
     expect(screen.getByText("6 of 12")).toBeInTheDocument();
-    expect(screen.getByText("Who can")).toBeInTheDocument();
+    expect(screen.getByText("Permissions")).toBeInTheDocument();
   });
 
   it("shows only the switch while Meetings is off", () => {

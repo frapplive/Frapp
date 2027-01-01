@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(""),
 }));
 vi.mock("./who-can", () => ({
-  WhoCanGroup: () => <p>Who can</p>,
+  WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
 vi.mock("../resources/drive-connect", () => ({

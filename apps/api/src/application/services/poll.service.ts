@@ -376,7 +376,7 @@ export class PollService {
    * bypasses it: that path would reject
    * `SYSTEM_SENDER_ID` as a poster. `push-rules.ts` already suppresses push
    * for `system_audit`, so this is visible in the channel without paging
-   * anyone — the sweep's caller (`ScheduledJobsService`) is what decides
+   * anyone — the sweep's caller (`PollExpirySweepService`) is what decides
    * whether this fires at all, once per poll (dispatch claim).
    *
    * Re-checks `closed_at` immediately before posting: the sweep's candidate

@@ -926,9 +926,6 @@ export const SIDE_PANE_WORDS = {
   notificationsFailed: "Couldn't change the notifications.",
   pinToTop: "Pinned to the top of your list",
   pinToTopFailed: "Couldn't change your list.",
-  theChannel: "The channel",
-  whoCanSee: "Who can see",
-  whoCanPost: "Who can post",
   category: "Category",
   noCategory: "None",
   /** After the first faces under Members: "and 41 more". */

@@ -5,8 +5,8 @@ console.log(
 );
 {
   // `api_work_due` (20261127210946) copies the candidate queries of the
-  // reminder sweeps in scheduled-jobs.service.ts and three other sweep
-  // services, so nothing in the API's unit suites covers it. A check that
+  // event, task and other sweeps in apps/api/src/application/workers, so
+  // nothing in the API's unit suites covers it. A check that
   // matches too much keeps staging awake (an optional event did, before
   // review); one that matches too little drops a reminder while it sleeps.
   // `now` is far in the future so no other tier's rows fall in a window.

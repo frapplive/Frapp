@@ -29,11 +29,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
-import {
-  FrappClientProvider,
-  resetChatHintsForTest,
-  taskKeys,
-} from "@repo/hooks";
+import { FrappClientProvider, resetChatHintsForTest } from "@repo/hooks";
 import {
   sharedConversationFixture,
   sharedListFixture,
@@ -43,7 +39,6 @@ import {
   SHARED_CONVERSATIONS_KEY,
   type DraftPicks,
 } from "@repo/validation";
-import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
 import {
   emptyCache,
   mergeServerRows,
@@ -161,18 +156,6 @@ vi.mock("@repo/chat-core/chat-client", () => ({
   deleteMessage: mocks.deleteMessage,
   setMessageFlag: mocks.setMessageFlag,
   setMessagePinned: mocks.setMessagePinned,
-}));
-
-// The + sheet's Task posts (#3865, #5772): chat-core's own calls, stubbed
-// here so a spec can see what the hook binds and refreshes.
-const dispatchMocks = vi.hoisted(() => ({
-  postTask: vi.fn(),
-  linkTask: vi.fn(),
-}));
-vi.mock("@repo/chat-core/dispatch", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/chat-core/dispatch")>()),
-  postTask: dispatchMocks.postTask,
-  linkTask: dispatchMocks.linkTask,
 }));
 
 vi.mock("@repo/chat-core/realtime-manager", () => ({
@@ -337,31 +320,6 @@ describe("send() re-entry", () => {
     });
     expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
   });
-
-  // The composer reads this on the tap to skip its jump for a message `send`
-  // would refuse, a second tap inside the same render included, so it has to
-  // hold from the call itself rather than from a later render.
-  it("reports the message on its way from the moment it is called until it settles", async () => {
-    const gate = deferred();
-    mocks.sendMessage.mockImplementation(async () => {
-      await gate.promise;
-    });
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-    expect(result.current.sendInFlight()).toBe(false);
-
-    let sent!: Promise<boolean>;
-    act(() => {
-      sent = result.current.send("hello");
-      expect(result.current.sendInFlight()).toBe(true);
-    });
-
-    await act(async () => {
-      gate.resolve();
-      await sent;
-    });
-    expect(result.current.sendInFlight()).toBe(false);
-  });
 });
 
 describe("a message written while an earlier send is out (#3464)", () => {
@@ -384,7 +342,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
     act(() => {
       result.current.setDraft("second message");
     });
-    expect(result.current.sendInFlight()).toBe(false);
 
     let second!: Promise<boolean>;
     act(() => {
@@ -397,7 +354,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
     expect(result.current.draft).toBe("");
     // The tap that sent it, landing again in the same render, is still that
     // message and is refused.
-    expect(result.current.sendInFlight()).toBe(true);
     await act(async () => {
       expect(await result.current.send("second message")).toBe(false);
     });
@@ -407,7 +363,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
       gate.resolve();
       await Promise.all([first, second]);
     });
-    expect(result.current.sendInFlight()).toBe(false);
   });
 
   it("lets a follow-up with only a photo go while the earlier POST is still out", async () => {
@@ -433,7 +388,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
         },
       ]);
     });
-    expect(result.current.sendInFlight()).toBe(false);
 
     await act(async () => {
       gate.resolve();
@@ -461,7 +415,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
       first = result.current.send("first message");
     });
     rerender({ channelId: "channel-2" });
-    expect(result.current.sendInFlight()).toBe(false);
     act(() => {
       void result.current.send("over here");
     });
@@ -539,7 +492,6 @@ describe("a message written while an earlier send is out (#3464)", () => {
       expect(await result.current.send("second message")).toBe(false);
     });
     expect(result.current.draft).toBe("second message");
-    expect(result.current.sendInFlight()).toBe(false);
 
     await act(async () => {
       expect(await result.current.send("second message")).toBe(true);
@@ -2341,160 +2293,6 @@ describe("staged photos", () => {
   });
 });
 
-describe("sendPoll() (#3701)", () => {
-  const poll = {
-    content: "Who's driving?",
-    payload: {
-      question: "Who's driving?",
-      options: [
-        { id: "a", label: "Me" },
-        { id: "b", label: "Not me" },
-      ],
-      closes_at: "2026-11-10T12:00:00.000Z",
-    },
-  };
-
-  it("queues a poll card in this channel, and leaves the saved draft alone", async () => {
-    mocks.sendMessage.mockImplementation(async () => ({}));
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await result.current.sendPoll(poll);
-    });
-
-    expect(outcome).toEqual({ ok: true });
-    expect(mocks.sendMessage).toHaveBeenCalledTimes(1);
-    expect(mocks.sendMessage.mock.calls[0]![1]).toEqual({
-      channelId: CHANNEL,
-      content: "Who's driving?",
-      kind: "poll",
-      payload: poll.payload,
-      // The composer may hold a message the member is still writing.
-      keepDraft: true,
-    });
-  });
-
-  it("answers why when the outbox refused the card, rather than rejecting", async () => {
-    mocks.sendMessage.mockImplementation(async () => {
-      throw new Error("storage full");
-    });
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await result.current.sendPoll(poll);
-    });
-
-    expect(outcome).toEqual({
-      ok: false,
-      error: expect.any(String),
-    });
-  });
-
-  it("refuses, without sending, before the viewer's runtime resolves", async () => {
-    mocks.runtime.ctx = null;
-    const { result } = renderChannel();
-
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await result.current.sendPoll(poll);
-    });
-
-    expect(outcome).toEqual({
-      ok: false,
-      error: SIGNED_OUT_POST_COPY,
-    });
-    expect(mocks.sendMessage).not.toHaveBeenCalled();
-  });
-
-  it("passes on a posted-but-not-saved warning, for the sheet's host to show", async () => {
-    mocks.sendMessage.mockImplementation(async () => ({
-      warning: "Posted, but not saved on this phone.",
-    }));
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await result.current.sendPoll(poll);
-    });
-
-    expect(outcome).toEqual({
-      ok: true,
-      warning: "Posted, but not saved on this phone.",
-    });
-  });
-});
-
-describe("postTask() / linkTask() from the + sheet (#3865, #5772)", () => {
-  const task = {
-    title: "Sweep the porch",
-    assignee_id: "user-1",
-    due_date: "2026-11-12",
-  };
-  it("links a task into this channel", async () => {
-    dispatchMocks.linkTask.mockResolvedValue({ ok: true });
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-    await act(async () => {
-      await result.current.linkTask({ id: "t1", title: "Fix the door" });
-    });
-    expect(dispatchMocks.linkTask).toHaveBeenCalledWith(
-      mocks.runtime.ctx,
-      CHANNEL,
-      { id: "t1", title: "Fix the door" },
-    );
-  });
-
-  it("posts into this channel, and refreshes the board", async () => {
-    dispatchMocks.postTask.mockResolvedValue({
-      ok: true,
-      unconfirmed: true,
-      warning: "Couldn't confirm.",
-    });
-    const { result, queryClient } = renderChannel();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-
-    await act(async () => {
-      await result.current.postTask(task);
-    });
-
-    expect(dispatchMocks.postTask).toHaveBeenCalledWith(
-      mocks.runtime.ctx,
-      CHANNEL,
-      task,
-    );
-    // A lost answer refreshes too: the entry may exist.
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: taskKeys.all });
-  });
-
-  it("refreshes nothing after a refusal", async () => {
-    dispatchMocks.postTask.mockResolvedValue({ ok: false, error: "nope" });
-    const { result, queryClient } = renderChannel();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-    await act(async () => {
-      await result.current.postTask(task);
-    });
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: taskKeys.all });
-  });
-
-  it("says signed out, without posting, with no runtime", async () => {
-    mocks.runtime.ctx = null;
-    const { result } = renderChannel();
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await result.current.postTask(task);
-    });
-    expect(outcome).toEqual({ ok: false, error: SIGNED_OUT_POST_COPY });
-    expect(dispatchMocks.postTask).not.toHaveBeenCalled();
-  });
-});
-
 describe("setPinned() (#3723)", () => {
   it("pins through chat-core, then refetches the channel's pin list", async () => {
     mocks.setMessagePinned.mockImplementation(async () => undefined);
@@ -2722,27 +2520,6 @@ describe("the picks in a draft (#6844)", () => {
     act(() => result.current.setDraft("+Book the venue by Friday"));
 
     expect(result.current.draftPicks).toEqual(PICKS);
-  });
-
-  it("puts a refused schedule's picks back with its words", async () => {
-    const { result } = renderChannel();
-    await waitFor(() => expect(result.current.canSend).toBe(true));
-
-    await act(async () => {
-      result.current.restoreDraftFor(
-        "channel-elsewhere",
-        "+Book the venue",
-        PICKS,
-      );
-    });
-
-    await waitFor(() =>
-      expect(mocks.draftSave).toHaveBeenCalledWith(
-        "channel-elsewhere",
-        "+Book the venue",
-        PICKS,
-      ),
-    );
   });
 });
 

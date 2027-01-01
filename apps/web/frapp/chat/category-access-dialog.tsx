@@ -18,13 +18,11 @@ import { ChannelFact } from "@repo/ui/web/channel-fact";
 const TELL_SAVED = tellNoticeAs("category-access-dialog: list");
 
 /**
- * A category's who can see and who can post (#7899 row 11), from its
- * heading's menu in the rail, for whoever may manage channels. Today's Chat
- * admin edits it under the category's row (`chat-admin-page.tsx`); here it
- * is Details' pills (`RolePills`) in a dialog: each change saves at once with
- * Undo, as Details does, and the channels that follow the category (and so
- * move with it) are named under them as a fact, with a count for the ones
- * the officer can't read (#7906).
+ * A category's Permissions (#7899 row 11), from its heading's menu in the
+ * rail, for whoever may manage channels: Details' pills (`RolePills`) in a
+ * dialog. Each change saves at once, and the channels that follow the
+ * category (and so move with it) are named under them as a fact, with a count
+ * for the ones the officer can't read (#7906).
  *
  * The phone's `CategoryAccessSheet` (`apps/mobile/frapp/chat/
  * category-access-sheet.tsx`) is the same, in a sheet. `category` is `null`
@@ -62,13 +60,11 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
       <Skeleton label={WORDS.title}>
         <Group>
           <dl className="fr:m-0" aria-hidden="true">
-            {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map(
-              (label) => (
-                <ChannelFact key={label} label={label}>
-                  <SkeletonControl size="chip" width="pill" />
-                </ChannelFact>
-              ),
-            )}
+            {[WORDS.canSee, WORDS.canPost, WORDS.following].map((label) => (
+              <ChannelFact key={label} label={label}>
+                <SkeletonControl size="chip" width="pill" />
+              </ChannelFact>
+            ))}
           </dl>
         </Group>
       </Skeleton>
@@ -92,8 +88,8 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     <>
       <Group role="group" aria-label={WORDS.title}>
         <dl className="fr:m-0">
-          <ChannelFact label={WORDS.whoCanSee}>{pills("see")}</ChannelFact>
-          <ChannelFact label={WORDS.whoCanPost}>{pills("post")}</ChannelFact>
+          <ChannelFact label={WORDS.canSee}>{pills("see")}</ChannelFact>
+          <ChannelFact label={WORDS.canPost}>{pills("post")}</ChannelFact>
           {edit.followingFailed ? null : (
             <ChannelFact label={WORDS.following}>
               {edit.following === null ? (

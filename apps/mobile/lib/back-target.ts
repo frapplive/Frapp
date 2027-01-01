@@ -1,10 +1,8 @@
-import { useCallback, useContext, useEffect } from "react";
+import { useContext, useEffect } from "react";
 import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { moduleScreenTitle } from "@repo/hooks/module-settings";
-import { SECTION_NAMES } from "@repo/validation";
 import { HOME_TAB } from "@/frapp/shell/places";
 
 /**
@@ -13,141 +11,9 @@ import { HOME_TAB } from "@/frapp/shell/places";
  * Every screen outside the tabs is pushed onto the stack in
  * `app/(app)/_layout.tsx`, over the tabs. The platform's own back (the edge
  * swipe on iOS, the back button or back gesture on Android) pops it to
- * whatever is under it, so the drawn ways back (the `‹ Events` capsule, s05's
- * `‹`, the close controls on s18 and s22) pop it too, and name what is under
- * it. A drawn control that went somewhere else than the swipe would be two
- * answers to one question.
+ * whatever is under it, so a drawn way back pops it too. One that went
+ * somewhere else than the swipe would be two answers to one question.
  */
-
-/**
- * The name a back capsule gives each screen it can return to. The four tab
- * layouts read their tab titles from here too, so a tab is called the same
- * thing in the bar and on the capsule over it.
- */
-export const SCREEN_TITLES = {
-  index: "Chat",
-  // The new look's Chapter tab (#9142).
-  chapter: "Chapter",
-  // The new look's Chat tab, the one the group opens on (`HOME_TAB`).
-  chat: "Chat",
-  activity: SECTION_NAMES.activity,
-  // Tab 3 since #5310, where Calendar was; a pushed screen behind Chat
-  // home's door until then.
-  messages: SECTION_NAMES.messages,
-  // Tab 4 since #3839: the member's profile and the hub that was More.
-  you: "You",
-  // A pushed screen since #5310, opened from Activity's Calendar row. The
-  // route stays `events` so links and notification targets keep working; it
-  // holds tasks too, so it is named for the calendar (#4610).
-  events: SECTION_NAMES.calendar,
-  // One day's hour grid, pushed from the month's day heading (#5310).
-  "calendar-day": "Day",
-  // A pushed screen since #4610, opened from Activity, Calendar and Up next.
-  tasks: "Tasks",
-  // One task, pushed from a task row (#5492).
-  "task-details": "Task",
-  // The thread names a channel, which a capsule has no room for; "Chat" is
-  // where the member is going back to.
-  "chat-thread": "Chat",
-  "event-details": "Event",
-  notifications: "Notifications",
-  // Pushed from Chat home (#5139).
-  search: SECTION_NAMES.search,
-  preferences: "Settings",
-  "service-hours": "Service hours",
-  study: "Study hours",
-  // A member's own points and their history, pushed from You (#5950).
-  points: "Points",
-  // Titled Resources, as web's page and the You row are: a meeting's
-  // minutes are filed here (#5949).
-  documents: SECTION_NAMES.resources,
-  directory: SECTION_NAMES.directory,
-  // A member's profile, pushed from the Directory or chat (#5568).
-  member: "Profile",
-  invite: "Invite members",
-  "check-in": "Check in",
-  "host-check-in": "Host check-in",
-  "whats-new": "What's new",
-  "finish-profile": "Finish your profile",
-  // Forwards to Documents on the Minutes file type since #5949 and draws
-  // nothing; the stack layout still registers it, so it keeps a title.
-  minutes: "Minutes",
-  // One meeting's minutes: the capsule over it says where back goes.
-  "minutes-details": "Minutes",
-  // A meeting's transcript, pushed from its minutes (Paul, 2026-11-18).
-  "minutes-transcript": "Transcript",
-  "minutes-series": "Series",
-  // Tasks and, since #3930, events: `AI_SUGGESTION_COPY.listHeading`.
-  "suggested-tasks": "Suggested",
-  "arrange-channels": "Arrange channels",
-  // The chapter's photo albums, and one album (#6263).
-  photos: "Photos",
-  "photo-album": "Album",
-  // One channel's settings (#6031), titled by the channel's name, which a
-  // capsule has no room for.
-  "channel-settings": "Channel settings",
-  "chapter-settings": "Chapter settings",
-  "chapter-roles": "Roles",
-  // Pushed from Chapter settings (Paul, 2026-11-21).
-  "chapter-logs": "Logs",
-  // The Chapter rows' pages (#6027), titled as web's.
-  "chapter-mark": "Chapter mark",
-  "chapter-identity": "Identity & founding",
-  "chapter-type": "Organization type",
-  "chapter-vocabulary": "Vocabulary",
-  // Chapter settings' Privacy and AI screens (#6028), titled as web's pages.
-  "chapter-privacy": "Privacy",
-  "chapter-ai": "AI",
-  // A module's screen and its own screens (#6030) are titled by the module
-  // or the setting, which a back control over one reads from that screen's
-  // route (`moduleScreenTitle`). This is the stack's own title.
-  "module-settings": "Chapter settings",
-  // A tier's and a role's pages are titled by their own name, which a
-  // capsule has no room for, so both read as the list they belong to.
-  "role-tier": "Roles",
-  role: "Roles",
-  // A field's page is titled by its own name.
-  "member-fields": "Member fields",
-  "member-field": "Member fields",
-  // The recruitment list (#5924) is titled with the chapter's own word
-  // ("Rush", "Intake"), which this map can't know: a back control over it
-  // shows the label its screen passes instead (`NAMED_BY_SCREEN`). This
-  // entry is the stack's own title, for the platform's back menu.
-  rush: "Recruitment",
-  // One prospect, pushed from the recruitment list (#5924).
-  "rush-prospect": "Prospect",
-} as const satisfies Record<string, string>;
-
-/**
- * Screens a back control over them names by the label its screen passes
- * rather than by `SCREEN_TITLES`: the recruitment list, titled with the
- * chapter's own word.
- */
-const NAMED_BY_SCREEN: ReadonlySet<string> = new Set(["rush"]);
-
-/**
- * What a module's screen under this one is titled (#6030): the module
- * ("Points") or the setting ("Points goal"), read from its route's params, so
- * any screen pushed over it, not only the module's own, names it rightly.
- */
-function moduleScreenBelowTitle(
-  routes: readonly StackRoute[],
-  key: string,
-): string | null {
-  const index = routes.findIndex((route) => route.key === key);
-  const params = (routes[index - 1]?.params ?? {}) as {
-    module?: unknown;
-    page?: unknown;
-  };
-  const first = (value: unknown) =>
-    typeof value === "string"
-      ? value
-      : Array.isArray(value) && typeof value[0] === "string"
-        ? value[0]
-        : null;
-  const module = first(params.module);
-  return module ? moduleScreenTitle(module, first(params.page)) : null;
-}
 
 /** The group in `app/(app)/` that holds the tab navigator. */
 const TABS_ROUTE = "(tabs)";
@@ -198,42 +64,6 @@ export function useStackRoutes(): {
     { type?: string; routes: readonly StackRoute[] } | undefined;
   if (!state || state.type !== "stack") return null;
   return { routes: state.routes, key: route.key };
-}
-
-/** What a back control returns to, and the way there. */
-export type ScreenBelow = {
-  /** The route under this screen, a tab's own name when it is a tab. */
-  name: string;
-  /**
-   * What the member calls it: `SCREEN_TITLES`, else "Back"; `null` for a
-   * screen titled with the chapter's own word, which the caller names.
-   */
-  title: string | null;
-  /** Pops this screen, as the swipe does. */
-  goBack: () => void;
-};
-
-/**
- * The screen under the one this renders in, or null when nothing is under it
- * or the caller isn't on a stack screen at all (a tab's own screen, a sheet's
- * portal, a spec with no navigator). A null is the caller's cue to fall back
- * to its fixed destination.
- */
-export function useScreenBelow(): ScreenBelow | null {
-  const navigation = useContext(NavigationContext);
-  const goBack = useCallback(() => navigation?.goBack(), [navigation]);
-  const stack = useStackRoutes();
-  if (!stack) return null;
-  const name = screenBelowName(stack.routes, stack.key);
-  if (!name) return null;
-  const title = NAMED_BY_SCREEN.has(name)
-    ? null
-    : ((name === "module-settings"
-        ? moduleScreenBelowTitle(stack.routes, stack.key)
-        : null) ??
-      (SCREEN_TITLES as Record<string, string | undefined>)[name] ??
-      "Back");
-  return { name, title, goBack };
 }
 
 /**

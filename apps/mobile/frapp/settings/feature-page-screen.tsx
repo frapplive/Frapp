@@ -33,7 +33,7 @@ import { PermissionScreen, WhoCanGroup } from "./who-can";
  * A feature page of Settings on the phone (3F7, #7449; R12Phones): the
  * same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/feature-page.tsx`. Each tab holds the module's
- * switch, then Rules, Goal, Tools and Who can; a module that is off shows
+ * switch, then Rules, Goal, Tools and Permissions; a module that is off shows
  * only its switch. A tool or a permission opens
  * as a screen of its own, with back to this page.
  */
@@ -58,7 +58,7 @@ export function FeaturePageScreen({
   id: SettingsPageId;
   /** `&tab=`: the tab it opens on. */
   tab?: string;
-  /** `&can=`: one permission's Who can, as its own screen. */
+  /** `&can=`: one permission, as its own screen. */
   can?: string;
   /** Opened in its list's place (a chair's one area). */
   straight?: boolean;

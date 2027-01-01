@@ -5,9 +5,6 @@ import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface'
 import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChatPushWorkerService } from '../../application/workers/chat-push-worker.service';
-import { ApiWakeTargetService } from '../../application/workers/api-wake-target.service';
-import { SupabaseApiWakeRepository } from '../../infrastructure/supabase/repositories/supabase-api-wake.repository';
-import { API_WAKE_REPOSITORY } from '#domain/repositories/api-wake.repository.interface';
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
 import { SupabaseChatPushDispatchRepository } from '../../infrastructure/supabase/repositories/supabase-chat-push-dispatch.repository';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
@@ -74,10 +71,6 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     TaskMentionService,
     TaskAudienceService,
     { provide: TASK_REPOSITORY, useClass: SupabaseTaskRepository },
-    // Records this API's address so a message sent while it sleeps wakes it
-    // (#6123); the push worker then catches up on boot.
-    ApiWakeTargetService,
-    { provide: API_WAKE_REPOSITORY, useClass: SupabaseApiWakeRepository },
     {
       provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
       useClass: SupabaseChatNotificationPreferenceRepository,

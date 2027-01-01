@@ -65,9 +65,6 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ### Directory
 - The member profile is read by `users.id`, so chat can open it with only a sender or mention id.
 
-### Chat Admin
-- A channel's Who can see and Who can post pages keep their own Save, an exception to settings saving on their own, because an empty chosen list must never save by accident.
-
 ### Profile
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 

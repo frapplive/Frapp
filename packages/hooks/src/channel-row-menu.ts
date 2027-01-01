@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
+  CHANNEL_SETTINGS_COPY,
   CONVERSATION_MENU_WORDS,
   can,
   canCreateChannel,
@@ -61,7 +62,7 @@ export type ChannelRowMenuKey = ChannelRowActionKey | CategoryMenuKey;
 /** A category heading's rows' words (#7899), as Settings names them. */
 export const CATEGORY_MENU_WORDS = {
   rename: CHAPTER_CHANNELS_WORDS.renameTitle,
-  access: "Permissions",
+  access: CHANNEL_SETTINGS_COPY.permissions,
   delete: CHAPTER_CHANNELS_WORDS.deleteConfirm,
 } as const;
 

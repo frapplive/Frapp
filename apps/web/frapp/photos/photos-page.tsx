@@ -22,13 +22,13 @@ import {
   WEB_ADDRESS_PARAMS,
   deleteAlbumConfirm,
   searchAlbumsLabel,
+  toastLine,
 } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
   replaceAddress,
 } from "@/lib/address/address";
-import { toastLine } from "../root/toast-bridge";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack } from "../shell/place-address";
 import { FrappLoading } from "../shell/system-pages";

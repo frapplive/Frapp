@@ -163,8 +163,8 @@ export function useChannelDetails(
     return {
       label:
         question === "see"
-          ? SIDE_PANE_WORDS.whoCanSee
-          : SIDE_PANE_WORDS.whoCanPost,
+          ? CHANNEL_SETTINGS_COPY.canSee
+          : CHANNEL_SETTINGS_COPY.canPost,
       /** A private channel keeps no list: the words for its members alone. */
       privately:
         !lists && list === null

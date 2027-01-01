@@ -1,1 +1,1 @@
-A file, folder or chat category's menu now says Permissions instead of Who can see.
+A file, folder, channel or set of minutes now has Permissions instead of Who can see.

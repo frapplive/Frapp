@@ -3,6 +3,7 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback } from "react";
 import {
+  FEATURE_PAGE_WORDS,
   WHO_CAN_WORDS,
   permissionToggleFailed,
   useWhoCan,
@@ -24,7 +25,7 @@ import { Footnote } from "./footnote";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
- * Who can on a feature page (3F7, #7449; R12Chapter): one row per
+ * Permissions on a feature page (3F7, #7449; R12Chapter): one row per
  * permission of the tab's module, in the registry's words, showing who
  * holds it ("Exec board, Officers and chairs"), and opening that
  * permission's view in the window, its tiers as switches and the roles set
@@ -59,7 +60,7 @@ export function WhoCanGroup({
   if (rows.length === 0) return null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={WHO_CAN_WORDS.heading} />
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.whoCan} />
       {whoCan.failed ? (
         <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />
       ) : (

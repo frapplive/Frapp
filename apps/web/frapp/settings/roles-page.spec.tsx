@@ -2,6 +2,7 @@ import {
   fireEvent,
   render as draw,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -413,9 +414,12 @@ describe("Roles and permissions", () => {
           line: expect.stringMatching(/^Couldn't update Chairs\./),
         }),
       );
-      expect(
-        screen.getByRole("switch", { name: "Manage roles for Chairs" }),
-      ).toHaveAttribute("aria-checked", "false");
+      // The toast is said first, and the switch goes back just after.
+      await waitFor(() =>
+        expect(
+          screen.getByRole("switch", { name: "Manage roles for Chairs" }),
+        ).toHaveAttribute("aria-checked", "false"),
+      );
     });
 
     it("draws a switch the viewer's own role doesn't have as a fact with a lock, its word why", () => {
