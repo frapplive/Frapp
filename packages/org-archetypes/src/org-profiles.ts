@@ -434,6 +434,23 @@ export function orgHidingGreekLettersIn(
   )?.name;
 }
 
+/**
+ * The branding a live chapter's mark is drawn from: the stored branding, with
+ * the letters switch off when the chapter's organization never displays its
+ * letters (FIJI), even if the stored switch was never turned off, as for a
+ * chapter created before its org profile knew to (#3421). The one home for
+ * that override (#3459): every surface that shows a live chapter's mark passes
+ * its branding through this before `chapterTextMark` or `resolveChapterMark`.
+ */
+export function brandingShownFor<B extends object>(
+  chapterName: string | null | undefined,
+  branding: B | null | undefined,
+): B | { show_greek_letters: false } | null | undefined {
+  return orgHidingGreekLettersIn(chapterName)
+    ? { ...branding, show_greek_letters: false }
+    : branding;
+}
+
 /** The organization's official colors, or an empty list when unknown. */
 export function orgColorsFor(
   orgName: string | null | undefined,

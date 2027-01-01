@@ -18,6 +18,7 @@ import {
   DEFAULT_TIER_WORD,
   VOCABULARY_DEFAULTS,
   getArchetype,
+  brandingShownFor,
   orgHidingGreekLettersIn,
   type Archetype,
   type ArchetypeKey,
@@ -182,12 +183,7 @@ export function chapterMarkValue(input: {
 }): string {
   const shown = resolveChapterMark({
     logoUrl: input.logoUrl,
-    branding: {
-      ...input.branding,
-      show_greek_letters:
-        input.branding.show_greek_letters !== false &&
-        !chapterLettersHidden(input.name),
-    },
+    branding: brandingShownFor(input.name, input.branding),
     name: input.name,
   });
   if (shown.logoUrl) return "Logo";

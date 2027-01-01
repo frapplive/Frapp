@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { normalizeHex } from "@repo/color";
 import { useCurrentChapter } from "@repo/hooks";
-import { orgHidingGreekLettersIn } from "@repo/org-archetypes";
+import { brandingShownFor } from "@repo/org-archetypes";
 import { chapterTextMark } from "@repo/validation";
 import { useFrappTheme } from "./theme";
 
@@ -160,17 +160,13 @@ export function useChapterBranding(): ChapterBranding {
   const logoUrl = data?.logo_url || null;
   const chapterName = data?.name || null;
   // An organization that never displays its letters (FIJI) keeps them out of
-  // the mark even when its stored switch was never turned off, as for a
-  // chapter created before its org profile knew to (#3421). The match reads
-  // the organization's name inside the chapter's ("Phi Gamma Delta Tau Nu").
-  // Web's sidebar crest applies the same override (`chapterMarkFor`), and
-  // the invite preview does it for the join card (`InviteService.preview`).
-  const storedBranding = data?.branding as Record<string, unknown> | undefined;
+  // the mark through `brandingShownFor`, the override every crest applies.
   const textMark =
     chapterTextMark(
-      orgHidingGreekLettersIn(data?.name)
-        ? { ...storedBranding, show_greek_letters: false }
-        : storedBranding,
+      brandingShownFor(
+        data?.name,
+        data?.branding as Record<string, unknown> | undefined,
+      ),
     )?.text ?? null;
   const palette = data?.theme_palette;
   const generatedAccent = readHex(palette, "--signet-accent-text");

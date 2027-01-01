@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  brandingShownFor,
   orgHidesGreekLetters,
   orgHidingGreekLettersIn,
   orgMarkFieldsFor,
@@ -39,6 +40,27 @@ describe("orgHidingGreekLettersIn", () => {
     expect(orgHidingGreekLettersIn("Phi Gamma Delta Tau Nu")).toBe(
       "Phi Gamma Delta",
     );
+  });
+});
+
+describe("brandingShownFor", () => {
+  const stored = { greek_letters: "ΦΓΔ", show_greek_letters: true };
+
+  it("turns the letters off for a chapter of an organization that hides them", () => {
+    expect(brandingShownFor("Phi Gamma Delta Tau Nu", stored)).toEqual({
+      greek_letters: "ΦΓΔ",
+      show_greek_letters: false,
+    });
+    expect(brandingShownFor("FIJI at RPI", undefined)).toEqual({
+      show_greek_letters: false,
+    });
+  });
+
+  it("leaves every other chapter's branding as stored, the same object", () => {
+    expect(brandingShownFor("Sigma Phi Epsilon", stored)).toBe(stored);
+    expect(brandingShownFor("Fiji Student Association", stored)).toBe(stored);
+    expect(brandingShownFor(null, stored)).toBe(stored);
+    expect(brandingShownFor("Sigma Phi Epsilon", null)).toBeNull();
   });
 });
 
