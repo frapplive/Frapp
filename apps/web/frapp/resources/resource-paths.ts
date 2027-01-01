@@ -54,7 +54,7 @@ export function importPath(folder: string | null): string {
 }
 
 /**
- * Who can see and edit a folder, or who can see a file (3C9, #7301), by its
+ * A folder's or a file's Permissions (3C9, #7301), by its
  * id, over the place it was opened from: the address today's page opens the
  * same thing at.
  */

@@ -556,12 +556,12 @@ describe("the phone's file viewer", () => {
     await press("Details");
     const text = screenText(tree!);
     expect(text).toContain("Morgan Ellis");
-    expect(text).toContain("Who can see");
+    expect(text).toContain("Permissions");
     expect(text).toContain("Active Member");
     expect(text).toContain("Alex Rivera");
     await press("Chapter meeting");
     expect(router.push).toHaveBeenCalledWith("/event?id=e1");
-    expect(screenText(tree!)).not.toContain("Who can see");
+    expect(screenText(tree!)).not.toContain("Permissions");
   });
 
   it("goes back to the file's folder", async () => {

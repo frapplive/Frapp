@@ -160,7 +160,7 @@ export const SHELL_PATHS = {
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
-  /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
+  /** A folder's or a file's Permissions, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/resource-access",
   /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
   resourceFile: "/resource-file",
@@ -595,7 +595,7 @@ export function backworkPath(classKey?: string): string {
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
-/** Resources' Who can see screen's name for its folder or file (3C9). */
+/** Resources' Permissions screen's name for its folder or file (3C9). */
 export const RESOURCE_ACCESS_ID_PARAM = "id";
 
 /**
@@ -608,7 +608,7 @@ export function resourceUploadPath(folder: string | null): string {
     : SHELL_PATHS.resourceUpload;
 }
 
-/** A folder's Who can see and edit, or a file's Who can see, by its id. */
+/** A folder's or a file's Permissions, by its id. */
 export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
 }

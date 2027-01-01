@@ -275,7 +275,7 @@ describe("AskLinksCard", () => {
     expect(said()).toContain(
       "Everyone in the chapter will see it. The link was only in #cabinet.",
     );
-    await press("Who can see, Same as folder");
+    await press("Permissions, Same as folder");
     await press(/^Only people who can see #cabinet/);
     await press("Back");
     expect(said()).toContain("Only people who can see #cabinet will see it.");

@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A folder's Who can see and edit on the phone (3C9, #7301): web's
+ * A folder's Permissions on the phone (3C9, #7301): web's
  * `resources/resource-access.tsx`. What the rows offer is
  * `useFolderAccessForm`'s; these pin who Everyone else covers and the
  * footer's count (#7891), and that they follow the rows as they change.
@@ -80,7 +80,7 @@ ACCESS_OPTIONS.options = [
   option("role:alumni", "role", "Alumni", ["u7"]),
 ];
 
-describe("a folder's Who can see and edit on the phone", () => {
+describe("a folder's Permissions on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   const { press } = pressByLabel(() => tree!);
 

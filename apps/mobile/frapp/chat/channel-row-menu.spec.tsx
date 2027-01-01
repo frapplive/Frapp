@@ -413,7 +413,7 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
     );
   });
 
-  it("gives an officer the category's own rows: Arrange, Rename, Who can see and post, then Delete behind a line", async () => {
+  it("gives an officer the category's own rows: Arrange, Rename, Permissions, then Delete behind a line", async () => {
     state.permissions = ["channels:manage", "channels:create"];
     const onArrange = vi.fn();
     await draw({ onArrange });

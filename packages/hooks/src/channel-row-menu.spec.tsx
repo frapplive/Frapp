@@ -205,7 +205,7 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     ).not.toContain("Report");
   });
 
-  it("offers a category's Rename, Who can see and post, and Delete category to who manages channels only", () => {
+  it("offers a category's Rename, Permissions, and Delete category to who manages channels only", () => {
     const handlers = {
       renameCategory: vi.fn(),
       categoryAccess: vi.fn(),
@@ -227,7 +227,7 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     expect(labels(rows)).toEqual([
       newChannelHereLabel("Committees"),
       "Rename category",
-      "Who can see and post",
+      "Permissions",
       "-",
       "Delete category",
     ]);

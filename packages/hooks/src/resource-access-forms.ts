@@ -20,7 +20,7 @@ import type {
 } from "./use-documents";
 
 /**
- * What Resources' "Who can see and edit" screens do above their drawing
+ * What Resources' Permissions screens do above their drawing
  * (3C9, #7301), worked out once for web's pane and the phone's pushed
  * screen. The rows themselves are `resource-access.ts`'s.
  */
@@ -104,7 +104,7 @@ export function useAccessPicks(
 }
 
 /**
- * A file's "Who can see" (3C9, #7301): the same as its folder, or only the
+ * A file's Permissions (3C9, #7301): the same as its folder, or only the
  * tiers and roles picked, of those who see the folder (`chapter-docs.md`
  * § Who can see). The tiers the member can't leave off (`locked`) are
  * ticked and fixed.

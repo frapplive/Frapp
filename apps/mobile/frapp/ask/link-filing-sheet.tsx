@@ -47,9 +47,7 @@ function OpenSheet({ onClose, ...filing }: { onClose: () => void } & Filing) {
       track="link-filing: folders"
       height="tall"
       scrolls={false}
-      title={
-        choosingWho ? ACCESS_WORDS.fileTitle : ASK_LINK_WORDS.addToDocuments
-      }
+      title={choosingWho ? ACCESS_WORDS.title : ASK_LINK_WORDS.addToDocuments}
       onStepBack={choosingWho ? () => setChoosingWho(false) : undefined}
       onClose={onClose}
     >
@@ -62,7 +60,7 @@ function OpenSheet({ onClose, ...filing }: { onClose: () => void } & Filing) {
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : choosingWho ? (
-        <WhoCanSee picker={picker} />
+        <FilePermissions picker={picker} />
       ) : (
         <Folders picker={picker} onWho={() => setChoosingWho(true)} />
       )}
@@ -127,11 +125,11 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
         {picker.whoOptions.length > 1 ? (
           <Group look="bare">
             <Row
-              track="link-filing: who can see"
+              track="link-filing: permissions"
               size="compact"
               lead={<Symbol name="viewAs" tint={color.textMuted} />}
-              title={ACCESS_WORDS.fileTitle}
-              label={`${ACCESS_WORDS.fileTitle}, ${picker.whoValue}`}
+              title={ACCESS_WORDS.title}
+              label={`${ACCESS_WORDS.title}, ${picker.whoValue}`}
               value={picker.whoValue}
               onOpen={onWho}
             />
@@ -165,8 +163,8 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
   );
 }
 
-/** Who can see this one file, over the folders, with the way back to them. */
-function WhoCanSee({ picker }: { picker: Picker }) {
+/** This one file's Permissions, over the folders, with the way back to them. */
+function FilePermissions({ picker }: { picker: Picker }) {
   return (
     <ScrollView
       style={styles.fill}
@@ -176,7 +174,7 @@ function WhoCanSee({ picker }: { picker: Picker }) {
       <RadioGroup
         value={picker.who}
         onChange={picker.setWho}
-        label={ACCESS_WORDS.fileTitle}
+        label={ACCESS_WORDS.title}
       >
         {picker.whoOptions.map(({ value, label, line }) => (
           <RadioRow key={value} value={value} title={label} meta={line} />

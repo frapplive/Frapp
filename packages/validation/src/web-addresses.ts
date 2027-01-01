@@ -520,7 +520,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         params: { [P.documents.document]: "id" },
         implied: [P.documents.folder],
       },
-      // Who can see and edit a file (3C9, #7301), over its folder.
+      // A file's Permissions (3C9, #7301), over its folder.
       {
         when: [P.documents.access],
         pathname: "/resource-access",

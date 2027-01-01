@@ -61,7 +61,7 @@ export type ChannelRowMenuKey = ChannelRowActionKey | CategoryMenuKey;
 /** A category heading's rows' words (#7899), as Settings names them. */
 export const CATEGORY_MENU_WORDS = {
   rename: CHAPTER_CHANNELS_WORDS.renameTitle,
-  access: "Who can see and post",
+  access: "Permissions",
   delete: CHAPTER_CHANNELS_WORDS.deleteConfirm,
 } as const;
 
@@ -343,7 +343,7 @@ export function useChannelRowMenuModel({
    *
    * A real category also offers, to whoever may manage channels (the
    * permission `PATCH` and `DELETE /v1/channels/categories/{id}` check),
-   * Rename, Who can see and post, and Delete category, last behind a line
+   * Rename, Permissions, and Delete category, last behind a line
    * (#7899), as Settings › Chat › Channels has them.
    */
   function sectionRowsFor(

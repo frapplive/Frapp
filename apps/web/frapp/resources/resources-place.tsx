@@ -104,7 +104,7 @@ export function ResourcesPath({
 
 /**
  * The head of a folder (R4Folder): the path, who sees it said once, and the
- * folder's own menu, where Who can see and edit opens (3C9, #7301). Its
+ * folder's own menu, where Permissions opens (3C9, #7301). Its
  * menu also offers Select when some file here can be moved, for a Move of
  * several (3C6, #7298), as Google Drive's and Dropbox's lists select. It
  * stays while a search in the folder is showing, so the place is never

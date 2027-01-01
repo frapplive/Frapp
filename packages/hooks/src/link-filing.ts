@@ -275,7 +275,7 @@ export function useLinkFilingPicker({
     who,
     setWho,
     whoOptions,
-    /** What the Who can see row reads; the row is left out with one choice. */
+    /** What the Permissions row reads; the row is left out with one choice. */
     whoValue:
       who === "channel" && channel
         ? LINK_FILING_WORDS.onlyChannel(channel)

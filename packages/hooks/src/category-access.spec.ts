@@ -29,8 +29,6 @@ describe("a category's who can see and post (#7899 row 11)", () => {
   });
 
   it("names the category in its head", () => {
-    expect(CATEGORY_ACCESS_WORDS.titleFor("Rush")).toBe(
-      "Who can see and post in Rush",
-    );
+    expect(CATEGORY_ACCESS_WORDS.titleFor("Rush")).toBe("Permissions for Rush");
   });
 });

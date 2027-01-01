@@ -37,8 +37,8 @@ import type { Notice } from "./use-failure-line";
 export const CATEGORY_ACCESS_WORDS = {
   /** The menu row that opens it, and its title. */
   title: CATEGORY_MENU_WORDS.access,
-  /** The dialog's and the sheet's head: "Who can see and post in Rush". */
-  titleFor: (name: string) => `${CATEGORY_MENU_WORDS.access} in ${name}`,
+  /** The dialog's and the sheet's head: "Permissions for Rush". */
+  titleFor: (name: string) => `${CATEGORY_MENU_WORDS.access} for ${name}`,
   whoCanSee: SIDE_PANE_WORDS.whoCanSee,
   whoCanPost: SIDE_PANE_WORDS.whoCanPost,
   /** The fact row naming the channels a change also moves. */

@@ -36,7 +36,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * 2026-12-21: "defo need a "suggested" option pre highlighted and a search.
  * and we need to think about sharing perms when that comes"). The folder
  * that fits is already picked, each folder says who can see it, and the line
- * over Add says who will see this file before it is pressed. Who can see
+ * over Add says who will see this file before it is pressed. Permissions
  * opens over the list and narrows this file alone. What it holds and says is
  * `useLinkFilingPicker`'s, which the phone's sheet draws too.
  */
@@ -66,7 +66,9 @@ export function LinkFilingPanel(
     );
   }
   if (choosingWho) {
-    return <WhoCanSee picker={picker} onBack={() => setChoosingWho(false)} />;
+    return (
+      <FilePermissions picker={picker} onBack={() => setChoosingWho(false)} />
+    );
   }
 
   const { note } = picker;
@@ -119,7 +121,7 @@ export function LinkFilingPanel(
         {picker.whoOptions.length > 1 ? (
           <button
             type="button"
-            {...pressAttributes("link-filing: who can see")}
+            {...pressAttributes("link-filing: permissions")}
             onClick={() => setChoosingWho(true)}
             className={menuRowClass({ hovers: true }, "fr:w-full")}
           >
@@ -129,7 +131,7 @@ export function LinkFilingPanel(
               className="fr:text-text-muted"
             />
             <span className="fr:shrink-0 fr:font-medium">
-              {ACCESS_WORDS.fileTitle}
+              {ACCESS_WORDS.title}
             </span>
             <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-right fr:text-text-muted">
               {picker.whoValue}
@@ -171,8 +173,8 @@ export function LinkFilingPanel(
 
 const focusStep = (step: HTMLElement | null) => step?.focus();
 
-/** Who can see this one file, over the folders, with the way back to them. */
-function WhoCanSee({
+/** This one file's Permissions, over the folders, with the way back to them. */
+function FilePermissions({
   picker,
   onBack,
 }: {
@@ -186,7 +188,7 @@ function WhoCanSee({
       ref={focusStep}
       tabIndex={-1}
       role="group"
-      aria-label={ACCESS_WORDS.fileTitle}
+      aria-label={ACCESS_WORDS.title}
       className="fr:flex fr:flex-col fr:gap-3 fr:p-2.5 fr:outline-none"
     >
       <div className="fr:flex fr:items-center fr:gap-1">
@@ -198,13 +200,13 @@ function WhoCanSee({
           onClick={onBack}
         />
         <h3 className="fr:m-0 fr:text-label fr:font-bold">
-          {ACCESS_WORDS.fileTitle}
+          {ACCESS_WORDS.title}
         </h3>
       </div>
       <RadioGroup
         value={picker.who}
         onChange={picker.setWho}
-        label={ACCESS_WORDS.fileTitle}
+        label={ACCESS_WORDS.title}
       >
         {picker.whoOptions.map(({ value, label, line }) => (
           <RadioRow key={value} value={value} title={label} meta={line} />

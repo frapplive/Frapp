@@ -4,7 +4,7 @@ import type { ChannelAccessOption } from "./channel-access";
 import { fileAccessOptions, useFileAccessForm } from "./resource-access-forms";
 
 /**
- * A file's "Who can see" (3C9, #7301): what its picker offers, and that the
+ * A file's Permissions (3C9, #7301): what its picker offers, and that the
  * tiers a member can't leave off always read as picked.
  */
 function option(

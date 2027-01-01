@@ -772,7 +772,7 @@ describe("the channel list", () => {
     expect(menu).toHaveTextContent(newChannelHereLabel("Committees"));
   });
 
-  it("gives whoever manages channels a category's Rename, Who can see and post, and Delete last behind a line (#7899)", async () => {
+  it("gives whoever manages channels a category's Rename, Permissions, and Delete last behind a line (#7899)", async () => {
     const id = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
     state.categories = [{ id, name: "Committees" }];
     state.channels = [channel("r", "recruitment", id)];
