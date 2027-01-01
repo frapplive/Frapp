@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { memberLabel } from '@repo/validation';
+import { memberLabel, RUSH_BOUNTIES_VIEW } from '@repo/validation';
 import {
   ConflictError,
   InvalidInputError,
@@ -559,7 +559,10 @@ export class RushBountyService {
         priority: 'NORMAL',
         category: RUSH_NOTIFICATION_CATEGORY,
         data: {
-          target: { screen: RUSH_BOUNTY_NOTIFICATION_SCREEN, view: 'bounties' },
+          target: {
+            screen: RUSH_BOUNTY_NOTIFICATION_SCREEN,
+            view: RUSH_BOUNTIES_VIEW,
+          },
         },
       });
     } catch (error) {

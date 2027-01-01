@@ -1,7 +1,11 @@
-import { newThingLabel, RUSH_BOUNTY_WORDS } from "@repo/validation";
+import {
+  newThingLabel,
+  RUSH_BOUNTIES_VIEW,
+  RUSH_BOUNTY_WORDS,
+} from "@repo/validation";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
@@ -121,6 +125,14 @@ export function RecruitmentListScreen() {
   const [starting, setStarting] = useState(false);
   const mover = useRecruitmentMover();
   const today = localIsoDate(new Date());
+
+  // `?view=bounties`, where a push about a bounty claim leads (#9507).
+  const askedView = useLocalSearchParams<{ view?: string }>().view;
+  useEffect(() => {
+    if (askedView === RUSH_BOUNTIES_VIEW && access.bounties) {
+      VIEW_PREFERENCE.set("bounties");
+    }
+  }, [askedView, access.bounties]);
 
   const leave = entry.settled && !entry.show;
   useEffect(() => {

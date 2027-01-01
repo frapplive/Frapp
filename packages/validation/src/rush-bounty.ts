@@ -14,6 +14,13 @@ export const RUSH_BOUNTY_SEATS_MAX = 500;
 export const RUSH_BOUNTY_PROOF_MAX = 500;
 export const RUSH_BOUNTY_SEND_BACK_REASON_MAX = 300;
 
+/**
+ * The `view` a recruitment notice names to open the bounty board: the API
+ * sends it on a claim confirmed or sent back, and both apps' links to
+ * Recruitment read it (`/rush?view=bounties` on web).
+ */
+export const RUSH_BOUNTIES_VIEW = "bounties";
+
 /** Where a member's claim on a bounty stands. */
 export type RushBountyClaimStatus =
   | "working"

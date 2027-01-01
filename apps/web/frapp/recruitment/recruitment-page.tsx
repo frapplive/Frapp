@@ -47,7 +47,11 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
-import { RUSH_BOUNTY_WORDS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  RUSH_BOUNTIES_VIEW,
+  RUSH_BOUNTY_WORDS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import {
@@ -175,10 +179,13 @@ function Pipeline() {
     !cameBack && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
       ? { ...RUSH_NO_FILTERS, followUp: true }
       : undefined;
+  // `?view=bounties`, where a push about a bounty claim leads (#9507).
+  const askedBounties =
+    !cameBack && params.get(VIEW_PARAM) === RUSH_BOUNTIES_VIEW;
   const [kept, setLook] = useKeptView<"summary" | "signups" | "bounties" | null>(
     "recruitment:look",
     null,
-    followUp && null,
+    askedBounties ? "bounties" : followUp && null,
   );
   // The bounty board (#9507) is there for whoever can earn on it or run it.
   const look = kept === "bounties" && !access.bounties ? null : kept;

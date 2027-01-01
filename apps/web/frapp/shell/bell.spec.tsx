@@ -765,6 +765,7 @@ describe("what the recorder is told of a press", () => {
     "card-channel": target("rush_settings"),
     "bid-vote": target("bid_vote", { voteId: "v1" }),
     prospect: target("rush", { candidateId: "p1" }),
+    bounties: target("rush", { view: "bounties" }),
     place: target("members"),
   };
   it.each(Object.entries(notices))(

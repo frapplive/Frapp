@@ -299,6 +299,7 @@ describe("Recruitment's list on the phone", () => {
           needs_prospect: false,
           ends_on: null,
           open: true,
+          taken_down: false,
           mine: 0,
           can_start: true,
           posted_by_name: "Jordan",
