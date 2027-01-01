@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import { buildChapterPalette } from '../../src/application/services/chapter-palette';
 import { SupabaseScheduledJobsRepository } from '../../src/infrastructure/supabase/repositories/supabase-scheduled-jobs.repository';
-import { ScheduledJobsService } from '../../src/application/workers/scheduled-jobs.service';
+import { StalePaletteSweepService } from '../../src/application/workers/stale-palette-sweep.service';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
@@ -46,7 +46,7 @@ const STALE_CRIMSON = {
 describeIntegration('Stale-palette sweep against live PostgREST', () => {
   let supabase: FrappSupabaseClient;
   let repo: SupabaseScheduledJobsRepository;
-  let service: ScheduledJobsService;
+  let service: StalePaletteSweepService;
 
   const crimson = randomUUID(); // branding accent, unstamped, stale fill
   const noAccent = randomUUID(); // never picked an accent, empty palette
@@ -95,20 +95,7 @@ describeIntegration('Stale-palette sweep against live PostgREST', () => {
   beforeAll(async () => {
     supabase = createServiceRoleClient();
     repo = new SupabaseScheduledJobsRepository(supabase);
-    // Only the repository is reached by `sweepStalePalettes`.
-    service = new ScheduledJobsService(
-      repo,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-      null as never,
-    );
+    service = new StalePaletteSweepService(repo);
 
     assertOk(
       'chapters',

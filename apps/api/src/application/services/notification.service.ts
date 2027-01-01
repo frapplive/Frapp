@@ -1102,7 +1102,7 @@ export class NotificationService {
   }
 
   /**
-   * The receipt sweep (#1517), run every 15 minutes by `ScheduledJobsService`:
+   * The receipt sweep (#1517), run every 15 minutes by `PushReceiptSweepService`:
    * read the receipts of pushes sent 15 minutes to a day ago, page by page,
    * prune each device a receipt says is gone unless the phone registered it
    * again after the push, and drop every ticket that was read. Tickets past a

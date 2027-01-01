@@ -141,7 +141,7 @@ export interface StalePaletteRow {
 }
 
 /**
- * Data access for the scheduled sweeps (`ScheduledJobsService`).
+ * Data access for the scheduled sweeps (`ScheduledJobsModule`).
  *
  * These reads are cross-chapter: a sweep runs across every chapter at once.
  * Rather than add a cross-chapter variant to separate chapter-scoped

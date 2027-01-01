@@ -1,7 +1,7 @@
 import {
-  ScheduledJobsService,
+  SilentRecordingSweepService,
   recordingSilentNotification,
-} from './scheduled-jobs.service';
+} from './silent-recording-sweep.service';
 import type { SilentLiveRecordingRow } from '#domain/repositories/scheduled-jobs.repository.interface';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -19,7 +19,7 @@ jest.mock('@sentry/nestjs', () => ({
  * the table does (a beat sets `seen_at` and clears `told_paused_at`, a stop
  * deletes the row), so each case walks the phone's own calls.
  */
-describe('ScheduledJobsService.sweepSilentRecordings', () => {
+describe('SilentRecordingSweepService', () => {
   type Row = {
     meeting_id: string;
     chapter_id: string;
@@ -32,7 +32,7 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
   let rows: Row[];
   let notifyUser: jest.Mock;
   let findByUserAndChapter: jest.Mock;
-  let service: ScheduledJobsService;
+  let service: SilentRecordingSweepService;
 
   const at = (minute: number) =>
     new Date(Date.UTC(2026, 11, 16, 18, minute, 0));
@@ -101,18 +101,10 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
         },
       ),
     };
-    service = new ScheduledJobsService(
+    service = new SilentRecordingSweepService(
       repository as never,
-      {} as never,
       { notifyUser } as never,
-      {} as never,
-      {} as never,
       { findByUserAndChapter } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
     );
   });
 
