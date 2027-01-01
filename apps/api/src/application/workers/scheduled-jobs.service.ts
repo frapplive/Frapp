@@ -38,8 +38,6 @@ import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import {
   CHECK_IN_GRACE_MINUTES,
   RUSH_STALE_DAYS_DEFAULT,
-  isBetaOffModule,
-  isModuleEnabled,
   rushDaysBetween,
   rushStaleOn,
   type SentNotificationCategory,
@@ -1045,21 +1043,15 @@ export class ScheduledJobsService {
    * goes out. One push per follow-up day; a follow-up moved to another day
    * gets that day's.
    *
-   * Sent only while the chapter has recruitment on and the member can still
-   * work prospects (`rush:add`), checked once the claim is won.
+   * Sent only while the member can still work prospects (`rush:add`), checked
+   * once the claim is won.
    */
   async sweepRushFollowUps(now: Date): Promise<{ sent: number }> {
-    if (isBetaOffModule('rush')) return { sent: 0 };
     const rows = await this.repository.findRushFollowUpsDueBetween(
       toDateKey(addDays(now, -1)),
       toDateKey(addDays(now, 1)),
     );
     if (rows.length === 0) return { sent: 0 };
-    const chapters = await this.rushChapters(
-      rows.map((row) => row.chapter_id),
-      'rush-follow-up-sweep',
-    );
-    if (!chapters) return { sent: 0 };
     const zones = await this.notificationService.timeZonesFor(
       rows.map((row) => row.follow_up_user_id),
     );
@@ -1067,7 +1059,6 @@ export class ScheduledJobsService {
     let sent = 0;
     for (const row of rows) {
       try {
-        if (!this.rushOn(chapters.enabledModules, row.chapter_id)) continue;
         const todayKey = reminderDayKey(
           now,
           zones.get(row.follow_up_user_id) ?? null,
@@ -1113,14 +1104,11 @@ export class ScheduledJobsService {
    * no owner is flagged on the screens only.
    */
   async sweepRushStale(now: Date): Promise<{ sent: number }> {
-    if (isBetaOffModule('rush')) return { sent: 0 };
     const rows = await this.repository.findOwnedOpenRushCandidates();
     if (rows.length === 0) return { sent: 0 };
-    const chapters = await this.rushChapters(
+    const chapterStaleDays = await this.repository.findRushStaleDays(
       rows.map((row) => row.chapter_id),
-      'rush-stale-sweep',
     );
-    if (!chapters) return { sent: 0 };
     const zones = await this.notificationService.timeZonesFor(
       rows.map((row) => row.owner_id),
     );
@@ -1128,11 +1116,10 @@ export class ScheduledJobsService {
     let sent = 0;
     for (const row of rows) {
       try {
-        if (!this.rushOn(chapters.enabledModules, row.chapter_id)) continue;
         const todayKey = reminderDayKey(now, zones.get(row.owner_id) ?? null);
         if (todayKey === null) continue;
         const staleDays =
-          chapters.staleDays.get(row.chapter_id) ?? RUSH_STALE_DAYS_DEFAULT;
+          chapterStaleDays.get(row.chapter_id) ?? RUSH_STALE_DAYS_DEFAULT;
         const staleOn = rushStaleOn(row, staleDays);
         if (staleOn === null || staleOn > todayKey) continue;
         const claimed = await this.claimAndNotify({
@@ -1160,37 +1147,6 @@ export class ScheduledJobsService {
     }
     if (sent > 0) this.logger.log(`rush stale sweep: sent ${sent}`);
     return { sent };
-  }
-
-  /** The chapters' module switches and stale days, or null when unread. */
-  private async rushChapters(
-    chapterIds: readonly string[],
-    site: string,
-  ): Promise<Awaited<
-    ReturnType<IScheduledJobsRepository['findRushChapters']>
-  > | null> {
-    try {
-      return await this.repository.findRushChapters(chapterIds);
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site,
-        message: `${site}: chapter read failed`,
-        error,
-      });
-      return null;
-    }
-  }
-
-  /** On only for a chapter that was read and has the module on. */
-  private rushOn(
-    enabledModules: Map<string, Record<string, boolean> | null>,
-    chapterId: string,
-  ): boolean {
-    return (
-      enabledModules.has(chapterId) &&
-      isModuleEnabled(enabledModules.get(chapterId), 'rush')
-    );
   }
 
   /** `[userId]` while they can still work prospects in the chapter, else `[]`. */

@@ -19,6 +19,12 @@ jest.mock('@sentry/nestjs', () => ({
   captureMessage: jest.fn(() => 'event-message'),
 }));
 
+const mockBetaOff: { keys: string[] } = { keys: [] };
+jest.mock('@repo/validation', () => ({
+  ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
+  isBetaOffModule: (key: string) => mockBetaOff.keys.includes(key),
+}));
+
 const captureException = jest.mocked(Sentry.captureException);
 
 /** Reported fingerprints, in call order. */
@@ -273,6 +279,21 @@ describe('SupabaseScheduledJobsRepository', () => {
       } finally {
         error.mockRestore();
       }
+    });
+  });
+
+  // That the filter keeps the right chapters is the integration suite's
+  // (`sweep-modules-off`); a beta-off module is off whatever the chapter says.
+  it('reads nothing for a module the beta turned off everywhere', async () => {
+    const { repo, supabase } = await buildRepo([{ data: [], error: null }]);
+    mockBetaOff.keys = ['rush'];
+    try {
+      await repo.findOwnedOpenRushCandidates();
+    } finally {
+      mockBetaOff.keys = [];
+    }
+    expect(supabase.builder.or).toHaveBeenCalledWith('id.is.null', {
+      referencedTable: 'chapters',
     });
   });
 

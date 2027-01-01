@@ -253,13 +253,12 @@ export interface IScheduledJobsRepository {
   /** Every open candidate with an owner, across chapters. */
   findOwnedOpenRushCandidates(): Promise<SweepRushOwnedRow[]>;
   /**
-   * Per chapter: whether the `rush` module is on, and its stale days (no
-   * entry for a chapter with no settings row). Throws on a database error.
+   * Each chapter's stale days; no entry for one with no settings row. Throws
+   * on a database error.
    */
-  findRushChapters(chapterIds: readonly string[]): Promise<{
-    enabledModules: Map<string, Record<string, boolean> | null>;
-    staleDays: Map<string, number>;
-  }>;
+  findRushStaleDays(
+    chapterIds: readonly string[],
+  ): Promise<Map<string, number>>;
   /**
    * Watched recordings whose last beat is before `seenBefore` and after
    * `seenAfter`, not yet told, on minutes still in draft, across chapters

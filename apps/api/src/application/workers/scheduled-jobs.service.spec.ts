@@ -16,14 +16,6 @@ import { SCHEDULED_JOBS_REPOSITORY } from '#domain/repositories/scheduled-jobs.r
 import { CHAPTER_PALETTE_ENGINE_VERSION } from '@repo/chapter-theme';
 import { buildChapterPalette } from '../services/chapter-palette';
 
-// The beta list, held empty so each sweep's own rules are pinned whatever
-// modules the beta turns off.
-const mockBetaOff: { keys: string[] } = { keys: [] };
-jest.mock('@repo/validation', () => ({
-  ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
-  isBetaOffModule: (key: string) => mockBetaOff.keys.includes(key),
-}));
-
 jest.mock('@sentry/nestjs', () => ({
   ...jest.requireActual<object>('@sentry/nestjs'),
   captureException: jest.fn(() => 'event-exception'),
@@ -81,7 +73,7 @@ describe('ScheduledJobsService', () => {
   let followerRecipients: jest.Mock;
   let findRushFollowUpsDueBetween: jest.Mock;
   let findOwnedOpenRushCandidates: jest.Mock;
-  let findRushChapters: jest.Mock;
+  let findRushStaleDays: jest.Mock;
   let memberHasAnyPermission: jest.Mock;
 
   const TASK = {
@@ -167,12 +159,7 @@ describe('ScheduledJobsService', () => {
     findRushFollowUpsDueBetween = jest.fn().mockResolvedValue([]);
     findOwnedOpenRushCandidates = jest.fn().mockResolvedValue([]);
     // Default: every chapter read has recruitment on and no settings row.
-    findRushChapters = jest.fn((ids: string[]) =>
-      Promise.resolve({
-        enabledModules: new Map(ids.map((id) => [id, null])),
-        staleDays: new Map(),
-      }),
-    );
+    findRushStaleDays = jest.fn().mockResolvedValue(new Map());
     // Default: the member can still work prospects.
     memberHasAnyPermission = jest.fn().mockResolvedValue(true);
 
@@ -198,7 +185,7 @@ describe('ScheduledJobsService', () => {
             endTaskSeries,
             findRushFollowUpsDueBetween,
             findOwnedOpenRushCandidates,
-            findRushChapters,
+            findRushStaleDays,
           },
         },
         {
@@ -1887,18 +1874,8 @@ describe('ScheduledJobsService', () => {
       expect(claimDispatch).toHaveBeenCalledTimes(1);
     });
 
-    it('sends nothing where recruitment is off, and releases for a member who lost the key', async () => {
-      findRushFollowUpsDueBetween.mockResolvedValue([
-        FOLLOW_UP,
-        { ...FOLLOW_UP, id: 'cand-off', chapter_id: 'chap-off' },
-      ]);
-      findRushChapters.mockResolvedValue({
-        enabledModules: new Map<string, Record<string, boolean> | null>([
-          ['chap-1', null],
-          ['chap-off', { rush: false }],
-        ]),
-        staleDays: new Map(),
-      });
+    it('releases the claim for a member who lost the key', async () => {
+      findRushFollowUpsDueBetween.mockResolvedValue([FOLLOW_UP]);
       memberHasAnyPermission.mockResolvedValue(false);
 
       expect(await service.sweepRushFollowUps(MORNING)).toEqual({ sent: 0 });
@@ -1952,10 +1929,7 @@ describe('ScheduledJobsService', () => {
           created_at: '2026-08-02T18:00:00Z',
         },
       ]);
-      findRushChapters.mockResolvedValue({
-        enabledModules: new Map([['chap-1', null]]),
-        staleDays: new Map([['chap-1', 3]]),
-      });
+      findRushStaleDays.mockResolvedValue(new Map([['chap-1', 3]]));
 
       expect(await service.sweepRushStale(MORNING)).toEqual({ sent: 1 });
       expect(claimDispatch).toHaveBeenCalledWith(
@@ -1988,18 +1962,8 @@ describe('ScheduledJobsService', () => {
       );
     });
 
-    it('tells a stale owner only in their morning, where recruitment is on, while they can work prospects', async () => {
-      findOwnedOpenRushCandidates.mockResolvedValue([
-        OWNED,
-        { ...OWNED, id: 'cand-off', chapter_id: 'chap-off' },
-      ]);
-      findRushChapters.mockResolvedValue({
-        enabledModules: new Map<string, Record<string, boolean> | null>([
-          ['chap-1', null],
-          ['chap-off', { rush: false }],
-        ]),
-        staleDays: new Map(),
-      });
+    it('tells a stale owner only in their morning, while they can work prospects', async () => {
+      findOwnedOpenRushCandidates.mockResolvedValue([OWNED]);
       timeZonesFor.mockResolvedValue(
         new Map([['user-2', 'America/Los_Angeles']]),
       );
@@ -2044,14 +2008,12 @@ describe('ScheduledJobsService', () => {
       }
     });
 
-    it('sends nothing when the chapters cannot be read', async () => {
+    it('sends nothing when the stale days cannot be read', async () => {
       findOwnedOpenRushCandidates.mockResolvedValue([OWNED]);
-      findRushChapters.mockRejectedValue(new Error('down'));
-      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      findRushStaleDays.mockRejectedValue(new Error('down'));
 
-      expect(await service.sweepRushStale(MORNING)).toEqual({ sent: 0 });
+      await expect(service.sweepRushStale(MORNING)).rejects.toThrow('down');
       expect(claimDispatch).not.toHaveBeenCalled();
-      warn.mockRestore();
     });
   });
 });

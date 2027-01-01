@@ -20,6 +20,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import { chunkIds } from '#domain/utils/chunk-ids';
 import {
   eventRequiresAnyone,
+  isBetaOffModule,
   type EventAttendanceStatus,
 } from '@repo/validation';
 import type { Task, TaskSeries } from '#domain/entities';
@@ -109,6 +110,22 @@ function stalePaletteFilter(engineVersion: number): string {
 }
 
 /**
+ * The filter that keeps a sweep to chapters with `key` on: a chapter that
+ * turned the module off gets none of its reminders and none of its work, and
+ * what it stopped picks up when the module comes back on. `isModuleEnabled`'s
+ * rule, for a query: on unless the chapter says `false`, and a beta-off module
+ * is off everywhere. Goes with `chapters!inner()` in the select, a join that
+ * adds nothing to the row. In the query rather than after it, so a chapter
+ * that is off can't fill a capped read (the repeating tasks').
+ */
+function moduleOn(key: string): string {
+  if (isBetaOffModule(key)) return 'id.is.null';
+  const flag = `enabled_modules->>${key}`;
+  return `${flag}.is.null,${flag}.neq.false`;
+}
+const IN_CHAPTER = { referencedTable: 'chapters' };
+
+/**
  * Data access for the scheduled sweeps. Service-role scoped and cross-chapter;
  * why that is one port rather than variants on three chapter-scoped
  * repositories is on {@link IScheduledJobsRepository}.
@@ -145,9 +162,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited, no_base_role, base_role_ids',
+            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited, no_base_role, base_role_ids, chapters!inner()',
             withCount ? { count: 'exact' } : undefined,
           )
+          .or(moduleOn('events'), IN_CHAPTER)
           .gte('end_time', endedAfter.toISOString())
           .lte('end_time', endedBefore.toISOString())
           .or(
@@ -195,9 +213,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited, no_base_role, base_role_ids, unheld_role_ids',
+            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited, no_base_role, base_role_ids, unheld_role_ids, chapters!inner()',
             withCount ? { count: 'exact' } : undefined,
           )
+          .or(moduleOn('events'), IN_CHAPTER)
           .gt('start_time', startAfter.toISOString())
           .lte('start_time', startOnOrBefore.toISOString())
           .or(
@@ -249,9 +268,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('rush_candidates')
           .select(
-            'id, chapter_id, display_name, follow_up_on, follow_up_note, follow_up_user_id',
+            'id, chapter_id, display_name, follow_up_on, follow_up_note, follow_up_user_id, chapters!inner()',
             withCount ? { count: 'exact' } : undefined,
           )
+          .or(moduleOn('rush'), IN_CHAPTER)
           .is('closed_reason', null)
           // Joining closes the work (#5973, `isRushWorkOpen`).
           .neq('bid_state', 'accepted')
@@ -281,9 +301,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
       this.supabase
         .from('rush_candidates')
         .select(
-          'id, chapter_id, display_name, owner_id, closed_reason, bid_state, last_contact_on, created_at',
+          'id, chapter_id, display_name, owner_id, closed_reason, bid_state, last_contact_on, created_at, chapters!inner()',
           withCount ? { count: 'exact' } : undefined,
         )
+        .or(moduleOn('rush'), IN_CHAPTER)
         .is('closed_reason', null)
         .neq('bid_state', 'accepted')
         .not('owner_id', 'is', null)
@@ -295,42 +316,23 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     );
   }
 
-  async findRushChapters(chapterIds: readonly string[]): Promise<{
-    enabledModules: Map<string, Record<string, boolean> | null>;
-    staleDays: Map<string, number>;
-  }> {
-    const ids = [...new Set(chapterIds)];
-    if (ids.length === 0) {
-      return { enabledModules: new Map(), staleDays: new Map() };
-    }
+  async findRushStaleDays(
+    chapterIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    const staleDays = new Map<string, number>();
     // Chunked: a sweep's chapters come from a cross-chapter read, so the
     // list grows with the product, and one long `in (...)` is a 414.
-    const enabledModules = new Map<string, Record<string, boolean> | null>();
-    const staleDays = new Map<string, number>();
-    for (const chunk of chunkIds(ids)) {
-      const [chapters, settings] = await Promise.all([
-        this.supabase
-          .from('chapters')
-          .select('id, enabled_modules')
-          .in('id', chunk),
-        this.supabase
-          .from('rush_settings')
-          .select('chapter_id, stale_days')
-          .in('chapter_id', chunk),
-      ]);
-      if (chapters.error) throw new SupabaseQueryError(chapters.error);
-      if (settings.error) throw new SupabaseQueryError(settings.error);
-      for (const row of chapters.data ?? []) {
-        enabledModules.set(
-          row.id,
-          (row.enabled_modules as Record<string, boolean> | null) ?? null,
-        );
-      }
-      for (const row of settings.data ?? []) {
+    for (const chunk of chunkIds([...new Set(chapterIds)])) {
+      const { data, error } = await this.supabase
+        .from('rush_settings')
+        .select('chapter_id, stale_days')
+        .in('chapter_id', chunk);
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
         staleDays.set(row.chapter_id, row.stale_days);
       }
     }
-    return { enabledModules, staleDays };
+    return staleDays;
   }
 
   async findDueTaskSeries(now: Date, limit: number): Promise<TaskSeries[]> {
@@ -338,7 +340,8 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     // larger than one run's share is taken up by the next run.
     const { data, error } = await this.supabase
       .from('task_series')
-      .select('*')
+      .select('*, chapters!inner()')
+      .or(moduleOn('tasks'), IN_CHAPTER)
       .is('ended_at', null)
       .lte('latest_due_at', now.toISOString())
       .order('latest_due_at', { ascending: true })
@@ -403,9 +406,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('tasks')
           .select(
-            'id, chapter_id, assignee_id, created_by, title, due_date, due_at, followed_by, group_id',
+            'id, chapter_id, assignee_id, created_by, title, due_date, due_at, followed_by, group_id, chapters!inner()',
             withCount ? { count: 'exact' } : undefined,
           )
+          .or(moduleOn('tasks'), IN_CHAPTER)
           .in('status', [
             TaskStatus.TODO,
             TaskStatus.IN_PROGRESS,
@@ -431,9 +435,10 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('tasks')
           .select(
-            'id, chapter_id, assignee_id, created_by, title, due_date, followed_by, group_id',
+            'id, chapter_id, assignee_id, created_by, title, due_date, followed_by, group_id, chapters!inner()',
             withCount ? { count: 'exact' } : undefined,
           )
+          .or(moduleOn('tasks'), IN_CHAPTER)
           .in('status', [
             TaskStatus.TODO,
             TaskStatus.IN_PROGRESS,
