@@ -52,10 +52,16 @@ import { shareLink } from "../ui/share-link";
 import { AddLine } from "@repo/ui/phone/add-line";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonRow,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { RECRUITMENT_TITLE, ToolLoading } from "./recruitment-lists";
+import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
 import { CopyButton } from "@repo/ui/phone/copy-button";
 
@@ -140,9 +146,26 @@ function FormScreen() {
   const failed = editor.loadFailed ? (
     <ErrorCard {...editor.loadFailed} />
   ) : null;
+  const manage = editor.access.manage;
+  const intro = manage ? (
+    <GroupNote>{WORDS.form.intro}</GroupNote>
+  ) : (
+    <ReadOnlyLine why={WORDS.form.readOnlyWord} />
+  );
   let body = null;
   if (editor.shows === "loading") {
-    body = <ToolLoading label={WORDS.form.loading} />;
+    body = (
+      <AtInset style={styles.stack}>
+        {intro}
+        <Skeleton label={WORDS.form.loading}>
+          <Group>
+            <SkeletonRow lead="none" size="base" />
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" size="base" />
+          </Group>
+        </Skeleton>
+      </AtInset>
+    );
   } else if (!editor.settings) {
     body = failed;
   } else if (!form) {
@@ -153,7 +176,6 @@ function FormScreen() {
       </AtInset>
     );
   } else {
-    const manage = editor.access.manage;
     const locked = isOffline;
     // A role that can't change the form reads it as facts with locks.
     const role = manage ? false : WORDS.form.readOnlyWord;
@@ -167,11 +189,7 @@ function FormScreen() {
     body = (
       <AtInset style={styles.stack}>
         {failed}
-        {manage ? (
-          <GroupNote>{WORDS.form.intro}</GroupNote>
-        ) : (
-          <ReadOnlyLine why={WORDS.form.readOnlyWord} />
-        )}
+        {intro}
         <Group>
           <Row
             size="base"
@@ -392,7 +410,20 @@ function QuestionScreen({ item }: { item: string }) {
   return (
     <Screen {...top}>
       {editor.shows === "loading" ? (
-        <ToolLoading label={WORDS.form.loading} />
+        <AtInset>
+          <Skeleton label={WORDS.form.loading}>
+            <View style={styles.stack}>
+              <View style={styles.field}>
+                <SkeletonWords size="label" width="short" />
+                <SkeletonControl />
+              </View>
+              <Group>
+                <SkeletonRow lead="none" size="base" />
+                <SkeletonRow lead="none" size="base" />
+              </Group>
+            </View>
+          </Skeleton>
+        </AtInset>
       ) : (
         <AtInset style={styles.stack}>
           {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}
@@ -554,6 +585,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
+  field: { gap: space[1.5] },
   tools: { flexDirection: "row", alignItems: "center", gap: space[1] },
   action: { marginTop: space[2], alignItems: "flex-start" },
   options: { gap: space[2] },

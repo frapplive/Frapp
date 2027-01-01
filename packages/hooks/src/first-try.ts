@@ -66,8 +66,8 @@ export function useScreenRead(
     | "isFetching"
     | "refetch"
   >,
-  /** What the card says didn't load. */
-  title: string,
+  /** What the card says: nothing came, or what is under it may be old. */
+  words: { loadFailed: string; refreshFailed: string },
 ): {
   shows: "read" | "loading" | null;
   failed: {
@@ -81,17 +81,17 @@ export function useScreenRead(
   // Read before the role that let this member read it was taken away.
   if (!read.isEnabled) return { shows: null, failed: null };
   const error = lost ? lost.error : read.error;
-  const shows =
-    read.data !== undefined
-      ? "read"
-      : error || read.fetchStatus === "idle"
-        ? null
-        : "loading";
+  const came = read.data !== undefined;
+  const shows = came
+    ? "read"
+    : error || read.fetchStatus === "idle"
+      ? null
+      : "loading";
   return {
     shows,
     failed: error
       ? {
-          title,
+          title: came ? words.refreshFailed : words.loadFailed,
           error,
           onRetry: () => void read.refetch(),
           retrying: read.isFetching,

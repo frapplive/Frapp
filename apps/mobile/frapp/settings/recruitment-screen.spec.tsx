@@ -653,7 +653,7 @@ describe("the phone's Chapter › Recruitment", () => {
       async (_, screen, words, drawn) => {
         state.pipelineFailed = state.formFailed = state.refresh = true;
         await draw(screen());
-        expect(screenText(tree!)).toContain(words.loadFailed);
+        expect(screenText(tree!)).toContain(words.refreshFailed);
         expect(screenText(tree!)).toContain(drawn);
       },
     );
@@ -718,11 +718,26 @@ describe("the phone's Chapter › Recruitment", () => {
     await press(form.replace);
     state.replaceForm.mockRejectedValueOnce(new Error("boom"));
     await replace();
-    expect(toast).toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: form.replaceFailed }),
+    );
     expect(screenText(tree!)).toContain(replaceTitle);
     await replace();
     expect(state.replaceForm).toHaveBeenCalledTimes(2);
     expect(screenText(tree!)).not.toContain(replaceTitle);
+  });
+
+  it("keeps a question's Delete question open when it couldn't be deleted", async () => {
+    const words = RECRUITMENT_WORDS;
+    const { find, press } = pressByLabel(() => tree!);
+    await draw(<InterestFormScreen item="q1" />);
+    await press(words.deleteQuestion);
+    state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+    await act(async () => find(words.deleteQuestion).at(-1)!.props.onPress());
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: words.deleteQuestionFailed }),
+    );
+    expect(screenText(tree!)).toContain(words.deleteQuestionTitle);
   });
 
   it("opens the stages as their own screen", async () => {

@@ -121,6 +121,7 @@ export const RECRUITMENT_WORDS = {
   deleteQuestion: "Delete question",
   deleteQuestionTitle: "Delete this question?",
   deleteQuestionLine: "Answers already sent keep it.",
+  deleteQuestionFailed: "Couldn't delete the question.",
   questionGone: "This question isn't on the form anymore.",
   noCodes: "No codes yet.",
   needsTitle: "Write the question to save it.",
@@ -625,23 +626,21 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
   const addLabel = useAddInterestFormLabel();
   const removeLabel = useRemoveInterestFormLabel();
   const replace = useReplaceInterestForm();
-  const failed = (error: unknown) =>
-    tell(
-      interestFormErrorCopy(error, INTEREST_FORM_SETTINGS_COPY.saveFailed),
-      "failed",
-    );
-  const run = async (send: () => Promise<unknown>): Promise<boolean> => {
+  const run = async (
+    send: () => Promise<unknown>,
+    line: string = INTEREST_FORM_SETTINGS_COPY.saveFailed,
+  ): Promise<boolean> => {
     try {
       await send();
       return true;
     } catch (error) {
-      failed(error);
+      tell(interestFormErrorCopy(error, line), "failed");
       return false;
     }
   };
   const { shows, failed: loadFailed } = useScreenRead(
     query,
-    RECRUITMENT_WORDS.form.loadFailed,
+    RECRUITMENT_WORDS.form,
   );
   const settings = shows === "read" ? query.data : undefined;
   const form = settings?.offered ? settings.form : null;
@@ -680,7 +679,10 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       // A question not yet saved, or a list another question holds back:
       // send only what the server will take.
       if (!ready) return Promise.resolve(false);
-      return run(() => update.mutateAsync({ questions: ready }));
+      return run(
+        () => update.mutateAsync({ questions: ready }),
+        RECRUITMENT_WORDS.deleteQuestionFailed,
+      );
     },
     /** A new code; `false` leaves what was typed in place. */
     addCode: (typed: string): Promise<boolean> => {
@@ -690,7 +692,11 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
     },
     removeCode: (id: string) => run(() => removeLabel.mutateAsync(id)),
     /** A new link and codes in place of the old, which stop working. */
-    replaceForm: () => run(() => replace.mutateAsync()),
+    replaceForm: () =>
+      run(
+        () => replace.mutateAsync(),
+        INTEREST_FORM_SETTINGS_COPY.replaceFailed,
+      ),
   };
 }
 

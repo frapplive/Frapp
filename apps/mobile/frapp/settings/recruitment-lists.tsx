@@ -49,7 +49,7 @@ export const RECRUITMENT_TITLE = featurePage("recruitment").title;
 const tell = tellAs("recruitment-lists: line");
 
 /** The rows of one of Recruitment's tools while they are read. */
-export function ToolLoading({ label }: { label: string }) {
+function ToolLoading({ label }: { label: string }) {
   return (
     <Skeleton label={label}>
       <Group>

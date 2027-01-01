@@ -412,7 +412,7 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   defaultQr: "Main link",
   replace: "Replace form",
   replaceConfirm:
-    "Replace the form? Its link and every QR code stop working, and a new link takes their place. Your questions and codes carry over.",
+    "Its link and every QR code stop working, and a new link takes their place. Your questions and codes carry over.",
   save: "Save",
   saved: "Saved",
   readOnly: "Only members who manage recruitment can change the form.",
@@ -422,7 +422,9 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   nphc: "Sign-up forms aren't offered for NPHC chapters, whose intake works differently.",
   loading: "Loading the sign-up form",
   loadFailed: "Couldn't load the sign-up form.",
+  refreshFailed: "Couldn't refresh the sign-up form.",
   saveFailed: "Couldn't save.",
+  replaceFailed: "Couldn't replace the form.",
 } as const;
 
 /**

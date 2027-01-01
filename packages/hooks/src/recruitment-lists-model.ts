@@ -216,7 +216,7 @@ export function useStagesList({
     },
   };
   return {
-    ...useScreenRead(pipeline, WORDS.stages.loadFailed),
+    ...useScreenRead(pipeline, WORDS.stages),
     /** This role changes the stages; any other reads them. */
     canManage: access.manage,
     /** They can be changed now: not while offline. */
@@ -280,7 +280,7 @@ export function useTagsList({
     },
   };
   return {
-    ...useScreenRead(pipeline, WORDS.tags.loadFailed),
+    ...useScreenRead(pipeline, WORDS.tags),
     /** This role changes the tags; any other reads them. */
     canManage,
     tags,

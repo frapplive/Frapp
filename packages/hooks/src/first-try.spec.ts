@@ -59,7 +59,11 @@ describe("useScreenRead", () => {
           enabled,
           retry: false,
         });
-        return { ...useScreenRead(query, "Couldn't load it."), query };
+        const words = {
+          loadFailed: "Couldn't load it.",
+          refreshFailed: "Couldn't refresh it.",
+        };
+        return { ...useScreenRead(query, words), query };
       },
       {
         initialProps: { enabled },
@@ -138,6 +142,7 @@ describe("useScreenRead", () => {
     await act(() => result.current.query.refetch());
     await waitFor(() => expect(result.current.failed).not.toBeNull());
     expect(result.current.shows).toBe("read");
+    expect(result.current.failed?.title).toBe("Couldn't refresh it.");
   });
 });
 

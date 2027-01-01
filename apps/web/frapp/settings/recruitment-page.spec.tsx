@@ -429,7 +429,7 @@ describe("Settings › Chapter › Recruitment", () => {
     (view, item, words, drawn) => {
       state.pipelineFailed = state.formFailed = state.refresh = true;
       render(<RecruitmentPage view={view} item={item} />);
-      expect(screen.getByText(words.loadFailed)).toBeInTheDocument();
+      expect(screen.getByText(words.refreshFailed)).toBeInTheDocument();
       expect(screen.getByText(drawn())).toBeInTheDocument();
     },
   );
@@ -445,7 +445,9 @@ describe("Settings › Chapter › Recruitment", () => {
       );
     state.replaceForm.mockRejectedValueOnce(new Error("boom"));
     await press(form.replace);
-    expect(toast).toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: form.replaceFailed }),
+    );
     expect(screen.getByRole("dialog", asked)).toBeInTheDocument();
 
     state.replacing = true;
@@ -458,6 +460,24 @@ describe("Settings › Chapter › Recruitment", () => {
     page.rerender(<RecruitmentPage view="interest-form" />);
     await press(form.replace);
     expect(screen.queryByRole("dialog", asked)).toBeNull();
+  });
+
+  it("keeps a question's Delete question open when it couldn't be deleted", async () => {
+    const words = RECRUITMENT_WORDS;
+    render(<RecruitmentPage view="interest-form" item="q1" />);
+    const press = () =>
+      userEvent.click(
+        screen.getAllByRole("button", { name: words.deleteQuestion }).at(-1)!,
+      );
+    await press();
+    state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+    await press();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: words.deleteQuestionFailed }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: words.deleteQuestionTitle }),
+    ).toBeInTheDocument();
   });
 
   it("asks before a name being typed is thrown away", async () => {
