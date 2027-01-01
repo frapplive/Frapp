@@ -181,6 +181,20 @@ describe("tenantRowBody", () => {
     ).toBe("Interfraternity Council · Rensselaer Polytechnic Institute");
   });
 
+  it("leaves the type out where the council's name already says it", () => {
+    expect(
+      tenantRowBody(
+        membership({
+          kind: "council",
+          chapter: {
+            name: "RPI Interfraternity Council",
+            council_type: "ifc",
+          } as never,
+        }),
+      ),
+    ).toBe("Rensselaer Polytechnic Institute");
+  });
+
   it("falls back to the school for a type it doesn't know", () => {
     expect(
       tenantRowBody(

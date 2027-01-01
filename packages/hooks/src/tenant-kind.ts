@@ -69,7 +69,8 @@ export function useServesChapterFeatures(): boolean {
 /**
  * A row's second line: a chapter's school, or a council's type before its
  * school ("Interfraternity Council · Rensselaer Polytechnic Institute"), so
- * a council reads as one beside the member's chapters (#5933).
+ * a council reads as one beside the member's chapters (#5933). A council
+ * named for its type says it already, so only its school is under it.
  */
 export function tenantRowBody(membership: ChapterMembershipSummary): string {
   const { chapter } = membership;
@@ -77,7 +78,9 @@ export function tenantRowBody(membership: ChapterMembershipSummary): string {
   if (membership.kind !== "council" || !isCouncilType(type)) {
     return chapter.university;
   }
-  return [COUNCIL_PROFILES[type].label, chapter.university]
-    .filter(Boolean)
-    .join(" · ");
+  const { label } = COUNCIL_PROFILES[type];
+  if (chapter.name.toLowerCase().includes(label.toLowerCase())) {
+    return chapter.university;
+  }
+  return [label, chapter.university].filter(Boolean).join(" · ");
 }
