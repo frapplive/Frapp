@@ -1226,7 +1226,12 @@ export function Lists({ say }: { say: Say }) {
                   <AddButton
                     label={add}
                     adds={[
-                      { icon: "upload", label: add, onSelect: () => say(add) },
+                      {
+                        icon: "upload",
+                        label: add,
+                        track: "gallery: add",
+                        onSelect: () => say(add),
+                      },
                     ]}
                   />
                 )

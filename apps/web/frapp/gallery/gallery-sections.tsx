@@ -2018,7 +2018,14 @@ function SectionHeaders() {
                 add && (
                   <AddButton
                     label={add}
-                    adds={[{ icon: "upload", label: add, onSelect: () => {} }]}
+                    adds={[
+                      {
+                        icon: "upload",
+                        label: add,
+                        track: "gallery: add",
+                        onSelect: () => {},
+                      },
+                    ]}
                   />
                 )
               }

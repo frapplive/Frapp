@@ -6,7 +6,6 @@ import { useState } from "react";
 import {
   MINUTES_LIST_WORDS as WORDS,
   MINUTES_SHOWN,
-  RESOURCES_WORDS,
   minutesMonths,
   useNowDate,
   type MinutesList,
@@ -18,7 +17,6 @@ import {
 } from "@repo/hooks";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
-import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
