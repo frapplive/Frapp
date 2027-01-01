@@ -134,7 +134,16 @@ function ShellBody({ children }: { children: ReactNode }) {
   );
   // The sidebar's own, each kept the same from one move to the next: it is
   // drawn again only when something in it changes (#7607).
-  const openPage = useCallback((path: string) => router.push(path), [router]);
+  // A page picked while the panel is over it shows, even the one already
+  // open, which changes no address for `OnMove` to see.
+  const uncover = over ? closePanel : undefined;
+  const openPage = useCallback(
+    (path: string) => {
+      uncover?.();
+      router.push(path);
+    },
+    [router, uncover],
+  );
   const openChat = useCallback(
     (channelId: string) => go(chatAddress(channelId)),
     [go],

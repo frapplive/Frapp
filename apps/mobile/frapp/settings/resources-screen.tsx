@@ -193,7 +193,6 @@ export function DriveScreen() {
             <Row
               size="base"
               title={WORDS.access}
-              meta={WORDS.accessLine}
               trailing={<RowArrow />}
               onOpen={() => open(resourceAccessPath(root.id))}
             />

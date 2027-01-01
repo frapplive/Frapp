@@ -86,12 +86,7 @@ const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
 };
 
 function startsMinutes(access: ShellAccess): boolean {
-  return availableNewActions({
-    permissions: access.permissions,
-    enabledModules: access.enabledModules,
-    council: access.kind === "council",
-    chatOnly: access.chatOnly,
-  }).includes("newMinutes");
+  return availableNewActions(access).includes("newMinutes");
 }
 
 /**

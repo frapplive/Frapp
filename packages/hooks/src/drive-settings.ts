@@ -32,7 +32,6 @@ export const DRIVE_SETTINGS_WORDS = {
   openFolder: DRIVE_STATUS_WORDS.openFolder,
   /** Who sees what it brings in: the connected folder's Permissions. */
   access: RESOURCE_MENU_LABELS.access,
-  accessLine: "Its subfolders start the same way.",
   disconnect: "Disconnect",
   disconnectTitle: (folder: string) => `Disconnect ${folder}?`,
   disconnectLine: "Its files leave Documents. Nothing in Google Drive changes.",

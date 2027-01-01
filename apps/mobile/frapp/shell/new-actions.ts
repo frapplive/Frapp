@@ -22,15 +22,7 @@ import {
 export function useNewActionKeys(): PhoneNewActionKey[] {
   const { access } = useShellLook();
   const studyHours = useIncludesMe("study_hours");
-  return phoneNewActions(
-    availableNewActions({
-      permissions: access.permissions,
-      enabledModules: access.enabledModules,
-      council: access.kind === "council",
-      chatOnly: access.chatOnly,
-      studyHours,
-    }),
-  );
+  return phoneNewActions(availableNewActions({ ...access, studyHours }));
 }
 
 /**

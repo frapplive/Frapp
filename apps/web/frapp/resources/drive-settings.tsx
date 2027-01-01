@@ -125,7 +125,6 @@ export function DriveSettingsView() {
         {root ? (
           <Row
             title={WORDS.access}
-            meta={WORDS.accessLine}
             href={accessPath(root.id, root.name)}
             trailing={<RowArrow />}
           />

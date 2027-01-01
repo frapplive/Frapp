@@ -33,7 +33,11 @@ vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
 vi.mock("./page-views", () => ({ PageAtAddress: pass }));
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
-  useRouter: () => ({ push: routerPush, replace: vi.fn() }),
+  useRouter: () => ({
+    push: routerPush,
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", () => ({
@@ -81,9 +85,21 @@ vi.mock("./whats-new-host", () => ({
 }));
 vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({
+    access: { permissions: ["*"], enabledModules: {}, kind: "chapter" },
+  }),
+}));
 vi.mock("./sidebar", () => ({
-  Sidebar: ({ onSearch }: { onSearch: () => void }) => (
+  Sidebar: ({
+    onNavigate,
+    onSearch,
+  }: {
+    onNavigate: (path: string) => void;
+    onSearch: () => void;
+  }) => (
     <nav aria-label="Sidebar">
+      <NewMenu form="full" onNavigate={onNavigate} />
       <button type="button" onClick={onSearch}>
         Search
       </button>
@@ -104,6 +120,7 @@ vi.mock("./shell-notices", () => ({
 import { useContext } from "react";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { FrappShell } from "./frapp-shell";
+import { NewMenu } from "./new-menu";
 import { useShellPanel } from "./shell-panel";
 import { PanelBesideContext } from "./use-window-form";
 
@@ -131,8 +148,12 @@ const page = () =>
   screen.getByRole("region", { name: "The page", hidden: true });
 const press = (name: string) =>
   act(() => screen.getByRole("button", { name, hidden: true }).click());
+const pickNew = async (name: string) => {
+  await userEvent.click(screen.getByRole("button", { name: "New" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name }));
+};
 const askPane = () =>
-  screen.queryByRole("region", { name: "Frapp Intelligence" });
+  screen.queryByRole("region", { name: "Frapp Intelligence", hidden: true });
 
 /** The new web shell's frame (3H, #7693): its notices sit over the page. */
 describe("FrappShell", () => {
@@ -276,6 +297,28 @@ describe("FrappShell", () => {
       address.path = "/members";
       rerender(shell());
       expect(askPane()).toBeNull();
+    });
+
+    it("leaves a thread open beside the page as New opens, and as it is picked from (#9510)", async () => {
+      render(shell());
+      press("Ask");
+      await userEvent.click(screen.getByRole("button", { name: "New" }));
+      expect(await screen.findByRole("menu", { name: "New" })).toBeVisible();
+      expect(askPane()).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await pickNew("New event");
+      expect(routerPush).toHaveBeenLastCalledWith("/events?new=1");
+      expect(askPane()).toBeInTheDocument();
+    });
+
+    it("closes over the page when New's pick is the form already open under it", async () => {
+      form.now = "narrow";
+      render(shell());
+      press("Ask");
+      // The address stays as it was, as it does for a form already open.
+      await pickNew("New event");
+      expect(askPane()).toBeNull();
+      expect(page().parentElement).not.toHaveClass("fr:hidden");
     });
 
     it("closes over the page when the page's own row is pressed again", () => {

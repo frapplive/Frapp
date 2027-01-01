@@ -53,13 +53,14 @@ const COUNCIL_EVENT_NEW = newIntentPath(PAGE_PATHS.councilCalendar);
 function useNewActions() {
   const { access } = useShellLook();
   return useMemo(() => {
-    const council = access.kind === "council";
-    const available = new Set(availableNewActions({ ...access, council }));
+    const available = new Set(availableNewActions(access));
     return WEB_NEW_ACTIONS.flatMap((key) => {
       const action = ACTIONS[key];
       if (!action || !available.has(key)) return [];
       const href =
-        council && key === "newEvent" ? COUNCIL_EVENT_NEW : action.href;
+        access.kind === "council" && key === "newEvent"
+          ? COUNCIL_EVENT_NEW
+          : action.href;
       return [{ key, icon: action.icon, href }];
     });
   }, [access]);

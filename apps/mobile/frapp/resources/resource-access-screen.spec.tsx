@@ -42,6 +42,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 
 import { ACCESS_WORDS, RESOURCES_WORDS, type ResourcesData } from "@repo/hooks";
 import {
+  documentRow,
   folderRow,
   resetResourceRowIds,
   resourcesDataFixture,
@@ -80,7 +81,7 @@ ACCESS_OPTIONS.options = [
   option("role:alumni", "role", "Alumni", ["u7"]),
 ];
 
-describe("a folder's Permissions on the phone", () => {
+describe("Permissions on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   const { press } = pressByLabel(() => tree!);
 
@@ -111,6 +112,21 @@ describe("a folder's Permissions on the phone", () => {
       );
     });
   };
+
+  it("says its name, and the folder or the file it is of", async () => {
+    await draw();
+    expect(screenText(tree!)).toContain("Permissions");
+    expect(screenText(tree!)).toContain("Rush");
+    act(() => tree!.unmount());
+    const file = documentRow("Bylaws", { folder: "House" });
+    state.data = resourcesDataFixture({
+      folders: [folderRow("House", { my_level: "manage" })],
+      documents: [file],
+    });
+    await draw(file.id);
+    expect(screenText(tree!)).toContain("Permissions");
+    expect(screenText(tree!)).toContain("Bylaws");
+  });
 
   it("says who Everyone else covers and how many can open it (#7891)", async () => {
     await draw();

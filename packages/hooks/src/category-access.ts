@@ -8,6 +8,7 @@ import { CHANNEL_EDIT_WORDS, channelAccessPills } from "./channel-details-edit";
 import { CATEGORY_MENU_WORDS } from "./channel-row-menu";
 import { asRows, type ChapterCategoryRow } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
+import { ACCESS_WORDS } from "./resource-access";
 import {
   useCategories,
   useCategoryFollowers,
@@ -46,7 +47,7 @@ export const CATEGORY_ACCESS_WORDS = {
   noneFollowing: "None",
   followingFailed: "Couldn't load the channels that follow it.",
   done: "Done",
-  loadFailed: "Couldn't load the roles.",
+  loadFailed: ACCESS_WORDS.cantLoad,
 } as const;
 
 /** Each list's name in its toast line ("Who can see changed"). */
