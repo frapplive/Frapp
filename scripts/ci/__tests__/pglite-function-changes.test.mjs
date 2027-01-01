@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -9,7 +8,6 @@ import {
   UNDONE_LIMIT,
   bodyDiff,
   functionWatch,
-  introducedMigrations,
   reportFunctionChanges,
   saysOnPurpose,
   takenBack,
@@ -74,8 +72,15 @@ describe("takenBack", () => {
   });
 
   it("reads past comments and spacing", () => {
-    const next = V2.replace("perform", "  perform") + "\n-- delete from a;";
+    const next = V2.replace("perform", "  perform").replace("rule();", "rule(); -- kept");
     assert.equal(takenBack(V1, V2, next).share, 0);
+  });
+
+  it("counts a line the function already has elsewhere", () => {
+    const filter = "and deleted_at is null";
+    const once = body("select a", filter, "select b", "return 1;");
+    const twice = body("select a", filter, "select b", filter, "return 1;");
+    assert.deepEqual(takenBack(once, twice, once), { lost: [filter], back: [], share: 1 });
   });
 });
 
@@ -88,6 +93,44 @@ describe("functionWatch", () => {
     assert.equal(changes[0].previous, "2.sql");
     assert.ok(changes[0].undoes.share >= UNDONE_LIMIT);
     assert.match(changes[0].diff, /^-perform public\.shared_rule\(\);$/m);
+  });
+
+  it("draws the line at six tenths of the last change", async () => {
+    // Ten lines changed: five taken out, five put in. `n` of the new ones go.
+    const lines = (word) => [1, 2, 3, 4, 5].map((n) => `${word} line ${n};`);
+    const last = [...lines("new")];
+    const back = async (n) =>
+      (
+        await watched(
+          [
+            { f: body(...lines("old")) },
+            { f: body(...last) },
+            { f: body(...lines("old").slice(0, n - 5), ...last.slice(Math.min(n, 5))) },
+          ],
+          { introduced: ["3.sql"] },
+        )
+      )[0].undoes;
+    // The lost fix this was written for took back 12 lines of 17.
+    assert.equal((await back(7)).share, 0.7);
+    assert.equal((await back(6)).share, 0.6);
+  });
+
+  it("lets a redefinition under the line through", async () => {
+    const lines = ["one;  ", "two;  ", "three;", "four; "].map((line) => `line ${line}`);
+    const [change] = await watched(
+      [{ f: body("start;") }, { f: body("start;", ...lines) }, { f: body("start;", ...lines.slice(2)) }],
+      { introduced: ["3.sql"] },
+    );
+    assert.equal(change.undoes, null);
+  });
+
+  it("looks past a version that only reworded a comment", async () => {
+    const changes = await watched(
+      [{ f: V1 }, { f: V2 }, { f: `${V2}\n-- said better` }, { f: V1 }],
+      { introduced: ["4.sql"] },
+    );
+    assert.equal(changes[0].previous, "3.sql");
+    assert.equal(changes[0].undoes?.share, 1);
   });
 
   it("lets it through when the migration says so, for that function only", async () => {
@@ -121,27 +164,6 @@ describe("saysOnPurpose", () => {
   it("matches the whole name", () => {
     assert.ok(saysOnPurpose("-- replaces on purpose: a_b, c", "c"));
     assert.ok(!saysOnPurpose("-- replaces on purpose: a_b", "a"));
-  });
-});
-
-describe("introducedMigrations", () => {
-  it("is what the base doesn't have, committed or not", () => {
-    const dir = mkdtempSync(join(tmpdir(), "introduced-"));
-    const git = (...args) => execFileSync("git", args, { cwd: dir });
-    try {
-      mkdirSync(join(dir, "supabase/migrations"), { recursive: true });
-      writeFileSync(join(dir, "supabase/migrations/1.sql"), "");
-      git("init", "-q");
-      git("add", ".");
-      git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base");
-      assert.deepEqual(
-        [...introducedMigrations(["1.sql", "2.sql"], "HEAD", dir)],
-        ["2.sql"],
-      );
-      assert.throws(() => introducedMigrations(["1.sql"], "no-such-ref", dir));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

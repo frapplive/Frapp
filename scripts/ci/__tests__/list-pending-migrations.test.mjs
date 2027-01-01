@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { parseMigrationFilename } from "../check-migration-drift.mjs";
+import { parseMigrationFilename } from "../lib/migration-files.mjs";
 import { listPending, migrationsAtRef } from "../list-pending-migrations.mjs";
 
 const SHA = "0ca478e9105105ff7013834615eee81499813d0e";

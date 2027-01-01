@@ -30,7 +30,8 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-import { fetchAppliedMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
+import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
+import { readMigrationVersionsAtRef } from "./lib/migration-files.mjs";
 import { partitionMigrations } from "./check-migration-replay.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { resilientFetch } from "./lib/http.mjs";

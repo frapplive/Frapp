@@ -18,7 +18,7 @@
 // function already redefined once, 5 of them over the line, one of which was the
 // lost fix and four meant.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,14 +43,28 @@ export async function functionDefinitions(db) {
 
 /** The lines that do something: no comments, no spacing, nothing as short as `end`. */
 function codeLines(body) {
-  return new Set(
-    body
-      .replace(/--[^\n]*/g, "")
-      .split("\n")
-      .map((line) => line.replace(/\s+/g, " ").trim().toLowerCase())
-      .filter((line) => line.length > 4),
-  );
+  return body
+    .replace(/--[^\n]*/g, "")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim().toLowerCase())
+    .filter((line) => line.length > 4);
 }
+
+/** What `lines` has that `others` doesn't, counting a line as often as it is there. */
+function beyond(lines, others) {
+  const left = new Map();
+  for (const line of others) left.set(line, (left.get(line) ?? 0) + 1);
+  return lines.filter((line) => {
+    const n = left.get(line) ?? 0;
+    left.set(line, n - 1);
+    return n <= 0;
+  });
+}
+
+/** What `lines` and `others` share, counted the same way. */
+const shared = (lines, others) => beyond(lines, beyond(lines, others));
+
+const sameCode = (a, b) => codeLines(a).join("\n") === codeLines(b).join("\n");
 
 /**
  * How much of the change from `older` to `previous` the version `next` takes
@@ -59,10 +73,10 @@ function codeLines(body) {
  */
 export function takenBack(older, previous, next) {
   const [a, b, c] = [older, previous, next].map(codeLines);
-  const added = [...b].filter((line) => !a.has(line));
-  const removed = [...a].filter((line) => !b.has(line));
-  const lost = added.filter((line) => !c.has(line));
-  const back = removed.filter((line) => c.has(line));
+  const added = beyond(b, a);
+  const removed = beyond(a, b);
+  const lost = shared(added, beyond(b, c));
+  const back = shared(removed, beyond(c, b));
   const changed = added.length + removed.length;
   return {
     lost,
@@ -76,20 +90,6 @@ export function saysOnPurpose(sql, name) {
   return [...sql.matchAll(/^\s*--\s*replaces on purpose:\s*(.+)$/gim)].some(
     ([, names]) => names.split(/[\s,]+/).includes(name),
   );
-}
-
-/** The migrations in `files` that `base` doesn't have. */
-export function introducedMigrations(files, base, cwd) {
-  const onBase = new Set(
-    execFileSync(
-      "git",
-      ["ls-tree", "--name-only", base, "supabase/migrations/"],
-      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-    )
-      .split("\n")
-      .map((path) => path.split("/").at(-1)),
-  );
-  return new Set(files.filter((file) => !onBase.has(file)));
 }
 
 /** A unified diff of two bodies, or "" when they are the same. */
@@ -127,7 +127,14 @@ export function functionWatch(db, introduced) {
         const past = versions.get(name) ?? [];
         const previous = past.at(-1);
         if (previous?.body === body) continue;
-        versions.set(name, [...past, { file, body }]);
+        // New words around the same code are no version of their own: the change
+        // before them is still the last one there is to take back.
+        versions.set(
+          name,
+          previous && sameCode(previous.body, body)
+            ? [...past.slice(0, -1), { file, body }]
+            : [...past, { file, body }],
+        );
         if (!introduced.has(file) || !previous) continue;
         const older = past.at(-2);
         const undone =

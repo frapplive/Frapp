@@ -64,10 +64,11 @@ import {
   SUPABASE_ROLES_SQL,
 } from "./bootstrap.mjs";
 import {
-  functionWatch,
   introducedMigrations,
-  reportFunctionChanges,
-} from "./function-changes.mjs";
+  readLocalMigrations,
+  readMigrationVersionsAtRef,
+} from "../ci/lib/migration-files.mjs";
+import { functionWatch, reportFunctionChanges } from "./function-changes.mjs";
 import { REPO_ROOT, db, missing } from "./harness.mjs";
 import { runTiers } from "./tier-list.mjs";
 
@@ -88,7 +89,12 @@ const baseArg = process.argv.indexOf("--base");
 const base = baseArg === -1 ? "origin/main" : process.argv[baseArg + 1];
 let introduced = new Set();
 try {
-  introduced = introducedMigrations(files, base, REPO_ROOT);
+  introduced = new Set(
+    introducedMigrations({
+      head: readLocalMigrations(MIGRATIONS_DIR),
+      base: readMigrationVersionsAtRef({ ref: base }),
+    }).map((migration) => migration.file),
+  );
 } catch (e) {
   if (baseArg !== -1) throw e;
   console.log(`No ${base} here, so redefined functions aren't compared.`);
@@ -120,6 +126,8 @@ for (const f of files) {
       ms: performance.now() - start,
       err: String(e?.message ?? e),
     });
+    // It may have left its transaction open, and the run fails either way.
+    continue;
   }
   await watch.after(f, sql);
 }

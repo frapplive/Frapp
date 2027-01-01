@@ -41,6 +41,7 @@ try {
 
   const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
   const fn = async (sql, params) => Object.values(await one(sql, params))[0];
+  const reason = (r) => (r.ok ? "ok" : r.reason);
   const fails = async (sql, params = []) => {
     try {
       await db.query(sql, params);
@@ -734,43 +735,66 @@ try {
     [CH_B],
   );
   // Two sign-ups from two addresses, a card at the chapter for each, and the
-  // council merges the second into the first: the first's link closes both.
-  for (const [email, token] of [
-    ["ivy@fts-tier.edu", "tok-ivy"],
-    ["ivy2@fts-tier.edu", "tok-ivy2"],
-  ])
-    await submit(FORM_A, await verified(FORM_A, email), "proof-hash", "Ivy", "Roe", {
-      token,
-    });
-  const ivy = (
-    await db.query(
-      `select id from pnms where school_email like 'ivy%@fts-tier.edu' order by length(school_email)`,
-    )
-  ).rows.map((r) => r.id);
-  const ivyMerge = await fn(`select public.merge_pnms($1, $2, $3, $4)`, [
-    IFC,
-    ...ivy,
-    USER,
-  ]);
-  const ivyCards = `select count(*)::int as n from rush_candidates where chapter_id = $1 and name_key = 'ivy roe'`;
-  const ivyBefore = (await one(ivyCards, [CH_A])).n;
-  const ivyGone = await withdrawWith("tok-ivy", "everywhere");
-  const afterIvy = await one(
-    `select
-       (${ivyCards}) as named,
-       (select count(*)::int from rush_candidates
-         where chapter_id = $1 and display_name = 'Withdrawn prospect'
-           and stage = 'closed' and closed_reason = 'deleted_info') as closed,
-       (select count(*)::int from pnms where id = any ($2)) as pnms,
-       (select count(*)::int from interest_form_submissions where email like 'ivy%') as answers`,
-    [CH_A, ivy],
-  );
+  // council merges the second into the first. Either address's link reaches both.
+  const mergedPair = async (first, scope, link) => {
+    const addresses = [`${first}@fts-tier.edu`, `${first}2@fts-tier.edu`];
+    for (const email of addresses)
+      await submit(FORM_A, await verified(FORM_A, email), "proof-hash", first, "Roe", {
+        token: `tok-${email}`,
+      });
+    const ids = [];
+    for (const email of addresses)
+      ids.push((await one(`select id from pnms where school_email = $1`, [email])).id);
+    const cards = (
+      await db.query(
+        `select id from rush_candidates where chapter_id = $1 and pnm_id = any ($2)`,
+        [CH_A, ids],
+      )
+    ).rows.map((r) => r.id);
+    const merge = reason(
+      await fn(`select public.merge_pnms($1, $2, $3, $4)`, [IFC, ...ids, USER]),
+    );
+    const gone = await withdrawWith(`tok-${addresses[link]}`, scope);
+    return {
+      merge,
+      gone,
+      ...(await one(
+        `select
+           (select array_agg(display_name || ':' || stage || ':' || closed_reason)
+              from rush_candidates where id = any ($1)) as cards,
+           (select count(*)::int from pnms where id = any ($2)) as pnms,
+           (select count(*)::int from interest_form_submissions where email = any ($3)) as answers`,
+        [cards, ids, addresses],
+      )),
+    };
+  };
+  const ivyGone = await mergedPair("ivy", "everywhere", 0);
+  const noaGone = await mergedPair("noa", "everywhere", 1);
+  const umaLeft = await mergedPair("uma", "chapter", 0);
   const loneGone = await withdrawWith("tok-lone", "everywhere");
   const afterLone = await one(
     `select
        (select count(*)::int from interest_form_submissions where email = 'anyone@gmail.com') as answers,
        (select display_name || ':' || closed_reason from rush_candidates where chapter_id = $1) as candidate`,
     [CH_LONE],
+  );
+  // One address at a school's chapter and at one with no school: the second's
+  // link has no record of its own to go by.
+  await submit(FORM_A, await verified(FORM_A, "dana@fts-tier.edu"), "proof-hash", "Dana", "Fox");
+  await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "dana@fts-tier.edu"),
+    "proof-hash",
+    "Dana",
+    "Fox",
+    { token: "tok-dana" },
+  );
+  const danaGone = await withdrawWith("tok-dana", "everywhere");
+  const afterDana = await one(
+    `select
+       (select count(*)::int from rush_candidates where name_key = 'dana fox') as named,
+       (select count(*)::int from pnms where school_email = 'dana@fts-tier.edu') as pnms,
+       (select count(*)::int from interest_form_submissions where email = 'dana@fts-tier.edu') as answers`,
   );
   await db.query(
     `update interest_form_submissions set withdraw_expires_at = now() - interval '1 second'
@@ -830,7 +854,6 @@ try {
          and has_function_privilege(r.rolname, f.name, 'execute')`)
   ).rows.map((r) => r.grant);
 
-  const reason = (r) => (r.ok ? "ok" : r.reason);
   const checks = [
     {
       name: "the withdraw link shows only the chapter, and refuses an unknown scope",
@@ -882,13 +905,33 @@ try {
       ],
     },
     {
-      name: "deleting everywhere closes the card of a record merged into theirs too",
-      got: [reason(ivyMerge), ivyBefore, ivyGone, afterIvy],
+      name: "deleting everywhere reaches both of a merged person's cards, from either address's link",
+      got: [ivyGone, noaGone],
+      want: [0, 1].map(() => ({
+        merge: "ok",
+        gone: { ok: true, candidates: 2 },
+        cards: [0, 1].map(() => "Withdrawn prospect:closed:deleted_info"),
+        pnms: 0,
+        answers: 0,
+      })),
+    },
+    {
+      name: "withdrawing from a chapter deletes the answers a merged record sent it too",
+      got: umaLeft,
+      want: {
+        merge: "ok",
+        gone: { ok: true, candidates: 2 },
+        cards: [0, 1].map(() => "uma Roe:closed:withdrew"),
+        pnms: 2,
+        answers: 0,
+      },
+    },
+    {
+      name: "deleting everywhere from a chapter with no school finds the address's record at one",
+      got: [danaGone, afterDana],
       want: [
-        "ok",
-        2,
         { ok: true, candidates: 2 },
-        { named: 0, closed: 2, pnms: 0, answers: 0 },
+        { named: 0, pnms: 0, answers: 0 },
       ],
     },
     {

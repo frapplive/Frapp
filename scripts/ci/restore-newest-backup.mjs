@@ -50,7 +50,7 @@ import {
   withRetry,
 } from "../storage-backup.mjs";
 import { parseStatusEnv } from "./boot-api-on-rehearsal.mjs";
-import { readLocalMigrations } from "./check-migration-drift.mjs";
+import { readLocalMigrations } from "./lib/migration-files.mjs";
 import { partitionMigrations } from "./check-migration-replay.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 

@@ -155,6 +155,8 @@ jobs:
             pglite:
               - 'supabase/migrations/**'
               - 'scripts/pglite/**'
+              # Which migrations the change adds.
+              - 'scripts/ci/lib/migration-files.mjs'
               # The two-connection lock harnesses the job runs after the PGlite gate (#4862).
               - 'scripts/db-race/**'
               # The job's Postgres (#8127).
