@@ -66,6 +66,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Recruitment's stages, tags and sign-up form stay on screen when a refresh fails.",
+      "Whoever adds a file from a Google Drive link can choose who sees it.",
+    ],
+    web: [
+      "Settings keeps what you type while an earlier change is still saving.",
     ],
     phone: [
       "If you leave the app while a chat photo is uploading, it finishes when you come back.",
