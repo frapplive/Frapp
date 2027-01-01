@@ -64,22 +64,17 @@ export function chapterProfileOfflineRefusal(
 // ── The page itself ─────────────────────────────────────────────────────
 
 /**
- * Name, University and Donation link, each saved on its own with only what
- * changed (`chapterProfileFieldBody`), so a name stored before the API's
- * rule never refuses an edit of the link. A cleared link puts the saved one
- * back: the API has no way to clear one.
+ * Name, University and Donation link, each saved on its own
+ * (`chapterProfileFieldBody`). A cleared link is the page's `required`, which
+ * puts the saved one back: the API has no way to clear one.
  */
 export function chapterProfileFieldSave(
-  profile: ChapterProfileFields,
   update: Pick<Mutation<Record<string, unknown>>, "mutateAsync">,
 ): (
   field: keyof ChapterProfileFields,
 ) => (next: string) => Promise<true | string> {
   return (field) => (next) =>
-    savedOrSaid(async () => {
-      const body = chapterProfileFieldBody(profile, field, next);
-      if (Object.keys(body).length > 0) await update.mutateAsync(body);
-    });
+    savedOrSaid(() => update.mutateAsync(chapterProfileFieldBody(field, next)));
 }
 
 /** About the chapter's rows, each with what it is set to. */
@@ -108,35 +103,22 @@ export function chapterAboutRows(
 /**
  * A config save on its own, through the audited config PATCH with only the
  * key it changed, so a page's cached config never undoes another officer's
- * newer save. Sends nothing for a diff with nothing in it.
+ * newer save.
  */
 export function chapterConfigSave(
   patch: Pick<Mutation<PatchChapterConfig>, "mutateAsync">,
 ): (diff: PatchChapterConfig) => Promise<true | string> {
-  return (diff) =>
-    savedOrSaid(async () => {
-      const keys = Object.values(diff).filter(
-        (value) =>
-          value !== undefined &&
-          !(
-            typeof value === "object" &&
-            value !== null &&
-            Object.keys(value).length === 0
-          ),
-      );
-      if (keys.length > 0) await patch.mutateAsync(diff);
-    });
+  return (diff) => savedOrSaid(() => patch.mutateAsync(diff));
 }
 
 /** One Identity and founding field's save: its own key alone. */
 export function chapterIdentityFieldSave(
-  settings: ChapterProfileSettings,
   save: (diff: PatchChapterConfig) => Promise<true | string>,
 ): (
   key: keyof ChapterIdentityDraft,
 ) => (next: string) => Promise<true | string> {
   return (key) => (next) =>
-    save({ branding: chapterIdentityFieldDiff(settings.branding, key, next) });
+    save({ branding: chapterIdentityFieldDiff(key, next) });
 }
 
 /** School and council's choices: every organization type, with its council. */
@@ -237,11 +219,7 @@ export function chapterMarkControls({
     saveShortName: (next: string) =>
       savedOrSaid(() =>
         patch.mutateAsync({
-          branding: chapterMarkShortNameDiff(
-            next,
-            settings.branding,
-            settings.lettersHidden,
-          ),
+          branding: chapterMarkShortNameDiff(next, settings.lettersHidden),
         }),
       ),
     showLetters: chapterMarkDraftOf(settings.branding).showLetters,

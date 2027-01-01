@@ -5,9 +5,10 @@
  * by a write right after, that write too: a profile photo or chapter logo's
  * confirm, a document's, an album's add, a minutes file's.
  *
- * The Restart to update pill reads it (`lib/updates/update-ready.ts`, #7103):
- * a restart would drop the upload or leave its bytes unfiled, so the pill
- * steps aside until it settles. Counts nest, so a flow that wraps an upload
+ * The Restart to update pill reads it (`lib/updates/update-ready.ts`, #7103),
+ * and so does the restart on return (`lib/updates/use-resume-updates.ts`):
+ * a restart would drop the upload or leave its bytes unfiled, so both wait
+ * until it settles. Counts nest, so a flow that wraps an upload
  * stays counted across both. A meeting recording's upload has its own guard,
  * `isMeetingRecorderBusy`.
  */

@@ -708,7 +708,8 @@ describe("writing minutes by hand", () => {
     await waitFor(
       () =>
         expect(state.toast).toHaveBeenCalledWith({
-          line: MINUTES_EDITOR_COPY.saveFailedTitle,
+          line: `${MINUTES_EDITOR_COPY.saveFailedTitle}.`,
+          track: "minutes-editor: toast line",
           tone: "error",
         }),
       { timeout: 3000 },

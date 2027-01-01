@@ -1,8 +1,15 @@
 "use client";
 
-import type { TenantKind } from "@repo/validation";
+import {
+  COUNCIL_PROFILES,
+  isCouncilType,
+  type TenantKind,
+} from "@repo/validation";
 import { useKeptShell } from "./kept-shell";
-import { useCurrentChapter } from "./use-chapters";
+import {
+  useCurrentChapter,
+  type ChapterMembershipSummary,
+} from "./use-chapters";
 
 interface KindSource {
   kind?: unknown;
@@ -57,4 +64,23 @@ export function useIsCouncil(): boolean {
  */
 export function useServesChapterFeatures(): boolean {
   return useTenantKind() === "chapter";
+}
+
+/**
+ * A row's second line: a chapter's school, or a council's type before its
+ * school ("Interfraternity Council · Rensselaer Polytechnic Institute"), so
+ * a council reads as one beside the member's chapters (#5933). A council
+ * named for its type says it already, so only its school is under it.
+ */
+export function tenantRowBody(membership: ChapterMembershipSummary): string {
+  const { chapter } = membership;
+  const type = chapter.council_type;
+  if (membership.kind !== "council" || !isCouncilType(type)) {
+    return chapter.university;
+  }
+  const { label } = COUNCIL_PROFILES[type];
+  if (chapter.name.toLowerCase().includes(label.toLowerCase())) {
+    return chapter.university;
+  }
+  return [label, chapter.university].filter(Boolean).join(" · ");
 }

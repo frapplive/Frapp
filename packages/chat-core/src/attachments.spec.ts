@@ -151,4 +151,9 @@ describe("nextUploadProgress", () => {
     expect(nextUploadProgress(0.5, 1.2)).toBe(1);
     expect(nextUploadProgress(0, -1)).toBeNull();
   });
+
+  it("draws an upload that started over from where it is now", () => {
+    expect(nextUploadProgress(0.8, 0)).toBe(0);
+    expect(nextUploadProgress(0, 0.1)).toBe(0.1);
+  });
 });

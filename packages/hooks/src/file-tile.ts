@@ -1,8 +1,8 @@
 import { formatChangedDay } from "@repo/formatting";
 import type { TicketColour } from "@repo/theme/paper";
+import { isDriveCopy } from "@repo/validation";
 import {
   fileKind,
-  isDriveCopy,
   type FileKind,
   type LibrarySourceDocument,
 } from "./document-library";

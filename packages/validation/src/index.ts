@@ -116,6 +116,7 @@ export * from "./council-start";
 export * from "./custom-field-key";
 export * from "./custom-field-values";
 // The " / " a Drive-synced folder's path is joined with (#5337).
+export * from "./document-actions";
 export * from "./document-file-kind";
 export * from "./document-folders";
 export * from "./document-links";

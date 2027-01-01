@@ -6,7 +6,6 @@ import {
   postHours,
   postPointsAdjustment,
   postPoll,
-  linkTask,
   postEvent,
   postTask,
   readDocumentChannelReach,
@@ -1240,11 +1239,8 @@ describe("dispatchPoll / dispatchAnnounce — sendMessage faults (#1718)", () =>
   );
 });
 
-describe("linkTask — the + sheet's Task row (#5772)", () => {
-  const TASK = {
-    id: "33333333-3333-4333-8333-333333333333",
-    title: "Fix the door",
-  };
+describe("shareTask (#5772)", () => {
+  const TASK = "33333333-3333-4333-8333-333333333333";
   const rows = (ctx: ChatActionContext) =>
     selectMessages(
       ctx.queryClient.getQueryData<ChannelCache>(chatMessagesKey(CHANNEL_ID)),
@@ -1253,9 +1249,9 @@ describe("linkTask — the + sheet's Task row (#5772)", () => {
   it("posts the share and leaves the placeholder for the card's echo", async () => {
     const post = posted201(true);
     const ctx = buildCtx(post);
-    expect(await linkTask(ctx, CHANNEL_ID, TASK)).toEqual({ ok: true });
+    expect(await shareTask(ctx, CHANNEL_ID, TASK)).toEqual({ ok: true });
     expect(post).toHaveBeenCalledWith("/v1/tasks/{id}/share", {
-      params: { path: { id: TASK.id } },
+      params: { path: { id: TASK } },
       body: {
         channel_id: CHANNEL_ID,
         client_message_id: expect.any(String),
@@ -1271,7 +1267,7 @@ describe("linkTask — the + sheet's Task row (#5772)", () => {
       response: { status: 403 },
     });
     const ctx = buildCtx(post);
-    const result = await linkTask(ctx, CHANNEL_ID, TASK);
+    const result = await shareTask(ctx, CHANNEL_ID, TASK);
     expect(result.ok).toBe(false);
     expect(result.error).toBe("Access denied to this task");
     expect(rows(ctx)).toEqual([]);
@@ -1279,7 +1275,7 @@ describe("linkTask — the + sheet's Task row (#5772)", () => {
 
   it("reads a lost answer as unconfirmed, not failed", async () => {
     const ctx = buildCtx(vi.fn().mockRejectedValue(new TypeError("offline")));
-    const result = await linkTask(ctx, CHANNEL_ID, TASK);
+    const result = await shareTask(ctx, CHANNEL_ID, TASK);
     expect(result).toMatchObject({ ok: true, unconfirmed: true });
     expect(result.warning).toMatch(/before you link it again/);
   });
@@ -1961,21 +1957,6 @@ describe("card notes (#8187)", () => {
       end_time: "2026-12-21T01:00:00.000Z",
     });
     expect(bodyOf(post)).not.toHaveProperty("content");
-  });
-
-  it("linkTask keeps its body without a note, and carries one when given", async () => {
-    const post = posted201(true);
-    await linkTask(
-      buildCtx(post),
-      CHANNEL_ID,
-      { id: TASK_ID, title: "Fix the door" },
-      { content: "Can someone take this?" },
-    );
-    expect(bodyOf(post)).toEqual({
-      channel_id: CHANNEL_ID,
-      client_message_id: expect.any(String),
-      content: "Can someone take this?",
-    });
   });
 
   it.each([

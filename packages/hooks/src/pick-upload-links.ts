@@ -2,6 +2,12 @@ import { abortable, abortReason } from "@repo/api-sdk/abort";
 import type { ChatUploadFileBody } from "./use-chat";
 
 /**
+ * How long a signed upload link is trusted. Storage takes it for two hours;
+ * an upload that starts on an older one than this asks for another.
+ */
+export const UPLOAD_LINK_LIFE_MS = 90 * 60 * 1000;
+
+/**
  * One upload-links request for a whole pick (Paul, 2026-12-21, #8530).
  *
  * Every link route allows ten requests a minute, and a message holds ten

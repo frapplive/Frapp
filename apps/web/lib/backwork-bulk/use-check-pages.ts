@@ -10,7 +10,8 @@ import {
   type BackworkDraft,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { toast } from "@/lib/hooks/use-toast";
+import { errorToast } from "@repo/ui/web/toast";
+import { toastLine } from "@repo/validation";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import { countBoxes, type BoxesByPage } from "./geometry";
 import type { PagePreview } from "./pdf";
@@ -55,7 +56,8 @@ export function useCheckPages({
       try {
         const url = await fetchFileUrl(draft.id, abort.signal);
         const response = await fetch(url, { signal: abort.signal });
-        if (!response.ok) throw new Error(`Download failed (${response.status})`);
+        if (!response.ok)
+          throw new Error(`Download failed (${response.status})`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         const { loadPdf, destroyPdf } = await pdf;
         doc = await loadPdf(bytes);
@@ -68,7 +70,10 @@ export function useCheckPages({
         if (abort.signal.aborted) return;
         setLoaded({
           status: "failed",
-          message: errorCopy(error, "Couldn't open this draft's file. Close this and try again."),
+          message: errorCopy(
+            error,
+            "Couldn't open this draft's file. Close this and try again.",
+          ),
         });
       }
     })();
@@ -97,7 +102,8 @@ export function useCheckPages({
         previews.current.set(page, rendering);
         // A failed render isn't kept, so coming back to the page tries again.
         rendering.catch(() => {
-          if (previews.current.get(page) === rendering) previews.current.delete(page);
+          if (previews.current.get(page) === rendering)
+            previews.current.delete(page);
         });
         preview = rendering;
       }
@@ -117,35 +123,43 @@ export function useCheckPages({
       } else {
         const { flattenPdf } = await import("@/lib/backwork-bulk/pdf");
         const body = await flattenWithinCap(doc, boxes, flattenPdf);
-        const storagePath = await storePdf(body, flattenedFileName(draftLabel(draft)), {
-          requestUpload: (request) => requestUpload.mutateAsync(request),
-          put: ({ signedUrl, body: blob, signal }) =>
-            putSignedUpload({
-              signedUrl,
-              body: blob,
-              signal,
-              contentType: "application/pdf",
-              upsert: true,
-              describeRejection: () => "The file didn't upload.",
-            }),
-        });
+        const storagePath = await storePdf(
+          body,
+          flattenedFileName(draftLabel(draft)),
+          {
+            requestUpload: (request) => requestUpload.mutateAsync(request),
+            put: ({ signedUrl, body: blob, signal }) =>
+              putSignedUpload({
+                signedUrl,
+                body: blob,
+                signal,
+                contentType: "application/pdf",
+                upsert: true,
+                describeRejection: () => "The file didn't upload.",
+              }),
+          },
+        );
         await check.mutateAsync({
           id: draft.id,
-          replacement: { storage_path: storagePath, file_hash: await sha256Hex(body) },
+          replacement: {
+            storage_path: storagePath,
+            file_hash: await sha256Hex(body),
+          },
         });
       }
       onSaving(false);
       onDone();
     } catch (error) {
-      toast({
-        title: "Couldn't save the check",
-        description: errorCopy(error, "Nothing changed."),
-        variant: "destructive",
+      errorToast({
+        line: toastLine(
+          "Couldn't save the check",
+          errorCopy(error, "Nothing changed."),
+        ),
+        track: "Couldn't save the check",
       });
       onSaving(false);
     }
   }
-
 
   return { loaded, boxes, setBoxes, loadPreview, added, looksRight, doc };
 }

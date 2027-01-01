@@ -9,7 +9,6 @@ import {
   documentListAdmits,
   entriesOutranking,
   folderListsByName,
-  levelAtLeast,
   listNoWiderThan,
   levelOfSeer,
   listsInPlay,
@@ -416,14 +415,7 @@ describe('folder levels (#6449)', () => {
     });
   });
 
-  describe('levelAtLeast and mayAddAt', () => {
-    it('orders view, edit, manage, with no level below them all', () => {
-      expect(levelAtLeast('manage', 'edit')).toBe(true);
-      expect(levelAtLeast('edit', 'edit')).toBe(true);
-      expect(levelAtLeast('view', 'edit')).toBe(false);
-      expect(levelAtLeast(null, 'view')).toBe(false);
-    });
-
+  describe('mayAddAt', () => {
     it('lets Can edit add, and chapter_docs:upload add wherever its holder sees', () => {
       expect(mayAddAt('edit', { upload: false })).toBe(true);
       expect(mayAddAt('view', { upload: false })).toBe(false);

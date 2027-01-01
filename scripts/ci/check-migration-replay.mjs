@@ -80,7 +80,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { fetchAppliedMigrations, readLocalMigrations } from "./check-migration-drift.mjs";
+import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
+import { readLocalMigrations } from "./lib/migration-files.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot } from "./lib/migration-snapshot.mjs";
 import { resolveSupabaseCli } from "./lib/supabase-cli-pin.mjs";

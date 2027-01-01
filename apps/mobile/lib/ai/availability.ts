@@ -4,7 +4,7 @@ import {
   useMayAct as useSharedMayAct,
   type AiSurfaces,
 } from "@repo/hooks";
-import { useIsCouncil } from "@/lib/tenant-kind";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 
 export type { AiSurfaces };
 

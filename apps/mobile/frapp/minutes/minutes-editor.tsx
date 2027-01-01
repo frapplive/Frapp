@@ -1,17 +1,16 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMeetingRecorder } from "@repo/hooks/recorder-session";
-import { failureLine } from "@repo/hooks/error-copy";
 import {
   minutesSaveLine,
   useMinutesEditor,
+  useMinutesFailureToast,
   type MinutesEditor,
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import {
   MEETING_COPY,
-  MINUTES_EDITOR_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   SHELL_PLACE_NAMES,
 } from "@repo/validation";
@@ -88,38 +87,6 @@ export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
   );
 }
 
-function failureTitle(kind: "save" | "post" | "load"): string {
-  return kind === "save"
-    ? MINUTES_EDITOR_COPY.saveFailedTitle
-    : kind === "post"
-      ? MEETING_COPY.postFailed
-      : MINUTES_EDITOR_COPY.loadFailed;
-}
-
-/**
- * Each failure the editor reports, said once as a toast; the words stay on
- * screen. A failed save stays set, so the bar reads Not saved until the
- * next keystroke. Here, and on the event screen that holds a draft under
- * its tabs (3B7).
- */
-export function useMinutesFailureToast(
-  editor: Pick<MinutesEditor, "failure" | "clearFailure"> | null,
-) {
-  const failure = editor?.failure ?? null;
-  const clearFailure = useRef(editor?.clearFailure);
-  useLayoutEffect(() => {
-    clearFailure.current = editor?.clearFailure;
-  });
-  useEffect(() => {
-    if (!failure) return;
-    errorToast({
-      line: failureLine(failure.error, failureTitle(failure.kind)),
-      track: "minutes-editor: toast line",
-    });
-    if (failure.kind !== "save") clearFailure.current?.();
-  }, [failure]);
-}
-
 /**
  * The editor, with the recorder where this phone holds a recording for
  * these minutes whose page this is (#8045): minutes with no event, and a
@@ -166,7 +133,7 @@ function EditorBody({
     changed: editor.dirty && (!isDraft || editor.stale),
   });
 
-  useMinutesFailureToast(editor);
+  useMinutesFailureToast(errorToast, editor);
 
   // Back goes where the header says: the event, or Calendar for minutes
   // with no meeting (a cold link's stack has the tabs' first place under

@@ -75,12 +75,10 @@ describe("notificationCategoryRows", () => {
     expect(member).not.toContain("members");
   });
 
-  it("narrows to what a tenant has", () => {
+  it("has only what a council sends, for a council", () => {
     expect(
-      notificationCategoryRows(["*"], { only: new Set(["members"]) }).map(
-        (row) => row.key,
-      ),
-    ).toEqual(["members"]);
+      notificationCategoryRows(["*"], { council: true }).map((row) => row.key),
+    ).toEqual(["members", "reactions"]);
   });
 });
 

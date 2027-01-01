@@ -13,14 +13,13 @@ import {
   attachReleaseBaselines,
   fetchAppliedMigrations,
   overallStatus,
-  parseMigrationFilename,
   parseTargets,
-  readLocalMigrations,
   readReleaseBaseline,
   runMigrationDriftCheck,
   versionToEpochMs,
 } from "../check-migration-drift.mjs";
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
+import { parseMigrationFilename, readLocalMigrations } from "../lib/migration-files.mjs";
 import { FOREIGN_MIGRATION_ROW } from "../lib/ops-docs.mjs";
 import { makeFetchMock, quiet } from "./helpers.mjs";
 

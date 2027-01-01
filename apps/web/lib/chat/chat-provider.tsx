@@ -11,7 +11,7 @@ import { useContext, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFrappClient } from "@repo/hooks";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
-import { useToast } from "@/lib/hooks/use-toast";
+import { chatToast } from "@/lib/chat/chat-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
   browserKeyValueStore,
@@ -43,7 +43,6 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   */
   const scope = useChatOutboundScope();
   const outbox = useMemo(() => getOutboxStore(scope), [scope]);
-  const { toast } = useToast();
   const track = useContext(AnalyticsContext);
   const supabase = useMemo(() => getRealtimeClient(), []);
 
@@ -82,7 +81,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       apiClient,
       supabase,
       userId,
-      toast,
+      toast: chatToast,
       track: track ?? undefined,
       outbox,
       kv: browserKeyValueStore,
@@ -105,7 +104,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     return browserNetworkState.subscribe((online) => {
       if (online) flush();
     });
-  }, [queryClient, apiClient, supabase, userId, toast, track, outbox]);
+  }, [queryClient, apiClient, supabase, userId, track, outbox]);
 
   /*
     Only the *cached* half is published; `useChatViewerId` layers the live value

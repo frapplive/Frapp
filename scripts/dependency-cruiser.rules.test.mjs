@@ -253,8 +253,7 @@ const FENCE_APP = {
   // Legacy.
   "apps/app/components/button.ts": TS("export const B = 1;"),
   "apps/app/lib/theme.ts": TS("export const T = 1;"),
-  "apps/app/lib/surfaces.ts": TS("export const G = 1;"),
-  "apps/app/lib/status-tone-hue.ts": TS("export const SH = 1;"),
+  "apps/app/lib/navigation-theme.ts": TS("export const G = 1;"),
   "apps/app/app/(app)/chat.ts": TS("export const L = 1;"),
   // The app's root beside the route groups: legacy on both apps, since the
   // phone's new tree is only its `(app)` and `(auth)` groups since the flip.
@@ -280,9 +279,9 @@ const FENCE_APP = {
   // Direct imports, by relative path and by the `@/` alias.
   "apps/app/frapp/direct.ts": TS(
     "import { B } from '@/components/button';\nimport { S } from './shell';\n" +
-      "import { T } from '../lib/theme';\nimport { G } from '@/lib/surfaces';\n" +
-      "import { SH } from '@/lib/status-tone-hue';\nimport { C } from '../lib/frapp-client';\n" +
-      "export const X = [B, S, T, G, SH, C];",
+      "import { T } from '../lib/theme';\nimport { G } from '@/lib/navigation-theme';\n" +
+      "import { C } from '../lib/frapp-client';\n" +
+      "export const X = [B, S, T, G, C];",
   ),
   "apps/app/app/(app)/(frapp)/x/messages.ts": TS(
     "import { L } from '../../chat';\nimport { S } from '@/frapp/shell';\n" +
@@ -358,8 +357,7 @@ test("new-ui-no-legacy: the new tree imports no legacy UI, on web", () => {
     "app/(app)/(frapp)/x/messages.ts -> app/root.ts",
     "frapp/direct.ts -> components/button.ts",
     "frapp/direct.ts -> lib/frapp-client.ts",
-    "frapp/direct.ts -> lib/status-tone-hue.ts",
-    "frapp/direct.ts -> lib/surfaces.ts",
+    "frapp/direct.ts -> lib/navigation-theme.ts",
     "frapp/direct.ts -> lib/theme.ts",
     "frapp/root-config.ts -> tailwind.config.ts",
     "frapp/rows.config.ts -> components/button.ts",
@@ -469,8 +467,7 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
   assert.deepEqual(hits["new-ui-no-legacy"], [
     "app/(app)/(frapp)/x/messages.ts -> app/root.ts",
     "frapp/direct.ts -> components/button.ts",
-    "frapp/direct.ts -> lib/status-tone-hue.ts",
-    "frapp/direct.ts -> lib/surfaces.ts",
+    "frapp/direct.ts -> lib/navigation-theme.ts",
     "frapp/direct.ts -> lib/theme.ts",
     "frapp/rows.config.ts -> components/button.ts",
     "frapp/test/fixtures.ts -> components/button.ts",

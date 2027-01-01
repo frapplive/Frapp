@@ -10,7 +10,7 @@ import {
   uploadsInFlight,
 } from "@/lib/uploads-in-flight";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
-import { reloadIntoUpdate, updatesEnabled } from "./reload";
+import { reloadIntoUpdate, restartWouldCutOff, updatesEnabled } from "./reload";
 
 /**
  * Restart to update on the phone (#7103): once an over-the-air update has
@@ -156,7 +156,7 @@ export function useRestartToUpdate(): RestartToUpdate {
   const restart = useCallback(() => {
     // Asked again at the press: a recording or an upload may have started
     // since the pill was drawn.
-    if (restarting || isMeetingRecorderBusy() || uploadsInFlight() > 0) return;
+    if (restarting || restartWouldCutOff()) return;
     restarting = true;
     changed();
     reloadIntoUpdate().catch((error: unknown) => {

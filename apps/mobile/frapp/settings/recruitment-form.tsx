@@ -19,7 +19,6 @@ import {
   useInterestQuestionDraft,
 } from "@repo/hooks/recruitment-form-model";
 import {
-  CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
@@ -37,7 +36,6 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "@repo/ui/phone/dialog";
 import { ConfirmDelete } from "./roles-parts";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
@@ -54,6 +52,12 @@ import { shareLink } from "../ui/share-link";
 import { AddLine } from "@repo/ui/phone/add-line";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonRow,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -138,22 +142,40 @@ function FormScreen() {
     bar: { backTo: RECRUITMENT_TITLE },
     header: <Header title={WORDS.form.title} />,
   };
-  const form = editor.form;
+  const { form } = editor;
+  const failed = editor.loadFailed ? (
+    <ErrorCard {...editor.loadFailed} />
+  ) : null;
+  const manage = editor.access.manage;
+  const intro = manage ? (
+    <GroupNote>{WORDS.form.intro}</GroupNote>
+  ) : (
+    <ReadOnlyLine why={WORDS.form.readOnlyWord} />
+  );
   let body = null;
-  if (editor.query.isError) {
+  if (editor.shows === "loading") {
     body = (
-      <ErrorCard
-        title={WORDS.form.loadFailed}
-        error={editor.query.error}
-        onRetry={() => void editor.query.refetch()}
-      />
+      <AtInset style={styles.stack}>
+        {intro}
+        <Skeleton label={WORDS.form.loading}>
+          <Group>
+            <SkeletonRow lead="none" size="base" />
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" size="base" />
+          </Group>
+        </Skeleton>
+      </AtInset>
     );
   } else if (!editor.settings) {
-    body = null;
+    body = failed;
   } else if (!form) {
-    body = <EmptyLine line={WORDS.form.nphc} />;
+    body = (
+      <AtInset style={styles.stack}>
+        {failed}
+        <EmptyLine line={WORDS.form.nphc} />
+      </AtInset>
+    );
   } else {
-    const manage = editor.access.manage;
     const locked = isOffline;
     // A role that can't change the form reads it as facts with locks.
     const role = manage ? false : WORDS.form.readOnlyWord;
@@ -166,11 +188,8 @@ function FormScreen() {
       );
     body = (
       <AtInset style={styles.stack}>
-        {manage ? (
-          <GroupNote>{WORDS.form.intro}</GroupNote>
-        ) : (
-          <ReadOnlyLine why={WORDS.form.readOnlyWord} />
-        )}
+        {failed}
+        {intro}
         <Group>
           <Row
             size="base"
@@ -340,28 +359,21 @@ function FormScreen() {
           void editor.removeCode(removing.id);
         }}
       />
-      <Dialog
+      <ConfirmDelete
         open={replacing}
-        title={WORDS.replaceTitle}
-        line={WORDS.form.replaceConfirm}
+        track="recruitment-form: replace form"
+        words={{
+          title: WORDS.replaceTitle,
+          body: WORDS.form.replaceConfirm,
+          action: WORDS.form.replace,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.replacing}
         onClose={() => setReplacing(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setReplacing(false)}
-            />
-            <Button
-              variant="danger"
-              label={WORDS.form.replace}
-              pending={editor.replacing}
-              unmet={isOffline ? OFFLINE_WORD : null}
-              onPress={() =>
-                void editor.replaceForm().then(() => setReplacing(false))
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.replaceForm().then((replaced) => {
+            if (replaced) setReplacing(false);
+          })
         }
       />
     </Screen>
@@ -395,21 +407,29 @@ function QuestionScreen({ item }: { item: string }) {
     bar: { backTo: WORDS.form.title },
     header: <Header title={WORDS.question} />,
   };
-  if (editor.query.isError) {
-    return (
-      <Screen {...top}>
-        <ErrorCard
-          title={WORDS.form.loadFailed}
-          error={editor.query.error}
-          onRetry={() => void editor.query.refetch()}
-        />
-      </Screen>
-    );
-  }
-  if (!editor.settings) return <Screen {...top}>{null}</Screen>;
   return (
     <Screen {...top}>
-      <QuestionBody item={item} editor={editor} />
+      {editor.shows === "loading" ? (
+        <AtInset>
+          <Skeleton label={WORDS.form.loading}>
+            <View style={styles.stack}>
+              <View style={styles.field}>
+                <SkeletonWords size="label" width="short" />
+                <SkeletonControl />
+              </View>
+              <Group>
+                <SkeletonRow lead="none" size="base" />
+                <SkeletonRow lead="none" size="base" />
+              </Group>
+            </View>
+          </Skeleton>
+        </AtInset>
+      ) : (
+        <AtInset style={styles.stack}>
+          {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}
+          {editor.shows ? <QuestionBody item={item} editor={editor} /> : null}
+        </AtInset>
+      )}
     </Screen>
   );
 }
@@ -427,7 +447,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const [deleting, setDeleting] = useState(false);
   if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
   return (
-    <AtInset style={styles.stack}>
+    <>
       {role ? <ReadOnlyLine why={role} /> : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
@@ -542,38 +562,30 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           onPress={() => setDeleting(true)}
         />
       ) : null}
-      <Dialog
+      <ConfirmDelete
         open={deleting}
-        title={WORDS.deleteQuestionTitle}
-        line={WORDS.deleteQuestionLine}
+        track="recruitment-form: delete question"
+        words={{
+          title: WORDS.deleteQuestionTitle,
+          body: WORDS.deleteQuestionLine,
+          action: WORDS.deleteQuestion,
+        }}
+        unmet={isOffline ? OFFLINE_WORD : null}
+        pending={editor.pending}
         onClose={() => setDeleting(false)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setDeleting(false)}
-            />
-            <Button
-              variant="danger"
-              label={WORDS.deleteQuestion}
-              pending={editor.pending}
-              onPress={() =>
-                void editor.deleteQuestion(draft.id).then((done) => {
-                  setDeleting(false);
-                  if (done) router.back();
-                })
-              }
-            />
-          </>
+        onConfirm={() =>
+          void editor.deleteQuestion(draft.id).then((gone) => {
+            if (gone) router.back();
+          })
         }
       />
-    </AtInset>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
+  field: { gap: space[1.5] },
   tools: { flexDirection: "row", alignItems: "center", gap: space[1] },
   action: { marginTop: space[2], alignItems: "flex-start" },
   options: { gap: space[2] },

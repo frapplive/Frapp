@@ -46,7 +46,8 @@ vi.mock("./resources-view", () => ({
     viewer: { userId: "u1", manages: false, uploads: false },
   }),
 }));
-vi.mock("./resource-menu", () => ({
+vi.mock("./resource-menu", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./resource-menu")>()),
   fileMenu: () => [{ action: "move" }],
 }));
 
@@ -121,6 +122,17 @@ describe("useMinutesReadersPicker", () => {
     expect(state.updateRow).not.toHaveBeenCalled();
   });
 
+  it("changes a posted set's row for whoever posted it, whom the API lets", async () => {
+    state.documents = [
+      { id: "d1", meeting_id: "m1", folder: "Minutes", uploaded_by: "u1" },
+    ];
+    const { result } = renderHook(() =>
+      useMinutesReadersPicker({ id: "m1", status: "posted" }),
+    );
+    expect(result.current.canChange).toBe(true);
+    expect(result.current.canEditFolder).toBe(false);
+  });
+
   it("changes a posted set's row for a folder manager", async () => {
     state.folders = [{ id: "f1", name: "Minutes", my_level: "manage" }];
     const { result } = renderHook(() =>
@@ -142,6 +154,7 @@ describe("useMinutesReadersPicker", () => {
 
   it("offers Edit folder on a draft to Manage documents, from the folders alone", () => {
     state.permissions = ["chapter_docs:manage"];
+    state.folders = [];
     const { result } = renderHook(() =>
       useMinutesReadersPicker({ id: "m1", status: "draft" }, vi.fn()),
     );

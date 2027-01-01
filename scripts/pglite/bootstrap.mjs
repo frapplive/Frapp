@@ -16,6 +16,16 @@ export const AUTH_STUBS_SQL = `
   create or replace function auth.uid()  returns uuid language sql as $$ select null::uuid $$;
   create or replace function auth.role() returns text language sql as $$ select 'service_role'::text $$;
   create or replace function auth.jwt()  returns jsonb language sql as $$ select '{}'::jsonb $$;
+  -- The columns of GoTrue's own accounts table that migrations and the demo
+  -- seed read: \`first_confirmation_clears_password\` is a trigger on it.
+  create table if not exists auth.users (
+    id uuid primary key,
+    email text,
+    encrypted_password text,
+    email_confirmed_at timestamptz,
+    confirmation_sent_at timestamptz,
+    raw_app_meta_data jsonb
+  );
   -- The columns of GoTrue's own sessions table that migrations read:
   -- \`member_devices\` references it and its functions read these (#6564), and
   -- a connected app's session carries its client (#9419).

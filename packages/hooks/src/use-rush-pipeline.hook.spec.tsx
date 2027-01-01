@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { RUSH_REQUIRED_VISIBLE_CATEGORIES } from "@repo/validation";
 import {
   rushCandidateFixture,
   rushPipelineFixture,
@@ -7,13 +8,20 @@ import {
 } from "./rush-fixtures";
 import { rushKeys } from "./rush-keys";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+import { useRushStageEditor } from "./use-rush-stage-editor";
 import {
   rushPipelineKeys,
+  useCreateRushTag,
+  useDeleteRushTag,
+  useRenameRushTag,
   useRushMark,
+  useRushPipeline,
+  useSaveRushStages,
   useSetRushCandidateTags,
   type RushMark,
   type RushPipeline,
   type RushPipelineCandidate,
+  type RushStage,
 } from "./use-rush-pipeline";
 
 const CHAPTER = "chapter-1";
@@ -104,6 +112,111 @@ describe("useSetRushCandidateTags", () => {
       queryClient.getQueryData<RushPipeline>(rushPipelineKeys.pipeline(CHAPTER))
         ?.candidates[0]?.tag_ids,
     ).toEqual([]);
+  });
+});
+
+/**
+ * The chapter's own stages and tags: what the server answered is in the list
+ * even when the read after it never comes (#9490).
+ */
+describe("the stages' and tags' writes, when the read after them fails", () => {
+  const setUp = <T,>(client: Record<string, unknown>, hook: () => T) => {
+    const queryClient = createTestQueryClient();
+    const key = rushPipelineKeys.pipeline(CHAPTER);
+    queryClient.setQueryData(key, {
+      ...pipeline(["t1", "t2"]),
+      tags: [TAG("t1", "Legacy"), TAG("t2", "Athlete")],
+    });
+    const { result } = renderHook(hook, {
+      wrapper: createHookWrapper({
+        client: {
+          GET: vi.fn().mockResolvedValue({ error: new Error("down") }),
+          ...client,
+        },
+        queryClient,
+        chapterId: CHAPTER,
+      }),
+    });
+    const read = () => queryClient.getQueryData<RushPipeline>(key)!;
+    return { result, read };
+  };
+  const TAG = (id: string, label: string) => ({
+    id,
+    chapter_id: CHAPTER,
+    label,
+    created_at: "",
+  });
+
+  it("adds, renames and deletes a tag, off its prospects too", async () => {
+    const { result, read } = setUp(
+      {
+        POST: vi.fn().mockResolvedValue({ data: TAG("t3", "Transfer") }),
+        PATCH: vi.fn().mockResolvedValue({ data: TAG("t1", "Alumni kid") }),
+        DELETE: vi.fn().mockResolvedValue({}),
+      },
+      () => ({
+        add: useCreateRushTag(),
+        rename: useRenameRushTag(),
+        remove: useDeleteRushTag(),
+      }),
+    );
+    await act(() => result.current.add.mutateAsync("Transfer"));
+    await act(() =>
+      result.current.rename.mutateAsync({ tagId: "t1", label: "Alumni kid" }),
+    );
+    await act(() => result.current.remove.mutateAsync("t2"));
+    expect(read().tags.map(({ label }) => label)).toEqual([
+      "Alumni kid",
+      "Transfer",
+    ]);
+    expect(read().candidates[0]!.tag_ids).toEqual(["t1"]);
+  });
+
+  it("sends a stage just added with its id the next time", async () => {
+    const PUT = vi.fn(async (_path: string, sent: { body: unknown }) => ({
+      data: (sent.body as { stages: RushStage[] }).stages.map((stage) => ({
+        ...rushStageFixture(stage.label, stage.label, stage.category),
+        ...stage,
+        id: stage.id ?? `new ${stage.label}`,
+      })),
+    }));
+    const onError = vi.fn();
+    const { result, read } = setUp({ PUT }, () =>
+      useRushStageEditor(
+        useRushPipeline().data?.stages ?? [],
+        useSaveRushStages(),
+        onError,
+      ),
+    );
+    await act(async () =>
+      result.current.change(
+        [...RUSH_REQUIRED_VISIBLE_CATEGORIES, "met" as const].map(
+          (category) => ({
+            rowKey: category,
+            label: category,
+            category,
+            hidden: false,
+          }),
+        ),
+      ),
+    );
+    await waitFor(() =>
+      expect(read().stages.map(({ id }) => id)).toContain("new met"),
+    );
+    await act(async () =>
+      result.current.change(
+        result.current.drafts.map((draft) => ({
+          ...draft,
+          hidden: draft.category === "met",
+        })),
+      ),
+    );
+    const sent = PUT.mock.calls[1]![1].body as { stages: RushStage[] };
+    expect(sent.stages).toContainEqual(
+      expect.objectContaining({ id: "new met", hidden: true }),
+    );
+    expect(sent.stages.every(({ id }) => id)).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
   });
 });
 

@@ -263,14 +263,12 @@ export function ConfirmDelete({
   /** What is asked, in the record: "council-form: replace link". */
   track?: string;
 }) {
-  const change = (next: boolean) => {
-    if (next || !pending) onOpenChange(next);
-  };
   return (
     <Dialog
       track={track ?? "roles-parts: words title"}
       open={open}
-      onOpenChange={change}
+      onOpenChange={onOpenChange}
+      busy={pending}
       title={words.title}
       line={words.body}
       actions={
@@ -278,7 +276,8 @@ export function ConfirmDelete({
           <Button
             label={CONTROL_WORDS.cancel}
             variant="quiet"
-            onClick={() => change(false)}
+            pending={pending}
+            onClick={() => onOpenChange(false)}
           />
           <Button
             label={words.action}

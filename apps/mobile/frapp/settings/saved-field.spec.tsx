@@ -62,7 +62,7 @@ describe("the phone's SavedField", () => {
       input().props.onBlur();
     });
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith("Beta");
+    expect(onSave).toHaveBeenCalledWith("Beta", "Alpha");
     expect(saidSaved()).toBe(true);
     // Until the stored value catches up, the field keeps what it stored.
     expect(input().props.value).toBe("Beta");
@@ -158,7 +158,7 @@ describe("the phone's SavedField", () => {
     await act(async () => first.settle(true));
     expect(input().props.value).toBe("Beta Two");
     expect(onSave).toHaveBeenCalledTimes(2);
-    expect(onSave).toHaveBeenLastCalledWith("Beta Two");
+    expect(onSave).toHaveBeenLastCalledWith("Beta Two", "Beta");
   });
 
   it("puts a required name back when it is left blank, sending nothing", async () => {

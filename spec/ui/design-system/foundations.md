@@ -25,7 +25,7 @@ The old text is in Git history at `89bcc2a`.
 
 - The chapter accent engine measures against these surfaces. Changing one changes the palette of every chapter in the live app, so it needs a new engine version ([accent engine § 4](accent-engine.md#4-caching-and-persistence)) and Paul's yes.
 - The steps are soft on purpose, and the hairline does the separating (Paul, 2026-11-19 and 2026-11-20). Don't widen them to make surfaces stand apart.
-- On the phone a card on the page takes `--surface-1`, not `--card`, because two steps up was "almost too much contrast" (Paul, 2026-11-12). `apps/mobile/lib/surfaces.ts` decides it.
+- On the phone a card on the page takes `--surface-1`, not `--card`, because two steps up was "almost too much contrast" (Paul, 2026-11-12).
 
 ---
 

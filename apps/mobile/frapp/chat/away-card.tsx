@@ -18,7 +18,7 @@ import {
   CONTROL_WORDS,
 } from "@repo/validation";
 import { useRolePreview } from "@/lib/role-preview-store";
-import { useIsCouncil } from "@/lib/tenant-kind";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useAway, type Reporting } from "../shell/away-host";
 import { channelPath, threadPath } from "../shell/places";

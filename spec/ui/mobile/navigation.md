@@ -38,7 +38,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - `/message-request` is one route for the list of requests between chapters and for one of them, told apart by its `request`: which screen an address opens is picked by which params it has, not by what they say.
 - An accepted request's conversation takes the request's place in the stack, with no slide, because it is the same thing going on. When nothing else waits, the list under it goes too, so Back and the swipe reach Messages and not an empty list.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
-- Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.
+- Going to a tab pops the stack down to it (`dismissTo`, through `openHref` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.
 - A pushed screen unmounts when popped, so anything that must outlive a visit (a composer's typed text) is kept outside the screen.
 - Android's predictive back animation is off (`predictiveBackGestureEnabled: false`, Expo's default): the back gesture works, but the preview of the screen underneath doesn't draw.
 
@@ -111,4 +111,4 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - The `UserDefaults` row doesn't cover the app-group case (`1C8F.1`), so a share extension must declare it rather than assume the row covers it.
 - A photo is transcoded only when its type isn't allowlisted, because the bucket checks the declared `Content-Type`, never the bytes, and re-encoding everything would flatten a transparent PNG and an animated GIF.
 - Every JPEG is re-encoded, so a library photo never carries its EXIF location into a channel. PNG, GIF and WebP upload untouched, and the API strips their metadata.
-- An upload's PUT runs in a foreground session for speed, so it stops if the app is suspended mid-upload and the caller reports a failure to retry. This is accepted.
+- An upload's PUT runs in a foreground session for speed, so iOS cuts it off seconds after the app is left. It starts over by itself when the member comes back, and only a failure with the app in front is reported to retry.

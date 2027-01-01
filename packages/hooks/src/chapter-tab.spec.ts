@@ -13,70 +13,25 @@ import {
   chapterMarkDraftOf,
   chapterMarkValue,
   chapterProfileFieldBody,
-  chapterProfileSaveBody,
   chapterVocabularyDraftOf,
   chapterVocabularyFieldPatch,
   chapterVocabularyValue,
-  checkFoundedYear,
   foundedYearProblem,
   offersBirthdayPosts,
   readChapterBranding,
 } from "./chapter-tab";
 
-const STORED = {
-  name: "Phi Gamma Delta Tau Nu",
-  university: "RPI",
-  donation_url: "https://give.rpi.edu/fiji",
-};
-
-describe("chapterProfileSaveBody", () => {
-  it("sends nothing when nothing changed, spaces aside", () => {
-    expect(
-      chapterProfileSaveBody(STORED, { ...STORED, name: ` ${STORED.name} ` }),
-    ).toEqual({});
-  });
-
-  // A name stored before the 3-character minimum, such as "XY", must not
-  // refuse an officer's edit of the donation link.
-  it("sends only the donation link when only it changed", () => {
-    const stored = { ...STORED, name: "XY" };
-    expect(
-      chapterProfileSaveBody(stored, {
-        ...stored,
-        donation_url: "https://give.rpi.edu/fiji-2027",
-      }),
-    ).toEqual({ donation_url: "https://give.rpi.edu/fiji-2027" });
-  });
-
-  it("sends a changed name and university trimmed", () => {
-    expect(
-      chapterProfileSaveBody(STORED, {
-        ...STORED,
-        name: " Tau Nu ",
-        university: "Rensselaer ",
-      }),
-    ).toEqual({ name: "Tau Nu", university: "Rensselaer" });
-  });
-
-  it("sends a cleared name, so the API says what it needs", () => {
-    expect(chapterProfileSaveBody(STORED, { ...STORED, name: "  " })).toEqual({
-      name: "",
+describe("chapterProfileFieldBody", () => {
+  it("sends the one field typed, trimmed", () => {
+    expect(chapterProfileFieldBody("university", " Rensselaer ")).toEqual({
+      university: "Rensselaer",
     });
   });
 
-  it("leaves out a cleared donation link, which the API can't clear", () => {
-    expect(
-      chapterProfileSaveBody(STORED, { ...STORED, donation_url: "" }),
-    ).toEqual({});
-  });
-});
-
-describe("chapterProfileFieldBody", () => {
-  it("sends the one field typed, and nothing for one typed back", () => {
-    expect(
-      chapterProfileFieldBody(STORED, "university", " Rensselaer "),
-    ).toEqual({ university: "Rensselaer" });
-    expect(chapterProfileFieldBody(STORED, "name", STORED.name)).toEqual({});
+  it("sends a cleared university, so the API says what it needs", () => {
+    expect(chapterProfileFieldBody("university", "  ")).toEqual({
+      university: "",
+    });
   });
 });
 
@@ -106,13 +61,10 @@ describe("readChapterBranding", () => {
 
 describe("Chapter mark", () => {
   it("saves the short name alone, keeping or clearing one (#6033)", () => {
-    expect(chapterMarkShortNameDiff("  ", {}, false)).toEqual({});
-    expect(chapterMarkShortNameDiff(" SigEp ", {}, false)).toEqual({
+    expect(chapterMarkShortNameDiff(" SigEp ", false)).toEqual({
       short_name: "SigEp",
     });
-    expect(
-      chapterMarkShortNameDiff("", { short_name: "Sig Ep" }, false),
-    ).toEqual({ short_name: "" });
+    expect(chapterMarkShortNameDiff("", false)).toEqual({ short_name: "" });
   });
 
   it("saves the switch alone", () => {
@@ -125,7 +77,7 @@ describe("Chapter mark", () => {
   });
 
   it("writes the letters off for an organization that hides them", () => {
-    expect(chapterMarkShortNameDiff("FIJI", {}, true)).toEqual({
+    expect(chapterMarkShortNameDiff("FIJI", true)).toEqual({
       show_greek_letters: false,
       short_name: "FIJI",
     });
@@ -187,45 +139,30 @@ describe("Chapter mark", () => {
 describe("Identity & founding", () => {
   const NOW_YEAR = new Date().getFullYear();
 
-  it("accepts an empty year only while none is stored", () => {
-    expect(checkFoundedYear("", undefined)).toEqual({
-      valid: true,
-      cleared: false,
-      year: undefined,
+  it("saves one field alone, a cleared one as empty (#6033)", () => {
+    expect(chapterIdentityFieldDiff("schoolShort", " UCLA ")).toEqual({
+      school_short: "UCLA",
     });
-    expect(checkFoundedYear(" ", 1901)).toEqual({
-      valid: false,
-      cleared: true,
-      year: undefined,
-    });
-    expect(checkFoundedYear("1901", undefined).year).toBe(1901);
-    expect(checkFoundedYear("1700", undefined).valid).toBe(false);
-    expect(checkFoundedYear(String(NOW_YEAR + 2), undefined).valid).toBe(false);
-  });
-
-  it("saves one field alone, a cleared one as empty, a never-set one as nothing (#6033)", () => {
-    const branding = { designation: "California Eta", founded_at: 1901 };
-    expect(chapterIdentityFieldDiff(branding, "schoolShort", " UCLA ")).toEqual(
-      {
-        school_short: "UCLA",
-      },
-    );
-    expect(chapterIdentityFieldDiff(branding, "designation", "")).toEqual({
+    expect(chapterIdentityFieldDiff("designation", "")).toEqual({
       designation: "",
     });
-    expect(chapterIdentityFieldDiff(branding, "greekLetters", " ")).toEqual({});
-    expect(chapterIdentityFieldDiff(branding, "foundedYear", "1903")).toEqual({
+    expect(chapterIdentityFieldDiff("greekLetters", "ΣΦΕ")).toEqual({
+      greek_letters: "ΣΦΕ",
+    });
+    expect(chapterIdentityFieldDiff("foundedYear", "1903")).toEqual({
       founded_at: 1903,
     });
   });
 
   it("says what's wrong with a founded year, or nothing", () => {
-    expect(foundedYearProblem("1901", undefined)).toBeNull();
-    expect(foundedYearProblem("", undefined)).toBeNull();
-    expect(foundedYearProblem("19", undefined)).toMatch(
+    expect(foundedYearProblem("1901", "")).toBeNull();
+    expect(foundedYearProblem("1700", "")).not.toBeNull();
+    expect(foundedYearProblem(String(NOW_YEAR + 2), "")).not.toBeNull();
+    expect(foundedYearProblem("", "")).toBeNull();
+    expect(foundedYearProblem("19", "")).toMatch(
       /^Enter a year between 1776 and \d{4}\.$/,
     );
-    expect(foundedYearProblem("", 1901)).toMatch(
+    expect(foundedYearProblem(" ", "1901")).toMatch(
       /^A founded year can't be removed once saved\. Enter a year/,
     );
   });

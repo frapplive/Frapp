@@ -5,6 +5,8 @@ import { codeOf, statusOf } from "@repo/api-sdk";
 import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
+  MEETING_COPY,
+  MINUTES_EDITOR_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_AUTOSAVE_MS,
   cleanMeetingContent,
@@ -14,7 +16,9 @@ import {
   type MinutesEditDraft,
 } from "@repo/validation";
 import { useChatOnly } from "./chapter-gates";
+import { failureLine } from "./error-copy";
 import type { MinutesOpening } from "./resources-minutes";
+import type { FailureToasts } from "./use-failure-line";
 import { useViewerUserId } from "./use-user";
 import {
   useLinkMeetingEvent,
@@ -45,7 +49,7 @@ import {
  *   page says someone else saved and offers Load their version
  *   (`spec/behavior/meetings.md` § Two people editing).
  *
- * Toasts and leave guards are the apps' own: this answers what happened.
+ * Leave guards are the apps' own: this answers what happened.
  */
 
 export type MinutesEditorFailure =
@@ -584,4 +588,35 @@ export function useMinutesEditorOver(
       !sameMinutesDraft(draftRef.current, baseRef.current)
     );
   }
+}
+
+const FAILURE_TITLES: Record<MinutesEditorFailure["kind"], string> = {
+  save: MINUTES_EDITOR_COPY.saveFailedTitle,
+  post: MEETING_COPY.postFailed,
+  load: MINUTES_EDITOR_COPY.loadFailed,
+};
+
+/**
+ * Each failure the editor reports, said once with its reason in the app's
+ * toast: in the editor, and on an event's page that holds a draft (3B7). The
+ * words stay on screen, and a failed save stays set, so the page reads Not
+ * saved until the next keystroke.
+ */
+export function useMinutesFailureToast(
+  errorToast: FailureToasts["errorToast"],
+  editor: Pick<MinutesEditor, "failure" | "clearFailure"> | null,
+) {
+  const failure = editor?.failure ?? null;
+  const latest = useRef({ errorToast, clearFailure: editor?.clearFailure });
+  useLayoutEffect(() => {
+    latest.current = { errorToast, clearFailure: editor?.clearFailure };
+  });
+  useEffect(() => {
+    if (!failure) return;
+    latest.current.errorToast({
+      line: failureLine(failure.error, FAILURE_TITLES[failure.kind]),
+      track: "minutes-editor: toast line",
+    });
+    if (failure.kind !== "save") latest.current.clearFailure?.();
+  }, [failure]);
 }

@@ -205,22 +205,21 @@ export function ConfirmDelete({
   /** What is asked, in the record, as web's. */
   track?: string;
 }) {
-  const close = () => {
-    if (!pending) onClose();
-  };
   return (
     <Dialog
       track={track ?? "roles-parts: words title"}
       open={open}
       title={words.title}
       line={words.body}
-      onClose={close}
+      busy={pending}
+      onClose={onClose}
       actions={
         <>
           <Button
             label={CONTROL_WORDS.cancel}
             variant="quiet"
-            onPress={close}
+            pending={pending}
+            onPress={onClose}
           />
           <Button
             track={track ? `${track}, confirmed` : "roles-parts: words action"}

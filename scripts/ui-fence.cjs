@@ -69,10 +69,6 @@ const THEME_PACKAGE_OPEN =
 const PHONE_LOOK_MODULES = [
   "theme",
   "navigation-theme",
-  "surfaces",
-  "chapter-branding",
-  "status-tone-hue",
-  "onboarding/step-fade",
 ];
 
 /**

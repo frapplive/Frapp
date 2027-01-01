@@ -62,6 +62,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useNowDate: () => now,
   };
 });
+vi.mock("@repo/hooks/tenant-kind", () => ({
+  useServesChapterFeatures: () => true,
+}));
 vi.mock("@repo/hooks/shell-look", async (original) => {
   const { shellLook } =
     await original<typeof import("@repo/hooks/shell-look")>();

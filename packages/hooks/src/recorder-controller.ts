@@ -25,6 +25,7 @@ import {
   type RecorderState,
   type RecordingSubject,
 } from "./recorder-machine";
+import { UPLOAD_LINK_LIFE_MS } from "./pick-upload-links";
 import { recordUpload, recordUploadFailure } from "./upload-record";
 
 /**
@@ -269,8 +270,6 @@ export const START_HUNG_MS = 8_000;
 export const PERMISSION_WAIT_MS = 30_000;
 /** The steps after which the phone may be asking its member something. */
 const ASKING_STEPS: readonly StartStep[] = ["mic_asked", "mic_answered"];
-/** A signed upload is good for two hours; one older than this starts over. */
-const UPLOAD_TARGET_LIFE_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * How long End meeting's Undo stays (#8045; `spec/behavior/meetings.md` §
@@ -1489,7 +1488,7 @@ export class MeetingRecorderController {
         !target ||
         target.meetingId !== subject.meetingId ||
         target.size !== size ||
-        this.clock.now() - target.at > UPLOAD_TARGET_LIFE_MS
+        this.clock.now() - target.at > UPLOAD_LINK_LIFE_MS
       ) {
         const format = this.device.fileFormat?.(recording.uri) ?? {
           fileName: MEETING_RECORDER_FILE_NAME,

@@ -10,6 +10,7 @@ type Query<T> = {
 };
 
 const state = vi.hoisted(() => ({
+  council: false,
   offline: false,
   chapterId: "ch-1" as string | null,
   permissions: ["*"] as string[],
@@ -45,6 +46,9 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
+vi.mock("@repo/hooks/tenant-kind", () => ({
+  useIsCouncil: () => state.council,
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
@@ -115,6 +119,7 @@ import { NotificationsPage } from "./notifications-page";
 describe("Notifications", () => {
   beforeEach(() => {
     state.offline = false;
+    state.council = false;
     state.chapterId = "ch-1";
     state.permissions = ["*"];
     state.settings = {
@@ -171,6 +176,24 @@ describe("Notifications", () => {
     expect(screen.getByText("Sunday morning")).toBeInTheDocument();
     // No Save: a row saves at once.
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
+  });
+
+  it("gives a council only the switches it has (#5933)", () => {
+    state.council = true;
+    render(<NotificationsPage />);
+    expect(
+      screen
+        .getAllByRole("switch")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["Reactions", "New members"]);
+  });
+
+  it("draws no empty group for a council member with no switch of its own", () => {
+    state.council = true;
+    state.permissions = ["members:view"];
+    const { container } = render(<NotificationsPage />);
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(container.querySelector("#chapter-alerts")).toBeNull();
   });
 
   it("reads Off with no window, and turning on brings 10 PM to 8 AM", async () => {

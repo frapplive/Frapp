@@ -50,6 +50,20 @@ describe("recordUploadFailure", () => {
       }),
       { kind: "network", status: "none", code: "ERR_UNABLE_TO_UPLOAD" },
     ],
+    [
+      "a photo whose iPhone lost its connection (2027-01-01)",
+      Object.assign(new Error("Unable to upload the file"), {
+        code: "ERR_FILESYSTEM_CANNOT_UPLOAD",
+      }),
+      { kind: "network", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
+    ],
+    [
+      "a photo whose Android phone lost its connection",
+      Object.assign(new Error("Software caused connection abort"), {
+        code: "FileSystemLegacyModule",
+      }),
+      { kind: "network", status: "none", code: "FileSystemLegacyModule" },
+    ],
   ])("records %s", (_what, error, properties) => {
     recordUploadFailure(error);
     // With the error itself, by which the recorder knows what it was during.

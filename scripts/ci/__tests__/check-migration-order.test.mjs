@@ -9,13 +9,12 @@ import {
   classifyLocalOrder,
   classifyOrder,
   decideOrderOutcome,
-  introducedMigrations,
   newestVersion,
   orderSource,
-  removedMigrations,
   runOrderGate,
   suggestVersion,
 } from "../check-migration-order.mjs";
+import { introducedMigrations, removedMigrations } from "../lib/migration-files.mjs";
 import { buildSnapshot } from "../lib/migration-snapshot.mjs";
 import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL } from "../lib/ops-docs.mjs";
 import { failsOnceThenAnswers, makeFetchMock } from "./helpers.mjs";

@@ -62,6 +62,23 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2027-01-01",
+    title: "New in this update",
+    changes: [
+      "Recruitment's stages, tags and sign-up form stay on screen when a refresh fails.",
+      "Whoever adds a file from a Google Drive link can choose who sees it.",
+      "Turning off Tasks or Events stops their reminders too.",
+    ],
+    web: [
+      "Settings keeps what you type while an earlier change is still saving.",
+      "A backwork upload that fails, or a file it could not take, now stays on screen until you close it.",
+    ],
+    phone: [
+      "If you leave the app while a chat photo is uploading, it finishes when you come back.",
+      "If a custom status on your profile doesn't save, it stays open so you can try again.",
+    ],
+  },
+  {
     date: "2026-12-30",
     title: "New in this update",
     changes: [

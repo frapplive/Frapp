@@ -500,135 +500,21 @@ function matchKindWord(
   return { score, hit: null };
 }
 
-/** Whether a document is a copy of a file in the chapter's Drive folder (#5157). */
-export function isDriveCopy(doc: { drive_file_id?: string | null }): boolean {
-  return typeof doc.drive_file_id === "string" && doc.drive_file_id !== "";
-}
-
 /**
- * Whether `userId` may upload a new version of this file (#6055), as the API
- * decides (`PUT /v1/documents/{id}/file`): its uploader, or a member who
- * manages documents, and either way only while they hold upload or manage,
- * since storing a new file is an upload. Never a Drive file, which is changed
- * in Drive, nor a meeting's minutes, which have no file.
+ * Whether the file's folder is one the member can move it out of (#5563):
+ * only once their folders have loaded, and only while it is one of them. The
+ * server refuses a move out of a folder the mover can't see (`checkedMove`),
+ * and an uploader still sees their own file in a folder whose list later left
+ * them off, so that file offers no Move rather than one that is always
+ * refused. `folders` is `null` until the member's folders load.
  */
-export function mayUploadNewVersion(
-  doc: {
-    uploaded_by?: string | null;
-    drive_file_id?: string | null;
-    meeting_id?: string | null;
-  },
-  userId: string | null,
-  access: { uploads: boolean; manages: boolean },
+export function mayLeaveFolder(
+  doc: { folder?: string | null },
+  folders: readonly { name: string }[] | null,
 ): boolean {
-  if (isDriveCopy(doc) || isMinutesDocument({ meeting_id: doc.meeting_id }))
-    return false;
-  if (access.manages) return true;
-  return access.uploads && !!userId && doc.uploaded_by === userId;
-}
-
-/**
- * Whether the row is a copy from the chapter's connected Drive folder (#5157),
- * as the API tells it (`isDriveFolderCopy`): it has a Drive file and no link
- * status. A file added by its own Drive link (#5434) has a status. Drive
- * names and files a folder copy, so the next sync undoes any change here.
- */
-export function isDriveFolderCopy(doc: {
-  drive_file_id?: string | null;
-  drive_link_status?: string | null;
-}): boolean {
-  return isDriveCopy(doc) && !doc.drive_link_status;
-}
-
-/**
- * Who may rename or move this file (#5563), as the API decides
- * (`assertMayRefile` behind `PATCH /v1/documents/{id}`): its uploader, or a
- * member who manages documents. Never a copy from the Drive folder, which is
- * renamed and moved in Drive. A move also needs the folder it leaves in
- * sight, which `mayMoveDocument` adds.
- */
-export function mayRefileDocument(
-  doc: {
-    uploaded_by?: string | null;
-    drive_file_id?: string | null;
-    drive_link_status?: string | null;
-  },
-  userId: string | null,
-  access: { manages: boolean },
-): boolean {
-  if (isDriveFolderCopy(doc)) return false;
-  if (access.manages) return true;
-  return !!userId && doc.uploaded_by === userId;
-}
-
-/**
- * Whether the member may move this file to another folder (#5563): who may
- * refile it (`mayRefileDocument`), once their folders have loaded and only
- * while the file's folder is one of them. The server refuses a move out of a
- * folder the mover can't see (`checkedMove`), and an uploader still sees
- * their own file in a folder whose list later left them off, so that file
- * offers no Move rather than one that is always refused. `folders` is `null`
- * until the member's folders load.
- */
-export function mayMoveDocument(
-  doc: {
-    uploaded_by?: string | null;
-    drive_file_id?: string | null;
-    drive_link_status?: string | null;
-    folder?: string | null;
-  },
-  userId: string | null,
-  access: { manages: boolean; folders: readonly { name: string }[] | null },
-): boolean {
-  if (access.folders === null) return false;
+  if (folders === null) return false;
   const folder = doc.folder ?? null;
-  if (folder !== null && !access.folders.some((row) => row.name === folder)) {
-    return false;
-  }
-  return mayRefileDocument(doc, userId, access);
-}
-
-/**
- * Whether the member may rename this file here (#5563): who may refile it,
- * except a file that takes its name from elsewhere. Minutes take their
- * meeting's name, and a file added by its Drive link keeps Drive's.
- */
-export function mayRenameDocument(
-  doc: {
-    uploaded_by?: string | null;
-    drive_file_id?: string | null;
-    drive_link_status?: string | null;
-    meeting_id?: string | null;
-  },
-  userId: string | null,
-  access: { manages: boolean },
-): boolean {
-  if (isMinutesDocument({ meeting_id: doc.meeting_id })) return false;
-  if (isDriveCopy(doc)) return false;
-  return mayRefileDocument(doc, userId, access);
-}
-
-/**
- * Whether `userId` may set who can see this file (#3642 piece 1): whoever
- * uploaded it, or a member who manages documents (Can manage in its folder
- * since #6605, `chapter-docs.md` § Folder levels). A Drive copy has no
- * uploader in that sense. The uploader also needs Upload documents, which
- * the field's choices are read with, so the control isn't offered to
- * someone whose list can't load. Never minutes, which are seen by who
- * their meeting invites, set on the event (#5949).
- */
-export function canSetDocumentAccess(
-  doc: {
-    uploaded_by?: string | null;
-    drive_file_id?: string | null;
-    meeting_id?: string | null;
-  },
-  userId: string | null,
-  { manages, uploads }: { manages: boolean; uploads: boolean },
-): boolean {
-  if (isMinutesDocument({ meeting_id: doc.meeting_id })) return false;
-  if (manages) return true;
-  return uploads && !!userId && doc.uploaded_by === userId && !isDriveCopy(doc);
+  return folder === null || folders.some((row) => row.name === folder);
 }
 
 /**
@@ -661,7 +547,7 @@ type AccessListed = { who_can_see?: readonly string[] | null };
  * people see it, narrowed by its own; out of one into an open folder (or
  * none), everyone in the chapter does, or everyone on its own list.
  *
- * Both folders must be among `folders`, which `mayMoveDocument` holds to: a
+ * Both folders must be among `folders`, which `mayLeaveFolder` holds to: a
  * folder missing from the list would read as open.
  */
 export function moveAccessNote(

@@ -28,7 +28,7 @@ import { storedChapterAccent } from "@repo/hooks/settings-chapter-profile";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { openSetting } from "@/lib/settings/settings-search";
-import { useIsCouncil } from "@/lib/tenant-kind";
+import { useIsCouncil } from "@repo/hooks/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { RowsBars } from "../shell/loading-screen";
 import { settingsPageRoute } from "../shell/places";

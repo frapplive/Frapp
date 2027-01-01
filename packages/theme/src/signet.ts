@@ -280,16 +280,6 @@ const SIGNET_DARK: SignetTokens = {
 
 export const signetDarkTokens: SignetTokens = SIGNET_DARK;
 
-/**
- * How far the Tinted hover and press move from `--accent-subtle` toward
- * `--accent-border`: `signet.css`'s `--accent-subtle-hover` mix, the phone's
- * pressed Tinted fill (`apps/mobile/components/tinted-control.ts`) and web's
- * contrast fixture all read it, and `signet.css.spec.ts` pins the stylesheet to
- * it. 0.15 until the 2026-11-19 violet ladder, where 15% put a hovered
- * mention row's Violet name under AA for the darkest blue chapter.
- */
-export const ACCENT_SUBTLE_HOVER_MIX = 0.14;
-
 /** Keyed so a future appearance is a new entry here, not a change at every call site. */
 const SIGNET_TOKENS: Record<SignetAppearance, SignetTokens> = {
   dark: SIGNET_DARK,

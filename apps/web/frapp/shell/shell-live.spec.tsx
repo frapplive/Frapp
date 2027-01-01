@@ -46,7 +46,6 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
 vi.mock("@/lib/realtime/use-realtime-table", () => ({
   useRealtimeTable: live.table,
 }));
-vi.mock("../root/toast-bridge", () => ({ ToastBridge: () => null }));
 vi.mock("./recorder-host", () => ({ RecorderHost: live.recorder }));
 
 import { GateOpenProvider } from "@repo/hooks/kept-gate";

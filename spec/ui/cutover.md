@@ -16,7 +16,7 @@ The old text is in Git history at `d12b766`.
 ### The new tree's own root
 
 - These old pieces still run at the root of each app. They are live, so fix them where they are, and never copy from them. Moving them ([#8193](https://github.com/frapplive/Frapp/issues/8193)) comes before the sweep.
-- Web: `app/current-app-root.tsx` (the old providers, connection pill and toaster, for `/` and `/dashboard`, which only redirect), and the root `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx`.
+- Web: `app/current-app-root.tsx` (the old providers and connection pill, for `/` and `/dashboard`, which only redirect), and the root `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx`.
 - Phone, all from `app/_layout.tsx`:
   - `components/app-runtime.tsx`, which hosts push, chat's live updates, the badge, presence, the meeting recorder, update checks on resume and `useOnboardingRedirect`. That redirect still runs over every screen, beside the new gate.
   - The launch cover, the update prompt (`ClientPolicyGate`), the root error screen, the Signet theme and navigation theme, and a second font loader.
@@ -68,7 +68,7 @@ The flip is done. What is left is the sweep, then the table, in that order.
 
 ### The sweep PR
 
-- First move or rebuild what still runs from old folders, never delete it: the pieces under [§ The new tree's own root](#the-new-trees-own-root), the phone's `lib/` modules that only `AppRuntime` reaches, and the live code that still writes to the old toast store (`lib/chat/chat-provider.tsx`, `lib/chat/use-chat-channel.ts`, `lib/realtime/use-own-status.ts` and `lib/backwork-bulk/`). `frapp/root/toast-bridge.tsx` can go only after that last one.
+- First move or rebuild what still runs from old folders, never delete it: the pieces under [§ The new tree's own root](#the-new-trees-own-root), and the phone's `lib/` modules that only `AppRuntime` reaches.
 - Then delete the old components, hooks, `lib/` modules and specs on both apps, the Signet theme in `@repo/theme`, the Signet name in code (except the palette's `--signet-accent-*` keys, [accent engine § Two key sets](design-system/accent-engine.md#two-key-sets)), and the old folders' lines in `.jscpd.json`.
 - Delete the Signet theme only when nothing outside the two apps reads it. Its own specs, and `spec/ui/design-system/foundations.md` which one of them opens, go with it.
 - The epic also removes Groups. Its API is still called by new screens, so check each caller first. Drop its tables in a later PR, once the API without them is live.

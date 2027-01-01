@@ -157,9 +157,8 @@ const WEB_PLUMBING_MODULES = [
   // step 2): a close goes Back over the entry its open pushed, so Back never
   // lands on an identical address. History only; it imports nothing.
   "address/address",
-  // The toast store those report through. The new tree draws its toasts in
-  // its own look (`frapp/root/toast-bridge.tsx`).
-  "hooks/use-toast",
+  // How those say that something failed: the kit's error toast.
+  "chat/chat-toast",
   // The desktop shell's bridge and its waiting update (2026-12-03): the new
   // sidebar's Restart to update asks the same shell the same way today's
   // line does, so there is one reading of the bridge, not one per tree; and

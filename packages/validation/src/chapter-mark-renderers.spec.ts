@@ -58,8 +58,6 @@ const ALLOWED: Record<string, string> = {
     "the phone's new Identity and founding input for the field (#7446), not drawn for an organization that hides its letters",
   "packages/hooks/src/settings-chapter-profile.ts":
     "the new Settings' words for the Greek letters field's label and placeholder (#7446)",
-  "apps/mobile/lib/chapter-branding.ts":
-    "turns show_greek_letters off for an organization that hides its letters (FIJI) before Chat home's mark goes through chapterTextMark",
   "apps/api/src/domain/utils/chapter-card-mark.ts":
     "turns show_greek_letters off for an organization that hides its letters (FIJI) before the invite card's and the interest form's mark_text goes through chapterTextMark",
 };

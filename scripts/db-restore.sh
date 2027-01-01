@@ -33,7 +33,8 @@
 # create INSIDE a managed schema is left out of schema.sql too. Today that is
 # the `realtime_messages_scoped_select` policy on `realtime.messages` (the
 # authorisation for every private change-ping topic — without it they join,
-# report SUBSCRIBED and deliver nothing, the #867 shape) and the
+# report SUBSCRIBED and deliver nothing, the #867 shape), the
+# `first_confirmation_clears_password` trigger on `auth.users` and the
 # `storage.buckets` rows. The 2026-09-06 rehearsal proved it: after a full
 # restore `pg_policies` on `realtime` was empty while every row count matched.
 # And because data.sql restores `supabase_migrations.schema_migrations`, a

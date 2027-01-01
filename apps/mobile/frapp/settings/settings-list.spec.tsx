@@ -96,7 +96,9 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
-vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
+vi.mock("@repo/hooks/tenant-kind", () => ({
+  useIsCouncil: () => state.council,
+}));
 // Each search's report, as the analytics provider would send it.
 const tracked = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/use-latest-track", () => ({ useLatestTrack: () => tracked }));
