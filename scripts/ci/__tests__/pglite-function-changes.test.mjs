@@ -76,6 +76,18 @@ describe("takenBack", () => {
     assert.equal(takenBack(V1, V2, next).share, 0);
   });
 
+  it("is the whole change when a lock moved up front is moved back", () => {
+    const late = body("perform public.check_it();", "perform 1 from t for update;");
+    const early = body("perform 1 from t for update;", "perform public.check_it();");
+    assert.equal(takenBack(late, early, late).share, 1);
+    assert.equal(takenBack(late, early, early).share, 0);
+  });
+
+  it("tells a word in quotes from the same word in capitals", () => {
+    const [capital, small] = ["'Closed'", "'closed'"].map((w) => body(`return ${w};`));
+    assert.equal(takenBack(capital, small, capital).share, 1);
+  });
+
   it("counts a line the function already has elsewhere", () => {
     const filter = "and deleted_at is null";
     const once = body("select a", filter, "select b", "return 1;");

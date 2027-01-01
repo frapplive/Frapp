@@ -771,6 +771,34 @@ try {
   const ivyGone = await mergedPair("ivy", "everywhere", 0);
   const noaGone = await mergedPair("noa", "everywhere", 1);
   const umaLeft = await mergedPair("uma", "chapter", 0);
+  // Two people with one name, merged by mistake. Deleting the second one's
+  // account takes what they sent, and nothing of the first's.
+  const twins = ["kit@fts-tier.edu", "kit2@fts-tier.edu"];
+  const twinIds = [];
+  for (const email of twins) {
+    await submit(FORM_A, await verified(FORM_A, email), "proof-hash", "Kit", "Poe");
+    twinIds.push((await one(`select id from pnms where school_email = $1`, [email])).id);
+  }
+  await fn(`select public.merge_pnms($1, $2, $3, $4)`, [IFC, ...twinIds, USER]);
+  await fn(`select public.delete_recruitment_information('{}', $1, $2)`, [
+    twins[1],
+    NAMESAKE,
+  ]);
+  const afterTwins = (
+    await db.query(
+      `select e.email,
+              (select count(*)::int from pnms where school_email = e.email) as pnms,
+              (select count(*)::int from interest_form_submissions where email = e.email) as answers
+         from unnest($1::text[]) e(email) order by length(e.email)`,
+      [twins],
+    )
+  ).rows;
+  const twinCards = (
+    await one(
+      `select count(*)::int as n from rush_candidates where chapter_id = $1 and name_key = 'kit poe'`,
+      [CH_A],
+    )
+  ).n;
   const loneGone = await withdrawWith("tok-lone", "everywhere");
   const afterLone = await one(
     `select
@@ -925,6 +953,17 @@ try {
         pnms: 2,
         answers: 0,
       },
+    },
+    {
+      name: "deleting an account leaves the other person's record when a council merged two by mistake",
+      got: [afterTwins, twinCards],
+      want: [
+        [
+          { email: "kit@fts-tier.edu", pnms: 1, answers: 1 },
+          { email: "kit2@fts-tier.edu", pnms: 0, answers: 0 },
+        ],
+        1,
+      ],
     },
     {
       name: "deleting everywhere from a chapter with no school finds the address's record at one",

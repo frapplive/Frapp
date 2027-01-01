@@ -6,9 +6,11 @@
 --    the version before and put the withdraw link's own copy back, and
 --    20261224180051 carried the copy on. The copy misses a card tied to a
 --    record merged into the person's, which kept their name and stayed open.
--- 2. That rule now finds a person by their address too, not only by the record
---    it is handed: one address has a record at each school that shares its
---    domain, and none behind a link from a chapter with no school.
+-- 2. Both doors now also find the records under the person's own address: one
+--    address has a record at each school that shares its domain, and none
+--    behind a link from a chapter with no school. The withdraw link goes on to
+--    the record a council merged one into, as it did. Deleting an account
+--    doesn't: a merge made by mistake would take somebody else's record.
 -- 3. Withdrawing from a chapter or a council deletes the answers sent from a
 --    merged record's address there, whose card it already closed.
 --
@@ -40,7 +42,7 @@ begin
   with recursive family as (
     select id from public.pnms where id = any (p_pnm_ids)
     union
-    select coalesce(merged_into_id, id) from public.pnms where school_email = p_email
+    select id from public.pnms where school_email = p_email
     union
     select p.id from public.pnms p join family f on p.merged_into_id = f.id
   )
@@ -208,7 +210,10 @@ begin
 
   return jsonb_build_object(
     'ok', true,
-    'candidates', public.delete_recruitment_information(array[v_pnm], v_sub.email)
+    'candidates', public.delete_recruitment_information(
+      array(select public.pnm_survivor(id) from public.pnms
+             where school_email = v_sub.email) || v_pnm,
+      v_sub.email)
   );
 end;
 $$;

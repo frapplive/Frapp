@@ -46,7 +46,7 @@ function codeLines(body) {
   return body
     .replace(/--[^\n]*/g, "")
     .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").trim().toLowerCase())
+    .map((line) => line.replace(/\s+/g, " ").trim())
     .filter((line) => line.length > 4);
 }
 
@@ -78,10 +78,12 @@ export function takenBack(older, previous, next) {
   const lost = shared(added, beyond(b, c));
   const back = shared(removed, beyond(c, b));
   const changed = added.length + removed.length;
+  // The same lines in the old order again, or the old version word for word.
+  const undone = !sameCode(older, previous) && sameCode(older, next);
   return {
     lost,
     back,
-    share: changed === 0 ? 0 : (lost.length + back.length) / changed,
+    share: undone ? 1 : changed === 0 ? 0 : (lost.length + back.length) / changed,
   };
 }
 
