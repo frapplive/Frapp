@@ -66,6 +66,8 @@ export async function uploadPickedImageGated(
   const put = await uploadPickedImage(
     image,
     async (body) => {
+      // Each try says for itself: one cut off by leaving the app asks again.
+      gated = null;
       try {
         return await requestUploadUrl(body);
       } catch (error) {

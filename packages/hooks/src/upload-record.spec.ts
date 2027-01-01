@@ -50,6 +50,15 @@ describe("recordUploadFailure", () => {
       }),
       { kind: "network", status: "none", code: "ERR_UNABLE_TO_UPLOAD" },
     ],
+    [
+      // `UnansweredUploadError`, which the phone's photo and file uploads throw.
+      "a photo whose phone lost its connection, by the platform's own code",
+      Object.assign(new Error("The upload got no answer."), {
+        failure: "network",
+        code: "ERR_FILESYSTEM_CANNOT_UPLOAD",
+      }),
+      { kind: "network", status: "none", code: "ERR_FILESYSTEM_CANNOT_UPLOAD" },
+    ],
   ])("records %s", (_what, error, properties) => {
     recordUploadFailure(error);
     // With the error itself, by which the recorder knows what it was during.

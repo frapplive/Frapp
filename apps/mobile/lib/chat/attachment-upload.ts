@@ -13,6 +13,7 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { measureImage, withImage } from "@/lib/render-image";
+import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
@@ -856,17 +857,48 @@ interface UploadPickedImageOptions {
 /**
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
+ *
+ * One cut off by leaving the app starts over when the member comes back, as
+ * their own Try again would (`againOnReturn`).
  */
 async function uploadPickedImageUntracked(
   image: PickedImage,
+  /** Asked again for a second try: the first may have spent its link. */
   requestUploadUrl: RequestSignedUpload,
-  {
-    previewUri = null,
-    failedCopy = UPLOAD_FAILED,
-    onProgress,
-    signal,
-  }: UploadPickedImageOptions = {},
+  options: UploadPickedImageOptions = {},
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
+  const { failedCopy = UPLOAD_FAILED, onProgress, signal } = options;
+  try {
+    const uploaded = await againOnReturn(
+      () => putPickedImage(image, requestUploadUrl, options),
+      {
+        worthAnother: canRetryUpload,
+        onAgain: () => onProgress?.(0),
+        signal,
+      },
+    );
+    return { status: "uploaded", image: uploaded };
+  } catch (err) {
+    const retryable = canRetryUpload(err);
+    // A PUT the bucket will never take says why; any other failed one reads
+    // as this upload's own sentence.
+    const refusedFile = !retryable && err instanceof SignedUploadError;
+    return {
+      status: "refused",
+      reason: refusedFile
+        ? errorCopy(err)
+        : (definitiveRefusalMessage(err) ?? failedCopy),
+      retryable,
+    };
+  }
+}
+
+/** One try of {@link uploadPickedImage}, recorded when it fails. */
+async function putPickedImage(
+  image: PickedImage,
+  requestUploadUrl: RequestSignedUpload,
+  { previewUri = null, onProgress, signal }: UploadPickedImageOptions,
+): Promise<UploadedImage> {
   try {
     const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
     const { signedUrl, storagePath } = readSignedUpload(ticket);
@@ -892,30 +924,17 @@ async function uploadPickedImageUntracked(
     ]);
 
     return {
-      status: "uploaded",
-      image: {
-        storagePath,
-        filename: image.filename,
-        contentType: image.contentType,
-        byteSize: image.byteSize,
-        ...(previewOk && previewTicket
-          ? { previewStoragePath: previewTicket.storagePath }
-          : {}),
-      },
+      storagePath,
+      filename: image.filename,
+      contentType: image.contentType,
+      byteSize: image.byteSize,
+      ...(previewOk && previewTicket
+        ? { previewStoragePath: previewTicket.storagePath }
+        : {}),
     };
   } catch (err) {
     recordUploadFailure(err);
-    const retryable = canRetryUpload(err);
-    // A PUT the bucket will never take says why; any other failed one reads
-    // as this upload's own sentence.
-    const refusedFile = !retryable && err instanceof SignedUploadError;
-    return {
-      status: "refused",
-      reason: refusedFile
-        ? errorCopy(err)
-        : (definitiveRefusalMessage(err) ?? failedCopy),
-      retryable,
-    };
+    throw err;
   }
 }
 
@@ -931,6 +950,27 @@ export function uploadPickedImage(
 
 /** How much of an upload has gone up, from 0 to 1. */
 export type UploadProgress = (sent: number) => void;
+
+/**
+ * The phone's uploader heard nothing back: the connection went, or the app was
+ * left. `failure` says so as a video's does (`ResumableUploadError`), since
+ * each platform's uploader names it with a code of its own, kept in `code`.
+ */
+class UnansweredUploadError extends Error {
+  readonly failure = "network";
+  readonly code: string | null;
+  constructor(cause?: unknown) {
+    super("The upload got no answer.");
+    this.name = "UnansweredUploadError";
+    this.code = codeOf(cause);
+  }
+}
+
+/** Whether the file at `uri` is still there to send. */
+async function isOnDisk(uri: string): Promise<boolean> {
+  const info = await FileSystem.getInfoAsync(uri).catch(() => null);
+  return info?.exists === true;
+}
 
 /**
  * PUT the file at `uri` to a signed upload URL. Resolves on a 2xx, and
@@ -961,8 +1001,8 @@ async function putFile(
     // the request to the system's background transfer daemon: it is built
     // to survive the app being suspended, not to be quick, and it added
     // seconds to every upload while the member watched. The trade: a
-    // foreground task stops if the app is suspended mid-PUT, and the caller
-    // reports a failure the member can retry (the photo's tile does). With
+    // foreground task stops if the app is suspended mid-PUT, and
+    // `uploadPickedImage` starts it over when the member is back. With
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
   };
@@ -973,11 +1013,16 @@ async function putFile(
   });
   const stop = () => void task.cancelAsync().catch(() => undefined);
   signal?.addEventListener("abort", stop, { once: true });
-  const response = await abortable(task.uploadAsync(), signal).finally(() =>
-    signal?.removeEventListener("abort", stop),
-  );
+  const response = await abortable(task.uploadAsync(), signal)
+    .catch(async (error: unknown) => {
+      if (signal?.aborted) throw error;
+      // A file that has gone fails with the same code as a lost connection,
+      // and that is a fault of ours to hear of.
+      throw (await isOnDisk(uri)) ? new UnansweredUploadError(error) : error;
+    })
+    .finally(() => signal?.removeEventListener("abort", stop));
   // No answer at all is a failure with no status.
-  if (!response) throw new Error("The upload got no answer.");
+  if (!response) throw new UnansweredUploadError();
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
       storageRefusalStatus(response.status, response.body),
@@ -1273,6 +1318,21 @@ function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
   return signedUploadBody(prepared.image, prepared.described.previewUri);
 }
 
+/** A link asked for one photo on its own, as a list of one. */
+function ownChatLink(
+  channelId: string,
+  prepared: PreparedChatPhoto,
+  requestUploadUrls: RequestUploadUrls,
+  options?: { forThread?: boolean; signal?: AbortSignal },
+): Promise<unknown> {
+  return chatUploadLink(
+    requestUploadUrls,
+    channelId,
+    chatPhotoUploadBody(prepared),
+    options,
+  );
+}
+
 /**
  * PUT a prepared photo with the link `ticket` brings, returning the claim a
  * send carries. Never throws: every failure is a sentence for its tile.
@@ -1325,16 +1385,7 @@ export async function uploadChatPhoto(
   if (prepared.status !== "ready") return prepared;
   return sendChatPhoto(
     prepared,
-    () =>
-      chatUploadLink(
-        requestUploadUrls,
-        channelId,
-        chatPhotoUploadBody(prepared),
-        {
-          forThread: options?.forThread,
-          signal: options?.signal,
-        },
-      ),
+    () => ownChatLink(channelId, prepared, requestUploadUrls, options),
     onProgress,
     options?.signal,
   );
@@ -1371,11 +1422,13 @@ export function uploadChatPick(
   ) => Promise<AttachmentPickResult>
 > {
   const forThread = options?.forThread === true;
-  const pick = chatPickLinks(
-    picked.length,
-    channelId,
-    forThread,
-    requestUploadUrls,
+  // One request for every photo, so cut off it would fail them all, the ones
+  // still waiting for a slot included.
+  const pick = chatPickLinks(picked.length, channelId, forThread, (request) =>
+    againOnReturn(() => requestUploadUrls(request), {
+      worthAnother: canRetryUpload,
+      signal: request.signal,
+    }),
   );
   let before: Promise<unknown> = Promise.resolve();
   return picked.map((photo, index) => {
@@ -1412,9 +1465,20 @@ export function uploadChatPick(
       first = false;
       const ready = await prepared;
       if (ready.status !== "ready") return ready;
+      let asked = false;
       return sendChatPhoto(
         ready,
-        () => abortable(ticket, signal),
+        () => {
+          // The pick's link once, then one of its own, as a retry's.
+          if (asked) {
+            return ownChatLink(channelId, ready, requestUploadUrls, {
+              forThread,
+              signal,
+            });
+          }
+          asked = true;
+          return abortable(ticket, signal);
+        },
         onProgress,
         signal,
       );

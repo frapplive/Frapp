@@ -125,6 +125,48 @@ describe("sending photos to an album", () => {
     });
   });
 
+  it("asks for one photo's own ticket when its upload starts over", async () => {
+    const body = { filename: "two.jpg" };
+    const requestTickets = vi
+      .fn()
+      .mockResolvedValueOnce([ticket(0), ticket(1)])
+      .mockResolvedValueOnce([ticket(7)]);
+    const upload = vi.fn(
+      async (image: PickedImage, mint: (body: never) => Promise<unknown>) => {
+        let t = (await mint(body as never)) as ReturnType<typeof ticket>;
+        if (image.filename === "two.jpg") {
+          t = (await mint(body as never)) as ReturnType<typeof ticket>;
+        }
+        return {
+          status: "uploaded" as const,
+          image: { ...image, storagePath: t.storage_path },
+        };
+      },
+    );
+    const add = vi.fn(async () => {});
+
+    await sendAlbumPhotos(
+      {
+        albumId: "a-formal",
+        images: [picked("one.jpg"), picked("two.jpg")],
+        chatAttachmentIds: [],
+        limitedToChannelId: null,
+      },
+      { requestTickets, add, upload, describe: describePhoto },
+    );
+
+    expect(requestTickets).toHaveBeenCalledTimes(2);
+    expect(requestTickets).toHaveBeenLastCalledWith([body]);
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uploads: [
+          expect.objectContaining({ storage_path: ticket(0).storage_path }),
+          expect.objectContaining({ storage_path: ticket(7).storage_path }),
+        ],
+      }),
+    );
+  });
+
   it("adds channel photos alone without asking for tickets", async () => {
     const requestTickets = vi.fn();
     const add = vi.fn(async () => undefined);

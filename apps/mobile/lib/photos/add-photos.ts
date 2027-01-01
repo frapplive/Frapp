@@ -155,11 +155,19 @@ async function sendAlbumPhotosUntracked(
         )
       : [];
 
-  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
-    upload(image, () => Promise.resolve(tickets[at]), {
-      previewUri: described[at]!.previewUri,
-    }),
-  );
+  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) => {
+    // The link asked for with the rest once, then one of the photo's own.
+    let asked = false;
+    return upload(
+      image,
+      async (body) => {
+        if (asked) return (await deps.requestTickets([body]))[0];
+        asked = true;
+        return tickets[at];
+      },
+      { previewUri: described[at]!.previewUri },
+    );
+  });
 
   const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];
   const failed: PickedImage[] = [];
