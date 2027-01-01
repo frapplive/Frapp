@@ -8,7 +8,11 @@ import { look } from "../look/look";
  */
 export const questBoardLook = look({
   name: "quest-board",
-  variants: { tilt: ["left", "right", "slight"] },
+  variants: {
+    tilt: ["left", "right", "slight"],
+    // "10,000" is set smaller, so it stays inside the seal.
+    digits: ["few", "many"],
+  },
   parts: {
     board: {
       base: {
@@ -103,6 +107,7 @@ export const questBoardLook = look({
     },
     points: {
       base: { text: "title", textWeight: "bold", color: "paper.inkLight" },
+      when: { digits: { many: { text: "label", textWeight: "bold" } } },
     },
     state: {
       base: {

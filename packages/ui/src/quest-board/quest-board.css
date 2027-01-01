@@ -171,6 +171,13 @@
     font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-paper-ink-light);
   }
+  .ui-quest-board-points:where(.ui-quest-board-points--digits-many) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
   .ui-quest-board-state {
     margin: 0;
     flex-shrink: 0;

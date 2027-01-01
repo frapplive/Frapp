@@ -1,6 +1,7 @@
 import { webLook } from "../look/web";
 import type { QuestBoardLook } from "./quest-board.look";
 import {
+  questDigits,
   questTilt,
   type QuestBoardProps,
   type QuestNoticeProps,
@@ -53,7 +54,13 @@ export function QuestNotice({
             </span>
           ) : null}
           <span aria-hidden="true" className={uiClass("seal")}>
-            <span className={uiClass("points", {}, "fr:tabular-nums")}>
+            <span
+              className={uiClass(
+                "points",
+                { digits: questDigits(points) },
+                "fr:tabular-nums",
+              )}
+            >
               {points}
             </span>
           </span>

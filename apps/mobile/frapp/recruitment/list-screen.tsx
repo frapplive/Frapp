@@ -386,7 +386,10 @@ export function RecruitmentListScreen() {
   }
 
   const working =
-    data !== undefined && entry.show && candidates.length > 0 && view !== "bounties";
+    data !== undefined &&
+    entry.show &&
+    candidates.length > 0 &&
+    view !== "bounties";
   return (
     <Screen
       refreshable
@@ -404,14 +407,14 @@ export function RecruitmentListScreen() {
                 }
               : null
             : access.add && entry.show && !hold.chatOnly
-            ? {
-                label: newThingLabel(RUSH_BOARD_WORDS.prospect),
-                track: "New prospect",
-                symbol: "invite",
-                unmet: hold.hold,
-                onPress: () => setAdding(true),
-              }
-            : null,
+              ? {
+                  label: newThingLabel(RUSH_BOARD_WORDS.prospect),
+                  track: "New prospect",
+                  symbol: "invite",
+                  unmet: hold.hold,
+                  onPress: () => setAdding(true),
+                }
+              : null,
         search: working
           ? {
               value: typed,
@@ -444,7 +447,7 @@ export function RecruitmentListScreen() {
     >
       <View style={styles.body}>
         <ReadOnlyRow />
-        {banner || filterCount > 0 ? (
+        {banner || (filterCount > 0 && view !== "bounties") ? (
           <View style={styles.top}>
             {banner ? (
               <TaskStack>
@@ -465,7 +468,9 @@ export function RecruitmentListScreen() {
                 />
               </TaskStack>
             ) : null}
-            <ActiveFilterChips filters={filters} />
+            {view === "bounties" ? null : (
+              <ActiveFilterChips filters={filters} />
+            )}
           </View>
         ) : null}
         {body}

@@ -84,9 +84,10 @@ export const RUSH_BOUNTY_FORM_WORDS = {
   everyTime: "No limit",
   needsProspect: "Name the prospect",
   endsOn: "Last day",
-  missingTitle: "Say what to do first",
-  badPoints: (min: number, max: number) => `Points go from ${min} to ${max.toLocaleString("en-US")}`,
-  badCount: (max: number) => `Pick a number from 1 to ${max}`,
+  missingTitle: "Add what to do",
+  badPoints: (min: number, max: number) =>
+    `Points: ${min} to ${max.toLocaleString("en-US")}`,
+  badCount: (max: number) => `Pick 1 to ${max}`,
 } as const;
 
 /** The turn-in and send-back forms' words. */
@@ -95,10 +96,10 @@ export const RUSH_BOUNTY_PROOF_WORDS = {
   proof: "What you did",
   prospect: "Prospect",
   pickProspect: "Pick a prospect",
-  missingProof: "Say what you did first",
-  missingProspect: "Pick the prospect first",
+  missingProof: "Add what you did",
+  missingProspect: "Pick the prospect",
   sendBackTitle: "Send back",
   reason: "What's missing",
-  missingReason: "Say what's missing first",
+  missingReason: "Add what's missing",
   sentBackBecause: (reason: string) => `Sent back: ${reason}`,
 } as const;

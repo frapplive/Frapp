@@ -2,17 +2,26 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   EMPTY_RUSH_BOUNTY_DRAFT,
+  rushBoardNotices,
   rushBountyBody,
+  rushBountyChangeBody,
+  rushBountyDraftChanged,
   rushBountyDraftOf,
   rushBountyDraftProblem,
   rushBountyFacts,
   rushBountySpoken,
   rushBountyStep,
-  rushClaimState,
+  rushCanGiveBack,
+  rushCheckLine,
+  rushNoticeFacts,
+  rushNoticeState,
   rushOpenClaim,
   rushPoints,
   rushPointsUnit,
   rushProofProblem,
+  rushProspectOptions,
+  rushQuestGroups,
+  rushReasonProblem,
   useChangeRushBounty,
   useConfirmRushBounty,
   useEndRushBounty,
@@ -60,8 +69,9 @@ import { failed } from "./failed";
 /**
  * The bounty board on the phone (#9507), web's `RecruitmentBounties` in one
  * column: what waits for a check (for a key holder), the board of notices,
- * the standings and the member's own quests. Posting opens from the screen's
- * bar, as a new prospect does.
+ * the standings and the member's own quests by where they stand. What each
+ * part says is worked out once, in `@repo/hooks` (`rush-bounty-board.ts`).
+ * Posting opens from the screen's bar, as a new prospect does.
  */
 export function RecruitmentBounties({
   term,
@@ -107,8 +117,9 @@ export function RecruitmentBounties({
     );
   }
 
-  const open = data.bounties.filter((bounty) => bounty.open);
+  const notices = rushBoardNotices(data);
   const unmet = writable ? null : (hold ?? null);
+  const waiting = data.to_check.filter((claim) => claim.can_decide).length;
 
   return (
     <View style={styles.body}>
@@ -116,21 +127,15 @@ export function RecruitmentBounties({
         <View style={styles.section}>
           <SectionHeader
             title={RUSH_BOUNTY_WORDS.toCheck}
-            count={data.to_check.length}
-            countTone="warn"
+            count={waiting || undefined}
+            countTone={waiting ? "warn" : undefined}
           />
           {data.to_check.map((claim) => (
             <View key={claim.id} style={styles.check}>
               <Group>
                 <Row
                   title={claim.member_name}
-                  meta={[
-                    claim.bounty_title,
-                    claim.prospect_name,
-                    claim.proof_note,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  meta={rushCheckLine(claim)}
                   value={rushPoints(claim.points)}
                   wrap
                   track="bounties: claim to check"
@@ -140,7 +145,6 @@ export function RecruitmentBounties({
                 <View style={styles.actions}>
                   <Button
                     label={RUSH_BOUNTY_WORDS.confirm}
-                    variant="main"
                     unmet={unmet}
                     pending={
                       confirm.isPending && confirm.variables === claim.id
@@ -164,7 +168,7 @@ export function RecruitmentBounties({
       ) : null}
 
       <QuestBoard title={RUSH_BOUNTY_WORDS.board}>
-        {open.length === 0 ? (
+        {notices.length === 0 ? (
           <EmptyLine
             line={
               data.can_run
@@ -173,36 +177,29 @@ export function RecruitmentBounties({
             }
           />
         ) : (
-          open.map((bounty, index) => {
+          notices.map((bounty, index) => {
             const claim = rushOpenClaim(bounty, data.mine);
-            const state =
-              claim?.status === "sent_back" && claim.sent_back_reason
-                ? RUSH_BOUNTY_PROOF_WORDS.sentBackBecause(
-                    claim.sent_back_reason,
-                  )
-                : (rushClaimState(claim) ??
-                  (bounty.mine > 0
-                    ? RUSH_BOUNTY_WORDS.youDidIt(bounty.mine)
-                    : null));
-            const facts = rushBountyFacts(bounty, today);
+            const state = rushNoticeState(bounty, claim);
             const step = rushBountyStep(bounty, claim);
             return (
               <QuestNotice
                 key={bounty.id}
                 wanted={RUSH_BOUNTY_WORDS.wanted}
                 title={bounty.title}
-                facts={
-                  [bounty.details, facts].filter(Boolean).join(" · ") || null
-                }
+                facts={rushNoticeFacts(bounty, today)}
                 points={rushPoints(bounty.points)}
                 state={state}
                 place={index}
-                spoken={rushBountySpoken(bounty, unit, facts, state)}
+                spoken={rushBountySpoken(
+                  bounty,
+                  unit,
+                  rushBountyFacts(bounty, today),
+                  state,
+                )}
               >
                 {step === "take" ? (
                   <Button
                     label={RUSH_BOUNTY_WORDS.take}
-                    variant="main"
                     unmet={unmet}
                     pending={take.isPending && take.variables === bounty.id}
                     onPress={() =>
@@ -214,12 +211,11 @@ export function RecruitmentBounties({
                 ) : step === "turnIn" ? (
                   <Button
                     label={RUSH_BOUNTY_WORDS.turnIn}
-                    variant="main"
                     unmet={unmet}
                     onPress={() => setTurningIn(bounty)}
                   />
                 ) : null}
-                {claim && claim.status !== "turned_in" ? (
+                {rushCanGiveBack(claim) && claim ? (
                   <Button
                     label={RUSH_BOUNTY_WORDS.giveBack}
                     unmet={unmet}
@@ -244,12 +240,16 @@ export function RecruitmentBounties({
                         icon: "edit",
                         onSelect: () => setEditing(bounty),
                       },
-                      {
-                        label: RUSH_BOUNTY_WORDS.end,
-                        icon: "delete",
-                        danger: true,
-                        onSelect: () => setEnding(bounty),
-                      },
+                      ...(bounty.taken_down
+                        ? []
+                        : [
+                            {
+                              label: RUSH_BOUNTY_WORDS.end,
+                              icon: "delete" as const,
+                              danger: true,
+                              onSelect: () => setEnding(bounty),
+                            },
+                          ]),
                     ]}
                   />
                 ) : null}
@@ -280,29 +280,37 @@ export function RecruitmentBounties({
         )}
       </View>
 
-      <View style={styles.section}>
-        <SectionHeader title={RUSH_BOUNTY_WORDS.mine} />
-        {data.mine.length === 0 ? (
+      {data.mine.length === 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title={RUSH_BOUNTY_WORDS.mine} />
           <EmptyLine line={RUSH_BOUNTY_WORDS.noQuests} />
-        ) : (
-          <Group>
-            {data.mine.map((claim) => (
-              <Row
-                key={claim.id}
-                title={claim.bounty_title}
-                meta={RUSH_BOUNTY_STATUS_WORDS[claim.status]}
-                value={rushPoints(claim.points)}
-                track="bounties: my quest"
-              />
-            ))}
-          </Group>
-        )}
-      </View>
+        </View>
+      ) : (
+        rushQuestGroups(data.mine).map((group) => (
+          <View key={group.title} style={styles.section}>
+            <SectionHeader title={group.title} count={group.claims.length} />
+            <Group>
+              {group.claims.map((claim) => (
+                <Row
+                  key={claim.id}
+                  title={claim.bounty_title}
+                  meta={
+                    claim.status === "sent_back"
+                      ? (claim.sent_back_reason ??
+                        RUSH_BOUNTY_STATUS_WORDS.sent_back)
+                      : undefined
+                  }
+                  value={rushPoints(claim.points)}
+                  track="bounties: my quest"
+                />
+              ))}
+            </Group>
+          </View>
+        ))
+      )}
 
-      {data.can_run ? (
+      {data.can_run && (posting || editing !== null) ? (
         <PostBountySheet
-          key={editing?.id ?? "new"}
-          open={posting || editing !== null}
           editing={editing}
           onClose={() => {
             setEditing(null);
@@ -310,13 +318,20 @@ export function RecruitmentBounties({
           }}
         />
       ) : null}
-      <TurnInSheet
-        key={`turn-in:${turningIn?.id ?? "none"}`}
-        bounty={turningIn}
-        claim={turningIn ? rushOpenClaim(turningIn, data.mine) : null}
-        candidates={candidates}
-        onClose={() => setTurningIn(null)}
-      />
+      {turningIn ? (
+        <TurnInSheet
+          bounty={turningIn}
+          claim={rushOpenClaim(turningIn, data.mine)}
+          candidates={candidates}
+          onClose={() => setTurningIn(null)}
+        />
+      ) : null}
+      {sendingBack ? (
+        <SendBackSheet
+          claim={sendingBack}
+          onClose={() => setSendingBack(null)}
+        />
+      ) : null}
       <Dialog
         open={ending !== null}
         track="bounties: take down"
@@ -346,29 +361,24 @@ export function RecruitmentBounties({
           </>
         }
       />
-      <SendBackSheet
-        key={`send-back:${sendingBack?.id ?? "none"}`}
-        claim={sendingBack}
-        onClose={() => setSendingBack(null)}
-      />
     </View>
   );
 }
 
+/** Post a bounty, or change one. Mounted only while open. */
 function PostBountySheet({
-  open,
   editing,
   onClose,
 }: {
-  open: boolean;
   editing: RushBountyNotice | null;
   onClose: () => void;
 }) {
   const post = usePostRushBounty();
   const change = useChangeRushBounty();
-  const [draft, setDraft] = useState<RushBountyDraft>(
+  const [from] = useState<RushBountyDraft>(() =>
     editing ? rushBountyDraftOf(editing) : EMPTY_RUSH_BOUNTY_DRAFT,
   );
+  const [draft, setDraft] = useState<RushBountyDraft>(from);
   const problem = rushBountyDraftProblem(draft);
   const pending = post.isPending || change.isPending;
   const set = (changes: Partial<RushBountyDraft>) =>
@@ -376,29 +386,17 @@ function PostBountySheet({
 
   function submit() {
     if (problem || pending) return;
-    const body = rushBountyBody(draft);
-    const done = {
-      onSuccess: () => {
-        setDraft(EMPTY_RUSH_BOUNTY_DRAFT);
-        onClose();
-      },
-    };
     if (editing) {
       change.mutate(
+        { id: editing.id, body: rushBountyChangeBody(draft) },
         {
-          id: editing.id,
-          body: {
-            title: body.title,
-            details: body.details,
-            points: body.points,
-            ends_on: body.ends_on,
-          },
+          onSuccess: onClose,
+          onError: failed(RUSH_BOUNTY_FORM_WORDS.editTitle),
         },
-        { ...done, onError: failed(RUSH_BOUNTY_FORM_WORDS.editTitle) },
       );
     } else {
-      post.mutate(body, {
-        ...done,
+      post.mutate(rushBountyBody(draft), {
+        onSuccess: onClose,
         onError: failed(RUSH_BOUNTY_FORM_WORDS.postTitle),
       });
     }
@@ -406,7 +404,7 @@ function PostBountySheet({
 
   return (
     <Sheet
-      open={open}
+      open
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -415,7 +413,7 @@ function PostBountySheet({
           ? RUSH_BOUNTY_FORM_WORDS.editTitle
           : RUSH_BOUNTY_FORM_WORDS.postTitle
       }
-      changed={draft.title.trim() !== (editing?.title ?? "")}
+      changed={rushBountyDraftChanged(draft, from)}
       commit={{
         label: editing
           ? RUSH_BOUNTY_FORM_WORDS.save
@@ -448,32 +446,28 @@ function PostBountySheet({
             onChangeText={(points) => set({ points })}
           />
         </Field>
-        {editing ? null : (
-          <>
-            <Field label={RUSH_BOUNTY_FORM_WORDS.perMember}>
-              <TextField
-                value={draft.perMember}
-                keyboardType="number-pad"
-                placeholder={RUSH_BOUNTY_FORM_WORDS.everyTime}
-                onChangeText={(perMember) => set({ perMember })}
-              />
-            </Field>
-            <Field label={RUSH_BOUNTY_FORM_WORDS.seats}>
-              <TextField
-                value={draft.seats}
-                keyboardType="number-pad"
-                placeholder={RUSH_BOUNTY_FORM_WORDS.everyTime}
-                onChangeText={(seats) => set({ seats })}
-              />
-            </Field>
-            <Checkbox
-              checked={draft.needsProspect}
-              onCheckedChange={(needsProspect) => set({ needsProspect })}
-            >
-              {RUSH_BOUNTY_FORM_WORDS.needsProspect}
-            </Checkbox>
-          </>
-        )}
+        <Field label={RUSH_BOUNTY_FORM_WORDS.perMember}>
+          <TextField
+            value={draft.perMember}
+            keyboardType="number-pad"
+            placeholder={RUSH_BOUNTY_FORM_WORDS.everyTime}
+            onChangeText={(perMember) => set({ perMember })}
+          />
+        </Field>
+        <Field label={RUSH_BOUNTY_FORM_WORDS.seats}>
+          <TextField
+            value={draft.seats}
+            keyboardType="number-pad"
+            placeholder={RUSH_BOUNTY_FORM_WORDS.everyTime}
+            onChangeText={(seats) => set({ seats })}
+          />
+        </Field>
+        <Checkbox
+          checked={draft.needsProspect}
+          onCheckedChange={(needsProspect) => set({ needsProspect })}
+        >
+          {RUSH_BOUNTY_FORM_WORDS.needsProspect}
+        </Checkbox>
         <Field label={RUSH_BOUNTY_FORM_WORDS.endsOn}>
           <DateField
             value={draft.endsOn || null}
@@ -491,7 +485,7 @@ function TurnInSheet({
   candidates,
   onClose,
 }: {
-  bounty: RushBountyNotice | null;
+  bounty: RushBountyNotice;
   claim: RushBountyClaimRow | null;
   candidates: readonly RushPipelineCandidate[];
   onClose: () => void;
@@ -501,16 +495,11 @@ function TurnInSheet({
   const [prospect, setProspect] = useState<string | null>(
     claim?.prospect_id ?? null,
   );
-  const problem = bounty
-    ? rushProofProblem(proof, prospect, bounty.needs_prospect)
-    : null;
-  const options = candidates.map((candidate) => ({
-    value: candidate.id,
-    label: candidate.display_name,
-  }));
+  const problem = rushProofProblem(proof, prospect, bounty.needs_prospect);
+  const options = rushProspectOptions(candidates);
 
   function submit() {
-    if (!bounty || problem || turnIn.isPending) return;
+    if (problem || turnIn.isPending) return;
     turnIn.mutate(
       {
         id: bounty.id,
@@ -522,12 +511,15 @@ function TurnInSheet({
 
   return (
     <Sheet
-      open={bounty !== null}
+      open
       onClose={() => {
         if (!turnIn.isPending) onClose();
       }}
       title={RUSH_BOUNTY_PROOF_WORDS.turnInTitle}
-      changed={proof.trim() !== (claim?.proof_note ?? "")}
+      changed={
+        proof.trim() !== (claim?.proof_note ?? "") ||
+        prospect !== (claim?.prospect_id ?? null)
+      }
       commit={{
         label: RUSH_BOUNTY_WORDS.turnIn,
         pending: turnIn.isPending,
@@ -544,7 +536,7 @@ function TurnInSheet({
             onChangeText={setProof}
           />
         </Field>
-        {options.length > 0 || bounty?.needs_prospect ? (
+        {options.length > 0 || bounty.needs_prospect ? (
           <Field label={RUSH_BOUNTY_PROOF_WORDS.prospect}>
             <Picker
               value={prospect}
@@ -564,15 +556,15 @@ function SendBackSheet({
   claim,
   onClose,
 }: {
-  claim: RushBountyClaimRow | null;
+  claim: RushBountyClaimRow;
   onClose: () => void;
 }) {
   const sendBack = useSendBackRushBounty();
   const [reason, setReason] = useState("");
-  const problem = reason.trim() ? null : RUSH_BOUNTY_PROOF_WORDS.missingReason;
+  const problem = rushReasonProblem(reason);
 
   function submit() {
-    if (!claim || problem || sendBack.isPending) return;
+    if (problem || sendBack.isPending) return;
     sendBack.mutate(
       { claimId: claim.id, reason: reason.trim() },
       { onSuccess: onClose, onError: failed(RUSH_BOUNTY_WORDS.sendBack) },
@@ -581,7 +573,7 @@ function SendBackSheet({
 
   return (
     <Sheet
-      open={claim !== null}
+      open
       onClose={() => {
         if (!sendBack.isPending) onClose();
       }}

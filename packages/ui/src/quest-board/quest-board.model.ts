@@ -7,6 +7,10 @@ export const QUEST_TILTS: readonly QuestTilt[] = ["left", "right", "slight"];
 export const questTilt = (index: number): QuestTilt =>
   QUEST_TILTS[index % QUEST_TILTS.length]!;
 
+/** Five characters or more ("10,000") are set smaller in the seal. */
+export const questDigits = (points: string) =>
+  points.length > 4 ? ("many" as const) : ("few" as const);
+
 export type QuestBoardProps = {
   /** The board's sign, such as "Quest board". */
   title: string;

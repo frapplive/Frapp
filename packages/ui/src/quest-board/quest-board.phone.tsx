@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { questBoardLook } from "./quest-board.look";
 import {
+  questDigits,
   questTilt,
   type QuestBoardProps,
   type QuestNoticeProps,
@@ -41,7 +42,10 @@ export function QuestNotice({
           <Text {...ui("title")}>{title}</Text>
           {facts ? <Text {...ui("facts")}>{facts}</Text> : null}
           <View {...ui("seal")}>
-            <Text {...ui("points")} numberOfLines={1}>
+            <Text
+              {...ui("points", { digits: questDigits(points) })}
+              numberOfLines={1}
+            >
               {points}
             </Text>
           </View>
