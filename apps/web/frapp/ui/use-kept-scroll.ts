@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  useState,
   type RefObject,
 } from "react";
 import { useKeptMemory } from "@repo/hooks/kept-view";
@@ -219,23 +220,52 @@ export function useKeptScroll(
 }
 
 /**
- * The same for a record, whose body has no name of its own: an event, and its
- * tasks. It opens at its top, and where it was left once it is gone back to,
- * by the address of its pane.
+ * What a record keeps of how it was left, by the address of its pane, and
+ * what was kept once it is gone back to. Opened any other way, it is fresh.
+ */
+function useKeptForReturn<T>(what: string | null) {
+  const { read, write } = useKeptMemory();
+  const frame = usePaneFrame();
+  const at = useContext(PageAddressContext);
+  const key = `${what}:${at?.pathname}?${at?.search}`;
+  const keeps = what !== null && frame !== null && at !== null;
+  return {
+    /** Nothing is, outside a pane of the shell's. */
+    keeps,
+    key,
+    left: () => (keeps && frame.cameBack() ? read<T>(key) : undefined),
+    keep: (to: T) => {
+      if (keeps) write(key, to);
+    },
+  };
+}
+
+/**
+ * How a record was left, for one that puts itself back there: the page of a
+ * PDF, whose pages take their own sizes as they come. `null` keeps nothing.
+ */
+export function useLeftAt<T>(
+  what: string | null,
+): [T | undefined, (to: T) => void] {
+  const { left, keep } = useKeptForReturn<T>(what);
+  const [was] = useState(left);
+  return [was, keep];
+}
+
+/**
+ * The same as `useKeptScroll` for a record, whose body has no name of its own:
+ * an event, and its tasks. It opens at its top, and where it was left once it
+ * is gone back to, by the address of its pane.
  */
 export function useScrollOnReturn(
   box: RefObject<HTMLElement | null>,
   enabled: boolean,
 ): void {
-  const { read, write } = useKeptMemory();
-  const frame = usePaneFrame();
-  const at = useContext(PageAddressContext);
-  const key = keyOf("down", `${at?.pathname}?${at?.search}`);
-  const keeps = enabled && frame !== null && at !== null;
-  const left = useEffectEvent(() =>
-    frame?.cameBack() ? read<number>(key) : undefined,
-  );
-  const keep = useEffectEvent((to: number) => write(key, to));
+  const kept = useKeptForReturn<number>("scroll:down");
+  const { key } = kept;
+  const keeps = enabled && kept.keeps;
+  const left = useEffectEvent(kept.left);
+  const keep = useEffectEvent(kept.keep);
   useLayoutEffect(() => {
     const node = box.current;
     if (!node || !keeps) return;
