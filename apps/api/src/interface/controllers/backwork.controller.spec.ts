@@ -36,6 +36,7 @@ describe('BackworkController', () => {
     findById: jest.fn(),
     delete: jest.fn(),
     draftFileUrl: jest.fn(),
+    draftPreview: jest.fn(),
     checkDraft: jest.fn(),
   };
 
@@ -184,6 +185,26 @@ describe('BackworkController', () => {
         'ch-1',
         'user-1',
       );
+    });
+
+    it("answers with the PDF copy of the caller's own Office draft", async () => {
+      const converting = { state: 'converting', url: null };
+      mockBackworkService.draftPreview.mockResolvedValue(converting);
+
+      await expect(
+        controller.draftPreview('ch-1', 'user-1', 'd1'),
+      ).resolves.toEqual(converting);
+      expect(mockBackworkService.draftPreview).toHaveBeenCalledWith(
+        'd1',
+        'ch-1',
+        'user-1',
+      );
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_KEY,
+          BackworkController.prototype.draftPreview,
+        ),
+      ).toEqual([SystemPermissions.BACKWORK_UPLOAD]);
     });
   });
 

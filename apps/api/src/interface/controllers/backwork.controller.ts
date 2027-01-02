@@ -63,6 +63,7 @@ import {
   CheckBackworkDraftDto,
   BackworkDraftFileUrlDto,
 } from '../dtos/backwork.dto';
+import { DocumentPreviewDto } from '../dtos/chapter-document.dto';
 import type { BackworkResource } from '#domain/entities/backwork.entity';
 import { InternalFaultError } from '#domain/errors/domain-error';
 
@@ -324,6 +325,21 @@ export class BackworkController {
     return {
       url: await this.backworkService.draftFileUrl(id, chapterId, userId),
     };
+  }
+
+  @Get('drafts/:id/preview')
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary:
+      "Get one of the caller's Word, Excel or PowerPoint drafts as a PDF to show in place",
+  })
+  @ApiOkResponse({ type: DocumentPreviewDto })
+  async draftPreview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DocumentPreviewDto> {
+    return this.backworkService.draftPreview(id, chapterId, userId);
   }
 
   @Post('drafts/:id/check')

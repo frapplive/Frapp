@@ -9,6 +9,7 @@ import {
   departmentCodeKey,
   isUnredactedStudentCopy,
   normalizeCourseNicknames,
+  officeFileType,
 } from '@repo/validation';
 import {
   BACKWORK_RESOURCE_REPOSITORY,
@@ -42,7 +43,7 @@ import {
 } from '#domain/adapters/storage.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { storedFilename } from '#domain/constants/storage';
+import { documentObjectPaths, storedFilename } from '#domain/constants/storage';
 import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
@@ -53,6 +54,10 @@ import {
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
 import { mapWithConcurrency } from './email-send-pool';
+import {
+  OfficePreviewService,
+  type OfficePreview,
+} from './office-preview.service';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 import {
   ConflictError,
@@ -64,6 +69,9 @@ import {
 } from '#domain/errors/domain-error';
 
 const BACKWORK_BUCKET = 'backwork';
+
+/** `chapters/{chapter}/backwork/{upload}/{file}`, and nothing below it. */
+const MINTED_BACKWORK_PATH = /^chapters\/[^/]+\/backwork\/[^/]+\/[^/]+$/;
 
 /** Long enough to fetch 50 files one after another on a slow connection. */
 const ZIP_LINK_TTL_SECONDS = 15 * 60;
@@ -237,6 +245,7 @@ export class BackworkService {
     private readonly courseRepo: IBackworkCourseRepository,
     @Inject(STORAGE_PROVIDER)
     private readonly storageProvider: IStorageProvider,
+    private readonly previews: OfficePreviewService,
   ) {}
 
   async requestUploadUrl(input: RequestUploadUrlInput) {
@@ -308,6 +317,13 @@ export class BackworkService {
           "We couldn't find the uploaded file. Upload it again, then save it.",
       },
     );
+    // An upload's own file, never the PDF copy kept a folder below one, which
+    // goes when that file does.
+    if (!MINTED_BACKWORK_PATH.test(storagePath)) {
+      throw new InvalidInputError(
+        'storage_path must be one an upload URL gave',
+      );
+    }
     if (
       (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) > 0
     ) {
@@ -323,7 +339,7 @@ export class BackworkService {
   }
 
   /**
-   * Deletes a file a row no longer points at, unless another row still does
+   * Deletes a file a row no longer points at, and its PDF copy, unless another row still does
    * or it lies outside this chapter's folder (a row saved before confirm
    * checked the prefix could name another chapter's file, which this
    * chapter's row count can't see), and reports rather than throws when
@@ -349,7 +365,10 @@ export class BackworkService {
         );
         return;
       }
-      await this.storageProvider.deleteFile(BACKWORK_BUCKET, storagePath);
+      await this.storageProvider.deleteFiles(
+        BACKWORK_BUCKET,
+        documentObjectPaths(storagePath),
+      );
     } catch (error) {
       // Reported, not only logged: the row is gone, so nothing in the app
       // can retry, and an admin may have deleted it to take the file down.
@@ -611,6 +630,30 @@ export class BackworkService {
       draft.storage_path,
       DRAFT_FILE_URL_SECONDS,
     );
+  }
+
+  /**
+   * One of the caller's drafts as a PDF, when it is a Word, Excel or
+   * PowerPoint file, so the upload page can show its pages. A draft filed
+   * while it converts keeps its copy, since its file stays at the same path.
+   */
+  async draftPreview(
+    id: string,
+    chapterId: string,
+    uploaderId: string,
+  ): Promise<OfficePreview> {
+    const draft = await this.findOwnDraft(id, chapterId, uploaderId);
+    if (!draft) throw new NotFoundError('Draft not found');
+    const { storage_path: storagePath } = draft;
+    return this.previews.open({
+      bucket: BACKWORK_BUCKET,
+      storagePath,
+      type: officeFileType({ storage_path: storagePath }),
+      label: `Backwork draft ${id}`,
+      stillThere: async () =>
+        (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) >
+        0,
+    });
   }
 
   /**
