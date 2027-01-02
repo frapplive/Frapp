@@ -33,7 +33,7 @@ console.log(
          ) as due`,
       )
     ).rows[0].due;
-  // The four jobs that claim through a SQL function: each one runs beside
+  // The five jobs that claim through a SQL function: each one runs beside
   // the check on every case, so a claim that would take a row the check
   // leaves out (the probe then skips the job, and the row waits for good)
   // fails here, whichever case seeded it.
@@ -45,6 +45,10 @@ console.log(
     [
       "google_drive_folders",
       `select count(*)::int as n from public.claim_chapter_drive_syncs(timestamptz '${NOW}', 100, 60)`,
+    ],
+    [
+      "google_drive_access",
+      `select count(*)::int as n from public.claim_chapter_drive_access(timestamptz '${NOW}', 100, 60)`,
     ],
     [
       "google_drive_links",
@@ -81,6 +85,9 @@ console.log(
   const folder = (status, dueAt, lease = "null") =>
     `insert into chapter_drive_connections (chapter_id, folder_id, folder_name, connected_by, status, sync_due_at, sync_lease_until)
        values ('${CHAPTER}', 'f', 'F', '${USER}', '${status}', ${at(dueAt)}, ${lease});`;
+  const access = (state, dueAt, checkAt, lease = "null") =>
+    `insert into chapter_drive_access (chapter_id, folder_id, state, requested_by, due_at, check_due_at, lease_until)
+       values ('${CHAPTER}', 'f', '${state}', '${USER}', ${dueAt === null ? "null" : at(dueAt)}, ${at(checkAt)}, ${lease});`;
   const driveLink = (dueAt, lease = "null") =>
     `insert into chapter_documents (id, chapter_id, title, storage_path, uploaded_by)
        values ('${DOCUMENT}', '${CHAPTER}', 'D', 'p/d', '${USER}');
@@ -105,6 +112,7 @@ console.log(
       delete from google_calendar_connections;
       delete from google_calendar_oauth_states;
       delete from chapter_drive_links;
+      delete from chapter_drive_access;
       delete from chapter_drive_connections;
       delete from discord_imports;
       insert into chapters (id, name, university) values ('${CHAPTER}', 'C', 'U');
@@ -254,6 +262,28 @@ console.log(
       [
         "a Drive folder held by another replica",
         folder("disconnecting", "1 hour", at("5 minutes")),
+        [],
+      ],
+      // GoogleDriveAccessSweepService
+      [
+        "Drive access with a change to make",
+        access("on", "-1 minute", "20 hours"),
+        ["google_drive_access"],
+      ],
+      [
+        "Drive access due its daily check",
+        access("on", null, "-1 minute"),
+        ["google_drive_access"],
+      ],
+      [
+        "a Drive access review to read",
+        access("review", "-1 minute", "20 hours"),
+        ["google_drive_access"],
+      ],
+      ["Drive access with nothing changed", access("on", null, "20 hours"), []],
+      [
+        "Drive access held by another replica",
+        access("on", "-1 minute", "-1 minute", at("2 minutes")),
         [],
       ],
       [

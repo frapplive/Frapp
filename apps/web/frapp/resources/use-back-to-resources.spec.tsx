@@ -71,7 +71,7 @@ describe("the way back from a form opened on Resources' own page", () => {
     ["Upload to a folder", uploadPath("House")],
     ["a folder's Permissions", accessPath("folder-1", null)],
     ["New minutes", NEW_MINUTES_PATH],
-    ["Upload backwork", "/backwork/upload"],
+    ["Add to Backwork", "/backwork/upload"],
   ])("is that page, in the form's place, for %s", async (_form, address) => {
     walk("/chat", "/documents", address);
     await userEvent.click(

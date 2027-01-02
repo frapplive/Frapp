@@ -21,13 +21,15 @@ export type {
  * the platform split in `webview-module.ts` / `webview-module.native.ts`, and
  * a caller without it opens the link in the in-app browser instead.
  *
- * Only three things load in it: the three video players (see
+ * Only four things load in it: the three video players (see
  * `stayOnPlayer` and `PLAYER_WEBVIEW_SETTINGS` in
  * `lib/chat/video-player.ts`, which keep the WebView's top frame on the
  * video's own player page; used by today's `components/chat/
- * link-preview-card.tsx` and the new look's `frapp/chat/link-preview.tsx`), and two static pages of our own, held in
- * place by `lib/own-page.ts`: the PDF viewer (`frapp/resources/pdf-file.tsx`,
- * 3C8, #7300) and the house (`frapp/house/house.tsx`). Don't
+ * link-preview-card.tsx` and the new look's `frapp/chat/link-preview.tsx`), and three static pages of our own, held
+ * in place by `lib/own-page.ts`: the PDF viewer
+ * (`frapp/resources/pdf-file.tsx`, 3C8, #7300), the house
+ * (`frapp/house/house.tsx`), and the page nobody sees that reads the files of
+ * a Backwork upload (`frapp/resources/backwork-reader.tsx`). Don't
  * render arbitrary web content in it: Android's WebView shares a
  * FileProvider authority with Stripe (#6430), reached only from a page's
  * `<input type="file">` chooser. None of these pages has one, and our own
@@ -36,7 +38,7 @@ export type {
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",
   whenUnavailable:
-    "video links open in the browser, PDFs in the share sheet, and the house is a still picture.",
+    "video links open in the browser, PDFs in the share sheet, backwork can't be added, and the house is a still picture.",
   load: requireWebView,
 });
 

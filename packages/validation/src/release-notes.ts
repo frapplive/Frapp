@@ -62,6 +62,14 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2027-01-02",
+    title: "New in this update",
+    changes: [
+      "Folder permissions can now decide who opens each folder in Google Drive.",
+      "A role can keep its own email, so its Google Drive folders pass to the next officer.",
+    ],
+  },
+  {
     date: "2027-01-01",
     title: "New in this update",
     changes: [
@@ -74,6 +82,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can drag a whole channel category to a new place, and undo any move.",
       "Resources shows when Google Drive stops syncing.",
       "Add backwork, files and minutes from a plus beside each heading and folder in Resources.",
+      "Send a chat message with photos right away, and they finish uploading after it.",
+      "Add a stack of backwork files at once. They're sorted and names are covered for you.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",

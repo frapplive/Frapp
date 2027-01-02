@@ -3,11 +3,7 @@ import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory'
 import { RbacController } from './rbac.controller';
 import { RbacService } from '../../application/services/rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
-import {
-  CreateRoleDto,
-  UpdateRoleDto,
-  TransferPresidencyDto,
-} from '../dtos/rbac.dto';
+import { CreateRoleDto, UpdateRoleDto } from '../dtos/rbac.dto';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 
 describe('RbacController', () => {
@@ -23,9 +19,6 @@ describe('RbacController', () => {
       deleteAsMember: jest.fn(),
       reorderAsMember: jest.fn(),
       setOwnSelfAssignableRole: jest.fn(),
-      transferPresidency: jest.fn(),
-      getPresidencyClaimStatus: jest.fn(),
-      claimPresidency: jest.fn(),
     } as any;
 
     const module: TestingModule = await createUnguardedTestingModule({
@@ -206,65 +199,6 @@ describe('RbacController', () => {
       expect(Reflect.getMetadata(PERMISSIONS_KEY, RbacController)).toEqual([
         SystemPermissions.MEMBERS_VIEW,
       ]);
-    });
-  });
-
-  describe('transferPresidency', () => {
-    it('should transfer presidency to another member', async () => {
-      const chapterId = 'chapter-1';
-      const currentMember = { id: 'member-1', role_ids: [] };
-      const dto: TransferPresidencyDto = { target_member_id: 'member-2' };
-      rbacService.transferPresidency.mockResolvedValue(undefined);
-
-      const result = await controller.transferPresidency(
-        chapterId,
-        currentMember,
-        dto,
-      );
-
-      expect(rbacService.transferPresidency).toHaveBeenCalledWith(
-        chapterId,
-        currentMember.id,
-        dto.target_member_id,
-      );
-      expect(result).toEqual({ success: true });
-    });
-  });
-
-  describe('presidencyClaimStatus', () => {
-    it('returns the claim status for the current member', async () => {
-      const chapterId = 'chapter-1';
-      const member = { id: 'member-1', role_ids: [] };
-      const status = {
-        needs_president: true,
-        eligible: true,
-        next_role_name: 'Treasurer',
-      };
-      rbacService.getPresidencyClaimStatus.mockResolvedValue(status);
-
-      const result = await controller.presidencyClaimStatus(chapterId, member);
-
-      expect(rbacService.getPresidencyClaimStatus).toHaveBeenCalledWith(
-        chapterId,
-        member.id,
-      );
-      expect(result).toEqual(status);
-    });
-  });
-
-  describe('claimPresidency', () => {
-    it('claims the presidency for the current member', async () => {
-      const chapterId = 'chapter-1';
-      const member = { id: 'member-1', role_ids: [] };
-      rbacService.claimPresidency.mockResolvedValue(undefined);
-
-      const result = await controller.claimPresidency(chapterId, member);
-
-      expect(rbacService.claimPresidency).toHaveBeenCalledWith(
-        chapterId,
-        member.id,
-      );
-      expect(result).toEqual({ success: true });
     });
   });
 });

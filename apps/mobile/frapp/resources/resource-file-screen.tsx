@@ -159,7 +159,7 @@ type Reading = { page: number; pages: number } | null;
  */
 function fileActions(
   doc: ResourceDocumentRow,
-  menu: Pick<ReturnType<typeof useResourceMenu>, "shareFile" | "openPage">,
+  menu: Pick<ReturnType<typeof useResourceMenu>, "shareFile" | "openInDrive">,
 ): Pick<BarAsks, "main" | "options"> {
   const drive = driveLink(doc);
   const share = {
@@ -176,7 +176,7 @@ function fileActions(
   return {
     main: {
       label: RESOURCE_MENU_LABELS["open-in-drive"],
-      onPress: () => menu.openPage(drive),
+      onPress: () => menu.openInDrive(doc),
     },
     options: [share],
   };

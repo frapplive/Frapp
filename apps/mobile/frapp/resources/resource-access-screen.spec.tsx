@@ -113,6 +113,30 @@ describe("Permissions on the phone", () => {
     });
   };
 
+  it("keeps a Drive file to its folder while Drive follows Frapp (#6598)", async () => {
+    const line =
+      "Google Drive opens this file for everyone who can open its folder.";
+    const file = documentRow("Bylaws", {
+      folder: "House",
+      drive_file_id: "drive-1",
+    });
+    const library = (driveFollows: boolean) =>
+      resourcesDataFixture({
+        folders: [folderRow("House", { my_level: "manage" })],
+        documents: [file],
+        over: { driveFollows },
+      });
+    state.data = library(false);
+    await draw(file.id);
+    expect(screenText(tree!)).toContain("Only these");
+    expect(screenText(tree!)).not.toContain(line);
+    act(() => tree!.unmount());
+    state.data = library(true);
+    await draw(file.id);
+    expect(screenText(tree!)).not.toContain("Only these");
+    expect(screenText(tree!)).toContain(line);
+  });
+
   it("says its name, and the folder or the file it is of", async () => {
     await draw();
     expect(screenText(tree!)).toContain("Permissions");

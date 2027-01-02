@@ -825,6 +825,16 @@ export class DocumentsSummaryDto {
       "Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's.",
   })
   documents: ChapterDocumentDto[];
+  @ApiProperty({
+    description:
+      "Whether who opens the connected Google Drive folder's files in Drive follows who sees their folders here (#6598). While it does, one of those files can't have a who-can-see list of its own.",
+  })
+  drive_follows: boolean;
+  @ApiProperty({
+    description:
+      'Whether the caller has to link a Google account before those files open for them in Google Drive',
+  })
+  link_google: boolean;
 }
 
 /** What `PUT /v1/documents/folders/{id}/access` answers (#6449). */

@@ -26,6 +26,7 @@ import type {
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { RbacService } from './rbac.service';
 import { EventService } from './event.service';
+import { DriveFollowingService } from './google-drive/drive-following.service';
 import { MeetingService } from './meeting.service';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { ChannelAccessListService } from './channel-access-list.service';
@@ -76,6 +77,7 @@ describe('ChapterDocumentService', () => {
     visibleToEach: jest.Mock;
   };
   let mockChapterRepo: { findById: jest.Mock };
+  let mockDrive: { follows: jest.Mock; forMember: jest.Mock };
 
   /** What the caller holds for lists: nothing, unless a test says so. */
   const holder = (
@@ -125,6 +127,7 @@ describe('ChapterDocumentService', () => {
     can_edit: [],
     can_manage: [],
     drive_folder_id: null,
+    drive_parent_id: null,
     minutes_series_key: null,
   };
 
@@ -150,6 +153,7 @@ describe('ChapterDocumentService', () => {
       delete: jest.fn(),
       deleteMany: jest.fn(),
       findDriveCopies: jest.fn().mockResolvedValue([]),
+      findDriveCopiesWithList: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
       findByTitleWords: jest.fn(),
       findLastFolderOf: jest.fn(),
@@ -258,6 +262,13 @@ describe('ChapterDocumentService', () => {
       deleteFiles: jest.fn(),
     };
 
+    mockDrive = {
+      follows: jest.fn().mockResolvedValue(false),
+      forMember: jest
+        .fn()
+        .mockResolvedValue({ drive_follows: false, link_google: false }),
+    };
+
     // Every module on (`enabled_modules` unset), unless a test turns one off.
     mockChapterRepo = {
       findById: jest.fn().mockResolvedValue({ id: 'ch-1' }),
@@ -287,6 +298,7 @@ describe('ChapterDocumentService', () => {
         { provide: MeetingService, useValue: mockMeetings },
         { provide: EventService, useValue: mockEvents },
         { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
+        { provide: DriveFollowingService, useValue: mockDrive },
       ],
     }).compile();
 
@@ -2407,6 +2419,58 @@ describe('ChapterDocumentService', () => {
           null,
         );
         expect(mockRbac.getRankContext).not.toHaveBeenCalled();
+      });
+
+      describe('while Google Drive follows Frapp', () => {
+        beforeEach(() => {
+          mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+          mockDrive.follows.mockResolvedValue(true);
+          rankedAt(1);
+        });
+
+        it("refuses a list of its own on a copy from the chapter's folder", async () => {
+          mockDocumentRepo.findById.mockResolvedValue({
+            ...baseDocument,
+            drive_file_id: 'drive-1',
+          });
+          await expect(
+            service.setDocumentAccess('doc-1', 'ch-1', 'user-1', [
+              'role:treasurer',
+            ]),
+          ).rejects.toThrow('everyone who opens the folder opens this file');
+          expect(mockDocumentRepo.setWhoCanSee).not.toHaveBeenCalled();
+        });
+
+        it('still clears one', async () => {
+          mockDocumentRepo.findById.mockResolvedValue({
+            ...baseDocument,
+            drive_file_id: 'drive-1',
+            who_can_see: null,
+          });
+          await service.setDocumentAccess('doc-1', 'ch-1', 'user-1', null);
+          expect(mockDocumentRepo.setWhoCanSee).toHaveBeenCalledWith(
+            'doc-1',
+            'ch-1',
+            null,
+          );
+        });
+
+        it.each([
+          ['an upload', {}],
+          [
+            'a file added by its link',
+            { drive_file_id: 'drive-1', drive_link_status: 'active' as const },
+          ],
+        ])('takes one on %s, which Frapp never shares', async (_name, file) => {
+          mockDocumentRepo.findById.mockResolvedValue({
+            ...baseDocument,
+            ...file,
+          });
+          await service.setDocumentAccess('doc-1', 'ch-1', 'user-1', [
+            'role:treasurer',
+          ]);
+          expect(mockDocumentRepo.setWhoCanSee).toHaveBeenCalled();
+        });
       });
 
       it('refuses someone who neither uploaded the file nor manages documents', async () => {

@@ -4,7 +4,9 @@ import {
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
 } from "@repo/validation";
-import type { ResourcesPlace } from "@repo/hooks";
+import type { ResourcesPlace, SettingsPageView } from "@repo/hooks";
+import { featurePage } from "@repo/hooks/settings-feature-page";
+import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { newIntentPath, PLACE_PATHS } from "../shell/pages";
 
 /**
@@ -63,12 +65,23 @@ export function accessPath(id: string, folder: string | null): string {
 }
 
 /**
- * Google Drive's settings over Resources (3C13, #7505): for a Documents
- * officer who manages the folder but can't open Settings' Resources page
- * (`drive-status.tsx`).
+ * Google Drive's settings over Resources (3C13, #7505), and the review opened
+ * from them (#6598): for a Documents officer who manages the folder but can't
+ * open Settings' Resources page (`drive-status.tsx`).
  */
-export function drivePanelPath(): string {
-  return folderWith(null, { [WEB_ADDRESS_PARAMS.documents.panel]: "drive" });
+export function drivePanelPath(panel: "drive" | "driveAccess" = "drive") {
+  return folderWith(null, {
+    [WEB_ADDRESS_PARAMS.documents.panel]: DOCKED_PANELS.documents[panel],
+  });
+}
+
+/** The Documents tab of Settings' Resources page, or Drive's view on it. */
+export function driveSettingsPath(view?: SettingsPageView): string {
+  const query = new URLSearchParams({
+    tab: "documents",
+    ...(view ? { view } : {}),
+  });
+  return `${settingsPagePath(featurePage("resources"))}?${query}`;
 }
 
 /**

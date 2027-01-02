@@ -1,4 +1,5 @@
 import { DOCUMENT_FOLDER_NAME_MAX } from '@repo/validation';
+import { googleDriveApi } from '#test/helpers/google-drive-api.stub';
 import { documentObjectPaths } from '#domain/constants/storage';
 import {
   GOOGLE_DRIVE_FOLDER_MIME,
@@ -61,6 +62,7 @@ const connection = (
   synced_count: 0,
   skipped_count: 0,
   folders_left_out: 0,
+  folders_elsewhere: 0,
   created_at: NOW.toISOString(),
   who_can_see: null,
   ...over,
@@ -107,6 +109,7 @@ const frappFolder = (
   can_edit: [],
   can_manage: [],
   drive_folder_id: null,
+  drive_parent_id: null,
   minutes_series_key: null,
   ...over,
 });
@@ -128,8 +131,7 @@ describe('GoogleDriveSyncService', () => {
 
   beforeEach(() => {
     tree = { [ROOT]: [] };
-    drive = {
-      isConfigured: jest.fn().mockReturnValue(true),
+    drive = googleDriveApi({
       serviceAccountEmail: jest
         .fn()
         .mockReturnValue('frapp@x.iam.gserviceaccount.com'),
@@ -138,18 +140,12 @@ describe('GoogleDriveSyncService', () => {
       listChildren: jest.fn((id: string) => Promise.resolve(tree[id] ?? [])),
       download: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
       exportAs: jest.fn().mockResolvedValue(new Uint8Array([4, 5])),
-      userTokenInfo: jest.fn(),
-      getItemAs: jest.fn(),
-      shareWithServiceAccount: jest.fn(),
-      unshare: jest.fn(),
-    };
+    });
     connections = {
       findLive: jest.fn(),
       findAny: jest.fn(),
       folderTakenElsewhere: jest.fn(),
-      folderIdsConnectedEarlierElsewhere: jest
-        .fn()
-        .mockResolvedValue(new Set()),
+      foldersConnectedElsewhere: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       markDue: jest.fn(),
       restoreAccess: jest.fn().mockResolvedValue(true),
@@ -170,6 +166,7 @@ describe('GoogleDriveSyncService', () => {
       delete: jest.fn().mockResolvedValue(undefined),
       deleteMany: jest.fn().mockResolvedValue(undefined),
       findDriveCopies: jest.fn().mockResolvedValue([]),
+      findDriveCopiesWithList: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
       findByTitleWords: jest.fn(),
       findLastFolderOf: jest.fn(),
@@ -226,13 +223,18 @@ describe('GoogleDriveSyncService', () => {
             name,
             sort_order,
             drive_folder_id,
+            drive_parent_id: parent.drive_folder_id,
             who_can_see,
             can_edit,
             can_manage,
           });
         },
       ),
-      update: jest.fn(),
+      update: jest.fn((id: string, _chapter: string, data) => {
+        const row = folderRows.find((r) => r.id === id)!;
+        Object.assign(row, data);
+        return Promise.resolve({ ...row });
+      }),
       rename: jest.fn((id: string, _chapter: string, name: string) => {
         const row = folderRows.find((r) => r.id === id);
         if (!row) return Promise.resolve(null);
@@ -410,24 +412,108 @@ describe('GoogleDriveSyncService', () => {
     ]);
   });
 
+  describe('where a folder sits in Drive (#6598)', () => {
+    const places = () =>
+      Object.fromEntries(
+        folderRows.map((row) => [row.drive_folder_id, row.drive_parent_id]),
+      );
+
+    beforeEach(() => {
+      tree[ROOT] = [folder('fin', 'Finance'), folder('exec', 'Exec')];
+      tree['fin'] = [folder('old', '2025')];
+    });
+
+    it('is kept for each new folder, and the connected one has none', async () => {
+      await service.process(connection(), NOW);
+
+      expect(places()).toEqual({
+        [ROOT]: null,
+        fin: ROOT,
+        exec: ROOT,
+        old: 'fin',
+      });
+    });
+
+    it('is put right when the folder moved in Drive, with its list kept', async () => {
+      await service.process(connection(), NOW);
+      const moved = folderRows.find((row) => row.drive_folder_id === 'old')!;
+      moved.who_can_see = ['role:treasurer'];
+      tree['fin'] = [];
+      tree['exec'] = [folder('old', '2025')];
+
+      await service.process(connection(), NOW);
+
+      expect(places()).toMatchObject({ fin: ROOT, old: 'exec' });
+      expect(
+        folderRows.find((row) => row.drive_folder_id === 'old'),
+      ).toMatchObject({
+        id: moved.id,
+        name: 'Chapter files / Exec / 2025',
+        who_can_see: ['role:treasurer'],
+      });
+    });
+
+    it('is filled in for folders synced before Frapp kept it, and not written again', async () => {
+      await service.process(connection(), NOW);
+      for (const row of folderRows) row.drive_parent_id = null;
+
+      await service.process(connection(), NOW);
+
+      expect(places()).toMatchObject({ [ROOT]: null, fin: ROOT, old: 'fin' });
+      folders.update.mockClear();
+      await service.process(connection(), NOW);
+      expect(folders.update).not.toHaveBeenCalled();
+    });
+  });
+
   // #5185: a folder this chapter's tree holds that another chapter
   // connected first is that chapter's, and is never read into this one.
   it('never reads in a folder another chapter connected first', async () => {
-    connections.folderIdsConnectedEarlierElsewhere.mockResolvedValue(
-      new Set(['theirs']),
-    );
+    connections.foldersConnectedElsewhere.mockResolvedValue([
+      {
+        folder_id: 'theirs',
+        created_at: new Date(NOW.getTime() - 1000).toISOString(),
+      },
+    ]);
     tree[ROOT] = [folder('theirs', 'Their files'), folder('ours', 'Rush')];
     tree.theirs = [item({ id: 'secret', name: 'Minutes.pdf' })];
 
     await service.process(connection(), NOW);
 
-    expect(connections.folderIdsConnectedEarlierElsewhere).toHaveBeenCalledWith(
+    expect(connections.foldersConnectedElsewhere).toHaveBeenCalledWith(
       connection().chapter_id,
-      connection().created_at,
     );
     expect(drive.listChildren).not.toHaveBeenCalledWith('theirs');
     expect(folderRows.map((row) => row.drive_folder_id)).not.toContain(
       'theirs',
+    );
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({ folders_elsewhere: 1, folders_left_out: 0 }),
+    );
+  });
+
+  it('counts a folder another chapter connected later, moved in here since', async () => {
+    connections.foldersConnectedElsewhere.mockResolvedValue([
+      {
+        folder_id: 'moved',
+        created_at: new Date(NOW.getTime() + 1000).toISOString(),
+      },
+      {
+        folder_id: 'outside',
+        created_at: new Date(NOW.getTime() + 1000).toISOString(),
+      },
+    ]);
+    tree[ROOT] = [folder('moved', 'Their files'), folder('ours', 'Rush')];
+
+    await service.process(connection(), NOW);
+
+    expect(drive.listChildren).toHaveBeenCalledWith('moved');
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({ folders_elsewhere: 1 }),
     );
   });
 

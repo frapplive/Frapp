@@ -42,6 +42,7 @@ describe("the screens a notification promises", () => {
       "service-review",
       "card-channel",
       "billing",
+      "role",
     ]);
     for (const opens of pages) {
       const other = settingsPageRoute({ id: "members" });

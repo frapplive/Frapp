@@ -231,7 +231,7 @@ console.log("\n=== Functional: the emails a member shares (#8944) ===");
              (select relrowsecurity from pg_class where relname = 'contact_email_codes') as rls
         from unnest(array['anon', 'authenticated']) r
         cross join unnest(array[
-          'start_contact_email_code(uuid, text, text, text, text, integer, integer, integer, integer, integer, integer)',
+          'start_contact_email_code(uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, uuid)',
           'confirm_contact_email_code(uuid, uuid, text, integer, integer)',
           'remove_contact_email(uuid, text)',
           'prefer_contact_email(uuid, text)']) f`);

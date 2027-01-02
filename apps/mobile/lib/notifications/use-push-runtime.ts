@@ -516,6 +516,11 @@ export function usePushRuntime(): void {
       if (flight.outcome === "switched" && activeChapterId !== flight.chapterId)
         return;
       flightRef.current = null;
+      if (flight.seq === seq && flight.outcome === "stayed") {
+        setPendingTap(null);
+        press?.stayed();
+        return;
+      }
       if (flight.seq === seq && flight.outcome !== "switched") {
         // Refused (they left that chapter) or not answered twice: the row
         // can't be read from here and its target won't open, so nothing is

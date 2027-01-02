@@ -234,6 +234,9 @@ console.log("\n=== Functional: role tiers (20261111140000) ===");
         ),
       );
     const once = await full();
+    // Postgres won't alter a table whose deferred triggers are still to fire
+    // (roles_mark_drive_access, #6598).
+    await db.exec("set constraints all immediate;");
     await db.exec(sql);
     check(
       "running it twice changes nothing the second time",

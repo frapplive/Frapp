@@ -19,6 +19,7 @@ import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
 import { ChapterModule } from './modules/chapter/chapter.module';
 import { MemberModule } from './modules/member/member.module';
 import { RbacModule } from './modules/rbac/rbac.module';
+import { RoleEmailModule } from './modules/role-email/role-email.module';
 import { InviteModule } from './modules/invite/invite.module';
 import { InviteCardModule } from './modules/invite-card/invite-card.module';
 import { EventModule } from './modules/event/event.module';
@@ -87,6 +88,7 @@ import { ActModule } from './modules/act/act.module';
 import { AwaySummaryModule } from './modules/away-summary/away-summary.module';
 import { ChatCatchUpModule } from './modules/chat-catch-up/chat-catch-up.module';
 import { BackworkFillModule } from './modules/backwork-fill/backwork-fill.module';
+import { BackworkSortModule } from './modules/backwork-sort/backwork-sort.module';
 import { AiReportModule } from './modules/ai-report/ai-report.module';
 import { ConnectedAppModule } from './modules/connected-app/connected-app.module';
 import { CalendarFeedModule } from './modules/calendar-feed/calendar-feed.module';
@@ -127,6 +129,7 @@ import { validateEnv } from './config/env.validation';
     ChapterModule,
     MemberModule,
     RbacModule,
+    RoleEmailModule,
     InviteModule,
     InviteCardModule,
     EventModule,
@@ -190,6 +193,7 @@ import { validateEnv } from './config/env.validation';
     AwaySummaryModule,
     ChatCatchUpModule,
     BackworkFillModule,
+    BackworkSortModule,
     AiReportModule,
     CalendarFeedModule,
     ConnectedAppModule,

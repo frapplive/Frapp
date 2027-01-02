@@ -113,6 +113,7 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 | `house-scene` | The house on the sign-in and invite pages and the site's Chapters page, drawn on a canvas | The phone shows a page built from it, not its code |
 | `observability` | Event names, error codes, PostHog setup | `./next` is anonymous. `./identified-posthog` is for web and phone only |
 | `org-archetypes` | Module catalog, organization types and their vocabulary, and the config a new chapter starts from | |
+| `redact` | Reading a Backwork file on a member's own device, finding the names on it, covering them and making the new PDF | It needs a browser. Web runs it in the page and the phone in a WebView; only `./geometry` and `./page-asks` run in React Native |
 | `theme` | Design tokens | The old theme is still in it until the sweep. New UI uses `tokens.ts` and `frapp.css` |
 | `typescript-config` | Shared compiler settings | |
 | `ui` | The components both apps draw, one folder each | Import `@repo/ui/web/<name>` on web and `@repo/ui/phone/<name>` on the phone. Its `README.md` says how a component is laid out |
@@ -128,6 +129,7 @@ What the schema doesn't tell you:
 
 - `members.role_ids` is a plain list with no foreign key. Look roles up within the chapter, or another chapter's role could count.
 - A missing row in `chapter_points_config`, `chapter_service_config` or `chapter_goals` means the defaults, or no goal. Never treat it as an error and never backfill it.
+- No row in `chapter_drive_access` means that who opens the chapter's Google Drive folders doesn't follow Frapp: [`chapter-docs.md` § Access in Google Drive](../behavior/chapter-docs.md#access-in-google-drive).
 - A module is on unless the chapter's config says `false`, so one missing from the config is on. The exception is `BETA_OFF_MODULES`, which are off whatever the config says. Ask `isModuleEnabled`, never the column.
 - `chapters.accent_color` is a copy. The real value is `branding.colors.accent`. Don't add a third place to read it from.
 - `chapters.subscription_status` blocks writes, not reads: [`api-architecture.md` § Subscription enforcement](../../docs/guides/api-architecture.md#subscription-enforcement-chapterguard).

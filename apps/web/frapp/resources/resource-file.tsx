@@ -153,6 +153,9 @@ export function ResourceFile({
           key={doc.id}
           doc={doc}
           onDownload={() => menu.download(doc)}
+          onOpenInDrive={
+            menu.asksForGoogle(doc) ? () => menu.openInDrive(doc) : null
+          }
         />
       </>
     );
@@ -298,9 +301,12 @@ function useFileFrom(fileId: string): FileFrom {
 function FilePreview({
   doc,
   onDownload,
+  onOpenInDrive,
 }: {
   doc: ResourceDocumentRow;
   onDownload: () => void;
+  /** In place of the file's own link, while something has to come first. */
+  onOpenInDrive: (() => void) | null;
 }) {
   // The link is read again on focus once stale, minting a new one; a photo or
   // a PDF already open keeps what it has, and reads the newer link only if its
@@ -332,13 +338,21 @@ function FilePreview({
     <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
       {drive ? (
         <>
-          <ButtonLink
-            label={RESOURCE_MENU_LABELS["open-in-drive"]}
-            href={drive}
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="main"
-          />
+          {onOpenInDrive ? (
+            <Button
+              label={RESOURCE_MENU_LABELS["open-in-drive"]}
+              variant="main"
+              onClick={onOpenInDrive}
+            />
+          ) : (
+            <ButtonLink
+              label={RESOURCE_MENU_LABELS["open-in-drive"]}
+              href={drive}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="main"
+            />
+          )}
           <Button label={RESOURCE_MENU_LABELS.download} onClick={onDownload} />
         </>
       ) : (

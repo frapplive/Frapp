@@ -56,17 +56,24 @@ describe('AI_MODEL_CATALOG', () => {
     });
   });
 
-  // No AI over rush or the vault (the AI build's rules). Backwork has one
-  // task: the upload-time fill over a file's redacted text, which Paul
-  // allowed on 2026-11-16 (#5233). Ask still never reads backwork files.
-  it('has no task for recruitment or the vault, and only the fill for backwork', () => {
+  // No AI over rush or the vault (the AI build's rules). Backwork's tasks all
+  // belong to its upload: the fill and the sort over covered text, and finding
+  // the names on a scan, which Paul allowed on 2026-11-16 (#5233) and
+  // 2027-01-02 (#9546). Ask still never reads backwork files.
+  it("has no task for recruitment or the vault, and only the upload's for backwork", () => {
     for (const [task] of entries) {
       expect(task).not.toMatch(/rush|recruit|vault/);
-      if (/backwork/.test(task)) expect(task).toBe('backwork.fill');
+      if (/backwork/.test(task)) {
+        expect([
+          'backwork.fill',
+          'backwork.find-names',
+          'backwork.sort',
+        ]).toContain(task);
+      }
     }
   });
 
-  it('enables promptCaching only on ask.agent and backwork.fill, and only on generation entries', () => {
+  it('enables promptCaching only on ask.agent and the backwork text tasks, and only on generation entries', () => {
     const cached = entries
       .filter(([, entry]) => 'promptCaching' in entry && entry.promptCaching)
       .map(([task, entry]) => {
@@ -75,7 +82,7 @@ describe('AI_MODEL_CATALOG', () => {
         return task;
       })
       .sort();
-    expect(cached).toEqual(['ask.agent', 'backwork.fill']);
+    expect(cached).toEqual(['ask.agent', 'backwork.fill', 'backwork.sort']);
   });
 
   it('defines both cache write and cache read rates on every task with promptCaching', () => {

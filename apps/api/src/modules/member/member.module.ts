@@ -23,6 +23,9 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 // member first finishes onboarding (#5627).
 import { InviteModule } from '../invite/invite.module';
 import { ChatModule } from '../chat/chat.module';
+// RoleEmailModule → RoleEmailService: someone given a role that keeps an email
+// is told to change its password (#6598).
+import { RoleEmailModule } from '../role-email/role-email.module';
 
 @Module({
   imports: [
@@ -38,6 +41,7 @@ import { ChatModule } from '../chat/chat.module';
     // `ChatAttachmentService`: removal discards the uploads of the scheduled
     // messages its cascade takes (#5017).
     ChatModule,
+    RoleEmailModule,
   ],
   controllers: [MemberController, AlumniController],
   providers: [

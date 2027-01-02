@@ -429,6 +429,13 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // sign-in share only the folder, not what's inside, so the officer shares
   // it with Frapp's address in Drive and the panel connects once they have.
   "google_drive.share_by_hand",
+  // Turning on "Access in Drive follows Frapp" (#6598): Frapp is still a
+  // Viewer on the folder, the folder is in a shared drive, where access works
+  // another way, or the list of who loses access has changed since it was
+  // drawn. The screen says the first two and draws the new list for the last.
+  "google_drive.make_editor",
+  "google_drive.shared_drive",
+  "google_drive.access_changed",
   // A Chapter Files document opened, renamed, moved, pinned, starred or
   // deleted after someone removed it, or hid it from this member, since the
   // row was drawn (#7165). The screen says the file is gone.

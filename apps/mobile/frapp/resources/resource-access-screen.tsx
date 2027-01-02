@@ -26,6 +26,7 @@ import {
   accessLevelOptions,
   accessRowsOf,
   fileAccessOptions,
+  fileLimitLine,
   folderAccessStart,
   useFileAccessForm,
 } from "@repo/hooks/resource-access-forms";
@@ -123,7 +124,15 @@ export function ResourceAccessScreen({
       />
     );
   }
-  if (file.doc) return <FileAccess doc={file.doc} onClose={onClose} />;
+  if (file.doc) {
+    return (
+      <FileAccess
+        doc={file.doc}
+        driveFollows={data.driveFollows}
+        onClose={onClose}
+      />
+    );
+  }
   if (file.failed) {
     return (
       <Frame title={ACCESS_WORDS.title} onClose={onClose}>
@@ -320,9 +329,11 @@ function FolderAccessForm({
 
 function FileAccess({
   doc,
+  driveFollows,
   onClose,
 }: {
   doc: ResourceDocumentRow;
+  driveFollows: boolean;
   onClose: () => void;
 }) {
   const query = useDocumentAccessOptions();
@@ -347,7 +358,7 @@ function FileAccess({
       doc={doc}
       options={fileAccessOptions(choices)}
       locked={choices.locked}
-      canLimit={choices.canLimit}
+      cantLimit={fileLimitLine(doc, choices, driveFollows)}
       onClose={onClose}
     />
   );
@@ -357,13 +368,14 @@ function FileAccessForm({
   doc,
   options,
   locked,
-  canLimit,
+  cantLimit,
   onClose,
 }: {
   doc: ResourceDocumentRow;
   options: ReturnType<typeof documentAccessChoices>["options"];
   locked: readonly string[];
-  canLimit: boolean;
+  /** Why the file can't have a list of its own; null when it can. */
+  cantLimit: string | null;
   onClose: () => void;
 }) {
   const form = useFileAccessForm({
@@ -407,7 +419,7 @@ function FileAccessForm({
           title={ACCESS_WORDS.sameAsFolder}
           meta={ACCESS_WORDS.sameAsFolderLine}
         />
-        {canLimit ? (
+        {cantLimit === null ? (
           <RadioRow
             value="only"
             title={ACCESS_WORDS.onlyThese}
@@ -415,9 +427,9 @@ function FileAccessForm({
           />
         ) : null}
       </RadioGroup>
-      {!canLimit ? (
+      {cantLimit !== null ? (
         <View style={styles.inset}>
-          <Text style={styles.fixed}>{ACCESS_WORDS.noOptions}</Text>
+          <Text style={styles.fixed}>{cantLimit}</Text>
         </View>
       ) : mode === "only" ? (
         <View style={styles.checks}>

@@ -794,57 +794,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/roles/transfer-presidency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Transfer presidency to another member */
-        post: operations["RbacController_transferPresidency_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/roles/presidency-claim-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether the caller may claim the chapter's vacant presidency */
-        get: operations["RbacController_presidencyClaimStatus_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/roles/claim-presidency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Claim the chapter's vacant presidency */
-        post: operations["RbacController_claimPresidency_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/role-tiers": {
         parameters: {
             query?: never;
@@ -3121,6 +3070,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/roles/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The email each role has for the chapter’s Google Drive */
+        get: operations["RoleEmailController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to an email for a role
+         * @description For whoever may edit the role; the President’s is only the President’s to set. Refused as `POST /v1/users/me/contact-emails` is, under the same limits.
+         */
+        post: operations["RoleEmailController_sendCode_v1"];
+        /** Take a role’s email off it */
+        delete: operations["RoleEmailController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{id}/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a role’s email with its code
+         * @description Keeps the address the caller’s newest code for this role went to, in place of any before it. Refused as `POST /v1/users/me/contact-emails/confirm` is.
+         */
+        post: operations["RoleEmailController_confirm_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/transfer-presidency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer presidency to another member */
+        post: operations["PresidencyController_transferPresidency_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/presidency-claim-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller may claim the chapter's vacant presidency */
+        get: operations["PresidencyController_presidencyClaimStatus_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/claim-presidency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim the chapter's vacant presidency */
+        post: operations["PresidencyController_claimPresidency_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invites/details": {
         parameters: {
             query?: never;
@@ -4226,6 +4284,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/backwork/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get signed upload URLs for up to 25 files */
+        post: operations["BackworkController_requestUploadUrls_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm up to 25 uploads with their details; each succeeds or fails on its own */
+        post: operations["BackworkController_confirmUploads_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/backwork": {
         parameters: {
             query?: never;
@@ -4262,6 +4354,23 @@ export interface paths {
         patch: operations["BackworkController_updateDrafts_v1"];
         trace?: never;
     };
+    "/v1/backwork/drafts/each": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit several of the caller's drafts, each its own way */
+        patch: operations["BackworkController_editDrafts_v1"];
+        trace?: never;
+    };
     "/v1/backwork/drafts/publish": {
         parameters: {
             query?: never;
@@ -4296,6 +4405,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/backwork/drafts/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one of the caller's Word, Excel or PowerPoint drafts as a PDF to show in place */
+        get: operations["BackworkController_draftPreview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/backwork/drafts/{id}/check": {
         parameters: {
             query?: never;
@@ -4305,7 +4431,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one of the caller's drafts' pages checked, with its file flattened again when a box was added */
+        /** Mark one of the caller's drafts' pages checked, with its file made again when its boxes changed */
         post: operations["BackworkController_checkDraft_v1"];
         delete?: never;
         options?: never;
@@ -9631,9 +9757,50 @@ export interface paths {
         put?: never;
         /**
          * Propose fields for one of the caller's drafts from its redacted text
+         * @deprecated
          * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
          */
         post: operations["BackworkFillController_fill_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose every file's details from a folder's names and opening words
+         * @description Reads only what is sent: the file and folder names, and opening words the device has already taken names out of. Saves nothing. A detail the answer guessed at is named in `unsure`.
+         */
+        post: operations["BackworkSortController_sort_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/find-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the names on scanned pages, so the device can cover them
+         * @description For pages with no text of their own. The pictures are read once and never stored. Boxes are shares of the page.
+         */
+        post: operations["BackworkSortController_findNames_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10124,6 +10291,42 @@ export interface paths {
         /** Sync the connected folder now. */
         post: operations["GoogleDriveController_syncNow_v1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google-drive/access/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who would lose and get access in Google Drive if it followed Frapp. Answers 404 with no review going, and 409 `google_drive.access_changed` when it has to be read again. */
+        get: operations["GoogleDriveController_accessReview_v1"];
+        put?: never;
+        /** Start reading who can open each folder in Google Drive, before turning access on. Changes nothing in Drive. Asking again shows the reading already going, or one just done. Answers 409 `google_drive.make_editor` while Frapp is only a Viewer on the folder, and `google_drive.shared_drive` for a folder in a shared drive. */
+        post: operations["GoogleDriveController_startAccessReview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google-drive/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show. */
+        post: operations["GoogleDriveController_turnAccessOn_v1"];
+        /** Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there. */
+        delete: operations["GoogleDriveController_turnAccessOff_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12320,18 +12523,6 @@ export interface components {
             /** @description The caller's role ids after the change, the role added (join) or taken off (leave). */
             role_ids: string[];
         };
-        TransferPresidencyDto: {
-            /** Format: uuid */
-            target_member_id: string;
-        };
-        PresidencyClaimStatusDto: {
-            /** @description Whether the chapter currently has no President. */
-            needs_president: boolean;
-            /** @description Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now. */
-            eligible: boolean;
-            /** @description Name of the eligible role, or null when no role below President has any member at all (the "Frapp support intervenes" case). */
-            next_role_name: string | null;
-        };
         RoleTierDto: {
             /** Format: uuid */
             id: string;
@@ -14371,6 +14562,30 @@ export interface components {
             /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
             recent: components["schemas"]["InvitedRowDto"][];
         };
+        RoleEmailDto: {
+            /** Format: uuid */
+            role_id: string;
+            email: string;
+            /** @description Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account. */
+            refused: boolean;
+        };
+        RoleEmailsDto: {
+            /** @description Whether roles can have an email here: once the chapter has connected a Google Drive folder */
+            offered: boolean;
+            emails: components["schemas"]["RoleEmailDto"][];
+        };
+        TransferPresidencyDto: {
+            /** Format: uuid */
+            target_member_id: string;
+        };
+        PresidencyClaimStatusDto: {
+            /** @description Whether the chapter currently has no President. */
+            needs_president: boolean;
+            /** @description Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now. */
+            eligible: boolean;
+            /** @description Name of the eligible role, or null when no role below President has any member at all (the "Frapp support intervenes" case). */
+            next_role_name: string | null;
+        };
         InviteSharerDto: {
             /** @description Their first name, or null when they have set none. */
             first_name: string | null;
@@ -16093,6 +16308,13 @@ export interface components {
             /** @description Server-allocated resource id embedded in storage_path. */
             resource_id: string;
         };
+        RequestBackworkUploadUrlsDto: {
+            files: components["schemas"]["RequestBackworkUploadUrlDto"][];
+        };
+        BackworkUploadUrlsResponseDto: {
+            /** @description One per file, in the order sent */
+            tickets: components["schemas"]["BackworkUploadUrlResponseDto"][];
+        };
         ConfirmBackworkUploadDto: {
             title?: string | null;
             /** @description Department code (e.g. "CS") */
@@ -16107,11 +16329,13 @@ export interface components {
             /** @enum {string|null} */
             semester?: "Spring" | "Summer" | "Fall" | "Winter" | null;
             /** @enum {string|null} */
-            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Study Guide" | "Notes" | "Other" | null;
+            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Activity" | "Study Guide" | "Notes" | "Slides" | "Other" | null;
             assignment_number?: number | null;
             /** @enum {string|null} */
             document_variant?: "Student Copy" | "Blank Copy" | "Answer Key" | null;
             tags?: string[] | null;
+            /** @description For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published. */
+            unsure?: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[] | null;
             /** @description Storage path returned from upload-url */
             storage_path: string;
             /** @description SHA-256 hash of the uploaded file, as 64 lowercase hex characters */
@@ -16120,8 +16344,25 @@ export interface components {
             is_redacted: boolean;
             /** @description Save as a draft: the fields are kept as sent, not filed, and only the uploader sees the file until it is published (POST /v1/backwork/drafts/publish). */
             draft?: boolean;
-            /** @description For a draft: false when it was saved without anyone looking at its pages (bulk upload's "Save the rest"). Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked. */
+            /** @description For a draft: false when one of its pages may still show a name. Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked. */
             pages_checked?: boolean;
+        };
+        ConfirmBackworkUploadsDto: {
+            files: components["schemas"]["ConfirmBackworkUploadDto"][];
+        };
+        BackworkConfirmResultDto: {
+            /** @description The storage path this result is for */
+            storage_path: string;
+            /** @description The saved resource or draft, when it was saved */
+            resource?: {
+                [key: string]: unknown;
+            };
+            /** @description Why it was not saved, in words to show, when it was not */
+            error?: string;
+        };
+        BackworkConfirmResultsDto: {
+            /** @description One result per file, in the order sent */
+            results: components["schemas"]["BackworkConfirmResultDto"][];
         };
         BackworkFieldsDto: {
             title?: string | null;
@@ -16137,17 +16378,33 @@ export interface components {
             /** @enum {string|null} */
             semester?: "Spring" | "Summer" | "Fall" | "Winter" | null;
             /** @enum {string|null} */
-            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Study Guide" | "Notes" | "Other" | null;
+            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Activity" | "Study Guide" | "Notes" | "Slides" | "Other" | null;
             assignment_number?: number | null;
             /** @enum {string|null} */
             document_variant?: "Student Copy" | "Blank Copy" | "Answer Key" | null;
             tags?: string[] | null;
+            /** @description For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published. */
+            unsure?: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[] | null;
         };
         UpdateBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */
             ids: string[];
             /** @description Fields to set on every listed draft. Fields left out keep their value; a field sent as null clears it. */
             fields: components["schemas"]["BackworkFieldsDto"];
+        };
+        EditBackworkDraftDto: {
+            id: string;
+            /** @description Fields to set on this draft. Fields left out keep their value; a field sent as null clears it. */
+            fields: components["schemas"]["BackworkFieldsDto"];
+            /**
+             * @description False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.
+             * @enum {boolean}
+             */
+            pages_checked?: false;
+        };
+        EditBackworkDraftsDto: {
+            /** @description The caller's drafts. Other ids are left out. */
+            drafts: components["schemas"]["EditBackworkDraftDto"][];
         };
         PublishBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */
@@ -16167,11 +16424,25 @@ export interface components {
             /** @description A link to the draft's stored file, good for five minutes, for the uploader's browser to show its pages. */
             url: string;
         };
+        DocumentPreviewDto: {
+            /**
+             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
+             * @enum {string}
+             */
+            state: "ready" | "converting" | "none" | "failed";
+            /** @description Signed link to the PDF copy; null unless `ready` */
+            url: string | null;
+        };
         CheckBackworkDraftDto: {
-            /** @description Storage path from upload-url of the file flattened again with the boxes added during the check. Leave out when no box was added. */
+            /** @description Storage path from upload-url of the file made again with the boxes as the uploader left them. Leave out when no box changed. */
             storage_path?: string;
             /** @description SHA-256 hash of that file. Required with storage_path. */
             file_hash?: string;
+            /**
+             * @description False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published.
+             * @default true
+             */
+            pages_checked: boolean;
         };
         BackworkDownloadUrlDto: {
             /** Format: uuid */
@@ -19856,6 +20127,10 @@ export interface components {
             folders: components["schemas"]["CountedDocumentFolderDto"][];
             /** @description Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's. */
             documents: components["schemas"]["ChapterDocumentDto"][];
+            /** @description Whether who opens the connected Google Drive folder's files in Drive follows who sees their folders here (#6598). While it does, one of those files can't have a who-can-see list of its own. */
+            drive_follows: boolean;
+            /** @description Whether the caller has to link a Google account before those files open for them in Google Drive */
+            link_google: boolean;
         };
         DocumentsAnyDto: {
             /** @description True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list */
@@ -20008,15 +20283,6 @@ export interface components {
             downloadUrl: string | null;
             /** @description Signed link that saves the file; null on a row that files minutes */
             forcedDownloadUrl: string | null;
-        };
-        DocumentPreviewDto: {
-            /**
-             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
-             * @enum {string}
-             */
-            state: "ready" | "converting" | "none" | "failed";
-            /** @description Signed link to the PDF copy; null unless `ready` */
-            url: string | null;
         };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
@@ -22553,6 +22819,77 @@ export interface components {
             };
             reason?: string;
         };
+        BackworkSortFileDto: {
+            /** @description The caller's own name for the file, sent back with its answer */
+            ref: string;
+            /**
+             * @description Its folders and name, as they are on the device
+             * @example CHEM 1010/Exams/exam 2 key.pdf
+             */
+            path: string;
+            /** @description Its opening words. The device leaves out every word under a box. */
+            text?: string;
+        };
+        SortBackworkFilesDto: {
+            files: components["schemas"]["BackworkSortFileDto"][];
+            /** @description The class the upload was opened from, such as "CHEM 1010" */
+            course?: string;
+        };
+        BackworkSortedFileDto: {
+            ref: string;
+            fields: components["schemas"]["BackworkFieldsDto"];
+            /** @description The details among `fields` that are guesses */
+            unsure: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[];
+        };
+        SortBackworkFilesResponseDto: {
+            /**
+             * @description `ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again).
+             * @enum {string}
+             */
+            status: "ok" | "refused" | "unavailable" | "invalid_output";
+            /** @description A file that could not be sorted is left out */
+            files: components["schemas"]["BackworkSortedFileDto"][];
+        };
+        BackworkNamesPageDto: {
+            /** @description The caller's own name for the page, sent back with its answer */
+            ref: string;
+            /** @description The page as a JPEG, base64, without a data: prefix */
+            image: string;
+            /** @description The picture's width in pixels */
+            width: number;
+            /** @description The picture's height in pixels */
+            height: number;
+        };
+        FindBackworkNamesDto: {
+            pages: components["schemas"]["BackworkNamesPageDto"][];
+        };
+        BackworkNameBoxDto: {
+            /** @description Share of the page's width from its left */
+            x: number;
+            /** @description Share of the page's height from its top */
+            y: number;
+            width: number;
+            height: number;
+        };
+        BackworkNamesFoundDto: {
+            ref: string;
+            boxes: components["schemas"]["BackworkNameBoxDto"][];
+            /** @description False when something on the page may be a name and could not be read, so a person should look */
+            sure: boolean;
+            /** @description Someone wrote answers, working or a score on it */
+            filled_in: boolean;
+            /** @description What its printed top says it is, without anyone's name */
+            heading: string | null;
+        };
+        FindBackworkNamesResponseDto: {
+            /**
+             * @description `ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again).
+             * @enum {string}
+             */
+            status: "ok" | "refused" | "unavailable" | "invalid_output";
+            /** @description A page that could not be read is left out */
+            pages: components["schemas"]["BackworkNamesFoundDto"][];
+        };
         AiReportPolicyDto: {
             /** @description Whether a report made now keeps the text (the server holds a sealing key). When false, only the reason and note are kept, and the sheet must say so. */
             keeps_text: boolean;
@@ -22976,6 +23313,44 @@ export interface components {
             /** @description Who sees what it brings in (#5220): the list its top folder in Documents started with. Null for everyone who can open Documents. The folder's own list counts from then on. */
             who_can_see: string[] | null;
         };
+        /**
+         * @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).
+         * @enum {string}
+         */
+        GoogleDriveAccessProblem: "make_editor" | "shared_drive" | "no_access" | "folder" | "nobody" | "waiting" | "google";
+        GoogleDriveAccessNoAccountDto: {
+            /** Format: uuid */
+            user_id: string | null;
+            /** Format: uuid */
+            role_id: string | null;
+            /** @description Their highest role, or the role whose email it is */
+            role_name: string | null;
+            /** @description The address Google won’t share with, most often because it is no Google account */
+            address: string | null;
+        };
+        GoogleDriveAccessDto: {
+            /**
+             * @description `review` while an officer looks at who would lose access; nothing has changed in Drive yet.
+             * @enum {string}
+             */
+            state: "off" | "review" | "on";
+            /** @description Whether Frapp is changing who can open folders now */
+            updating: boolean;
+            /** @description Folders that are read, or already match */
+            folders_done: number;
+            folders_total: number;
+            /**
+             * Format: date-time
+             * @description When every folder last matched Frapp. Null before that.
+             */
+            checked_at: string | null;
+            /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
+            problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
+            /** @description The folder Google refuses, for `folder`. Null too when the caller can’t see it. */
+            problem_folder: string | null;
+            /** @description Members and roles whose only address Google won’t share with, so they open nothing in Drive */
+            refused: components["schemas"]["GoogleDriveAccessNoAccountDto"][];
+        };
         GoogleDriveStatusDto: {
             /** @description Whether this server offers Google Drive. False until its service account is set; clients then hide the option. */
             available: boolean;
@@ -22984,6 +23359,8 @@ export interface components {
             /** @description Google's folder picker, when this server offers it: the officer signs in with Google and picks the folder, and Frapp shares it with itself, or (Google allows that only for an empty folder) the officer shares it by hand. Null, the folder is connected by its link. */
             picker: components["schemas"]["GoogleDrivePickerDto"] | null;
             connection: components["schemas"]["GoogleDriveConnectionDto"] | null;
+            /** @description Whether who can open the folder in Google Drive follows Frapp (#6598). Null with no folder connected. */
+            access: components["schemas"]["GoogleDriveAccessDto"] | null;
         };
         ConnectGoogleDriveDto: {
             /**
@@ -23004,6 +23381,74 @@ export interface components {
             access_token: string;
             /** @description Who sees what the folder brings in (#5220), as when connecting by link. Ignored when the folder is the one already connected, picked again to share it with Frapp again. */
             who_can_see?: string[] | null;
+        };
+        GoogleDriveAccessFolderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Its path below the connected folder, as Documents shows it */
+            name: string;
+            /**
+             * @description Can view, or can edit
+             * @enum {string}
+             */
+            can: "reader" | "writer";
+        };
+        GoogleDriveAccessLosingDto: {
+            /**
+             * @description `account` is a Google account nobody in the chapter signs in with; `link` is anyone with the link.
+             * @enum {string}
+             */
+            kind: "member" | "role" | "account" | "group" | "domain" | "link";
+            /** Format: uuid */
+            user_id: string | null;
+            /**
+             * Format: uuid
+             * @description The role whose email it is
+             */
+            role_id: string | null;
+            role_name: string | null;
+            /** @description The address Google lists; null for a link */
+            address: string | null;
+            /** @description Loses every folder */
+            every_folder: boolean;
+            /** @description Folders they can’t open any more, without those inside one of them */
+            folders: components["schemas"]["GoogleDriveAccessFolderDto"][];
+            /** @description Folders they can still open and no longer change */
+            view_only: components["schemas"]["GoogleDriveAccessFolderDto"][];
+        };
+        GoogleDriveAccessGettingDto: {
+            /** @enum {string} */
+            kind: "role" | "group" | "everyone";
+            /**
+             * Format: uuid
+             * @description The role’s or pledge class’s id; null for everyone
+             */
+            id: string | null;
+            name: string;
+            color: string | null;
+            /** @description The members who get a folder they can’t open now */
+            user_ids: string[];
+            /** @description The role’s own email, when it gets one */
+            email: string | null;
+            every_folder: boolean;
+            folders: components["schemas"]["GoogleDriveAccessFolderDto"][];
+        };
+        GoogleDriveAccessReviewDto: {
+            /** @description False while folders are being read; the lists are then empty */
+            ready: boolean;
+            folders_done: number;
+            folders_total: number;
+            /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
+            problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
+            /** @description Sent back to turn access on, so it does only what these lists say. Null until ready. */
+            seen: string | null;
+            losing: components["schemas"]["GoogleDriveAccessLosingDto"][];
+            getting: components["schemas"]["GoogleDriveAccessGettingDto"][];
+            no_account: components["schemas"]["GoogleDriveAccessNoAccountDto"][];
+        };
+        TurnOnGoogleDriveAccessDto: {
+            /** @description The review’s `seen` */
+            seen: string;
         };
         GoogleDriveLinkInfoDto: {
             /** @description Whether this server offers Google Drive. False until its service account is set; clients then hide the link field. */
@@ -26298,90 +26743,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SelfAssignRoleResultDto"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_transferPresidency_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferPresidencyDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_presidencyClaimStatus_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresidencyClaimStatusDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_claimPresidency_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -31232,6 +31593,214 @@ export interface operations {
             };
         };
     };
+    RoleEmailController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleEmailsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_sendCode_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendContactEmailCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentContactEmailCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_confirm_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmContactEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_transferPresidency_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferPresidencyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_presidencyClaimStatus_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresidencyClaimStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_claimPresidency_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     InviteDetailsController_details_v1: {
         parameters: {
             query?: never;
@@ -33527,6 +34096,70 @@ export interface operations {
             };
         };
     };
+    BackworkController_requestUploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestBackworkUploadUrlsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackworkUploadUrlsResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_confirmUploads_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBackworkUploadsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackworkConfirmResultsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     BackworkController_list_v1: {
         parameters: {
             query?: {
@@ -33648,6 +34281,36 @@ export interface operations {
             };
         };
     };
+    BackworkController_editDrafts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBackworkDraftsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     BackworkController_publishDrafts_v1: {
         parameters: {
             query?: never;
@@ -33697,6 +34360,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackworkDraftFileUrlDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_draftPreview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPreviewDto"];
                 };
             };
             /** @description Error */
@@ -45327,6 +46020,98 @@ export interface operations {
             };
         };
     };
+    BackworkSortController_sort_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortBackworkFilesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortBackworkFilesResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkSortController_findNames_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindBackworkNamesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindBackworkNamesResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AiReportController_policy_v1: {
         parameters: {
             query?: never;
@@ -46421,6 +47206,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GoogleDriveStatusDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_accessReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_startAccessReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_turnAccessOn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnOnGoogleDriveAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_turnAccessOff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

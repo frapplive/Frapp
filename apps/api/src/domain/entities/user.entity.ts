@@ -158,10 +158,15 @@ export type ContactEmails = Required<
   Pick<User, 'contact_email' | 'contact_emails'>
 >;
 
-/** A row of `contact_email_codes`: one code sent for `users.contact_emails`. */
+/**
+ * A row of `contact_email_codes`: one code sent to prove an address, for
+ * `users.contact_emails` or for a role's email (`role_emails`, #6598).
+ */
 export interface ContactEmailCode {
   id: string;
   user_id: string;
+  /** The role the address is for; null for the person's own. */
+  role_id: string | null;
   email: string;
   code_salt: string;
   code_hash: string;

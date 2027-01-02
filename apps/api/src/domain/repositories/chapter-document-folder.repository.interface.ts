@@ -15,6 +15,8 @@ export const CHAPTER_DOCUMENT_FOLDER_REPOSITORY =
  */
 interface ChapterDocumentFolderUpdate {
   sort_order?: number;
+  /** Where Drive sync found a synced folder (#6598). */
+  drive_parent_id?: string | null;
 }
 
 export interface IChapterDocumentFolderRepository {
@@ -63,8 +65,9 @@ export interface IChapterDocumentFolderRepository {
   /**
    * Makes the folder that mirrors `driveFolderId` inside `parentId`, starting
    * with its three lists, read under the parent's lock
-   * (`create_drive_folder_inside`). `name` is the whole path. Null when the
-   * parent isn't in the chapter any more. A name the chapter uses is a unique
+   * (`create_drive_folder_inside`), and placed in its Drive folder (#6598).
+   * `name` is the whole path. Null when the parent isn't in the chapter any
+   * more. A name the chapter uses is a unique
    * violation (23505).
    */
   createSyncedInside(

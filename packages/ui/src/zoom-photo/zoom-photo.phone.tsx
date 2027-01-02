@@ -56,11 +56,13 @@ export type PhotoDismiss = {
  *
  * `natural` is the photo's own size once it loads, so a zoomed photo stops
  * at its own edges rather than the stage's. `active` false fits it: a page
- * the pager has moved off.
+ * the pager has moved off. `inScroll` is one of several on a screen that
+ * scrolls (a file's pages): fitted, a drag is left to the screen.
  */
 export function ZoomPhoto({
   natural,
   active = true,
+  inScroll = false,
   dismiss,
   onTap,
   onLongPress,
@@ -69,6 +71,7 @@ export function ZoomPhoto({
 }: {
   natural: Size | null;
   active?: boolean;
+  inScroll?: boolean;
   dismiss?: PhotoDismiss;
   onTap?: () => void;
   onLongPress?: (pageX: number, pageY: number) => void;
@@ -177,7 +180,9 @@ export function ZoomPhoto({
       })
       .onEnd(rest);
 
-    const pan = Gesture.Pan().averageTouches(true);
+    const pan = Gesture.Pan()
+      .averageTouches(true)
+      .enabled(zoomed || !inScroll);
     // Fitted in a viewer, a sideways move is the pager's, and only an up
     // or down one is this photo's. Zoomed, every move looks around.
     if (drag && !zoomed) {
@@ -264,6 +269,7 @@ export function ZoomPhoto({
     past,
     zoomedNow,
     zoomed,
+    inScroll,
     changed,
     drag,
     onClose,

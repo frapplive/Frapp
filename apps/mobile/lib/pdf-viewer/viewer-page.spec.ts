@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const MOBILE = path.resolve(__dirname, "../..");
-const { buildPdfViewerHtml, CSP } = require(
+const { buildPdfViewerHtml, buildBackworkReaderHtml, CSP } = require(
   path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
 ) as {
   buildPdfViewerHtml: () => string;
+  buildBackworkReaderHtml: () => string;
   CSP: string;
 };
 const { workerForPieces } = require(
@@ -92,5 +93,33 @@ describe("the PDF viewer page", () => {
 
   it("leaves the app a place to set its colours", () => {
     expect(html).toContain("/*FRAPP_THEME*/");
+  });
+});
+
+/**
+ * The page Backwork files are read and covered in before they are uploaded
+ * (`packages/redact/src/page.ts`). It holds a Student copy's own pages.
+ */
+describe("the Backwork reader page", () => {
+  const html = buildBackworkReaderHtml();
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const reader = scripts.at(-1)![1]!;
+
+  it("is the viewer's page and policy under a script of its own", () => {
+    const end = (page: string) => page.lastIndexOf("<script>");
+    const viewer = buildPdfViewerHtml();
+    expect(html.slice(0, end(html))).toBe(viewer.slice(0, end(viewer)));
+    expect(scripts).toHaveLength(2);
+    expect(reader).toContain("frappReader");
+  });
+
+  it("asks for nothing of anyone, and goes nowhere", () => {
+    expect(reader).not.toMatch(/\b(XMLHttpRequest|WebSocket|sendBeacon)\b/);
+    expect(reader).not.toMatch(/(?<![.\w])fetch\s*\((?!\{)/);
+    expect(reader).not.toMatch(/location\s*=|window\.open\(/);
+  });
+
+  it("is ASCII alone, so Hermes stores it at one byte a character", () => {
+    expect([...html].every((char) => char.charCodeAt(0) < 128)).toBe(true);
   });
 });

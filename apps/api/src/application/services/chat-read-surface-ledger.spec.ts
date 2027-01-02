@@ -1152,6 +1152,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
+  // "You're now Treasurer" and "Change treasurer@…'s password", to whoever just
+  // got a role with an email (#6598).
+  'application/services/role-email.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Names the role and its own email, and no one else.',
+      },
+    ],
+  },
   // Approved and rejected, to the member, and "<name> logged 2 service
   // hours" to the members who approve them, which quotes the member's own
   // description of the entry, never chat (`notifyApprovers`, its call and
@@ -1329,6 +1340,8 @@ const BUCKET_WRITERS = new Set([
   '20261208092804_chat_video.sql',
   // Creates the private `ask-photos` bucket for Ask's photos (#8327); never `chat`.
   '20261219151213_ask_photos.sql',
+  // Only `backwork`'s `allowed_mime_types`, which gains Markdown (#9546).
+  '20270102010318_backwork_upload_sort.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

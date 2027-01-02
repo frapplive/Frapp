@@ -56,6 +56,7 @@ import {
   SystemRoleKeys,
 } from '#domain/constants/permissions';
 import { CustomFieldService } from './custom-field.service';
+import { RoleEmailService } from './role-email.service';
 import { RbacService, type RankContext } from './rbac.service';
 import {
   chatTimeoutBlock,
@@ -337,6 +338,7 @@ export class MemberService {
     private readonly chatAttachments: ChatAttachmentService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
+    private readonly roleEmails: RoleEmailService,
   ) {}
 
   /**
@@ -739,6 +741,12 @@ export class MemberService {
         "This member's roles changed while you were saving. Reload and try again.",
       );
     }
+    await this.roleEmails.tellNewHolder(
+      chapterId,
+      member.user_id,
+      member.role_ids,
+      roleIds,
+    );
     return withoutChatTimeout(written);
   }
 

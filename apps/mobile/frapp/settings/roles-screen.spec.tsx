@@ -35,6 +35,24 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
 // Taking a role from one holder (#7898 row 1) writes through this.
 // It reads the member again first (`useTakeRole`), through `get`.
 const memberRoles = vi.hoisted(() => ({ update: vi.fn(), get: vi.fn() }));
+// The emails roles keep (#6598), through the real hooks.
+const roleEmails = vi.hoisted(() => ({
+  offered: false,
+  emails: [] as Record<string, unknown>[],
+  /** Nobody has read them yet, and what reading them comes to. */
+  reading: null as Promise<unknown> | null,
+  post: vi.fn(),
+  remove: vi.fn(),
+}));
+/** The client every read and write not mocked above goes through. */
+const api = {
+  GET: (path: string, ...options: unknown[]): unknown =>
+    path === "/v1/roles/emails"
+      ? roleEmails.reading
+      : memberRoles.get(path, ...options),
+  POST: roleEmails.post,
+  DELETE: roleEmails.remove,
+};
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateMemberRoles: () => ({
@@ -91,11 +109,16 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
-import { CONTROL_WORDS, PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  EVERYONE_ROLE_SYSTEM_KEY,
+  PRESIDENCY_CLAIM_WORDS,
+} from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { menuEntries } from "@/frapp/settings/roles-parts";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { roleEmailKeys } from "@repo/hooks/use-role-emails";
 import { screenText } from "@/test/screen-text";
 
 /** Settings › Chapter › Roles and permissions on the phone (3F5, #7447). */
@@ -106,6 +129,9 @@ describe("the phone's Roles and permissions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     presidency.line = null;
+    roleEmails.offered = false;
+    roleEmails.emails = [];
+    roleEmails.reading = null;
     fixtures.seedRolesSpec(state, {
       groups: [
         fixtures.roleGroupFixture("g-2", "major", "Biology", false, [
@@ -124,13 +150,15 @@ describe("the phone's Roles and permissions", () => {
   });
 
   const draw = async (screen: React.ReactNode) => {
+    const cache = new QueryClient();
+    if (!roleEmails.reading) {
+      const { offered, emails } = roleEmails;
+      cache.setQueryData(roleEmailKeys.list("c1"), { offered, emails });
+    }
     await act(async () => {
       tree = create(
-        <QueryClientProvider client={new QueryClient()}>
-          <FrappClientProvider
-            client={{ GET: memberRoles.get } as never}
-            chapterId="c1"
-          >
+        <QueryClientProvider client={cache}>
+          <FrappClientProvider client={api as never} chapterId="c1">
             <FrappUi>{screen}</FrappUi>
           </FrappClientProvider>
         </QueryClientProvider>,
@@ -753,6 +781,229 @@ describe("the phone's Roles and permissions", () => {
     it("says a role that was deleted", async () => {
       await draw(<RolesPageScreen view="role" item="r-gone" />);
       expect(screenText(tree!)).toContain("This role was deleted");
+    });
+  });
+
+  describe("a role's email (#6598)", () => {
+    const EMAIL = "recruitment@example.com";
+    const keeps = (role_id: string, over: Record<string, unknown> = {}) => ({
+      role_id,
+      email: EMAIL,
+      refused: false,
+      ...over,
+    });
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+    const openRole = async (item: string) => {
+      await draw(<RolesPageScreen view="role" item={item} />);
+      await settle();
+    };
+    /** Somebody in Exec board, who reaches the chairs and not the President. */
+    const asExec = () => {
+      state.permissions = ["members:view", "events:create", "roles:manage"];
+      state.viewer = "u-jordan";
+    };
+    const field = (label: string) =>
+      tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === label &&
+          typeof node.props.onChangeText === "function",
+      );
+    const lockedFor = (reason: string) =>
+      tree!.root
+        .findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            typeof node.props.accessibilityLabel === "string",
+        )
+        .filter((node) => node.props.accessibilityLabel.includes(reason));
+    const more = async () => {
+      const button = named(`More for ${EMAIL}`)[0];
+      await act(async () =>
+        button!.props.onPress({ nativeEvent: { pageX: 300, pageY: 200 } }),
+      );
+    };
+
+    beforeEach(() => {
+      roleEmails.offered = true;
+    });
+
+    it("lands with the rest of the card, or says it couldn't be read", async () => {
+      let answer: ((given: unknown) => void) | undefined;
+      roleEmails.reading = new Promise((resolve) => {
+        answer = resolve;
+      });
+      await openRole("r-rec");
+      expect(screenText(tree!)).not.toContain("Held by");
+      answer!({ data: { offered: true, emails: [] } });
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Held by"));
+      expect(named("Email, Add")).not.toHaveLength(0);
+      act(() => tree!.unmount());
+
+      roleEmails.reading = Promise.resolve({ error: { statusCode: 403 } });
+      await openRole("r-rec");
+      await vi.waitFor(() =>
+        expect(screenText(tree!)).toContain("Couldn't load its email"),
+      );
+      expect(screenText(tree!)).toContain("Held by");
+    });
+
+    it("can only be taken off once the chapter has no Drive folder", async () => {
+      roleEmails.offered = false;
+      roleEmails.emails = [keeps("r-rec")];
+      await openRole("r-rec");
+      await more();
+      expect(screenText(tree!)).toContain("Remove");
+      expect(screenText(tree!)).not.toContain("Change email");
+    });
+
+    it("isn't there before a Drive folder is connected, nor on Everyone", async () => {
+      roleEmails.offered = false;
+      await openRole("r-rec");
+      expect(named("Email, Add")).toHaveLength(0);
+      act(() => tree!.unmount());
+      roleEmails.offered = true;
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          is_system: true,
+          system_key: EVERYONE_ROLE_SYSTEM_KEY,
+        }),
+      ];
+      await openRole("r-all");
+      expect(screenText(tree!)).toContain("Everyone");
+      expect(named("Email, Add")).toHaveLength(0);
+    });
+
+    it("adds one with the code sent to it, under Held by", async () => {
+      roleEmails.post.mockImplementation((path: string) =>
+        Promise.resolve({
+          data: path.endsWith("/confirm")
+            ? keeps("r-rec")
+            : { email: EMAIL, resend_after_seconds: 30 },
+        }),
+      );
+      await openRole("r-rec");
+      const said = screenText(tree!);
+      expect(said.indexOf("Held by")).toBeLessThan(said.indexOf("Email"));
+      expect(said.indexOf("Email")).toBeLessThan(
+        said.indexOf("Can be @mentioned"),
+      );
+      await press("Email, Add");
+      expect(screenText(tree!)).toContain("Add an email to Recruitment Chair");
+      expect(screenText(tree!)).toContain(
+        "For this role's folders in Google Drive.",
+      );
+      await act(async () => field("Email").props.onChangeText(EMAIL));
+      await press("Send code");
+      await settle();
+      expect(named("Confirm")).not.toHaveLength(0);
+      // The last digit sends it, as Confirm does.
+      await act(async () => field("6-digit code").props.onChangeText("123456"));
+      await settle();
+      expect(roleEmails.post).toHaveBeenLastCalledWith(
+        "/v1/roles/{id}/email/confirm",
+        { params: { path: { id: "r-rec" } }, body: { code: "123456" } },
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Email added" }),
+      );
+      expect(screenText(tree!)).toContain(EMAIL);
+      expect(screenText(tree!)).not.toContain("Add an email");
+    });
+
+    it("can't be pressed offline", async () => {
+      state.offline = true;
+      await openRole("r-rec");
+      const [row] = named("Email, Add");
+      expect(row!.props.disabled).toBe(true);
+    });
+
+    it("says when Google won't share with it, and changes it", async () => {
+      roleEmails.emails = [keeps("r-rec", { refused: true })];
+      await openRole("r-rec");
+      expect(screenText(tree!)).toContain(EMAIL);
+      expect(screenText(tree!)).toContain("Google won't share with this email");
+      await more();
+      await press("Change email");
+      expect(screenText(tree!)).toContain("Change Recruitment Chair's email");
+      expect(field("Email").props.value).toBe("");
+    });
+
+    it("removes it after asking, and says a failure", async () => {
+      roleEmails.emails = [keeps("r-rec")];
+      roleEmails.remove.mockResolvedValueOnce({ error: { status: 503 } });
+      await openRole("r-rec");
+      expect(screenText(tree!)).not.toContain("Google won't share");
+      const removeIt = async () => {
+        await more();
+        await press("Remove");
+        expect(screenText(tree!)).toContain("Remove this email?");
+        await press("Remove");
+        await settle();
+      };
+      await removeIt();
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("Couldn't remove the email"),
+        }),
+      );
+      expect(screenText(tree!)).toContain(EMAIL);
+
+      roleEmails.remove.mockResolvedValue({ data: undefined });
+      await removeIt();
+      expect(roleEmails.remove).toHaveBeenLastCalledWith(
+        "/v1/roles/{id}/email",
+        { params: { path: { id: "r-rec" } } },
+      );
+      expect(named("Email, Add")).not.toHaveLength(0);
+    });
+
+    it("lets the President set the President's, whose card is locked", async () => {
+      await openRole("r-pres");
+      expect(lockedFor("Changes with Transfer presidency")).not.toHaveLength(0);
+      await press("Email, Add");
+      expect(screenText(tree!)).toContain("Add an email to President");
+    });
+
+    it("is set only by an officer who holds what the role carries, and removed by any who may edit it", async () => {
+      asExec();
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec"
+          ? { ...role, permissions: ["finances:manage"] }
+          : role,
+      );
+      await openRole("r-rec");
+      expect(screenText(tree!)).toMatch(/Email\nNot set/);
+      expect(lockedFor("Locked for your role")).not.toHaveLength(0);
+      act(() => tree!.unmount());
+
+      roleEmails.emails = [keeps("r-rec")];
+      await openRole("r-rec");
+      await more();
+      expect(screenText(tree!)).toContain("Remove");
+      expect(screenText(tree!)).not.toContain("Change email");
+    });
+
+    it("is a fact with its lock for an officer who can't reach the role", async () => {
+      asExec();
+      roleEmails.emails = [keeps("r-pres")];
+      await openRole("r-pres");
+      expect(screenText(tree!)).toContain(EMAIL);
+      expect(named(`More for ${EMAIL}`)).toHaveLength(0);
+      act(() => tree!.unmount());
+
+      await openRole("r-vp");
+      expect(screenText(tree!)).toMatch(/Email\nNot set/);
+      expect(named("Email, Add")).toHaveLength(0);
+      act(() => tree!.unmount());
+
+      await openRole("r-rec");
+      expect(named("Email, Add")).not.toHaveLength(0);
     });
   });
 

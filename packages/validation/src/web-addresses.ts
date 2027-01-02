@@ -71,8 +71,11 @@ export const WEB_ADDRESS_PARAMS = {
     class: "class",
   },
   backwork: { panel: "panel" },
-  /** Backwork's upload, opened from a class: `department=CHEM&number=1100`. */
-  backworkUpload: { department: "department", number: "number" },
+  /**
+   * Backwork's upload, opened from a class (`department=CHEM&number=1100`),
+   * and the file open on it (`file=<id>`).
+   */
+  backworkUpload: { department: "department", number: "number", file: "file" },
   events: {
     day: "day",
     event: EVENT_LINK_PARAM,
@@ -200,7 +203,14 @@ export function memberWebHref(userId: string): string {
  * acted on, and a reload reopens it empty.
  */
 export const DOCKED_PANELS = {
-  documents: { upload: "upload", import: "import" },
+  documents: {
+    upload: "upload",
+    import: "import",
+    // Google Drive's settings over Resources (#7505), and the list an officer
+    // reads before access in Drive follows Frapp (#6598).
+    drive: "drive",
+    driveAccess: "drive-access",
+  },
   backwork: { upload: "upload", cleanup: "cleanup" },
   photos: { add: "add" },
   suggestions: { new: "new" },
@@ -909,6 +919,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/backwork/upload",
     params: Object.values(P.backworkUpload),
+    ids: [P.backworkUpload.file],
+    frappMissing: {
+      [P.backworkUpload.file]:
+        "An upload is open only on the device its files are on.",
+    },
     phone: null,
   },
   { path: "/affiliations", params: [], phone: null },

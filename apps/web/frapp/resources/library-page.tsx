@@ -27,7 +27,11 @@ import {
   resourcesPlaceAdds,
   startsMinutes,
 } from "@repo/hooks/resources-page-model";
-import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  DOCKED_PANELS,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -43,7 +47,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useBackworkMenu } from "./backwork/backwork-menu";
 import { BACKWORK_UPLOAD_PATH } from "./backwork/backwork-paths";
-import { DrivePane } from "./drive-settings";
+import { DriveAccessPane, DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
 import { FolderImportPane } from "./folder-import";
 import { NewMinutesPane } from "./new-minutes";
@@ -87,6 +91,7 @@ import { useRouter } from "@repo/ui/web/page-move";
  * The pane turns into the job an address names: `?document=<id>` a file
  * (`resource-file.tsx`), `?panel=upload` Upload over the place,
  * `?panel=import` Import a folder, `?panel=drive` Drive's settings,
+ * `?panel=drive-access` who would lose and get access in Drive (#6598),
  * `?access=<id>` a folder's or a file's Permissions, and
  * `?type=minutes&new=minutes` New minutes, for whoever may do each.
  * `?type=minutes` alone stands in the Minutes folder, and New's `?new=1` is
@@ -253,9 +258,15 @@ export function LibraryPage({
     return <FolderImportPane data={data} onBack={backToPlace} />;
   }
   // Drive's settings, for whoever manages the documents (3C13, #7505): the
-  // Drive symbol's Drive settings for one without Settings' Resources page.
-  if (panelParam === "drive" && data.viewer.manages) {
-    return <DrivePane onBack={backToPlace} />;
+  // Drive symbol's Drive settings for one without Settings' Resources page,
+  // and the review opened from them (#6598).
+  if (data.viewer.manages) {
+    if (panelParam === DOCKED_PANELS.documents.drive) {
+      return <DrivePane onBack={backToPlace} />;
+    }
+    if (panelParam === DOCKED_PANELS.documents.driveAccess) {
+      return <DriveAccessPane />;
+    }
   }
   if (accessParam && data.index) {
     if (accessFolder && accessFolder.my_level === "manage") {
@@ -268,7 +279,13 @@ export function LibraryPage({
       );
     }
     if (accessFile.doc) {
-      return <FileAccessPane doc={accessFile.doc} onBack={backToPlace} />;
+      return (
+        <FileAccessPane
+          doc={accessFile.doc}
+          driveFollows={data.driveFollows}
+          onBack={backToPlace}
+        />
+      );
     }
     if (accessFile.failed) {
       return (

@@ -48,6 +48,7 @@ import type { Member } from '#domain/entities/member.entity';
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
+import { RoleEmailService } from './role-email.service';
 import { RushMarkService } from './rush-mark.service';
 import type { RankContext } from '#domain/utils/rank-context';
 import {
@@ -111,6 +112,7 @@ describe('InviteService', () => {
   let mockRushMarks: jest.Mocked<
     Pick<RushMarkService, 'markJoinedWith' | 'requireInvitable'>
   >;
+  let mockRoleEmails: jest.Mocked<Pick<RoleEmailService, 'tellNewHolder'>>;
   let mockChapterRepo: jest.Mocked<IChapterRepository>;
   let mockLegalAcceptance: jest.Mocked<
     Pick<LegalAcceptanceService, 'requireOrAccept'>
@@ -268,6 +270,7 @@ describe('InviteService', () => {
       markJoinedWith: jest.fn().mockResolvedValue(false),
       requireInvitable: jest.fn().mockResolvedValue(undefined),
     };
+    mockRoleEmails = { tellNewHolder: jest.fn().mockResolvedValue(undefined) };
     // #422: `resolveInviteRole` reads `chapters.default_invite_role_id`
     // through the chapter repository whenever the caller does not name a
     // role. Defaults to "no default configured", which is the pre-#422 world
@@ -325,6 +328,7 @@ describe('InviteService', () => {
         { provide: RbacService, useValue: mockRbac },
         { provide: SCHOOL_REPOSITORY, useValue: mockSchoolRepo },
         { provide: RushMarkService, useValue: mockRushMarks },
+        { provide: RoleEmailService, useValue: mockRoleEmails },
       ],
     }).compile();
 
@@ -1055,6 +1059,13 @@ describe('InviteService', () => {
       joined_via_invite_id: 'inv-1',
     });
     expect(result).toMatchObject({ chapterId: 'ch-1', memberId: 'member-1' });
+    // Told to change the password of any email the role keeps (#6598).
+    expect(mockRoleEmails.tellNewHolder).toHaveBeenCalledWith(
+      'ch-1',
+      'user-2',
+      [],
+      [memberRole.id],
+    );
     // Activation funnel step 3 (#267) — recorded only on a successful join.
     expect(mockActivation.record).toHaveBeenCalledWith(
       'ch-1',

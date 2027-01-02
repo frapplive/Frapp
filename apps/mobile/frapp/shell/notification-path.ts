@@ -97,6 +97,11 @@ export function notificationPath(
       return serviceReviewPath();
     case "billing":
       return settingsPageRoute({ id: "billing" });
+    case "role":
+      return settingsPageRoute(
+        { id: "roles" },
+        { view: "role", item: opens.roleId },
+      );
     case "card-channel":
       return CARD_CHANNEL_PATH;
     case "bid-vote":
@@ -131,6 +136,8 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
       return ["settings-page/points-and-hours"];
     case "billing":
       return ["settings-page/billing"];
+    case "role":
+      return ["settings-page/roles"];
     case "card-channel":
       return ["settings-page/recruitment"];
     case "council-chapters":

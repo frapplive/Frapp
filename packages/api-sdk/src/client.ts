@@ -188,6 +188,8 @@ const TIMEOUT_BY_ROUTE: Readonly<Record<string, number>> = {
   "POST /v1/ai/act": REQUEST_TIMEOUT_MS.model,
   "POST /v1/ai/act/event-audience": REQUEST_TIMEOUT_MS.model,
   "POST /v1/ai/away-summary": REQUEST_TIMEOUT_MS.model,
+  "POST /v1/backwork/sort": REQUEST_TIMEOUT_MS.model,
+  "POST /v1/backwork/find-names": REQUEST_TIMEOUT_MS.model,
   // Copies the whole file out of Google Drive before it answers.
   "POST /v1/google-drive-links": REQUEST_TIMEOUT_MS.model,
 };

@@ -12,6 +12,8 @@ export interface ChapterDriveSyncResult {
   skipped_count?: number;
   /** Folders Google wouldn't open. */
   folders_left_out?: number;
+  /** Folders in it that another chapter connected first. */
+  folders_elsewhere?: number;
   /** Set to bring the next sync forward (more to copy) or push it back. */
   sync_due_at?: string;
 }
@@ -37,15 +39,10 @@ export interface IChapterDriveRepository {
     chapterId: string,
     folderIds: string[],
   ): Promise<boolean>;
-  /**
-   * The folders other chapters connected before `connectedAt` and still
-   * have live. The first chapter to connect a folder keeps it: a later
-   * connection whose tree holds it skips it (#5185).
-   */
-  folderIdsConnectedEarlierElsewhere(
+  /** The folders other chapters have connected and live, and since when. */
+  foldersConnectedElsewhere(
     chapterId: string,
-    connectedAt: string,
-  ): Promise<Set<string>>;
+  ): Promise<Pick<ChapterDriveConnection, 'folder_id' | 'created_at'>[]>;
   /** Makes the chapter's live connection due now. False when there is none. */
   markDue(chapterId: string, now: Date): Promise<boolean>;
   /**

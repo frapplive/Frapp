@@ -9,17 +9,17 @@ import {
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 
 // Each provider has its own spec; here they only have to pass children on.
-const { passThrough, sessionProviderProps, endBulkSessions } = vi.hoisted(
+const { passThrough, sessionProviderProps, endBackworkSessions } = vi.hoisted(
   () => ({
     passThrough: ({ children }: { children: ReactNode }) => children,
     sessionProviderProps: {
       onAccountSwap: undefined as
         ((authUserId: string | null) => void) | undefined,
     },
-    endBulkSessions: vi.fn(),
+    endBackworkSessions: vi.fn(),
   }),
 );
-vi.mock("@/lib/backwork-bulk/session", () => ({ endBulkSessions }));
+vi.mock("@/lib/backwork-upload/session", () => ({ endBackworkSessions }));
 vi.mock("@/lib/providers/query-provider", () => ({
   QueryProvider: passThrough,
 }));
@@ -84,6 +84,6 @@ describe("AppProviders ends another account's bulk uploads (#6447)", () => {
       </AppProviders>,
     );
     sessionProviderProps.onAccountSwap?.("auth-user-b");
-    expect(endBulkSessions).toHaveBeenCalledWith({ except: "auth-user-b" });
+    expect(endBackworkSessions).toHaveBeenCalledWith({ except: "auth-user-b" });
   });
 });

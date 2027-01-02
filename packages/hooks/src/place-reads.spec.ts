@@ -185,6 +185,8 @@ describe("folderRead", () => {
         { ...folderRow("Rush", { id: "f-rush" }), files: 1, changed_at: null },
       ],
       documents: [documentRow("Budget", { folder: "Rush" })],
+      drive_follows: false,
+      link_google: false,
     });
     return queryClient;
   };

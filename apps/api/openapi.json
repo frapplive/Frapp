@@ -2336,113 +2336,6 @@
         ]
       }
     },
-    "/v1/roles/transfer-presidency": {
-      "post": {
-        "operationId": "RbacController_transferPresidency_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransferPresidencyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Transfer presidency to another member",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
-    "/v1/roles/presidency-claim-status": {
-      "get": {
-        "operationId": "RbacController_presidencyClaimStatus_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PresidencyClaimStatusDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Whether the caller may claim the chapter's vacant presidency",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
-    "/v1/roles/claim-presidency": {
-      "post": {
-        "operationId": "RbacController_claimPresidency_v1",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Claim the chapter's vacant presidency",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
     "/v1/role-tiers": {
       "get": {
         "operationId": "RoleTierController_list_v1",
@@ -9694,6 +9587,301 @@
         ]
       }
     },
+    "/v1/roles/emails": {
+      "get": {
+        "operationId": "RoleEmailController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The email each role has for the chapter’s Google Drive",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/{id}/email": {
+      "post": {
+        "description": "For whoever may edit the role; the President’s is only the President’s to set. Refused as `POST /v1/users/me/contact-emails` is, under the same limits.",
+        "operationId": "RoleEmailController_sendCode_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendContactEmailCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentContactEmailCodeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a code to an email for a role",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      },
+      "delete": {
+        "operationId": "RoleEmailController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a role’s email off it",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/{id}/email/confirm": {
+      "post": {
+        "description": "Keeps the address the caller’s newest code for this role went to, in place of any before it. Refused as `POST /v1/users/me/contact-emails/confirm` is.",
+        "operationId": "RoleEmailController_confirm_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a role’s email with its code",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/transfer-presidency": {
+      "post": {
+        "operationId": "PresidencyController_transferPresidency_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferPresidencyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Transfer presidency to another member",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/presidency-claim-status": {
+      "get": {
+        "operationId": "PresidencyController_presidencyClaimStatus_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresidencyClaimStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the caller may claim the chapter's vacant presidency",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/claim-presidency": {
+      "post": {
+        "operationId": "PresidencyController_claimPresidency_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim the chapter's vacant presidency",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
     "/v1/invites/details": {
       "post": {
         "description": "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.",
@@ -13239,6 +13427,100 @@
         ]
       }
     },
+    "/v1/backwork/upload-urls": {
+      "post": {
+        "operationId": "BackworkController_requestUploadUrls_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestBackworkUploadUrlsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackworkUploadUrlsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get signed upload URLs for up to 25 files",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
+    "/v1/backwork/batch": {
+      "post": {
+        "operationId": "BackworkController_confirmUploads_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBackworkUploadsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackworkConfirmResultsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm up to 25 uploads with their details; each succeeds or fails on its own",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
     "/v1/backwork": {
       "post": {
         "operationId": "BackworkController_confirmUpload_v1",
@@ -13440,6 +13722,46 @@
         ]
       }
     },
+    "/v1/backwork/drafts/each": {
+      "patch": {
+        "operationId": "BackworkController_editDrafts_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBackworkDraftsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit several of the caller's drafts, each its own way",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
     "/v1/backwork/drafts/publish": {
       "post": {
         "operationId": "BackworkController_publishDrafts_v1",
@@ -13533,6 +13855,52 @@
         ]
       }
     },
+    "/v1/backwork/drafts/{id}/preview": {
+      "get": {
+        "operationId": "BackworkController_draftPreview_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPreviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one of the caller's Word, Excel or PowerPoint drafts as a PDF to show in place",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
     "/v1/backwork/drafts/{id}/check": {
       "post": {
         "operationId": "BackworkController_checkDraft_v1",
@@ -13576,7 +13944,7 @@
             "bearer": []
           }
         ],
-        "summary": "Mark one of the caller's drafts' pages checked, with its file flattened again when a box was added",
+        "summary": "Mark one of the caller's drafts' pages checked, with its file made again when its boxes changed",
         "tags": [
           "Backwork"
         ]
@@ -30602,6 +30970,7 @@
     },
     "/v1/backwork/drafts/{id}/fill": {
       "post": {
+        "deprecated": true,
         "description": "Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.",
         "operationId": "BackworkFillController_fill_v1",
         "parameters": [
@@ -30651,6 +31020,114 @@
           }
         ],
         "summary": "Propose fields for one of the caller's drafts from its redacted text",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
+    "/v1/backwork/sort": {
+      "post": {
+        "description": "Reads only what is sent: the file and folder names, and opening words the device has already taken names out of. Saves nothing. A detail the answer guessed at is named in `unsure`.",
+        "operationId": "BackworkSortController_sort_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SortBackworkFilesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SortBackworkFilesResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`)."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Propose every file's details from a folder's names and opening words",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
+    "/v1/backwork/find-names": {
+      "post": {
+        "description": "For pages with no text of their own. The pictures are read once and never stored. Boxes are shares of the page.",
+        "operationId": "BackworkSortController_findNames_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindBackworkNamesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindBackworkNamesResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`)."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find the names on scanned pages, so the device can cover them",
         "tags": [
           "Backwork"
         ]
@@ -32232,6 +32709,153 @@
           }
         ],
         "summary": "Sync the connected folder now.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/google-drive/access/review": {
+      "post": {
+        "operationId": "GoogleDriveController_startAccessReview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start reading who can open each folder in Google Drive, before turning access on. Changes nothing in Drive. Asking again shows the reading already going, or one just done. Answers 409 `google_drive.make_editor` while Frapp is only a Viewer on the folder, and `google_drive.shared_drive` for a folder in a shared drive.",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "get": {
+        "operationId": "GoogleDriveController_accessReview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who would lose and get access in Google Drive if it followed Frapp. Answers 404 with no review going, and 409 `google_drive.access_changed` when it has to be read again.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/google-drive/access": {
+      "post": {
+        "operationId": "GoogleDriveController_turnAccessOn_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnOnGoogleDriveAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show.",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "delete": {
+        "operationId": "GoogleDriveController_turnAccessOff_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there.",
         "tags": [
           "Documents"
         ]
@@ -38311,41 +38935,6 @@
           "role_ids"
         ]
       },
-      "TransferPresidencyDto": {
-        "type": "object",
-        "properties": {
-          "target_member_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "target_member_id"
-        ]
-      },
-      "PresidencyClaimStatusDto": {
-        "type": "object",
-        "properties": {
-          "needs_president": {
-            "type": "boolean",
-            "description": "Whether the chapter currently has no President."
-          },
-          "eligible": {
-            "type": "boolean",
-            "description": "Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now."
-          },
-          "next_role_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of the eligible role, or null when no role below President has any member at all (the \"Frapp support intervenes\" case)."
-          }
-        },
-        "required": [
-          "needs_president",
-          "eligible",
-          "next_role_name"
-        ]
-      },
       "RoleTierDto": {
         "type": "object",
         "properties": {
@@ -43982,6 +44571,81 @@
           "recent"
         ]
       },
+      "RoleEmailDto": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "boolean",
+            "description": "Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account."
+          }
+        },
+        "required": [
+          "role_id",
+          "email",
+          "refused"
+        ]
+      },
+      "RoleEmailsDto": {
+        "type": "object",
+        "properties": {
+          "offered": {
+            "type": "boolean",
+            "description": "Whether roles can have an email here: once the chapter has connected a Google Drive folder"
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleEmailDto"
+            }
+          }
+        },
+        "required": [
+          "offered",
+          "emails"
+        ]
+      },
+      "TransferPresidencyDto": {
+        "type": "object",
+        "properties": {
+          "target_member_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "target_member_id"
+        ]
+      },
+      "PresidencyClaimStatusDto": {
+        "type": "object",
+        "properties": {
+          "needs_president": {
+            "type": "boolean",
+            "description": "Whether the chapter currently has no President."
+          },
+          "eligible": {
+            "type": "boolean",
+            "description": "Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now."
+          },
+          "next_role_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the eligible role, or null when no role below President has any member at all (the \"Frapp support intervenes\" case)."
+          }
+        },
+        "required": [
+          "needs_president",
+          "eligible",
+          "next_role_name"
+        ]
+      },
       "InviteSharerDto": {
         "type": "object",
         "properties": {
@@ -48668,6 +49332,36 @@
           "resource_id"
         ]
       },
+      "RequestBackworkUploadUrlsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestBackworkUploadUrlDto"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "BackworkUploadUrlsResponseDto": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "description": "One per file, in the order sent",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkUploadUrlResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tickets"
+        ]
+      },
       "ConfirmBackworkUploadDto": {
         "type": "object",
         "properties": {
@@ -48722,8 +49416,10 @@
               "Homework",
               "Lab",
               "Project",
+              "Activity",
               "Study Guide",
               "Notes",
+              "Slides",
               "Other"
             ]
           },
@@ -48748,6 +49444,21 @@
               "type": "string"
             }
           },
+          "unsure": {
+            "type": "array",
+            "nullable": true,
+            "description": "For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "department_code",
+                "professor_name",
+                "semester",
+                "assignment_type",
+                "document_variant"
+              ]
+            }
+          },
           "storage_path": {
             "type": "string",
             "description": "Storage path returned from upload-url"
@@ -48767,12 +49478,63 @@
           },
           "pages_checked": {
             "type": "boolean",
-            "description": "For a draft: false when it was saved without anyone looking at its pages (bulk upload's \"Save the rest\"). Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked."
+            "description": "For a draft: false when one of its pages may still show a name. Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked."
           }
         },
         "required": [
           "storage_path",
           "file_hash"
+        ]
+      },
+      "ConfirmBackworkUploadsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmBackworkUploadDto"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "BackworkConfirmResultDto": {
+        "type": "object",
+        "properties": {
+          "storage_path": {
+            "type": "string",
+            "description": "The storage path this result is for"
+          },
+          "resource": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The saved resource or draft, when it was saved"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why it was not saved, in words to show, when it was not"
+          }
+        },
+        "required": [
+          "storage_path"
+        ]
+      },
+      "BackworkConfirmResultsDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "description": "One result per file, in the order sent",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkConfirmResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
         ]
       },
       "BackworkFieldsDto": {
@@ -48829,8 +49591,10 @@
               "Homework",
               "Lab",
               "Project",
+              "Activity",
               "Study Guide",
               "Notes",
+              "Slides",
               "Other"
             ]
           },
@@ -48853,6 +49617,21 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "unsure": {
+            "type": "array",
+            "nullable": true,
+            "description": "For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "department_code",
+                "professor_name",
+                "semester",
+                "assignment_type",
+                "document_variant"
+              ]
             }
           }
         }
@@ -48880,6 +49659,49 @@
         "required": [
           "ids",
           "fields"
+        ]
+      },
+      "EditBackworkDraftDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "Fields to set on this draft. Fields left out keep their value; a field sent as null clears it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BackworkFieldsDto"
+              }
+            ]
+          },
+          "pages_checked": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published."
+          }
+        },
+        "required": [
+          "id",
+          "fields"
+        ]
+      },
+      "EditBackworkDraftsDto": {
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "maxItems": 50,
+            "description": "The caller's drafts. Other ids are left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditBackworkDraftDto"
+            }
+          }
+        },
+        "required": [
+          "drafts"
         ]
       },
       "PublishBackworkDraftsDto": {
@@ -48948,16 +49770,45 @@
           "url"
         ]
       },
+      "DocumentPreviewDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "converting",
+              "none",
+              "failed"
+            ],
+            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over."
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Signed link to the PDF copy; null unless `ready`"
+          }
+        },
+        "required": [
+          "state",
+          "url"
+        ]
+      },
       "CheckBackworkDraftDto": {
         "type": "object",
         "properties": {
           "storage_path": {
             "type": "string",
-            "description": "Storage path from upload-url of the file flattened again with the boxes added during the check. Leave out when no box was added."
+            "description": "Storage path from upload-url of the file made again with the boxes as the uploader left them. Leave out when no box changed."
           },
           "file_hash": {
             "type": "string",
             "description": "SHA-256 hash of that file. Required with storage_path."
+          },
+          "pages_checked": {
+            "type": "boolean",
+            "default": true,
+            "description": "False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published."
           }
         }
       },
@@ -59046,11 +59897,21 @@
             "items": {
               "$ref": "#/components/schemas/ChapterDocumentDto"
             }
+          },
+          "drive_follows": {
+            "type": "boolean",
+            "description": "Whether who opens the connected Google Drive folder's files in Drive follows who sees their folders here (#6598). While it does, one of those files can't have a who-can-see list of its own."
+          },
+          "link_google": {
+            "type": "boolean",
+            "description": "Whether the caller has to link a Google account before those files open for them in Google Drive"
           }
         },
         "required": [
           "folders",
-          "documents"
+          "documents",
+          "drive_follows",
+          "link_google"
         ]
       },
       "DocumentsAnyDto": {
@@ -59548,30 +60409,6 @@
           "event_id",
           "downloadUrl",
           "forcedDownloadUrl"
-        ]
-      },
-      "DocumentPreviewDto": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "ready",
-              "converting",
-              "none",
-              "failed"
-            ],
-            "description": "`ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over."
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "description": "Signed link to the PDF copy; null unless `ready`"
-          }
-        },
-        "required": [
-          "state",
-          "url"
         ]
       },
       "SendDocumentDto": {
@@ -66069,6 +66906,238 @@
           "status"
         ]
       },
+      "BackworkSortFileDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The caller's own name for the file, sent back with its answer"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Its folders and name, as they are on the device",
+            "example": "CHEM 1010/Exams/exam 2 key.pdf"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1500,
+            "description": "Its opening words. The device leaves out every word under a box."
+          }
+        },
+        "required": [
+          "ref",
+          "path"
+        ]
+      },
+      "SortBackworkFilesDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkSortFileDto"
+            }
+          },
+          "course": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The class the upload was opened from, such as \"CHEM 1010\""
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "BackworkSortedFileDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/BackworkFieldsDto"
+          },
+          "unsure": {
+            "type": "array",
+            "description": "The details among `fields` that are guesses",
+            "items": {
+              "type": "string",
+              "enum": [
+                "department_code",
+                "professor_name",
+                "semester",
+                "assignment_type",
+                "document_variant"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ref",
+          "fields",
+          "unsure"
+        ]
+      },
+      "SortBackworkFilesResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "refused",
+              "unavailable",
+              "invalid_output"
+            ],
+            "description": "`ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again)."
+          },
+          "files": {
+            "description": "A file that could not be sorted is left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkSortedFileDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "files"
+        ]
+      },
+      "BackworkNamesPageDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The caller's own name for the page, sent back with its answer"
+          },
+          "image": {
+            "type": "string",
+            "maxLength": 700000,
+            "description": "The page as a JPEG, base64, without a data: prefix"
+          },
+          "width": {
+            "type": "number",
+            "description": "The picture's width in pixels",
+            "maximum": 2000
+          },
+          "height": {
+            "type": "number",
+            "description": "The picture's height in pixels",
+            "maximum": 2000
+          }
+        },
+        "required": [
+          "ref",
+          "image",
+          "width",
+          "height"
+        ]
+      },
+      "FindBackworkNamesDto": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkNamesPageDto"
+            }
+          }
+        },
+        "required": [
+          "pages"
+        ]
+      },
+      "BackworkNameBoxDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "description": "Share of the page's width from its left"
+          },
+          "y": {
+            "type": "number",
+            "description": "Share of the page's height from its top"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ]
+      },
+      "BackworkNamesFoundDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkNameBoxDto"
+            }
+          },
+          "sure": {
+            "type": "boolean",
+            "description": "False when something on the page may be a name and could not be read, so a person should look"
+          },
+          "filled_in": {
+            "type": "boolean",
+            "description": "Someone wrote answers, working or a score on it"
+          },
+          "heading": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its printed top says it is, without anyone's name"
+          }
+        },
+        "required": [
+          "ref",
+          "boxes",
+          "sure",
+          "filled_in",
+          "heading"
+        ]
+      },
+      "FindBackworkNamesResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "refused",
+              "unavailable",
+              "invalid_output"
+            ],
+            "description": "`ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again)."
+          },
+          "pages": {
+            "description": "A page that could not be read is left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackworkNamesFoundDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "pages"
+        ]
+      },
       "AiReportPolicyDto": {
         "type": "object",
         "properties": {
@@ -67188,6 +68257,112 @@
           "who_can_see"
         ]
       },
+      "GoogleDriveAccessProblem": {
+        "type": "string",
+        "enum": [
+          "make_editor",
+          "shared_drive",
+          "no_access",
+          "folder",
+          "nobody",
+          "waiting",
+          "google"
+        ],
+        "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying)."
+      },
+      "GoogleDriveAccessNoAccountDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their highest role, or the role whose email it is"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address Google won’t share with, most often because it is no Google account"
+          }
+        },
+        "required": [
+          "user_id",
+          "role_id",
+          "role_name",
+          "address"
+        ]
+      },
+      "GoogleDriveAccessDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "review",
+              "on"
+            ],
+            "description": "`review` while an officer looks at who would lose access; nothing has changed in Drive yet."
+          },
+          "updating": {
+            "type": "boolean",
+            "description": "Whether Frapp is changing who can open folders now"
+          },
+          "folders_done": {
+            "type": "number",
+            "description": "Folders that are read, or already match"
+          },
+          "folders_total": {
+            "type": "number"
+          },
+          "checked_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When every folder last matched Frapp. Null before that."
+          },
+          "problem": {
+            "nullable": true,
+            "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessProblem"
+              }
+            ]
+          },
+          "problem_folder": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder Google refuses, for `folder`. Null too when the caller can’t see it."
+          },
+          "refused": {
+            "description": "Members and roles whose only address Google won’t share with, so they open nothing in Drive",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessNoAccountDto"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "updating",
+          "folders_done",
+          "folders_total",
+          "checked_at",
+          "problem",
+          "problem_folder",
+          "refused"
+        ]
+      },
       "GoogleDriveStatusDto": {
         "type": "object",
         "properties": {
@@ -67218,13 +68393,24 @@
                 "$ref": "#/components/schemas/GoogleDriveConnectionDto"
               }
             ]
+          },
+          "access": {
+            "nullable": true,
+            "description": "Whether who can open the folder in Google Drive follows Frapp (#6598). Null with no folder connected.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessDto"
+              }
+            ]
           }
         },
         "required": [
           "available",
           "service_account_email",
           "picker",
-          "connection"
+          "connection",
+          "access"
         ]
       },
       "ConnectGoogleDriveDto": {
@@ -67274,6 +68460,223 @@
         "required": [
           "folder_id",
           "access_token"
+        ]
+      },
+      "GoogleDriveAccessFolderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its path below the connected folder, as Documents shows it"
+          },
+          "can": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "writer"
+            ],
+            "description": "Can view, or can edit"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "can"
+        ]
+      },
+      "GoogleDriveAccessLosingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "member",
+              "role",
+              "account",
+              "group",
+              "domain",
+              "link"
+            ],
+            "description": "`account` is a Google account nobody in the chapter signs in with; `link` is anyone with the link."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The role whose email it is"
+          },
+          "role_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address Google lists; null for a link"
+          },
+          "every_folder": {
+            "type": "boolean",
+            "description": "Loses every folder"
+          },
+          "folders": {
+            "description": "Folders they can’t open any more, without those inside one of them",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          },
+          "view_only": {
+            "description": "Folders they can still open and no longer change",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "user_id",
+          "role_id",
+          "role_name",
+          "address",
+          "every_folder",
+          "folders",
+          "view_only"
+        ]
+      },
+      "GoogleDriveAccessGettingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "role",
+              "group",
+              "everyone"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The role’s or pledge class’s id; null for everyone"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "user_ids": {
+            "description": "The members who get a folder they can’t open now",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The role’s own email, when it gets one"
+          },
+          "every_folder": {
+            "type": "boolean"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "color",
+          "user_ids",
+          "email",
+          "every_folder",
+          "folders"
+        ]
+      },
+      "GoogleDriveAccessReviewDto": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "False while folders are being read; the lists are then empty"
+          },
+          "folders_done": {
+            "type": "number"
+          },
+          "folders_total": {
+            "type": "number"
+          },
+          "problem": {
+            "nullable": true,
+            "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessProblem"
+              }
+            ]
+          },
+          "seen": {
+            "type": "string",
+            "nullable": true,
+            "description": "Sent back to turn access on, so it does only what these lists say. Null until ready."
+          },
+          "losing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessLosingDto"
+            }
+          },
+          "getting": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessGettingDto"
+            }
+          },
+          "no_account": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessNoAccountDto"
+            }
+          }
+        },
+        "required": [
+          "ready",
+          "folders_done",
+          "folders_total",
+          "problem",
+          "seen",
+          "losing",
+          "getting",
+          "no_account"
+        ]
+      },
+      "TurnOnGoogleDriveAccessDto": {
+        "type": "object",
+        "properties": {
+          "seen": {
+            "type": "string",
+            "description": "The review’s `seen`"
+          }
+        },
+        "required": [
+          "seen"
         ]
       },
       "GoogleDriveLinkInfoDto": {

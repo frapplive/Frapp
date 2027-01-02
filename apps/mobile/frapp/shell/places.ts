@@ -165,8 +165,10 @@ export const SHELL_PATHS = {
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
-  /** One file to Backwork, from its heading or a class: `backworkUploadPath`. */
+  /** Files to Backwork, from its heading or a class: `backworkUploadPath`. */
   backworkUpload: "/backwork-upload",
+  /** One of them, opened over the rest: `backworkUploadFilePath`. */
+  backworkUploadFile: "/backwork-upload-file",
   /** A folder's or a file's Permissions, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/resource-access",
   /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
@@ -614,6 +616,11 @@ export function backworkUploadPath(
   return `${SHELL_PATHS.backworkUpload}${backworkUploadSearch(course)}`;
 }
 
+/** The file of an upload to open, by its own id or its draft's. */
+export const BACKWORK_FILE_PARAM = WEB_ADDRESS_PARAMS.backworkUpload.file;
+export const backworkUploadFilePath = (id: string): string =>
+  `${SHELL_PATHS.backworkUploadFile}?${BACKWORK_FILE_PARAM}=${encodeURIComponent(id)}`;
+
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
@@ -948,6 +955,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.backworkUpload,
+  SHELL_PATHS.backworkUploadFile,
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,

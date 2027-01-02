@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import React from "react";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -73,6 +74,14 @@ globalThis.ExpoModulesCore_ExpoGlobal = {
 };
 // @ts-expect-error mocking
 globalThis.ExpoModulesCore_NativeModulesProxy = {};
+
+// Hashes with Node's own digest: `expo-crypto` needs its native module on import.
+vi.mock("expo-crypto", () => ({
+  CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+  digest: async (_algorithm: string, data: Uint8Array) =>
+    createHash("sha256").update(data).digest(),
+  randomUUID: () => globalThis.crypto.randomUUID(),
+}));
 
 // The root `expo-file-system` package calls `requireNativeModule("FileSystem")`
 // on import, which fails under Vitest. Kept beside the legacy mock below while
@@ -525,6 +534,7 @@ vi.mock("react-native-gesture-handler", () => {
       "numberOfTaps",
       "runOnJS",
       "minDistance",
+      "maxPointers",
       "activeOffsetX",
       "activeOffsetY",
       "failOffsetX",

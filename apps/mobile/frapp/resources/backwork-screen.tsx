@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   BACKWORK_SHOWN,
-  BACKWORK_UPLOAD_WORDS,
   BACKWORK_WORDS as WORDS,
   CLASSES_SHOWN,
   RESOURCES_WORDS,
@@ -56,8 +55,8 @@ import { Section } from "./section";
 /**
  * Backwork on the phone (`/resources?view=backwork`): its classes as cards,
  * then the files added last. A search or a filter lists the files it finds
- * instead. Upload, here and in a class, adds one file; the officer's tidying
- * and uploading many at once are on the web alone.
+ * instead. Upload, here and in a class, adds files; the officer's tidying is on
+ * the web alone.
  */
 export function BackworkScreen({
   title,
@@ -76,7 +75,7 @@ export function BackworkScreen({
   const upload = (course: BackworkClass["course"]) =>
     viewer.uploads && !chatOnly
       ? {
-          label: BACKWORK_UPLOAD_WORDS.upload,
+          label: WORDS.upload,
           symbol: "upload" as const,
           unmet: hold,
           onPress: () => router.push(asRoute(backworkUploadPath(course))),
@@ -231,9 +230,13 @@ function ClassesScreen({
         <ReadOnlyRow />
         {drafts > 0 ? (
           <AtInset>
-            <Text style={styles.line}>
-              {`${WORDS.drafts(drafts)}. ${WORDS.finishOnWeb}.`}
-            </Text>
+            <View style={styles.drafts}>
+              <Text style={styles.line}>{WORDS.drafts(drafts)}</Text>
+              <LinkButton
+                label={WORDS.reviewDrafts}
+                onPress={() => router.push(asRoute(backworkUploadPath()))}
+              />
+            </View>
           </AtInset>
         ) : null}
         {has ? <ActiveFilterChips filters={search.filterRows} /> : null}
@@ -348,5 +351,6 @@ function NotRead({ library }: { library: BackworkLibrary }) {
 const styles = StyleSheet.create({
   page: { gap: space[6] },
   all: { alignItems: "center" },
+  drafts: { alignItems: "flex-start", gap: space[1] },
   line: { ...text("label"), color: color.textMuted },
 });

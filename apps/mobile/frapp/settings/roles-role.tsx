@@ -15,8 +15,12 @@ import {
   ROLE_CHANNELS_WORDS,
   useRoleChannels,
 } from "@repo/hooks/role-channels";
-import { rolesViewState } from "@repo/hooks/roles-view-model";
 import {
+  ROLE_EMAIL_WORDS,
+  type RoleEmailKept,
+} from "@repo/hooks/use-role-emails";
+import {
+  useOpenedRole,
   useRoleOverrides,
   useRoleOwnSwitches,
   useRoleView,
@@ -62,15 +66,22 @@ import { RolePlate } from "./role-plate";
  */
 export function RoleScreen({ roleId }: { roleId: string | undefined }) {
   const data = useRolesPageData();
-  const role = data.roles.find((candidate) => candidate.id === roleId) ?? null;
-  const state = rolesViewState(data, "roles", role !== null);
+  const { role, email, state } = useOpenedRole(data, roleId);
   if (state !== "ready" || !role) {
     return <ScreenFallback state={state} data={data} what="role" />;
   }
-  return <RoleBody key={role.id} data={data} role={role} />;
+  return <RoleBody key={role.id} data={data} role={role} email={email} />;
 }
 
-function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
+function RoleBody({
+  data,
+  role,
+  email,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  email: RoleEmailKept;
+}) {
   const { reach } = data;
   const isOffline = useOffline();
   const router = useRouter();
@@ -87,12 +98,26 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       header={<Header title={role.name} more={menuEntries(view.menu)} />}
     >
       <View style={rolesStyles.groups}>
-        <RolePlate data={data} role={role} view={view} isOffline={isOffline} />
+        <RolePlate
+          data={data}
+          role={role}
+          view={view}
+          email={email}
+          isOffline={isOffline}
+        />
         {data.membersQuery.isError && !data.membersQuery.data ? (
           <ErrorCard
             title={ROLES_PAGE_WORDS.membersFailed}
             error={data.membersQuery.error}
             onRetry={() => void data.membersQuery.refetch()}
+          />
+        ) : null}
+        {email.failed ? (
+          <ErrorCard
+            title={ROLE_EMAIL_WORDS.readFailed}
+            error={email.failed.error}
+            onRetry={email.failed.retry}
+            retrying={email.failed.retrying}
           />
         ) : null}
         {view.inclusions.length > 0 ? (

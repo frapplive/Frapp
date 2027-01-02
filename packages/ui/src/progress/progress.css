@@ -37,6 +37,9 @@
   .ui-progress-fill:where(.ui-progress-fill--tone-chapter) {
     background-color: var(--accent-primary, #ddb844);
   }
+  .ui-progress-fill:where(.ui-progress-fill--tone-frapp) {
+    background-color: var(--fr-color-house-gold);
+  }
   .ui-progress-steps {
     display: flex;
     flex-direction: column;

@@ -37,6 +37,8 @@ import { ResourcesPage } from "./resources-page";
 
 const state = vi.hoisted(() => ({
   data: null as unknown,
+  /** Sends the page to Google to link it. */
+  link: vi.fn(async () => {}),
   params: new URLSearchParams(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -86,6 +88,10 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   useReadOnlyNotice: () => null,
 }));
 vi.mock("../ui/pdf", () => pdf);
+vi.mock("../settings/use-link-sign-in", () => ({
+  useLinkSignIn: () => ({ link: state.link, linking: null, unmet: null }),
+  useLinkSignInReturn: () => {},
+}));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/observability/identified-posthog")
@@ -634,8 +640,9 @@ describe("a large PDF, open before all of it is here", () => {
   /** Each page under the last, as tall as it says, in a view one page high. */
   function layOut() {
     pages().forEach((page, at, all) => {
-      Object.defineProperty(page, "offsetHeight", { get: () => tall(page) });
-      Object.defineProperty(page, "offsetTop", {
+      const place = page.parentElement!;
+      Object.defineProperty(place, "offsetHeight", { get: () => tall(page) });
+      Object.defineProperty(place, "offsetTop", {
         get: () => all.slice(0, at).reduce((sum, one) => sum + tall(one), 0),
       });
     });
@@ -734,7 +741,10 @@ describe("a large PDF, open before all of it is here", () => {
       ...openedPdf({ 11: { width: 612, height: 396 } }),
       doc: large.doc,
     });
-    expect(pages()[11]!.offsetTop - stage.scrollTop).toBeCloseTo(letter / 2, 0);
+    expect(pages()[11]!.parentElement!.offsetTop - stage.scrollTop).toBeCloseTo(
+      letter / 2,
+      0,
+    );
   });
 
   it("counts only the pages a mended file turns out to have", async () => {
@@ -902,6 +912,25 @@ describe("other files", () => {
         type: "xlsx",
       }),
     ]);
+  });
+
+  it("asks a member with no Google account to link one before Drive (#6598)", async () => {
+    open("d-sheet");
+    state.data = { ...(state.data as ResourcesData), linkGoogle: true };
+    draw();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Open in Google Drive" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Link a Google account to open this in Drive",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Link Google" }),
+    );
+    expect(state.link).toHaveBeenCalledWith("google");
+    await user.click(within(dialog).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("offers Download for a file that isn't on Drive and can't be previewed, and asks for no link", () => {
@@ -1103,8 +1132,9 @@ describe("drawing only what is near", () => {
     resize(1_000);
     const tall = () => parseFloat(pages[0]!.style.height);
     pages.forEach((page, at) => {
-      Object.defineProperty(page, "offsetHeight", { get: tall });
-      Object.defineProperty(page, "offsetTop", { get: () => at * tall() });
+      const place = page.parentElement!;
+      Object.defineProperty(place, "offsetHeight", { get: tall });
+      Object.defineProperty(place, "offsetTop", { get: () => at * tall() });
     });
     Object.defineProperty(stage, "clientHeight", { value: 700 });
     stage.scrollTo = vi.fn((to) => {
@@ -1126,7 +1156,7 @@ describe("following the reader", () => {
     await screen.findByText(`Page 1 of ${PAGES}`);
     const pages = screen.getAllByRole("img", { name: /^Bylaws, page / });
     pages.forEach((page, at) =>
-      Object.defineProperty(page, "offsetTop", {
+      Object.defineProperty(page.parentElement!, "offsetTop", {
         value: at * 1000,
         configurable: true,
       }),

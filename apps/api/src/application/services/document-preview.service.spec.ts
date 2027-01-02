@@ -7,6 +7,7 @@ import type { IChapterDocumentRepository } from '#domain/repositories/chapter-do
 import { NotFoundError } from '#domain/errors/domain-error';
 import type { ChapterDocumentService } from './chapter-document.service';
 import { DocumentPreviewService } from './document-preview.service';
+import { OfficePreviewService } from './office-preview.service';
 
 const DOCX =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -29,7 +30,11 @@ describe('DocumentPreviewService (#3889)', () => {
   let storage: jest.Mocked<
     Pick<
       IStorageProvider,
-      'getSignedDownloadUrls' | 'downloadFile' | 'uploadFile' | 'deleteFile'
+      | 'getSignedDownloadUrls'
+      | 'statObject'
+      | 'downloadFile'
+      | 'uploadFile'
+      | 'deleteFile'
     >
   >;
   let convert: jest.Mock;
@@ -41,8 +46,10 @@ describe('DocumentPreviewService (#3889)', () => {
       {
         findById: (id: string) => Promise.resolve(rows[id] ?? null),
       } as unknown as IChapterDocumentRepository,
-      storage as unknown as IStorageProvider,
-      converter,
+      new OfficePreviewService(
+        storage as unknown as IStorageProvider,
+        converter,
+      ),
     );
   const open = (id = 'a') => service.open(id, 'ch-1', 'user-1');
   const copyOf = (id: string) => documentPreviewPath(rows[id].storage_path!);
@@ -65,6 +72,7 @@ describe('DocumentPreviewService (#3889)', () => {
           ),
         ),
       ),
+      statObject: jest.fn().mockResolvedValue({ sizeBytes: 1 }),
       downloadFile: jest.fn().mockResolvedValue(new Uint8Array([9])),
       uploadFile: jest.fn().mockImplementation((_bucket, path: string) => {
         stored.add(path);

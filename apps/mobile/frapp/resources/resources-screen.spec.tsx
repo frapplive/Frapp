@@ -126,6 +126,9 @@ vi.mock("@/lib/more/document-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/more/document-file")>()),
   shareDocumentFile: vi.fn(async () => true),
 }));
+vi.mock("@/lib/settings/sign-in-link", () => ({
+  useSignInMethodLinking: () => ({ link: vi.fn(), busy: null }),
+}));
 vi.mock("@/lib/more/document-upload", () => ({
   canPickFiles: () => true,
   pickDocumentFile: vi.fn(async () => ({ status: "cancelled" })),
@@ -688,7 +691,7 @@ describe("the phone's Resources", () => {
     state.permissions = ["backwork:upload", "meetings:record"];
     await draw();
     expect(tree!.root.findByType(Screen).props.bar.main).toBeNull();
-    await press("Upload backwork");
+    await press("Add to Backwork");
     expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
     await press("New minutes");
     expect(router.push).toHaveBeenLastCalledWith("/minutes-new");
@@ -740,7 +743,7 @@ describe("the phone's Resources", () => {
     state.permissions = ["backwork:upload"];
     state.data = resources(library(), false);
     await draw();
-    expect(named("Upload backwork")).toBeDefined();
+    expect(named("Add to Backwork")).toBeDefined();
     expect(named("Add files")).toBeUndefined();
     expect(named("New minutes")).toBeUndefined();
     // A folder's own list says who may add to it, so the role doesn't.
@@ -817,7 +820,7 @@ describe("the phone's Resources", () => {
     });
     await draw();
     expect(screenText(tree!)).toContain("Read only");
-    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+    for (const name of ["Add files", "Add to Backwork", "New minutes"]) {
       expect(named(name)).toBeUndefined();
     }
   });
@@ -1049,12 +1052,14 @@ describe("the phone's Resources", () => {
       });
     });
 
-    it("says drafts wait on the web", async () => {
+    it("says drafts wait, and opens them", async () => {
       state.drafts = [{ id: "d1" }];
       await drawBackwork();
       expect(screenText(tree!)).toContain(
-        "1 of your uploads is a draft only you can see. Finish them on the web.",
+        "1 of your uploads is a draft only you can see",
       );
+      await press("Review and publish");
+      expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
     });
   });
 

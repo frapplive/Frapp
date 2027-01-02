@@ -36,6 +36,7 @@ import {
   ResourcesDocumentTypesScreen,
   ResourcesScreen,
 } from "./resources-screen";
+import { DriveAccessReviewScreen } from "./drive-access-review";
 import { PointsScreen } from "./points-screen";
 import { ClaudeScreen } from "./claude-screen";
 import { GoalScreen } from "./goal-view";
@@ -229,6 +230,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   resources: ({ view, tab, can, straight }) =>
     view === "drive" ? (
       <DriveScreen />
+    ) : view === "drive-access" ? (
+      <DriveAccessReviewScreen />
     ) : view === "document-types" ? (
       <ResourcesDocumentTypesScreen />
     ) : (

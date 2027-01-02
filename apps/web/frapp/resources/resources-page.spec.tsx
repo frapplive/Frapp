@@ -171,6 +171,14 @@ vi.mock("./folder-import", () => ({
     </button>
   ),
 }));
+// Access in Drive has its own spec (`drive-access.spec.tsx`): here, only
+// which address opens the review, and for whom.
+vi.mock("@repo/hooks/use-drive-access", () => ({
+  useDriveAccessSwitch: () => ({ shown: false, askingForEditor: false }),
+}));
+vi.mock("./drive-access-review", () => ({
+  DriveAccessReview: () => <p>The review</p>,
+}));
 vi.mock("./backwork/backwork-cleanup", () => ({
   BackworkCleanupPane: ({
     onBack,
@@ -723,7 +731,7 @@ describe("Resources' own page", () => {
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     await userEvent.click(
       within(section("Backwork")).getByRole("button", {
-        name: "Upload backwork",
+        name: "Add to Backwork",
       }),
     );
     expect(state.push).toHaveBeenLastCalledWith("/backwork/upload");
@@ -793,7 +801,7 @@ describe("Resources' own page", () => {
     state.data = resources({ ...officerLibrary(), readOnly: true });
     render(<ResourcesPage />);
     expect(screen.getByText("Read only")).toBeInTheDocument();
-    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+    for (const name of ["Add files", "Add to Backwork", "New minutes"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
@@ -1938,6 +1946,26 @@ describe("Permissions (3C9)", () => {
       expect.anything(),
     );
   });
+
+  it("keeps a Drive file to its folder while Drive follows Frapp (#6598)", () => {
+    const library = officerLibrary();
+    const file = library.documents.find((row) => row.drive_file_id)!;
+    state.data = { ...resources(library), driveFollows: true };
+    state.accessOptions = {
+      options: [],
+      always: [],
+      kept_tiers: [],
+      outranking: [],
+    };
+    state.params = new URLSearchParams(`access=${file.id}`);
+    render(<ResourcesPage />);
+    expect(
+      screen.getByText(
+        "Google Drive opens this file for everyone who can open its folder.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Only these/ })).toBeNull();
+  });
 });
 
 describe("Google Drive (3C11)", () => {
@@ -2078,6 +2106,16 @@ describe("Google Drive (3C11)", () => {
     expect(
       screen.queryByRole("button", { name: "More for Chapter files" }),
     ).toBeNull();
+  });
+
+  it("opens who would lose access at ?panel=drive-access, only for a manager", () => {
+    state.params = new URLSearchParams("panel=drive-access");
+    const view = render(<ResourcesPage />);
+    expect(screen.getByText("The review")).toBeInTheDocument();
+    view.unmount();
+    state.data = resources({ ...officerLibrary(), manages: false });
+    render(<ResourcesPage />);
+    expect(screen.queryByText("The review")).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {

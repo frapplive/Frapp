@@ -441,6 +441,19 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
     });
   }
 
+  async findDriveCopiesWithList(chapterId: string): Promise<ChapterDocument[]> {
+    const { data, error } = await this.supabase
+      .from('chapter_documents')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .not('drive_file_id', 'is', null)
+      .is('drive_link_status', null)
+      .not('who_can_see', 'is', null)
+      .order('title', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findByDriveFileId(
     chapterId: string,
     driveFileId: string,

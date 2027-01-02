@@ -55,6 +55,7 @@ export type NotificationKind =
   | "recruitment"
   | "suggestions"
   | "council"
+  | "role"
   | "other";
 
 /** A kind drawn as a tile: no person is behind the notice. */
@@ -84,6 +85,8 @@ export const NOTIFICATION_TILE_GLYPH = {
   // not a symbol.
   suggestions: "frapp",
   council: "council",
+  // Word to whoever just got a role that keeps an email (#6598).
+  role: "roles",
   other: "activity",
 } as const satisfies Record<NotificationTileKind, string>;
 
@@ -128,6 +131,7 @@ const NOTICE_SYMBOLS = {
   activity: "activity",
   recruitment: "recruitment",
   council: "council",
+  roles: "roles",
   vote: "vote",
 } as const satisfies Record<
   Exclude<(typeof NOTIFICATION_TILE_GLYPH)[NotificationTileKind], "frapp">,
@@ -184,6 +188,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   recruitment: "Recruitment",
   suggestions: "Suggestion",
   council: "Council",
+  role: "Role",
   other: "Notice",
 };
 
@@ -258,6 +263,8 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   // A chapter joining a council, on either side (#8916).
   [COUNCIL_NOTICE_SCREENS.chapter]: "council",
   [COUNCIL_NOTICE_SCREENS.council]: "council",
+  // Word to whoever just got a role that keeps an email (#6598).
+  roles: "role",
 };
 
 const CHAT_KINDS = new Set(["dm", "group", "announcement", "channel"]);
@@ -631,6 +638,8 @@ export const NOTIFICATION_PLACE: Record<
   import: null,
   suggestions: null,
   council: null,
+  // Your roles are on it. Whoever may open the role's own page gets that.
+  role: "profile",
   other: null,
 };
 
@@ -752,6 +761,8 @@ export type NotificationDestination =
   | { to: "card-channel" }
   /** Plan and billing, in Settings (#8877). */
   | { to: "billing" }
+  /** A role's page in Settings, where its email is (#6598). */
+  | { to: "role"; roleId: string }
   /** A bid vote's own page, which a voter opens with no Recruitment place. */
   | { to: "bid-vote"; voteId: string }
   /** A prospect's page in Recruitment. */
@@ -794,6 +805,8 @@ export function notificationDestination(
   if (targetScreen(row) === "billing") return { to: "billing" };
   const voteId = noticeId(row, "bid_vote", "voteId");
   if (voteId) return { to: "bid-vote", voteId };
+  const roleId = noticeId(row, "roles", "roleId");
+  if (roleId) return { to: "role", roleId };
   const item = notificationItemTarget(row);
   if (item?.kind === "suggestion") {
     return { to: "suggestion", suggestionId: item.suggestionId };
@@ -818,7 +831,8 @@ export function notificationDestination(
   if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
   const candidateId = noticeId(row, "rush", "candidateId");
   if (candidateId) return { to: "prospect", candidateId };
-  if (noticeId(row, "rush", "view") === RUSH_BOUNTIES_VIEW) return { to: "bounties" };
+  if (noticeId(row, "rush", "view") === RUSH_BOUNTIES_VIEW)
+    return { to: "bounties" };
   const suggestions = suggestionsNoticeSource(row);
   if (suggestions) {
     return suggestions.meetingId
@@ -846,8 +860,10 @@ export const NOTIFICATION_PROMISES: Readonly<
     readonly NotificationDestination["to"][] | null
   >
 > = {
-  // A report to look at, or a recording of the member's own and its minutes.
-  admin: ["reports", "event", "minutes"],
+  // A report to look at, a recording of the member's own and its minutes, or a
+  // role they have now, whose email needs a new password: its page, or for
+  // whoever can't open that, their own Profile.
+  admin: ["reports", "event", "minutes", "role", "place"],
   announcements: ["chat"],
   billing: ["billing"],
   chat: ["chat", "message-request"],

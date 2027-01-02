@@ -42,7 +42,11 @@ import {
 } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
+  BackworkConfirmResultsDto,
+  BackworkUploadUrlsResponseDto,
+  ConfirmBackworkUploadsDto,
   RequestBackworkUploadUrlDto,
+  RequestBackworkUploadUrlsDto,
   BackworkUploadUrlResponseDto,
   ConfirmBackworkUploadDto,
   UpdateDepartmentDto,
@@ -53,13 +57,37 @@ import {
   BackworkDownloadUrlsResponseDto,
   BackworkCourseDto,
   UpsertBackworkCourseDto,
+  EditBackworkDraftsDto,
   UpdateBackworkDraftsDto,
   PublishBackworkDraftsDto,
   PublishBackworkDraftsResponseDto,
   CheckBackworkDraftDto,
   BackworkDraftFileUrlDto,
 } from '../dtos/backwork.dto';
+import { DocumentPreviewDto } from '../dtos/chapter-document.dto';
+import type { BackworkResource } from '#domain/entities/backwork.entity';
 import { InternalFaultError } from '#domain/errors/domain-error';
+
+/**
+ * The service's ticket as the apps read it: snake_case, and never a 201 with
+ * no link in it, which a client takes for success.
+ */
+function uploadTicket(ticket: {
+  signedUrl: string;
+  storagePath: string;
+  resourceId: string;
+}): BackworkUploadUrlResponseDto {
+  if (!ticket.signedUrl || !ticket.storagePath) {
+    throw new InternalFaultError(
+      'Storage did not return a signed upload URL or storage path.',
+    );
+  }
+  return {
+    upload_url: ticket.signedUrl,
+    storage_path: ticket.storagePath,
+    resource_id: ticket.resourceId,
+  };
+}
 
 @ApiTags('Backwork')
 @ApiBearerAuth()
@@ -85,26 +113,83 @@ export class BackworkController {
     @CurrentChapterId() chapterId: string,
     @Body() dto: RequestBackworkUploadUrlDto,
   ): Promise<BackworkUploadUrlResponseDto> {
-    // The service ticket is camelCase. The dashboard (and Discord's sibling
-    // upload tickets) read snake_case `upload_url` / `storage_path`. Passing
-    // the service object through produced a 201 whose body the client treated
-    // as empty — staging toast "Upload URL response missing signed URL or
-    // storage path."
-    const ticket = await this.backworkService.requestUploadUrl({
+    return uploadTicket(
+      await this.backworkService.requestUploadUrl({
+        chapterId,
+        filename: dto.filename,
+        contentType: dto.content_type,
+        sizeBytes: dto.size_bytes,
+      }),
+    );
+  }
+
+  // A folder goes up in batches: one file a request would spend the whole
+  // minute's allowance on the first ten files.
+  @Post('upload-urls')
+  @ThrottleFanOutWrite()
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({ summary: 'Get signed upload URLs for up to 25 files' })
+  @ApiCreatedResponse({ type: BackworkUploadUrlsResponseDto })
+  async requestUploadUrls(
+    @CurrentChapterId() chapterId: string,
+    @Body() dto: RequestBackworkUploadUrlsDto,
+  ): Promise<BackworkUploadUrlsResponseDto> {
+    const tickets = await this.backworkService.requestUploadUrls(
       chapterId,
-      filename: dto.filename,
-      contentType: dto.content_type,
-      sizeBytes: dto.size_bytes,
-    });
-    if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalFaultError(
-        'Storage did not return a signed upload URL or storage path.',
-      );
-    }
+      dto.files.map((file) => ({
+        filename: file.filename,
+        contentType: file.content_type,
+        sizeBytes: file.size_bytes,
+      })),
+    );
+    return { tickets: tickets.map(uploadTicket) };
+  }
+
+  @Post('batch')
+  @ThrottleFanOutWrite()
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary:
+      'Confirm up to 25 uploads with their details; each succeeds or fails on its own',
+  })
+  @ApiCreatedResponse({ type: BackworkConfirmResultsDto })
+  @FeatureEvent(
+    'backwork-files-added',
+    ({
+      result,
+    }: FeatureEventInput<
+      ConfirmBackworkUploadsDto,
+      BackworkConfirmResultsDto
+    >) => {
+      // Counted from what was saved, not what was sent.
+      const saved = (Array.isArray(result?.results) ? result.results : [])
+        .map((entry) => entry?.resource as Partial<BackworkResource>)
+        .filter(Boolean);
+      const details = saved.map((file) => file.draft_fields ?? {});
+      return {
+        count: saved.length,
+        refused_count: (result?.results?.length ?? 0) - saved.length,
+        redacted_count: saved.filter((file) => file.is_redacted).length,
+        unsure_count: details.filter((fields) => fields.unsure?.length).length,
+        pages_unchecked_count: details.filter(
+          (fields) => fields.pages_unchecked,
+        ).length,
+      };
+    },
+  )
+  async confirmUploads(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: ConfirmBackworkUploadsDto,
+  ): Promise<BackworkConfirmResultsDto> {
     return {
-      upload_url: ticket.signedUrl,
-      storage_path: ticket.storagePath,
-      resource_id: ticket.resourceId,
+      results: await this.backworkService.confirmUploads(
+        dto.files.map((file) => ({
+          ...file,
+          chapter_id: chapterId,
+          uploader_id: userId,
+        })),
+      ),
     };
   }
 
@@ -197,6 +282,19 @@ export class BackworkController {
     );
   }
 
+  @Patch('drafts/each')
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary: "Edit several of the caller's drafts, each its own way",
+  })
+  async editDrafts(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: EditBackworkDraftsDto,
+  ) {
+    return this.backworkService.editDrafts(chapterId, userId, dto.drafts);
+  }
+
   @Post('drafts/publish')
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
   @ApiOperation({
@@ -224,10 +322,9 @@ export class BackworkController {
     return this.backworkService.publishDrafts(chapterId, userId, dto.ids);
   }
 
-  // Checking a draft's pages (#5252). A folder saved without opening each
-  // document leaves its drafts unchecked: the uploader's browser fetches the
-  // stored file to show its pages, then marks the draft checked, swapping in
-  // a file flattened again when they added a box.
+  // Checking a draft's pages (#5252): the uploader's device fetches the stored
+  // file to show its pages, then marks the draft checked, swapping in a file
+  // made again when they changed its boxes.
   @Get('drafts/:id/file')
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
   @ApiOperation({
@@ -244,12 +341,27 @@ export class BackworkController {
     };
   }
 
+  @Get('drafts/:id/preview')
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary:
+      "Get one of the caller's Word, Excel or PowerPoint drafts as a PDF to show in place",
+  })
+  @ApiOkResponse({ type: DocumentPreviewDto })
+  async draftPreview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DocumentPreviewDto> {
+    return this.backworkService.draftPreview(id, chapterId, userId);
+  }
+
   @Post('drafts/:id/check')
   @HttpCode(200)
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
   @ApiOperation({
     summary:
-      "Mark one of the caller's drafts' pages checked, with its file flattened again when a box was added",
+      "Mark one of the caller's drafts' pages checked, with its file made again when its boxes changed",
   })
   async checkDraft(
     @CurrentChapterId() chapterId: string,
@@ -262,7 +374,11 @@ export class BackworkController {
       chapterId,
       userId,
       dto.storage_path !== undefined && dto.file_hash !== undefined
-        ? { storage_path: dto.storage_path, file_hash: dto.file_hash }
+        ? {
+            storage_path: dto.storage_path,
+            file_hash: dto.file_hash,
+            unseen: dto.pages_checked === false,
+          }
         : undefined,
     );
   }

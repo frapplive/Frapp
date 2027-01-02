@@ -19,11 +19,11 @@ import {
  * into Documents and keeps them matching it. Behavior:
  * `spec/behavior/chapter-docs.md` § Google Drive folder.
  */
-const googleDriveKeys = createChapterQueryKeys("google-drive");
+export const googleDriveKeys = createChapterQueryKeys("google-drive");
 
 export type GoogleDriveStatus = components["schemas"]["GoogleDriveStatusDto"];
 
-/** How often the status is re-read while a sync is due or running. */
+/** How often the status is re-read while a sync, or access in Drive, is going. */
 const SYNCING_POLL_MS = 4_000;
 
 /** The read useGoogleDriveStatus makes, for a screen that loads it ahead (#7605). */
@@ -55,7 +55,9 @@ export function useGoogleDriveStatus(options: { enabled?: boolean } = {}) {
     ...googleDriveStatusQuery(client, chapterId),
     enabled: (options.enabled ?? true) && !!chapterId,
     refetchInterval: (q) =>
-      q.state.data?.connection?.syncing ? SYNCING_POLL_MS : false,
+      q.state.data?.connection?.syncing || q.state.data?.access?.updating
+        ? SYNCING_POLL_MS
+        : false,
   });
 
   const syncing = query.data?.connection?.syncing ?? false;
@@ -202,6 +204,7 @@ export function useDisconnectGoogleDrive() {
           service_account_email: current?.service_account_email ?? null,
           picker: current?.picker ?? null,
           connection: null,
+          access: null,
         }),
       );
       // The worker removes the copies on its next tick.

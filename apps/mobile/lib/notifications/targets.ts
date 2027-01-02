@@ -14,7 +14,7 @@
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
  * `rush_settings`, `bid_vote`, `chat_reports`, `council_link`,
- * `council_chapters`.
+ * `council_chapters`, `roles`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
@@ -150,6 +150,8 @@ const ROUTES: Record<
     ...addressedScreen("/suggestions", WEB.suggestions.suggestion),
     param: "suggestionId",
   },
+  // Word to whoever just got a role that keeps an email (#6598): its page.
+  roles: { pathname: "/role", param: "roleId" },
 };
 
 /**
@@ -208,6 +210,9 @@ const BILLING: NotificationTarget = {
   pathname: "/settings-page",
   params: { page: "billing" },
 };
+
+/** Your own Profile, which says your roles (#6598). */
+const PROFILE: NotificationTarget = { pathname: "/profile" };
 
 /** Your Hours on Study, which the flip map opens on your Profile. */
 const STUDY: NotificationTarget = { pathname: "/study" };
@@ -355,6 +360,8 @@ export function resolveNotificationTarget(
     return { ...FALLBACK, params: { [FALLBACK_SCREEN_PARAM]: screen } };
   }
   if (screen === "billing") return BILLING;
+  // A role they have now, sent without its page to whoever can't open that.
+  if (screen === "roles" && !str(target, "roleId")) return PROFILE;
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
   if (screen === "service" && str(target, "view") === "study") return STUDY;

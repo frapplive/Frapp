@@ -1,6 +1,4 @@
-import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
 import {
   SEMESTER_PAGE_WORDS,
   usePermissionList,
@@ -19,6 +17,7 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
+import { useBackTo } from "../shell/use-back-to";
 import { useShellNav } from "../shell/use-shell-nav";
 import { UNCOLORED } from "@repo/theme/paper";
 import { color, space } from "@repo/theme/phone";
@@ -164,25 +163,12 @@ function SemesterScreen({
  * filled in. Back keeps the draft; Discard draft asks first.
  */
 function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
-  const router = useRouter();
   const archives = useSemesterArchives();
-  // Gone back while the start was out: going back again would leave Semester too.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const semester = useNewSemester({
     archives,
     canPromote,
     tell: tellAs("semester-screen: line"),
-    onStarted: () => {
-      if (!mounted.current) return;
-      if (router.canGoBack()) router.back();
-      else router.replace(settingsPageRoute({ id: "semester" }));
-    },
+    onStarted: useBackTo(settingsPageRoute({ id: "semester" })),
   });
   const { hold } = usePaidWriteHold();
 

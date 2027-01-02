@@ -8,8 +8,8 @@ import {
 } from "./confirm-drop-uploads";
 
 /**
- * The new shell asks before a chapter switch or a sign-out drops Bulk
- * upload documents (#3499), or the files of a message already sent (#9543),
+ * The new shell asks before a chapter switch or a sign-out drops
+ * Backwork files (#3499), or the files of a message already sent (#9543),
  * that aren't uploaded yet.
  */
 
@@ -20,8 +20,8 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/chat/sending-files", () => ({
   sendingDropNotice: () => state.sending,
 }));
-vi.mock("@/lib/backwork-bulk/session", () => ({
-  bulkDropNotice: () => state.notice,
+vi.mock("@/lib/backwork-upload/session", () => ({
+  backworkDropNotice: () => state.notice,
 }));
 
 type Confirm = ReturnType<typeof useConfirmDropUploads>["confirmDrop"];
@@ -61,7 +61,7 @@ describe("dropping unsaved uploads", () => {
 
   it("asks, and goes on only on the member's yes", async () => {
     state.notice =
-      "2 backwork documents aren't uploaded yet. Signing out drops them.";
+      "2 backwork files aren't uploaded yet. Signing out drops them.";
     render(<Host />);
     let answer: Promise<boolean> | undefined;
     act(() => {

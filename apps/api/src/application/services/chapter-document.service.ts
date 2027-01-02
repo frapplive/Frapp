@@ -6,6 +6,7 @@ import {
   DOCUMENT_FOLDER_PATH_SEPARATOR,
   documentActionBlock,
   isAllowedUploadMime,
+  isDriveFolderCopy,
   isModuleEnabled,
   isOwnUpload,
   levelAtLeast,
@@ -93,6 +94,10 @@ import { RbacService } from './rbac.service';
 import { MeetingService, type PostedMinutesFacts } from './meeting.service';
 import { EventService } from './event.service';
 import type { EventViewer } from './event-role-targeting';
+import {
+  DriveFollowingService,
+  type DriveFollowing,
+} from './google-drive/drive-following.service';
 import {
   assertUploadRequestAllowed,
   assertUploadedPathUnder,
@@ -273,6 +278,7 @@ export class ChapterDocumentService {
     private readonly events: EventService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
+    private readonly drive: DriveFollowingService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -1166,6 +1172,16 @@ export class ChapterDocumentService {
         'This file was added to an event, so whoever the event invites can open it. Add readers to the file, or change who the event invites.',
       );
     }
+    // Google Drive can't close one file to people who open its folder.
+    if (
+      whoCanSee !== null &&
+      isDriveFolderCopy(document) &&
+      (await this.drive.follows(chapterId))
+    ) {
+      throw new ConflictError(
+        'In Google Drive, everyone who opens the folder opens this file too. Change who sees the folder, or move the file in Drive.',
+      );
+    }
     await this.assertOwnOrLevel(
       [document],
       chapterId,
@@ -2001,11 +2017,15 @@ export class ChapterDocumentService {
   async summary(
     chapterId: string,
     userId: string,
-  ): Promise<{ folders: CountedFolder[]; documents: ListedDocument[] }> {
-    const [{ files, counts }, { folders, findOnly }] = await Promise.all([
-      this.documentRepo.findSummary(chapterId, userId),
-      this.leveledFolders(chapterId, userId),
-    ]);
+  ): Promise<
+    { folders: CountedFolder[]; documents: ListedDocument[] } & DriveFollowing
+  > {
+    const [{ files, counts }, { folders, findOnly }, following] =
+      await Promise.all([
+        this.documentRepo.findSummary(chapterId, userId),
+        this.leveledFolders(chapterId, userId),
+        this.drive.forMember(chapterId, userId),
+      ]);
     const { documents, minutes } = await this.seen(chapterId, userId, files);
     const byFolder = new Map(counts.map((count) => [count.folder, count]));
     const rows = new Map<string, ChapterDocument[]>();
@@ -2034,6 +2054,7 @@ export class ChapterDocumentService {
         };
       }),
       documents: documents.map((doc) => listed(doc, minutes)),
+      ...following,
     };
   }
 
