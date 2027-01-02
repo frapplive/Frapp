@@ -89,22 +89,17 @@ import {
   setMessagePinned as setMessagePinnedAction,
   deleteMessage as deleteMessageAction,
   removeLinkPreview as removeLinkPreviewAction,
-  discardOutboxRow,
   editMessage as editMessageAction,
   flushOutbox,
   hydrateOutboxIntoCache,
   mergePersistedNotices,
   react as reactAction,
-  retryOutboxRow,
   scheduleFindTime as scheduleFindTimeAction,
   type ScheduleFindTimeArgs,
   sendMessage,
   unreact as unreactAction,
 } from "@repo/chat-core/chat-client";
-import {
-  browserKeyValueStore,
-  type OutboxAttachment,
-} from "@repo/chat-core/adapters";
+import { browserKeyValueStore } from "@repo/chat-core/adapters";
 import type { OutgoingGif, ReplayRequest } from "@repo/chat-core/types";
 import {
   sendComposerCard,
@@ -132,6 +127,8 @@ import type { FindTimePayload } from "@repo/chat-core/find-times";
 import * as Sentry from "@sentry/nextjs";
 import { getOutboxStore } from "./offline-queue";
 import { useChatOutboundScope } from "./chat-scope";
+import { sendingFiles } from "./sending-files";
+import { stagedFiles } from "./staged-files";
 import { usePersistedChannelTail } from "./use-first-chunk-cache";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -178,7 +175,12 @@ export interface UseChatChannelResult {
     content: string,
     opts?: {
       replyToId?: string | null;
-      attachments?: OutboxAttachment[];
+      /**
+       * The message box whose files go with it (`boxOf`), up or not: it is
+       * posted once they all are (#9543). If this rejects they are the
+       * message's until `sendingFiles.giveBack` or `letGo`.
+       */
+      box?: string | null;
       /** The members the `@` list put in `content` (#3835). */
       mentionPicks?: readonly MentionPick[];
       /** The roles the `@` list put in `content`, by saved id (#7614). */
@@ -701,7 +703,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       content: string,
       opts?: {
         replyToId?: string | null;
-        attachments?: OutboxAttachment[];
+        box?: string | null;
         mentionPicks?: readonly MentionPick[];
         rolePicks?: readonly MentionRolePick[];
         keepDraft?: boolean;
@@ -709,22 +711,20 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         clientMessageId?: string;
       },
     ): Promise<void> => {
-      // A message may be nothing but a file. Guarding on empty text alone would
-      // silently drop an attachment-only send — the case the old
-      // "append the filename into the body" composer could not produce, and the
-      // first one a real attachment model makes possible.
-      const hasAttachments = (opts?.attachments?.length ?? 0) > 0;
+      const box = opts?.box ?? null;
       if (!channelId) return;
-      if (content.trim().length === 0 && !hasAttachments) return;
+      // A message may be nothing but a file.
+      if (content.trim().length === 0 && stagedFiles.rowsIn(box).length === 0) {
+        return;
+      }
       const keepDraft = opts?.keepDraft === true;
       // Cancel any in-flight debounced save before clearing so a stale draft
       // can't be re-persisted after the send.
       if (!keepDraft) cancelPendingSave();
-      const result = await sendMessage(ctx, {
+      const result = await sendingFiles.send(ctx, box, {
         channelId,
         content: content.trim(),
         replyToId: opts?.replyToId ?? null,
-        attachments: opts?.attachments ?? null,
         mentionPicks: opts?.mentionPicks ?? null,
         rolePicks: opts?.rolePicks ?? null,
         keepDraft,
@@ -920,7 +920,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     async (clientMessageId: string) => {
       const row = await ctx.outbox.get(clientMessageId);
       if (!row) return;
-      await retryOutboxRow(ctx, row);
+      await sendingFiles.retry(ctx, row);
     },
     [ctx],
   );
@@ -929,7 +929,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     async (clientMessageId: string) => {
       const row = await ctx.outbox.get(clientMessageId);
       if (!row) return;
-      await discardOutboxRow(ctx, row);
+      await sendingFiles.discard(ctx, row);
     },
     [ctx],
   );

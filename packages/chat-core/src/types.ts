@@ -496,6 +496,11 @@ export interface ChatMessage {
   _status: MessageStatus;
   _error?: string;
   /**
+   * On a `pending` row only: some of its files are still going up, so it can
+   * still be stopped (#9543). The files are `sending-files.ts`'s.
+   */
+  _uploading?: true;
+  /**
    * On a `failed` row only: sending it again fails too. Its module is off,
    * such as a `/poll` while the chapter has Polls off (#5448), Frapp has
    * stopped the sender, or it was the first message to a group that can't
@@ -890,7 +895,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
  * derives it from `metadata`, so copying it across as a top-level field would
  * lose it.
  *
- * Client-only state (`_status`, `_error`, `_final`, `_replay`) and the separately-carried
+ * Client-only state (`_status`, `_error`, `_uploading`, `_final`, `_replay`) and the separately-carried
  * `reactions` / `actions` are deliberately not represented — the wire shape has
  * nowhere to put them, and whoever owns them re-applies them after the merge.
  *

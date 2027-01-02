@@ -8,8 +8,9 @@ import {
 } from "./backwork-batch";
 import { backworkCalls } from "./backwork-calls";
 import { BACKWORK_UPLOAD_WORDS as W } from "./backwork-upload";
-import type { FrappClient } from "./use-frapp-client";
+import { type DropAction, dropNotice } from "./drop-notice";
 import { failureLine } from "./error-copy";
+import type { FrappClient } from "./use-frapp-client";
 import { chapterRosterQuery } from "./use-members";
 import { backworkDraftsKey } from "./use-backwork";
 
@@ -170,21 +171,9 @@ export function createBackworkSession<
   };
 }
 
-/** The ways out of an account or a chapter that drop an upload. */
-export type BackworkDrop = "switch" | "sign-out" | "delete-account";
-
-/** What one drops, for its question; null when nothing would be lost. */
-export function backworkDropLine(
+/** What leaving would drop of an upload, as a sentence; null when nothing. */
+export const backworkDropLine = (
   unsaved: number,
-  action: BackworkDrop,
-): string | null {
-  if (unsaved === 0) return null;
-  const doing = {
-    switch: "Switching chapters",
-    "sign-out": "Signing out",
-    "delete-account": "Deleting your account",
-  }[action];
-  return unsaved === 1
-    ? `1 backwork file isn't uploaded yet. ${doing} drops it.`
-    : `${unsaved} backwork files aren't uploaded yet. ${doing} drops them.`;
-}
+  action: DropAction,
+): string | null =>
+  dropNotice(unsaved, ["backwork file", "backwork files"], action);

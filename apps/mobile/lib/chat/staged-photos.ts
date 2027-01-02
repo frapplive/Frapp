@@ -1,44 +1,37 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import {
+  type NewStagedUpload,
   type StagedUpload,
   stagedUploads,
 } from "@repo/chat-core/staged-uploads";
-import type { AttachmentPickResult, UploadProgress } from "./attachment-upload";
-
-/** What the phone keeps of a photo itself, to draw it in the box. */
-type PhotoPreview = {
-  previewUri: string;
-  width: number | null;
-  height: number | null;
-};
+import type { PickedChatPhoto } from "./attachment-upload";
+import { chatNetworkState } from "./chat-network-state";
 
 /** A photo just picked, with the upload that turns it into a claim. */
-export type NewStagedPhoto = PhotoPreview & {
-  /** Never rejects (`uploadChatPhoto`). */
-  upload: (
-    onProgress: UploadProgress,
-    signal: AbortSignal,
-  ) => Promise<AttachmentPickResult>;
-  /** Called if the photo is dropped before it is in. */
-  cancel?: () => void;
-};
+export type NewStagedPhoto = NewStagedUpload<PickedChatPhoto>;
 
 /** A photo waiting in the composer for the next send (#8179). */
-export type StagedPhoto = StagedUpload & PhotoPreview;
+export type StagedPhoto = StagedUpload & PickedChatPhoto;
 
 /*
  * The phone's photos waiting to send, in the store web's files wait in too
- * (`@repo/chat-core/staged-uploads`), per member and conversation (#8182).
+ * (`@repo/chat-core/staged-uploads`), per member and conversation (#8182), and
+ * then in the message they were sent with (`sending-photos.ts`, #9543).
  *
  * - The key carries the member (`stagedPhotosScope`), as a draft's does, so
  *   one member's photos can't be reached by another on the same phone.
  * - Signing out, changing account and changing chapter drop everything and
  *   stop its uploads (`dropAllStagedPhotos`, from `FrappProvider`, beside the
  *   kept form drafts): the API refuses a link asked for under another
- *   sign-in or chapter. A file already on its way stops there.
+ *   sign-in or chapter. A file already on its way stops there. A message's
+ *   photos go up again once its member is back (`sending-photos.ts`).
  * - Three go up at once: enough to fill LTE, few enough to finish in order.
+ * - With no signal they wait for it.
  */
-export const stagedPhotos = stagedUploads<PhotoPreview>({ atOnce: 3 });
+export const stagedPhotos = stagedUploads<PickedChatPhoto>({
+  atOnce: 3,
+  net: chatNetworkState,
+});
 
 /**
  * Conversations with a pick under way, and whether its picker has closed with

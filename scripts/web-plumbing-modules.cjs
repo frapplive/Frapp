@@ -138,6 +138,10 @@ const WEB_PLUMBING_MODULES = [
   "photo-upload",
   "chat/clipboard-files",
   "chat/chat-upload",
+  // The files this tab is uploading, in a box or in a message sent before they
+  // were up (#9543), which a sign-out and a chapter switch end.
+  "chat/staged-files",
+  "chat/sending-files",
   // Your profile photo, stored at 512 because every face draws it smaller
   // (#2912; #7437, Profile's Change photo). One downscale for both trees,
   // so a photo set from either is the same file. It imports only

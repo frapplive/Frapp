@@ -8,6 +8,7 @@ import {
   isDangerRow,
   messageMenuRows,
   savePhotosLabel,
+  SENDING_MENU_ROWS,
   type MessageMenuRowId,
 } from "@repo/chat-core/message-menu";
 import {
@@ -327,6 +328,29 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
 }
 
 const noop = () => undefined;
+
+/** The menu on a message whose files are still going up (`canStopSending`). */
+export function sendingMenu(on: {
+  /** Left out where it has no words. */
+  copyText?: () => void;
+  delete: () => void;
+}): MenuEntry[] {
+  const entries = {
+    copyText: on.copyText && {
+      label: MESSAGE_MENU_ROW_LABELS.copyText,
+      icon: "copy",
+      onSelect: on.copyText,
+    },
+    delete: {
+      label: MESSAGE_MENU_ROW_LABELS.delete,
+      icon: "delete",
+      onSelect: on.delete,
+      danger: isDangerRow("delete"),
+    },
+  } satisfies Partial<Record<MessageMenuRowId, MenuEntry>>;
+  const { main, last } = SENDING_MENU_ROWS;
+  return [...main, ...last].flatMap((id) => entries[id] ?? []);
+}
 
 /**
  * Flag's row (#3921): its choices beside it, in the order and with the

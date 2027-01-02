@@ -66,6 +66,7 @@ export * from "./dm-search";
 export * from "./document-download";
 export * from "./document-types-settings";
 export * from "./drive-settings";
+export * from "./drop-notice";
 export * from "./email-code-form";
 export * from "./error-copy";
 export * from "./event-agenda";

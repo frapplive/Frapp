@@ -4,10 +4,10 @@ import {
   BACKWORK_SWITCHED_COPY,
   backworkDropLine,
   createBackworkSession,
-  type BackworkDrop,
   type BackworkSession,
   type BackworkSessionOpened,
 } from "@repo/hooks/backwork-session";
+import type { DropAction } from "@repo/hooks/drop-notice";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { liveAccountGuard } from "@/lib/auth/live-account";
 import { useChapterStore } from "@/lib/stores/chapter-store";
@@ -96,7 +96,7 @@ export function endBackworkSessions({
 }
 
 /** What leaving would drop, as a sentence; null when nothing would be lost. */
-export function backworkDropNotice(action: BackworkDrop): string | null {
+export function backworkDropNotice(action: DropAction): string | null {
   let unsaved = 0;
   for (const { batch } of sessions.values()) unsaved += batch.unsaved();
   return backworkDropLine(unsaved, action);

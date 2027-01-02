@@ -89,6 +89,14 @@ it("is grey while it can't send, and no press changes that", () => {
     });
 });
 
+it("leaves the caret in the box when a mouse presses it", () => {
+  const preventDefault = vi.fn();
+  onWeb({ label: "Send", ready: true })
+    .findByType("button")
+    .props.onMouseDown({ preventDefault });
+  expect(preventDefault).toHaveBeenCalledOnce();
+});
+
 describe("a press while it can't send", () => {
   it("reaches its owner, who can say why", () => {
     const press = vi.fn();
