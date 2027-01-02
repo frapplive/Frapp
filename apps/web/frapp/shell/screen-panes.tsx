@@ -244,9 +244,10 @@ export function ScreenPanes({
   );
 }
 
+/** Both stand before what has no order of its own: Frapp Intelligence. */
 const SPOT_CLASSES = {
-  middle: "fr:order-1 fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap",
-  side: "fr:order-2 fr:flex fr:w-side-pane fr:shrink-0",
+  middle: "fr:-order-2 fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap",
+  side: "fr:-order-1 fr:flex fr:w-side-pane fr:shrink-0",
   hidden: "fr:hidden",
 } as const;
 

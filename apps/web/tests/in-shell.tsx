@@ -104,9 +104,11 @@ export const shown = (): Screen => readScreen();
 
 /** The pane a page stands in, `null` when it isn't on screen. */
 export function spotOf(element: Element | null): "middle" | "side" | null {
-  const pane = element?.closest('[class~="fr:order-1"], [class~="fr:order-2"]');
+  const pane = element?.closest(
+    '[class~="fr:-order-2"], [class~="fr:-order-1"]',
+  );
   if (!pane) return null;
-  return pane.className.includes("fr:order-1") ? "middle" : "side";
+  return pane.className.includes("fr:-order-2") ? "middle" : "side";
 }
 
 /** The browser's Back, and the page's answer to it. */
