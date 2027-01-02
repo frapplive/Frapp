@@ -128,6 +128,7 @@ What the schema doesn't tell you:
 
 - `members.role_ids` is a plain list with no foreign key. Look roles up within the chapter, or another chapter's role could count.
 - A missing row in `chapter_points_config`, `chapter_service_config` or `chapter_goals` means the defaults, or no goal. Never treat it as an error and never backfill it.
+- No row in `chapter_drive_access` means that who opens the chapter's Google Drive folders doesn't follow Frapp: [`chapter-docs.md` § Access in Google Drive](../behavior/chapter-docs.md#access-in-google-drive).
 - A module is on unless the chapter's config says `false`, so one missing from the config is on. The exception is `BETA_OFF_MODULES`, which are off whatever the config says. Ask `isModuleEnabled`, never the column.
 - `chapters.accent_color` is a copy. The real value is `branding.colors.accent`. Don't add a third place to read it from.
 - `chapters.subscription_status` blocks writes, not reads: [`api-architecture.md` § Subscription enforcement](../../docs/guides/api-architecture.md#subscription-enforcement-chapterguard).
