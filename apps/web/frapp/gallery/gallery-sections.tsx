@@ -98,7 +98,12 @@ import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { findableStates } from "@repo/hooks/findable-states";
-import { BETWEEN_WORDS, moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import {
+  BETWEEN_WORDS,
+  moreLabel,
+  RUSH_BOUNTY_WORDS,
+  STATUS_SYMBOLS,
+} from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { buttonStates } from "@repo/ui/states/button";
@@ -162,6 +167,7 @@ import {
 import { ballotStates, ballotStepsStates } from "@repo/ui/states/ballot";
 import { ratingStates } from "@repo/ui/states/rating";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
+import { questNoticeStates } from "@repo/ui/states/quest-board";
 import {
   openedTaskStates,
   taskCardStates,
@@ -238,6 +244,7 @@ import {
   WrittenTask,
 } from "@repo/ui/web/task-card";
 import { Tally, TallyTile } from "@repo/ui/web/tally";
+import { QuestBoard, QuestNotice } from "@repo/ui/web/quest-board";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { Button } from "@repo/ui/web/button";
@@ -1189,6 +1196,17 @@ function ResourceCards() {
 /** The day the gallery's day marks are for. */
 const SAMPLE_DAY = { date: "19", month: "Dec" };
 
+/** The bounty board (#9507): every notice state, pinned to one board. */
+function QuestBoards() {
+  return (
+    <QuestBoard title={RUSH_BOUNTY_WORDS.board}>
+      {Object.entries(questNoticeStates).map(([state, { props }]) => (
+        <QuestNotice key={state} {...props} />
+      ))}
+    </QuestBoard>
+  );
+}
+
 function Tallies() {
   return (
     <div className="fr:@container">
@@ -1722,7 +1740,7 @@ function useFileMenu(): {
       icon: "pin",
       onSelect: noop,
     },
-    { label: "Who can see", icon: "people", onSelect: noop },
+    { label: "Permissions", icon: "permissions", onSelect: noop },
     "separator",
     {
       label: "Delete",
@@ -3197,6 +3215,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Name card", body: <NameCards /> },
   { name: "Plate", body: <Plates /> },
   { name: "Tally", body: <Tallies /> },
+  { name: "Quest board", body: <QuestBoards /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },
   { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },

@@ -28,7 +28,6 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
-import { NewPane } from "./new-pane";
 import { NewVersionWhileAway } from "../new-version/new-version";
 import { reloadFor } from "../new-version/reload-note";
 import { PageAtAddress } from "./page-views";
@@ -73,7 +72,7 @@ const reloadForRing = () => reloadFor("ring");
  * `ShellLive` keeps it live on every page: the counts, the bell, presence
  * and chat's outbox (#6450). `AskHost` holds the member's threads with Frapp
  * Intelligence above every page, and `ShellPanelProvider` what the one panel
- * beside the page shows: New, a thread, or All threads (#8548).
+ * beside the page shows: a thread, or All threads (#8548).
  * `AwayHostProvider` holds While you were away above the sidebar, which
  * a narrow window draws only while it is open (#8298).
  *
@@ -121,7 +120,7 @@ function ShellBody({ children }: { children: ReactNode }) {
   const page = shellPageFor(pathname);
   const checked = useGateOpen();
   const [finding, setFinding] = useState(false);
-  // New, or Frapp Intelligence, beside the page (#7997, #8548).
+  // Frapp Intelligence, beside the page (#7997, #8548).
   const panel = useShellPanel();
   const view = useShellPanelView();
   const closePanel = panel?.close;
@@ -135,8 +134,16 @@ function ShellBody({ children }: { children: ReactNode }) {
   );
   // The sidebar's own, each kept the same from one move to the next: it is
   // drawn again only when something in it changes (#7607).
-  const openNew = useCallback(() => panel?.toggleNew(), [panel]);
-  const openPage = useCallback((path: string) => router.push(path), [router]);
+  // A page picked while the panel is over it shows, even the one already
+  // open, which changes no address for `OnMove` to see.
+  const uncover = over ? closePanel : undefined;
+  const openPage = useCallback(
+    (path: string) => {
+      uncover?.();
+      router.push(path);
+    },
+    [router, uncover],
+  );
   const openChat = useCallback(
     (channelId: string) => go(chatAddress(channelId)),
     [go],
@@ -167,8 +174,6 @@ function ShellBody({ children }: { children: ReactNode }) {
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}
-        newOpen={view?.kind === "new"}
-        onNew={openNew}
         onOpenChannel={openChat}
         onNavigate={openPage}
         onSearch={openSearch}
@@ -201,11 +206,9 @@ function ShellBody({ children }: { children: ReactNode }) {
               <OnMove onMove={closePanel} />
             </Suspense>
           ) : null}
-          {view === null || !panel ? null : view.kind === "new" ? (
-            <NewPane back={back} onClose={panel.close} />
-          ) : (
+          {view && panel ? (
             <AskPanel view={view} panel={panel} back={back} />
-          )}
+          ) : null}
         </main>
       </div>
       {finding ? (

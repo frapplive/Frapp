@@ -81,6 +81,7 @@ export * from './release-ring.entity';
 export * from './role-email.entity';
 export * from './role.entity';
 export * from './rush-bid-vote.entity';
+export * from './rush-bounty.entity';
 export * from './rush-candidate.entity';
 export * from './scheduled-notification-dispatch.entity';
 export * from './school.entity';

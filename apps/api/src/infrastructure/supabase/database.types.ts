@@ -279,6 +279,12 @@ import type {
   RushBidVoteNameReading,
   RushBidVoteVoter,
 } from '#domain/entities/rush-bid-vote.entity';
+import type {
+  RushBounty,
+  RushBountyClaim,
+  RushBountySeason,
+  RushPointEntry,
+} from '#domain/entities/rush-bounty.entity';
 import type { RushCandidateTableRow } from '#domain/entities/rush-candidate.entity';
 import type { ActivityMemberReads } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityEventReads } from '#domain/repositories/event.repository.interface';
@@ -519,11 +525,15 @@ export interface Database {
       rush_bid_vote_names: TableDefinition<RushBidVoteName>;
       rush_bid_vote_voters: TableDefinition<RushBidVoteVoter>;
       rush_bid_votes: TableDefinition<RushBidVote>;
+      rush_bounties: TableDefinition<RushBounty>;
+      rush_bounty_claims: TableDefinition<RushBountyClaim>;
+      rush_bounty_seasons: TableDefinition<RushBountySeason>;
       rush_candidate_contacts: TableDefinition<RushCandidateContact>;
       rush_candidate_notes: TableDefinition<RushCandidateNote>;
       rush_candidate_ratings: TableDefinition<RushCandidateRating>;
       rush_candidate_tags: TableDefinition<RushCandidateTag>;
       rush_candidates: TableDefinition<RushCandidateTableRow>;
+      rush_point_entries: TableDefinition<RushPointEntry>;
       rush_settings: TableDefinition<RushSettingsRow>;
       rush_stages: TableDefinition<RushStage>;
       rush_tags: TableDefinition<RushTag>;
@@ -1288,6 +1298,19 @@ export interface Database {
           p_max_attempts: number;
         };
         Returns: Json;
+      };
+      /**
+       * `20270101233330` (#9507). Moves a turned-in bounty claim to confirmed
+       * and writes its rush points entry in one transaction. Empty when the
+       * claim isn't turned in or the decider is its member. Service role only.
+       */
+      confirm_rush_bounty_claim: {
+        Args: {
+          p_claim_id: string;
+          p_chapter_id: string;
+          p_decided_by: string;
+        };
+        Returns: RushBountyClaim[];
       };
       /**
        * `20261124182353` (#5929). Checks a school-email code against the
@@ -3576,6 +3599,22 @@ export interface Database {
           p_id: string;
         };
         Returns: SuggestionReadResult;
+      };
+      /**
+       * `20270101233330` (#9507). Starts a member's claim on a bounty under a
+       * lock on it, so its seats and per-member limit hold. Raises
+       * `rush_bounty.<reason>` when it can't. Service role only.
+       */
+      take_rush_bounty: {
+        Args: {
+          p_bounty_id: string;
+          p_chapter_id: string;
+          p_member_id: string;
+          p_status: string;
+          p_proof_note: string | null;
+          p_candidate_id: string | null;
+        };
+        Returns: RushBountyClaim[];
       };
       /**
        * `20261208005050` (#5746). Everything a task read attaches to its

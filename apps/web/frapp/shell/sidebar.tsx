@@ -12,7 +12,6 @@ import {
   SHELL_WORDS,
   TAB_COUNT_WORDS,
 } from "@repo/validation";
-import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "@repo/ui/web/glass";
@@ -27,6 +26,7 @@ import { ChannelList } from "./channel-list";
 import { useOpenChannel } from "./open-channel";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
+import { NewMenu } from "./new-menu";
 import { UnreadCount } from "@repo/ui/web/unread";
 import { RecordingRow } from "./recording-row";
 import { RestartToUpdate } from "./restart-to-update";
@@ -87,8 +87,6 @@ function PlaceLink({
 export const Sidebar = memo(function Sidebar({
   form,
   currentRow,
-  newOpen,
-  onNew,
   onOpenChannel,
   onNavigate,
   onSearch,
@@ -97,10 +95,6 @@ export const Sidebar = memo(function Sidebar({
   form: "full" | "rail";
   /** The row the open page lights. */
   currentRow: ShellRowId | null;
-  /** New is open beside the page: its button is held. */
-  newOpen: boolean;
-  /** Opens New beside the page, or closes it. */
-  onNew: () => void;
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
   onNavigate: (path: string) => void;
@@ -156,12 +150,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <ConnectionMark />
           {bell}
-          <IconButton
-            symbol="plus"
-            label={SHELL_WORDS.new}
-            aria-pressed={newOpen}
-            onClick={onNew}
-          />
+          <NewMenu form="rail" onNavigate={onNavigate} />
           <IconButton
             symbol="search"
             label={SHELL_WORDS.search}
@@ -183,14 +172,7 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
             <div className="fr:flex-1">
-              <Button
-                label={SHELL_WORDS.new}
-                symbol="plus"
-                variant="quiet"
-                aria-pressed={newOpen}
-                wide
-                onClick={onNew}
-              />
+              <NewMenu form="full" onNavigate={onNavigate} />
             </div>
             <IconButton
               symbol="search"

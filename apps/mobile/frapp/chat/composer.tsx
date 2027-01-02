@@ -392,9 +392,10 @@ export function Composer({
   const staged = attach?.photos ?? [];
   // Said in an error toast by `usePhotoNotices`, whichever screen is open.
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  // The library or camera is open, or its photos are still coming: one
-  // tile holds their place, and Send waits for them as for one going up.
+  // Send waits for a pick from its press, as for a photo going up. One tile
+  // holds its photos' place once the library or camera has closed.
   const picking = attach?.picking === true;
+  const coming = attach?.coming === true;
   // The forms' rows, by the shared model, as web's composer builds them.
   // Shown only where the model says the plus may add.
   const create = attach?.create ?? null;
@@ -408,7 +409,7 @@ export function Composer({
     : [];
   const model = composerModel({
     text,
-    files: staged.length + (picking ? 1 : 0),
+    files: staged.length + (coming ? 1 : 0),
     uploading: picking || staged.some((photo) => photo.status === "uploading"),
     failed: failedPhotos.map(() => ({ photo: true })),
     target: target?.kind ?? null,
@@ -661,7 +662,7 @@ export function Composer({
       <ComposerUploads
         key="uploads"
         photos={photos}
-        pending={picking && !model.wordsOnly}
+        pending={coming && !model.wordsOnly}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

@@ -47,7 +47,11 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  RUSH_BOUNTIES_VIEW,
+  RUSH_BOUNTY_WORDS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import {
@@ -68,6 +72,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { BidVotePage } from "./bid-vote-page";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
+import { RecruitmentBounties } from "./bounties";
 import { Board } from "./board";
 import { CodePane } from "./code-pane";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
@@ -90,13 +95,14 @@ const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
  */
 const RUSH_FOLLOW_UP_VIEW = "follow-up";
 
-type View = "board" | "list" | "summary" | "signups";
+type View = "board" | "list" | "summary" | "signups" | "bounties";
 
 const VIEWS = [
   { value: "board", label: RUSH_BOARD_WORDS.board },
   { value: "list", label: RUSH_BOARD_WORDS.list },
   { value: "summary", label: RUSH_BOARD_WORDS.summary },
   { value: "signups", label: RUSH_BOARD_WORDS.signups },
+  { value: "bounties", label: RUSH_BOUNTY_WORDS.view },
 ] as const satisfies readonly { value: View; label: string }[];
 
 /**
@@ -173,11 +179,20 @@ function Pipeline() {
     !cameBack && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
       ? { ...RUSH_NO_FILTERS, followUp: true }
       : undefined;
-  const [look, setLook] = useKeptView<"summary" | "signups" | null>(
+  // `?view=bounties`, where a push about a bounty claim leads (#9507).
+  const askedBounties =
+    !cameBack && params.get(VIEW_PARAM) === RUSH_BOUNTIES_VIEW;
+  const [kept, setLook] = useKeptView<"summary" | "signups" | "bounties" | null>(
     "recruitment:look",
     null,
-    followUp && null,
+    askedBounties ? "bounties" : followUp && null,
   );
+  // The bounty board (#9507) is there for whoever can earn on it or run it.
+  const look = kept === "bounties" && !access.bounties ? null : kept;
+  const views = VIEWS.filter(
+    (option) => option.value !== "bounties" || access.bounties,
+  );
+  const [posting, setPosting] = useState(false);
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
   const [query, setQuery] = useKeptView(
@@ -487,7 +502,7 @@ function Pipeline() {
             drawsViews ? (
               <ViewSwitch
                 label={RUSH_BOARD_WORDS.views}
-                views={VIEWS}
+                views={views}
                 value={view}
                 onChange={setView}
               />
@@ -496,7 +511,15 @@ function Pipeline() {
           search={toolsInBody ? undefined : search}
           filter={toolsInBody ? undefined : filter}
           action={
-            access.add && moduleOn && !hold.chatOnly ? (
+            view === "bounties" ? (
+              access.runBounties && moduleOn && !hold.chatOnly ? (
+                <NewButton
+                  thing={RUSH_BOUNTY_WORDS.bounty}
+                  unmet={hold.hold}
+                  onClick={() => setPosting(true)}
+                />
+              ) : undefined
+            ) : access.add && moduleOn && !hold.chatOnly ? (
               <NewButton
                 thing={RUSH_BOARD_WORDS.prospect}
                 unmet={hold.hold}
@@ -522,7 +545,17 @@ function Pipeline() {
           ) : null}
           {narrows ? <ActiveFilterChips filters={filters} /> : null}
           {body ??
-            (data && view === "summary" ? (
+            (data && view === "bounties" ? (
+              <RecruitmentBounties
+                term={term}
+                candidates={candidates}
+                today={today}
+                writable={writable}
+                hold={hold.hold}
+                posting={posting}
+                onPostingChange={setPosting}
+              />
+            ) : data && view === "summary" ? (
               <RecruitmentSummary
                 stages={data.stages}
                 candidates={candidates}

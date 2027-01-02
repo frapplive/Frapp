@@ -18,7 +18,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("./ask-photos", () => ({
-  useAskPhotoPick: () => ({ pick: async () => null, pending: false }),
+  useAskPhotoPick: () => ({
+    pick: async () => null,
+    pending: false,
+    coming: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-ask-dictation", () => ({
   useCleanDictation: () => async () => "Tidied.",

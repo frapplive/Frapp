@@ -143,7 +143,7 @@ export const MEMBER_FIELDS_COPY = {
   noOptions: "No options yet",
   needsOption: "Add an option first",
   needsName: "Add a name first",
-  visibleTo: "Visible to",
+  permissions: "Permissions",
   required: "Required",
   sensitive: "Sensitive",
   maxLength: "Longest answer",

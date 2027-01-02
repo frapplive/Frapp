@@ -8,7 +8,7 @@ import {
   type ChannelAccessPill,
 } from "@repo/hooks";
 import {
-  CHANNEL_ACCESS_MODE_LABELS,
+  CHANNEL_ACCESS_EVERYONE,
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
@@ -81,10 +81,10 @@ export function RolePills({
       <View style={[styles.pills, everyone && styles.oneLine]}>
         {everyone ? (
           <Text style={styles.everyone}>
-            {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
+            {CHANNEL_ACCESS_EVERYONE[question]}
           </Text>
         ) : coming ? (
-          <Skeleton label={CHANNEL_EDIT_WORDS.accessLoading(question)}>
+          <Skeleton label={CHANNEL_EDIT_WORDS.accessLoading}>
             <View style={styles.pills}>
               {shown.map((pill) => (
                 <SkeletonControl key={pill.entry} size="chip" width="pill" />

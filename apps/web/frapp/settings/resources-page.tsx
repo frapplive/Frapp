@@ -20,7 +20,7 @@ import { DocumentTypesRow, DocumentTypesView } from "./document-types";
 
 /**
  * Settings › Chapter › Resources (3F8, #7450; R12Chapter, R12Map): two
- * tabs, Documents and Backwork, each with its module's switch and Who can.
+ * tabs, Documents and Backwork, each with its module's switch and Permissions.
  * Documents' Tools hold the chapter's document types (#7900) and its
  * Google Drive folder, whose view
  * (`resources/drive-settings.tsx`) Resources also opens for a Documents

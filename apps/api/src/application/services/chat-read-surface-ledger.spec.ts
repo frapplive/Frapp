@@ -979,6 +979,12 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  // A claim on a bounty confirmed or sent back (#9507): the bounty's title,
+  // which a key holder wrote. Never the proof or the send-back reason.
+  'application/services/rush-bounty.service.ts': {
+    calls: 1,
+    entries: [MEMBER_TEXT],
+  },
   'application/services/rush-signups-card.service.ts': {
     calls: 1,
     entries: [

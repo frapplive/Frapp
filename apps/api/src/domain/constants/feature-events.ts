@@ -321,6 +321,25 @@ export const FEATURE_EVENTS = {
     feature: 'rush',
     properties: ['mode', 'name_count', 'settled_count'],
   },
+  // The bounty board (#9507): a bounty's shape and points, never its words,
+  // the proof or a prospect.
+  'rush-bounty-posted': {
+    feature: 'rush',
+    properties: [
+      'points',
+      'has_seats',
+      'has_limit',
+      'needs_prospect',
+      'has_end',
+    ],
+  },
+  'rush-bounty-changed': { feature: 'rush', properties: [] },
+  'rush-bounty-ended': { feature: 'rush', properties: [] },
+  'rush-bounty-taken': { feature: 'rush', properties: [] },
+  'rush-bounty-turned-in': { feature: 'rush', properties: ['names_prospect'] },
+  'rush-bounty-given-back': { feature: 'rush', properties: [] },
+  'rush-bounty-confirmed': { feature: 'rush', properties: ['points'] },
+  'rush-bounty-sent-back': { feature: 'rush', properties: [] },
 
   // Reports
   'report-generated': {

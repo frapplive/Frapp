@@ -524,7 +524,7 @@ Every chapter-side setting in this design goes on the **Recruitment module page*
 - the recruitment contacts role and the card channel;
 - the new-member role picked when someone is invited from their prospect;
 - turning on `rush:read_notes` for existing chapters (built in #5924, [`rush.md` § Notes](rush.md#notes));
-- its "Who can" list, which shows the `rush:*` keys in plain words like every other module page.
+- its "Permissions" list, which shows the `rush:*` keys in plain words like every other module page.
 
 Holders of `rush:manage` can edit them; the page is read-only to everyone else who can open Chapter settings.
 
@@ -543,6 +543,7 @@ This is what each key gates in this design. Today's meaning of each key is in [`
 | `rush:run_vote` (**new**, #7674) | Run a vote on bids, enter a result, see how many said yes and no. Only the President until the chapter grants it |
 | `rush:bid` | Mark a bid given, said no or joined, and undo a mark |
 | `rush:manage` | Open, close, edit or replace the form; QR labels; the recruitment contacts role; the card channel; the new-member role; stages, tags and the stale-days setting; assign owners; merge candidates; delete; CSV export |
+| `rush:bounties` (**new**, #9507) | Post bounties and check what members turn in ([`rush.md` § Bounties](rush.md#bounties)). Only the President until the chapter grants it |
 
 **On the clients:** web and mobile hide what a role can't do, using `can` from `@repo/validation`. That closes #4084's client half for every action here.
 
@@ -819,7 +820,7 @@ This builds on the URL and data-model phases 1 and 2 of the concept.
 ### Later
 
 - **Mass texts and a chapter phone number** (ChapterBuilder has these, per the research). They need an SMS provider, which is a cost and compliance decision (TCPA, carrier registration).
-- **The recruitment bounty** (#3953).
+- **The recruitment bounty** (#3953): its first slice is built (#9507), in [`rush.md` § Bounties](rush.md#bounties).
 - **Campus SSO** in place of the email code.
 - **Panhellenic.**
 

@@ -156,7 +156,7 @@ describe("Chapter › Chat", () => {
     render(<ChapterChatPage />);
     expect(screen.getByRole("switch", { name: "Polls" })).not.toBeChecked();
     expect(screen.getByText("Nothing was deleted.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Who can" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Permissions" })).toBeNull();
   });
 
   it("turns Polls off at once, and says so only when it fails", async () => {
@@ -185,11 +185,11 @@ describe("Chapter › Chat", () => {
     expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
-  it("opens a Who can row's tiers as switches inside the window", async () => {
+  it("opens a Permissions row's tiers as switches inside the window", async () => {
     state.tab = "polls";
     render(<ChapterChatPage />);
-    const whoCan = screen.getByRole("heading", { name: "Who can" });
-    expect(whoCan).toBeInTheDocument();
+    const permissions = screen.getByRole("heading", { name: "Permissions" });
+    expect(permissions).toBeInTheDocument();
     const first = pollsPermissions()[0]!;
     await userEvent.click(screen.getByRole("button", { name: first.label }));
     const tier = screen.getByRole("switch", { name: "Exec board" });
@@ -198,7 +198,7 @@ describe("Chapter › Chat", () => {
     expect(state.setTier).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Polls" }));
     expect(
-      screen.getByRole("heading", { name: "Who can" }),
+      screen.getByRole("heading", { name: "Permissions" }),
     ).toBeInTheDocument();
   });
 
@@ -264,9 +264,6 @@ describe("Chapter › Chat", () => {
     state.tab = "announcements";
     render(<ChapterChatPage />);
     expect(screen.getByText("#announcements")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Who can post is set on the channel."),
-    ).toBeNull();
     await userEvent.click(screen.getByText("Announcements channel"));
     expect(state.askDetails).toHaveBeenCalled();
     expect(state.goTo).toHaveBeenCalled();

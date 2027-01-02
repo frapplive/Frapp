@@ -64,7 +64,7 @@ export const ROLE_CHANNELS_WORDS = {
   added: (role: string, channel: string) => `${role} can see #${channel}`,
   removed: (role: string, channel: string) =>
     `${role} can no longer see #${channel}`,
-  failed: "Couldn't change who can see it",
+  failed: "Couldn't change the channel's permissions",
   /** A fresh read found the channel opened to everyone since the list was drawn. */
   nowOpen: (channel: string) => `#${channel} is open to everyone now`,
 } as const;

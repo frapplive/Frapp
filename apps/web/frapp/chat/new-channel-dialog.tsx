@@ -11,12 +11,7 @@ import {
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
-import {
-  CHANNEL_SETTINGS_COPY,
-  OFFLINE_WORD,
-  SIDE_PANE_WORDS,
-  can,
-} from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY, OFFLINE_WORD, can } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
 import {
@@ -29,6 +24,7 @@ import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { tellAs } from "@repo/ui/web/toast";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { RolePills } from "./role-pills";
@@ -142,52 +138,55 @@ function NewChannelForm({
         />
       </Group>
       {access ? (
-        <Group role="group" aria-label={WORDS.newChannel}>
-          <dl className="fr:m-0">
-            <ChannelFact label={SIDE_PANE_WORDS.whoCanSee}>
-              <RolePills
-                question="see"
-                everyone={access.see === null}
-                pills={channelAccessPills(
-                  access.see,
-                  access.options,
-                  byId,
-                  form.viewerId,
-                )}
-                options={access.options}
-                disabled={!access.known}
-                summary={channelAccessSummaryLine(
-                  "see",
-                  access.see,
-                  access.options,
-                  access.known,
-                )}
-                onChange={access.setSee}
-              />
-            </ChannelFact>
-            <ChannelFact label={SIDE_PANE_WORDS.whoCanPost}>
-              <RolePills
-                question="post"
-                everyone={access.post === null}
-                pills={channelAccessPills(
-                  access.post,
-                  access.options,
-                  byId,
-                  form.viewerId,
-                )}
-                options={access.options}
-                disabled={!access.known}
-                summary={channelAccessSummaryLine(
-                  "post",
-                  access.post,
-                  access.options,
-                  access.known,
-                )}
-                onChange={access.setPost}
-              />
-            </ChannelFact>
-          </dl>
-        </Group>
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
+          <Group role="group" aria-label={CHANNEL_SETTINGS_COPY.permissions}>
+            <dl className="fr:m-0">
+              <ChannelFact label={CHANNEL_SETTINGS_COPY.canSee}>
+                <RolePills
+                  question="see"
+                  everyone={access.see === null}
+                  pills={channelAccessPills(
+                    access.see,
+                    access.options,
+                    byId,
+                    form.viewerId,
+                  )}
+                  options={access.options}
+                  disabled={!access.known}
+                  summary={channelAccessSummaryLine(
+                    "see",
+                    access.see,
+                    access.options,
+                    access.known,
+                  )}
+                  onChange={access.setSee}
+                />
+              </ChannelFact>
+              <ChannelFact label={CHANNEL_SETTINGS_COPY.canPost}>
+                <RolePills
+                  question="post"
+                  everyone={access.post === null}
+                  pills={channelAccessPills(
+                    access.post,
+                    access.options,
+                    byId,
+                    form.viewerId,
+                  )}
+                  options={access.options}
+                  disabled={!access.known}
+                  summary={channelAccessSummaryLine(
+                    "post",
+                    access.post,
+                    access.options,
+                    access.known,
+                  )}
+                  onChange={access.setPost}
+                />
+              </ChannelFact>
+            </dl>
+          </Group>
+        </section>
       ) : null}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <DialogCancel />

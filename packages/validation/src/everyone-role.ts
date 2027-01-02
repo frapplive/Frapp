@@ -132,7 +132,7 @@ export function isEveryoneRole(role: unknown): boolean {
  * that member's base role away (Paul's pick on #5802: "a member with no base
  * role reads and posts in the channels open to the whole chapter"). The API
  * refuses a save that takes it away (`400`, `role.everyone_fixed`); the role
- * pages and a module's Who can draw it locked. Everyone's other permissions
+ * pages and a module's Permissions draw it locked. Everyone's other permissions
  * stay editable.
  */
 export const EVERYONE_KEPT_PERMISSIONS: readonly string[] = ["members:view"];
@@ -142,7 +142,7 @@ export const EVERYONE_KEEPS_PERMISSION = "Every member keeps this.";
 
 /**
  * Whether `permission` is one the Everyone role keeps, on that role: the
- * role pages and Who can lists lock it on, and the API refuses its removal.
+ * role pages and Permissions lists lock it on, and the API refuses its removal.
  */
 export function everyoneKeepsPermission(
   role: unknown,

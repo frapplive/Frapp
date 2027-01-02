@@ -6,7 +6,7 @@ import type { RushBidVoteNamesSeenBy } from "./rush-bid-vote";
  * The words a module page of Chapter settings says (#6030), on web and the
  * phone alike, so the two can't drift. Each page's
  * layout lives in its app; what its rows, lines and footnotes say lives here.
- * The Who can and Goals footnotes sit beside the Chapter tab's in
+ * The Permissions and Goals footnotes sit beside the Chapter tab's in
  * `chapter-settings-copy.ts`.
  */
 
@@ -80,11 +80,9 @@ export const MEETING_SECTIONS_COPY = {
   failed: "Couldn't change the sections",
 } as const;
 
-/** Announcements' one group: the channel officers post in. */
+/** Announcements' one row: the channel officers post in. */
 export const ANNOUNCEMENTS_CHANNEL_COPY = {
-  heading: "Where they post",
   label: "Announcements channel",
-  footnote: "Who can post is set on the channel.",
 } as const;
 
 /**

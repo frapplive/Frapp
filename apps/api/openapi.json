@@ -20847,6 +20847,461 @@
         ]
       }
     },
+    "/v1/rush/bounties": {
+      "get": {
+        "operationId": "RushBountyController_board_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyBoardDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The bounty board: this season’s bounties, the caller’s claims and points, what waits for a check, and the standings",
+        "tags": [
+          "Rush"
+        ]
+      },
+      "post": {
+        "operationId": "RushBountyController_post_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostRushBountyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Post a bounty, opening the season when none is",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/{id}": {
+      "patch": {
+        "operationId": "RushBountyController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRushBountyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.ended`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a bounty (409 once it is taken down)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/{id}/end": {
+      "post": {
+        "operationId": "RushBountyController_end_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.ended`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a bounty down: nobody starts it again, and what was turned in can still be checked",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/{id}/take": {
+      "post": {
+        "operationId": "RushBountyController_take_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyClaimDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.full`, `rush_bounty.limit_reached` or `rush_bounty.ended`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a place on a bounty that has places",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/{id}/turn-in": {
+      "post": {
+        "operationId": "RushBountyController_turnIn_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnInRushBountyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyClaimDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.limit_reached`, `rush_bounty.ended` or `rush_bounty.claim_moved`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn in proof: on the caller’s place or sent-back claim, else a new claim on a bounty without places",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/claims/{claimId}/give-back": {
+      "post": {
+        "operationId": "RushBountyController_giveBack_v1",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyClaimDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.claim_moved`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give back the caller’s own claim before it is paid",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/claims/{claimId}/confirm": {
+      "post": {
+        "operationId": "RushBountyController_confirm_v1",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyClaimDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.claim_moved`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm a turned-in claim and pay its rush points (403 on your own claim)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bounties/claims/{claimId}/send-back": {
+      "post": {
+        "operationId": "RushBountyController_sendBack_v1",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBackRushBountyClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBountyClaimDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`code: rush_bounty.claim_moved`"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a turned-in claim back with a reason (403 on your own claim)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/rush/interest-form": {
       "get": {
         "description": "Written closed on the first read, as the form exists once Rush is on. `offered: false` for an NPHC chapter, which never gets one.",
@@ -55897,6 +56352,548 @@
           "names",
           "settled_count",
           "short_count"
+        ]
+      },
+      "RushBountyViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "points": {
+            "type": "number"
+          },
+          "per_member": {
+            "type": "number",
+            "nullable": true
+          },
+          "seats": {
+            "type": "number",
+            "nullable": true
+          },
+          "seats_left": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null when it has no seats."
+          },
+          "needs_prospect": {
+            "type": "boolean"
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Still taking claims."
+          },
+          "taken_down": {
+            "type": "boolean",
+            "description": "A key holder took it down."
+          },
+          "mine": {
+            "type": "number",
+            "description": "Times the caller was paid for it or has it in play."
+          },
+          "can_start": {
+            "type": "boolean",
+            "description": "The caller can start a claim on it now."
+          },
+          "posted_by_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "details",
+          "points",
+          "per_member",
+          "seats",
+          "seats_left",
+          "needs_prospect",
+          "ends_on",
+          "open",
+          "taken_down",
+          "mine",
+          "can_start",
+          "posted_by_name"
+        ]
+      },
+      "RushBountyClaimViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bounty_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bounty_title": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number",
+            "description": "What it pays now, or what it paid."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "turned_in",
+              "sent_back",
+              "confirmed",
+              "given_back"
+            ]
+          },
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member_name": {
+            "type": "string"
+          },
+          "proof_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a caller who is neither its member nor runs bounties."
+          },
+          "prospect_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "prospect_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "turned_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sent_back_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "can_decide": {
+            "type": "boolean",
+            "description": "The caller may confirm it or send it back."
+          }
+        },
+        "required": [
+          "id",
+          "bounty_id",
+          "bounty_title",
+          "points",
+          "status",
+          "member_id",
+          "member_name",
+          "proof_note",
+          "prospect_id",
+          "prospect_name",
+          "turned_in_at",
+          "sent_back_reason",
+          "confirmed_at",
+          "can_decide"
+        ]
+      },
+      "RushBountyStandingDto": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "number",
+            "description": "Ties share a place."
+          },
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "earned": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "place",
+          "member_id",
+          "display_name",
+          "earned"
+        ]
+      },
+      "RushBountyBoardDto": {
+        "type": "object",
+        "properties": {
+          "season_started_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null before the chapter’s first bounty."
+          },
+          "can_run": {
+            "type": "boolean",
+            "description": "The caller holds `rush:bounties`."
+          },
+          "can_earn": {
+            "type": "boolean",
+            "description": "The caller holds `rush:add`."
+          },
+          "earned": {
+            "type": "number",
+            "description": "The caller’s rush points this season."
+          },
+          "bounties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBountyViewDto"
+            }
+          },
+          "mine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBountyClaimViewDto"
+            }
+          },
+          "to_check": {
+            "description": "Empty unless the caller runs bounties.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBountyClaimViewDto"
+            }
+          },
+          "standings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBountyStandingDto"
+            }
+          }
+        },
+        "required": [
+          "season_started_at",
+          "can_run",
+          "can_earn",
+          "earned",
+          "bounties",
+          "mine",
+          "to_check",
+          "standings"
+        ]
+      },
+      "PostRushBountyDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "What counts."
+          },
+          "points": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "per_member": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Times one member can be paid for it. Null or left out: every time."
+          },
+          "seats": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Members who can have it at once, counting those paid. A bounty with seats is taken before it is turned in."
+          },
+          "needs_prospect": {
+            "type": "boolean",
+            "description": "The proof names a prospect."
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day it can be turned in."
+          }
+        },
+        "required": [
+          "title",
+          "points"
+        ]
+      },
+      "RushBountyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "season_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "points": {
+            "type": "number"
+          },
+          "per_member": {
+            "type": "number",
+            "nullable": true
+          },
+          "seats": {
+            "type": "number",
+            "nullable": true
+          },
+          "needs_prospect": {
+            "type": "boolean"
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "posted_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "season_id",
+          "title",
+          "details",
+          "points",
+          "per_member",
+          "seats",
+          "needs_prospect",
+          "ends_on",
+          "posted_by",
+          "created_at",
+          "updated_at",
+          "ended_at"
+        ]
+      },
+      "ChangeRushBountyDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "points": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Counts for claims turned in from now on."
+          },
+          "per_member": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Null: every time."
+          },
+          "seats": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Null: no limit. Fewer than are taken stops new takes only."
+          },
+          "needs_prospect": {
+            "type": "boolean"
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "RushBountyClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bounty_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "working",
+              "turned_in",
+              "sent_back",
+              "confirmed",
+              "given_back"
+            ]
+          },
+          "proof_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "turned_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sent_back_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "sent_back_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "points_due": {
+            "type": "number",
+            "nullable": true,
+            "description": "What it was worth when last turned in: what a confirm pays."
+          },
+          "points_paid": {
+            "type": "number",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "bounty_id",
+          "member_id",
+          "status",
+          "proof_note",
+          "candidate_id",
+          "turned_in_at",
+          "sent_back_reason",
+          "sent_back_at",
+          "decided_by",
+          "confirmed_at",
+          "points_due",
+          "points_paid",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "TurnInRushBountyDto": {
+        "type": "object",
+        "properties": {
+          "proof_note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The prospect it was for. Needed when the bounty asks for one."
+          }
+        },
+        "required": [
+          "proof_note"
+        ]
+      },
+      "SendBackRushBountyClaimDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "InterestFormOptionDto": {

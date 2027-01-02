@@ -12,7 +12,7 @@ import { EventTypesRow, EventTypesView } from "./event-types";
 
 /**
  * Settings › Chapter › Calendar (3F8, #7450; R12Chapter, R12Map): two tabs,
- * Events and Tasks, each with its module's switch and Who can. Events' Tools
+ * Events and Tasks, each with its module's switch and Permissions. Events' Tools
  * hold the chapter's event types, moved here from inside New event.
  *
  * The phone's page is `apps/mobile/frapp/settings/calendar-screen.tsx`: the
