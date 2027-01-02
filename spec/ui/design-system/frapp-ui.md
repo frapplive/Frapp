@@ -676,7 +676,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
 - On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
 - Where what a pick looks like says more than words, they are pictures side by side: `pictures`, with a `RadioPicture` each, its name under it and a ring in the chapter's color on the picked one. Appearance's density is (`DensityPicture` in [`packages/ui/src/density-picture`](../../../packages/ui/src/density-picture)).
-- Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
+- Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`. On web, four answers in a form go on to a second line (`wraps`) where a phone's window can't hold their words in one.
 
 ### Menu
 

@@ -165,6 +165,7 @@ export function CouncilEventFormPane({
               options={COUNCIL_EVENT_NEED_OPTIONS}
               value={draft.needKind}
               onChange={(needKind) => set({ needKind })}
+              wraps
             />
           </div>
           {draft.needKind === "number" ? (

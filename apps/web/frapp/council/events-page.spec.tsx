@@ -257,6 +257,10 @@ describe("a council's Calendar", () => {
       screen.getByRole("textbox", { name: WORDS.name }),
       "Risk training",
     );
+    // Four answers, so a phone's window draws them on two lines.
+    expect(
+      screen.getByRole("radiogroup", { name: WORDS.eachSends }),
+    ).toHaveClass("fr:flex-wrap");
     await user.click(screen.getByText(WORDS.percent));
     await user.type(
       screen.getByRole("textbox", { name: new RegExp(`^${WORDS.percent}`) }),
