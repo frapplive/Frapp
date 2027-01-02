@@ -112,14 +112,20 @@ export interface IPhotoAlbumRepository {
     albumId: string,
     attachmentIds: readonly string[],
   ): Promise<string[]>;
+  /** Which of these uploads, by storage path, the album already holds. */
+  findUploadPathsIn(
+    chapterId: string,
+    albumId: string,
+    paths: readonly string[],
+  ): Promise<string[]>;
   /**
    * Adds photos in the order given, and limits the album to
    * `lockedChannelId`'s readers in the same write when they are its maker's
    * first. Nothing is written unless it answers `'added'`: `'gone'` (no such
    * album), `'changed'` (who would see it isn't `toldChannelId`'s readers),
    * `'full'` (past `max`, for an album no channel keeps), or `'duplicate'`
-   * (one is already filed: an object in another album, or a chat photo added
-   * by a racing write).
+   * (one is already filed: an object in another album, or a photo this album
+   * was given by a racing write).
    */
   addPhotos(
     chapterId: string,

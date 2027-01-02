@@ -23,7 +23,6 @@ import {
   takeImage,
   CAMERA_COPY,
   pickUploadAndConfirmImage,
-  batchLink,
   chatPhotoOf,
   chatUpload,
   uploadPickedImage,
@@ -1855,21 +1854,6 @@ describe("an upload cut off by leaving the app", () => {
     expect(
       requestUploadUrls.mock.calls.map(([{ body }]) => body.files.length),
     ).toEqual([2, 2]);
-  });
-
-  it("asks for a photo's own link when the pick's lapsed before its turn came", async () => {
-    const own = vi.fn(async () => "own");
-    const link = batchLink(Promise.resolve("batch"), own);
-    const body = { filename: "a.jpg", content_type: "image/jpeg" } as never;
-    await Promise.resolve();
-    // Two hours on, when Storage no longer takes it.
-    const now = vi
-      .spyOn(Date, "now")
-      .mockReturnValue(Date.now() + 2 * 3_600_000);
-    expect(await link(body)).toBe("own");
-    now.mockRestore();
-    const fresh = batchLink(Promise.resolve("batch"), own);
-    expect([await fresh(body), await fresh(body)]).toEqual(["batch", "own"]);
   });
 
   it("records a lost connection as one, and a file that has gone or a crash of our own as an error", async () => {

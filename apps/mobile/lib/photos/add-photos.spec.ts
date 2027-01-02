@@ -100,7 +100,10 @@ describe("sending photos to an album", () => {
     expect(upload).toHaveBeenCalledWith(
       picked("one.jpg"),
       expect.any(Function),
-      { previewUri: "file:///picked/one.jpg.preview" },
+      {
+        previewUri: "file:///picked/one.jpg.preview",
+        failedCopy: "Try again in a moment.",
+      },
     );
     expect(add).toHaveBeenCalledTimes(1);
     expect(add).toHaveBeenCalledWith({
@@ -127,16 +130,15 @@ describe("sending photos to an album", () => {
   });
 
   it("asks for one photo's own ticket when its upload starts over", async () => {
-    const body = { filename: "two.jpg" };
     const requestTickets = vi
       .fn()
       .mockResolvedValueOnce([ticket(0), ticket(1)])
       .mockResolvedValueOnce([ticket(7)]);
     const upload = vi.fn(
       async (image: PickedImage, mint: (body: never) => Promise<unknown>) => {
-        let t = (await mint(body as never)) as ReturnType<typeof ticket>;
+        let t = (await mint({} as never)) as ReturnType<typeof ticket>;
         if (image.filename === "two.jpg") {
-          t = (await mint(body as never)) as ReturnType<typeof ticket>;
+          t = (await mint({} as never)) as ReturnType<typeof ticket>;
         }
         return {
           status: "uploaded" as const,
@@ -157,7 +159,9 @@ describe("sending photos to an album", () => {
     );
 
     expect(requestTickets).toHaveBeenCalledTimes(2);
-    expect(requestTickets).toHaveBeenLastCalledWith([body]);
+    expect(requestTickets).toHaveBeenLastCalledWith([
+      expect.objectContaining({ filename: "two.jpg" }),
+    ]);
     expect(add).toHaveBeenCalledWith(
       expect.objectContaining({
         uploads: [
@@ -248,7 +252,7 @@ describe("sending photos to an album", () => {
       image.filename === "bad.jpg"
         ? {
             status: "refused" as const,
-            reason: "Couldn't upload that photo. Try again in a moment.",
+            reason: "Try again in a moment.",
             retryable: true,
           }
         : {
@@ -284,9 +288,42 @@ describe("sending photos to an album", () => {
       status: "partial",
       count: 1,
       failed: [picked("bad.jpg")],
-      reason: "Couldn't upload that photo. Try again in a moment.",
+      reason: "Couldn't add 1 photo. Try again in a moment.",
       retryable: true,
     });
+  });
+
+  it("files the same uploads, sending none again, when the add's answer was lost (#9488)", async () => {
+    const lost = new TypeError("Network request failed");
+    const add = vi.fn(async (): Promise<unknown> => undefined);
+    add.mockRejectedValueOnce(lost);
+    const upload = vi.fn(async (image: PickedImage) => ({
+      status: "uploaded" as const,
+      image: { ...image, storagePath: `p/${image.filename}` },
+    }));
+    // As the sheet does: the same picks, pressed again.
+    const images = [picked("one.jpg"), picked("two.jpg")];
+    const send = () =>
+      sendAlbumPhotos(
+        {
+          albumId: "a",
+          images,
+          chatAttachmentIds: [],
+          limitedToChannelId: null,
+        },
+        {
+          requestTickets: async (files) => files.map((_, n) => ticket(n)),
+          add,
+          upload,
+          describe: describePhoto,
+        },
+      );
+
+    await expect(send()).rejects.toBe(lost);
+    await expect(send()).resolves.toEqual({ status: "added", count: 2 });
+
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(add.mock.calls[1]).toEqual(add.mock.calls[0]);
   });
 
   it("sends nothing to the album when no upload went up", async () => {
@@ -310,7 +347,10 @@ describe("sending photos to an album", () => {
       },
     );
     expect(add).not.toHaveBeenCalled();
-    expect(result.status).toBe("partial");
+    expect(result).toMatchObject({
+      status: "partial",
+      reason: "Couldn't add the photos. No.",
+    });
   });
 
   it("lets a refused ticket request through for the sheet to say", async () => {

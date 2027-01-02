@@ -152,6 +152,14 @@ export function addedPhotosLine(count: number): string {
   return `Added ${photoCountLabel(count)}`;
 }
 
+/**
+ * {@link PHOTOS_WRITE_FAILED}'s `add` when the rest went in: "Couldn't add 2
+ * photos."
+ */
+export function photosNotAddedLine(count: number): string {
+  return `Couldn't add ${photoCountLabel(count)}.`;
+}
+
 /** The "Add N photos" button once some are picked, else "Add photos". */
 export function addPickedPhotosLabel(count: number): string {
   return count > 0 ? `Add ${photoCountLabel(count)}` : PHOTOS_COPY.addPhotos;

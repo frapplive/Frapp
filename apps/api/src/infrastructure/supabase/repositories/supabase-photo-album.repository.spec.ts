@@ -246,6 +246,17 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
     expect(ids).toEqual([ATTACHMENT_B]);
   });
 
+  it("findUploadPathsIn reads only the caller chapter's album", async () => {
+    const paths = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findUploadPathsIn(CHAPTER_B, ALBUM_B, [
+        'photos/formal.jpg',
+        'photos/retreat.jpg',
+      ]),
+    );
+
+    expect(paths).toEqual(['photos/formal.jpg']);
+  });
+
   it('addPhotos passes the chapter, the photos in order and what the member was told, and hands back what came of it', async () => {
     build({ add_photo_album_photos: { data: 'changed' } });
     const photos = [

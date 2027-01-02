@@ -8,6 +8,30 @@ import type { ChatUploadFileBody } from "./use-chat";
 export const UPLOAD_LINK_LIFE_MS = 90 * 60 * 1000;
 
 /**
+ * The link one file of a batch PUTs to, for an upload that asks again for a
+ * second try: the one asked for with the rest (`batch`) the first time, unless
+ * the file waited so long for its turn that it has lapsed, then one asked for
+ * alone (`own`).
+ */
+export function batchLink<Body, Ticket>(
+  batch: Promise<Ticket>,
+  own: (body: Body) => Promise<Ticket>,
+): (body: Body) => Promise<Ticket> {
+  const lapses = batch.then(() => Date.now() + UPLOAD_LINK_LIFE_MS);
+  // Heard only once the file's turn comes; one removed first never listens,
+  // so its failure is not left unhandled.
+  lapses.catch(() => undefined);
+  let spent = false;
+  return async (body) => {
+    if (!spent) {
+      spent = true;
+      if ((await lapses) > Date.now()) return batch;
+    }
+    return own(body);
+  };
+}
+
+/**
  * One upload-links request for a whole pick (Paul, 2026-12-21, #8530).
  *
  * Every link route allows ten requests a minute, and a message holds ten

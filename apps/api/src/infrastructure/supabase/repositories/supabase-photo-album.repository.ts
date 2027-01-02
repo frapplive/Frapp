@@ -19,11 +19,12 @@ import type {
   VisibleAlbumPhoto,
 } from '#domain/entities/photo-album.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllPages } from '../supabase.utils';
+import { fetchAllPages, inTextList } from '../supabase.utils';
 import {
   PG_INSUFFICIENT_PRIVILEGE,
   PG_UNIQUE_VIOLATION,
 } from '#domain/constants/postgres-error-codes';
+import { chunkByEncodedLength } from '#domain/utils/chunk-ids';
 
 const PAGE_SIZE = 1000;
 
@@ -213,6 +214,25 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     return (data ?? []).flatMap((row) =>
       row.chat_attachment_id ? [row.chat_attachment_id] : [],
     );
+  }
+
+  async findUploadPathsIn(
+    chapterId: string,
+    albumId: string,
+    paths: readonly string[],
+  ): Promise<string[]> {
+    const held: string[] = [];
+    for (const batch of chunkByEncodedLength([...paths])) {
+      const { data, error } = await this.supabase
+        .from('photo_album_photos')
+        .select('storage_path')
+        .eq('album_id', albumId)
+        .eq('chapter_id', chapterId)
+        .filter('storage_path', 'in', inTextList(batch));
+      if (error) throw new SupabaseQueryError(error);
+      held.push(...(data ?? []).flatMap((row) => row.storage_path ?? []));
+    }
+    return held;
   }
 
   async addPhotos(

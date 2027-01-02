@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SignedUploadError } from "@repo/hooks/put-signed-upload";
 
 const calls = vi.hoisted(() => [] as string[]);
 const state = vi.hoisted(() => ({
@@ -173,11 +174,76 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
     });
   });
 
-  it("adds nothing when an original fails, and says it failed", async () => {
-    state.upload.mockRejectedValue(new TypeError("Failed to fetch"));
+  it("adds the photos that went up, and hands back the one that didn't with why", async () => {
+    const failed = new TypeError("Failed to fetch");
+    state.upload.mockImplementation(async ({ signedUrl }) => {
+      if (signedUrl === "https://put.test/0") throw failed;
+    });
+    const [big, small] = [jpeg("big.jpg"), jpeg("small.jpg")];
+    const { outcome } = await run({ uploads: [big, small] });
+    expect(state.add).toHaveBeenCalledWith({
+      albumId: "a",
+      uploads: [
+        expect.objectContaining({ storage_path: "photos/u1/file.jpg" }),
+      ],
+      limited_to_channel_id: null,
+    });
+    await expect(outcome).resolves.toEqual({
+      count: 1,
+      refused: { photos: [big], why: failed, retryable: true },
+    });
+  });
+
+  it("offers no other try for a photo Storage will never take", async () => {
+    state.upload.mockRejectedValue(new SignedUploadError(413, "Too large"));
     const { outcome } = await run({ uploads: [jpeg("small.jpg")] });
-    await expect(outcome).rejects.toThrow("Failed to fetch");
+    await expect(outcome).resolves.toMatchObject({
+      count: 0,
+      refused: { retryable: false },
+    });
     expect(state.add).not.toHaveBeenCalled();
+  });
+
+  describe("when the connection goes", () => {
+    const dropped = new TypeError("Failed to fetch");
+    // Picked afresh each time: what is up is remembered by the pick.
+    let photos: ReturnType<typeof jpeg>[];
+    beforeEach(() => {
+      photos = Array.from({ length: 12 }, (_, i) => jpeg(`${i}.jpg`));
+    });
+
+    it("stops trying once four in a row are lost, and hands every photo back", async () => {
+      state.upload.mockRejectedValue(dropped);
+      const { outcome } = await run({ uploads: photos });
+      await expect(outcome).resolves.toEqual({
+        count: 0,
+        refused: { photos, why: dropped, retryable: true },
+      });
+      expect(state.upload).toHaveBeenCalledTimes(4);
+    });
+
+    it("tries them all when it only drops now and then", async () => {
+      state.upload.mockImplementation(async ({ signedUrl }) => {
+        if (!signedUrl.endsWith("/up")) throw dropped;
+      });
+      state.tickets.mockImplementation(async (files: unknown[]) =>
+        files.map((_, i) => ({
+          upload_url: `https://put.test/${i}/${i % 3 ? "lost" : "up"}`,
+          storage_path: `photos/u${i}/file.jpg`,
+          preview_upload_url: null,
+          preview_storage_path: null,
+        })),
+      );
+      const { outcome } = await run({ uploads: photos });
+      await expect(outcome).resolves.toMatchObject({ count: 4 });
+      expect(state.upload).toHaveBeenCalledTimes(12);
+    });
+
+    it("tries them all when it is the photos that are refused", async () => {
+      state.upload.mockRejectedValue(new SignedUploadError(413, "Too large"));
+      await run({ uploads: photos });
+      expect(state.upload).toHaveBeenCalledTimes(12);
+    });
   });
 
   it("adds nothing once the chapter it began in was left", async () => {
@@ -188,33 +254,5 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
     await run({ uploads: [jpeg("small.jpg")], stopped: () => left });
     expect(state.upload).toHaveBeenCalled();
     expect(state.add).not.toHaveBeenCalled();
-  });
-
-  it("never describes or uploads more than four photos at once", async () => {
-    let describing = 0;
-    let uploading = 0;
-    let mostDescribing = 0;
-    let mostUploading = 0;
-    const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
-    state.describe.mockImplementation(async () => {
-      describing += 1;
-      mostDescribing = Math.max(mostDescribing, describing);
-      await tick();
-      describing -= 1;
-      return { width: 1, height: 1, thumbhash: null, preview: null };
-    });
-    state.upload.mockImplementation(async () => {
-      uploading += 1;
-      mostUploading = Math.max(mostUploading, uploading);
-      await tick();
-      uploading -= 1;
-    });
-    await run({
-      uploads: Array.from({ length: 10 }, (_, i) => jpeg(`p${i}.jpg`)),
-    });
-    expect(state.describe).toHaveBeenCalledTimes(10);
-    expect(state.upload).toHaveBeenCalledTimes(10);
-    expect(mostDescribing).toBe(4);
-    expect(mostUploading).toBe(4);
   });
 });

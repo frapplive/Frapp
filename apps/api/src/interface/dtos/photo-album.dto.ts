@@ -552,7 +552,8 @@ export class AlbumUploadedPhotoDto {
 export class AddAlbumPhotosDto {
   @ApiPropertyOptional({
     type: [AlbumUploadedPhotoDto],
-    description: 'Photos uploaded through `POST /v1/albums/upload-urls`.',
+    description:
+      'Photos uploaded through `POST /v1/albums/upload-urls`. One already in the album is skipped.',
   })
   @IsOptional()
   @IsArray()

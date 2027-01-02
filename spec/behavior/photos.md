@@ -6,6 +6,7 @@ What someone changing photo albums has to know and cannot get from the code or t
 
 - An album is the whole chapter's, except one a locked channel keeps or one limited to a locked channel ([§ Locked channels](#locked-channels)).
 - Any member can add to any album, but only its creator or an `albums:manage` holder can take a photo out, even one the member added.
+- A photo that doesn't upload costs only itself: the rest go in, and it stays picked to try again. Adding the same photos again after the answer was lost is safe, because one the album already holds is skipped.
 - A photo pulled from chat stays chat's. The album points at it and never copies it, so deleting the message or closing the channel takes it out of the album. Deleting an album never deletes chat's files.
 - "Channel" offers every channel the member reads, but no DM, group DM or audit log. A photo pulled from chat shows only to someone who reads the channel it was posted in, whatever album it is in, so an album never carries a photo to someone its channel doesn't show to.
 - What an album says about itself (its count, cover, dates and faces) is worked out from the photos the reader sees, so two people can read different numbers on one album.

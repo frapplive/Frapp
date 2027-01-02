@@ -24,11 +24,12 @@ import { measureImage, withImage } from "@/lib/render-image";
 import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
+  batchLink,
   type RequestChatUploadUrls,
-  UPLOAD_LINK_LIFE_MS,
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
+import type { ChatUploadFileBody } from "@repo/hooks/use-chat";
 import { canRetryUpload, errorCopy } from "@repo/hooks/error-copy";
 import { SignedUploadError } from "@repo/hooks/put-signed-upload";
 import { recordUpload, recordUploadFailure } from "@repo/hooks/upload-record";
@@ -946,30 +947,6 @@ export function uploadPickedImage(
   return trackUpload(() => uploadPickedImageUntracked(...args));
 }
 
-/**
- * The links one file of a batch PUTs to, for {@link uploadPickedImage}, which
- * asks again for a second try: the one asked for with the rest (`batch`) the
- * first time, unless the file waited so long for its turn that it has lapsed,
- * then ones asked for alone (`own`).
- */
-export function batchLink(
-  batch: Promise<unknown>,
-  own: RequestSignedUpload,
-): RequestSignedUpload {
-  const lapses = batch.then(() => Date.now() + UPLOAD_LINK_LIFE_MS);
-  // Heard only once the file's turn comes; one removed first never listens,
-  // so its failure is not left unhandled.
-  lapses.catch(() => undefined);
-  let spent = false;
-  return async (body) => {
-    if (!spent) {
-      spent = true;
-      if ((await lapses) > Date.now()) return batch;
-    }
-    return own(body);
-  };
-}
-
 /** How a pick, upload and confirm ended. */
 export type ConfirmedImageResult =
   | { status: "cancelled" }
@@ -1428,7 +1405,9 @@ export function chatUpload(
       ? uploader.mint(chatPhotoUploadBody(ready), removed)
       : null,
   );
-  const link = batchLink(ticket, (body) => uploader.mint(body, removed));
+  const link = batchLink(ticket, (body: ChatUploadFileBody) =>
+    uploader.mint(body, removed),
+  );
   let first = true;
   return async (onProgress, signal) => {
     try {
