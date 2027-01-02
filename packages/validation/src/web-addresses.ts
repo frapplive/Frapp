@@ -46,12 +46,21 @@ export const WEB_ADDRESS_PARAMS = {
     message: CHAT_LINK_MESSAGE_PARAM,
     /** Everyone's answers to a form, by the id of the message it is in. */
     responses: "responses",
+    /**
+     * A pane of the conversation's own, opened beside it: a search, its
+     * details ({@link CHAT_DETAILS_PANE}), a form.
+     */
+    pane: "pane",
+    /** What that pane is open on: a list in the details, or the card a form is from. */
+    item: "item",
   },
   messages: {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
     responses: "responses",
+    pane: "pane",
+    item: "item",
     /**
      * Over New message, the other chapters someone can write to
      * ({@link OTHER_CHAPTERS_ALL}) or one of them, by its id.
@@ -207,6 +216,9 @@ export const WEB_ADDRESS_PARAMS = {
     field: "field",
     member: "member",
   },
+  // A page of the Settings window: a tab of it, or what it opens inside
+  // itself (`view=`), and which one (`item=`).
+  settingsPage: { tab: "tab", view: "view", item: "item" },
 } as const;
 
 /** `/events?view=tasks&whose=<whose>`: Calendar's Tasks page, on those tasks. */
@@ -256,16 +268,15 @@ export const ONE_SHOT_ADDRESS_PARAMS = {
   // Description focused ("Add a description"), #6049.
   module: "module",
   focus: "focus",
-  // A channel's details opened once as the conversation opens (#6450): an
-  // old link to one channel's settings (`/settings?channel=`, today's Chat
-  // admin) lands on `/chat?channel=<id>&pane=details`.
-  pane: "pane",
   // The Directory on the list who asked to join a council is over, whole and
   // at its top (`asks=actives`), however it was left (#9332).
   asks: "asks",
 } as const;
 
-/** `pane=details` on `/chat`: the conversation opens with its details beside it. */
+/**
+ * `pane=details` on `/chat`: a channel's details, beside it. An old link to one
+ * channel's settings (`/settings?channel=`) lands there (#6450).
+ */
 export const CHAT_DETAILS_PANE = "details";
 
 /** A phone route a web address opens: its pathname and parameter names. */
@@ -353,6 +364,26 @@ const SETTINGS_IDS = [
   P.settings.class,
   P.settings.field,
 ];
+
+/**
+ * The Settings window's other pages, which only the web has at an address. A
+ * page with a name of its own comes before the one that takes any.
+ */
+const SETTINGS_WINDOW_PAGES: readonly WebAddressRow[] = [
+  "/settings/appearance",
+  "/settings/chapter",
+  "/settings/[page]",
+  "/settings/chapter/[page]",
+].map((path) => ({
+  path,
+  params: Object.values(P.settingsPage),
+  ids: [P.settingsPage.item],
+  frappMissing: {
+    [P.settingsPage.item]:
+      "The phone opens a Settings page by its own key and item (`/settings-page?page=&item=`), not by this address.",
+  },
+  phone: null,
+}));
 
 /** One suggestion (#8869), whichever list it was opened from. */
 const SUGGESTION_SCREENS: readonly FrappAddress[] = [
@@ -449,30 +480,36 @@ const REQUEST_SCREEN: FrappAddress = {
  * A conversation's new-look screens (#6851, #6979), for `/chat` and
  * `/messages` alike: a thread pushed on its own, or the conversation, going
  * to the message the link names (#6993). A thread link's message isn't
- * carried: the thread opens at its start.
+ * carried: the thread opens at its start. Nor is a pane open beside the
+ * conversation on the web.
  */
 function conversationScreens(names: {
   channel: string;
   thread: string;
   message: string;
+  pane: string;
+  item: string;
 }): FrappAddress[] {
   return [
     {
       when: [names.channel, names.thread],
       pathname: "/thread",
       params: { [names.channel]: "channel", [names.thread]: "thread" },
-      implied: [names.message],
+      implied: [names.message, names.pane, names.item],
     },
     {
       when: [names.channel],
       pathname: "/channel",
       params: { [names.channel]: "channel", [names.message]: "message" },
+      implied: [names.pane, names.item],
     },
   ];
 }
 
 const RESPONSES_ON_THE_PHONE =
   "A form's responses open from its card on the phone, in the conversation.";
+const ITEM_ON_THE_PHONE =
+  "A card's form opens from the card on the phone: a link here opens the conversation.";
 
 /**
  * Every dashboard route that draws, and the address it owns. A route kept
@@ -484,9 +521,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/chat",
     params: Object.values(P.chat),
-    ids: [P.chat.channel, P.chat.thread, P.chat.message, P.chat.responses],
+    ids: [
+      P.chat.channel,
+      P.chat.thread,
+      P.chat.message,
+      P.chat.responses,
+      P.chat.item,
+    ],
     frapp: conversationScreens(P.chat),
-    frappMissing: { [P.chat.responses]: RESPONSES_ON_THE_PHONE },
+    frappMissing: {
+      [P.chat.responses]: RESPONSES_ON_THE_PHONE,
+      [P.chat.item]: ITEM_ON_THE_PHONE,
+    },
     phone: [
       {
         when: [P.chat.channel, P.chat.thread],
@@ -496,6 +542,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.chat.thread]: "threadRootId",
           [P.chat.message]: "focusMessageId",
         },
+        implied: [P.chat.pane, P.chat.item],
       },
       {
         when: [P.chat.channel, P.chat.message],
@@ -504,11 +551,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.chat.channel]: "channelId",
           [P.chat.message]: "focusMessageId",
         },
+        implied: [P.chat.pane, P.chat.item],
       },
       {
         when: [P.chat.channel],
         pathname: "/chat-thread",
         params: { [P.chat.channel]: "channelId" },
+        implied: [P.chat.pane, P.chat.item],
       },
       { pathname: "/" },
     ],
@@ -521,12 +570,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.messages.thread,
       P.messages.message,
       P.messages.responses,
+      P.messages.item,
       P.messages.others,
       P.messages.request,
     ],
     frapp: [REQUEST_SCREEN, ...conversationScreens(P.messages)],
     frappMissing: {
       [P.messages.responses]: RESPONSES_ON_THE_PHONE,
+      [P.messages.item]: ITEM_ON_THE_PHONE,
       [P.messages.others]:
         "It stands over New message, which no link opens on the phone: a link here opens Messages.",
     },
@@ -540,6 +591,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.messages.thread]: "threadRootId",
           [P.messages.message]: "focusMessageId",
         },
+        implied: [P.messages.pane, P.messages.item],
       },
       { pathname: "/messages" },
     ],
@@ -945,6 +997,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       { pathname: "/chapter-settings" },
     ],
   },
+  ...SETTINGS_WINDOW_PAGES,
   // Pages with no address of their own below the path. Frapp Intelligence's
   // threads have none on purpose (`spec/ui/web-dashboard/README.md`
   // § Addresses): on the web they are beside the page, and `/ask` is an old

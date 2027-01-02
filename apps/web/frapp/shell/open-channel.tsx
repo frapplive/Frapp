@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useContext, useMemo } from "react";
 import {
   CHAT_CHANNEL_PARAM,
   CHAT_THREAD_PARAM,
@@ -16,6 +9,7 @@ import {
 } from "@/lib/chat/chat-links";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePathname, useRouter } from "@repo/ui/web/page-move";
+import { addressWith } from "@/lib/address/address";
 import { partsOf } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { rootOf } from "./screen";
@@ -38,44 +32,6 @@ type OpenChannel = {
   threadId: string | null;
 };
 
-/** What the sidebar asks of a conversation. */
-type OpenChannelDesk = {
-  /**
-   * A pane the sidebar asked a conversation to open (its right click's
-   * Channel details, Edit channel, Pinned messages or People, #7833, #7899),
-   * until that conversation opens it and says so with `paneOpened`.
-   */
-  paneAsked: PaneAsk | null;
-  askPane: (channelId: string, pane: AskablePane) => void;
-  paneOpened: () => void;
-};
-
-/** The panes the sidebar can ask a conversation to open. */
-export type AskablePane = "details" | "pinned" | "members";
-export type PaneAsk = { channelId: string; pane: AskablePane };
-
-const OpenChannelDeskContext = createContext<OpenChannelDesk>({
-  paneAsked: null,
-  askPane: () => undefined,
-  paneOpened: () => undefined,
-});
-
-export function OpenChannelProvider({ children }: { children: ReactNode }) {
-  const [paneAsked, setPaneAsked] = useState<PaneAsk | null>(null);
-  const desk = useMemo(
-    () => ({
-      paneAsked,
-      askPane: (id: string, pane: AskablePane) =>
-        setPaneAsked({ channelId: id, pane }),
-      paneOpened: () => setPaneAsked(null),
-    }),
-    [paneAsked],
-  );
-  return (
-    <OpenChannelDeskContext value={desk}>{children}</OpenChannelDeskContext>
-  );
-}
-
 const NOTHING_OPEN: OpenChannel = { channelId: null, threadId: null };
 
 /** Which conversation, and which thread beside it, is open. */
@@ -92,11 +48,6 @@ export function useOpenChannel(): OpenChannel {
       ? { channelId, threadId: query.get(CHAT_THREAD_PARAM) }
       : NOTHING_OPEN;
   }, [address]);
-}
-
-/** Asking a conversation for one of its panes. */
-export function useOpenChannelDesk(): OpenChannelDesk {
-  return useContext(OpenChannelDeskContext);
 }
 
 /**
@@ -134,6 +85,21 @@ export function chatAddress(
 ): string {
   const link = chatDeepLink({ channelId });
   return `${CONVERSATION_PATHS[view]}${link.slice(CONVERSATION_PATHS.channels.length)}`;
+}
+
+/**
+ * A conversation with one of its own panes open, which the sidebar's and
+ * Messages' menus open (#7833, #7899). Opened as a step after the conversation,
+ * so Back closes the pane, as its arrow does.
+ */
+export function chatPaneAddress(
+  channelId: string,
+  pane: "details" | "pinned" | "members",
+  view?: ChatView,
+): string {
+  return addressWith(chatAddress(channelId, view), {
+    [WEB_ADDRESS_PARAMS.chat.pane]: pane,
+  });
 }
 
 /**

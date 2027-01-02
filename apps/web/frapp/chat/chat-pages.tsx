@@ -73,10 +73,10 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import {
   CHANNEL_PARAM,
   chatAddress,
+  chatPaneAddress,
   requestAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
-  useOpenChannelDesk,
   useOverAPage,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
@@ -310,7 +310,6 @@ export function MessagesPage() {
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
   const openThreadId = params.get(CHAT_THREAD_PARAM);
-  const { askPane } = useOpenChannelDesk();
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
   const menus = useChannelRowMenus({
@@ -319,7 +318,7 @@ export function MessagesPage() {
     isUnread: (channelId) => (counts?.get(channelId)?.unreadCount ?? 0) > 0,
     onPinnedMessages: (channel) => {
       go(chatAddress(channel.id, "direct"));
-      askPane(channel.id, "pinned");
+      go(chatPaneAddress(channel.id, "pinned", "direct"));
     },
     conversations: { titleOf: (channel) => titleOf(channel as ChatChannel) },
   });

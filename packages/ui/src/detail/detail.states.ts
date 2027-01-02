@@ -15,7 +15,7 @@ export const detailStates: Record<
         { icon: "*", words: "5 points" },
       ],
     },
-    draws: ["row", "item", "words", "item", "words"],
+    draws: ["row", "item", "said", "words", "item", "said", "words"],
   },
   "a description": {
     props: {
@@ -23,10 +23,12 @@ export const detailStates: Record<
         { icon: "=", words: "Three feet by eight, with grommets.", long: true },
       ],
     },
-    draws: ["row", "item", "words"],
+    draws: ["row", "item", "said", "words"],
   },
   "a change still to be made": {
-    props: { details: [{ icon: "~", was: "7:00 PM", now: "8:00 PM" }] },
-    draws: ["row", "item", "was", "now"],
+    props: {
+      details: [{ icon: "~", words: "Starts", was: "7:00 PM", now: "8:00 PM" }],
+    },
+    draws: ["row", "item", "said", "words", "was", "now"],
   },
 };

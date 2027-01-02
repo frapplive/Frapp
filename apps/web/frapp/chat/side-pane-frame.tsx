@@ -22,6 +22,7 @@ export function SidePaneFrame({
   heading,
   back = null,
   quiet = false,
+  top = false,
   onClose,
   children,
 }: {
@@ -33,6 +34,8 @@ export function SidePaneFrame({
   back?: PaneFrame["back"];
   /** At the side of something opened over the conversation: its name alone. */
   quiet?: boolean;
+  /** It was opened last, so Escape leaves it. */
+  top?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -43,7 +46,8 @@ export function SidePaneFrame({
         ? {
             ...around,
             aside: quiet,
-            back: back ?? { to: heading, onBack: onClose },
+            back: quiet ? null : (back ?? { to: heading, onBack: onClose }),
+            top,
             // The conversation under it keeps its name for what opens next.
             onNamed: nothing,
           }
@@ -55,13 +59,13 @@ export function SidePaneFrame({
             back,
             onClose,
             resize: null,
-            top: false,
+            top,
             cameBack: () => false,
             onNamed: nothing,
             onOwnPane: nothing,
             onClearSide: nothing,
           },
-    [place, around, quiet, back, heading, onClose],
+    [place, around, quiet, top, back, heading, onClose],
   );
   return (
     <div className={place === "hidden" ? "fr:hidden" : "fr:contents"}>

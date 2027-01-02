@@ -15,7 +15,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { ChannelDetails } from "../chat/details-pane";
-import { chatAddress, useOpenChannelDesk } from "../shell/open-channel";
+import { chatAddress, chatPaneAddress } from "../shell/open-channel";
 
 /**
  * Settings › Chapter › Chat › Channels › one channel: the settings its
@@ -35,7 +35,6 @@ export function ChannelView({
   const permissions = usePermissionList();
   const viewerId = useChatViewerId();
   const router = useRouter();
-  const { askPane } = useOpenChannelDesk();
   const channel = channels.find(({ id }) => id === channelId);
   if (!channel) {
     return (
@@ -56,8 +55,8 @@ export function ChannelView({
       canSetBackground={canSetChannelBackground(channel, permissions)}
       onSeeReports={onReports}
       onSeeMembers={() => {
-        askPane(channelId, "members");
         router.push(chatAddress(channelId));
+        router.push(chatPaneAddress(channelId, "members"));
       }}
     />
   );

@@ -62,7 +62,6 @@ describe("moveScreenFor (#7604)", () => {
     ["/chat", "?channel=a&message=9", "?channel=a"],
     ["/chat", "?channel=a&thread=b&message=9", "?channel=a&thread=b"],
     ["/messages", "?channel=a&message=9", "?channel=a"],
-    ["/chat", "?channel=a&pane=details", "?channel=a"],
     ["/members", "?new=1", ""],
     ["/members", "?asks=actives", ""],
     ["/members", "?tab=invited&space=c", "?tab=invited"],
@@ -79,6 +78,7 @@ describe("moveScreenFor (#7604)", () => {
   it.each([
     // In the screen's name: without it, it is another screen.
     ["/events", "?event=e&excuse=1"],
+    ["/chat", "?channel=a&pane=details"],
     // A form that is open while the address has it.
     ["/messages", "?new=1"],
     ["/events", "?new=1"],

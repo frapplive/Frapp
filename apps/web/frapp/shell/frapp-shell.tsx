@@ -21,7 +21,6 @@ import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
 import { MoveTiming } from "./content-marker";
 import {
-  OpenChannelProvider,
   chatAddress,
   useGoToConversation,
   useOpenChannel,
@@ -91,17 +90,15 @@ export function FrappShell({ children }: { children: ReactNode }) {
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
       <NewVersionWhileAway />
-      <OpenChannelProvider>
-        <ShellLive>
-          <AskHost>
-            <ShellPanelProvider>
-              <AwayHostProvider>
-                <ShellBody>{children}</ShellBody>
-              </AwayHostProvider>
-            </ShellPanelProvider>
-          </AskHost>
-        </ShellLive>
-      </OpenChannelProvider>
+      <ShellLive>
+        <AskHost>
+          <ShellPanelProvider>
+            <AwayHostProvider>
+              <ShellBody>{children}</ShellBody>
+            </AwayHostProvider>
+          </ShellPanelProvider>
+        </AskHost>
+      </ShellLive>
     </Window>
   );
 }

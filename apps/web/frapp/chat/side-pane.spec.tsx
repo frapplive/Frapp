@@ -14,6 +14,8 @@ import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MessageRow, type RowKit } from "./message-row";
 import { pointAtRows } from "@/tests/message-rows";
 import {
+  paneNamed,
+  paneParams,
   sidePaneFor,
   useMembersShown,
   withMessage,
@@ -55,7 +57,6 @@ describe("sidePaneFor", () => {
           threadId: null,
           membersShown: true,
           asked: { kind: asked },
-          channel: true,
         }),
       ).toEqual({ kind: asked });
     }
@@ -67,46 +68,12 @@ describe("sidePaneFor", () => {
       membersShown: true,
       asked: { kind: "search" as const },
     };
-    expect(sidePaneFor({ ...search, threadId: "m1", channel: true })).toEqual({
+    expect(sidePaneFor({ ...search, threadId: "m1" })).toEqual({
       kind: "thread",
       rootId: "m1",
     });
-    expect(sidePaneFor({ ...search, threadId: null, channel: true })).toEqual({
+    expect(sidePaneFor({ ...search, threadId: null })).toEqual({
       kind: "search",
-    });
-  });
-
-  it("searches a direct conversation and lists its pins, but it has no details", () => {
-    const direct = {
-      threads: false,
-      hasMembers: false,
-      threadId: null,
-      membersShown: false,
-      channel: false,
-    };
-    expect(sidePaneFor({ ...direct, asked: { kind: "search" } })).toEqual({
-      kind: "search",
-    });
-    // Opened from its three dots (Paul, 2026-12-03, #6450).
-    expect(sidePaneFor({ ...direct, asked: { kind: "pinned" } })).toEqual({
-      kind: "pinned",
-    });
-    expect(sidePaneFor({ ...direct, asked: { kind: "details" } })).toBeNull();
-  });
-
-  it("opens Links only in a channel (#7590)", () => {
-    const direct = {
-      threads: false,
-      hasMembers: false,
-      threadId: null,
-      membersShown: false,
-      channel: false,
-    };
-    expect(sidePaneFor({ ...direct, asked: { kind: "links" } })).toBeNull();
-    expect(
-      sidePaneFor({ ...direct, channel: true, asked: { kind: "links" } }),
-    ).toEqual({
-      kind: "links",
     });
   });
 
@@ -154,6 +121,48 @@ describe("sidePaneFor", () => {
         membersShown: true,
       }),
     ).toBeNull();
+  });
+});
+
+const CHANNEL = { channel: true, members: true, between: false };
+const ONE_TO_ONE = { channel: false, members: false, between: false };
+const BETWEEN = { channel: false, members: true, between: true };
+const named = (query: string, has = CHANNEL) =>
+  paneNamed(new URLSearchParams(query), has)?.kind ?? null;
+
+describe("paneNamed", () => {
+  it("searches a direct conversation and lists its pins, but it has no details", () => {
+    expect(named("pane=search", ONE_TO_ONE)).toBe("search");
+    expect(named("pane=pinned", ONE_TO_ONE)).toBe("pinned");
+    expect(named("pane=details", ONE_TO_ONE)).toBeNull();
+    expect(named("pane=details&item=links", ONE_TO_ONE)).toBeNull();
+    expect(named("pane=members", ONE_TO_ONE)).toBeNull();
+  });
+
+  it("opens the details' own lists in a channel (#7590)", () => {
+    expect(named("pane=details")).toBe("details");
+    expect(named("pane=details&item=links")).toBe("links");
+    expect(named("pane=details&item=members")).toBe("members");
+  });
+
+  it("has a search, a poll, forms and members between chapters, and no pins", () => {
+    for (const pane of ["search", "poll", "members"]) {
+      expect(named(`pane=${pane}`, BETWEEN)).toBe(pane);
+    }
+    expect(named("pane=form&item=m1", BETWEEN)).toBe("form");
+    expect(named("pane=pinned", BETWEEN)).toBeNull();
+    expect(named("pane=task", BETWEEN)).toBeNull();
+  });
+
+  it("finds what a card filled in again, and nothing for one it never did", () => {
+    const form = { suggestionId: "s1", seed: {} } as never;
+    const params = paneParams({ kind: "suggested-task", form });
+    expect(params).toEqual({ pane: "suggested-task", item: "s1" });
+    expect(
+      paneNamed(new URLSearchParams("pane=suggested-task&item=s1"), CHANNEL),
+    ).toEqual({ kind: "suggested-task", form });
+    expect(named("pane=suggested-task&item=s2")).toBeNull();
+    expect(named("pane=schedule&item=s1")).toBeNull();
   });
 });
 

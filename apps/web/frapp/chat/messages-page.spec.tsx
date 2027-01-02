@@ -81,7 +81,6 @@ const page = vi.hoisted(() => ({
   leave: vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve()),
   threads: [] as unknown[],
   markRead: vi.fn(),
-  askPane: vi.fn(),
   refetch: vi.fn(),
 }));
 
@@ -185,10 +184,6 @@ vi.mock("@/lib/realtime/supabase-realtime", () => ({
 vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: () => page.last,
   writeLastChannel: page.wrote,
-}));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useOpenChannelDesk: () => ({ askPane: page.askPane }),
 }));
 vi.mock("./conversation", async () => {
   const { Link } = await import("@repo/ui/web/page-move");
@@ -356,7 +351,6 @@ beforeEach(() => {
   page.permissions = [];
   page.leave.mockReset();
   page.markRead = vi.fn();
-  page.askPane = vi.fn();
   page.threads = [];
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
@@ -1153,8 +1147,10 @@ describe("a conversation's right click on Messages (#7899)", () => {
         name: CONVERSATION_MENU_WORDS.pinnedMessages,
       }),
     );
+    expect(address()).toBe("/messages?channel=dm-sam&pane=pinned");
+    // Back closes them, and the conversation stays.
+    await goBack();
     expect(address()).toBe("/messages?channel=dm-sam");
-    expect(page.askPane).toHaveBeenCalledWith("dm-sam", "pinned");
   });
 
   it("asks before hiding a one-to-one, then hides it", async () => {

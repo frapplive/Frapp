@@ -18,6 +18,7 @@ import { CreatePane } from "./create-pane";
 import { DetailsPane } from "./details-pane";
 import { ScheduledNewEventPane } from "./find-time-schedule-pane";
 import { FormPagePane } from "./form-pages";
+import { rememberedFormRow } from "./form-rows";
 import { LinksPane } from "./links-pane";
 import { MeetingPane } from "./meeting-pane";
 import { MembersPane, SharedMembersPane } from "./members-pane";
@@ -35,7 +36,7 @@ import type { ConversationPanes, DrawnPane } from "./use-conversation-panes";
  * its next meeting, or a channel's details.
  */
 export function ConversationSide({
-  drawn: { pane, place, back },
+  drawn: { pane, place, back, top },
   ...rest
 }: SideProps & { drawn: DrawnPane }) {
   const { panes, heading } = rest;
@@ -45,6 +46,7 @@ export function ConversationSide({
       heading={heading}
       back={back}
       quiet={panes.quiet}
+      top={top}
       onClose={panes.closeSide}
     >
       <SidePaneBody {...rest} side={pane} seen={place !== "hidden"} />
@@ -220,10 +222,11 @@ function SidePaneBody({
     case "form":
       return (
         <FormPagePane
-          key={side.message.id}
+          key={side.messageId}
           // The conversation's live copy, so a close or a delete reaches it.
-          live={byId.get(side.message.id)}
-          pressed={side.message}
+          live={byId.get(side.messageId)}
+          pressed={rememberedFormRow(side.messageId)}
+          waits={chat.isLoading}
           onDone={panes.close}
         />
       );

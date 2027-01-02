@@ -36,8 +36,8 @@ import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 import {
   chatAddress,
+  chatPaneAddress,
   useLeaveForMessages,
-  useOpenChannelDesk,
 } from "./open-channel";
 import { albumAddress } from "./pages";
 import { copyText } from "@repo/ui/web/copy";
@@ -143,7 +143,6 @@ export function useChannelRowMenus({
   /** Rows this surface already shows as controls of its own. */
   omit?: readonly ChannelRowActionKey[];
 }) {
-  const { askPane } = useOpenChannelDesk();
   const router = useRouter();
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
@@ -178,7 +177,7 @@ export function useChannelRowMenus({
         onDetails ??
         ((channel) => {
           onOpen(channel.id);
-          askPane(channel.id, "details");
+          router.push(chatPaneAddress(channel.id, "details"));
         }),
       copyLink: (channel) =>
         copyText(

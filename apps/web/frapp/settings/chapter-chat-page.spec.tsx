@@ -103,7 +103,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { settingsAddress } from "@repo/hooks/settings-pages";
 import { useSearchParams } from "@repo/ui/web/page-move";
-import { goBack, inShell } from "@/tests/in-shell";
+import { goBack, inShell, shown } from "@/tests/in-shell";
 import { modulePermissions } from "@repo/hooks/module-settings";
 import { SYSTEM_SENDER_ID, EMPTY_PLACES } from "@repo/validation";
 import {
@@ -253,8 +253,12 @@ describe("Chapter › Chat", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Its members" }),
     );
-    // Its members are in the conversation, and Back from it is this page.
+    // Its members are open in the conversation: Back closes them, and the next
+    // is this page.
     expect(await screen.findByText("The conversation c1")).toBeInTheDocument();
+    expect(shown().address).toBe("/chat?channel=c1&pane=members");
+    await goBack();
+    expect(shown().address).toBe("/chat?channel=c1");
     await goBack();
     expect(screen.getByText("The settings of general")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Channels" }));

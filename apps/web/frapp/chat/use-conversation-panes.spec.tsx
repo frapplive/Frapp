@@ -18,10 +18,12 @@ const page = vi.hoisted(() => ({
   /** What the shell says of the page, over a wide window's middle. */
   frame: {} as object,
   overAPage: false,
+  panelOpen: false,
   cleared: 0,
   shellClosed: 0,
-  paneAsked: null as { channelId: string; pane: string } | null,
   closed: [] as string[][],
+  /** Each move, as a step in history or in the last one's place. */
+  moved: [] as ("push" | "replace")[],
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => page.params }));
 vi.mock("../shell/use-address", () => {
@@ -33,8 +35,15 @@ vi.mock("../shell/use-address", () => {
     }
     page.params = next;
   };
+  const moves =
+    (mode: "push" | "replace") => (changes: Record<string, string | null>) => {
+      page.moved.push(mode);
+      set(changes);
+    };
   const address = {
-    push: set,
+    now: () => `/chat?${page.params}`,
+    push: moves("push"),
+    replace: moves("replace"),
     close: (names: readonly string[]) => {
       page.closed.push([...names]);
       set(Object.fromEntries(names.map((name) => [name, null])));
@@ -47,14 +56,13 @@ vi.mock("@repo/ui/web/window-form", () => ({
   useWholeWindowForm: () => page.form,
 }));
 const shellPanel = vi.hoisted(() => ({ close: () => undefined as void }));
-vi.mock("../shell/shell-panel", () => ({ useShellPanel: () => shellPanel }));
+vi.mock("../shell/shell-panel", () => ({
+  useShellPanel: () => shellPanel,
+  useShellPanelView: () => (page.panelOpen ? "ask" : null),
+}));
 vi.mock("../shell/open-channel", () => ({
-  useOpenChannelDesk: () => ({ paneAsked: page.paneAsked, paneOpened }),
   useOverAPage: () => page.overAPage,
 }));
-const paneOpened = () => {
-  page.paneAsked = null;
-};
 const toasted = vi.hoisted(() => vi.fn());
 vi.mock("@repo/ui/web/toast", () => ({ errorToast: toasted }));
 /** What the card's press is given to do (`use-find-time-schedule.hook.spec`). */
@@ -145,8 +153,9 @@ beforeEach(() => {
   page.overAPage = false;
   page.cleared = 0;
   page.shellClosed = 0;
-  page.paneAsked = null;
+  page.panelOpen = false;
   page.closed = [];
+  page.moved = [];
   toasted.mockReset();
   shellPanel.close = () => {
     page.shellClosed += 1;
@@ -203,6 +212,8 @@ describe("a pane from the header", () => {
     expect(channel.after((panes) => panes.toggle("search"))).toBe("search");
     expect(page.shellClosed).toBe(1);
     expect(channel.after((panes) => panes.toggle("pinned"))).toBe("pinned");
+    // One step to go Back over, whichever of them is open.
+    expect(page.moved).toEqual(["push", "replace"]);
     expect(channel.after((panes) => panes.toggle("pinned"))).toBe("members");
   });
 
@@ -211,7 +222,7 @@ describe("a pane from the header", () => {
     const channel = open();
     expect(channel.kind()).toBe("thread");
     expect(channel.after((panes) => panes.toggle("search"))).toBe("search");
-    expect(page.closed).toEqual([["thread", "message"]]);
+    expect(page.params.toString()).toBe("pane=search");
   });
 
   it("waits under a thread opened from it, unless a card had opened it", () => {
@@ -254,7 +265,8 @@ describe("a pane that took another's place", () => {
     expect(
       channel.after((panes) => panes.openFormInThread(MESSAGE, "fill")),
     ).toBe("form");
-    expect(page.closed).toEqual([]);
+    expect(page.params.toString()).toBe("thread=m1&pane=form&item=m1");
+    expect(page.moved).toEqual(["push"]);
     expect(channel.now().drawn).toMatchObject([
       { pane: { kind: "thread", rootId: "m1" }, place: "hidden" },
       { pane: { kind: "form" }, back: { to: SIDE_PANE_WORDS.thread } },
@@ -264,7 +276,7 @@ describe("a pane that took another's place", () => {
     );
     channel.after((panes) => panes.openFormInThread(MESSAGE, "fill"));
     expect(channel.after((panes) => panes.closeSide())).toBe("members");
-    expect(page.closed).toEqual([["thread", "message"]]);
+    expect(page.params.toString()).toBe("");
   });
 });
 
@@ -275,7 +287,7 @@ describe("a pane from a card", () => {
     expect(channel.after((panes) => panes.openForm(MESSAGE, "fill"))).toBe(
       "form",
     );
-    expect(channel.now().side).toMatchObject({ message: MESSAGE });
+    expect(channel.now().side).toMatchObject({ messageId: MESSAGE.id });
     expect(channel.after((panes) => panes.close())).toBe("members");
   });
 
@@ -291,7 +303,7 @@ describe("a pane from a card", () => {
     page.params = new URLSearchParams("thread=m1");
     const group = open(GROUP);
     expect(make.asked).toMatchObject({ channel: GROUP, readerIds: READERS });
-    const schedule = { template: {} };
+    const schedule = { template: { key: "m1:tue" } };
     expect(group.after(() => make.asked!.open(schedule))).toBe("schedule");
     expect(group.now().side).toMatchObject({ schedule });
   });
@@ -368,25 +380,58 @@ describe("something opened from the conversation", () => {
   });
 });
 
-describe("a pane the sidebar asks for", () => {
-  it("opens once here, over a thread, and is answered", () => {
-    page.params = new URLSearchParams("thread=m1");
-    page.paneAsked = { channelId: "c1", pane: "pinned" };
+describe("a pane the address names", () => {
+  it("opens here, and stays there to be gone Back to", () => {
+    page.params = new URLSearchParams("pane=details&item=links");
     const channel = open();
-    expect(channel.after(() => undefined)).toBe("pinned");
-    expect(page.paneAsked).toBeNull();
-    expect(page.shellClosed).toBe(1);
-    expect(channel.after((panes) => panes.close())).toBe("members");
+    expect(channel.after(() => undefined)).toBe("links");
+    expect(page.params.toString()).toBe("pane=details&item=links");
   });
 
-  it("is left for the conversation it names, and no direct one has details", () => {
-    page.paneAsked = { channelId: "c2", pane: "pinned" };
-    expect(open().kind()).toBe("members");
-    page.paneAsked = { channelId: "g1", pane: "details" };
-    expect(open(GROUP).kind()).toBeNull();
-    // Never taken: nothing was opened for it.
-    expect(page.paneAsked).not.toBeNull();
-    expect(page.shellClosed).toBe(0);
+  it("is taken off where the conversation hasn't got it", () => {
+    for (const pane of ["pane=details", "pane=nothing", "pane=form"]) {
+      page.params = new URLSearchParams(`channel=g1&${pane}`);
+      const group = open(GROUP);
+      expect(group.after(() => undefined)).toBeNull();
+      expect(page.params.toString()).toBe("channel=g1");
+    }
+    expect(page.moved).toEqual(["replace", "replace", "replace"]);
+  });
+
+  it("is Members as the member leaves them, where they are left open", () => {
+    document.cookie = "frapp_chat_members_hidden=1; Path=/";
+    page.params = new URLSearchParams("channel=c1&pane=members");
+    const channel = open();
+    expect(channel.after(() => undefined)).toBe("members");
+    expect(page.params.toString()).toBe("channel=c1");
+    expect(channel.now().top).toBe(false);
+  });
+});
+
+describe("the pane Escape leaves", () => {
+  it("is the one opened last, and not Members left open", () => {
+    const channel = open();
+    expect(channel.kind()).toBe("members");
+    expect(channel.now().top).toBe(false);
+    channel.after((panes) => panes.toggle("details"));
+    channel.after((panes) => panes.openFromDetails("members"));
+    expect(channel.now().top).toBe(true);
+    expect(channel.now().drawn.map(({ top }) => top)).toEqual([false, true]);
+    channel.after((panes) => panes.openThread(MESSAGE));
+    expect(channel.now().top).toBe(true);
+  });
+
+  it("is not one beside a conversation at the side, or under the shell's panel", () => {
+    const channel = open();
+    channel.after((panes) => panes.keepSearch());
+    channel.after((panes) => panes.toggle("search"));
+    page.frame = { spot: "side", aside: true, room: false };
+    channel.after(() => undefined);
+    expect(channel.now().top).toBe(false);
+    narrowWindow();
+    page.panelOpen = true;
+    page.params = new URLSearchParams("pane=search");
+    expect(open().now().top).toBe(false);
   });
 });
 
@@ -400,19 +445,6 @@ describe("a message the address names", () => {
     channel.after((panes) => panes.threadSought("m2"));
     expect(channel.now().threadSeek).toBeNull();
     expect(channel.kind()).toBe("thread");
-  });
-
-  it("gives the middle back in a narrow window alone", () => {
-    for (const form of ["wide", "narrow"] as const) {
-      if (form === "narrow") narrowWindow();
-      page.params = new URLSearchParams();
-      const channel = open(GROUP);
-      channel.after((panes) => panes.toggle("search"));
-      page.params = new URLSearchParams("message=m2");
-      expect(channel.after(() => undefined)).toBe(
-        form === "narrow" ? null : "search",
-      );
-    }
   });
 });
 
@@ -440,27 +472,14 @@ describe("a narrow window", () => {
     expect(channel.after((panes) => panes.uncover())).toBeNull();
   });
 
-  it("only there does going to a message close the pane it was in", () => {
+  it("goes to a message from a pane over it in one move, which gives its place back", () => {
     const wide = open();
     wide.after((panes) => panes.toggle("search"));
-    expect(wide.after((panes) => panes.giveMiddleBack())).toBe("search");
     expect(wide.after((panes) => panes.uncover())).toBe("search");
     narrowWindow();
     const narrow = open();
     narrow.after((panes) => panes.toggle("search"));
-    expect(narrow.after((panes) => panes.giveMiddleBack())).toBeNull();
-  });
-});
-
-describe("an old link to a channel's settings (pane=details)", () => {
-  it("opens the details once and takes the mark off the address", () => {
-    page.params = new URLSearchParams("pane=details");
-    const channel = open();
-    expect(channel.after(() => undefined)).toBe("details");
-    expect(page.params.get("pane")).toBeNull();
-    expect(channel.after((panes) => panes.close())).toBe("members");
-    page.params = new URLSearchParams("pane=details");
-    expect(open(GROUP).kind()).toBeNull();
-    expect(page.params.get("pane")).toBe("details");
+    expect(narrow.after((panes) => panes.goToUnder("m7"))).toBeNull();
+    expect(page.params.toString()).toBe("message=m7");
   });
 });

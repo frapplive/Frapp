@@ -67,19 +67,23 @@ import { exportEntries } from "./export-entries";
 export function FormPagePane({
   live,
   pressed,
+  waits = false,
   onDone,
 }: {
   /** The conversation's live copy of the card, when it has one. */
   live: ChatMessage | null | undefined;
-  /** The copy the card handed over when it was pressed. */
-  pressed: ChatMessage;
+  /** The copy the card handed over as it was pressed; none after a reload. */
+  pressed: ChatMessage | null;
+  /** The conversation is still loading, and may bring the form. */
+  waits?: boolean;
   /** The answers are sent, or the form is gone. */
   onDone: () => void;
 }) {
   const page = useFormPageRow(live, pressed);
+  const gone = page.gone && !waits;
   useEffect(() => {
-    if (page.gone) onDone();
-  }, [page.gone, onDone]);
+    if (gone) onDone();
+  }, [gone, onDone]);
   return page.message && page.payload ? (
     <FormFillPane
       messageId={page.message.id}
@@ -120,17 +124,6 @@ function FormFillPane({
       fill.discard();
       go();
     });
-  const commit = fill.closed ? null : (
-    <Button
-      label={fill.sendLabel}
-      track="form-pages: send label"
-      variant="main"
-      size="small"
-      unmet={fill.sendUnmet}
-      pending={fill.sending}
-      onClick={() => void fill.send()}
-    />
-  );
 
   let questions: ReactNode;
   if (fill.pending && fill.note) {
@@ -184,7 +177,19 @@ function FormFillPane({
         stacked
         title={payload.title}
         meta={typeLine(MORE_CARD_WORDS.form, fill.deadline)}
-        action={commit}
+        action={
+          fill.closed ? null : (
+            <Button
+              label={fill.sendLabel}
+              track="form-pages: send label"
+              variant="main"
+              size="small"
+              unmet={fill.sendUnmet}
+              pending={fill.sending}
+              onClick={() => void fill.send()}
+            />
+          )
+        }
         onLeave={leaveBy}
       />
       <form
@@ -220,20 +225,10 @@ function FormFillPane({
             ) : null}
           </div>
           {questions}
-          {/* A long form also ends with its commit, with what
-              stopped the last press beside it. */}
-          {fill.problemLine || (commit && fill.loaded) ? (
-            <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-3">
-              {fill.problemLine ? (
-                <p
-                  role="alert"
-                  className="fr:m-0 fr:mr-auto fr:text-meta fr:text-bad"
-                >
-                  {fill.problemLine}
-                </p>
-              ) : null}
-              {commit && fill.loaded ? commit : null}
-            </div>
+          {fill.problemLine ? (
+            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+              {fill.problemLine}
+            </p>
           ) : null}
         </PaneBody>
       </form>

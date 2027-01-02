@@ -87,7 +87,10 @@ export function moveScreenFor(
   search: string,
 ): { screen: string; of: string; unmarked: string } {
   const params = new URLSearchParams(search);
-  const row = webAddressRow(pathname);
+  const page = webAddressRow(pathname);
+  // Its row names every Settings page alike, so a page there is named by its
+  // own words.
+  const row = page?.path.startsWith("/settings/") ? null : page;
   const path = row ? row.path : templateOf(pathname);
   // A jump to a message, who asked to join, and the one-shot handshakes, move
   // nothing.
@@ -123,8 +126,9 @@ function segmentsOf(path: string): string[] {
 }
 
 /**
- * A path no page in the address table owns: the code's route words stay
- * (`ROUTE_WORDS`), anything else (an id, a code, a slug, a name) is `[id]`.
+ * A Settings page, or a path no page in the address table owns: the code's
+ * route words stay (`ROUTE_WORDS`), anything else (an id, a code, a slug, a
+ * name) is `[id]`.
  */
 function templateOf(pathname: string): string {
   return pathname

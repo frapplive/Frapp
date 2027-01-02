@@ -689,6 +689,19 @@ describe("the channel list", () => {
     expect(state.markRead).toHaveBeenCalledWith("a");
   });
 
+  it.each([
+    [CHANNEL_DETAILS_LABEL, "details"],
+    [CONVERSATION_MENU_WORDS.pinnedMessages, "pinned"],
+  ])("opens the channel, then its pane, for %s", async (name, pane) => {
+    state.channels = [channel("r", "recruitment")];
+    const onOpen = vi.fn();
+    render(<ChannelList openChannelId={null} onOpen={onOpen} />);
+    fireEvent.contextMenu(screen.getByText("recruitment"));
+    await userEvent.click(await screen.findByRole("menuitem", { name }));
+    expect(onOpen).toHaveBeenCalledWith("r");
+    expect(state.push.mock.calls).toEqual([[`/chat?channel=r&pane=${pane}`]]);
+  });
+
   it("gives an officer Edit, New channel there and Delete, last (#7833)", async () => {
     state.permissions = ["channels:create", "channels:manage"];
     state.categories = [{ id: "k1", name: "Committees" }];

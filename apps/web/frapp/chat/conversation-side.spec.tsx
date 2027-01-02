@@ -4,6 +4,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { ConversationSide } from "./conversation-side";
+import { rememberFormRow } from "./form-rows";
 import type { SidePane } from "./side-pane";
 
 /** What each pane is handed of the conversation; what it draws is its own spec's. */
@@ -72,7 +73,7 @@ const onGo = vi.fn();
 
 const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
   <ConversationSide
-    drawn={{ pane: side, place: "beside", back: null }}
+    drawn={{ pane: side, place: "beside", back: null, top: true }}
     panes={panes as never}
     channel={{ id: "c1", type } as ChatChannel}
     title="general"
@@ -109,7 +110,8 @@ describe("ConversationSide", () => {
     expect(draw({ kind: "thread", rootId: "m1" }).heldRoot).toBe(LIVE);
     expect(draw({ kind: "thread", rootId: "gone" }).heldRoot).toBeNull();
     const pressed = message("m1");
-    expect(draw({ kind: "form", message: pressed })).toMatchObject({
+    rememberFormRow(pressed);
+    expect(draw({ kind: "form", messageId: "m1" })).toMatchObject({
       live: LIVE,
       pressed,
     });

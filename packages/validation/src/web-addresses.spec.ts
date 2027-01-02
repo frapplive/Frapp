@@ -165,6 +165,11 @@ describe("web addresses", () => {
       "/meetings/[id]/notes",
     );
     expect(webAddressRow("/meetings")).toBeNull();
+    expect(webAddressRow("/settings/chat")?.path).toBe("/settings/[page]");
+    expect(webAddressRow("/settings/chapter")?.path).toBe("/settings/chapter");
+    expect(webAddressRow("/settings/chapter/roles")?.path).toBe(
+      "/settings/chapter/[page]",
+    );
   });
 });
 
@@ -178,6 +183,8 @@ describe("new-look phone screens (#7609)", () => {
    * here or in its row's `ids`, so no id slips past the screen check.
    */
   const NOT_IDS: Record<string, readonly string[]> = {
+    "/chat": ["pane"],
+    "/messages": ["pane"],
     "/documents": ["type", "panel", "view", "class"],
     "/events": [
       "day",
@@ -200,6 +207,10 @@ describe("new-look phone screens (#7609)", () => {
     "/profile": ["open"],
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
+    "/settings/appearance": ["tab", "view"],
+    "/settings/chapter": ["tab", "view"],
+    "/settings/[page]": ["tab", "view"],
+    "/settings/chapter/[page]": ["tab", "view"],
     "/backwork": ["panel"],
     "/backwork/upload": ["department", "number"],
     "/council-events": ["edit", "day"],
@@ -286,6 +297,12 @@ describe("new-look phone screens (#7609)", () => {
     [`/events?view=tasks&event=${ID}`, `/event?id=${ID}`],
     [`/chat?channel=c1&message=m1`, "/channel?channel=c1&message=m1"],
     [`/messages?channel=c1&thread=t1`, "/thread?channel=c1&thread=t1"],
+    // What was open beside it on the web is the web's.
+    ["/chat?channel=c1&pane=details&item=links", "/channel?channel=c1"],
+    [
+      "/chat?channel=c1&thread=t1&pane=form&item=m1",
+      "/thread?channel=c1&thread=t1",
+    ],
     [`/messages?request=${REQUESTS_ALL}`, "/message-request?request=all"],
     [`/messages?request=${ID}`, `/message-request?request=${ID}`],
   ])("opens %s at %s", (address, path) => {

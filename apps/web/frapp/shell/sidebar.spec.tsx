@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,9 +52,26 @@ vi.mock("./chapter-button", () => ({
 vi.mock("./account-menu", () => ({
   AccountMenu: () => <span>Your menu</span>,
 }));
-vi.mock("./channel-list", () => ({
-  ChannelList: () => <span>The channel list</span>,
-}));
+vi.mock("./channel-list", async () => {
+  const { useRouter } = await import("@repo/ui/web/page-move");
+  return {
+    // A row, and a choice in its own menu that opens something.
+    ChannelList: ({ onOpen }: { onOpen: (channelId: string) => void }) => {
+      const router = useRouter();
+      return (
+        <>
+          <span>The channel list</span>
+          <button type="button" onClick={() => onOpen("general")}>
+            general
+          </button>
+          <button type="button" onClick={() => router.push("/photos?album=a1")}>
+            Photo album
+          </button>
+        </>
+      );
+    },
+  };
+});
 vi.mock("./recording-row", () => ({
   RecordingRow: ({ form }: { form: string }) => <span>Recording, {form}</span>,
 }));
@@ -69,18 +86,24 @@ function draw(
   currentRow: "messages" | "chapters" | "calendar" | "more" | null = null,
 ) {
   const onNavigate = vi.fn();
-  const view = render(
-    <Sidebar
-      form={form}
-      currentRow={currentRow}
-      onOpenChannel={vi.fn()}
-      onNavigate={onNavigate}
-      onOpenPlace={vi.fn()}
-      onSearch={vi.fn()}
-      bell={<button type="button">Notifications</button>}
-    />,
-  );
-  return { ...view, onNavigate };
+  const onOpenChannel = vi.fn();
+  const view = inShell({
+    at: "/events",
+    draw: ({ address }) => <h1>{address}</h1>,
+    form: form === "rail" ? "rail" : "wide",
+    sidebar: () => (
+      <Sidebar
+        form={form}
+        currentRow={currentRow}
+        onOpenChannel={onOpenChannel}
+        onNavigate={onNavigate}
+        onOpenPlace={vi.fn()}
+        onSearch={vi.fn()}
+        bell={<button type="button">Notifications</button>}
+      />
+    ),
+  });
+  return { ...view, onNavigate, onOpenChannel };
 }
 
 const places = () =>
@@ -352,6 +375,24 @@ describe("the connection mark", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Slow connection. Some features may be delayed.",
     );
+  });
+
+  it("closes the rail's channels on a row, and on a choice in a row's menu that opens something", async () => {
+    const user = userEvent.setup();
+    const { onOpenChannel } = draw("rail");
+    const list = () => screen.queryByText("The channel list");
+    const openList = () =>
+      user.click(screen.getByRole("button", { name: CHANNEL_LIST_WORDS.list }));
+    await openList();
+    await user.click(screen.getByRole("button", { name: "general" }));
+    expect(onOpenChannel).toHaveBeenCalledWith("general");
+    await waitFor(() => expect(list()).toBeNull());
+
+    await openList();
+    expect(list()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Photo album" }));
+    expect(shown().address).toBe("/photos?album=a1");
+    await waitFor(() => expect(list()).toBeNull());
   });
 
   it("says on the rail that an event is on, behind the channels' button (#8304)", () => {

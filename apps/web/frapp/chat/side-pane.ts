@@ -4,39 +4,40 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { MEMBERS_HIDDEN_COOKIE } from "@/lib/shell-cache/frame-copy";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
-import type { ChatMessage } from "@repo/chat-core/types";
-import type { CreateKind } from "@repo/hooks/create-drafts";
+import { isCreateKind, type CreateKind } from "@repo/hooks/create-drafts";
+import { CHAT_DETAILS_PANE, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import type { SuggestedTaskForm } from "../ask/task-beside";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
  * in it, a thread, a search inside it, its pinned messages, a channel's
  * details, or a form the composer's plus opened (`CreateKind`, #6450 step
- * 3c) or a card did. Only one is open at a time.
+ * 3c) or a card did. Only one is open at a time, and all but Members left
+ * open is in the address, so Back, a reload and its own arrow agree.
  */
 export type SidePane = { kind: "thread"; rootId: string } | OpenedPane;
 
-/** Any of them but a thread, which the address names. */
+/** Any of them but a thread, which has an address of its own (`thread=`). */
 export type OpenedPane =
-  /**
-   * A form to answer (#7590 part 3b): the row as the card had it when
-   * pressed, which the pane keeps for one the conversation doesn't hold live
-   * (a thread's).
-   */
-  | { kind: "form"; message: ChatMessage }
+  | CardPane
+  /** A form to answer (#7590 part 3b), by the message it is in. */
+  | { kind: "form"; messageId: string }
+  | { kind: AskedPane };
+
+/** A pane a card in the conversation fills in. */
+type CardPane =
   /** New event, as a Find a time card fills it in (#7590). */
   | { kind: "schedule"; schedule: FindTimeSchedule }
   /** New task, as a suggested task's card under a message fills it in. */
-  | { kind: "suggested-task"; form: SuggestedTaskForm }
-  | { kind: AskedPane };
+  | { kind: "suggested-task"; form: SuggestedTaskForm };
 
 /**
- * A pane the member opened, for this visit only: from the header, Search,
- * Pinned (from a direct conversation's menu), or the channel's details
- * behind "...", or the channel's next meeting from its card (#7689); from
- * the composer's plus, one of its forms, whose draft is kept while it is
- * away (`@repo/hooks/create-drafts`).
- * Members here is the one opened from the details; where it is left open is
+ * A pane the member opened: from the header, Search, Pinned (from a direct
+ * conversation's menu), or the channel's details behind "...", or the
+ * channel's next meeting from its card (#7689); from the composer's plus, one
+ * of its forms, whose draft is kept while it is away
+ * (`@repo/hooks/create-drafts`). Members here is the one opened from the
+ * details, or asked for where it is never left open; where it is left open is
  * remembered (`useMembersShown`).
  */
 export type AskedPane =
@@ -49,18 +50,98 @@ export type AskedPane =
   | "links"
   | CreateKind;
 
+const { pane: PANE_PARAM, item: ITEM_PARAM } = WEB_ADDRESS_PARAMS.chat;
+
+/** What closing a pane takes off the address. */
+export const PANE_PARAMS = [PANE_PARAM, ITEM_PARAM] as const;
+
+/**
+ * What a card filled its pane in with, by what its address calls it: no
+ * address carries a form. Kept for the app's life, as a form's own row is
+ * (`form-rows.ts`), so Back and Forward find it; after a reload there is none.
+ */
+const filled = new Map<string, CardPane>();
+
+/** The card's own name for what it filled in. */
+const itemOf = (pane: CardPane): string =>
+  pane.kind === "schedule"
+    ? pane.schedule.template.key
+    : pane.form.suggestionId;
+
+/** What opening `pane` puts in the address. */
+export function paneParams(pane: OpenedPane): Record<string, string | null> {
+  switch (pane.kind) {
+    case "form":
+      return { [PANE_PARAM]: pane.kind, [ITEM_PARAM]: pane.messageId };
+    case "schedule":
+    case "suggested-task":
+      filled.set(itemOf(pane), pane);
+      return { [PANE_PARAM]: pane.kind, [ITEM_PARAM]: itemOf(pane) };
+    default:
+      return { [PANE_PARAM]: pane.kind, [ITEM_PARAM]: null };
+  }
+}
+
+/** One of the details' own lists, in their place, with an arrow back to them. */
+export const listInDetails = (list: "members" | "links") => ({
+  [PANE_PARAM]: CHAT_DETAILS_PANE,
+  [ITEM_PARAM]: list,
+});
+
+/**
+ * The pane an address names, or `null`: for none, for one this conversation
+ * hasn't got, and for a card's form once what filled it in is gone.
+ */
+export function paneNamed(
+  query: Pick<URLSearchParams, "get">,
+  has: {
+    /** It is a chapter's own channel, which has details and links. */
+    channel: boolean;
+    /** It lists its members: not a one-to-one conversation. */
+    members: boolean;
+    /** It is between chapters, with a search, a poll to make, and forms. */
+    between: boolean;
+  },
+): OpenedPane | null {
+  const kind = query.get(PANE_PARAM);
+  const item = query.get(ITEM_PARAM);
+  switch (kind) {
+    case "details":
+      if (!has.channel) return null;
+      return { kind: item === "members" || item === "links" ? item : kind };
+    case "form":
+      return item ? { kind, messageId: item } : null;
+    case "schedule":
+    case "suggested-task": {
+      const pane = item ? filled.get(item) : undefined;
+      return pane?.kind === kind ? pane : null;
+    }
+    case "members":
+      return has.members ? { kind } : null;
+    case "search":
+    case "poll":
+      return { kind };
+    default:
+      return !has.between &&
+        (kind === "pinned" || kind === "meeting" || isCreateKind(kind))
+        ? { kind }
+        : null;
+  }
+}
+
+/** What a card in a thread opens stands over the thread, and closes with it. */
+export const overThread = (pane: OpenedPane | null): boolean =>
+  pane?.kind === "form" || pane?.kind === "schedule";
+
 /**
  * Which pane is open. In order: the thread the address names, where the
  * conversation has threads (`allowsThreads`: not a one-to-one
- * conversation or the audit log); the pane the member asked for, where the
- * conversation offers it; else Members, where it has them and the member
- * left them shown.
+ * conversation or the audit log); the pane the address names; else Members,
+ * where it has them and the member left them shown.
  *
  * A thread takes the pane from whatever held it, and closing the thread
  * gives it back: a search stays where it was under a thread opened from one
- * of its results. What a card in the thread opened stands over it. The thread
- * lives in the address (`?thread=`), as today's chat keeps it, so a reload
- * and Back reopen it.
+ * of its results. What a card in the thread opened stands over it.
  */
 export function sidePaneFor(input: {
   threadId: string | null;
@@ -69,24 +150,14 @@ export function sidePaneFor(input: {
   /** The conversation lists its members: not a one-to-one one. */
   hasMembers: boolean;
   membersShown: boolean;
-  /** The pane the member opened, if any. */
+  /** The pane the address names, if any (`paneNamed`). */
   asked?: OpenedPane | null;
-  /** It was opened from a card in the thread. */
-  overThread?: boolean;
-  /**
-   * The details are a channel's. A direct conversation has none: its three
-   * dots are a menu, which is also where its pinned list opens from.
-   */
-  channel?: boolean;
 }): SidePane | null {
-  const { asked } = input;
-  const thread = input.threadId && input.threads;
-  if (thread && !(asked && input.overThread)) {
-    return { kind: "thread", rootId: input.threadId! };
+  const { asked = null } = input;
+  if (input.threadId && input.threads && !overThread(asked)) {
+    return { kind: "thread", rootId: input.threadId };
   }
-  // The details and the Links are a channel's own.
-  const channelOnly = asked?.kind === "details" || asked?.kind === "links";
-  if (asked && (!channelOnly || input.channel)) return asked;
+  if (asked) return asked;
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;
 }
 

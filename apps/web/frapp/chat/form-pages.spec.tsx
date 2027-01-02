@@ -184,10 +184,9 @@ describe("the form to answer", () => {
     await nameField();
     expect(screen.getByRole("radio", { name: "Chicken" })).toBeTruthy();
 
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     expect(screen.getByRole("alert").textContent).toBe(
       "One question needs an answer.",
     );
@@ -198,10 +197,9 @@ describe("the form to answer", () => {
     const { onClose } = draw();
     await userEvent.type(await nameField(), "Jordan");
     await userEvent.click(screen.getByRole("radio", { name: "Pasta" }));
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(data.put).toHaveBeenCalledWith({ q1: "Jordan", q2: "o2" });
     expect(data.toast).toHaveBeenCalledWith(
@@ -213,10 +211,9 @@ describe("the form to answer", () => {
     client.PUT.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { onClose } = draw();
     await userEvent.type(await nameField(), "Jordan");
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() =>
       expect(data.toast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -235,10 +232,9 @@ describe("the form to answer", () => {
     data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
     draw();
     expect(((await nameField()) as HTMLInputElement).value).toBe("Jordan");
-    const [update] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.update,
-    });
-    await userEvent.click(update!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.update }),
+    );
     await waitFor(() =>
       expect(data.toast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -275,8 +271,8 @@ describe("the open form's row (#7590)", () => {
     const { rerender } = draw();
     await nameField();
     expect(
-      screen.getAllByRole("button", { name: FORM_PAGE_WORDS.update }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.update }),
+    ).toBeTruthy();
     act(() =>
       rerender(
         formRow({ payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" } }),
@@ -314,10 +310,9 @@ describe("unsent answers (#7590)", () => {
   it("drops them once they are sent", async () => {
     const first = draw();
     await userEvent.type(await nameField(), "Jordan");
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() => expect(first.onClose).toHaveBeenCalled());
     first.unmount();
 

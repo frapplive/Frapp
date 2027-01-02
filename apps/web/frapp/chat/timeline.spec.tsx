@@ -357,6 +357,116 @@ describe("where Timeline's messages rest (#9180)", () => {
   });
 });
 
+describe("a pane that changes width under the messages", () => {
+  // jsdom lays nothing out: forty rows here, each as tall as its words wrap
+  // at the pane's width, and a scroll position that stops where a browser's
+  // does.
+  const COUNT = 40;
+  const VIEW = 600;
+  const pane = { width: 720, top: 0 };
+  const rowHeight = () => (pane.width > 400 ? 60 : pane.width > 0 ? 100 : 0);
+  const end = () => COUNT * rowHeight() - VIEW;
+  let resized: () => void = () => {};
+  const scroller = () => screen.getByRole("list").parentElement as HTMLElement;
+  const jumpPill = () =>
+    screen.queryByRole("button", { name: /jump to latest/i });
+  /** The row at the top of the pane, and how far down it the pane begins. */
+  const atTop = () => pane.top / rowHeight();
+
+  beforeEach(() => {
+    pane.width = 720;
+    pane.top = 0;
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientWidth", "get").mockImplementation(() => pane.width);
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(VIEW);
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(
+      () => COUNT * rowHeight(),
+    );
+    Object.defineProperty(proto, "scrollTop", {
+      configurable: true,
+      get: () => pane.top,
+      set: (value: number) => {
+        pane.top = Math.max(0, Math.min(value, end()));
+      },
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = this.dataset.rowIndex;
+      const height = index ? rowHeight() : VIEW;
+      const top = index ? Number(index) * height - pane.top : 0;
+      return { top, height, bottom: top + height } as DOMRect;
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(changed: () => void) {
+          resized = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    draw(
+      Array.from({ length: COUNT }, (_, at) =>
+        message(`m${at}`, `10:${String(at).padStart(2, "0")}`),
+      ),
+      { mark: null },
+    );
+    // The first message's day is a row of its own, and none of this is
+    // about it.
+    document.querySelector("[data-day-line]")!.remove();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    // The element's own again, from the prototype above this one.
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTop");
+  });
+
+  /**
+   * The rows wrap again, the browser moves the list with them, and the list
+   * hears that as a scroll before it hears its new size.
+   */
+  const wrapAt = (width: number, movedTo: number) => {
+    pane.width = width;
+    pane.top = movedTo;
+    fireEvent.scroll(scroller());
+    act(() => resized());
+    fireEvent.scroll(scroller());
+  };
+
+  it("stays at the newest, to the side and back", () => {
+    expect(pane.top).toBe(end());
+    wrapAt(364, 2900);
+    expect(pane.top).toBe(end());
+    expect(jumpPill()).toBeNull();
+    wrapAt(720, 1700);
+    expect(pane.top).toBe(end());
+    expect(jumpPill()).toBeNull();
+  });
+
+  it("keeps the message at the top of one scrolled up", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    expect(atTop()).toBe(10.5);
+    wrapAt(364, 630);
+    expect(atTop()).toBe(10.5);
+    expect(jumpPill()).not.toBeNull();
+    wrapAt(720, 1050);
+    expect(atTop()).toBe(10.5);
+  });
+
+  it("keeps it while the conversation is out of sight", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    pane.width = 0;
+    act(() => resized());
+    wrapAt(364, 0);
+    expect(atTop()).toBe(10.5);
+  });
+});
+
 describe("Timeline's older history (#7421)", () => {
   // jsdom lays nothing out, so each test here gives every element the
   // heights a list of its size would have on screen.
