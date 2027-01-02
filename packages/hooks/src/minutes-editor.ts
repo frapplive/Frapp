@@ -57,7 +57,8 @@ import {
  * - Every save names the version it was read from. A refusal
  *   (`meeting.stale`) keeps the typing on screen and sets `stale`, so the
  *   page says someone else saved and offers Load their version
- *   (`spec/behavior/meetings.md` § Two people editing).
+ *   (`spec/behavior/meetings.md`). So do their words arriving under typing,
+ *   before any save.
  * - Leaving loses nothing: words a draft's own save can't store (`unsent`) are
  *   kept as every form's are (`kept-drafts.ts`), and come back over the version
  *   they were typed on, so a save never goes over someone else's newer words.
@@ -341,17 +342,28 @@ export function useMinutesEditorOver(
     show(next);
   }
 
-  // A newer version arrived with nothing typed: show it. With typing on
-  // screen, keep the typing and let the next save be refused as stale.
+  // A newer version arrived. With nothing typed, show it. Typing stays on
+  // screen: over the same words it goes on from there, and over words someone
+  // else changed it is stale, which is said now and not at the next save.
   if (
     meeting &&
+    draft &&
+    base &&
     loadedAt &&
     Date.parse(meeting.updated_at) > Date.parse(loadedAt) &&
-    !dirty &&
     !posting &&
     !saving
   ) {
-    show(meeting);
+    if (!dirty) show(meeting);
+    else if (!stale) {
+      const fresh = minutesEditDraftOf(meeting);
+      const typed = typedOver(draft, base, fresh);
+      if (typed) {
+        setBase(fresh);
+        setDraft(typed);
+        setLoadedAt(meeting.updated_at);
+      } else setStale(true);
+    }
   }
 
   /** A save someone else's beat is the page's to say, while it is here. */
