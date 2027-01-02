@@ -30,12 +30,14 @@ What someone changing backwork has to know and can't get from the code or the te
 ## Browsing and Search
 - Files are read by class, because a class is what a member comes for. A class is a department and a course number, and files that name no class are together under Other files.
 - A class's page lists its files by kind, exams first, and the newest term first in each.
+- Upload opened from a class starts with its department and course number, on every file of a batch. They stay editable, because a folder dropped on one class can hold another's exam. A file keeps the class it was added from when Upload is opened from another, because the batch outlives the page.
 - A zip is offered only on a narrowed list and only up to a set number of files, because a member must not pull the whole archive at once (Paul, 2026-11-05). The API holds the file count. The size limit is held only in the browser, because no file's size is recorded at upload.
 - The browser builds the zip, so the API never carries the files.
 
 ## PDF Redaction
 - A flattened page is an image with the boxes burned in, because a box laid over a PDF leaves the text under it selectable.
 - A Student Copy is always flattened on the member's own device, and no path uploads its original.
+- The phone can't cover a name or flatten a page, so it takes one Blank Copy or Answer Key at a time and sends a Student Copy to web. What it takes is filed for the chapter at once, never as a draft.
 - A text item that touches a box is left out of the search layer whole, because a box that clips a name must drop the whole name.
 - Text the rendered page doesn't show is left out as well, because an earlier tool's black bar or white text can hide a name. The check looks for ink, so hidden text over a photo or pattern is still kept. This is a known limit.
 - A flattened file is named from the title the member checked, never from the original file name, because a Student Copy's name is often the student's.

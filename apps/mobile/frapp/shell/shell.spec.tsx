@@ -277,6 +277,7 @@ describe("the phone shell's table of where things open", () => {
         PLACE_PATHS.recruitment,
         SHELL_PATHS.bidVote,
         SHELL_PATHS.resourceUpload,
+        SHELL_PATHS.backworkUpload,
         SHELL_PATHS.resourceAccess,
         SHELL_PATHS.resourceFile,
         // A council has no albums (#7694).

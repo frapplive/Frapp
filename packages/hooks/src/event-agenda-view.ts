@@ -60,7 +60,7 @@ export function agendaPartMoves(
   onStep: (
     index: number,
     direction: Parameters<EventAgenda["step"]>[1],
-  ) => ReturnType<EventAgenda["step"]> | null;
+  ) => ReturnType<EventAgenda["step"]>;
 } {
   return {
     onMove: (from, to) => {
@@ -70,7 +70,7 @@ export function agendaPartMoves(
     },
     onStep: (index, direction) => {
       const id = rows[index]?.item.id;
-      return id ? agenda.step(id, direction) : null;
+      return id ? agenda.step(id, direction) : false;
     },
   };
 }

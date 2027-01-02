@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { DOCUMENT_FOLDER_NAME_MAX } from '@repo/validation';
 import {
   ConfirmDocumentUploadsDto,
   MoveDocumentsDto,
@@ -28,9 +29,11 @@ describe('UpdateDocumentDto', () => {
   it('refuses a null or empty title and an overlong folder', () => {
     expect(errorsFor(UpdateDocumentDto, { title: null })).toEqual(['title']);
     expect(errorsFor(UpdateDocumentDto, { title: '' })).toEqual(['title']);
-    expect(errorsFor(UpdateDocumentDto, { folder: 'x'.repeat(101) })).toEqual([
-      'folder',
-    ]);
+    expect(
+      errorsFor(UpdateDocumentDto, {
+        folder: 'x'.repeat(DOCUMENT_FOLDER_NAME_MAX + 1),
+      }),
+    ).toEqual(['folder']);
   });
 
   it('still refuses user:<uuid> on document who_can_see lists (#8451)', () => {

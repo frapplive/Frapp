@@ -1,16 +1,19 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import {
   DOCUMENT_FOLDER_NAME_MAX,
   DOCUMENT_FOLDER_PATH_ELLIPSIS,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
-  isAllowedUploadMime,
   MAX_UPLOAD_BYTES,
 } from '@repo/validation';
 import {
   GOOGLE_DRIVE_API,
   GOOGLE_DRIVE_FOLDER_MIME,
   GoogleDriveApiError,
-  type GoogleDriveItem,
   type IGoogleDriveApi,
 } from '#domain/adapters/google-drive.interface';
 import {
@@ -36,116 +39,86 @@ import type {
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { listNoWiderThan } from '#domain/utils/document-access';
+import { keepLease } from '#domain/utils/keep-lease';
 import {
   DOCUMENTS_BUCKET,
   documentObjectPaths,
 } from '#domain/constants/storage';
 import { chapterUploadKey } from '../chapter-upload';
+import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
+import { noteOnRow } from '../../../infrastructure/observability/request-trips';
+import { record } from '../../../infrastructure/observability/rows';
 import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
+import {
+  readDriveTree,
+  type DriveTree,
+  type PlannedFile,
+} from './google-drive-tree';
 
 /**
- * Folder levels read: the folder itself and nine below it (#5331; until then
- * three, which left most of a real chapter drive out). Past it, folders are
- * counted in `folders_left_out` rather than read.
+ * How long a claimed folder is this server's before another may take it.
+ * Renewed every `DRIVE_BEAT_MS` while a pass runs, however long that is.
  */
-export const DRIVE_MAX_DEPTH = 10;
+export const DRIVE_LEASE_MS = 5 * 60 * 1000;
+const DRIVE_BEAT_MS = 60 * 1000;
 /**
- * Files a folder brings into Documents at most; the rest are skipped and
- * counted. 500 until 2026-11-25, when a real chapter drive (Tau Nu FIJI on
- * staging) skipped 753 past it.
- */
-export const DRIVE_MAX_FILES = 5000;
-/**
- * Files copied (new or changed) per pass; a bigger change takes a few passes.
- * Each pass lists the whole tree again first, so this is large enough that a
- * full first connect (`DRIVE_MAX_FILES`) takes about seventeen passes. New
- * copies also stop at `DRIVE_COPY_TIME_MS`, which bounds a pass whatever this
- * is.
- */
-export const DRIVE_COPY_BUDGET = 300;
-/**
- * Folders listed per pass, so a folder of folders can't stall a pass. Each is
- * one Drive list call, plus one per further 1,000 items in it. Folders past it
- * are left out of Documents and counted, the same on every pass (the listing
- * order is Drive's by name). 300 until 2026-11-25, when the same drive left 209
- * folders out; at a few hundred milliseconds a call, 1,000 lists well inside
- * `DRIVE_LIST_TIME_MS`.
- */
-export const DRIVE_MAX_FOLDERS = 1000;
-/**
- * How long a pass lists folders before it stops and copies what it found. A
- * listing cut short by time keeps every copy and folder it didn't reach (a
- * read in part) and the next pass reads again. With the copy budget below,
- * this keeps a pass inside the worker's 45-minute lease.
- */
-export const DRIVE_LIST_TIME_MS = 10 * 60 * 1000;
-/**
- * How long into a pass a new copy may still start; later ones wait for the
- * next pass, which is then due at once. One copy is capped at 90 seconds.
+ * How long a pass copies before it starts no more and is due again at once,
+ * so what is already in shows in Documents with its count, and another
+ * chapter's turn comes. Counted from the first copy: however long the folders
+ * took to read, every pass brings files in.
  */
 export const DRIVE_COPY_TIME_MS = 25 * 60 * 1000;
+/**
+ * Files Google won't hand over, or fails on, that a pass tries; the rest wait
+ * for the next.
+ */
+export const DRIVE_REFUSALS_MAX = 300;
+/**
+ * Files in a row Google fails on before each is tried only once, until one
+ * comes through: it may be Google, and a wait for each would be hours.
+ */
+const DRIVE_FAILURES_IN_A_ROW = 3;
+/** Documents removed at a time. */
+const REMOVE_BATCH = 100;
+/** How soon a pass that broke is tried again. */
+const TRY_AGAIN_MS = 5 * 60 * 1000;
+/**
+ * The waits before one Drive call is tried again, once it was told to slow
+ * down or got no answer. A tree of thousands of calls would otherwise start
+ * over for one.
+ */
+const RETRY_WAITS_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
 /** A Frapp folder name's longest. */
 const FOLDER_NAME_MAX = DOCUMENT_FOLDER_NAME_MAX;
 /** A shortened path's longest, leaving room for `freeName`'s " (2)". */
 const SHORTENED_MAX = FOLDER_NAME_MAX - 5;
 /** Stands for the middle of a synced folder's path too long to name whole. */
 const ELLIPSIS = DOCUMENT_FOLDER_PATH_ELLIPSIS;
-/** Google's own types Frapp turns into files people can open anywhere. */
-const EXPORTS: Record<string, { mime: string; extension: string }> = {
-  'application/vnd.google-apps.document': {
-    mime: 'application/pdf',
-    extension: 'pdf',
-  },
-  'application/vnd.google-apps.presentation': {
-    mime: 'application/pdf',
-    extension: 'pdf',
-  },
-  'application/vnd.google-apps.spreadsheet': {
-    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    extension: 'xlsx',
-  },
-};
-/** Extensions a title drops, the way an upload's title does. */
-const TITLE_EXTENSION =
-  /\.(pdf|docx?|xlsx?|pptx?|txt|csv|jpe?g|png|gif|webp|heic|heif)$/i;
 
 export type DriveSyncOutcome =
-  'synced' | 'more' | 'no_access' | 'rate_limited' | 'disconnected';
-
-/** One Drive folder the pass read: the connected one, or one below it. */
-interface PlannedFolder {
-  driveId: string;
-  /** Null for the connected folder itself. */
-  parentDriveId: string | null;
-  /** Its name in Drive, cleaned. */
-  name: string;
-  /** Drive names from the connected folder down to this one, itself last. */
-  path: string[];
-}
-
-/** One Drive file as Documents should hold it. */
-interface PlannedFile {
-  item: GoogleDriveItem;
-  /** The Drive folder it sits in, which names its Frapp folder. */
-  folderDriveId: string;
-  title: string;
-  filename: string;
-  contentType: string;
-  /** Set for a Google Doc, Sheet or Slides, which are exported. */
-  exportMime: string | null;
-}
+  | 'synced'
+  | 'more'
+  | 'no_access'
+  | 'rate_limited'
+  | 'disconnected'
+  /** Given back or lost before it finished; another pass takes it from there. */
+  | 'stopped';
 
 /**
  * Copies a chapter's connected Google Drive folder into Documents and keeps
  * the copies matching it (#5157; `spec/behavior/chapter-docs.md` § Google
  * Drive folder). The worker hands it one claimed connection at a time.
  *
- * A pass reads the folder tree, files new and changed files (up to
- * `DRIVE_COPY_BUDGET`, the rest next pass, which is then due at once),
+ * A pass reads the whole folder tree, files new and changed files (for
+ * `DRIVE_COPY_TIME_MS`, the rest next pass, which is then due at once),
  * renames and refiles copies whose name or folder changed without
  * re-downloading them, and removes copies of files that left the folder.
  * Drive's modified time says whether a file changed.
+ *
+ * A pass holds the connection by a short lease it keeps renewing. When this
+ * server stops, every pass gives its connection back, so the next server goes
+ * on with it at once; what was copied stays and isn't copied again.
  *
  * Who can see a copy (#5220): each Drive folder has one Frapp folder, found
  * by its Drive id, so a rename in Drive renames it and its list stays. The
@@ -155,8 +128,12 @@ interface PlannedFile {
  * marked, until someone who manages documents opens it up.
  */
 @Injectable()
-export class GoogleDriveSyncService {
+export class GoogleDriveSyncService implements OnModuleDestroy {
   private readonly logger = new Logger(GoogleDriveSyncService.name);
+  /** Gives back the connection of each pass under way. */
+  private readonly giveBacks = new Set<() => Promise<void>>();
+  /** Set once this server starts shutting down. */
+  private stopping = false;
 
   constructor(
     @Inject(GOOGLE_DRIVE_API) private readonly drive: IGoogleDriveApi,
@@ -169,85 +146,184 @@ export class GoogleDriveSyncService {
     @Inject(STORAGE_PROVIDER) private readonly storage: IStorageProvider,
   ) {}
 
-  /** Milliseconds now; a field so specs can move time. */
+  /** Milliseconds now, and a wait; fields so specs can move time. */
   protected clock: () => number = () => Date.now();
+  protected wait: (ms: number) => Promise<void> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms).unref());
 
   isAvailable(): boolean {
     return this.drive.isConfigured();
+  }
+
+  /** A deploy stops this server: each pass stops where it is. */
+  async onModuleDestroy(): Promise<void> {
+    this.stopping = true;
+    await Promise.all([...this.giveBacks].map((giveBack) => giveBack()));
   }
 
   async process(
     connection: ChapterDriveConnection,
     now: Date,
   ): Promise<DriveSyncOutcome> {
+    // The claim always sets one; a row without isn't this worker's.
+    const token = connection.sync_lease_token;
+    if (!token) return 'stopped';
+    const cleaningUp = connection.status === 'disconnecting';
+    const pass: Pass = { token, filed: null };
+    const stop = new AbortController();
+    const letGo = keepLease({
+      heldUntil: this.clock() + DRIVE_LEASE_MS,
+      leaseMs: DRIVE_LEASE_MS,
+      beatMs: DRIVE_BEAT_MS,
+      now: () => new Date(this.clock()),
+      renew: (at) =>
+        this.connections.renewLease(
+          connection.id,
+          token,
+          new Date(at.getTime() + DRIVE_LEASE_MS),
+          // An officer who disconnects ends a pass that copies.
+          cleaningUp ? null : soFar(pass),
+        ),
+      onRenewalFailed: (error) =>
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'google-drive-lease-renewal',
+          message: `Google Drive sync could not renew its lease on connection ${connection.id}`,
+          error,
+        }),
+      onLost: () => stop.abort('lease_lost'),
+    });
+    const giveBack = async () => {
+      stop.abort('shutdown');
+      letGo();
+      await this.connections
+        .finishSync(connection.id, token, {
+          ...soFar(pass),
+          sync_due_at: this.in(0),
+        })
+        .catch((error: unknown) =>
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'google-drive-give-back',
+            message: `Google Drive sync could not give back connection ${connection.id}; it is tried again once its lease runs out`,
+            error,
+          }),
+        );
+    };
+    this.giveBacks.add(giveBack);
     try {
-      if (connection.status === 'disconnecting') {
-        await this.removeCopies(connection.chapter_id);
-        await this.removeSyncedFolders(connection.chapter_id, () => true);
+      // Claimed as this server began to stop.
+      if (this.stopping) await giveBack();
+      stop.signal.throwIfAborted();
+      if (cleaningUp) {
+        await this.removeDocuments(
+          connection.chapter_id,
+          await this.documents.findDriveCopies(connection.chapter_id),
+          stop.signal,
+        );
+        await this.removeSyncedFolders(
+          connection.chapter_id,
+          () => true,
+          stop.signal,
+        );
         await this.connections.delete(connection.id);
         return 'disconnected';
       }
-      return await this.sync(connection, now);
+      return await this.sync(connection, pass, now, stop.signal);
     } catch (error) {
-      if (error instanceof GoogleDriveApiError) {
-        if (error.kind === 'not_found' || error.kind === 'forbidden') {
-          await this.connections.finishSync(connection.id, {
-            status: 'no_access',
-            last_error: 'no_access',
-          });
-          return 'no_access';
+      if (stop.signal.aborted) {
+        noteOnRow({ code: String(stop.signal.reason) });
+        // Still this pass's when the officer disconnected, and the cleanup
+        // waits for it. A give-back has released it already.
+        if (!this.stopping) {
+          await this.connections
+            .releaseLease(connection.id, token)
+            .catch(() => {});
         }
-        if (error.kind === 'rate_limited') {
-          await this.connections.finishSync(connection.id, {
-            last_error: 'rate_limited',
-            sync_due_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
-          });
-          return 'rate_limited';
-        }
-        await this.connections.finishSync(connection.id, {
-          last_error: error.reason,
-          sync_due_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
-        });
-      } else if (connection.status === 'disconnecting') {
-        // Released, a disconnecting row is claimed again on the next tick.
-        await this.connections.releaseLease(connection.id).catch(() => {});
-      } else {
-        await this.connections
-          .finishSync(connection.id, {
-            last_error: 'failed',
-            sync_due_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
-          })
-          .catch(() => this.connections.releaseLease(connection.id))
-          .catch(() => {});
+        return 'stopped';
       }
-      throw error;
+      return await this.afterFailure(connection, pass, error);
+    } finally {
+      letGo();
+      this.giveBacks.delete(giveBack);
+      // Calls still waiting to be tried again have nothing to go on with.
+      stop.abort('ended');
     }
+  }
+
+  /** Writes why a pass broke, and when it is tried again. */
+  private async afterFailure(
+    connection: ChapterDriveConnection,
+    pass: Pass,
+    error: unknown,
+  ): Promise<DriveSyncOutcome> {
+    const { token } = pass;
+    if (error instanceof GoogleDriveApiError) {
+      if (error.outOfReach) {
+        noteOnRow({ code: 'no_access' });
+        await this.connections.finishSync(connection.id, token, {
+          status: 'no_access',
+          last_error: 'no_access',
+        });
+        return 'no_access';
+      }
+      const limited = error.kind === 'rate_limited';
+      await this.connections.finishSync(connection.id, token, {
+        ...soFar(pass),
+        last_error: limited ? 'rate_limited' : error.reason,
+        sync_due_at: this.in(TRY_AGAIN_MS),
+      });
+      if (limited) {
+        noteOnRow({ code: 'rate_limited' });
+        return 'rate_limited';
+      }
+    } else if (connection.status === 'disconnecting') {
+      // Released, a disconnecting row is claimed again on the next tick.
+      await this.connections.releaseLease(connection.id, token).catch(() => {});
+    } else {
+      await this.connections
+        .finishSync(connection.id, token, {
+          ...soFar(pass),
+          last_error: 'failed',
+          sync_due_at: this.in(TRY_AGAIN_MS),
+        })
+        .catch(() => this.connections.releaseLease(connection.id, token))
+        .catch(() => {});
+    }
+    throw error;
   }
 
   private async sync(
     connection: ChapterDriveConnection,
+    pass: Pass,
     now: Date,
+    signal: AbortSignal,
   ): Promise<DriveSyncOutcome> {
     const chapterId = connection.chapter_id;
     const startedAt = this.clock();
-    const root = await this.drive.getItem(connection.folder_id);
+    const root = await this.patiently(signal, () =>
+      this.drive.getItem(connection.folder_id),
+    );
     if (root.mimeType !== GOOGLE_DRIVE_FOLDER_MIME) {
       throw new GoogleDriveApiError('not_found', null, 'not_a_folder');
     }
 
-    const { planned, folders, skipped, complete, foldersLeftOut } =
-      await this.plan(
-        root,
-        startedAt,
-        await this.connections.folderIdsConnectedEarlierElsewhere(
+    const tree = await readDriveTree(
+      root,
+      (id) => this.patiently(signal, () => this.drive.listChildren(id)),
+      {
+        folders: await this.connections.folderIdsConnectedEarlierElsewhere(
           chapterId,
           connection.created_at,
         ),
-        await this.documents.findLinkedDriveFileIds(chapterId),
-      );
+        files: await this.documents.findLinkedDriveFileIds(chapterId),
+      },
+    );
+    const listedMs = this.clock() - startedAt;
+    const complete = tree.unopened.size === 0;
     // Folders first: a rename re-files the copies in it, so they are read
     // after.
-    const filedIn = await this.syncFolders(connection, folders);
+    const filedIn = await this.syncFolders(connection, tree, signal);
     const lists = new Map(
       (await this.folders.findByChapter(chapterId)).map((folder) => [
         folder.name,
@@ -258,7 +334,7 @@ export class GoogleDriveSyncService {
     const byFile = new Map(
       existing.map((doc) => [doc.drive_file_id as string, doc]),
     );
-    const wanted = new Set(planned.map((file) => file.item.id));
+    const wanted = new Set(tree.files.map((file) => file.item.id));
 
     // Copies of files that left the folder (or turned unsupported) go first,
     // so a file moved between subfolders is never filed twice. A tree read
@@ -267,17 +343,12 @@ export class GoogleDriveSyncService {
     const gone = complete
       ? existing.filter((doc) => !wanted.has(doc.drive_file_id as string))
       : [];
-    await this.removeDocuments(chapterId, gone);
+    await this.removeDocuments(chapterId, gone, signal);
 
-    let budget = DRIVE_COPY_BUDGET;
-    // Files Google won't hand over are tried again each pass, but only this
-    // many, so they can't take every pass's budget from readable files.
-    let failures = DRIVE_COPY_BUDGET;
-    let more = false;
     let filed = 0;
-    let unreadable = 0;
     const toCopy: { file: PlannedFile; folder: ChapterDocumentFolder }[] = [];
-    for (const file of planned) {
+    for (const file of tree.files) {
+      signal.throwIfAborted();
       const copy = byFile.get(file.item.id);
       // A folder it couldn't make this pass (a name race) waits for the
       // next; the copy stays as it is meanwhile.
@@ -290,176 +361,139 @@ export class GoogleDriveSyncService {
         toCopy.push({ file, folder });
       }
     }
+
+    let copied = 0;
+    let refused = 0;
+    let unreadable = 0;
+    let more = false;
+    let failed = 0;
+    let failedInARow = 0;
+    let failure: GoogleDriveApiError | null = null;
+    const copyingSince = this.clock();
     // In a fresh order each pass, so files Google keeps refusing can't hold
     // the same place ahead of readable ones pass after pass.
     for (const { file, folder } of shuffled(toCopy)) {
+      pass.filed = filed;
       const copy = byFile.get(file.item.id);
-      // Out of time counts as out of budget: the rest go next pass.
-      if (budget > 0 && this.clock() - startedAt >= DRIVE_COPY_TIME_MS) {
-        budget = 0;
-      }
-      if (budget === 0 || failures === 0) {
-        if (budget === 0) more = true;
+      const outOfTime = this.clock() - copyingSince >= DRIVE_COPY_TIME_MS;
+      if (outOfTime || refused + failed >= DRIVE_REFUSALS_MAX) {
+        // Past the refusals, another pass at once only while passes still
+        // bring files in: it may be that refused ones are all that's left.
+        if (outOfTime || copied > 0) more = true;
         if (copy) filed += 1;
-        else if (failures === 0) unreadable += 1;
+        else if (!outOfTime) unreadable += 1;
         continue;
       }
-      const ok = await this.copy(
-        connection,
-        file,
-        copy ?? null,
-        copy ? place(copy, folder, lists) : { folder: folder.name, held: null },
-      );
+      let ok: boolean;
+      try {
+        ok = await this.copy(
+          connection,
+          file,
+          copy ?? null,
+          copy
+            ? place(copy, folder, lists)
+            : { folder: folder.name, held: null },
+          signal,
+          failedInARow < DRIVE_FAILURES_IN_A_ROW,
+        );
+        failedInARow = 0;
+      } catch (error) {
+        if (!(error instanceof GoogleDriveApiError) || error.kind !== 'failed')
+          throw error;
+        // Google can fail on a file for days. It waits for the next pass, its
+        // last copy kept, and doesn't hold up the others or end the pass.
+        failure = error;
+        failedInARow += 1;
+        failed += 1;
+        if (copy) filed += 1;
+        else unreadable += 1;
+        continue;
+      }
       if (ok) {
-        budget -= 1;
+        copied += 1;
         filed += 1;
         continue;
       }
-      failures -= 1;
-      if (copy) {
-        // Unreadable now (too big after an edit, or Google refused it): the
-        // stale copy goes rather than standing in for the current file.
-        await this.removeDocuments(chapterId, [copy]);
-        unreadable += 1;
-      } else {
-        unreadable += 1;
-      }
+      refused += 1;
+      unreadable += 1;
+      // Unreadable now (too big after an edit, or Google refused it): the
+      // stale copy goes rather than standing in for the current file.
+      if (copy) await this.removeDocuments(chapterId, [copy], signal);
     }
 
     // Folders Drive no longer has go once their copies have: anything else
     // filed there moves to the top level with the folder's list.
     if (complete) {
-      const read = new Set(folders.map((folder) => folder.driveId));
+      const read = new Set(tree.folders.map((folder) => folder.driveId));
       await this.removeSyncedFolders(
         chapterId,
         (folder) => !read.has(folder.drive_folder_id as string),
+        signal,
       );
     }
 
-    await this.connections.finishSync(connection.id, {
+    await this.connections.finishSync(connection.id, pass.token, {
       status: 'active',
       folder_name: root.name || connection.folder_name,
       last_synced_at: now.toISOString(),
-      last_error: null,
+      last_error: failure?.reason ?? null,
       synced_count: filed,
-      skipped_count: skipped + unreadable,
-      folders_left_out: foldersLeftOut,
-      ...(more ? { sync_due_at: now.toISOString() } : {}),
+      skipped_count: tree.skipped + unreadable,
+      folders_left_out: tree.unopened.size,
+      // Due from now, not from when it was claimed: chapters that came due
+      // while this one copied go first.
+      ...(more ? { sync_due_at: this.in(0) } : {}),
+    });
+    // A few files it can't do are the row's to say; every one is Google's.
+    if (copied === 0 && failed > DRIVE_FAILURES_IN_A_ROW) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'google-drive-copies',
+        message: `Google Drive failed on all ${failed} files it was asked for on connection ${connection.id}; they are tried again in 15 minutes`,
+        error: failure,
+      });
+    }
+    record('drive', {
+      folders: tree.folders.length,
+      files: tree.files.length,
+      unopened: tree.unopened.size,
+      listed_ms: listedMs,
+      copied,
+      refused,
+      failed,
+      removed: gone.length,
+      more,
     });
     return more ? 'more' : 'synced';
   }
 
+  /** An ISO time `ms` from now. */
+  private in(ms: number): string {
+    return new Date(this.clock() + ms).toISOString();
+  }
+
   /**
-   * The folder tree as folders and files Documents should hold, parents
-   * before their children (shallow levels first, so a cap leaves out the
-   * deepest), how many files it can't, and how many folders it didn't read.
+   * One Drive call, tried again while its trouble may pass. Not `patient`,
+   * only when told to slow down.
    */
-  private async plan(
-    root: GoogleDriveItem,
-    startedAt: number,
-    /** Folders other chapters connected first: never read into this one. */
-    elsewhere: ReadonlySet<string>,
-    /**
-     * Files the chapter added by their own link (#5434): already in
-     * Documents, and the link's to keep, so the folder neither copies them a
-     * second time nor counts them.
-     */
-    linked: ReadonlySet<string>,
-  ): Promise<{
-    planned: PlannedFile[];
-    folders: PlannedFolder[];
-    skipped: number;
-    complete: boolean;
-    /**
-     * The top-most folders past the depth or folder cap. Nothing inside them
-     * is read, so folders below them aren't counted.
-     */
-    foldersLeftOut: number;
-  }> {
-    const planned: PlannedFile[] = [];
-    const rootName = cleanName(root.name) || 'Google Drive';
-    const folders: PlannedFolder[] = [
-      {
-        driveId: root.id,
-        parentDriveId: null,
-        name: rootName,
-        path: [rootName],
-      },
-    ];
-    const pathOf = new Map<string, string[]>([[root.id, [rootName]]]);
-    let skipped = 0;
-    let complete = true;
-    let listed = 0;
-    let foldersLeftOut = 0;
-    const queue: { id: string; depth: number }[] = [{ id: root.id, depth: 0 }];
-    const seen = new Set<string>([root.id]);
-    while (queue.length > 0) {
-      const next = queue.shift()!;
-      const capped = listed >= DRIVE_MAX_FOLDERS;
-      if (capped || this.clock() - startedAt >= DRIVE_LIST_TIME_MS) {
-        // This folder and every one still waiting go unread, and get no
-        // Frapp folder. Past the folder cap the same ones are left out every
-        // pass, so it counts as a full read: their copies and synced folders
-        // go, and the panel says how many were left. Out of time is a read in
-        // part, which keeps them for the next pass.
-        const unread = new Set([next.id, ...queue.map((q) => q.id)]);
-        const kept = folders.filter((folder) => !unread.has(folder.driveId));
-        folders.length = 0;
-        folders.push(...kept);
-        if (capped) foldersLeftOut += unread.size;
-        else complete = false;
-        break;
-      }
-      listed += 1;
-      let children: GoogleDriveItem[];
+  private async patiently<T>(
+    signal: AbortSignal,
+    call: () => Promise<T>,
+    patient = true,
+  ): Promise<T> {
+    for (let tries = 0; ; tries += 1) {
+      signal.throwIfAborted();
       try {
-        children = await this.drive.listChildren(next.id);
+        return await call();
       } catch (error) {
-        // A subfolder deleted or unshared mid-read is left for the next
-        // pass; only the folder itself going says Frapp lost access.
-        if (
-          next.depth > 0 &&
-          error instanceof GoogleDriveApiError &&
-          (error.kind === 'not_found' || error.kind === 'forbidden')
-        ) {
-          complete = false;
-          continue;
+        if (tries >= RETRY_WAITS_MS.length || !mayPass(error, patient)) {
+          throw error;
         }
-        throw error;
-      }
-      for (const item of children) {
-        if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME) {
-          // A folder shared into itself is read once, and a folder another
-          // chapter connected before this one is that chapter's (#5185).
-          if (seen.has(item.id) || elsewhere.has(item.id)) continue;
-          seen.add(item.id);
-          if (next.depth + 1 >= DRIVE_MAX_DEPTH) {
-            // Too deep: counted, so the panel can say files were left out.
-            foldersLeftOut += 1;
-            continue;
-          }
-          const name = cleanName(item.name) || 'Untitled folder';
-          const path = [...(pathOf.get(next.id) ?? []), name];
-          pathOf.set(item.id, path);
-          folders.push({
-            driveId: item.id,
-            parentDriveId: next.id,
-            name,
-            path,
-          });
-          queue.push({ id: item.id, depth: next.depth + 1 });
-          continue;
-        }
-        if (linked.has(item.id)) continue;
-        const file = planFile(item, next.id);
-        if (!file || planned.length >= DRIVE_MAX_FILES) {
-          skipped += 1;
-          continue;
-        }
-        planned.push(file);
+        // Apart, so calls told to slow down together don't all come back at
+        // once.
+        await this.wait(RETRY_WAITS_MS[tries] + Math.random() * 1_000);
       }
     }
-    return { planned, folders, skipped, complete, foldersLeftOut };
   }
 
   /**
@@ -467,11 +501,12 @@ export class GoogleDriveSyncService {
    * follow Drive (its list kept), or made with its parent's list (the
    * connected folder's with the connection's). A subfolder's name is its
    * path, since Documents folders don't nest. A name another folder holds
-   * gets a number.
+   * gets a number. One Google wouldn't open isn't made: it would look empty.
    */
   private async syncFolders(
     connection: ChapterDriveConnection,
-    planned: PlannedFolder[],
+    { folders: planned, unopened }: DriveTree,
+    signal: AbortSignal,
   ): Promise<Map<string, ChapterDocumentFolder>> {
     const chapterId = connection.chapter_id;
     const all = await this.folders.findByChapter(chapterId);
@@ -485,6 +520,7 @@ export class GoogleDriveSyncService {
       all.reduce((max, folder) => Math.max(max, folder.sort_order), -1) + 1;
     const out = new Map<string, ChapterDocumentFolder>();
     for (const folder of planned) {
+      signal.throwIfAborted();
       const parent =
         folder.parentDriveId === null ? null : out.get(folder.parentDriveId);
       if (parent === undefined) continue;
@@ -513,29 +549,32 @@ export class GoogleDriveSyncService {
         }
         continue;
       }
+      if (unopened.has(folder.driveId)) continue;
       const name = freeName(wanted, taken);
       taken.add(name);
       try {
-        out.set(
-          folder.driveId,
-          await this.folders.create({
-            chapter_id: chapterId,
-            name,
-            sort_order: nextOrder,
-            who_can_see:
-              parent === null ? connection.who_can_see : parent.who_can_see,
-            // And its levels (#6449), so whoever edits or manages a folder
-            // does the same in one Drive adds under it, and it follows its
-            // parent when that folder's lists are saved for those inside.
-            ...(parent === null
-              ? {}
-              : {
-                  can_edit: parent.can_edit,
-                  can_manage: parent.can_manage,
-                }),
-            drive_folder_id: folder.driveId,
-          }),
-        );
+        const made =
+          parent === null
+            ? await this.folders.create({
+                chapter_id: chapterId,
+                name,
+                sort_order: nextOrder,
+                who_can_see: connection.who_can_see,
+                drive_folder_id: folder.driveId,
+              })
+            : // With its parent's lists (#6449) as they are now: an officer
+              // may have closed it since this pass read it.
+              await this.folders.createSyncedInside(
+                parent.id,
+                chapterId,
+                name,
+                nextOrder,
+                folder.driveId,
+              );
+        // None when its parent was deleted meanwhile; the next pass starts
+        // over from there.
+        if (!made) continue;
+        out.set(folder.driveId, made);
         nextOrder += 1;
       } catch (error) {
         // Someone named a folder this between the read and the write; the
@@ -550,11 +589,13 @@ export class GoogleDriveSyncService {
   private async removeSyncedFolders(
     chapterId: string,
     which: (folder: ChapterDocumentFolder) => boolean,
+    signal: AbortSignal,
   ): Promise<void> {
     const synced = (await this.folders.findByChapter(chapterId)).filter(
       (folder) => folder.drive_folder_id !== null && which(folder),
     );
     for (const folder of synced) {
+      signal.throwIfAborted();
       await this.folders.deleteMovingDocuments(folder.id, chapterId);
     }
   }
@@ -591,28 +632,35 @@ export class GoogleDriveSyncService {
     file: PlannedFile,
     previous: ChapterDocument | null,
     placement: Placement,
+    signal: AbortSignal,
+    patient: boolean,
   ): Promise<boolean> {
     const chapterId = connection.chapter_id;
     let bytes: Uint8Array;
     try {
-      bytes = file.exportMime
-        ? await this.drive.exportAs(
-            file.item.id,
-            file.exportMime,
-            MAX_UPLOAD_BYTES,
-          )
-        : await this.drive.download(file.item.id, MAX_UPLOAD_BYTES);
+      bytes = await this.patiently(
+        signal,
+        () =>
+          file.exportMime
+            ? this.drive.exportAs(
+                file.item.id,
+                file.exportMime,
+                MAX_UPLOAD_BYTES,
+              )
+            : this.drive.download(file.item.id, MAX_UPLOAD_BYTES),
+        patient,
+      );
     } catch (error) {
       if (
         error instanceof GoogleDriveApiError &&
-        (error.kind === 'too_large' ||
-          error.kind === 'not_found' ||
-          error.kind === 'forbidden')
+        (error.kind === 'too_large' || error.outOfReach)
       ) {
         return false;
       }
       throw error;
     }
+    // A download can outlast the lease's end: nothing is filed after it.
+    signal.throwIfAborted();
 
     const storagePath = driveCopyPath(chapterId, file.filename);
     // A photo filed from Drive keeps no location either (#6470); the row
@@ -679,70 +727,61 @@ export class GoogleDriveSyncService {
     return true;
   }
 
-  /** Every copy in the chapter goes: the folder was disconnected. */
-  private async removeCopies(chapterId: string): Promise<void> {
-    const copies = await this.documents.findDriveCopies(chapterId);
-    await this.removeDocuments(chapterId, copies);
-  }
-
+  /** Deletes copies and their stored files, a batch at a time. */
   private async removeDocuments(
     chapterId: string,
     copies: ChapterDocument[],
+    signal: AbortSignal,
   ): Promise<void> {
-    if (copies.length === 0) return;
-    // Rows first: a row whose object is gone would show a broken file, while
-    // an object whose row is gone is only storage nobody can reach.
-    for (const copy of copies) {
-      await this.documents.delete(copy.id, chapterId);
-    }
-    await this.storage
-      .deleteFiles(
-        DOCUMENTS_BUCKET,
-        copies.flatMap((copy) =>
-          copy.storage_path !== null
-            ? documentObjectPaths(copy.storage_path)
-            : [],
-        ),
-      )
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `Could not remove ${copies.length} Drive copy file(s): ${toReportableError(error).message}`,
-        ),
+    for (let from = 0; from < copies.length; from += REMOVE_BATCH) {
+      signal.throwIfAborted();
+      const batch = copies.slice(from, from + REMOVE_BATCH);
+      // Rows first: a row whose object is gone would show a broken file, while
+      // an object whose row is gone is only storage nobody can reach.
+      await this.documents.deleteMany(
+        batch.map((copy) => copy.id),
+        chapterId,
       );
+      await this.storage
+        .deleteFiles(
+          DOCUMENTS_BUCKET,
+          batch.flatMap((copy) =>
+            copy.storage_path !== null
+              ? documentObjectPaths(copy.storage_path)
+              : [],
+          ),
+        )
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Could not remove ${batch.length} Drive copy file(s): ${toReportableError(error).message}`,
+          ),
+        );
+    }
   }
 }
 
-/** A Drive file as Documents would hold it, or null when Documents can't. */
-export function planFile(
-  item: GoogleDriveItem,
-  folderDriveId: string,
-): PlannedFile | null {
-  const name = cleanName(item.name);
-  if (!item.id || !name) return null;
-  const exported = EXPORTS[item.mimeType];
-  if (exported) {
-    return {
-      item,
-      folderDriveId,
-      title: name,
-      filename: `${name}.${exported.extension}`,
-      contentType: exported.mime,
-      exportMime: exported.mime,
-    };
-  }
-  // Forms, shortcuts, drawings, sites and the rest of Google's own types have
-  // no file to copy.
-  if (item.mimeType.startsWith('application/vnd.google-apps.')) return null;
-  if (!isAllowedUploadMime('document', item.mimeType)) return null;
-  if (item.size !== null && item.size > MAX_UPLOAD_BYTES) return null;
-  return {
-    item,
-    folderDriveId,
-    title: name.replace(TITLE_EXTENSION, '') || name,
-    filename: name,
-    contentType: item.mimeType,
-    exportMime: null,
-  };
+/** One pass over a connection, under the claim that started it. */
+interface Pass {
+  token: string;
+  /** Files in Documents so far, once it has compared what's there. */
+  filed: number | null;
+}
+
+/** What a pass not finished yet can already say: how many files are in. */
+function soFar(pass: Pass): { synced_count?: number } {
+  return pass.filed === null ? {} : { synced_count: pass.filed };
+}
+
+/** Whether the same call may go through in a moment. */
+function mayPass(error: unknown, patient: boolean): boolean {
+  return (
+    error instanceof GoogleDriveApiError &&
+    (error.kind === 'rate_limited' ||
+      // No answer at all, or Google's own fault.
+      (patient &&
+        error.kind === 'failed' &&
+        (error.status === null || error.status >= 500)))
+  );
 }
 
 /** Where a copy goes, and the folder Drive wanted when it was held back. */
@@ -845,9 +884,4 @@ export function sameInstant(stored: string | null, drive: string): boolean {
   if (!stored || !drive) return false;
   const a = Date.parse(stored);
   return !Number.isNaN(a) && a === Date.parse(drive);
-}
-
-/** Drive allows names Frapp folders and titles don't: trim and cap them. */
-function cleanName(name: string): string {
-  return name.replace(/\s+/g, ' ').trim().slice(0, 200);
 }

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { moreLabel } from "@repo/validation";
 import {
   GRIP_CLASS,
@@ -33,10 +25,10 @@ const uiClass = webLook<SortableLook>("sortable");
 export type SortableRow = SortableRowSaid & {
   /** One line under the title. */
   meta?: ReactNode;
-  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers what to say. */
-  onIndent?: () => string | null;
-  /** Ctrl/⌘ `[` on its grip. Answers what to say. */
-  onOutdent?: () => string | null;
+  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers as `onMove` does. */
+  onIndent?: () => string | false;
+  /** Ctrl/⌘ `[` on its grip. Answers as `onMove` does. */
+  onOutdent?: () => string | false;
 };
 
 /**
@@ -50,6 +42,7 @@ export type SortableRow = SortableRowSaid & {
  */
 export function Sortable({
   label,
+  track = label,
   rows,
   movable,
   waiting = false,
@@ -64,16 +57,17 @@ export function Sortable({
    */
   gripSpace?: boolean;
 }) {
-  const group = useRef<HTMLDivElement>(null);
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState<string | void>();
+  const say = (words: string | false | void) => {
+    if (words !== false) setSaid(words);
+    return words;
+  };
   const drag = useDragList({
-    count: rows.length,
+    list: track,
+    rows,
     disabled: waiting || !movable,
-    onMove: (from, to) => {
-      setSaid(onMove(from, to) ?? "");
-    },
+    onMove: (from, to) => say(onMove(from, to)),
   });
-  const refocus = useRefocusGrip(group);
   if (rows.length === 0 && !children) return null;
 
   function gripKeys(
@@ -93,9 +87,7 @@ export function Sortable({
     if (way && row.steps && !row.steps[way]) return event.preventDefault();
     if (way && onStep) {
       event.preventDefault();
-      const words = onStep(index, way);
-      if (words) setSaid(words);
-      refocus(row.key);
+      drag.stepped(index, say(onStep(index, way)) !== false);
       return;
     }
     const chord = event.ctrlKey || event.metaKey;
@@ -107,9 +99,7 @@ export function Sortable({
           : undefined;
     if (nest) {
       event.preventDefault();
-      const words = nest();
-      if (words) setSaid(words);
-      refocus(row.key);
+      drag.stepped(index, say(nest()) !== false);
       return;
     }
     fallback(event);
@@ -117,7 +107,7 @@ export function Sortable({
 
   return (
     <>
-      <Group ref={group} aria-label={label}>
+      <Group aria-label={label}>
         {rows.map((row, index) => {
           const handle = drag.handleProps(index, row.label);
           const menu = row.menu?.length ? row.menu : null;
@@ -141,7 +131,6 @@ export function Sortable({
                 <button
                   type="button"
                   {...handle}
-                  data-sortable-grip={row.key}
                   onKeyDown={(event) =>
                     gripKeys(event, row, index, handle.onKeyDown)
                   }
@@ -199,7 +188,7 @@ export function Sortable({
       </Group>
       {movable ? (
         <p aria-live="polite" className="fr:sr-only">
-          {said || drag.announcement}
+          {said ?? drag.announcement}
         </p>
       ) : null}
     </>
@@ -232,35 +221,5 @@ function RowMore({
         onOpenChange={setOpen}
       />
     </div>
-  );
-}
-
-/**
- * Puts the focus back on a moved row's grip once the list has redrawn, by
- * its key: a group of rows may have moved past several, and React may have
- * put the row's node back, which blurs it. One frame at a time, dropped on
- * unmount, so a move just before the list goes can't pull the focus onto
- * whatever is drawn next.
- */
-function useRefocusGrip(
-  group: RefObject<HTMLDivElement | null>,
-): (key: string) => void {
-  const frame = useRef(0);
-  useEffect(() => {
-    const pending = frame;
-    return () => cancelAnimationFrame(pending.current);
-  }, []);
-  return useCallback(
-    (key: string) => {
-      cancelAnimationFrame(frame.current);
-      frame.current = requestAnimationFrame(() => {
-        for (const grip of group.current?.querySelectorAll<HTMLElement>(
-          "[data-sortable-grip]",
-        ) ?? []) {
-          if (grip.dataset.sortableGrip === key) grip.focus();
-        }
-      });
-    },
-    [group],
   );
 }

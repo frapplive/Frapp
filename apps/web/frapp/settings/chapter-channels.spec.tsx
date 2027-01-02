@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   create: vi.fn(() => true),
   rename: vi.fn(async () => true),
   remove: vi.fn(async () => true),
-  move: vi.fn(),
+  moveCategory: vi.fn(async () => undefined),
   save: vi.fn(),
   offline: false,
 }));
@@ -48,7 +48,11 @@ vi.mock("@repo/hooks", async () => {
       create: state.create,
       rename: state.rename,
       remove: state.remove,
-      move: state.move,
+    }),
+    useArrangeChannels: () => ({
+      waiting: false,
+      moveChannel: vi.fn(),
+      moveCategory: state.moveCategory,
     }),
     useMemberDisplayNames: () => ({
       byId: {},
@@ -118,6 +122,24 @@ describe("Chapter › Chat › Channels", () => {
     const field = screen.getByLabelText("Add a category");
     await userEvent.type(field, "Rush{Enter}");
     expect(state.create).toHaveBeenCalledWith("Rush");
+  });
+
+  it("moves a category a place, saving the chapter's whole order", () => {
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Reorder Social" }), {
+      key: "ArrowDown",
+    });
+    expect(state.moveCategory).toHaveBeenCalledWith(state.categories, {
+      category: state.categories[0],
+      ids: ["k2", "k1"],
+    });
+  });
+
+  it("has no grip on a category with no other to move among", () => {
+    state.categories = state.categories.slice(0, 1);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
+    expect(screen.getAllByText("Social").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
   });
 
   it("asks before deleting a category", async () => {

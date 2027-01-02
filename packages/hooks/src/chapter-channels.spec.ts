@@ -5,7 +5,6 @@ import {
   categoryNameProblem,
   categoryRenameUnmet,
   channelTree,
-  movedIds,
   type ChapterCategoryRow,
   type ChapterChannelRow,
 } from "./chapter-channels";
@@ -66,17 +65,6 @@ describe("channelTree", () => {
       CATEGORIES,
     );
     expect(sections[0]!.title).toBe("Committees");
-  });
-});
-
-describe("movedIds", () => {
-  it("moves one id to another's place", () => {
-    expect(movedIds(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
-    expect(movedIds(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
-  });
-
-  it("leaves the list alone for a place outside it", () => {
-    expect(movedIds(["a", "b"], 0, 5)).toEqual(["a", "b"]);
   });
 });
 

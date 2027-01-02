@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
@@ -41,8 +41,9 @@ import { Link, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Where a page inside Resources is: "Resources / Finance / Receipts", each
- * step a link back to it and the place itself last. What is said or done
- * about the whole of it is at the end of the line.
+ * step a link back to it and the place itself last. A path too long for one
+ * line goes on to the next, as the phone's does, and so does one long name, so
+ * the place's own always shows whole. What is said or done about the whole of it is at the end.
  */
 export function ResourcesPath({
   steps = [],
@@ -64,32 +65,28 @@ export function ResourcesPath({
         aria-label={RESOURCES_WORDS.resources}
         className="fr:max-w-full fr:min-w-0 fr:grow"
       >
-        <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:items-center fr:gap-2 fr:overflow-hidden fr:p-0 fr:text-label">
+        <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:flex-wrap fr:items-center fr:gap-x-2 fr:gap-y-1 fr:p-0 fr:text-label">
           {above.map(({ label, href }) => (
-            <Fragment key={href}>
-              <li className="fr:flex fr:shrink-0">
-                <Link
-                  href={href}
-                  className={cn(
-                    "fr:rounded-chip fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
-                    FOCUS_CLASS,
-                  )}
-                >
-                  {label}
-                </Link>
-              </li>
-              <li aria-hidden="true" className="fr:text-text-faint">
+            <li key={href} className="fr:min-w-0 fr:break-words">
+              <Link
+                href={href}
+                className={cn(
+                  "fr:rounded-chip fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
+                  FOCUS_CLASS,
+                )}
+              >
+                {label}
+              </Link>
+              <span aria-hidden="true" className="fr:ml-2 fr:text-text-faint">
                 /
-              </li>
-            </Fragment>
+              </span>
+            </li>
           ))}
-          <li className="fr:flex fr:min-w-0">
-            <span
-              aria-current="page"
-              className="fr:truncate fr:font-semibold fr:text-text"
-            >
-              {here}
-            </span>
+          <li
+            aria-current="page"
+            className="fr:min-w-0 fr:font-semibold fr:break-words fr:text-text"
+          >
+            {here}
           </li>
         </ol>
       </nav>

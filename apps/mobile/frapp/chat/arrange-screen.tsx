@@ -1,19 +1,14 @@
-import { failureLine } from "@repo/hooks/error-copy";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ARRANGE_CHANNELS_WORDS as WORDS,
   arrangeEntries,
-  categoryDropOrder,
-  categoryMovedAnnouncement,
-  moveCategory,
   moveChannelEntry,
-  movedAnnouncement,
+  placeCategory,
+  useArrangeChannels,
   useCategories,
   useChannels,
   useMyPermissions,
-  useReorderCategories,
-  useReorderChannels,
   type ArrangeEntry,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
@@ -26,7 +21,7 @@ import { Screen } from "../ui/screen";
 import { Sortable, type SortableRow } from "@repo/ui/phone/sortable";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { errorToast } from "@repo/ui/phone/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /**
  * Arrange channels on the phone, in the new tree (cutover 3H step 4, #7696;
@@ -35,11 +30,10 @@ import { errorToast } from "@repo/ui/phone/toast";
  * kit's `Sortable`, as the Directory's order view draws its classes
  * (`../directory/order-view.tsx`): each channel and each category heading
  * has the three-line handle at its end. A channel dropped under another
- * heading moves into that category; a heading dragged among the others
- * moves the category, and its channels follow it. Every drop saves at once
- * (`PUT /v1/channels/order`, `PUT /v1/channels/categories/order`), so there
- * is no Save. Both hooks write the new order at once and put it back if the
- * server refuses, and a refusal says so in a toast.
+ * heading moves into that category; a heading dragged takes its channels
+ * along, folded under it while it is held, and the other groups stay as they
+ * are (Paul, 2027-01-01). Every drop saves at once, so there is no Save, and
+ * its toast offers Undo (`useArrangeChannels`, as web's sidebar).
  *
  * A screen reader moves a row with Move up and Move down; a channel moves one
  * row, a category one place among the categories. The default "Channels"
@@ -89,11 +83,8 @@ export function ArrangeChannelsScreen() {
 function ArrangeList() {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
-  const reorder = useReorderChannels();
-  const reorderCategories = useReorderCategories();
+  const arrange = useArrangeChannels({ toast, errorToast });
   const { isOffline } = useConnection();
-  // A drop shows at once; the save's own write (or a refetch) replaces it.
-  const [pending, setPending] = useState<ArrangeEntry[] | null>(null);
 
   const channels = useMemo(
     () => selectChannels(channelsQuery.data),
@@ -103,84 +94,28 @@ function ArrangeList() {
     () => selectCategories(categoriesQuery.data),
     [categoriesQuery.data],
   );
-  const drawn = useMemo(
+  const entries = useMemo(
     () => arrangeEntries(channels, categories),
     [channels, categories],
   );
-  const entries = pending ?? drawn;
-  const categoryIds = categories.map((category) => category.id);
+  const placeOf = (entry: ArrangeEntry) =>
+    categories.findIndex((category) => category.id === entry.categoryId);
 
-  // Each save answers where the row landed, in the screen's own words
-  // ("general moved to 2 of 3 in Committees"), for a drop and a step alike.
-  const saveChannels = (from: number, to: number): string | null => {
-    const held = entries[from];
-    const moved = moveChannelEntry(entries, from, to);
-    if (!held || !moved) return null;
-    setPending(moved.entries);
-    reorder
-      .mutateAsync(moved.write)
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.saveFailed),
-          track: "arrange-screen: save failed",
-        }),
-      )
-      .finally(() => setPending(null));
-    return movedAnnouncement(
-      moved.entries,
-      moved.entries.findIndex((each) => each.key === held.key),
+  const moveChannel = (from: number, to: number) =>
+    arrange.moveChannel(entries, moveChannelEntry(entries, from, to));
+  const moveGroup = (from: number, place: number) =>
+    arrange.moveCategory(
+      categories,
+      placeCategory(categories, entries[from]?.categoryId, place),
     );
-  };
-
-  const saveCategories = (
-    next: string[],
-    held: { categoryId: string; label: string },
-  ): string => {
-    const byId = new Map(categories.map((category) => [category.id, category]));
-    setPending(
-      arrangeEntries(
-        channels,
-        next.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
-      ),
-    );
-    reorderCategories
-      .mutateAsync(next)
-      .catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, WORDS.categoryFailed),
-          track: "arrange-screen: category failed",
-        }),
-      )
-      .finally(() => setPending(null));
-    return categoryMovedAnnouncement(next, held.label, held.categoryId);
-  };
-
-  const onMove = (from: number, to: number): string | undefined => {
-    const entry = entries[from];
-    if (!entry) return undefined;
-    if (entry.kind === "channel") return saveChannels(from, to) ?? undefined;
-    const next = categoryDropOrder(entries, from, to);
-    if (!next || entry.categoryId === null) return undefined;
-    return saveCategories(next, {
-      categoryId: entry.categoryId,
-      label: entry.label,
-    });
-  };
-
   // A screen reader's Move up and Move down: a channel one row (into the
   // next heading at a section's edge), a category one place.
-  const onStep = (index: number, direction: "up" | "down"): string | null => {
+  const onStep = (index: number, direction: "up" | "down") => {
     const entry = entries[index];
-    if (!entry) return null;
     const by = direction === "up" ? -1 : 1;
-    if (entry.kind === "channel") return saveChannels(index, index + by);
-    if (entry.categoryId === null) return null;
-    const next = moveCategory(categoryIds, entry.categoryId, by);
-    if (!next) return null;
-    return saveCategories(next, {
-      categoryId: entry.categoryId,
-      label: entry.label,
-    });
+    return entry?.kind === "heading"
+      ? moveGroup(index, placeOf(entry) + by)
+      : moveChannel(index, index + by);
   };
 
   if (channelsQuery.data === undefined || categoriesQuery.data === undefined) {
@@ -204,19 +139,16 @@ function ArrangeList() {
   // the first heading, and a category moves among the categories.
   const rows: SortableRow[] = entries.map((entry, index) => {
     if (entry.kind === "heading") {
-      const place =
-        entry.categoryId === null ? -1 : categoryIds.indexOf(entry.categoryId);
+      const place = placeOf(entry);
       return {
         key: entry.key,
         label: entry.label,
         title: entry.label,
         heading: true,
-        // The default group always heads the list.
-        fixed: entry.categoryId === null,
-        steps: {
-          up: place > 0,
-          down: place >= 0 && place < categoryIds.length - 1,
-        },
+        // The default group always heads the list, and a category alone has
+        // nothing to move among.
+        fixed: place < 0 || categories.length < 2,
+        steps: { up: place > 0, down: place < categories.length - 1 },
       };
     }
     return {
@@ -237,8 +169,9 @@ function ArrangeList() {
         rows={rows}
         grip="handle"
         movable={!isOffline}
-        waiting={reorder.isPending || reorderCategories.isPending}
-        onMove={onMove}
+        waiting={arrange.waiting}
+        onMove={moveChannel}
+        onMoveGroup={moveGroup}
         onStep={onStep}
       />
     </View>

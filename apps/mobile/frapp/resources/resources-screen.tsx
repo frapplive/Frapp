@@ -6,7 +6,6 @@ import {
   MINUTES_LIST_WORDS,
   backworkViewer,
   isMinutesPlace,
-  mayUploadDocuments,
   minutesPlaceName,
   movableFiles,
   placeFromAddress,
@@ -24,14 +23,14 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   minutesFilterRows,
-  resourcesHeaderActions,
-  resourcesHeaderEntries,
+  resourcesAdds,
+  resourcesPlaceAdds,
 } from "@repo/hooks/resources-page-model";
-import { SHELL_PLACE_NAMES } from "@repo/validation";
+import { NEW_ACTION_LABELS, SHELL_PLACE_NAMES } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { resourceUploadPath } from "../shell/places";
+import { SHELL_PATHS, backworkUploadPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
@@ -110,7 +109,8 @@ function LibraryScreen({
   hasBackwork: boolean;
 }) {
   const { access } = useShellAccess();
-  const { hold, chatOnly } = usePaidWriteHold();
+  const keptAccess = useShellLook().access;
+  const { hold } = usePaidWriteHold();
   const data = useResourcesData();
   const now = useNowDate();
   const files = usePlaceFiles(
@@ -170,6 +170,27 @@ function LibraryScreen({
 
   const stillName = useStillPlaceName(data.index ? null : folder);
 
+  // The screen's own buttons are drawn by what this phone kept while the names
+  // are too, so none lands beside a drawn screen.
+  const drawnFor = data.still ? keptAccess : access;
+  const newMinutes = () => router.push(asRoute(SHELL_PATHS.minutesNew));
+  const adds = resourcesAdds(
+    { viewer: data.buttonsFor, access: drawnFor },
+    {
+      minutes: newMinutes,
+      backwork: () => router.push(asRoute(backworkUploadPath())),
+      files: () => menu.uploadTo(null),
+      folder: () => menu.newFolder(null),
+    },
+  );
+  const drawnPlace =
+    place === undefined && data.still
+      ? placeFromAddress(data.still, folder, type)
+      : place;
+  const placeAdds = atTop
+    ? null
+    : resourcesPlaceAdds(drawnPlace, data, drawnFor);
+
   let body;
   let search: BarSearch | null = null;
   if (data.failed && !index) {
@@ -181,7 +202,9 @@ function LibraryScreen({
           retrying={data.retrying}
           onRetry={data.retry}
         />
-        {hasBackwork && atTop ? <TopBackwork backwork={backwork} /> : null}
+        {hasBackwork && atTop ? (
+          <TopBackwork backwork={backwork} adds={adds.backwork} />
+        ) : null}
       </>
     );
   } else if (!index) {
@@ -228,6 +251,7 @@ function LibraryScreen({
                 setMinutesFilter("all");
                 setTyped("");
               }}
+              onNew={placeAdds === "minutes" ? newMinutes : undefined}
             />
           </>
         ) : query.trim() && !data.index && !selecting ? (
@@ -271,15 +295,14 @@ function LibraryScreen({
             data={data}
             menu={menu}
             backwork={hasBackwork ? backwork : null}
+            adds={adds}
           />
         )}
       </>
     );
   }
 
-  // The place's own menu, and Select where more than one file can move; at
-  // the top, New folder for whoever manages documents. The phone has no form
-  // to start minutes from here.
+  // The place's own menu, and Select where more than one file can move.
   let more: MenuEntry[] | undefined;
   if (place) {
     more = [...menu.folderEntries(place)];
@@ -290,37 +313,27 @@ function LibraryScreen({
         onSelect: () => setSelecting(true),
       });
     }
-  } else {
-    more = resourcesHeaderEntries(
-      resourcesHeaderActions({
-        manages: data.buttonsFor.manages && !chatOnly,
-        atTop: true,
-        inMinutes: false,
-        mayStartMinutes: false,
-      }),
-      (action, label) => ({
-        label,
-        track: `Resources: ${action}`,
-        icon: "newFolder" as const,
-        onSelect: () => menu.newFolder(null),
-      }),
-    );
   }
   return (
     <Screen
       refreshable
       keep={`resources:${placeAddress}`}
       bar={{
-        main: mayUploadDocuments(data.buttonsFor)
-          ? {
-              label: RESOURCES_WORDS.upload,
-              symbol: "upload",
-              onPress: () =>
-                router.push(
-                  asRoute(resourceUploadPath(place?.folder?.name ?? null)),
-                ),
-            }
-          : null,
+        main:
+          placeAdds === "minutes"
+            ? {
+                label: NEW_ACTION_LABELS.newMinutes,
+                symbol: "minutes",
+                onPress: newMinutes,
+              }
+            : placeAdds === "files"
+              ? {
+                  label: RESOURCES_WORDS.upload,
+                  symbol: "upload",
+                  onPress: () =>
+                    menu.uploadTo(drawnPlace?.folder?.name ?? folder),
+                }
+              : null,
         search,
       }}
       header={

@@ -98,9 +98,11 @@ const radios = () =>
 
 const noMeeting = () => screen.getByRole("button", { name: NEW_MINUTES_WORDS.noMeeting });
 
+const BACK = { to: NEW_MINUTES_WORDS.backTo, onBack: vi.fn() };
+
 describe("NewMinutesPane", () => {
   it("lists the recent meetings, newest first, the likely one picked, and No meeting yet under them", () => {
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     expect(
       radios().map((radio) => [
         radio.getAttribute("aria-label")?.split(",")[0],
@@ -115,7 +117,7 @@ describe("NewMinutesPane", () => {
 
   it("starts minutes on the picked meeting and opens the one-page editor", async () => {
     state.start.mockResolvedValue({ id: "m-new", eventName: "Exec meeting", existing: false });
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     await userEvent.click(screen.getByRole("radio", { name: /^Exec meeting/ }));
     await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
     expect(state.start).toHaveBeenCalledWith({
@@ -127,7 +129,7 @@ describe("NewMinutesPane", () => {
 
   it("starts minutes with no meeting at once from its row, whatever is picked", async () => {
     state.start.mockResolvedValue({ id: "m-none", eventName: "Minutes", existing: false });
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     await userEvent.click(noMeeting());
     expect(state.start).toHaveBeenCalledWith({ kind: "none" });
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-none");
@@ -138,7 +140,7 @@ describe("NewMinutesPane", () => {
       { id: "m-1", event_id: "e-chapter", status: "draft" },
       { id: "m-2", event_id: "e-exec", status: "posted" },
     ];
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     expect(screen.queryByRole("radio")).toBeNull();
     // Nothing is picked, so Write minutes waits.
     await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
@@ -152,23 +154,23 @@ describe("NewMinutesPane", () => {
 
   it("marks a meeting someone else started meanwhile", async () => {
     state.start.mockRejectedValue(new MinutesStartError("Someone else started minutes.", true));
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
     expect(await screen.findByText(/Has minutes/)).toBeInTheDocument();
     expect(state.refetchMeetings).toHaveBeenCalled();
     expect(state.replace).not.toHaveBeenCalled();
   });
 
-  it("goes back to the Minutes folder", async () => {
+  it("goes back to where it was opened, by its name", async () => {
     const onBack = vi.fn();
-    render(<NewMinutesPane onBack={onBack} />);
-    await userEvent.click(screen.getByRole("button", { name: /Minutes/ }));
+    render(<NewMinutesPane back={{ to: "Resources", onBack }} />);
+    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
     expect(onBack).toHaveBeenCalled();
   });
 
   it("says so when the meetings don't load", () => {
     state.failed = true;
-    render(<NewMinutesPane onBack={vi.fn()} />);
+    render(<NewMinutesPane back={BACK} />);
     expect(screen.getByText("Meetings didn't load")).toBeInTheDocument();
   });
 });

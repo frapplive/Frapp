@@ -1,5 +1,12 @@
-import { categoryIdFromSectionKey } from "@repo/validation";
-import { moveChannelEntry, type ArrangeEntry } from "./channel-arrange";
+import { categoryIdFromSectionKey, categorySectionKey } from "@repo/validation";
+import {
+  moveChannelEntry,
+  placeCategory,
+  type ArrangeCategoryInput,
+  type ArrangeEntry,
+  type CategoryMove,
+  type ChannelMove,
+} from "./channel-arrange";
 
 /**
  * Dragging a channel in web's chat rail (#7899 row 13): the rail draws the
@@ -9,7 +16,9 @@ import { moveChannelEntry, type ArrangeEntry } from "./channel-arrange";
  * chapter order with the phone's Arrange channels arithmetic
  * (`moveChannelEntry`, `PUT /v1/channels/order`). A channel lands just above
  * the channel drawn under it in its new section, or at the end of that
- * section when none is, so rows the rail isn't showing keep their places.
+ * section when none is, so rows the rail isn't showing keep their places. A
+ * category's heading takes its channels with it among the other categories
+ * (`placeCategory`), and one the rail isn't showing keeps its place too.
  */
 
 /** One row of the rail as drawn, in order: a section's heading, or a channel. */
@@ -34,6 +43,34 @@ export function railRowMovable(item: RailItem | undefined): boolean {
   );
 }
 
+/** Whether a drawn heading is a category's, which moves among the others. */
+export function railGroupMovable(item: RailItem | undefined): boolean {
+  return item?.kind === "heading" && Boolean(sectionCategory(item.sectionKey));
+}
+
+/**
+ * The category headed by the drawn row at `from`, put at `place` among the
+ * category headings drawn, as `placeCategory`'s answer on the chapter's whole
+ * order. `null` when it can't move there or is there already.
+ */
+export function railCategoryMove(
+  items: readonly RailItem[],
+  from: number,
+  place: number,
+  categories: readonly ArrangeCategoryInput[],
+): CategoryMove | null {
+  const idOf = (item: RailItem | undefined) =>
+    railGroupMovable(item)
+      ? categories.find(
+          (each) => categorySectionKey(each.id) === item?.sectionKey,
+        )?.id
+      : undefined;
+  const id = idOf(items[from]);
+  if (id === undefined) return null;
+  const drawn = items.flatMap((item) => idOf(item) ?? []);
+  return placeCategory(categories, id, place, drawn);
+}
+
 /**
  * The drawn row at `from` dropped at `to` (its index once moved, as
  * `useDragList` reports a drop), as `moveChannelEntry`'s answer on the
@@ -47,7 +84,7 @@ export function railChannelMove(
   from: number,
   to: number,
   entries: readonly ArrangeEntry[],
-): ReturnType<typeof moveChannelEntry> {
+): ChannelMove | null {
   const held = items[from];
   if (!held || held.kind !== "channel" || !railRowMovable(held)) return null;
   if (from === to) return null;

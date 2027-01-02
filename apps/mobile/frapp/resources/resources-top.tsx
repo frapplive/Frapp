@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
+  BACKWORK_UPLOAD_WORDS,
   FIRST_FILES_SHOWN,
   GROUPS_SHOWN,
   MINUTES_LIST_WORDS,
@@ -20,14 +21,20 @@ import {
   type ResourcesTopRow,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { EMPTY_PLACES } from "@repo/validation";
+import {
+  folderAdds,
+  type ResourcesAdds,
+} from "@repo/hooks/resources-page-model";
+import { EMPTY_PLACES, NEW_ACTION_LABELS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { useKeepLastMeeting } from "@/lib/launch/kept-shell-provider";
 import { backworkPath } from "../shell/places";
+import { AddButton } from "@repo/ui/phone/add-button";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonClassCards, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
@@ -56,16 +63,19 @@ export function ResourcesTopView({
   data,
   menu,
   backwork,
+  adds,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   /** Null for a member with no Backwork. */
   backwork: BackworkLibrary | null;
+  adds: ResourcesAdds;
 }) {
   const now = useNowDate();
+  const startsMinutes = adds.minutes.length > 0;
   const last = useLastMeetingPlace(
-    useLastMeeting(index, now, { still: !data.index }),
+    useLastMeeting(index, now, { still: !data.index, writes: startsMinutes }),
     useKeepLastMeeting(),
     data.stuck,
   );
@@ -73,9 +83,15 @@ export function ResourcesTopView({
   if (last.holds) return <ResourcesBars />;
   return (
     <View style={styles.page}>
-      {last.shown ? (
+      {last.shown || startsMinutes ? (
         <Section
           title={MINUTES_LIST_WORDS.lastMeeting}
+          add={
+            <AddButton
+              label={NEW_ACTION_LABELS.newMinutes}
+              adds={adds.minutes}
+            />
+          }
           action={
             all ? (
               <LinkButton
@@ -92,34 +108,47 @@ export function ResourcesTopView({
                 <MeetingTicket row={meeting} index={index} menu={menu} />
               </MeetingStack>
             </View>
-          ) : (
+          ) : last.shown ? (
             <SkeletonTicket meeting height={place ?? undefined} />
+          ) : last.failed ? (
+            <ErrorCard
+              title={MINUTES_LIST_WORDS.cantLoad}
+              onRetry={last.reread}
+            />
+          ) : (
+            <EmptyLine line={EMPTY_PLACES.minutes.line} />
           )}
         </Section>
       ) : null}
-      {backwork ? <TopBackwork backwork={backwork} /> : null}
-      {isResourcesDayOne(index) ? (
-        <ResourcesEmpty viewer={data.viewer} />
-      ) : (
-        <Files
-          index={index}
-          data={data}
-          menu={menu}
-          meetingsApart={last.shown}
-        />
-      )}
+      {backwork ? (
+        <TopBackwork backwork={backwork} adds={adds.backwork} />
+      ) : null}
+      <Files
+        index={index}
+        data={data}
+        menu={menu}
+        meetingsApart={last.shown}
+        adds={adds.files}
+      />
     </View>
   );
 }
 
 /** The classes someone added to last, and the way to all of them. */
-export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
+export function TopBackwork({
+  backwork,
+  adds,
+}: {
+  backwork: BackworkLibrary;
+  adds: ResourcesAdds["backwork"];
+}) {
   const classes = useBackworkClasses(backwork.rows);
   return (
     <Section
       title={WORDS.backwork}
+      add={<AddButton label={BACKWORK_UPLOAD_WORDS.title} adds={adds} />}
       action={
-        classes.length > 0 ? (
+        classes.length > 0 || !backwork.rows ? (
           <LinkButton
             opens
             label={WORDS.allClasses}
@@ -159,12 +188,14 @@ function Files({
   data,
   menu,
   meetingsApart,
+  adds,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   /** The last meeting is on the page, with the way to all of them. */
   meetingsApart: boolean;
+  adds: ResourcesAdds["files"];
 }) {
   const top = useResourcesTop(index, { still: !data.index, meetingsApart });
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
@@ -192,12 +223,18 @@ function Files({
       />
     );
   const starred = top.starred.length + top.starredComing;
-  if (first.length + starred + groups.length === 0) return null;
+  const nothing = first.length + starred + groups.length === 0;
+  const headed = first.length + groups.length + adds.length > 0;
+  if (nothing && !headed && !isResourcesDayOne(index)) return null;
   // With nothing pinned or loose the first folder is right under the word.
   return (
     <View style={styles.files}>
-      {first.length + groups.length > 0 ? (
-        <Section title={WORDS.files} count={top.count || undefined}>
+      {headed ? (
+        <Section
+          title={WORDS.files}
+          count={top.count || undefined}
+          add={<AddButton label={WORDS.addFiles} adds={adds} />}
+        >
           {first.length > 0 ? (
             <Group>
               {first.map(rowOf)}
@@ -213,6 +250,7 @@ function Files({
           ) : null}
         </Section>
       ) : null}
+      {nothing ? <ResourcesEmpty viewer={data.viewer} /> : null}
       {starred > 0 ? (
         <Section title={WORDS.starred} count={starred}>
           <Group>
@@ -228,6 +266,7 @@ function Files({
             audience={data.audience}
             pinned={pinned}
             entries={menu.folderEntries(place)}
+            add={folderAdds(place, data, menu.uploadTo)}
           />
           {files.length > 0 ? (
             <Group>

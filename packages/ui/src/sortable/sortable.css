@@ -117,6 +117,18 @@
   .ui-sortable-title:where(.ui-sortable-title--weight-strong) {
     font-weight: var(--fr-font-weight-semibold);
   }
+  .ui-sortable-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-sortable-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-faint);
+  }
   .ui-sortable-meta {
     margin: 0;
     flex-shrink: 0;

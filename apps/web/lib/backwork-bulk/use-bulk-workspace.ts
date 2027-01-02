@@ -8,8 +8,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  EMPTY_BACKWORK_FIELDS,
+  backworkCourseKey,
+  nextDocumentFields,
   useConfirmBackworkUpload,
   useRequestBackworkUploadUrl,
+  type BackworkCourseFields,
+  type BackworkFields,
 } from "@repo/hooks";
 import {
   MAX_BACKWORK_UPLOAD_BYTES,
@@ -20,11 +25,26 @@ import {
 import { errorToast, toast } from "@repo/ui/web/toast";
 import type { CollectedFiles } from "@/lib/bulk-upload/collect-files";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
-import { EMPTY_FIELDS, nextDocumentFields, type BulkFields } from "./fields";
 import type { BoxesByPage } from "./geometry";
 import { mustFlatten } from "./finish";
 import { getBulkSession } from "./session";
 import { useSuggestedBoxes } from "./use-suggested-boxes";
+
+/**
+ * What a batch starts with. A Student copy is the common one in a backlog,
+ * and the safe one: it is always flattened.
+ */
+const FIRST_FIELDS: BackworkFields = {
+  ...EMPTY_BACKWORK_FIELDS,
+  document_variant: "Student Copy",
+};
+
+/**
+ * The class each file was added from, where Upload was opened from one. The
+ * batch outlives the page, so files left from one class are still there when
+ * Upload is opened from another, and never become the second one's.
+ */
+const addedFrom = new WeakMap<File, BackworkCourseFields>();
 
 /**
  * Backwork bulk upload's workspace (#3499), as both trees draw it: the
@@ -35,16 +55,19 @@ import { useSuggestedBoxes } from "./use-suggested-boxes";
  * look's (3C13, #7305) draw it, so one batch reads the same in both.
  *
  * `allowed` is whether a paid write may be made now (the chapter's plan, the
- * connection): nothing is submitted while it isn't.
+ * connection): nothing is submitted while it isn't. `course` is the class
+ * Upload was opened from, which the files added now start with.
  */
 export function useBulkWorkspace({
   userId,
   chapterId,
   allowed,
+  course,
 }: {
   userId: string;
   chapterId: string;
   allowed: boolean;
+  course: BackworkCourseFields | null;
 }) {
   const requestUpload = useRequestBackworkUploadUrl();
   const confirmUpload = useConfirmBackworkUpload();
@@ -83,13 +106,26 @@ export function useBulkWorkspace({
   const current =
     snapshot.items.find((it) => it.id === snapshot.currentId) ?? null;
 
-  const [sticky, setSticky] = useState<BulkFields>(EMPTY_FIELDS);
-  const [fields, setFields] = useState<BulkFields>(EMPTY_FIELDS);
+  // What carries from one document to the next, and the class that one was
+  // added from: a document from another class starts over with its own.
+  const [sticky, setSticky] = useState<{
+    fields: BackworkFields;
+    from: string | null;
+  }>({ fields: FIRST_FIELDS, from: null });
+  const [fields, setFields] = useState(FIRST_FIELDS);
   const [boxes, setBoxes] = useState<BoxesByPage>({});
   const [formFor, setFormFor] = useState<string | null>(null);
   if (current && formFor !== current.id) {
     setFormFor(current.id);
-    setFields(nextDocumentFields(sticky, current.file.name));
+    const from = addedFrom.get(current.file) ?? null;
+    setFields(
+      nextDocumentFields(
+        backworkCourseKey(from) === sticky.from
+          ? sticky.fields
+          : { ...FIRST_FIELDS, ...from },
+        current.file.name,
+      ),
+    );
     setBoxes({});
   }
 
@@ -130,11 +166,18 @@ export function useBulkWorkspace({
     });
   }, [savingRest, current, searched, allowed, queue, fields, boxes]);
 
+  /** Everything but the per-document fields carries to the next document. */
+  const carry = (file: File) =>
+    setSticky({
+      fields: { ...fields, title: "", assignment_number: "" },
+      from: backworkCourseKey(addedFrom.get(file) ?? null),
+    });
+
   function saveRest() {
     if (!allowed) return;
     // What was typed for this document carries to the rest, as Save and next
     // would carry it to the next one.
-    setSticky({ ...fields, title: "", assignment_number: "" });
+    if (current) carry(current.file);
     setSavingRest(true);
   }
 
@@ -159,6 +202,7 @@ export function useBulkWorkspace({
         else if (inspected.reason === "size") tooLarge += 1;
         else unnamed += 1;
       }
+      if (course) for (const file of accepted) addedFrom.set(file, course);
       if (accepted.length > 0) queue.add(accepted);
       const notes = [
         skipped > 0
@@ -192,7 +236,7 @@ export function useBulkWorkspace({
         });
       }
     },
-    [queue],
+    [queue, course],
   );
 
   const loadPreview = useCallback(
@@ -220,8 +264,7 @@ export function useBulkWorkspace({
     if (!current || current.status !== "ready" || !searched || !allowed) return;
     const flatten = mustFlatten(fields, boxes);
     queue.submit(current.id, { fields, boxes, flatten });
-    // Everything but the per-document fields carries to the next document.
-    setSticky({ ...fields, title: "", assignment_number: "" });
+    carry(current.file);
   }
 
   const counts = useMemo(() => {

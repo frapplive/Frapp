@@ -1,19 +1,18 @@
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { useConfirmBackworkUpload } from "@repo/hooks";
+import {
+  confirmBackworkFields,
+  type BackworkFields,
+} from "@repo/hooks/backwork-fields";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
-  ASSIGNMENT_TYPES,
-  DOCUMENT_VARIANTS,
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
-  SEMESTERS,
   readSignedUpload,
 } from "@repo/validation";
 import { within } from "@/lib/bulk-upload/stall";
-import { parseGuardedInt } from "@/lib/parse-guarded-int";
-import type { BulkFields } from "./fields";
 import { countBoxes, type BoxesByPage } from "./geometry";
 import type { FlattenOptions } from "./pdf";
 
@@ -32,14 +31,22 @@ export type FinishDeps<Doc> = {
   assertChapter?: () => void | Promise<void>;
   /** For the rate-limit backoff; tests pass one that resolves at once. */
   sleep?: (ms: number) => Promise<void>;
-  flatten: (doc: Doc, boxes: BoxesByPage, options?: FlattenOptions) => Promise<Uint8Array>;
+  flatten: (
+    doc: Doc,
+    boxes: BoxesByPage,
+    options?: FlattenOptions,
+  ) => Promise<Uint8Array>;
   requestUpload: (body: {
     filename: string;
     content_type: string;
     size_bytes: number;
   }) => Promise<unknown>;
   /** Gets a signal to stop on, for the upload's own time limit and the queue's. */
-  put: (input: { signedUrl: string; body: Blob; signal: AbortSignal }) => Promise<void>;
+  put: (input: {
+    signedUrl: string;
+    body: Blob;
+    signal: AbortSignal;
+  }) => Promise<void>;
   confirm: (body: ConfirmBody) => Promise<unknown>;
 };
 
@@ -49,9 +56,9 @@ export type FinishJob<Doc> = {
   signal?: AbortSignal;
   prepared: { bytes: Uint8Array; hash: string; doc: Doc };
   submission: {
-    fields: BulkFields;
+    fields: BackworkFields;
     boxes: BoxesByPage;
-      flatten: boolean;
+    flatten: boolean;
     /**
      * Saved by "Save the rest" without the person looking at it (#5252): the
      * draft waits for its uploader to check its pages.
@@ -59,7 +66,6 @@ export type FinishJob<Doc> = {
     unchecked?: boolean;
   };
 };
-
 
 /** What `storePdf` needs: the upload-url request, the PUT, and the checks. */
 export type StoreDeps = Pick<
@@ -69,9 +75,6 @@ export type StoreDeps = Pick<
 
 /** Second try when a flattened file comes out over the cap. */
 const SMALLER: FlattenOptions = { dpi: 110, quality: 0.7 };
-
-/** The API's `@Min` on a Backwork resource's `year` (`backwork.dto.ts`). */
-export const BACKWORK_YEAR_MIN = 1900;
 
 /**
  * The object name a flattened file is stored under. Never the original
@@ -90,36 +93,11 @@ export function flattenedFileName(title: string): string {
 }
 
 /** A Student Copy is always flattened, and so is anything with a box on it. */
-export function mustFlatten(fields: BulkFields, boxes: BoxesByPage): boolean {
+export function mustFlatten(
+  fields: BackworkFields,
+  boxes: BoxesByPage,
+): boolean {
   return fields.document_variant === "Student Copy" || countBoxes(boxes) > 0;
-}
-
-
-function tagsOf(raw: string): string[] | undefined {
-  const tags = raw
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-  return tags.length > 0 ? tags : undefined;
-}
-
-function oneOf<T extends string>(list: readonly T[], value: string): T | undefined {
-  return (list as readonly string[]).includes(value) ? (value as T) : undefined;
-}
-
-export function confirmFields(fields: BulkFields, fallbackTitle: string) {
-  return {
-    title: fields.title.trim() || fallbackTitle,
-    department_code: fields.department_code.trim() || undefined,
-    course_number: fields.course_number.trim() || undefined,
-    professor_name: fields.professor_name.trim() || undefined,
-    year: parseGuardedInt(fields.year, BACKWORK_YEAR_MIN),
-    semester: oneOf(SEMESTERS, fields.semester),
-    assignment_type: oneOf(ASSIGNMENT_TYPES, fields.assignment_type),
-    assignment_number: parseGuardedInt(fields.assignment_number, 1),
-    document_variant: oneOf(DOCUMENT_VARIANTS, fields.document_variant),
-    tags: tagsOf(fields.tags),
-  };
 }
 
 export async function finishUpload<Doc>(
@@ -131,12 +109,15 @@ export async function finishUpload<Doc>(
   // Checked before the flatten too, so a batch whose chapter is gone doesn't
   // render every page only to be refused.
   await deps.assertChapter?.();
-  const flatten = submission.flatten || mustFlatten(submission.fields, submission.boxes);
+  const flatten =
+    submission.flatten || mustFlatten(submission.fields, submission.boxes);
   const body = flatten
     ? await flattenWithinCap(prepared.doc, submission.boxes, deps.flatten)
     : prepared.bytes;
   if (body.byteLength > MAX_BACKWORK_UPLOAD_BYTES) {
-    throw new MemberFacingError(`This file is over ${MAX_BACKWORK_UPLOAD_LABEL}.`);
+    throw new MemberFacingError(
+      `This file is over ${MAX_BACKWORK_UPLOAD_LABEL}.`,
+    );
   }
   const fileHash = flatten ? await sha256Hex(body) : prepared.hash;
   const storagePath = await storePdf(
@@ -150,7 +131,10 @@ export async function finishUpload<Doc>(
   await deps.confirm({
     storage_path: storagePath,
     file_hash: fileHash,
-    ...confirmFields(submission.fields, flatten ? "Redacted backwork" : file.name),
+    ...confirmBackworkFields(
+      submission.fields,
+      flatten ? "Redacted backwork" : file.name,
+    ),
     is_redacted: flatten,
     // Saved as a draft (#5208): the person reviews the batch in one table
     // and publishes it, so a field left blank here is fixed there.

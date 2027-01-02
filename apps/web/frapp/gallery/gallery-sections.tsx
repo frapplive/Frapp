@@ -106,6 +106,7 @@ import {
   RUSH_BOUNTY_WORDS,
   STATUS_SYMBOLS,
 } from "@repo/validation";
+import { addButtonStates } from "@repo/ui/states/add-button";
 import { addingStates } from "@repo/ui/states/adding";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { buttonStates } from "@repo/ui/states/button";
@@ -279,6 +280,7 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
+import { AddButton } from "@repo/ui/web/add-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
@@ -402,6 +404,11 @@ function IconButtons() {
       {Object.entries(iconButtonStates).map(([state, { props, off }]) => (
         <Sample key={state} label={state}>
           <IconButton {...props} disabled={off} />
+        </Sample>
+      ))}
+      {Object.entries(addButtonStates).map(([state, { props }]) => (
+        <Sample key={state} label={`AddButton: ${state}`}>
+          <AddButton {...props} />
         </Sample>
       ))}
       <Sample label="held: press to turn off">
@@ -2036,16 +2043,33 @@ function SectionHeaders() {
   const [folded, setFolded] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      {Object.entries(sectionHeaderStates).map(([state, { props, action }]) => (
-        <Sample key={state} stack label={state}>
-          <SectionHeader
-            {...props}
-            action={
-              action && <LinkButton label={action} track="gallery: action" />
-            }
-          />
-        </Sample>
-      ))}
+      {Object.entries(sectionHeaderStates).map(
+        ([state, { props, action, add }]) => (
+          <Sample key={state} stack label={state}>
+            <SectionHeader
+              {...props}
+              add={
+                add && (
+                  <AddButton
+                    label={add}
+                    adds={[
+                      {
+                        icon: "upload",
+                        label: add,
+                        track: "gallery: add",
+                        onSelect: () => {},
+                      },
+                    ]}
+                  />
+                )
+              }
+              action={
+                action && <LinkButton label={action} track="gallery: action" />
+              }
+            />
+          </Sample>
+        ),
+      )}
       {Object.entries(unreadStates).map(([state, { props }]) => (
         <Sample key={state} label={`unread: ${state}`}>
           <UnreadCount {...props} />

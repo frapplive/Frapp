@@ -70,7 +70,7 @@ export const BACKWORK_WORDS = {
       ? "1 of your uploads is a draft only you can see"
       : `${count.toLocaleString("en-US")} of your uploads are drafts only you can see`,
   reviewDrafts: "Review and publish",
-  /** The phone has no upload: the drafts are finished on the web. */
+  /** The phone keeps no drafts of its own, so they are finished on the web. */
   finishOnWeb: "Finish them on the web",
   upload: "Upload",
   /**

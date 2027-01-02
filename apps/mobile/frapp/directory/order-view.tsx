@@ -203,25 +203,25 @@ export function OrderEditor({ dir }: { dir: Directory }) {
 
   // A screen reader's Move up and Move down: a member one row, a class one
   // place among the classes.
-  const onStep = (index: number, direction: "up" | "down"): string | null => {
+  const onStep = (index: number, direction: "up" | "down"): string | false => {
     const line = lines[index];
-    if (!line) return null;
+    if (!line) return false;
     const by = direction === "up" ? -1 : 1;
     if (line.kind === "member") {
       const to = index + by;
-      if (to < 0 || to >= lines.length) return null;
+      if (to < 0 || to >= lines.length) return false;
       const drop = orderViewDrop(lines.map(asDropLine), index, to);
-      if (drop?.kind === "member") {
-        dropMember(line.row, movedList(lines, index, to), drop);
-      }
-      return null;
+      if (drop?.kind !== "member") return false;
+      dropMember(line.row, movedList(lines, index, to), drop);
+      // Its toast says so.
+      return "";
     }
-    if (!line.entry) return null;
+    if (!line.entry) return false;
     const from = classes.findIndex((each) => each.id === line.entry!.id);
     moveClass(line.entry, from + by);
     return from + by >= 0 && from + by < classes.length
       ? SORTABLE_WORDS.movedTo(line.title, from + by + 1, classes.length)
-      : null;
+      : false;
   };
 
   if (classOrder.read.data === undefined) {
@@ -321,6 +321,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
       <Text style={styles.hint}>{ORDER_WORDS.hint}</Text>
       <Sortable
         label={dir.orderWord}
+        track="Directory order"
         rows={rows}
         movable={!isOffline}
         waiting={dir.order.saving || classOrder.saving}

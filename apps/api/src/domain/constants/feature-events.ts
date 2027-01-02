@@ -233,6 +233,9 @@ export const FEATURE_EVENTS = {
     feature: 'chat',
     properties: ['type', 'is_read_only', 'has_category'],
   },
+  // `count`: the channels in the section saved, and the chapter's categories.
+  'channels-arranged': { feature: 'chat', properties: ['count'] },
+  'categories-arranged': { feature: 'chat', properties: ['count'] },
   'message-reported': { feature: 'chat', properties: ['reason', 'to'] },
   // Between chapters. Who was blocked is never sent.
   'shared-person-blocked': { feature: 'chat', properties: [] },
