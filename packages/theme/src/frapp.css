@@ -312,6 +312,7 @@
   --spacing-menu: 236px;
   --spacing-row-picker: 160px;
   --spacing-row-value: 88px;
+  --spacing-row-reads: 176px;
   --spacing-popover: 340px;
   --spacing-wall: 288px;
   --spacing-member-card: 380px;
@@ -323,7 +324,6 @@
   --spacing-dialog-preview: 1120px;
   --spacing-toast: 440px;
   --spacing-field-area: 6rem;
-  --spacing-field-area-tall: 11.75rem;
   --spacing-field-chips: 7.625rem;
   --spacing-field-message: 4.25rem;
   --spacing-link-picture: 72px;
@@ -432,6 +432,7 @@
   --container-three-up: 400px;
   --container-ticket-wide: 560px;
   --container-ticket-narrow: 300px;
+  --container-ticket-thin: 220px;
   --container-wall-narrow: 312px;
   --container-photos-wide: 560px;
   --container-tiles-wide: 560px;

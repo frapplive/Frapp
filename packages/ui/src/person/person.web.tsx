@@ -10,12 +10,22 @@ export function Person({ face, name, line, note }: PersonProps) {
     <span className={uiClass("frame")}>
       {face}
       <span className={uiClass("words")}>
-        <span className={uiClass("name", {}, "fr:line-clamp-1")}>{name}</span>
+        <span className={uiClass("name", {}, "fr:line-clamp-1 fr:break-words")}>
+          {name}
+        </span>
         {line ? (
-          <span className={uiClass("line", {}, "fr:line-clamp-3")}>{line}</span>
+          <span
+            className={uiClass("line", {}, "fr:line-clamp-3 fr:break-words")}
+          >
+            {line}
+          </span>
         ) : null}
         {note ? (
-          <span className={uiClass("note", {}, "fr:line-clamp-2")}>{note}</span>
+          <span
+            className={uiClass("note", {}, "fr:line-clamp-2 fr:break-words")}
+          >
+            {note}
+          </span>
         ) : null}
       </span>
     </span>

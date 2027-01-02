@@ -16,6 +16,17 @@ const NARROW_HOUR_CLASS = "fr:@max-ticket-narrow/ticket:text-hour";
 const NARROW_TITLE_CLASS =
   "fr:@max-ticket-narrow/ticket:line-clamp-3 fr:@max-ticket-narrow/ticket:text-title fr:@max-ticket-narrow/ticket:font-bold";
 
+/**
+ * In a conversation in a phone's window the stub gives its width to the
+ * words: beside the wide one a word was cut in two.
+ */
+const THIN_STUB_CLASS = "fr:@max-ticket-thin/ticket:w-ticket-stub-small";
+const THIN_HOUR_CLASS =
+  "fr:@max-ticket-thin/ticket:text-title fr:@max-ticket-thin/ticket:font-bold";
+
+/** A name of one long word goes on to another line rather than past the edge. */
+const WORDS_CLASS = "fr:break-words";
+
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, day, place, until, picture, next, label, details } = props;
@@ -30,7 +41,7 @@ export function Ticket(props: TicketProps) {
         className={uiClass(
           "stub",
           { ...stub, size },
-          next ? `fr:-mr-px ${NARROW_STUB_CLASS}` : "fr:-mr-px",
+          `fr:-mr-px ${THIN_STUB_CLASS} ${next ? NARROW_STUB_CLASS : ""}`,
         )}
       >
         {hour ? (
@@ -38,7 +49,7 @@ export function Ticket(props: TicketProps) {
             className={uiClass(
               "hour",
               { size, state },
-              next ? NARROW_HOUR_CLASS : undefined,
+              `${THIN_HOUR_CLASS} ${next ? NARROW_HOUR_CLASS : ""}`,
             )}
           >
             {hour}
@@ -71,7 +82,7 @@ export function Ticket(props: TicketProps) {
           className={uiClass(
             "title",
             { size, fit },
-            `fr:line-clamp-2 ${NARROW_CLASS} ${next ? NARROW_TITLE_CLASS : ""}`,
+            `fr:line-clamp-2 ${WORDS_CLASS} ${NARROW_CLASS} ${next ? NARROW_TITLE_CLASS : ""}`,
           )}
         >
           {title}
@@ -86,7 +97,7 @@ export function Ticket(props: TicketProps) {
             className={uiClass(
               "place",
               { size, fit },
-              `${next ? "fr:line-clamp-3" : "fr:line-clamp-2"} ${NARROW_CLASS}`,
+              `${next ? "fr:line-clamp-3" : "fr:line-clamp-2"} ${WORDS_CLASS} ${NARROW_CLASS}`,
             )}
           >
             {place}

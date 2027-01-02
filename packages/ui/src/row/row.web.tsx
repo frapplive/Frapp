@@ -55,6 +55,12 @@ export const RowValue = ({ children }: { children: ReactNode }) => (
 const linesClass = (wrap: RowSaid["wrap"]) =>
   wrap === "whole" ? WHOLE_CLASS : wrap ? LINES_CLASS : LINE_CLASS;
 
+/** Beside buttons that fold: room for its name, or to read its whole line. */
+const foldsClass = (wrap: RowSaid["wrap"]) =>
+  wrap === "whole"
+    ? "fr:min-w-0 fr:grow fr:basis-row-reads"
+    : "fr:min-w-pane-title-floor fr:flex-1";
+
 const FRAME_CLASS =
   "fr:relative fr:gap-x-3.5 fr:pr-control-inset fr:transition-colors";
 /** In a group's box, which rules its rows apart. */
@@ -131,7 +137,7 @@ export function RowFrame({
           gives
             ? "fr:min-w-0"
             : trailingFolds
-              ? "fr:min-w-pane-title-floor fr:flex-1"
+              ? foldsClass(wrap)
               : "fr:min-w-0 fr:flex-1"
         }
       >
@@ -243,7 +249,8 @@ type Around = {
   /**
    * In a phone's window what trails drops to a line of its own rather than
    * squeeze the title out: a row whose buttons answer for the thing it names
-   * (a council's Accept, #8570), which must never lose that name.
+   * (a council's Accept, #8570), which must never lose that name. With
+   * `wrap="whole"` it drops sooner, while the line still has room to be read.
    */
   trailingFolds?: boolean;
   /**

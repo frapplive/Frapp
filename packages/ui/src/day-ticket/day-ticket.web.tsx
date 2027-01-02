@@ -43,7 +43,13 @@ export function DayTicket(props: DayTicketProps) {
         )}
       >
         <span className={uiClass("words")}>
-          <span className={uiClass("title", { corner }, "fr:line-clamp-2")}>
+          <span
+            className={uiClass(
+              "title",
+              { corner },
+              "fr:line-clamp-2 fr:break-words",
+            )}
+          >
             {title}
           </span>
           {line ? <span className={uiClass("line")}>{line}</span> : null}
@@ -54,7 +60,13 @@ export function DayTicket(props: DayTicketProps) {
                   <span aria-hidden="true" className={uiClass("mark")}>
                     <span className={uiClass("dot")} />
                   </span>
-                  <span className={uiClass("said", {}, "fr:line-clamp-3")}>
+                  <span
+                    className={uiClass(
+                      "said",
+                      {},
+                      "fr:line-clamp-3 fr:break-words",
+                    )}
+                  >
                     {point}
                   </span>
                 </span>

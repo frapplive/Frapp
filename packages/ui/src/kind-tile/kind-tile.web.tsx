@@ -32,7 +32,9 @@ export function KindTile(props: KindTileProps) {
       )}
     >
       <Picture name={picture} className={uiClass("picture", { state })} />
-      <span className={uiClass("name", { state }, "fr:line-clamp-2")}>
+      <span
+        className={uiClass("name", { state }, "fr:line-clamp-2 fr:break-words")}
+      >
         {name}
       </span>
       {/* On one line with the others', however long their names. */}

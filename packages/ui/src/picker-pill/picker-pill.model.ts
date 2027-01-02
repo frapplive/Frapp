@@ -5,7 +5,7 @@ import type { PlateSide } from "../stands-on/stands-on";
 export type PickerPillSaid = {
   /** What is picked, in words; `null` while nothing is. */
   shown: string | null;
-  /** What it says while nothing is picked: "Add a time". */
+  /** What it says while nothing is picked: "Add a time". Left out, its label. */
   placeholder?: string;
   /**
    * What is being picked, for a screen reader: "Sort by". Inside a `Field`,
@@ -35,8 +35,8 @@ type Used = "filled" | "dashed" | "night" | "day" | "dayDashed";
 export function pickerPillOf(
   {
     shown,
-    placeholder = "",
     label,
+    placeholder = label ?? "",
     dashed = false,
     warn = false,
     on = false,
@@ -71,7 +71,7 @@ export function pickerPillOf(
     empty,
     words,
     /** "Sort by, Name": what it picks, then what is picked. */
-    name: label ? `${label}, ${words}` : words,
+    name: label && label !== words ? `${label}, ${words}` : words,
     pill: {
       size: step,
       plate: side,

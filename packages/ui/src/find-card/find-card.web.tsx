@@ -17,7 +17,7 @@ import {
 
 const uiClass = webLook<FindCardLook>("find-card");
 const ROW_CLASS = `fr:w-full fr:cursor-pointer fr:text-left ${FOCUS_INSIDE_CLASS}`;
-const TWO_LINES_CLASS = "fr:line-clamp-2";
+const TWO_LINES_CLASS = "fr:line-clamp-2 fr:break-words";
 
 /**
  * A card over the house, or over the words beside it. What is in it scrolls

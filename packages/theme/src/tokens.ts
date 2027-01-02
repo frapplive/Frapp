@@ -658,6 +658,11 @@ export const size = {
   rowPicker: 160,
   /** The least a phone row keeps for its value beside a long name. */
   rowValue: 88,
+  /**
+   * The least a row gives a line that is read whole before its buttons are
+   * pressed: with less, the buttons go under it.
+   */
+  rowReads: 176,
   popover: 340,
   /** The calendar on the wall, beside its days on web. */
   wall: 288,
@@ -688,11 +693,6 @@ export const size = {
    * composer grows to its own `composerAnatomy.fieldMax` (#7627).
    */
   fieldArea: 96,
-  /**
-   * The most Frapp Intelligence's start box grows to (about eight lines)
-   * before it scrolls: a long request stays readable as it is written.
-   */
-  fieldAreaTall: 188,
   /** The most a box of picked chips grows to: three lines of a finger's. */
   fieldChips: 122,
   /** A message written over the house: two lines, before it grows. */
@@ -966,6 +966,11 @@ export const container = {
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words, or a wide stub. */
   ticketNarrow: 300,
+  /**
+   * A ticket this thin has the small stub, as one sent in a conversation has
+   * in a phone's window: beside the wide one "checked" was cut in two.
+   */
+  ticketThin: 220,
   /**
    * A wall calendar's band under this says its month in a card's type:
    * "September" and Today ran into the arrows.
