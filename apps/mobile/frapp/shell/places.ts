@@ -26,6 +26,10 @@ import {
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "@repo/ui/phone/symbol";
+import {
+  backworkUploadSearch,
+  type BackworkCourseFields,
+} from "@repo/hooks/backwork-fields";
 import type { FileFrom } from "@repo/hooks/file-opened";
 
 /**
@@ -161,6 +165,8 @@ export const SHELL_PATHS = {
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
+  /** One file to Backwork, from its heading or a class: `backworkUploadPath`. */
+  backworkUpload: "/backwork-upload",
   /** A folder's or a file's Permissions, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/resource-access",
   /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
@@ -601,6 +607,13 @@ export function backworkPath(classKey?: string): string {
     : path;
 }
 
+/** Upload to Backwork, with the class it is opened from filled in. */
+export function backworkUploadPath(
+  course?: BackworkCourseFields | null,
+): string {
+  return `${SHELL_PATHS.backworkUpload}${backworkUploadSearch(course)}`;
+}
+
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
@@ -934,6 +947,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
+  SHELL_PATHS.backworkUpload,
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,

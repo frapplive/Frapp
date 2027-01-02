@@ -78,6 +78,8 @@ export const WEB_ADDRESS_PARAMS = {
     class: "class",
   },
   backwork: { panel: "panel" },
+  /** Backwork's upload, opened from a class: `department=CHEM&number=1100`. */
+  backworkUpload: { department: "department", number: "number" },
   events: {
     day: "day",
     event: EVENT_LINK_PARAM,
@@ -960,7 +962,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },
   { path: "/backwork", params: Object.values(P.backwork), phone: null },
-  { path: "/backwork/upload", params: [], phone: null },
+  {
+    path: "/backwork/upload",
+    params: Object.values(P.backworkUpload),
+    phone: null,
+  },
   { path: "/affiliations", params: [], phone: null },
   // Pages of Settings on the phone, which no link opens there.
   { path: "/service-review", params: [], phone: null },

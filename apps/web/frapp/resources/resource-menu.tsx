@@ -210,6 +210,9 @@ export function useResourceMenu(
     );
   };
 
+  /** Upload into a folder. */
+  const uploadTo = (folder: string | null) => router.push(uploadPath(folder));
+
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
     menuEntries(
       folderMenu(place.folder, {
@@ -223,7 +226,7 @@ export function useResourceMenu(
       (action) =>
         menu.folderAction(place, action, {
           open: (at) => router.push(placePath(at)),
-          uploadHere: (folder) => router.push(uploadPath(folder.name)),
+          uploadHere: (folder) => uploadTo(folder.name),
           access: (folder) => router.push(accessPath(folder.id, folder.name)),
         }),
     );
@@ -305,6 +308,7 @@ export function useResourceMenu(
     download,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
+    uploadTo,
     dialogs,
   };
 }

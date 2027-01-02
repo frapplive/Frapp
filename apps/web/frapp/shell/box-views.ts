@@ -2,10 +2,7 @@ import type { OpenBox } from "./box";
 import { view, type View } from "./page-code";
 
 /** What each box over the page draws, fetched ahead as the pages are. */
-type BoxOf<Kind extends OpenBox["kind"]> = Extract<
-  OpenBox,
-  { kind: Kind }
->;
+type BoxOf<Kind extends OpenBox["kind"]> = Extract<OpenBox, { kind: Kind }>;
 
 const nothing = () => null;
 

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   documentRow,
   folderRow,
+  meetingRow,
   recordingMinutesRow,
 } from "./resources-fixtures";
 import { buildResourceIndex } from "./resources-browse";
@@ -21,10 +22,16 @@ type Read = { data?: unknown; isError: boolean; fetchStatus: string };
 const reads = vi.hoisted(() => ({
   meetings: {} as unknown,
   types: {} as unknown,
+  reread: vi.fn(),
 }));
 vi.mock("./use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-meetings")>()),
-  useMeetings: () => ({ ...(reads.meetings as Read), refetch: vi.fn() }),
+  useMeetings: ({ enabled }: { enabled?: boolean } = {}) => ({
+    ...(enabled === false
+      ? { isError: false, fetchStatus: "idle" }
+      : (reads.meetings as Read)),
+    refetch: reads.reread,
+  }),
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -90,6 +97,41 @@ describe("the minutes the library already holds", () => {
   });
 });
 
+describe("the last meeting of a library with no minutes", () => {
+  const empty = buildResourceIndex([], []);
+  const draw = (writes: boolean) =>
+    renderHook(() => useLastMeeting(empty, NOW, { writes })).result.current;
+  const draft = meetingRow("m-draft", {
+    event_name: "Chapter",
+    event_start_time: new Date(2026, 11, 7, 19, 0).toISOString(),
+    status: "draft",
+    posted_at: null,
+    created_by: "user-viewer",
+  });
+
+  beforeEach(() => {
+    reads.meetings = { data: [draft], isError: false, fetchStatus: "idle" };
+    reads.types = { data: [], isError: false, fetchStatus: "idle" };
+  });
+
+  it("is the draft of someone who writes minutes, and nothing is read for anyone else", () => {
+    expect(draw(true).row?.kind).toBe("draft");
+    expect(draw(false)).toMatchObject({
+      row: null,
+      waiting: false,
+      failed: false,
+    });
+  });
+
+  it("says the meetings didn't load, which isn't that there are none", () => {
+    reads.meetings = { isError: true, fetchStatus: "idle" };
+    const last = draw(true);
+    expect(last).toMatchObject({ row: null, waiting: false, failed: true });
+    last.reread();
+    expect(reads.reread).toHaveBeenCalled();
+  });
+});
+
 describe("the last meeting's place", () => {
   const out = { row: null, all: 0, waiting: true };
   const none = { row: null, all: 0, waiting: false };
@@ -140,6 +182,10 @@ describe("the last meeting's place", () => {
       expect(keep.mock.calls).toEqual([[96]]);
       unmount();
     }
+  });
+
+  it("keeps nothing when the meetings didn't load", () => {
+    expect(draw({ ...none, failed: true }, 96).keep).not.toHaveBeenCalled();
   });
 
   it("keeps that there was none, once that is known", () => {

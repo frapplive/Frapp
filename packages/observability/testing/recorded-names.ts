@@ -52,12 +52,13 @@ const TELLING =
  */
 const OPEN_SCREENS: ReadonlySet<string> = new Set(
   `access account album appearance arrange-channels ask ask-threads asks
-  attend backwork billing calendar channel channel-create channel-details
+  attend backwork backwork-upload billing calendar channel channel-create channel-details
   channel-links channel-pinned channel-search chapter chapter-chat
   chapter-council-event chapter-intelligence chapter-profile chapter-settings
   chapters chat chat-file check-in class code confirm connect council council-chapter
   council-chapters council-check-in council-event council-event-chapter
-  council-event-new council-events council-review day desktop-sign-in devices
+  council-event-new council-events council-review day department
+  desktop-sign-in devices
   directory document documents duplicate edit edit-profile entry event event-code
   event-edit event-new events extension field focus folder form found from
   full gallery glass-test group groups hours id in-space index intelligence item
@@ -65,7 +66,7 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   kind linked-apps list logs meeting meetings member member-points members
   message message-request messages
   minutes minutes-new minutes-part missing module needs-you new new-message notes
-  notifications office open other-chapter other-chapters other-person others page pane
+  notifications number office open other-chapter other-chapters other-person others page pane
   panel part photo photo-album photos points
   points-and-hours posting profile reports request resource-access resource-file
   resource-upload resources responses review role roles search season section

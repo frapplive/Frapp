@@ -1,9 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackworkDraft } from "@repo/hooks";
+import { EMPTY_BACKWORK_FIELDS, type BackworkDraft } from "@repo/hooks";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { EMPTY_FIELDS } from "@/lib/backwork-bulk/fields";
 import { BackworkUploadPage } from "./backwork-upload-page";
 
 /**
@@ -15,6 +14,9 @@ import { BackworkUploadPage } from "./backwork-upload-page";
  */
 
 const state = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  /** The page Upload was opened over, where one was. */
+  workspace: vi.fn(),
   permissions: ["backwork:upload"] as string[] | undefined,
   hold: null as string | null,
   items: [] as unknown[],
@@ -22,7 +24,6 @@ const state = vi.hoisted(() => ({
   drafts: [] as BackworkDraft[],
   publishTargets: [] as string[],
   selected: new Set<string>(),
-  push: vi.fn(),
   submit: vi.fn(),
   remove: vi.fn(),
   retry: vi.fn(),
@@ -57,7 +58,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => state.params,
+  usePathname: () => "/backwork/upload",
 }));
 vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (pick: (s: { activeChapterId: string }) => unknown) =>
@@ -88,7 +91,8 @@ vi.mock("@/lib/backwork-bulk/session", () => ({
 }));
 
 vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
-  useBulkWorkspace: () => {
+  useBulkWorkspace: (opened: unknown) => {
+    state.workspace(opened);
     const current =
       (state.items as { id: string }[]).find(
         (it) => it.id === state.currentId,
@@ -97,7 +101,11 @@ vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
       queue: { remove: state.remove, retry: state.retry },
       snapshot: { items: state.items, currentId: state.currentId },
       current,
-      fields: { ...EMPTY_FIELDS, title: "CHEM 101 exam 3" },
+      fields: {
+        ...EMPTY_BACKWORK_FIELDS,
+        document_variant: "Student Copy",
+        title: "CHEM 101 exam 3",
+      },
       setFields: vi.fn(),
       boxes: {},
       setBoxes: vi.fn(),
@@ -158,6 +166,7 @@ const file = (name: string) =>
   new File(["%PDF"], name, { type: "application/pdf" });
 
 beforeEach(() => {
+  state.params = new URLSearchParams();
   state.permissions = ["backwork:upload"];
   state.hold = null;
   state.items = [];
@@ -168,7 +177,7 @@ beforeEach(() => {
   state.narrow = false;
   state.permissionsFailed = false;
   for (const fn of [
-    state.push,
+    state.workspace,
     state.submit,
     state.remove,
     state.save,
@@ -197,6 +206,26 @@ describe("who may open it", () => {
     expect(
       screen.getByText(/Your role can't upload backwork/),
     ).toBeInTheDocument();
+  });
+});
+
+// Where its arrow goes is in `../resources-moves.spec.tsx`.
+describe("the class it was opened from", () => {
+  it("fills in its department and number", () => {
+    state.params = new URLSearchParams("department=CHEM&number=101");
+    render(<BackworkUploadPage />);
+    expect(state.workspace).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        course: { department_code: "CHEM", course_number: "101" },
+      }),
+    );
+  });
+
+  it("is none from anywhere else", () => {
+    render(<BackworkUploadPage />);
+    expect(state.workspace).toHaveBeenLastCalledWith(
+      expect.objectContaining({ course: null }),
+    );
   });
 });
 
@@ -473,6 +502,21 @@ describe("a file that isn't a PDF (#7835)", () => {
     expect(
       state.confirmUpload.mock.calls[0]![0].document_variant,
     ).toBeUndefined();
+  });
+
+  it("is filed under the class Upload was opened from", async () => {
+    state.params = new URLSearchParams("department=CHEM&number=101");
+    render(<BackworkUploadPage />);
+    await pick([word("Exam 2.docx")]);
+    await vi.waitFor(() =>
+      expect(state.confirmUpload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          department_code: "CHEM",
+          course_number: "101",
+          draft: true,
+        }),
+      ),
+    );
   });
 
   it("sends them one at a time, holding each until it is saved", async () => {

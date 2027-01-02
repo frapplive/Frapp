@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_WORDS,
+  BACKWORK_UPLOAD_WORDS,
   BACKWORK_WORDS,
   FrappClientProvider,
   RESOURCES_WORDS,
@@ -30,7 +31,7 @@ import {
 import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import { backworkFileWebHref } from "@repo/validation";
 import { Link } from "@repo/ui/web/page-move";
-import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
 import { recordAt } from "../shell/opens-as";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -425,7 +426,8 @@ describe("Permissions", () => {
   it("open at the side for a folder just made, and wait for the list to have it", async () => {
     state.made = namedFolderRow("Rush", { id: "f-rush", my_level: "manage" });
     open("/documents");
-    await press("button", "New folder");
+    await press("button", RESOURCES_WORDS.addFiles);
+    await press("menuitem", "New folder");
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
     state.data = library({ retrying: true });
@@ -571,14 +573,34 @@ describe("Backwork", () => {
         over: null,
       }),
     );
-    await press("button", BACKWORK_WORDS.upload);
-    await waitFor(() => expect(shown().address).toBe("/backwork/upload"));
+  });
+
+  it.each([
+    ["Backwork", "/documents?view=backwork", BACKWORK_WORDS.upload, ""],
+    ["MATH 1010", CLASS, BACKWORK_WORDS.upload, "?department=MATH&number=1010"],
+    ["Resources", "/documents", BACKWORK_UPLOAD_WORDS.title, ""],
+  ])(
+    "goes back from Upload to %s, where it was opened",
+    async (name, at, button, query) => {
+      open(at);
+      await press("button", button);
+      await waitFor(() =>
+        expect(shown().address).toBe(`/backwork/upload${query}`),
+      );
+      await press("button", `Back to ${name}`);
+      await waitFor(() =>
+        expect(shown()).toMatchObject({ address: at, over: null }),
+      );
+      await goForward();
+      expect(shown().address).toBe(`/backwork/upload${query}`);
+    },
+  );
+
+  it("goes back from a link to Upload to Backwork", async () => {
+    open("/backwork/upload");
     await press("button", "Back to Backwork");
     await waitFor(() =>
-      expect(shown()).toMatchObject({
-        address: "/documents?view=backwork",
-        over: null,
-      }),
+      expect(shown().address).toBe("/documents?view=backwork"),
     );
   });
 });

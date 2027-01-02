@@ -20,12 +20,10 @@ import {
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
-  RESOURCES_HEADER_LABELS,
   minutesFilterRows,
-  resourcesHeaderActions,
-  resourcesHeaderEntries,
-  resourcesHeaderShape,
-  type ResourcesHeaderAction,
+  resourcesAdds,
+  resourcesPlaceAdds,
+  startsMinutes,
 } from "@repo/hooks/resources-page-model";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS, shellPage } from "../shell/pages";
@@ -35,32 +33,23 @@ import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { SearchField } from "@repo/ui/web/field";
-import { IconButton } from "@repo/ui/web/icon-button";
-import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { FilterButton, PaneHeader } from "../ui/pane-header";
+import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import type { SymbolName } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
+import { BACKWORK_UPLOAD_PATH } from "./backwork/backwork-paths";
 import { DriveStatusButton } from "./drive-status";
 import { useResourceMenu } from "./resource-menu";
-import { NEW_MINUTES_PATH, uploadPath } from "./resource-paths";
+import { NEW_MINUTES_PATH } from "./resource-paths";
 import { ResourcesBars, ResourcesFoundBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
-import { startsMinutes } from "./starts-minutes";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
-
-/** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
-const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
-  "new-folder": "newFolder",
-  "new-minutes": "minutes",
-};
 
 /**
  * Documents' half of Resources (`/documents`): Resources' own page, or a
@@ -77,9 +66,9 @@ const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
  * A file, and each form over a place (Upload, Permissions, New minutes), is a
  * pane of its own (`shell/opens-as.ts`), so this page stays as it was left.
  *
- * Beside Upload, the header's actions (New folder, New minutes) draw as one
- * symbol button when there is one and the "..." when there are more, so no
- * one meets a menu of one (`resourcesHeaderActions`, #7900).
+ * Resources' own page has no main button: each heading has a plus that adds
+ * its own kind (`resourcesAdds`). A page inside it adds to itself, from the
+ * header (`resourcesPlaceAdds`).
  */
 export function LibraryPage({
   hold,
@@ -95,7 +84,8 @@ export function LibraryPage({
   const router = useRouter();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.resources);
-  const mayStartMinutes = startsMinutes(useShellAccess().access);
+  const { access } = useShellAccess();
+  const mayStartMinutes = startsMinutes(access);
   const keptAccess = useShellLook().access;
   const data = useResourcesData();
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
@@ -167,8 +157,30 @@ export function LibraryPage({
   );
 
   const mayUpload = mayUploadDocuments(data.viewer);
-  const upload = () =>
-    router.push(uploadPath(place?.folder?.name ?? folderParam));
+  const upload = () => menu.uploadTo(place?.folder?.name ?? folderParam);
+  const newMinutes = () => router.push(NEW_MINUTES_PATH);
+
+  // The page's own buttons are drawn by what this device kept while the names
+  // are too, so none lands beside a drawn page.
+  const drawnFor = data.still ? keptAccess : access;
+  const adds = resourcesAdds(
+    { viewer: data.buttonsFor, access: drawnFor },
+    {
+      minutes: newMinutes,
+      backwork: () => router.push(BACKWORK_UPLOAD_PATH),
+      files: upload,
+      folder: () => menu.newFolder(null),
+    },
+  );
+  const placeAdds = atTop
+    ? null
+    : resourcesPlaceAdds(
+        place === undefined && data.still
+          ? placeFromAddress(data.still, folderParam, typeParam)
+          : place,
+        data,
+        drawnFor,
+      );
 
   let body;
   if (data.failed && !index) {
@@ -180,7 +192,9 @@ export function LibraryPage({
           retrying={data.retrying}
           onRetry={data.retry}
         />
-        {viewer && atTop ? <TopBackwork backwork={backwork} /> : null}
+        {viewer && atTop ? (
+          <TopBackwork backwork={backwork} adds={adds.backwork} />
+        ) : null}
       </>
     );
   } else if (!index) {
@@ -222,10 +236,7 @@ export function LibraryPage({
               setMinutesFilter("all");
               setTyped("");
             }}
-            onNew={
-              mayStartMinutes ? () => router.push(NEW_MINUTES_PATH) : undefined
-            }
-            onUpload={mayUpload ? upload : undefined}
+            onNew={mayStartMinutes ? newMinutes : undefined}
           />
         </>
       ) : query.trim() && !data.index ? (
@@ -267,6 +278,7 @@ export function LibraryPage({
           data={data}
           menu={menu}
           backwork={viewer ? backwork : null}
+          adds={adds}
         />
       );
     // The field keeps its place in the tree whatever shows under it, so
@@ -303,37 +315,6 @@ export function LibraryPage({
     );
   }
 
-  // One is its own symbol button, more the "..."; never a menu of one.
-  const headerActions = resourcesHeaderActions({
-    manages: data.buttonsFor.manages && !chatOnly,
-    atTop: !place,
-    inMinutes: !!place && isMinutesPlace(place),
-    mayStartMinutes: data.still ? startsMinutes(keptAccess) : mayStartMinutes,
-  });
-  const headerShape = resourcesHeaderShape(headerActions);
-  const runHeader = (action: ResourcesHeaderAction) => {
-    if (action === "new-folder") menu.newFolder(null);
-    else router.push(NEW_MINUTES_PATH);
-  };
-  const headerMenu: MenuEntry[] = resourcesHeaderEntries(
-    headerActions,
-    (action, label) => ({
-      label,
-      track: "resources-page: label",
-      icon: HEADER_ICONS[action],
-      onSelect: () => runHeader(action),
-    }),
-  );
-  const only = headerActions[0];
-  const headerButton =
-    only !== undefined ? (
-      <IconButton
-        symbol={HEADER_ICONS[only]}
-        label={RESOURCES_HEADER_LABELS[only]}
-        onClick={() => runHeader(only)}
-      />
-    ) : null;
-
   return (
     <Pane>
       <PaneHeader
@@ -347,15 +328,11 @@ export function LibraryPage({
             </FilterButton>
           ) : undefined
         }
-        panes={
-          <>
-            {headerShape === "button" ? headerButton : null}
-            <DriveStatusButton enabled={data.viewer.manages} />
-          </>
-        }
-        more={headerShape === "menu" ? headerMenu : undefined}
+        panes={<DriveStatusButton enabled={data.viewer.manages} />}
         action={
-          mayUploadDocuments(data.buttonsFor) ? (
+          placeAdds === "minutes" ? (
+            <NewButton thing="minutes" onClick={newMinutes} />
+          ) : placeAdds === "files" ? (
             <Button
               label={RESOURCES_WORDS.upload}
               variant="main"

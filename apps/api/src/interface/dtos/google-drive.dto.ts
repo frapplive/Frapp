@@ -27,6 +27,11 @@ export class GoogleDriveConnectionDto {
   })
   status: 'active' | 'no_access';
   @ApiProperty({
+    format: 'date-time',
+    description: 'When the folder was connected',
+  })
+  connected_at: string;
+  @ApiProperty({
     type: String,
     nullable: true,
     format: 'date-time',

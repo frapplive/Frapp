@@ -5,6 +5,7 @@ import {
   useChatOnly,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
+  driveCopying,
   driveFolderLine,
   driveShortfallNote,
   driveSyncState,
@@ -40,12 +41,13 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const go = useShellNav();
   const connection = status.data?.connection ?? null;
-  if (!enabled || !status.data?.available || !connection) return null;
-  const state = driveSyncState(connection, sync.isPending);
-  const shortfall = driveShortfallNote(
-    connection,
-    status.data.service_account_email,
-  );
+  if (!enabled || !status.data || !connection) return null;
+  const { available, service_account_email: email } = status.data;
+  const state = driveSyncState(connection, {
+    available,
+    asked: sync.isPending,
+  });
+  const shortfall = driveShortfallNote(connection, email);
 
   const ask = () =>
     sync.mutate(undefined, {
@@ -81,16 +83,16 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         <View style={styles.body}>
           <Text style={styles.line}>
             {state === "lost"
-              ? DRIVE_STATUS_WORDS.lostLine(status.data.service_account_email)
+              ? DRIVE_STATUS_WORDS.lostLine(email)
               : driveFolderLine(connection)}
           </Text>
           {shortfall ? <Text style={styles.line}>{shortfall}</Text> : null}
           <View style={styles.actions}>
-            {state !== "lost" && !chatOnly ? (
+            {state !== "lost" && available && !chatOnly ? (
               <Button
                 variant="main"
                 label={DRIVE_STATUS_WORDS.checkAgain}
-                pending={sync.isPending || connection.syncing}
+                pending={sync.isPending || driveCopying(connection)}
                 onPress={ask}
               />
             ) : null}

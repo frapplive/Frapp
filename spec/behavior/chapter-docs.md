@@ -136,6 +136,7 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Sync reads every folder and every file, however many there are and however deep they sit (#9527). What it leaves out is what Documents can't hold (Forms and shortcuts, file types it doesn't take, and files over 25 MB) and what Google won't hand over. A folder Google won't open for Frapp is counted to the officer, and no folder is made for it, because it would look empty.
 - A pass holds its chapter for a few minutes at a time and keeps renewing that while it works, so a big Drive can take as long as it needs and a pass that dies is picked up minutes later. Each renewal says how many files are in. A deploy hands the chapter back at once, and an officer who disconnects ends the pass at the next renewal. A pass that has copied for a long while stops and goes to the back of the line, so one big Drive never keeps another chapter waiting.
 - A pass that read only part of the folder removes nothing, because a file it didn't reach looks the same as a deleted one.
+- A connected folder's symbol never leaves Resources. It turns red once no sync has finished for a day (since connecting, for a folder none has finished for), or when the server has no Drive account, because a chapter's copy once stood still for twelve days with nothing on screen to say so. The server reports that second case too.
 - Losing access keeps the copies. Only disconnecting removes them, and that works while the chapter's billing is locked.
 
 ## Google Drive file by link

@@ -873,22 +873,37 @@ export function lastMeeting({
 /**
  * The last meeting for Resources' top. `waiting` holds until its colour is
  * known. Nothing is read for a library with no minutes and no folder for
- * them.
+ * them, except for someone who writes minutes: their drafts are in neither.
  */
 export function useLastMeeting(
   index: ResourcesIndex | null,
   now: Date,
-  /** The index is the kept names: there is a meeting, and it is to come. */
-  { still = false }: { still?: boolean } = {},
+  {
+    still = false,
+    writes = false,
+  }: {
+    /** The index is the kept names: there is a meeting, and it is to come. */
+    still?: boolean;
+    /** The member may start minutes, so a draft of theirs may be the last. */
+    writes?: boolean;
+  } = {},
 ): {
   row: LastMeetingRow | null;
+  /** The meetings couldn't be read, so none showing doesn't mean none. */
+  failed: boolean;
+  reread: () => void;
   /** The page they are all on, or null when this member has none. */
   all: ResourcesPlace | null;
   waiting: boolean;
 } {
   const all = useMemo(() => (index ? minutesRootPlace(index) : null), [index]);
-  const enabled = useMemo(() => !!all || !!newestMinutes(index), [all, index]);
-  const { meetings, settled } = useMinutesMeetings({ enabled });
+  const enabled = useMemo(
+    () => writes || !!all || !!newestMinutes(index),
+    [writes, all, index],
+  );
+  const { meetings, settled, failed, refetch } = useMinutesMeetings({
+    enabled,
+  });
   const colours = useEventTypeColours({ enabled });
   const { colourOf } = colours;
   const viewerId = useViewerUserId();
@@ -903,6 +918,8 @@ export function useLastMeeting(
   return {
     row,
     all,
+    failed: failed && !row,
+    reread: refetch,
     waiting: enabled && (still || !(settled && colours.settled)),
   };
 }
@@ -939,7 +956,7 @@ export function useLastMeetingPlace(
     },
     [keep],
   );
-  const none = !last.waiting && !last.row;
+  const none = !last.waiting && !last.row && !last.failed;
   useEffect(() => {
     if (none) tell(0);
   }, [none, tell]);

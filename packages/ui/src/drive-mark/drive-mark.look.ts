@@ -5,12 +5,13 @@ const STATE_INK = {
   current: { color: "ok" },
   copying: { color: "warn" },
   lost: { color: "bad" },
+  stopped: { color: "bad" },
 } as const;
 
 /** The Drive symbol, with how its copy stands on the corner. */
 export const driveMarkLook = look({
   name: "drive-mark",
-  variants: { by: ["touch"], state: ["current", "copying", "lost"] },
+  variants: { by: ["touch"], state: ["current", "copying", "lost", "stopped"] },
   parts: {
     frame: {
       base: { width: "icon", height: "icon" },
@@ -29,7 +30,13 @@ export const driveMarkLook = look({
     gap: { base: { fill: "ground" } },
     disc: {
       base: { fill: "ok" },
-      when: { state: { copying: { fill: "warn" }, lost: { fill: "bad" } } },
+      when: {
+        state: {
+          copying: { fill: "warn" },
+          lost: { fill: "bad" },
+          stopped: { fill: "bad" },
+        },
+      },
     },
     sign: {
       base: { stroke: "pane" },

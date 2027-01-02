@@ -2,7 +2,12 @@
 
 import { useMemo } from "react";
 import type { TicketColour } from "@repo/theme/paper";
-import { ASSIGNMENT_TYPES, EVENT_TYPE_COLOR_KEYS } from "@repo/validation";
+import {
+  ASSIGNMENT_TYPES,
+  EVENT_TYPE_COLOR_KEYS,
+  backworkCourseNumber,
+} from "@repo/validation";
+import type { BackworkCourseFields } from "./backwork-fields";
 import {
   compareByTerm,
   NO_FILTERS,
@@ -24,6 +29,8 @@ export type BackworkClass = {
   key: string;
   /** What the college calls it: "MATH 2010". */
   code: string;
+  /** What a file added to it starts with; null for the files of no class. */
+  course: BackworkCourseFields | null;
   /** What it is, once someone has named it: "Calculus II". */
   name: string | null;
   /** Under its code: its name, or its department's while it has none. */
@@ -52,6 +59,19 @@ const CODE_ORDER = new Intl.Collator("en", {
 /** One class however its files typed its number: "2010h" is "2010H". */
 export function backworkClassKey(row: LibraryRow): string {
   return row.course?.toUpperCase() ?? OTHER_CLASS_KEY;
+}
+
+function courseFields({
+  department,
+  resource,
+}: LibraryRow): BackworkCourseFields {
+  return {
+    department_code: department?.code ?? "",
+    course_number: backworkCourseNumber(
+      department?.code,
+      resource.course_number ?? "",
+    ),
+  };
 }
 
 /** Where a department starts looking for its colour, the same every time. */
@@ -107,6 +127,7 @@ export function backworkClasses(rows: readonly LibraryRow[]): BackworkClass[] {
       return {
         key,
         code: other ? OTHER_CLASS : key,
+        course: other ? null : courseFields(first),
         name: other ? null : (first.courseEntry?.name ?? null),
         about: other ? null : first.courseLabel,
         color:

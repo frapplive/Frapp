@@ -22962,6 +22962,11 @@ export interface components {
             status: "active" | "no_access";
             /**
              * Format: date-time
+             * @description When the folder was connected
+             */
+            connected_at: string;
+            /**
+             * Format: date-time
              * @description When the last sync finished. Null before the first.
              */
             last_synced_at: string | null;

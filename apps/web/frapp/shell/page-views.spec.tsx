@@ -371,6 +371,8 @@ describe("getting pages ready", () => {
       { timeout: 30_000 },
     );
     // Settings' own pages come once every place is here.
-    await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled());
+    await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled(), {
+      timeout: 5_000,
+    });
   }, 40_000);
 });

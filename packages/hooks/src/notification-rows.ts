@@ -825,7 +825,8 @@ export function notificationDestination(
   if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
   const candidateId = noticeId(row, "rush", "candidateId");
   if (candidateId) return { to: "prospect", candidateId };
-  if (noticeId(row, "rush", "view") === RUSH_BOUNTIES_VIEW) return { to: "bounties" };
+  if (noticeId(row, "rush", "view") === RUSH_BOUNTIES_VIEW)
+    return { to: "bounties" };
   const suggestions = suggestionsNoticeSource(row);
   if (suggestions) {
     return suggestions.meetingId

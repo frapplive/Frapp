@@ -15,6 +15,7 @@ import {
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
+import { AddButton, type AddButtonProps } from "@repo/ui/web/add-button";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
@@ -261,11 +262,14 @@ export function FolderHeading({
   audience,
   pinned = false,
   entries,
+  add,
 }: {
   place: ResourcesPlace;
   audience: ResourcesData["audience"];
   pinned?: boolean;
   entries: readonly MenuEntry[];
+  /** What its plus adds to it (`folderAdds`). */
+  add: Pick<AddButtonProps, "label" | "adds">;
 }) {
   const who = placeAudience(place, audience);
   const open = !!place.folder && resourceAudienceOpen(place.folder.who_can_see);
@@ -308,6 +312,7 @@ export function FolderHeading({
     <ContextMenu entries={entries} label={label}>
       <div className="fr:flex fr:items-center fr:gap-2 fr:pr-control-inset">
         {heading}
+        <AddButton {...add} surface="plain" />
         <MoreMenu size="small" label={label} entries={entries} />
       </div>
     </ContextMenu>

@@ -1,16 +1,35 @@
-import { NEW_ACTION_LABELS } from "@repo/validation";
+import {
+  NEW_ACTION_LABELS,
+  availableNewActions,
+  type ShellAccess,
+} from "@repo/validation";
+import { BACKWORK_UPLOAD_WORDS } from "./backwork-upload";
+import { backworkViewer } from "./backwork-view";
 import type { FilterRow } from "./filter-rows";
 import {
+  RESOURCE_MENU_LABELS,
+  RESOURCE_MENU_SYMBOLS,
+  mayUploadDocuments,
+  type ResourceViewer,
+} from "./resource-menu";
+import { UPLOAD_WORDS } from "./resource-upload";
+import {
+  isMinutesPlace,
   minutesFilterRow,
   type MinutesList,
   type MinutesListFilter,
 } from "./resources-minutes";
-import { RESOURCES_WORDS } from "./resources-view";
+import {
+  RESOURCES_WORDS,
+  mayUploadHere,
+  type ResourcesData,
+  type ResourcesPlace,
+} from "./resources-view";
 
 /**
  * What Resources' page (web) and screen (the phone) decide above their
- * drawing, worked out once: the header's actions and the Meetings page's
- * filter.
+ * drawing, worked out once: what each heading and each page inside it adds,
+ * and the Meetings page's filter.
  */
 
 /**
@@ -28,58 +47,113 @@ export function minutesFilterRows(
     : [];
 }
 
-/** What Resources' header offers beside Upload (#7900). */
-export type ResourcesHeaderAction = "new-folder" | "new-minutes";
+/** What can be added on Resources' own page. */
+type ResourcesAdd = "minutes" | "backwork" | "files" | "folder";
 
-/** Each header action's words, the same on both apps. */
-export const RESOURCES_HEADER_LABELS: Record<ResourcesHeaderAction, string> = {
-  "new-folder": RESOURCES_WORDS.newFolder,
-  "new-minutes": NEW_ACTION_LABELS.newMinutes,
-};
+const ADDS = {
+  minutes: {
+    label: NEW_ACTION_LABELS.newMinutes,
+    icon: "minutes",
+    track: "Resources: new minutes",
+  },
+  backwork: {
+    label: BACKWORK_UPLOAD_WORDS.title,
+    icon: "upload",
+    track: "Resources: upload backwork",
+  },
+  files: {
+    label: RESOURCES_WORDS.uploadFiles,
+    icon: "upload",
+    track: "Resources: upload files",
+  },
+  folder: {
+    label: RESOURCES_WORDS.newFolder,
+    icon: "newFolder",
+    track: "Resources: new folder",
+  },
+} as const satisfies Record<ResourcesAdd, object>;
+
+/** Whether someone may start minutes: the rule New reads. */
+export function startsMinutes(access: ShellAccess): boolean {
+  return availableNewActions(access).includes("newMinutes");
+}
 
 /**
- * The header's actions for this member, where they stand (#7900):
- * New folder at the top for whoever manages documents, and New minutes at
- * the top and in the Minutes folder for whoever may start them, the rule New
- * reads. One action is drawn as its own symbol button, two as the header's
- * "..." (`resourcesHeaderShape`), so nobody meets a menu holding a single
- * row (Paul, 2026-12-14).
+ * What the plus beside each heading of Resources' own page adds, for this
+ * member: each heading adds its own kind, so nobody has to know where a file
+ * will go first. One they can add nothing to has no plus.
  */
-export function resourcesHeaderActions({
-  manages,
-  atTop,
-  inMinutes,
-  mayStartMinutes,
-}: {
-  /** `chapter_docs:manage`. */
-  manages: boolean;
-  /** Resources' own page, no folder stepped into. */
-  atTop: boolean;
-  /** The Minutes folder or a series in it. */
-  inMinutes: boolean;
-  /** `availableNewActions` includes New minutes. */
-  mayStartMinutes: boolean;
-}): ResourcesHeaderAction[] {
-  const actions: ResourcesHeaderAction[] = [];
-  if (manages && atTop) actions.push("new-folder");
-  if (mayStartMinutes && (atTop || inMinutes)) actions.push("new-minutes");
-  return actions;
+export function resourcesAdds(
+  { viewer, access }: { viewer: ResourceViewer; access: ShellAccess },
+  run: Record<ResourcesAdd, () => void>,
+) {
+  const adds = (kind: ResourcesAdd, may: boolean) =>
+    may ? [{ ...ADDS[kind], onSelect: run[kind] }] : [];
+  return {
+    minutes: adds("minutes", startsMinutes(access)),
+    backwork: adds(
+      "backwork",
+      backworkViewer(access.permissions).uploads && !access.chatOnly,
+    ),
+    files: [
+      ...adds("files", mayUploadDocuments(viewer)),
+      ...adds("folder", viewer.manages && !viewer.readOnly),
+    ],
+  };
 }
 
-/** How the header draws its actions: nothing, one button, or a menu. */
-export function resourcesHeaderShape(
-  actions: readonly ResourcesHeaderAction[],
-): "none" | "button" | "menu" {
-  if (actions.length === 0) return "none";
-  return actions.length === 1 ? "button" : "menu";
+export type ResourcesAdds = ReturnType<typeof resourcesAdds>;
+
+/**
+ * Whether this member may add files to a folder, before the library is in
+ * too: what this device kept doesn't say who may add where, so until then
+ * only someone who may add anywhere is taken to.
+ */
+function addsToFolder(
+  place: ResourcesPlace,
+  { index, viewer, buttonsFor }: ResourcesData,
+): boolean {
+  return index
+    ? mayUploadHere(place, viewer)
+    : place.folder !== null && mayUploadDocuments(buttonsFor);
 }
 
-/** The actions as a menu's entries. `entry` draws one in the app's kit. */
-export function resourcesHeaderEntries<Entry>(
-  actions: readonly ResourcesHeaderAction[],
-  entry: (action: ResourcesHeaderAction, label: string) => Entry,
-): Entry[] {
-  return actions.map((action) =>
-    entry(action, RESOURCES_HEADER_LABELS[action]),
-  );
+/** What the plus beside a folder's name adds: files, straight into it. */
+export function folderAdds(
+  place: ResourcesPlace,
+  data: ResourcesData,
+  uploadTo: (folder: string | null) => void,
+) {
+  return {
+    label: UPLOAD_WORDS.uploadHere(place.label),
+    adds: addsToFolder(place, data)
+      ? [
+          {
+            label: RESOURCE_MENU_LABELS["upload-here"],
+            icon: RESOURCE_MENU_SYMBOLS["upload-here"],
+            track: "Resource folder heading: upload",
+            onSelect: () => uploadTo(place.folder?.name ?? null),
+          },
+        ]
+      : [],
+  };
+}
+
+/**
+ * What a page inside Resources adds with its main button: minutes among the
+ * meetings, for whoever may start them, and files to any other folder.
+ * `place` is undefined while nothing says what the address names.
+ */
+export function resourcesPlaceAdds(
+  place: ResourcesPlace | null | undefined,
+  data: ResourcesData,
+  access: ShellAccess,
+): "minutes" | "files" | null {
+  if (!place) {
+    return place === undefined && mayUploadDocuments(data.buttonsFor)
+      ? "files"
+      : null;
+  }
+  if (isMinutesPlace(place) && startsMinutes(access)) return "minutes";
+  return addsToFolder(place, data) ? "files" : null;
 }

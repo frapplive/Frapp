@@ -25,7 +25,7 @@ import { errorToast } from "@repo/ui/web/toast";
 import { MeetingPicks, PressedMeeting } from "@repo/ui/web/day-ticket";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
 import { useShellAccess } from "../shell/use-shell-access";
-import { startsMinutes } from "./starts-minutes";
+import { startsMinutes } from "@repo/hooks/resources-page-model";
 import { useRouter } from "@repo/ui/web/page-move";
 
 /**

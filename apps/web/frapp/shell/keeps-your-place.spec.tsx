@@ -337,8 +337,8 @@ describe("what another page opened closes to it (#8669)", () => {
     expect(standing("minutes")).toBe("middle");
     expect(standing("event")).toBe("side");
     await press(/^Back to/);
-    await waitFor(() => expect(standing("event")).toBe("side"));
-    expect(standing("page")).toBe("middle");
+    await waitFor(() => expect(standing("page")).toBe("middle"));
+    expect(standing("event")).toBe("side");
     await press("Close event");
     await closedTo(CHANNEL);
   });

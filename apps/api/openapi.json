@@ -67144,6 +67144,11 @@
             ],
             "description": "`no_access` once Google answered that Frapp can no longer see the folder (unshared or deleted); copies stay as they were until it is shared again"
           },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the folder was connected"
+          },
           "last_synced_at": {
             "type": "string",
             "nullable": true,
@@ -67180,6 +67185,7 @@
           "folder_name",
           "folder_url",
           "status",
+          "connected_at",
           "last_synced_at",
           "synced_count",
           "skipped_count",

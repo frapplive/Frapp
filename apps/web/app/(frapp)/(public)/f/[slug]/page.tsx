@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useSearchParams } from "@repo/ui/web/page-move";
 import { InterestFormPage } from "@/frapp/recruitment/public/interest-form-page";
 
 /**

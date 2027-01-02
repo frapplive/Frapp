@@ -242,6 +242,25 @@ describe("one class", () => {
   });
 });
 
+describe("a class's own Upload", () => {
+  it("opens Upload with the class's department and number", async () => {
+    draw({ classKey: "MATH 1010" });
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(state.push).toHaveBeenCalledWith(
+      "/backwork/upload?department=MATH&number=1010",
+    );
+  });
+
+  it("waits for the class it fills in, and isn't there for one that isn't", () => {
+    state.resources = undefined;
+    draw({ classKey: "MATH 1010" });
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    cleanup();
+    draw();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+  });
+});
+
 describe("the header", () => {
   it("opens bulk upload for an uploader, held on a lapsed chapter", async () => {
     draw();

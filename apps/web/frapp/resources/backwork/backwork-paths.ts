@@ -1,3 +1,4 @@
+import { backworkUploadSearch, type BackworkCourseFields } from "@repo/hooks";
 import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../../shell/pages";
 
@@ -14,6 +15,13 @@ export function backworkClassPath(key: string): string {
 }
 
 export const BACKWORK_UPLOAD_PATH = "/backwork/upload";
+
+/** Upload, with the class it is opened from filled in. */
+export function backworkUploadPath(
+  course?: BackworkCourseFields | null,
+): string {
+  return `${BACKWORK_UPLOAD_PATH}${backworkUploadSearch(course)}`;
+}
 
 /**
  * An admin's clean-up list over Backwork (#7713): every department

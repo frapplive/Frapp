@@ -162,7 +162,7 @@ At a phone's width (a header below 472 in a pane that fills) the title holds a f
 
 ### SectionHeader
 
-The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
+The small, muted, sentence-case title over a group, with its count, at most one plus right after it ([§ AddButton](#addbutton)), and at most one action, drawn as a link in the chapter's colour.
 A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
 `size="label"` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
@@ -196,6 +196,13 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
 It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a round button over a drawn sky ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is the bar's main button (§ Viewer).
+
+### AddButton
+
+[`packages/ui/src/add-button`](../../../packages/ui/src/add-button). The plus beside a heading, which adds to what the heading names: Resources' Last meeting, Backwork, Files and each folder.
+With one thing to add, a press starts it. With more, it opens the list of them, so nobody meets a menu of one. Someone who may add nothing there has no plus.
+It stands on the grey fill after a heading's name and count, and is bare (`surface="plain"`) beside a "..." that has none.
+A page whose headings carry their own has no main button for the same things. Inside one of them (a folder, a class) its page's main button adds there instead.
 
 ### NewButton
 
@@ -274,7 +281,7 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap.
 Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps.
-Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock or an exclamation mark cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
+Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock, an exclamation mark or two bars cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
 
 ### StatusMark
 
@@ -589,7 +596,7 @@ Whose something is and how it stands, each one look on web and the phone:
 - [`LiveDot`](../../../packages/ui/src/live-dot) says whether something is being recorded now: red and breathing while it is, gray while paused, amber while it still has to be sent. It holds still under reduced motion.
 - [`DoneMark`](../../../packages/ui/src/done-mark) is before each step of getting set up: an empty ring, or a green one with a tick once it is done.
 - [`EditBadge`](../../../packages/ui/src/edit-badge) is the pencil on the corner of a picture a press changes: in the chapter's color over your own photo, small and pale over the chapter's mark.
-- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock or an exclamation mark, each in its own color.
+- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock, an exclamation mark or, once it has stopped syncing, two red bars.
 - [`KindTile`](../../../packages/ui/src/kind-tile) shows or hides one kind of thing on the calendar: its picture, its name and the dot it has on the days, filled while it shows.
 - [`Swatch`](../../../packages/ui/src/swatch) is one color to pick, with a ring round the picked one: `whole` in a role's grid, `ticked` for the chapter's color in Settings, `ringed` in the founder's color step. The check is dark on a pale color and white on a dark one.
 - [`CompareTable`](../../../packages/ui/src/compare-table) is two records that may be one person, side by side, with what merging drops crossed out: a real table on web, rows that scroll under the two names on the phone.

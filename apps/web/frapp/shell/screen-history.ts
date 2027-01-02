@@ -326,6 +326,17 @@ export function lastAt(
   return entries[at]?.[0];
 }
 
+/** The address of the last place the window was at before this page. */
+export function placeBefore(): string | undefined {
+  const entries = under();
+  const here = readScreen().address;
+  const at = lastUnder(
+    entries,
+    ([address, over]) => over === null && address !== here,
+  );
+  return entries[at]?.[0];
+}
+
 /**
  * Closes the page in the pane `key` to `address`, one it was opened over, or
  * to the last one it was at that `or` picks.

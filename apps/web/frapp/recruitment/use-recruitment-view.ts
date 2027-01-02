@@ -18,11 +18,7 @@ const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
 const FOLLOW_UP = "follow-up";
 
 export type RecruitmentView =
-  | "board"
-  | "list"
-  | "summary"
-  | "signups"
-  | "bounties";
+  "board" | "list" | "summary" | "signups" | "bounties";
 
 /** People the page is asked to show, on top of how it was left. */
 export type RecruitmentAsk = "joined" | "closed" | "unowned";
@@ -58,8 +54,7 @@ export function useRecruitmentView(has: { bounties: boolean }) {
   const { push, replace } = useAddress();
   const at = useSearchParams().get(VIEW_PARAM);
   const named = at !== null && Object.hasOwn(ASKED, at) ? ASKED[at] : undefined;
-  const asked =
-    named?.view === "bounties" && !has.bounties ? undefined : named;
+  const asked = named?.view === "bounties" && !has.bounties ? undefined : named;
   const cameBack = useCameBack();
   const [layout, setLayout] = useListLayout("rush");
   // Looks at the whole pipeline and not layouts, so no device keeps them.
