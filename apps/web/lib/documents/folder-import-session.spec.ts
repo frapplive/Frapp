@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   FolderImport,
+  IMPORT_FOLDER_GONE,
   duplicateReasons,
   isIncluded,
   type ConfirmRequest,
@@ -39,7 +40,7 @@ function file(path: string, body = path, type = "application/pdf"): File {
 
 const CONTEXT = {
   typeOptions: ["Bylaws", "Minutes", "Budget"],
-  folders: ["Governance"],
+  folders: [{ id: "f-gov", name: "Governance" }],
   documents: [
     {
       title: "Old budget",
@@ -67,6 +68,10 @@ function harness(overrides: Partial<ImportDeps> = {}) {
     confirm: vi.fn(async (docs: ConfirmRequest[]) =>
       docs.map((d) => ({ storage_path: d.storage_path })),
     ),
+    folderNameNow: vi.fn(
+      async (id: string | null) =>
+        CONTEXT.folders.find((folder) => folder.id === id)?.name,
+    ),
     assertChapter: vi.fn(),
     sleep: vi.fn(async () => undefined),
     confirmWaitMs: 5,
@@ -93,7 +98,7 @@ describe("FolderImport", () => {
     expect(view.rows[0]).toMatchObject({
       title: "Bylaws",
       documentType: "Bylaws",
-      folder: "Governance",
+      folder: { id: "f-gov", name: "Governance" },
     });
     expect(view.rows[0]!.id).not.toBe("");
   });
@@ -133,7 +138,7 @@ describe("FolderImport", () => {
     const policy = run.getSnapshot().rows[1]!;
     run.update(policy.id, { title: "Risk policy", documentType: "" });
 
-    expect(run.apply()).toBe(2);
+    expect(run.apply(CONTEXT.folders)).toBe(2);
     await settled(run);
 
     // One mint and one confirm for both; the likely copy was left out.
@@ -157,7 +162,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     let item = run.getSnapshot().queue.items[0]!;
     expect(item.status).toBe("failed");
@@ -193,7 +198,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     const item = run.getSnapshot().queue.items[0]!;
     expect(item.status).toBe("failed");
@@ -219,7 +224,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     expect(deps.sleep).toHaveBeenCalledWith(15_000);
     expect(run.getSnapshot().queue.items[0]!.status).toBe("done");
@@ -235,7 +240,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     expect(deps.sleep).toHaveBeenCalledTimes(3);
     expect(gaveUp).toHaveBeenCalledTimes(1);
@@ -249,12 +254,49 @@ describe("FolderImport", () => {
       [file("Drop/Rush/a.pdf"), file("Drop/Rush/b.pdf"), file("Drop/x.pdf")],
       CONTEXT,
     );
-    run.moveGroup("Rush", "Recruitment");
-    expect(run.getSnapshot().rows.map((r) => r.folder)).toEqual([
+    const rush = run.getSnapshot().rows.slice(0, 2);
+    run.moveGroup(
+      rush.map((r) => r.id),
+      { id: null, name: "Recruitment" },
+    );
+    expect(run.getSnapshot().rows.map((r) => r.folder.name)).toEqual([
       "Recruitment",
       "Recruitment",
       "Drop",
     ]);
+  });
+
+  it("files under the folder's name at that moment", async () => {
+    const { run, deps } = harness({
+      folderNameNow: vi.fn(async () => "Rules"),
+    });
+    run.add([file("Drop/Governance/bylaws.pdf")], CONTEXT);
+    await prepared(run);
+    run.apply(CONTEXT.folders);
+    await settled(run);
+    expect(deps.folderNameNow).toHaveBeenCalledWith("f-gov");
+    expect(vi.mocked(deps.confirm).mock.calls[0]![0][0]!.folder).toBe("Rules");
+  });
+
+  it("files nothing in a folder deleted on the way, and the next try files at the top", async () => {
+    const { run, deps } = harness({
+      folderNameNow: vi.fn(async () => undefined),
+    });
+    run.add([file("Drop/Governance/bylaws.pdf")], CONTEXT);
+    await prepared(run);
+    run.apply(CONTEXT.folders);
+    await settled(run);
+    const item = run.getSnapshot().queue.items[0]!;
+    expect([item.status, item.error]).toEqual(["failed", IMPORT_FOLDER_GONE]);
+    expect(deps.confirm).not.toHaveBeenCalled();
+
+    run.retry(item.id);
+    await settled(run);
+    expect(run.getSnapshot().queue.items[0]!.status).toBe("done");
+    expect(vi.mocked(deps.confirm).mock.calls[0]![0][0]).not.toHaveProperty(
+      "folder",
+    );
+    expect(deps.put).toHaveBeenCalledTimes(1);
   });
 
   it("re-files the same stored file after a failed filing call, never a second copy", async () => {
@@ -270,7 +312,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     const item = run.getSnapshot().queue.items[0]!;
     expect(item.status).toBe("failed");
@@ -295,11 +337,11 @@ describe("FolderImport", () => {
       CONTEXT,
     );
     await prepared(run);
-    expect(run.apply()).toBe(30);
+    expect(run.apply(CONTEXT.folders)).toBe(30);
     await settled(run);
-    expect(vi.mocked(deps.mint).mock.calls.map(([files]) => files.length)).toEqual([
-      25, 5,
-    ]);
+    expect(
+      vi.mocked(deps.mint).mock.calls.map(([files]) => files.length),
+    ).toEqual([25, 5]);
   });
 
   it("fails a refused batch's files at their upload, with no unhandled rejection (FRAPP-WEB-Q)", async () => {
@@ -312,20 +354,25 @@ describe("FolderImport", () => {
       const { run } = harness({
         mint: vi.fn(async (files: MintRequest[]) => {
           mints += 1;
-          if (mints > 1) throw { statusCode: 500, message: "Too many connections" };
+          if (mints > 1)
+            throw { statusCode: 500, message: "Too many connections" };
           return files.map((f, i) => ({
             upload_url: `https://put/${i}`,
             storage_path: `chapters/c/documents/${i}/${f.filename}`,
           }));
         }),
-        put: vi.fn(() => new Promise<undefined>((resolve) => setTimeout(resolve, 20))),
+        put: vi.fn(
+          () => new Promise<undefined>((resolve) => setTimeout(resolve, 20)),
+        ),
       });
       run.add(
-        Array.from({ length: 30 }, (_, i) => file(`Drop/f${i}.pdf`, `body ${i}`)),
+        Array.from({ length: 30 }, (_, i) =>
+          file(`Drop/f${i}.pdf`, `body ${i}`),
+        ),
         CONTEXT,
       );
       await prepared(run);
-      run.apply();
+      run.apply(CONTEXT.folders);
       await settled(run);
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(
@@ -345,9 +392,11 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf"), broken], CONTEXT);
     await prepared(run);
-    expect(run.apply()).toBe(1);
+    expect(run.apply(CONTEXT.folders)).toBe(1);
     await settled(run);
-    expect(run.getSnapshot().queue.items.map((it) => it.status)).toEqual(["done"]);
+    expect(run.getSnapshot().queue.items.map((it) => it.status)).toEqual([
+      "done",
+    ]);
   });
 
   it("files nothing once the chapter or account has changed", async () => {
@@ -358,7 +407,7 @@ describe("FolderImport", () => {
     });
     run.add([file("Drop/bylaws.pdf")], CONTEXT);
     await prepared(run);
-    run.apply();
+    run.apply(CONTEXT.folders);
     await settled(run);
     expect(deps.put).not.toHaveBeenCalled();
     expect(deps.confirm).not.toHaveBeenCalled();

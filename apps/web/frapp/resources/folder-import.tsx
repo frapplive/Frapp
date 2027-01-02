@@ -14,6 +14,7 @@ import {
   DOCUMENT_TYPES_WORDS,
   NO_DOCUMENT_TYPE,
   RESOURCES_WORDS,
+  TOP_FOLDER_VALUE,
   UPLOAD_WORDS,
   documentTypeRows,
   mayUploadDocuments,
@@ -21,13 +22,14 @@ import {
   useConfirmDocumentUploads,
   useDocumentTypes,
   useDocuments,
+  useFolderNameNow,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
   useResourcesData,
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
+import { MAX_UPLOAD_LABEL, acceptAttribute, toastLine } from "@repo/validation";
 import { liveAccountGuard } from "@/lib/auth/live-account";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import {
@@ -39,13 +41,17 @@ import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
 import { documentTypeOptions } from "@/lib/documents/upload-defaults";
 import {
   FolderImport,
+  IMPORT_FOLDER_GONE,
+  IMPORT_TOP,
   duplicateReasons,
   folderImportFor,
+  importFolderNow,
   unsentFiles,
   isIncluded,
   setFolderImport,
   subscribeFolderImport,
   type ImportContext,
+  type ImportFolder,
   type ImportRow,
   type ImportView,
 } from "@/lib/documents/folder-import-session";
@@ -128,9 +134,6 @@ const FOLDER_IMPORT_WORDS = {
 } as const;
 
 const W = FOLDER_IMPORT_WORDS;
-
-/** A cleared folder pick: no folder is named it. */
-const NO_FOLDER = "\u0000none";
 
 /**
  * Import a folder in the new look (#7900 row 6; `chapter-docs.md` § Folder
@@ -249,8 +252,9 @@ function sayImported(run: FolderImport) {
     toast({ line, track: "folder-import: imported" });
     return;
   }
+  const gone = items.some((item) => item.error === IMPORT_FOLDER_GONE);
   errorToast({
-    line,
+    line: gone ? toastLine(line, IMPORT_FOLDER_GONE) : line,
     track: NOT_IMPORTED,
     retry: () => importAgain(run),
   });
@@ -276,6 +280,7 @@ function FolderImportForm({
   const { hold } = usePaidWriteHold();
   const requestUrls = useRequestDocumentUploadUrls();
   const confirmUploads = useConfirmDocumentUploads();
+  const folderNameNow = useFolderNameNow();
   const invalidate = useInvalidateDocuments();
   const chapterId = useChapterStore((s) => s.activeChapterId);
   const userId = useAuthUserId();
@@ -283,9 +288,14 @@ function FolderImportForm({
 
   // The latest mutations, read when a batch goes out rather than when the
   // import was made.
-  const live = useRef({ requestUrls, confirmUploads, chapterId });
+  const live = useRef({
+    requestUrls,
+    confirmUploads,
+    folderNameNow,
+    chapterId,
+  });
   useLayoutEffect(() => {
-    live.current = { requestUrls, confirmUploads, chapterId };
+    live.current = { requestUrls, confirmUploads, folderNameNow, chapterId };
   });
 
   const context = useMemo<ImportContext>(
@@ -296,7 +306,7 @@ function FolderImportForm({
       typeOptions: typesQuery.isSuccess
         ? documentTypeRows(typesQuery.data).map((type) => type.name)
         : documentTypeOptions(library.map((doc) => doc.document_type)),
-      folders: (data.folderRows ?? []).map((row) => row.name),
+      folders: data.folderRows ?? [],
       documents: library.flatMap((doc) =>
         typeof doc.storage_path === "string"
           ? [
@@ -349,6 +359,7 @@ function FolderImportForm({
         confirm: async (documents) =>
           (await live.current.confirmUploads.mutateAsync({ documents }))
             .results,
+        folderNameNow: (id) => live.current.folderNameNow(id),
         // Nothing files once the chapter or the signed-in account has
         // changed since the import began.
         assertChapter: liveAccountGuard({
@@ -407,7 +418,7 @@ function FolderImportForm({
     if (list) start(collectFromList(list));
   };
 
-  const review = useReview(view);
+  const review = useReview(view, context.folders);
   let action = null;
   if (view.applied) {
     action = (
@@ -436,7 +447,7 @@ function FolderImportForm({
               ? W.nothingToImport
               : null)
         }
-        onClick={() => run.apply()}
+        onClick={() => run.apply(context.folders)}
       />
     );
   }
@@ -514,7 +525,7 @@ const EMPTY_VIEW: ImportView = {
 const emptyView = () => EMPTY_VIEW;
 
 /** The review's counts and groups, worked out once per view. */
-function useReview(view: ImportView) {
+function useReview(view: ImportView, folders: ImportContext["folders"]) {
   return useMemo(() => {
     const duplicates = duplicateReasons(view.rows, view.queue);
     const status = new Map(view.queue.items.map((it) => [it.id, it]));
@@ -532,15 +543,20 @@ function useReview(view: ImportView) {
         status.get(row.id)?.status === "ready" &&
         isIncluded(row, duplicates.get(row.id)),
     ).length;
-    const byFolder = new Map<string, ImportRow[]>();
+    const byFolder = new Map<string, ReviewGroup>();
     for (const row of rest) {
-      const list = byFolder.get(row.folder) ?? [];
-      list.push(row);
-      byFolder.set(row.folder, list);
+      const { into, gone } = importFolderNow(row.folder, folders);
+      // Files whose folder has gone stay a group of their own under its name,
+      // so they can be moved together.
+      const name = gone ? row.folder.name : into.name;
+      const key = gone ? `gone:${row.folder.id}` : pickOf(into);
+      const group = byFolder.get(key) ?? { key, name, into, gone, rows: [] };
+      group.rows.push(row);
+      byFolder.set(key, group);
     }
     // Named folders A to Z, then the files with none.
-    const groups = [...byFolder.entries()].sort(([a], [b]) =>
-      a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
+    const groups = [...byFolder.values()].sort((a, b) =>
+      a.name === "" ? 1 : b.name === "" ? -1 : a.name.localeCompare(b.name),
     );
     return {
       duplicates,
@@ -551,8 +567,22 @@ function useReview(view: ImportView) {
       groups,
       toImport,
     };
-  }, [view]);
+  }, [view, folders]);
 }
+
+/** Files that go to one folder, under its name. */
+type ReviewGroup = {
+  key: string;
+  /** `""` for the files with none. */
+  name: string;
+  /** Where they go now: the top, once the folder has `gone`. */
+  into: ImportFolder;
+  gone: boolean;
+  rows: ImportRow[];
+};
+
+/** A folder as its picker's value. */
+const pickOf = ({ id, name }: ImportFolder) => id ?? (name || TOP_FOLDER_VALUE);
 
 type Review = ReturnType<typeof useReview>;
 
@@ -569,16 +599,20 @@ function ImportReview({
   view: ImportView;
   run: FolderImport;
   review: Review;
-  folders: readonly string[];
+  folders: ImportContext["folders"];
   typeNames: readonly string[];
   onAddMore: () => void;
   onStartOver: () => void;
   hold: string | null;
 }) {
   const allFolders = useMemo(() => {
-    const names = new Set(folders);
-    for (const row of view.rows) if (row.folder) names.add(row.folder);
-    return [...names].sort((a, b) => a.localeCompare(b));
+    const all = new Map<string, ImportFolder>();
+    for (const folder of folders) all.set(pickOf(folder), folder);
+    for (const row of view.rows) {
+      const { into } = importFolderNow(row.folder, folders);
+      if (into.name) all.set(pickOf(into), into);
+    }
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [folders, view.rows]);
   const parts = [
     review.checking > 0
@@ -654,39 +688,51 @@ function ImportReview({
         </section>
       ) : null}
 
-      {review.groups.map(([folder, rows]) => {
+      {review.groups.map(({ key, name: folder, into, gone, rows }) => {
         const name = folder || RESOURCES_WORDS.top;
         return (
           <section
-            key={folder || NO_FOLDER}
+            key={key}
             className="fr:flex fr:flex-col fr:gap-1"
             aria-label={name}
           >
             <SectionHeader
               title={name}
               count={
-                folder && !folders.includes(folder)
+                into.name && into.id === null
                   ? `${rows.length} · ${W.newFolder}`
                   : rows.length
               }
               action={
                 <Picker
                   label={W.moveTo(folder || W.unfiled)}
-                  value={folder || NO_FOLDER}
+                  value={pickOf(into)}
                   align="end"
                   options={[
-                    { value: NO_FOLDER, label: RESOURCES_WORDS.top },
+                    { value: TOP_FOLDER_VALUE, label: RESOURCES_WORDS.top },
                     ...allFolders.map((option) => ({
-                      value: option,
-                      label: option,
+                      value: pickOf(option),
+                      label: option.name,
                     })),
                   ]}
                   onChange={(value) =>
-                    run.moveGroup(folder, value === NO_FOLDER ? "" : value)
+                    run.moveGroup(
+                      rows.map(({ id }) => id),
+                      allFolders.find((to) => pickOf(to) === value) ??
+                        IMPORT_TOP,
+                    )
                   }
                 />
               }
             />
+            {gone ? (
+              <p
+                role="status"
+                className="fr:m-0 fr:text-label fr:text-text-muted"
+              >
+                {IMPORT_FOLDER_GONE}
+              </p>
+            ) : null}
             <Group>
               {rows.map((importRow) =>
                 row(

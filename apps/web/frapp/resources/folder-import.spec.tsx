@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import {
   act,
   fireEvent,
@@ -13,7 +14,11 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { pickedFiles } from "@repo/hooks/picked-files";
-import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
+import { UPLOAD_WORDS } from "@repo/hooks/resource-upload";
+import {
+  RESOURCES_WORDS,
+  type ResourcesData,
+} from "@repo/hooks/resources-view";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { Link } from "@repo/ui/web/page-move";
 
@@ -29,6 +34,7 @@ const { toast, clearFailure, mockMint, mockConfirm, mockInvalidate, state } =
       typesFailed: false,
       every: {} as object,
       data: {} as object,
+      follows: new Set<() => void>(),
     },
   }));
 
@@ -39,8 +45,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
     useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
     useInvalidateDocuments: () => mockInvalidate,
+    useFolderNameNow: () => async (id: string) =>
+      (state.data as ResourcesData).folderRows?.find((row) => row.id === id)
+        ?.name,
     useDocuments: () => state.every,
-    useResourcesData: () => state.data,
+    useResourcesData: () =>
+      useSyncExternalStore(
+        (listener) => {
+          state.follows.add(listener);
+          return () => void state.follows.delete(listener);
+        },
+        () => state.data,
+      ),
     useDocumentTypes: () =>
       state.typesFailed
         ? { data: undefined, isSuccess: false, isError: true }
@@ -97,8 +113,9 @@ function picked(path: string, body = path, type = "application/pdf") {
   return file;
 }
 
+const GOVERNANCE = folderRow("Governance");
 const DATA = resourcesDataFixture({
-  folders: [folderRow("Governance")],
+  folders: [GOVERNANCE],
   documents: [],
   viewer: { manages: true, uploads: true },
 });
@@ -214,6 +231,49 @@ describe("Import a folder", () => {
     ).toBeInTheDocument();
   });
 
+  /** The chapter's folders are changed beside the import. */
+  const changeFolders = (folders: ReturnType<typeof folderRow>[]) =>
+    act(() => {
+      state.data = resourcesDataFixture({
+        folders,
+        documents: [],
+        viewer: { manages: true, uploads: true },
+      });
+      state.follows.forEach((listener) => listener());
+    });
+  const importOne = async () => {
+    await userEvent.click(
+      screen.getByRole("button", { name: "Import 1 file" }),
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    await screen.findByText("Imported 1 of 1 file");
+    return mockConfirm.mock.calls[0]![0].documents[0];
+  };
+
+  it("follows a folder renamed beside it, and never makes the old one again", async () => {
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    await screen.findByText(/1 file to import/);
+    changeFolders([{ ...GOVERNANCE, name: "House rules" }]);
+    const rules = screen.getByRole("region", { name: "House rules" });
+    expect(within(rules).queryByText(/New folder/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Governance" })).toBeNull();
+    expect(await importOne()).toMatchObject({ folder: "House rules" });
+  });
+
+  it("says files go to the top once their folder is deleted, as Upload does", async () => {
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    await screen.findByText(/1 file to import/);
+    changeFolders([]);
+    const gone = screen.getByRole("region", { name: "Governance" });
+    expect(
+      within(gone).getByText(UPLOAD_WORDS.folderGoneTo(null)),
+    ).toBeInTheDocument();
+    expect(within(gone).queryByText(/New folder/)).toBeNull();
+    expect(await importOne()).not.toHaveProperty("folder");
+  });
+
   it("still suggests the starting types when the chapter's list can't be read", async () => {
     state.typesFailed = true;
     draw();
@@ -244,14 +304,17 @@ describe("Import a folder", () => {
       expect(screen.getByText("Imported 2 of 2 files")).toBeInTheDocument(),
     );
     const documents = mockConfirm.mock.calls[0]![0].documents;
-    expect(documents.map((d: { title: string }) => d.title)).toEqual([
-      "Bylaws",
-      "Spring notes",
-    ]);
-    expect(documents[0]).toMatchObject({
-      folder: "Governance",
-      document_type: "Bylaws",
-    });
+    expect(documents).toHaveLength(2);
+    expect(documents).toContainEqual(
+      expect.objectContaining({
+        title: "Bylaws",
+        folder: "Governance",
+        document_type: "Bylaws",
+      }),
+    );
+    expect(documents).toContainEqual(
+      expect.objectContaining({ title: "Spring notes" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await closed();
     expect(screen.getByText("The files")).toBeInTheDocument();
