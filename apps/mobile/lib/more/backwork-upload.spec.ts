@@ -39,7 +39,11 @@ const FIELDS = {
 const requestUploadUrl = vi.fn();
 const confirm = vi.fn();
 const upload = () =>
-  uploadBackworkFile(FILE, FIELDS, { requestUploadUrl, confirm });
+  uploadBackworkFile(FILE, FIELDS, {
+    chapterId: "began-in",
+    requestUploadUrl,
+    confirm,
+  });
 const refusal = (statusCode: number, message: string) => ({
   statusCode,
   error: "Refused",
@@ -81,6 +85,15 @@ it("sends the file, then files it under its details", async () => {
       is_redacted: false,
     }),
   );
+});
+
+it("keeps both halves in the chapter it began in", async () => {
+  await upload();
+  for (const call of [requestUploadUrl, confirm]) {
+    expect(call).toHaveBeenCalledWith(
+      expect.objectContaining({ chapterId: "began-in" }),
+    );
+  }
 });
 
 describe("a try that fails", () => {

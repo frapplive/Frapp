@@ -96,8 +96,10 @@ export function BackworkPage({
   const zip = useBackworkZip();
   const backwork = { library, classes, menu, zip };
   const course = classes.find(({ key }) => key === classKey)?.course;
+  // A class's own Upload waits for the class, whose department and number it
+  // fills in.
   const upload =
-    viewer.uploads && !chatOnly
+    viewer.uploads && !chatOnly && (classKey === null || course)
       ? () => router.push(backworkUploadPath(course))
       : undefined;
   return (

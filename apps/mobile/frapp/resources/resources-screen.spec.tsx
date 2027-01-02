@@ -29,8 +29,9 @@ const state = vi.hoisted(() => ({
   permissions: ["backwork:upload"] as string[],
   hold: null as string | null,
   chatOnly: false,
-  /** The chapter's Drive connection, or none. */
+  /** The chapter's Drive connection, or none, and whether Drive is there. */
   drive: null as unknown,
+  driveAvailable: true,
   backwork: [] as unknown[],
   backworkReads: undefined as "waiting" | "failed" | undefined,
   drafts: [] as unknown[],
@@ -43,6 +44,7 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  minutesReads: "read" as "waiting" | "failed" | "read",
   /** Every file, where the page holds only some; how its reads stand. */
   files: undefined as ResourceDocumentRow[] | undefined,
   fileReads: undefined as "waiting" | "failed" | undefined,
@@ -167,7 +169,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useCreateDocumentFolder: () => mutation(state.createFolder),
     useGoogleDriveStatus: () => ({
       data: {
-        available: true,
+        available: state.driveAvailable,
         service_account_email: null,
         picker: null,
         connection: state.drive,
@@ -186,6 +188,7 @@ import {
   documentRow,
   folderRow,
   houseLibraryDocuments,
+  meetingRow,
   r7FindLibrary,
   r7FindMeetings,
   r7FindToWrite,
@@ -207,6 +210,10 @@ import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { viewWord } from "@/test/view-word";
+
+/** By the real clock, which the Drive symbol reads. */
+const hoursAgo = (hours: number) =>
+  new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
 function library() {
   const folders = [
@@ -251,6 +258,9 @@ describe("the phone's Resources", () => {
     state.hold = null;
     state.chatOnly = false;
     state.drive = null;
+    state.driveAvailable = true;
+    state.meetings = [];
+    state.minutesReads = "read";
     state.drafts = [];
     state.backwork = [BACKWORK_MIDTERM];
     state.backworkReads = undefined;
@@ -568,16 +578,30 @@ describe("the phone's Resources", () => {
   it.each([
     ["Drive up to date", {}, "current"],
     ["Copying from Drive", { syncing: true }, "copying"],
+    [
+      "Copying from Drive",
+      { connected_at: hoursAgo(1), last_synced_at: null },
+      "copying",
+    ],
     ["Drive folder unreachable", { status: "no_access" }, "lost"],
+    ["Drive stopped syncing", { last_synced_at: hoursAgo(50) }, "stopped"],
+    [
+      "Drive stopped syncing",
+      { last_synced_at: hoursAgo(50), syncing: true },
+      "stopped",
+    ],
+    ["Drive stopped syncing", {}, "stopped", false],
   ] as const)(
-    "marks the Drive symbol's corner by its state: %s (#8631)",
-    async (name, patch, mark) => {
+    "marks the Drive symbol's corner by its state: %s %o (#8631)",
+    async (name, patch, mark, available: boolean = true) => {
+      state.driveAvailable = available;
       state.drive = {
         folder_id: "d-root",
         folder_name: "Chapter files",
         folder_url: "https://drive.google.com/drive/folders/d-root",
         status: "active",
-        last_synced_at: null,
+        connected_at: hoursAgo(900),
+        last_synced_at: hoursAgo(1),
         synced_count: 494,
         skipped_count: 0,
         folders_left_out: 0,
@@ -673,6 +697,45 @@ describe("the phone's Resources", () => {
     expect(router.push).toHaveBeenLastCalledWith("/resource-upload");
   });
 
+  it("has New minutes in the bar of All meetings, for whoever records them", async () => {
+    state.permissions = ["meetings:record"];
+    await draw(null, "minutes");
+    await press("New minutes");
+    expect(router.push).toHaveBeenLastCalledWith("/minutes-new");
+    act(() => tree?.unmount());
+    state.permissions = [];
+    await draw(null, "minutes");
+    expect(named("New minutes")).toBeUndefined();
+  });
+
+  it("shows a draft as the last meeting of a library with no minutes, to whoever records them", async () => {
+    state.data = resources({ folders: [folderRow("House")], documents: [] });
+    state.meetings = [
+      meetingRow("m-draft", {
+        event_name: "Chapter",
+        event_start_time: hoursAgo(24),
+        status: "draft",
+        created_by: "user-viewer",
+      }),
+    ];
+    state.permissions = ["meetings:record"];
+    await draw();
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.minutes.line);
+    expect(named("Chapter")).toBeDefined();
+  });
+
+  it("says the last meeting didn't load, never that there is none", async () => {
+    state.data = resources({ folders: [folderRow("House")], documents: [] });
+    state.permissions = ["meetings:record"];
+    state.minutesReads = "failed";
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("Minutes didn't load");
+    expect(text).not.toContain(EMPTY_PLACES.minutes.line);
+    await press("Try again");
+    expect(state.rereadMinutes).toHaveBeenCalled();
+  });
+
   it("has a plus only where a member may add", async () => {
     state.permissions = ["backwork:upload"];
     state.data = resources(library(), false);
@@ -763,6 +826,22 @@ describe("the phone's Resources", () => {
     await draw("folder-3");
     await press("Upload");
     expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
+  });
+
+  it("uploads to the folder it stands in before the library is here", async () => {
+    const kept = keptLibrary();
+    state.data = kept;
+    await draw(kept.still!.byFolderName.get("House")!.folder!.id);
+    await press("Upload");
+    expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
+    act(() => tree?.unmount());
+    // With no names kept either, by the id in its own address.
+    state.data = keptLibrary({ still: null });
+    await draw("folder-9");
+    await press("Upload");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resource-upload?folder=folder-9",
+    );
   });
 
   it("moves a file to the folder picked in the sheet (3C6)", async () => {

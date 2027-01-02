@@ -19,6 +19,7 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   minutesFilterRows,
@@ -54,6 +55,7 @@ import {
 } from "./resource-access";
 import { ResourceFile } from "./resource-file";
 import { useResourceMenu } from "./resource-menu";
+import { useBackToResources } from "./use-back-to-resources";
 import {
   MINUTES_PATH,
   NEW_MINUTES_INTENT,
@@ -198,6 +200,7 @@ export function LibraryPage({
   const upload = () => menu.uploadTo(uploadOver);
   const newMinutes = () => router.push(NEW_MINUTES_PATH);
   const settled = !!data.index || data.failed;
+  const backToTop = useBackToResources();
   useEffect(() => {
     if (opensUpload && settled) router.replace(uploadPath(uploadOver));
   }, [opensUpload, settled, uploadOver, router]);
@@ -208,11 +211,22 @@ export function LibraryPage({
   // New minutes (#7713): `new` is a one-shot mark, so leaving replaces the
   // address, and Back never opens the form again.
   if (newIntent === NEW_MINUTES_INTENT && mayStartMinutes) {
-    return <NewMinutesPane onBack={() => router.replace(MINUTES_PATH)} />;
+    return (
+      <NewMinutesPane
+        back={
+          backToTop ?? {
+            to: NEW_MINUTES_WORDS.backTo,
+            onBack: () => router.replace(MINUTES_PATH),
+          }
+        }
+      />
+    );
   }
 
-  // Back from Upload or Who can see: the place it was opened over.
-  const backToPlace = () => router.push(folderPath(folderParam));
+  // Back from Upload or Who can see: Resources' own page where its plus or a
+  // folder's menu there opened it, or the place it is over.
+  const backToPlace =
+    backToTop?.onBack ?? (() => router.push(folderPath(folderParam)));
   // Upload opens for whoever may add a file anywhere: Upload documents, or
   // Can edit in a folder (Upload here). It waits for the library, so the
   // folder it stood in is the one it opens on.

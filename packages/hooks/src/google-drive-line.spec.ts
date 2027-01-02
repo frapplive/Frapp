@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DRIVE_STATE_MARK,
+  driveCopying,
   driveFolderLine,
   driveFolderUrl,
   driveShortfallNote,
@@ -13,6 +14,7 @@ const base = {
   folder_name: "Tau Nu FIJI",
   folder_url: "https://drive.google.com/drive/folders/f-1",
   status: "active" as const,
+  connected_at: new Date(2026, 10, 1).toISOString(),
   last_synced_at: new Date(2026, 10, 25, 20, 40).toISOString(),
   synced_count: 494,
   skipped_count: 0,
@@ -43,6 +45,19 @@ describe("driveFolderLine", () => {
     );
   });
 
+  it("says when files last came, once none have for a day", () => {
+    expect(
+      driveFolderLine(
+        {
+          ...base,
+          syncing: true,
+          last_synced_at: new Date(2026, 10, 20, 9, 0).toISOString(),
+        },
+        NOW,
+      ),
+    ).toMatch(/^Synced .*20.* · 494 files$/);
+  });
+
   it("says before the first pass", () => {
     expect(
       driveFolderLine({ ...base, last_synced_at: null, synced_count: 1 }, NOW),
@@ -67,9 +82,6 @@ describe("driveSyncState", () => {
 
   it("is the last pass's, while passes come", () => {
     expect(driveSyncState(base, at)).toBe("current");
-    expect(driveSyncState({ ...base, last_synced_at: null }, at)).toBe(
-      "current",
-    );
     expect(driveSyncState({ ...base, syncing: true }, at)).toBe("copying");
     expect(driveSyncState(base, { ...at, asked: true })).toBe("copying");
     expect(driveSyncState({ ...base, status: "no_access" }, at)).toBe("lost");
@@ -78,9 +90,22 @@ describe("driveSyncState", () => {
   it("never reads up to date once passes have stopped", () => {
     expect(driveSyncState(base, { ...at, available: false })).toBe("stopped");
     const daysAgo = new Date(2026, 10, 23).toISOString();
-    expect(driveSyncState({ ...base, last_synced_at: daysAgo }, at)).toBe(
-      "stopped",
+    const stale = { ...base, last_synced_at: daysAgo };
+    expect(driveSyncState(stale, at)).toBe("stopped");
+    // A folder nothing comes for stays due, which the server calls syncing.
+    expect(driveSyncState({ ...stale, syncing: true }, at)).toBe("stopped");
+    expect(driveSyncState(stale, { ...at, asked: true })).toBe("stopped");
+    expect(driveCopying({ ...stale, syncing: true }, NOW)).toBe(false);
+  });
+
+  it("is copying until the first pass is done, and stopped a day after connecting", () => {
+    const first = { ...base, last_synced_at: null };
+    const today = new Date(2026, 10, 25, 9, 0).toISOString();
+    expect(driveSyncState({ ...first, connected_at: today }, at)).toBe(
+      "copying",
     );
+    expect(driveSyncState(first, at)).toBe("stopped");
+    expect(driveSyncState({ ...first, syncing: true }, at)).toBe("stopped");
   });
 });
 
@@ -101,7 +126,7 @@ describe("driveShortfallNote", () => {
 
   it("waits out a pass and a lost folder", () => {
     expect(
-      driveShortfallNote({ ...base, skipped_count: 3, syncing: true }),
+      driveShortfallNote({ ...base, skipped_count: 3, syncing: true }, NOW),
     ).toBeNull();
     expect(
       driveShortfallNote({ ...base, skipped_count: 3, status: "no_access" }),

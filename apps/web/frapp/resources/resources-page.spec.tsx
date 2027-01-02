@@ -12,6 +12,7 @@ import { EMPTY_PLACES } from "@repo/validation";
 import {
   ACCESS_WORDS,
   DRIVE_STATE_MARK,
+  DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   type ResourceDocumentRow,
   type ActivityMinutesToWrite,
@@ -68,6 +69,8 @@ const state = vi.hoisted(() => ({
     folder_ids: string[];
     document_ids: string[];
   },
+  /** The page a form was opened over, where one was. */
+  over: null as string | null,
   deleteFile: vi.fn(),
   deleteFolder: vi.fn(),
   rename: vi.fn(),
@@ -149,11 +152,15 @@ vi.mock("../chat/chapter-modules", () => ({
 // (`new-minutes.spec.tsx`, `backwork/backwork-cleanup.spec.tsx`): here,
 // only which address opens them, and where Back goes.
 vi.mock("./new-minutes", () => ({
-  NewMinutesPane: ({ onBack }: { onBack: () => void }) => (
-    <button type="button" onClick={onBack}>
-      New minutes pane
+  NewMinutesPane: ({ back }: { back: { to: string; onBack: () => void } }) => (
+    <button type="button" onClick={back.onBack}>
+      {`New minutes pane, back to ${back.to}`}
     </button>
   ),
+}));
+vi.mock("../shell/place-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/place-address")>()),
+  useOpenedOver: () => state.over,
 }));
 // Import a folder has its own spec (`folder-import.spec.tsx`): here, only
 // which address opens it, for whom, and where Back goes.
@@ -377,6 +384,7 @@ beforeEach(() => {
     picker: null,
     connection: null,
   };
+  said.toast.mockReset();
   state.sync.mockReset();
   state.connect.mockReset();
   state.replaceFile.mockReset();
@@ -737,6 +745,29 @@ describe("Resources' own page", () => {
       screen.getByRole("menuitem", { name: "Upload files" }),
     );
     expect(state.push).toHaveBeenLastCalledWith("/documents?panel=upload");
+  });
+
+  it("shows a draft as the last meeting of a library with no minutes, and says when it can't tell", async () => {
+    state.data = resources({ folders: [folderRow("House")], documents: [] });
+    state.permissions = ["meetings:record"];
+    state.meetings = r7FindMeetings().filter(
+      ({ status }) => status === "draft",
+    );
+    const { rerender } = render(<ResourcesPage />);
+    const last = () => within(section("Last meeting"));
+    expect(
+      last().getByRole("link", { name: /^Cabinet Meeting/ }),
+    ).toBeInTheDocument();
+    state.meetings = [];
+    state.minutesReads = "failed";
+    rerender(<ResourcesPage />);
+    expect(last().queryByText(EMPTY_PLACES.minutes.line)).toBeNull();
+    expect(last().getByText("Minutes didn't load")).toBeInTheDocument();
+    await userEvent.click(last().getByRole("button", { name: "Try again" }));
+    expect(state.rereadMinutes).toHaveBeenCalled();
+    state.minutesReads = "read";
+    rerender(<ResourcesPage />);
+    expect(last().getByText(EMPTY_PLACES.minutes.line)).toBeInTheDocument();
   });
 
   it("uploads from the plus at one press for who only uploads, and shows a member none", async () => {
@@ -1446,6 +1477,42 @@ describe("the one menu (R4Menus)", () => {
   });
 });
 
+describe("Back from a form a plus on Resources' own page opened", () => {
+  afterEach(() => {
+    state.over = null;
+  });
+
+  it.each([
+    ["Upload to a folder", "folder=House&panel=upload", "Back to Resources"],
+    [
+      "Who can see a folder",
+      "folder=House&access=folder-4",
+      "Back to Resources",
+    ],
+    [
+      "New minutes",
+      "type=minutes&new=minutes",
+      "New minutes pane, back to Resources",
+    ],
+  ])("is Resources, for %s", async (_form, address, back) => {
+    state.permissions = ["meetings:record"];
+    state.over = "/documents";
+    state.params = new URLSearchParams(address);
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: back }));
+    expect(state.replace).toHaveBeenCalledWith("/documents");
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("is the folder, for one opened in it", async () => {
+    state.over = "/documents?folder=House";
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Back/ }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
+  });
+});
+
 describe("Upload (3C6)", () => {
   it("opens for a member who can edit a folder without Upload documents", () => {
     const library = officerLibrary();
@@ -1853,12 +1920,16 @@ describe("Who can see and edit (3C9)", () => {
 });
 
 describe("Google Drive (3C11)", () => {
+  /** By the real clock, which the symbol reads. */
+  const hoursAgo = (hours: number) =>
+    new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
   const connection = {
     folder_id: "d-root",
     folder_name: "Chapter files",
     folder_url: "https://drive.google.com/drive/folders/d-root",
     status: "active",
-    last_synced_at: null,
+    connected_at: hoursAgo(900),
+    last_synced_at: hoursAgo(1),
     synced_count: 494,
     skipped_count: 3,
     folders_left_out: 0,
@@ -1885,7 +1956,10 @@ describe("Google Drive (3C11)", () => {
     );
     expect(state.sync).toHaveBeenCalled();
     // It asks; nothing says the folder synced.
-    expect(screen.queryByText(/^Synced /)).toBeNull();
+    expect(said.toast).toHaveBeenCalledTimes(1);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: DRIVE_STATUS_WORDS.asked }),
+    );
   });
 
   it("says when it can't reach the folder, with no Check again now", async () => {
@@ -1908,13 +1982,25 @@ describe("Google Drive (3C11)", () => {
   it.each([
     ["Drive up to date", {}, "current"],
     ["Copying from Drive", { syncing: true }, "copying"],
+    [
+      "Copying from Drive",
+      { connected_at: hoursAgo(1), last_synced_at: null },
+      "copying",
+    ],
     ["Drive folder unreachable", { status: "no_access" }, "lost"],
+    ["Drive stopped syncing", { last_synced_at: hoursAgo(50) }, "stopped"],
+    [
+      "Drive stopped syncing",
+      { last_synced_at: hoursAgo(50), syncing: true },
+      "stopped",
+    ],
+    ["Drive stopped syncing", {}, "stopped", false],
   ] as const)(
-    "marks the symbol's corner by its state: %s (#8631)",
-    (name, patch, mark) => {
+    "marks the symbol's corner by its state: %s %o (#8631)",
+    (name, patch, mark, available: boolean = true) => {
       state.data = resources(officerLibrary());
       state.drive = {
-        available: true,
+        available,
         service_account_email: null,
         picker: null,
         connection: { ...connection, ...patch },
@@ -2247,7 +2333,9 @@ describe("the meetings", () => {
     render(<ResourcesPage />);
     expect(state.replace).not.toHaveBeenCalled();
     await userEvent.click(
-      screen.getByRole("button", { name: "New minutes pane" }),
+      screen.getByRole("button", {
+        name: "New minutes pane, back to Minutes",
+      }),
     );
     expect(state.replace).toHaveBeenCalledWith("/documents?type=minutes");
   });
@@ -2255,7 +2343,7 @@ describe("the meetings", () => {
   it("leaves `new=minutes` on the Minutes list for a member who doesn't record minutes", () => {
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);
-    expect(screen.queryByText("New minutes pane")).toBeNull();
+    expect(screen.queryByText(/^New minutes pane/)).toBeNull();
     expect(screen.getByPlaceholderText("Search meetings")).toBeInTheDocument();
     // Never Upload either: the mark names minutes.
     expect(state.replace).not.toHaveBeenCalled();

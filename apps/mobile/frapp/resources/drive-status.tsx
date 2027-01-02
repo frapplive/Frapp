@@ -5,6 +5,7 @@ import {
   useChatOnly,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
+  driveCopying,
   driveFolderLine,
   driveShortfallNote,
   driveSyncState,
@@ -91,7 +92,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               <Button
                 variant="main"
                 label={DRIVE_STATUS_WORDS.checkAgain}
-                pending={sync.isPending || connection.syncing}
+                pending={sync.isPending || driveCopying(connection)}
                 onPress={ask}
               />
             ) : null}

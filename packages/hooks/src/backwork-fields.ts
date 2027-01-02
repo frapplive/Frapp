@@ -4,6 +4,7 @@ import {
   SEMESTERS,
   WEB_ADDRESS_PARAMS,
   backworkCourseCode,
+  isUnredactedStudentCopy,
   parseGuardedInt,
 } from "@repo/validation";
 import { BACKWORK_UPLOAD_WORDS } from "./backwork-upload";
@@ -163,7 +164,7 @@ export function backworkFileUnmet(
   { picked }: { picked: boolean },
 ): string | null {
   if (!picked) return BACKWORK_UPLOAD_WORDS.pickFileFirst;
-  if (fields.document_variant === "Student Copy") {
+  if (isUnredactedStudentCopy(fields.document_variant, false)) {
     return BACKWORK_UPLOAD_WORDS.studentCopyOnWeb;
   }
   return fields.document_variant ? null : BACKWORK_UPLOAD_WORDS.pickCopyFirst;

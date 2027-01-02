@@ -241,7 +241,7 @@ export function FolderHeading({
         <RowArrow />
         {pinned ? <PinMark /> : null}
         {who ? (
-          <View style={styles.who}>
+          <View style={[styles.who, !open && styles.whoSays]}>
             <AudienceMark open={open} />
             {open ? null : (
               <Text style={styles.count} numberOfLines={1}>
@@ -292,6 +292,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[1],
     marginLeft: "auto",
-    flexShrink: 1,
   },
+  // The words give way beside a long name; the mark never does.
+  whoSays: { flexShrink: 1 },
 });

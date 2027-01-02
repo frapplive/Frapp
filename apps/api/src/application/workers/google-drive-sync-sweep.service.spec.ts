@@ -128,6 +128,31 @@ describe('GoogleDriveSyncSweepService', () => {
     report.mockRestore();
   });
 
+  it('says nothing of a chapter when it could only not read what is due', async () => {
+    const report = jest
+      .spyOn(failures, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const work = workDue();
+    work.foundDue.mockResolvedValueOnce(false);
+    const off = new GoogleDriveSyncSweepService(
+      repo as unknown as IChapterDriveRepository,
+      {
+        ...sync,
+        isAvailable: () => false,
+      } as unknown as GoogleDriveSyncService,
+      linkRepo as unknown as IChapterDriveLinkRepository,
+      links as unknown as GoogleDriveLinkService,
+      work,
+    );
+    await off.handleGoogleDriveSync();
+    expect(report).not.toHaveBeenCalled();
+    // A folder really waiting is still said, once, on a later tick.
+    await off.handleGoogleDriveSync();
+    await off.handleGoogleDriveSync();
+    expect(report).toHaveBeenCalledTimes(1);
+    report.mockRestore();
+  });
+
   it('claims a batch with a lease and tallies each outcome, a broken one included', async () => {
     repo.claim.mockResolvedValue([conn('a'), conn('b'), conn('c')]);
     sync.process

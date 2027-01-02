@@ -18,7 +18,7 @@ export function driveFolderLine(
     return "Frapp can't see it in Google Drive";
   }
   const files = countOf(connection.synced_count, "file");
-  if (connection.syncing) return `Syncing · ${files} so far`;
+  if (driveCopying(connection, now)) return `Syncing · ${files} so far`;
   const parts = [
     formatActedLabel("Synced", connection.last_synced_at, now) ??
       "Never synced",
@@ -38,8 +38,13 @@ export function driveFolderLine(
  * line on web and in the menu on the phone, only when a pass left any out
  * (the Drive panel said this before the line replaced it, 2026-11-25).
  */
-export function driveShortfallNote(connection: DriveConnection): string | null {
-  if (connection.status === "no_access" || connection.syncing) return null;
+export function driveShortfallNote(
+  connection: DriveConnection,
+  now: Date = new Date(),
+): string | null {
+  if (connection.status === "no_access" || driveCopying(connection, now)) {
+    return null;
+  }
   const notes: string[] = [];
   if (connection.skipped_count > 0) {
     notes.push(
@@ -75,12 +80,36 @@ export type DriveSyncState = "current" | "copying" | "lost" | "stopped";
 /** A folder is read every 15 minutes, so a day without a pass is a stop. */
 const DRIVE_STOPPED_AFTER_MS = 24 * 60 * 60 * 1000;
 
+type DrivePasses = Pick<
+  DriveConnection,
+  "syncing" | "last_synced_at" | "connected_at"
+>;
+
+/** No pass has finished for a day: since the last one, or since connecting. */
+function drivePassesStopped(connection: DrivePasses, now: Date): boolean {
+  const last = connection.last_synced_at ?? connection.connected_at;
+  return now.getTime() - Date.parse(last) > DRIVE_STOPPED_AFTER_MS;
+}
+
+/**
+ * Whether files are on their way. The server calls a folder that is due
+ * `syncing`, and one nothing comes for stays due, so a day with no pass
+ * finished says otherwise.
+ */
+export function driveCopying(
+  connection: DrivePasses,
+  now: Date = new Date(),
+): boolean {
+  return connection.syncing && !drivePassesStopped(connection, now);
+}
+
 /**
  * `available` is false where the server has no Google Drive to sync with: the
- * connection is still there, and nothing of it has moved since.
+ * connection is still there, and nothing of it has moved since. A folder no
+ * pass has finished for yet is being copied, never up to date.
  */
 export function driveSyncState(
-  connection: Pick<DriveConnection, "status" | "syncing" | "last_synced_at">,
+  connection: DrivePasses & Pick<DriveConnection, "status">,
   {
     available,
     asked = false,
@@ -89,10 +118,9 @@ export function driveSyncState(
 ): DriveSyncState {
   if (!available) return "stopped";
   if (connection.status === "no_access") return "lost";
-  if (connection.syncing || asked) return "copying";
-  const last = connection.last_synced_at;
-  return last && now.getTime() - Date.parse(last) > DRIVE_STOPPED_AFTER_MS
-    ? "stopped"
+  if (drivePassesStopped(connection, now)) return "stopped";
+  return connection.syncing || asked || !connection.last_synced_at
+    ? "copying"
     : "current";
 }
 

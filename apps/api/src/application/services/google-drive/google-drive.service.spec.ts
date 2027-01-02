@@ -124,6 +124,7 @@ describe('GoogleDriveService', () => {
         folder_name: 'Chapter files',
         folder_url: `https://drive.google.com/drive/folders/${FOLDER_ID}`,
         status: 'active',
+        connected_at: '2026-11-16T15:00:00.000Z',
         last_synced_at: '2026-11-16T15:45:00.000Z',
         synced_count: 12,
         skipped_count: 1,

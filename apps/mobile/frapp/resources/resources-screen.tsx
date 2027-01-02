@@ -183,15 +183,13 @@ function LibraryScreen({
       folder: () => menu.newFolder(null),
     },
   );
+  const drawnPlace =
+    place === undefined && data.still
+      ? placeFromAddress(data.still, folder, type)
+      : place;
   const placeAdds = atTop
     ? null
-    : resourcesPlaceAdds(
-        place === undefined && data.still
-          ? placeFromAddress(data.still, folder, type)
-          : place,
-        data,
-        drawnFor,
-      );
+    : resourcesPlaceAdds(drawnPlace, data, drawnFor);
 
   let body;
   let search: BarSearch | null = null;
@@ -332,7 +330,8 @@ function LibraryScreen({
               ? {
                   label: RESOURCES_WORDS.upload,
                   symbol: "upload",
-                  onPress: () => menu.uploadTo(place?.folder?.name ?? null),
+                  onPress: () =>
+                    menu.uploadTo(drawnPlace?.folder?.name ?? folder),
                 }
               : null,
         search,

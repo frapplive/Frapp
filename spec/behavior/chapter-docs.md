@@ -128,7 +128,7 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Sync sets a folder's list once, when it makes the folder, and never again.
 - Drive owns a copy's name, folder and existence, so Frapp refuses to change them. The next pass would undo it.
 - A pass that read only part of the folder removes nothing, because a file it didn't reach looks the same as a deleted one.
-- A connected folder's symbol never leaves Resources. It turns red once nothing has synced for a day, or when the server has no Drive account, because a chapter's copy once stood still for twelve days with nothing on screen to say so. The server reports that second case too.
+- A connected folder's symbol never leaves Resources. It turns red once no sync has finished for a day (since connecting, for a folder none has finished for), or when the server has no Drive account, because a chapter's copy once stood still for twelve days with nothing on screen to say so. The server reports that second case too.
 - Losing access keeps the copies. Only disconnecting removes them, and that works while the chapter's billing is locked.
 
 ## Google Drive file by link

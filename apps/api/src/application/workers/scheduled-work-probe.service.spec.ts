@@ -70,4 +70,21 @@ describe('ScheduledWorkProbe (#6061 step 5)', () => {
     await expect(probe.isDue('google_calendar', NOW)).resolves.toBe(true);
     await expect(probe.isDue('corpus_index', NOW)).resolves.toBe(true);
   });
+
+  it('tells work it found from work it only assumes, on the same read', async () => {
+    const { probe, findDue } = build(['google_drive_folders']);
+    await expect(probe.foundDue('google_drive_folders', NOW)).resolves.toBe(
+      true,
+    );
+    await expect(probe.foundDue('google_drive_links', NOW)).resolves.toBe(
+      false,
+    );
+    expect(findDue).toHaveBeenCalledTimes(1);
+
+    const failed = build(new Error('connection reset')).probe;
+    await expect(failed.isDue('google_drive_folders', NOW)).resolves.toBe(true);
+    await expect(failed.foundDue('google_drive_folders', NOW)).resolves.toBe(
+      false,
+    );
+  });
 });

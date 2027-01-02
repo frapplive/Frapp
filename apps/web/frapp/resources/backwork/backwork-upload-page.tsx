@@ -67,6 +67,7 @@ import {
   BACKWORK_VIEW_PATH,
   backworkClassPath,
 } from "./backwork-paths";
+import { useBackToResources } from "../use-back-to-resources";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
@@ -110,12 +111,14 @@ export function BackworkUploadPage() {
   const page = shellPage(BACKWORK_UPLOAD_PATH);
   const params = useSearchParams();
   // The class it was opened from: filled in for what is added, and where Back
-  // goes.
+  // goes, unless Resources' own page opened it.
   const course = backworkUploadCourse((name) => params.get(name));
   const classKey = backworkCourseKey(course);
-  const back = () =>
-    router.push(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH);
-  const backTo = classKey ?? W.back;
+  const back = useBackToResources() ?? {
+    to: classKey ?? W.back,
+    onBack: () =>
+      router.push(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH),
+  };
 
   let body: ReactNode = null;
   if (!chapterId) body = <EmptyLine line={W.noChapter} />;
@@ -140,18 +143,18 @@ export function BackworkUploadPage() {
   if (body || !chapterId || !userId) {
     return (
       <Pane>
-        <PaneHeader title={page.title} back={{ to: backTo, onBack: back }} />
+        <PaneHeader title={page.title} back={back} />
         <PaneBody>{body}</PaneBody>
       </Pane>
     );
   }
   return (
     <UploadWorkspace
-      key={`${userId}:${chapterId}:${classKey ?? ""}`}
+      key={`${userId}:${chapterId}`}
       userId={userId}
       chapterId={chapterId}
       course={course}
-      back={{ to: backTo, onBack: back }}
+      back={back}
     />
   );
 }

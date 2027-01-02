@@ -29,6 +29,7 @@ import { AddButton } from "@repo/ui/web/add-button";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonClassCards, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useKeepLastMeeting } from "@/lib/shell-cache/use-kept-copy";
 import { BackworkFailed } from "./backwork/backwork-failed";
@@ -75,7 +76,7 @@ export function ResourcesTopView({
   const now = useNowDate();
   const startsMinutes = adds.minutes.length > 0;
   const last = useLastMeetingPlace(
-    useLastMeeting(index, now, { still: !data.index }),
+    useLastMeeting(index, now, { still: !data.index, writes: startsMinutes }),
     useKeepLastMeeting(),
     data.stuck,
   );
@@ -126,6 +127,11 @@ export function ResourcesTopView({
                 </div>
               ) : last.shown ? (
                 <SkeletonTicket meeting height={place ?? undefined} />
+              ) : last.failed ? (
+                <ErrorCard
+                  title={MINUTES_LIST_WORDS.cantLoad}
+                  onRetry={last.reread}
+                />
               ) : (
                 <EmptyLine line={EMPTY_PLACES.minutes.line} />
               )}

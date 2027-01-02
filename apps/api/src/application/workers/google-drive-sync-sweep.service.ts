@@ -114,7 +114,7 @@ export class GoogleDriveSyncSweepService {
       error: 0,
     };
     if (!this.sync.isAvailable()) {
-      this.sayOff();
+      await this.sayOff('google_drive_folders');
       return tally;
     }
     const claimed = await this.repo.claim(
@@ -142,9 +142,13 @@ export class GoogleDriveSyncSweepService {
     return tally;
   }
 
-  /** Reached only when a folder or a linked file is due. */
-  private sayOff(): void {
-    if (this.saidOff) return;
+  /** Said of a folder or a linked file that is due, never of a read that failed. */
+  private async sayOff(
+    key: 'google_drive_folders' | 'google_drive_links',
+  ): Promise<void> {
+    const waiting = await this.work.foundDue(key);
+    // Read after the wait: both ticks ask in the same minute.
+    if (!waiting || this.saidOff) return;
     this.saidOff = true;
     reportCaughtFailure(this.logger, {
       level: 'error',
@@ -172,7 +176,7 @@ export class GoogleDriveSyncSweepService {
       error: 0,
     };
     if (!this.links.isAvailable()) {
-      this.sayOff();
+      await this.sayOff('google_drive_links');
       return tally;
     }
     const queue = await this.linkRepo.claim(

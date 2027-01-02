@@ -61,12 +61,25 @@ export class ScheduledWorkProbe {
 
   /** Takes `now` so a spec drives the clock. */
   async isDue(key: ScheduledWorkKey, now = Date.now()): Promise<boolean> {
+    const due = await this.held(now);
+    return due === 'all' || due.has(key);
+  }
+
+  /**
+   * Whether the read itself found this work due: false when it failed, where
+   * `isDue` says yes. For a job that says something of what is waiting.
+   */
+  async foundDue(key: ScheduledWorkKey, now = Date.now()): Promise<boolean> {
+    const due = await this.held(now);
+    return due !== 'all' && due.has(key);
+  }
+
+  private held(now: number): Promise<Answer> {
     const held = this.answer;
     if (!held || now < held.at || now - held.at >= ANSWER_KEEP_MS) {
       this.answer = { at: now, due: this.read(now) };
     }
-    const due = await this.answer!.due;
-    return due === 'all' || due.has(key);
+    return this.answer!.due;
   }
 
   private async read(now: number): Promise<Answer> {

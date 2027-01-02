@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   useChatOnly,
   DRIVE_STATUS_WORDS,
+  driveCopying,
   driveFolderLine,
   driveShortfallNote,
   driveSyncState,
@@ -114,7 +115,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               label={DRIVE_STATUS_WORDS.checkAgain}
               size="small"
               variant="main"
-              pending={sync.isPending || connection.syncing}
+              pending={sync.isPending || driveCopying(connection)}
               onClick={ask}
             />
           ) : null}

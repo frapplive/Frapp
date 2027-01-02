@@ -5,9 +5,11 @@ import {
   BACKWORK_COPY_LABELS,
   BACKWORK_UPLOAD_WORDS as WORDS,
   EMPTY_BACKWORK_FIELDS,
+  backworkCourseKey,
   backworkFileUnmet,
   backworkViewer,
   backworkYears,
+  useActiveChapterId,
   useConfirmBackworkUpload,
   useRequestBackworkUploadUrl,
   type BackworkCourseFields,
@@ -15,6 +17,11 @@ import {
 } from "@repo/hooks";
 import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { fileKind } from "@repo/hooks/document-library";
+import {
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "@repo/hooks/kept-drafts";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -26,15 +33,19 @@ import { Picker } from "@repo/ui/phone/picker";
 import { Row } from "@repo/ui/phone/row";
 import { Choice } from "@repo/ui/phone/segments";
 import { errorToast, toast } from "@repo/ui/phone/toast";
-import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,
   SEMESTERS,
   guardIntDraft,
+  isUnredactedStudentCopy,
 } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
-import { uploadBackworkFile } from "@/lib/more/backwork-upload";
+import {
+  PICKED_FOR_BACKWORK,
+  uploadBackworkFile,
+} from "@/lib/more/backwork-upload";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -49,10 +60,16 @@ import { FileLead } from "./resource-rows";
 /** A cleared pick: a list's value can't be blank. */
 const NONE = "\u0000none";
 
+/** Whether a copy is one only web can take, with its names covered. */
+const onWeb = (copy: string) => isUnredactedStudentCopy(copy, false);
+
 /** The copies as the concept orders them: the two the phone takes come first. */
 const COPIES = [...DOCUMENT_VARIANTS]
-  .sort((a, b) => Number(a === "Student Copy") - Number(b === "Student Copy"))
+  .sort((a, b) => Number(onWeb(a)) - Number(onWeb(b)))
   .map((value) => ({ value, label: BACKWORK_COPY_LABELS[value] }));
+
+/** What the form holds, and keeps when it is swiped away. */
+type Held = { file: PickedImage | null; fields: BackworkFields };
 
 /**
  * Upload backwork on the phone: one file and its details, filed for the
@@ -71,12 +88,20 @@ export function BackworkUploadScreen({
   const { hold } = usePaidWriteHold();
   const requestUploadUrl = useRequestBackworkUploadUrl();
   const confirmUpload = useConfirmBackworkUpload();
-  const [file, setFile] = useState<PickedImage | null>(null);
-  const [start] = useState<BackworkFields>(() => ({
-    ...EMPTY_BACKWORK_FIELDS,
-    ...course,
+  const chapterId = useActiveChapterId();
+  const [start] = useState<Held>(() => ({
+    file: null,
+    fields: { ...EMPTY_BACKWORK_FIELDS, ...course },
   }));
-  const [fields, setFields] = useState(start);
+  // Left for one class, it is found again from that class and not another.
+  const form = `backwork-upload:${backworkCourseKey(course) ?? ""}`;
+  const keys = useKeptDraftKeys();
+  const [opening] = useState(() => readKeptDraft<Held>(keys.draft(form)));
+  const [held, setHeld] = useState(opening ?? start);
+  const kept = useKeptFormDraft(form, true, held, {
+    restoredAtMount: opening !== undefined,
+  });
+  const { file, fields } = held;
   const [sending, setSending] = useState(false);
   const shown = useRef(true);
   useEffect(() => {
@@ -85,8 +110,7 @@ export function BackworkUploadScreen({
       shown.current = false;
     };
   }, []);
-  const changed =
-    file !== null || JSON.stringify(fields) !== JSON.stringify(start);
+  const changed = JSON.stringify(held) !== JSON.stringify(start);
   const guard = useUnsavedGuard({ changed: changed && !sending });
 
   if (access.permissions && !backworkViewer(access.permissions).uploads) {
@@ -98,31 +122,50 @@ export function BackworkUploadScreen({
   }
 
   const set = (change: Partial<BackworkFields>) =>
-    setFields((held) => ({ ...held, ...change }));
+    setHeld((now) => ({ ...now, fields: { ...now.fields, ...change } }));
 
   const pick = async (from: "file" | "photo") => {
-    const picked =
-      from === "file" ? await pickDocumentFile() : await pickDocumentPhoto();
+    const picked = await (from === "file"
+      ? pickDocumentFile(PICKED_FOR_BACKWORK)
+      : pickDocumentPhoto(PICKED_FOR_BACKWORK));
     if (picked.status === "refused") {
       errorToast({ line: picked.reason, track: "backwork-upload: file" });
     }
     if (picked.status !== "picked") return;
-    setFile(picked.image);
     // The file's own name, until someone writes a better one.
-    setFields((held) => ({
-      ...held,
-      title: held.title.trim() || titleFromFilename(picked.image.filename),
+    setHeld((now) => ({
+      file: picked.image,
+      fields: {
+        ...now.fields,
+        title:
+          now.fields.title.trim() || titleFromFilename(picked.image.filename),
+      },
     }));
   };
+  // The name it gave goes with it, so the next file gives its own.
+  const removeFile = () =>
+    setHeld((now) => ({
+      file: null,
+      fields: {
+        ...now.fields,
+        title:
+          now.file && now.fields.title === titleFromFilename(now.file.filename)
+            ? ""
+            : now.fields.title,
+      },
+    }));
 
   const send = async () => {
     if (!file || sending) return;
     setSending(true);
+    kept.hold();
     const result = await uploadBackworkFile(file, fields, {
-      requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
-      confirm: (body) => confirmUpload.mutateAsync(body),
+      chapterId,
+      requestUploadUrl: requestUploadUrl.mutateAsync,
+      confirm: confirmUpload.mutateAsync,
     });
     if (result.status === "uploaded") {
+      kept.drop();
       toast({
         line: WORDS.uploaded(result.title),
         track: "backwork-upload: uploaded",
@@ -130,6 +173,7 @@ export function BackworkUploadScreen({
       if (shown.current) onClose();
       return;
     }
+    kept.release();
     errorToast({ line: result.reason, track: "backwork-upload: failed" });
     setSending(false);
   };
@@ -172,7 +216,13 @@ export function BackworkUploadScreen({
   return (
     <Screen
       bar={{
-        onCancel: sending ? undefined : () => guard.attempt(onClose),
+        onCancel: sending
+          ? undefined
+          : () =>
+              guard.attempt(() => {
+                kept.drop();
+                onClose();
+              }),
         main: {
           label: WORDS.upload,
           symbol: "upload",
@@ -184,6 +234,17 @@ export function BackworkUploadScreen({
       header={<Header title={WORDS.title} />}
     >
       <View style={styles.form}>
+        {kept.restored ? (
+          <View style={styles.inset}>
+            <DraftRestored
+              disabled={sending}
+              onDiscard={() => {
+                kept.discard();
+                setHeld(start);
+              }}
+            />
+          </View>
+        ) : null}
         {file ? (
           <Group>
             <Row
@@ -198,7 +259,7 @@ export function BackworkUploadScreen({
                     size="small"
                     symbol="close"
                     label={WORDS.removeFile}
-                    onPress={() => setFile(null)}
+                    onPress={removeFile}
                   />
                 )
               }
@@ -239,6 +300,7 @@ export function BackworkUploadScreen({
           <TypeRow
             title={WORDS.number}
             kind="number"
+            placeholder={WORDS.none}
             value={fields.assignment_number}
             onChange={(value) => {
               const number = guardIntDraft(value);
@@ -259,7 +321,7 @@ export function BackworkUploadScreen({
               onChange={(value) => set({ document_variant: value })}
             />
           </Field>
-          {fields.document_variant === "Student Copy" ? (
+          {onWeb(fields.document_variant) ? (
             <Text style={styles.line}>{WORDS.studentCopyOnWebLine}</Text>
           ) : null}
         </View>
