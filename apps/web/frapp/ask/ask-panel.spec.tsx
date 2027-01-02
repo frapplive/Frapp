@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ channelId: null as string | null }));
 
+// m1's meeting is an event; m2's has none.
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMeeting: (id: string | null) => ({
+    data: id && { id, event_id: id === "m1" ? "e1" : null },
+  }),
+}));
+
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../shell/open-channel", () => ({
   useOpenChannel: () => ({ channelId: state.channelId }),
@@ -78,6 +86,13 @@ describe("useAskPageOpened", () => {
     ["/events?event=e1", { kind: "event", id: "e1" }, "c1"],
     ["/events?event=e1&edit=1", { kind: "event", id: "e1" }, null],
     ["/events?task=t1", { kind: "task", id: "t1" }, null],
+    // A meeting is its event, whichever of its pages is open.
+    ["/meetings/m1", { kind: "event", id: "e1" }, null],
+    ["/meetings/m1", { kind: "event", id: "e1" }, "c1"],
+    ["/meetings/m1/transcript", { kind: "event", id: "e1" }, null],
+    ["/meetings/m1/notes", { kind: "event", id: "e1" }, null],
+    ["/events?minutes=m1", { kind: "event", id: "e1" }, null],
+    ["/meetings/m2", null, "c1"],
     ["/documents?document=d1", null, "c1"],
     ["/members", null, null],
   ])("at %s", (at, opened, channelId) => {
