@@ -36,12 +36,14 @@ import {
   useAcceptAiSuggestion,
   useAiSuggestions,
   useDismissAiSuggestion,
+  useSuggestionDecided,
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
   type AiSuggestionDismissReason,
   type AiSuggestionGuess,
   type TaskSuggestionEdits,
   type WaitingTaskSuggestion,
+  type SuggestionDecided,
 } from "./use-ai-suggestions";
 import { readComingUpEvents } from "./coming-up-tracking";
 import { useChatOnly } from "./chapter-gates";
@@ -180,8 +182,8 @@ function suggestedEventValues(
  * time the card picked or none (so its Create stays grey until one is set),
  * and the description: the minutes' context and, when the app has one, a
  * link back to them. Kept under the suggestion's key with its day and time,
- * so Cancel and coming back keeps what was typed, and a new pick on the card
- * opens on that pick rather than on the kept draft.
+ * so going back to the minutes keeps what was typed, and a new pick on the
+ * card opens on that pick rather than on the kept draft.
  */
 function suggestedEventSeed(
   suggestionId: string,
@@ -819,13 +821,18 @@ export type MeetingSuggestion =
   /** It waits no more, or never did. */
   | { status: "gone" }
   | { status: "error" }
-  | { status: "ready"; card: SuggestedTaskCard };
+  | {
+      status: "ready";
+      card: SuggestedTaskCard;
+      /** It was decided since, by the form's own Create too. */
+      decided: SuggestionDecided;
+    };
 
 /**
  * One of a meeting's waiting suggestions by its id, as its card stands on
  * the minutes, for the form an address opens on it. It is kept as the form
- * opened on it: the form's own Create takes it off the list, and that must
- * not read as someone else deciding it.
+ * opened on it, with whether it was `decided` since: the form's own Create
+ * takes it off the list, and only the form knows that was its own.
  */
 export function useMeetingSuggestion(
   meetingId: string,
@@ -839,8 +846,9 @@ export function useMeetingSuggestion(
   // Who Frapp guesses it is for is read from the members.
   const guesses = !useMembers().isPending;
   const [found, setFound] = useState<SuggestedTaskCard | null>(null);
+  const decided = useSuggestionDecided(suggestionId, !list.data || !!card);
   if (card && guesses && !found) setFound(card);
-  if (found) return { status: "ready", card: found };
+  if (found) return { status: "ready", card: found, decided };
   if (card) return { status: "loading" };
   if (meeting.data && list.data) return { status: "gone" };
   return { status: meeting.isError || list.isError ? "error" : "loading" };

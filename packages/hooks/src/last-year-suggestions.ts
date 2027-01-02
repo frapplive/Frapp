@@ -5,10 +5,7 @@ import {
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
-import {
-  lastYearBareDay,
-  lastYearEventDay,
-} from "@repo/formatting";
+import { lastYearBareDay, lastYearEventDay } from "@repo/formatting";
 import {
   LAST_YEAR_COPY,
   aiSuggestionRefusalLine,
@@ -26,7 +23,9 @@ import {
   useAcceptAiSuggestion,
   useAiSuggestions,
   useDismissAiSuggestion,
+  useSuggestionDecided,
   type AiSuggestion,
+  type SuggestionDecided,
 } from "./use-ai-suggestions";
 
 /**
@@ -76,16 +75,16 @@ export function isLastYearSuggestion(item: AiSuggestion): boolean {
 export function lastYearRows(
   suggestions: readonly AiSuggestion[],
 ): LastYearRow[] {
-  const events = suggestions.filter(isWaitingEvent).map(
-    (item): LastYearRow => ({
+  const events = suggestions
+    .filter(isWaitingEvent)
+    .map((item): LastYearRow => ({
       key: `last-year:${item.id}`,
       suggestionId: item.id,
       kind: "event",
       title: item.event.name,
       meta: lastYearEventLine(lastYearEventDay(item.event), item.event.times),
       seed: null,
-    }),
-  );
+    }));
   const tasks = suggestions.filter(isLastYearTask).map((item): LastYearRow => {
     const task = item.task!;
     return {
@@ -121,15 +120,20 @@ export type LastYearSuggestionRead =
   | { status: "loading" }
   | { status: "gone" }
   | { status: "error" }
-  | { status: "ready"; item: AiSuggestion };
+  | {
+      status: "ready";
+      item: AiSuggestion;
+      /** It was decided since, by the form's own Create too. */
+      decided: SuggestionDecided;
+    };
 
 /**
  * One of last year's suggestions by its id, from the officer's waiting
  * list, for the form a row opens (`?suggestion=<id>`): `gone` when it is
  * not waiting as the form opens (decided elsewhere, or never this
  * officer's), `error` when the list couldn't be read. Once found it is
- * kept: the form's own Create takes it off the list, and that must not
- * read as someone else deciding it.
+ * kept, with whether it was `decided` since: the form's own Create takes it
+ * off the list, and only the form knows that was its own.
  */
 export function useLastYearSuggestion(
   suggestionId: string | null,
@@ -141,13 +145,14 @@ export function useLastYearSuggestion(
         (entry) => entry.id === suggestionId && isLastYearSuggestion(entry),
       )
     : undefined;
-  // Kept once seen, so the form's own Create taking it off the list never
-  // reads as gone (React's state-from-render pattern).
+  const decided = useSuggestionDecided(suggestionId, !list.data || !!item);
+  // React's state-from-render pattern.
   if (item && item !== found) setFound(item);
   if (!suggestionId) return { status: "gone" };
   const kept = item ?? (found?.id === suggestionId ? found : null);
-  if (kept) return { status: "ready", item: kept };
-  if (!list.data) return list.isError ? { status: "error" } : { status: "loading" };
+  if (kept) return { status: "ready", item: kept, decided };
+  if (!list.data)
+    return list.isError ? { status: "error" } : { status: "loading" };
   return { status: "gone" };
 }
 
@@ -166,6 +171,8 @@ export function useLastYearEventForm(suggestionId: string):
       status: "ready";
       template: EventFormTemplateOpening;
       made: (eventId: string) => void;
+      /** It was decided since, and not by `made`. */
+      decided: SuggestionDecided;
     } {
   const suggestion = useLastYearSuggestion(suggestionId);
   const item = suggestion.status === "ready" ? suggestion.item : null;
@@ -184,9 +191,12 @@ export function useLastYearEventForm(suggestionId: string):
   ) {
     return { status: "failed", line: LAST_YEAR_COPY.openFailed };
   }
-  if (!item || !event) return { status: "loading" };
+  if (suggestion.status !== "ready" || !item || !event) {
+    return { status: "loading" };
+  }
   return {
     status: "ready",
+    decided: accept.isPending || accept.isSuccess ? null : suggestion.decided,
     template: {
       key: `last-year:${suggestionId}`,
       draft: eventFormDraftLastYear(
@@ -223,9 +233,9 @@ export function useLastYearDecide(): {
 } {
   const dismiss = useDismissAiSuggestion();
   const pending = dismiss.isPending
-    ? (typeof dismiss.variables === "string"
-        ? dismiss.variables
-        : (dismiss.variables?.id ?? null))
+    ? typeof dismiss.variables === "string"
+      ? dismiss.variables
+      : (dismiss.variables?.id ?? null)
     : null;
   const decide = async (
     id: string,

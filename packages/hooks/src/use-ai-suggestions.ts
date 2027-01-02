@@ -3,6 +3,7 @@
 import {
   queryOptions,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -324,6 +325,34 @@ export function useDismissAiSuggestion() {
         queryKey: aiSuggestionKeys.all(chapterId),
       }),
   });
+}
+
+/**
+ * How a suggestion stopped waiting while a form was open on it: `here` by
+ * this member's own press, whose card says so, or `elsewhere`, by another
+ * officer. `null` while it waits.
+ */
+export type SuggestionDecided = "here" | "elsewhere" | null;
+
+/** {@link SuggestionDecided}, of the suggestion a form opened on. */
+export function useSuggestionDecided(
+  suggestionId: string | null,
+  waits: boolean,
+): SuggestionDecided {
+  // A press still out counts: its answer empties the lists before it is done.
+  const here = useMutationState({
+    filters: {
+      mutationKey: ["ai-suggestions"],
+      predicate: ({ state: { status, variables } }) =>
+        status !== "error" &&
+        (typeof variables === "string"
+          ? variables
+          : (variables as { id: string } | undefined)?.id) === suggestionId,
+    },
+    select: () => true,
+  });
+  if (waits) return null;
+  return here.length > 0 ? "here" : "elsewhere";
 }
 
 /**

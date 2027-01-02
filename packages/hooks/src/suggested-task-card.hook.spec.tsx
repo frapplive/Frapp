@@ -41,6 +41,9 @@ vi.mock("./use-ai-suggestions", async (importOriginal) => ({
   useDismissAiSuggestion: () => ({ mutateAsync: state.dismiss }),
   useSendAiSuggestionToNextAgenda: () => ({ mutateAsync: state.toAgenda }),
   useUndoAiSuggestionNextAgenda: () => ({ mutateAsync: state.undo }),
+  // By whom is `use-ai-suggestions.hook.spec.tsx`'s.
+  useSuggestionDecided: (_id: string, waits: boolean) =>
+    waits ? null : "elsewhere",
 }));
 vi.mock("./similar-tasks", () => ({
   useSimilarTasks: () => ({
@@ -522,13 +525,19 @@ describe("useMeetingSuggestion", () => {
     });
   });
 
-  it("stays as it opened while its own Create takes it off the list", () => {
+  it("stays as it opened once it is off the list, and says it was decided", () => {
     state.items = [suggestion("s1", { assignee_id: JAKE })];
     const hook = renderHook(() => useMeetingSuggestion("m1", "s1"));
-    expect(hook.result.current.status).toBe("ready");
+    expect(hook.result.current).toMatchObject({
+      status: "ready",
+      decided: null,
+    });
     state.items = [];
     hook.rerender();
-    expect(hook.result.current.status).toBe("ready");
+    expect(hook.result.current).toMatchObject({
+      status: "ready",
+      decided: "elsewhere",
+    });
   });
 
   it("is gone once someone decided it, and never for a list that didn't load", () => {
