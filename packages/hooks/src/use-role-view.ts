@@ -28,6 +28,7 @@ import {
   type RoleColorPick,
   type SelfAssignableRefusal,
 } from "@repo/validation";
+import { useFirstHold } from "./first-try";
 import { useOverrideOverlay, usePicks } from "./permission-overlay";
 import { useRoleMenuSteps } from "./role-menu-steps";
 import {
@@ -50,10 +51,12 @@ import {
 } from "./roles-page";
 import {
   rolesMenu,
+  rolesViewState,
   type PermissionSwitchesProps,
   type RolesFailed,
 } from "./roles-view-model";
 import { savedOrSaid } from "./saved-or-said";
+import { useRoleEmail } from "./use-role-emails";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
 import { lockedWordFor } from "./use-roles-data";
 import { useRolePermissionToggle } from "./use-who-can";
@@ -115,6 +118,15 @@ const ROLE_AREA_SYMBOLS = {
   study_hours: "study",
   points: "points",
 } as const satisfies Record<RoleArea, string>;
+
+/** The role an address names and its email, drawn together once both came. */
+export function useOpenedRole(data: RolesPageData, roleId: string | undefined) {
+  const role = data.roles.find((each) => each.id === roleId) ?? null;
+  const email = useRoleEmail(role, data.canManage);
+  const state = rolesViewState(data, "roles", role !== null);
+  const held = useFirstHold(state === "loading" || email.coming, roleId);
+  return { role, email, state: held ? ("loading" as const) : state };
+}
 
 /** Everything above a role page's drawing. */
 export function useRoleView(

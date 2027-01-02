@@ -17,6 +17,7 @@ import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { ConnectDriveDialog } from "../resources/drive-status";
 import { resourceAccessPath, settingsPageRoute } from "../shell/places";
+import { useInFront } from "../shell/use-back-to";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
@@ -228,10 +229,13 @@ function ConnectedFolder({
   onDisconnect: () => void;
 }) {
   const open = useShellNav();
+  const inFront = useInFront();
   const access = useDriveAccessSwitch({
     tell,
-    onReview: () =>
-      open(settingsPageRoute({ id: "resources" }, { view: "drive-access" })),
+    onReview: () => {
+      if (!inFront()) return;
+      open(settingsPageRoute({ id: "resources" }, { view: "drive-access" }));
+    },
   });
   const root = drive.rootFolder;
   const address = drive.status.data?.service_account_email;
@@ -278,7 +282,7 @@ function ConnectedFolder({
           <Row
             size="base"
             title={DRIVE_ACCESS_WORDS.follow}
-            meta={access.line}
+            meta={access.line ?? undefined}
             metaTone={access.warns ? "warn" : "muted"}
             wrap="whole"
             trailing={

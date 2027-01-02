@@ -10214,7 +10214,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when someone not in the review would lose access by now. */
+        /** Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show. */
         post: operations["GoogleDriveController_turnAccessOn_v1"];
         /** Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there. */
         delete: operations["GoogleDriveController_turnAccessOff_v1"];
@@ -14457,8 +14457,8 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             email: string;
-            /** @description False once Google said the address is no Google account, so it opens nothing in Drive */
-            google_account: boolean;
+            /** @description Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account. */
+            refused: boolean;
         };
         RoleEmailsDto: {
             /** @description Whether roles can have an email here: once the chapter has connected a Google Drive folder */
@@ -23091,6 +23091,16 @@ export interface components {
          * @enum {string}
          */
         GoogleDriveAccessProblem: "make_editor" | "shared_drive" | "no_access" | "folder" | "nobody" | "waiting" | "google";
+        GoogleDriveAccessNoAccountDto: {
+            /** Format: uuid */
+            user_id: string | null;
+            /** Format: uuid */
+            role_id: string | null;
+            /** @description Their highest role, or the role whose email it is */
+            role_name: string | null;
+            /** @description The address Google won’t share with, most often because it is no Google account */
+            address: string | null;
+        };
         GoogleDriveAccessDto: {
             /**
              * @description `review` while an officer looks at who would lose access; nothing has changed in Drive yet.
@@ -23109,8 +23119,10 @@ export interface components {
             checked_at: string | null;
             /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
             problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
-            /** @description The folder Google refuses, for `folder` */
+            /** @description The folder Google refuses, for `folder`. Null too when the caller can’t see it. */
             problem_folder: string | null;
+            /** @description Members and roles whose only address Google won’t share with, so they open nothing in Drive */
+            refused: components["schemas"]["GoogleDriveAccessNoAccountDto"][];
         };
         GoogleDriveStatusDto: {
             /** @description Whether this server offers Google Drive. False until its service account is set; clients then hide the option. */
@@ -23194,16 +23206,6 @@ export interface components {
             every_folder: boolean;
             folders: components["schemas"]["GoogleDriveAccessFolderDto"][];
         };
-        GoogleDriveAccessNoAccountDto: {
-            /** Format: uuid */
-            user_id: string | null;
-            /** Format: uuid */
-            role_id: string | null;
-            /** @description Their highest role, or the role whose email it is */
-            role_name: string | null;
-            /** @description The address Google says is no Google account */
-            address: string | null;
-        };
         GoogleDriveAccessReviewDto: {
             /** @description False while folders are being read; the lists are then empty */
             ready: boolean;
@@ -23211,7 +23213,7 @@ export interface components {
             folders_total: number;
             /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
             problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
-            /** @description Sent back to turn access on, so nobody missing from `losing` loses it. Null until ready. */
+            /** @description Sent back to turn access on, so it does only what these lists say. Null until ready. */
             seen: string | null;
             losing: components["schemas"]["GoogleDriveAccessLosingDto"][];
             getting: components["schemas"]["GoogleDriveAccessGettingDto"][];

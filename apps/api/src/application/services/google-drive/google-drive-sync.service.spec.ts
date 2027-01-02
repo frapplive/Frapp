@@ -62,6 +62,7 @@ const connection = (
   synced_count: 0,
   skipped_count: 0,
   folders_left_out: 0,
+  folders_elsewhere: 0,
   created_at: NOW.toISOString(),
   who_can_see: null,
   ...over,
@@ -485,6 +486,11 @@ describe('GoogleDriveSyncService', () => {
     expect(drive.listChildren).not.toHaveBeenCalledWith('theirs');
     expect(folderRows.map((row) => row.drive_folder_id)).not.toContain(
       'theirs',
+    );
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({ folders_elsewhere: 1, folders_left_out: 0 }),
     );
   });
 

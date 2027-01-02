@@ -2,16 +2,18 @@ import type { LinkableSignInMethodKey } from "@repo/hooks";
 import { buildAuthCallbackUrl } from "@/lib/auth/redirect";
 
 /**
- * Where Settings → Account sends a Link round trip back to (#2223), and the
- * provider it was for, so the page can say "Google linked" or why it wasn't.
- * `/auth/callback` adds `linkError` on a failed return
- * (`LINK_ERROR_PARAM` in `lib/auth/redirect.ts`).
+ * The provider a Link round trip was for (#2223), on the address it comes back
+ * to, so the page can say "Google linked" or why it wasn't. `/auth/callback`
+ * adds `linkError` on a failed return (`LINK_ERROR_PARAM` in
+ * `lib/auth/redirect.ts`).
  */
 export const LINKING_PARAM = "linking";
-const ACCOUNT_SETTINGS_PATH = "/preferences?section=account";
 
-function linkReturnPath(provider: LinkableSignInMethodKey): string {
-  return `${ACCOUNT_SETTINGS_PATH}&${LINKING_PARAM}=${provider}`;
+/** The page Link was pressed on, which is where it comes back to. */
+function linkReturnPath(page: URL, provider: LinkableSignInMethodKey): string {
+  const back = new URL(page);
+  back.searchParams.set(LINKING_PARAM, provider);
+  return `${back.pathname}${back.search}`;
 }
 
 /**
@@ -41,14 +43,18 @@ export async function startWebLink(
     };
   },
   provider: LinkableSignInMethodKey,
-  origin: string,
+  page: URL,
 ): Promise<{ error: { message: string; code?: string } | null }> {
   const { error } = await supabase.auth.linkIdentity({
     provider,
     options: {
-      redirectTo: buildAuthCallbackUrl(origin, linkReturnPath(provider), {
-        intent: "link",
-      }),
+      redirectTo: buildAuthCallbackUrl(
+        page.origin,
+        linkReturnPath(page, provider),
+        {
+          intent: "link",
+        },
+      ),
       queryParams:
         provider === "google" ? { prompt: "select_account" } : undefined,
     },

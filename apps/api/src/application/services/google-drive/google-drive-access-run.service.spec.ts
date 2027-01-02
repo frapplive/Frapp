@@ -382,7 +382,9 @@ describe('GoogleDriveAccessRunService', () => {
 
     await expect(run()).resolves.toBe('done');
 
-    expect(drive.changes[0]).toBe(`give top ${FRAPP} writer`);
+    expect(drive.changes.indexOf(`give top ${FRAPP} writer`)).toBeLessThan(
+      drive.changes.indexOf('take top link'),
+    );
     expect(drive.opens('top')).toEqual({
       'ann@gmail.com': 'reader',
       'tom@gmail.com': 'writer',
@@ -585,7 +587,68 @@ describe('GoogleDriveAccessRunService', () => {
     await expect(run()).resolves.toBe('done');
 
     expect(drive.opens('finance')).toEqual({});
-    expect([...access.accounts.keys()]).toEqual(['ann@gmail.com']);
+    expect([...access.accounts.keys()].sort()).toEqual([
+      'ann@gmail.com',
+      FRAPP,
+    ]);
+  });
+
+  it('forgets them while another folder is refused, and keeps whoever is still on one', async () => {
+    await run();
+    inputs = { ...inputs, seers: [seer('ann@gmail.com', 'actives')] };
+    // Tom comes off both folders, and Google refuses another change.
+    drive.add('exec', 'top', { link: 'reader' });
+    inputs.documents.push(folder('exec', 'top', ['role:actives']));
+    drive.refuses = (change) =>
+      change.includes(' exec')
+        ? new GoogleDriveApiError('forbidden', 403, 'cannotShare')
+        : null;
+    access.touch();
+
+    await expect(run()).resolves.toBe('folder');
+
+    expect([...access.accounts.keys()]).not.toContain('tom@gmail.com');
+  });
+
+  it('goes on with the others when Google refuses one address for a reason of its own', async () => {
+    jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+    drive.folders.get('top')!.on.set('anyoneWithLink', {
+      address: null,
+      role: 'reader',
+    });
+    drive.refuses = (change) =>
+      change.startsWith('give') && change.includes('tom')
+        ? new GoogleDriveApiError('failed', 400, 'invalidSharingRequest')
+        : null;
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.folders.get('finance')!.limited).toBe(true);
+    expect(drive.opens('top')).toEqual({ 'ann@gmail.com': 'reader' });
+    expect(access.row).toMatchObject({ problem: null, due_at: null });
+    expect(access.accounts.get('tom@gmail.com')).toMatchObject({
+      refused_at: START.toISOString(),
+    });
+  });
+
+  it('forgets that Google refused an address it lists on a folder by now', async () => {
+    access.accounts.set('tom@gmail.com', {
+      chapter_id: 'chapter',
+      email: 'tom@gmail.com',
+      permission_id: null,
+      refused_at: START.toISOString(),
+    });
+    drive.folders.get('finance')!.on.set(drive.idOf('tom@gmail.com'), {
+      address: 'Tom@gmail.com',
+      role: 'writer',
+    });
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(access.accounts.get('tom@gmail.com')).toMatchObject({
+      permission_id: drive.idOf('tom@gmail.com'),
+      refused_at: null,
+    });
   });
 
   it('asks Google again about an address confirmed meanwhile', async () => {
@@ -644,6 +707,20 @@ describe('GoogleDriveAccessRunService', () => {
     expect(waits.at(-1)).toBe(60);
   });
 
+  it('tries at least every ten minutes while someone who left is still on it', async () => {
+    drive.refuses = (change) =>
+      change.startsWith('take')
+        ? new GoogleDriveApiError('forbidden', 403, 'cannotShare')
+        : null;
+    jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+    jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+    await run();
+    later(3 * 60);
+    await run();
+
+    expect(Date.parse(access.row!.due_at!) - clock).toBe(10 * MINUTE);
+  });
+
   it('says when Frapp was made a Viewer, and looks again within minutes', async () => {
     drive.refuses = () => {
       drive.facts = { canShare: false, entries: [] };
@@ -681,6 +758,17 @@ describe('GoogleDriveAccessRunService', () => {
     await expect(run()).resolves.toBe('no_access');
 
     expect(markDue).toHaveBeenCalledWith('chapter', START);
+    // The copy may find it right away and have nothing to say.
+    expect(access.row!.due_at).toBe(new Date(clock + 2 * MINUTE).toISOString());
+  });
+
+  it('leaves it to the copy to say when it sees the folder again', async () => {
+    connection!.status = 'no_access';
+
+    await expect(run()).resolves.toBe('no_access');
+
+    expect(drive.reads).toEqual([]);
+    expect(access.row).toMatchObject({ problem: 'no_access', due_at: null });
   });
 
   it('changes nothing while nobody in the chapter has a Google account', async () => {
@@ -690,6 +778,55 @@ describe('GoogleDriveAccessRunService', () => {
 
     expect(drive.changes).toEqual([]);
     expect(drive.reads).toEqual([]);
+  });
+
+  it('changes nothing while Google takes none of the addresses it has', async () => {
+    drive.refuses = (change) =>
+      change.startsWith('give') && !change.includes(FRAPP)
+        ? new GoogleDriveApiError('failed', 403, 'cannotInviteNonGoogleUser')
+        : null;
+    inputs.seers = [seer('president@campus.edu', 'actives', 'treasurer')];
+
+    await expect(run()).resolves.toBe('nobody');
+
+    expect(drive.changes).toEqual([]);
+    expect(drive.opens('top')).toEqual({
+      'ann@gmail.com': 'writer',
+      'old@gmail.com': 'writer',
+    });
+    expect(access.row).toMatchObject({ problem: 'nobody', due_at: null });
+  });
+
+  it('changes nothing while whoever sees the folders has no Google account', async () => {
+    inputs.seers = [
+      seer(null, 'actives', 'treasurer'),
+      seer('ann@gmail.com', 'alumni'),
+    ];
+
+    await expect(run()).resolves.toBe('nobody');
+
+    expect(drive.changes).toEqual([]);
+  });
+
+  it('adds someone before it takes the first one off, when it knows no account yet', async () => {
+    drive = new FakeDrive()
+      .add('top', null, { [FRAPP]: 'writer', 'old@gmail.com': 'writer' })
+      .add('finance', 'top', {});
+    api = drive.api();
+    connect();
+
+    await expect(run()).resolves.toBe('done');
+
+    // Ann would get into finance, which isn't limited yet, so Tom is first.
+    expect(drive.changes.slice(0, 2)).toEqual([
+      'give top tom@gmail.com writer',
+      'take top old@gmail.com',
+    ]);
+    expect(drive.opens('top')).toEqual({
+      'ann@gmail.com': 'reader',
+      'tom@gmail.com': 'writer',
+    });
+    expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
   });
 
   it('waits for the copy to say where a new folder sits', async () => {
@@ -715,20 +852,44 @@ describe('GoogleDriveAccessRunService', () => {
     expect(access.folders.has('finance')).toBe(false);
   });
 
-  it('takes people who left off a folder Frapp no longer keeps', async () => {
+  it('takes whoever it added off a folder moved out of the connected one, and then leaves it alone', async () => {
     await run();
-    // Moved out of the connected folder, with Tom still on it.
-    drive.folders.get('finance')!.parent = null;
-    inputs = {
-      ...inputs,
-      documents: [inputs.documents[0]],
-      seers: [seer('ann@gmail.com', 'actives')],
-    };
-    access.touch();
+    const finance = drive.folders.get('finance')!;
+    finance.parent = null;
+    finance.on.set('accountant', { address: 'cpa@firm.test', role: 'writer' });
+    inputs = { ...inputs, documents: [inputs.documents[0]] };
+    later(60);
 
     await expect(run()).resolves.toBe('done');
 
-    expect(drive.opens('finance')).toEqual({});
+    expect(drive.opens('finance')).toEqual({ 'cpa@firm.test': 'writer' });
+    expect(access.folders.has('finance')).toBe(false);
+
+    // Shared with a member again, by its owner.
+    finance.on.set(drive.idOf('tom@gmail.com'), {
+      address: 'tom@gmail.com',
+      role: 'reader',
+    });
+    later(24 * 60);
+    await expect(run()).resolves.toBe('done');
+    expect(drive.opens('finance')).toEqual({
+      'cpa@firm.test': 'writer',
+      'tom@gmail.com': 'reader',
+    });
+  });
+
+  it('leaves the folders inside one that is gone until the copy catches up', async () => {
+    drive.add('exec', 'finance', {});
+    inputs.documents.push(folder('exec', 'finance', ['role:actives']));
+    await run();
+    drive.changes.length = 0;
+    drive.folders.delete('finance');
+    later(60);
+
+    await expect(run()).resolves.toBe('waiting');
+
+    expect(drive.changes).toEqual([]);
+    expect(access.folders.has('exec')).toBe(true);
   });
 
   it('lets go of a folder moved to where Frapp can’t change it', async () => {
@@ -759,6 +920,75 @@ describe('GoogleDriveAccessRunService', () => {
       `give finance ${FRAPP} writer`,
       'limit finance',
     ]);
+  });
+
+  it('looks again at who is above a folder before it opens it', async () => {
+    await run();
+    clock += 5 * MINUTE;
+    drive.folders.get('top')!.on.set('stranger', {
+      address: 'stranger@x.test',
+      role: 'reader',
+    });
+    inputs.documents[1] = folder(
+      'finance',
+      'top',
+      ['role:actives'],
+      ['role:treasurer'],
+    );
+    access.touch();
+    drive.before = (change) => {
+      if (change === 'open finance') {
+        expect(drive.opens('top')).not.toHaveProperty(['stranger@x.test']);
+      }
+    };
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.changes).toContain('open finance');
+    expect(drive.opens('finance')).toEqual({
+      'ann@gmail.com': 'reader',
+      'tom@gmail.com': 'writer',
+    });
+  });
+
+  it('keeps the Drive’s owner when a role’s email is another address of theirs', async () => {
+    drive.ids.set('alias@drive.test', drive.idOf(OWNER));
+    const give = api.giveAccess.getMockImplementation()!;
+    api.giveAccess.mockImplementation(async (id, email, role) => {
+      if (email !== 'alias@drive.test') return give(id, email, role);
+      drive.changes.push(`give ${id} ${email} ${role}`);
+      // Google keeps the higher role an account has.
+      return drive.idOf(OWNER);
+    });
+    inputs.seers.push(seer('alias@drive.test', 'actives'));
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.changes.filter((each) => each.includes(OWNER))).toEqual([]);
+    expect(access.folders.get('top')!.entries).toContainEqual(
+      expect.objectContaining({ address: OWNER, role: 'owner' }),
+    );
+    later(24 * 60);
+    drive.changes.length = 0;
+    await expect(run()).resolves.toBe('done');
+    expect(drive.changes).toEqual([]);
+  });
+
+  it('counts an entry someone else took off first as done', async () => {
+    drive.before = (change) => {
+      if (change === 'take top old@gmail.com') {
+        drive.folders.get('top')!.on.delete(drive.idOf('old@gmail.com'));
+      }
+    };
+    drive.refuses = (change) =>
+      change === 'take top old@gmail.com'
+        ? new GoogleDriveApiError('not_found', 404, 'notFound')
+        : null;
+    jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(access.row).toMatchObject({ problem: null });
   });
 
   it('counts on a limit only once Google shows it', async () => {

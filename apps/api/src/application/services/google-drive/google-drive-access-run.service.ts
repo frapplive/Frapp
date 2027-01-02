@@ -81,6 +81,8 @@ interface Run {
   /** What the chapter's row said when `inputs` were read, or about to be. */
   revision: number;
   inputs: DriveAccessInputs;
+  /** The Drive ids of the folders in `inputs`. */
+  kept: ReadonlySet<string>;
   accounts: Map<string, ChapterDriveAccessAccount>;
   /** Who can open each folder, as last read or changed. */
   now: Map<string, ChapterDriveAccessFolder>;
@@ -88,14 +90,16 @@ interface Run {
   gone: Set<string>;
   /** Folders left as they are for the rest of this run. */
   stuck: Map<string, 'refused' | 'broken'>;
+  /** The copy can't see the connected folder, and says when it can again. */
+  copyTells: boolean;
   /** Changes in a row that broke rather than being refused. */
   broken: number;
   /** Changes made, for the run's own row. */
   changes: number;
   progress: { folders_total: number; folders_left: number };
+  startedAt: number;
   renewedAt: number;
   countedAt: number;
-  endsAt: number;
 }
 
 /**
@@ -157,6 +161,7 @@ export class GoogleDriveAccessRunService {
       await this.access.end(chapterId, lease);
       return 'off';
     }
+    const startedAt = this.now().getTime();
     const run: Run = {
       chapterId,
       topId,
@@ -164,24 +169,26 @@ export class GoogleDriveAccessRunService {
       lease,
       revision: claimed.revision,
       inputs: { documents: [], unplaced: 0, seers: [], parts: [] },
+      kept: new Set(),
       accounts: new Map(),
       now: new Map(),
       gone: new Set(),
       stuck: new Map(),
+      copyTells: connection.status === 'no_access',
       broken: 0,
       changes: 0,
       progress: {
         folders_total: claimed.folders_total,
         folders_left: claimed.folders_left,
       },
-      renewedAt: this.now().getTime(),
+      startedAt,
+      renewedAt: startedAt,
       countedAt: 0,
-      endsAt: this.now().getTime() + RUN_MS,
     };
     let outcome: DriveAccessOutcome;
     let cause: unknown;
     try {
-      if (connection.status === 'no_access') throw new Stop('no_access');
+      if (run.copyTells) throw new Stop('no_access');
       await this.start(run);
       outcome = await this.follow(run);
     } catch (error) {
@@ -201,6 +208,7 @@ export class GoogleDriveAccessRunService {
       stuck: run.stuck.size,
     });
     if (outcome !== 'off' && outcome !== 'lost') {
+      await this.tidyAccounts(run);
       await this.giveBack(run, outcome, cause);
     }
     return outcome;
@@ -220,6 +228,7 @@ export class GoogleDriveAccessRunService {
         this.access.findAccounts(run.chapterId),
       ]);
       run.inputs = inputs;
+      run.kept = new Set(inputs.documents.map((each) => each.drive_folder_id));
       run.accounts = new Map(accounts.map((each) => [each.email, each]));
       const { documents, seers, unplaced } = run.inputs;
       // Who should open a folder nobody can place yet isn't known, and neither
@@ -231,13 +240,14 @@ export class GoogleDriveAccessRunService {
       if (run.claimed.state === 'review') {
         return run.gone.size > 0 ? this.waitForCopy(run) : 'done';
       }
-      if (await this.change(run)) break;
+      const plan = await this.change(run);
+      if (!plan) continue;
+      if (plan.someone) await this.letGo(run);
+      if ([...run.stuck.values()].includes('broken')) return 'google';
+      if (run.stuck.size > 0) return 'folder';
+      if (run.gone.size > 0) return this.waitForCopy(run);
+      return plan.someone ? 'done' : 'nobody';
     }
-    if ([...run.stuck.values()].includes('broken')) return 'google';
-    if (run.stuck.size > 0) return 'folder';
-    if (run.gone.size > 0) return this.waitForCopy(run);
-    await this.forgetLeavers(run);
-    return 'done';
   }
 
   /** The copy is behind Drive: it goes again now, and this after it. */
@@ -251,16 +261,17 @@ export class GoogleDriveAccessRunService {
   /** Reads every folder whose last reading is too old, the connected one first. */
   private async read(run: Run): Promise<void> {
     const since = Date.parse(run.claimed.read_since);
-    const planned = new Set(
-      run.inputs.documents.map((folder) => folder.drive_folder_id),
-    );
     // Folders the copy dropped are read too: Frapp added people there.
-    const queue = [...new Set([...planned, ...run.now.keys()])].filter((id) => {
-      const read = run.now.get(id);
-      return !run.gone.has(id) && !(read && Date.parse(read.read_at) >= since);
-    });
+    const queue = [...new Set([...run.kept, ...run.now.keys()])].filter(
+      (id) => {
+        const read = run.now.get(id);
+        return (
+          !run.gone.has(id) && !(read && Date.parse(read.read_at) >= since)
+        );
+      },
+    );
     const review = run.claimed.state === 'review';
-    const left = () => queue.filter((id) => planned.has(id)).length;
+    const left = () => queue.filter((id) => run.kept.has(id)).length;
     const readNext = async (): Promise<void> => {
       for (let id = queue.shift(); id; id = queue.shift()) {
         this.stopWhenTimeIsUp(run);
@@ -313,10 +324,7 @@ export class GoogleDriveAccessRunService {
       if (found.inSharedDrive) throw new Stop('shared_drive');
       if (!found.canShare) throw new Stop('make_editor');
     }
-    const kept = run.inputs.documents.some(
-      (each) => each.drive_folder_id === id,
-    );
-    if (found.trashed || (!kept && !found.canShare)) {
+    if (found.trashed || (!run.kept.has(id) && !found.canShare)) {
       await this.dropFolder(run, id);
       return;
     }
@@ -349,16 +357,25 @@ export class GoogleDriveAccessRunService {
   /** Deleted, in the trash, or no longer Frapp's to read or change. */
   private async dropFolder(run: Run, id: string): Promise<void> {
     run.now.delete(id);
-    if (run.inputs.documents.some((each) => each.drive_folder_id === id)) {
-      run.gone.add(id);
-    }
+    if (run.kept.has(id)) run.gone.add(id);
     await this.access.deleteFolder(run.chapterId, id);
+  }
+
+  /** Folders that left the connected one, once Frapp's people are off them. */
+  private async letGo(run: Run): Promise<void> {
+    for (const id of [...run.now.keys()]) {
+      if (!run.kept.has(id) && !run.stuck.has(id))
+        await this.dropFolder(run, id);
+    }
   }
 
   // Changing -----------------------------------------------------------------
 
-  /** Makes every change left. False when Frapp changed and it starts over. */
-  private async change(run: Run): Promise<boolean> {
+  /**
+   * Makes every change left, and answers the plan it ended on. Null when Frapp
+   * changed meanwhile and it starts over.
+   */
+  private async change(run: Run): Promise<DriveAccessPlan | null> {
     for (;;) {
       const plan = this.plan(run, new Set(run.stuck.keys()));
       let again = false;
@@ -371,28 +388,37 @@ export class GoogleDriveAccessRunService {
         const revision = await this.renew(run);
         if (revision !== run.revision) {
           run.revision = revision;
-          return false;
+          return null;
         }
         const asPlanned = await this.make(run, step);
-        if (asPlanned) continue;
+        // The first account Google takes is what the rest was waiting for.
+        if (asPlanned && plan.someone) continue;
         again = true;
         break;
       }
-      if (!again) return true;
+      if (!again) return plan;
     }
   }
 
   /** What is left to change, as Drive was last read or changed. */
   private plan(run: Run, stuck?: ReadonlySet<string>): DriveAccessPlan {
     const entries = [...run.now.values()].flatMap((folder) => folder.entries);
-    const folders = planFolders(
-      withoutGone(run.inputs, run.gone),
-      driveAccountNames([...run.accounts.values()], entries, this.now()),
+    const names = driveAccountNames(
+      [...run.accounts.values()],
+      entries,
+      this.now(),
+    );
+    const cutOff = insideGone(run);
+    const documents = run.inputs.documents.filter(
+      (each) => !cutOff.has(each.drive_folder_id),
     );
     return planDriveAccess({
-      folders,
-      now: run.now,
-      frappEmail: this.drive.serviceAccountEmail() ?? '',
+      folders: planFolders({ documents, seers: run.inputs.seers }, names),
+      now: new Map([...run.now].filter(([id]) => !cutOff.has(id))),
+      given: new Set(
+        [...run.accounts.values()].flatMap((each) => each.permission_id ?? []),
+      ),
+      frappEmail: this.frappEmail(),
       stuck,
     });
   }
@@ -405,19 +431,24 @@ export class GoogleDriveAccessRunService {
     try {
       switch (step.kind) {
         case 'give': {
-          const account = await this.drive.giveAccess(
-            id,
-            step.email,
-            step.role,
-          );
-          asPlanned = await this.learnAccount(run, step.email, account);
+          const { email, role } = step;
+          const account = await this.drive.giveAccess(id, email, role);
+          asPlanned = await this.learnAccount(run, email, account);
+          // On it already, under another address: Google keeps the higher of
+          // the two roles, and it may be the one that owns the folder.
+          if (folder.entries.some((e) => e.id === account && !e.inherited)) {
+            await this.readFolder(run, id);
+            run.broken = 0;
+            run.changes += 1;
+            return false;
+          }
           folder.entries = [
-            ...folder.entries.filter((e) => e.id !== account || e.inherited),
+            ...folder.entries,
             {
               id: account,
               type: 'user',
-              role: step.role,
-              address: step.email,
+              role,
+              address: email,
               inherited: false,
             },
           ];
@@ -440,9 +471,13 @@ export class GoogleDriveAccessRunService {
         case 'limit':
         case 'open': {
           const limited = step.kind === 'limit';
-          // A limited folder is closed to whoever isn't on it, Frapp too, so
-          // who is on it is read once more first.
-          if (limited && !(await this.unchanged(run, id))) return false;
+          // A limited folder is closed to whoever isn't on it, Frapp too, and
+          // opening one lets in whoever is above it. So who that is is looked
+          // at once more first.
+          const sure = limited
+            ? await this.unchanged(run, id)
+            : await this.unchangedAbove(run, id);
+          if (!sure) return false;
           await this.drive.setLimited(id, limited);
           // What follows counts on it, so it is read back.
           const read = await this.drive.readAccess(id);
@@ -465,15 +500,29 @@ export class GoogleDriveAccessRunService {
 
   /** Whether the folder is still as it was last read. */
   private async unchanged(run: Run, id: string): Promise<boolean> {
-    const listed = () =>
-      (run.now.get(id)?.entries ?? [])
-        .filter((entry) => !entry.inherited)
-        .map((entry) => `${entry.id} ${entry.role}`)
-        .sort()
-        .join();
-    const before = listed();
+    const before = asRead(run.now.get(id));
     await this.readFolder(run, id);
-    return !run.stuck.has(id) && listed() === before;
+    return !run.stuck.has(id) && asRead(run.now.get(id)) === before;
+  }
+
+  /** The same of the folders that pass people on to it, read by this run. */
+  private async unchangedAbove(run: Run, id: string): Promise<boolean> {
+    const parents = new Map(
+      run.inputs.documents.map((each) => [
+        each.drive_folder_id,
+        each.drive_parent_id,
+      ]),
+    );
+    let at = id;
+    do {
+      // The connected folder's own reading says who reaches it from above.
+      if (at !== run.topId) at = parents.get(at)!;
+      const readAt = Date.parse(run.now.get(at)!.read_at);
+      if (readAt < run.startedAt && !(await this.unchanged(run, at))) {
+        return false;
+      }
+    } while (at !== run.topId && !run.now.get(at)!.limited);
+    return true;
   }
 
   /**
@@ -504,15 +553,47 @@ export class GoogleDriveAccessRunService {
     );
   }
 
-  /** Once nobody else can open a folder, nobody else's address is needed. */
-  private async forgetLeavers(run: Run): Promise<void> {
-    const mailboxes = new Set(
+  /**
+   * Forgets whoever left, once they are on no folder any more, and that Google
+   * refused an address it lists by now.
+   */
+  private async tidyAccounts(run: Run): Promise<void> {
+    // Nothing was read, so who left isn't known.
+    if (run.inputs.documents.length === 0) return;
+    const needed = new Set(
       run.inputs.seers.flatMap((seer) => seer.emails.map(mailboxOf)),
     );
-    for (const mailbox of run.accounts.keys()) {
-      if (mailboxes.has(mailbox)) continue;
-      await this.access.forgetAccount(run.chapterId, mailbox);
+    const listed = new Map(
+      [...run.now.values()]
+        .flatMap((folder) => folder.entries)
+        .filter((entry) => entry.type === 'user' && entry.address)
+        .map((entry) => [mailboxOf(entry.address!), entry.id]),
+    );
+    for (const account of run.accounts.values()) {
+      const { email, permission_id, refused_at } = account;
+      const id = listed.get(email);
+      if (!needed.has(email) && !isOnSomething(run, permission_id)) {
+        await this.access.forgetAccount(run.chapterId, email);
+      } else if (refused_at && id) {
+        await this.access.saveAccount({
+          ...account,
+          permission_id: id,
+          refused_at: null,
+        });
+      }
     }
+  }
+
+  /** Google won't share with this address, which doesn't hold up the others. */
+  private async setAside(run: Run, email: string): Promise<void> {
+    const account: ChapterDriveAccessAccount = {
+      chapter_id: run.chapterId,
+      email: mailboxOf(email),
+      permission_id: null,
+      refused_at: this.now().toISOString(),
+    };
+    run.accounts.set(account.email, account);
+    await this.access.saveAccount(account);
   }
 
   /** Google didn't make a change: why decides what the rest of the run does. */
@@ -524,15 +605,14 @@ export class GoogleDriveAccessRunService {
     const id = step.folderId;
     if (!(error instanceof GoogleDriveApiError)) throw error;
     if (error.kind === 'rate_limited') throw error;
-    if (step.kind === 'give' && isNoGoogleAccount(error)) {
-      const account: ChapterDriveAccessAccount = {
-        chapter_id: run.chapterId,
-        email: mailboxOf(step.email),
-        permission_id: null,
-        refused_at: this.now().toISOString(),
-      };
-      run.accounts.set(account.email, account);
-      await this.access.saveAccount(account);
+    // An account that is on some folder is one Google takes, so what it
+    // refused is this folder. Frapp's own is never the trouble either.
+    const byAddress =
+      step.kind === 'give' &&
+      !isOnSomething(run, step.account) &&
+      mailboxOf(step.email) !== mailboxOf(this.frappEmail());
+    if (byAddress && isNoGoogleAccount(error)) {
+      await this.setAside(run, step.email);
       return;
     }
     const refusal =
@@ -557,6 +637,15 @@ export class GoogleDriveAccessRunService {
     await this.readFolder(run, id);
     const folder = run.now.get(id);
     if (!folder) return;
+    if (!run.kept.has(id)) {
+      await this.dropFolder(run, id);
+      return;
+    }
+    // Frapp may still change who opens the folder, so it is the address.
+    if (byAddress && !run.stuck.has(id)) {
+      await this.setAside(run, step.email);
+      return;
+    }
     // Someone took the entry off in Drive first: only the plan was behind.
     if (step.kind === 'take' || step.kind === 'change') {
       const had = (entries: typeof before) =>
@@ -571,7 +660,7 @@ export class GoogleDriveAccessRunService {
   // Keeping the lease, and giving it back --------------------------------------
 
   private stopWhenTimeIsUp(run: Run): void {
-    if (this.stopping || this.now().getTime() >= run.endsAt) {
+    if (this.stopping || this.now().getTime() >= run.startedAt + RUN_MS) {
       throw new Stop('more');
     }
   }
@@ -642,7 +731,7 @@ export class GoogleDriveAccessRunService {
     const refused = [...run.stuck].find(([, why]) => why === 'refused');
     await this.access.finish(run.chapterId, run.lease, run.revision, {
       ...run.progress,
-      due_at: nextTry(outcome, now, age, leavers),
+      due_at: run.copyTells ? null : nextTry(outcome, now, age, leavers),
       problem: outcome,
       problem_folder_id: outcome === 'folder' ? (refused?.[0] ?? null) : null,
       problem_since: since,
@@ -657,6 +746,10 @@ export class GoogleDriveAccessRunService {
     );
     if (run.claimed.state !== 'on' || documents.length === 0) return null;
     return unplaced === 0 && readAll ? this.plan(run) : null;
+  }
+
+  private frappEmail(): string {
+    return this.drive.serviceAccountEmail() ?? '';
   }
 
   /** Only Google's reason leaves here: never an address, a name or an id. */
@@ -685,29 +778,37 @@ function isKind(error: unknown, kind: GoogleDriveApiError['kind']): boolean {
   return error instanceof GoogleDriveApiError && error.kind === kind;
 }
 
-/** The folders still in Drive: one that is gone takes those inside it along. */
-function withoutGone(
-  { documents, seers }: DriveAccessInputs,
-  gone: ReadonlySet<string>,
-): Pick<DriveAccessInputs, 'documents' | 'seers'> {
-  if (gone.size === 0) return { documents, seers };
+/** Whether the account is on any folder, as last read or changed. */
+const isOnSomething = (run: Run, account: string | null): boolean =>
+  [...run.now.values()].some(({ entries }) =>
+    entries.some((each) => each.id === account),
+  );
+
+/** What a reading said, to compare two by. */
+const asRead = (folder: ChapterDriveAccessFolder | undefined): string =>
+  [
+    `limited ${folder?.limited}`,
+    ...(folder?.entries ?? []).map(
+      ({ id, role, inherited }) => `${id} ${role} ${inherited}`,
+    ),
+  ]
+    .sort()
+    .join();
+
+/** The folders gone from Drive with every folder inside them: parents first. */
+function insideGone({ gone, inputs }: Run): Set<string> {
   const out = new Set(gone);
-  return {
-    seers,
-    documents: documents.filter((folder) => {
-      if (folder.drive_parent_id && out.has(folder.drive_parent_id)) {
-        out.add(folder.drive_folder_id);
-      }
-      return !out.has(folder.drive_folder_id);
-    }),
-  };
+  for (const { drive_folder_id, drive_parent_id } of inputs.documents) {
+    if (drive_parent_id && out.has(drive_parent_id)) out.add(drive_folder_id);
+  }
+  return out;
 }
 
 /**
  * When a chapter with a problem is looked at again: after 2 minutes, then 10,
  * then every hour, and never later than 10 minutes while someone who left can
- * still open a folder. The copy says when it can see the folder again, and a
- * Google sign-in marks the chapter, so neither is asked about here.
+ * still open a folder. A Google sign-in or a role's email marks the chapter, so
+ * `nobody` isn't asked about here.
  */
 function nextTry(
   problem: ChapterDriveAccessProblem,
@@ -715,7 +816,7 @@ function nextTry(
   age: number,
   leavers: boolean,
 ): string | null {
-  if (problem === 'no_access' || problem === 'nobody') return null;
+  if (problem === 'nobody') return null;
   const minutes =
     age < 10 * 60_000 ? 2 : age < 60 * 60_000 || leavers ? 10 : 60;
   return new Date(now.getTime() + minutes * 60_000).toISOString();

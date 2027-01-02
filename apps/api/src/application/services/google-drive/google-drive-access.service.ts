@@ -18,10 +18,6 @@ import {
   UnavailableError,
 } from '#domain/errors/domain-error';
 import {
-  CHAPTER_DOCUMENT_FOLDER_REPOSITORY,
-  type IChapterDocumentFolderRepository,
-} from '#domain/repositories/chapter-document-folder.repository.interface';
-import {
   CHAPTER_DOCUMENT_REPOSITORY,
   type IChapterDocumentRepository,
 } from '#domain/repositories/chapter-document.repository.interface';
@@ -34,10 +30,16 @@ import {
   type IChapterDriveAccessRepository,
 } from '#domain/repositories/chapter-drive-access.repository.interface';
 import { documentListAdmits } from '#domain/utils/document-access';
-import { driveAccountNames } from '#domain/utils/drive-access';
+import {
+  driveAccountNames,
+  driveRoleOn,
+  mailboxOf,
+} from '#domain/utils/drive-access';
 import {
   reviewDriveAccess,
+  withoutGoogleAccount,
   type DriveReview,
+  type DriveReviewNoAccount,
 } from '#domain/utils/drive-access-review';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 import { GoogleDriveAccessSweepService } from '../../workers/google-drive-access-sweep.service';
@@ -72,8 +74,10 @@ export interface GoogleDriveAccessStatus {
   folders_total: number;
   checked_at: string | null;
   problem: ChapterDriveAccessProblem | null;
-  /** The name of the folder Google refused, for `folder`. */
+  /** The folder Google refused, for `folder`, when the viewer sees it. */
   problem_folder: string | null;
+  /** Members and roles whose only address Google won't share with. */
+  refused: DriveReviewNoAccount[];
 }
 
 export interface GoogleDriveAccessReview {
@@ -82,7 +86,7 @@ export interface GoogleDriveAccessReview {
   folders_done: number;
   folders_total: number;
   problem: ChapterDriveAccessProblem | null;
-  /** Sent back with Turn on, so it can't take off someone not shown here. */
+  /** Sent back with Turn on, so it does only what is shown here. */
   seen: string | null;
   losing: DriveReview['losing'];
   getting: DriveReview['getting'];
@@ -102,8 +106,6 @@ export class GoogleDriveAccessService {
     private readonly connections: IChapterDriveRepository,
     @Inject(CHAPTER_DRIVE_ACCESS_REPOSITORY)
     private readonly access: IChapterDriveAccessRepository,
-    @Inject(CHAPTER_DOCUMENT_FOLDER_REPOSITORY)
-    private readonly folders: IChapterDocumentFolderRepository,
     @Inject(CHAPTER_DOCUMENT_REPOSITORY)
     private readonly files: IChapterDocumentRepository,
     private readonly inputs: GoogleDriveAccessInputsService,
@@ -113,10 +115,22 @@ export class GoogleDriveAccessService {
 
   async status(
     chapterId: string,
+    userId: string,
     now = new Date(),
   ): Promise<GoogleDriveAccessStatus> {
     const row = await this.access.find(chapterId);
     const problem = row && problemToSay(row, now);
+    const refused = new Set(
+      row?.state === 'on'
+        ? (await this.access.findAccounts(chapterId))
+            .filter((account) => account.refused_at)
+            .map((account) => account.email)
+        : [],
+    );
+    const inputs =
+      row && (problem === 'folder' || refused.size > 0)
+        ? await this.inputs.load(row)
+        : null;
     return {
       state: row?.state ?? 'off',
       updating:
@@ -128,7 +142,15 @@ export class GoogleDriveAccessService {
       checked_at: row?.state === 'on' ? row.checked_at : null,
       problem,
       problem_folder:
-        row && problem === 'folder' ? await this.folderName(row) : null,
+        inputs && problem === 'folder'
+          ? folderName(inputs, row?.problem_folder_id, userId)
+          : null,
+      refused: inputs
+        ? withoutGoogleAccount({
+            ...inputs,
+            nameOf: (email) => (refused.has(mailboxOf(email)) ? null : email),
+          }).filter(({ address }) => address !== null)
+        : [],
     };
   }
 
@@ -183,7 +205,7 @@ export class GoogleDriveAccessService {
 
   /**
    * Makes Drive follow Frapp from now on. `seen` is what the officer was shown:
-   * when someone else would lose access by now, they are shown that first.
+   * when something else would happen by now, they are shown that first.
    */
   async turnOn(
     chapterId: string,
@@ -193,7 +215,7 @@ export class GoogleDriveAccessService {
   ): Promise<GoogleDriveAccessStatus> {
     const connection = await this.copiedFolder(chapterId);
     const row = await this.access.find(chapterId);
-    if (row?.state === 'on') return this.status(chapterId, now);
+    if (row?.state === 'on') return this.status(chapterId, userId, now);
     const readAt = row?.checked_at ? Date.parse(row.checked_at) : null;
     if (
       !row ||
@@ -219,7 +241,7 @@ export class GoogleDriveAccessService {
       action: 'drive_access_on',
       targetType: 'chapter',
     });
-    return this.status(chapterId, now);
+    return this.status(chapterId, userId, now);
   }
 
   /** Stops following. Everyone keeps the access they have in Drive. */
@@ -272,7 +294,7 @@ export class GoogleDriveAccessService {
       folders_total: row.folders_total,
       problem: null,
       seen: createHash('sha256')
-        .update(JSON.stringify(review.losing))
+        .update(JSON.stringify(review))
         .digest('hex')
         .slice(0, 32),
       ...review,
@@ -298,6 +320,12 @@ export class GoogleDriveAccessService {
     if (connection.last_synced_at === null) {
       throw new ConflictError(
         'Frapp is still copying the folder. Try again when it’s done.',
+      );
+    }
+    // Whoever opens a folder in Drive opens the ones in it, whosever they are.
+    if (connection.folders_elsewhere > 0) {
+      throw new ConflictError(
+        'Another chapter’s folder is inside this one. Move it out in Google Drive first.',
       );
     }
     const closed = connection.folders_left_out;
@@ -382,16 +410,23 @@ export class GoogleDriveAccessService {
       });
     }
   }
+}
 
-  /** A folder's name as Documents shows it, without the connected one's. */
-  private async folderName(row: ChapterDriveAccess): Promise<string | null> {
-    const folders = await this.folders.findByChapter(row.chapter_id);
-    const nameOf = (id: string | null) =>
-      folders.find((each) => id !== null && each.drive_folder_id === id)?.name;
-    const name = nameOf(row.problem_folder_id);
-    const top = `${nameOf(row.folder_id)}${DOCUMENT_FOLDER_PATH_SEPARATOR}`;
-    return (name?.startsWith(top) ? name.slice(top.length) : name) ?? null;
-  }
+/**
+ * A folder's name as Documents shows it, without the connected one's. Null for
+ * someone Frapp doesn't show it to.
+ */
+function folderName(
+  { documents, seers }: Pick<DriveAccessInputs, 'documents' | 'seers'>,
+  driveFolderId: string | null | undefined,
+  userId: string,
+): string | null {
+  const folder = documents.find((it) => it.drive_folder_id === driveFolderId);
+  const viewer = seers.find((seer) => seer.userId === userId);
+  if (!folder || !viewer || driveRoleOn(folder, viewer) === null) return null;
+  const top = `${documents[0].name}${DOCUMENT_FOLDER_PATH_SEPARATOR}`;
+  const { name } = folder;
+  return name.startsWith(top) ? name.slice(top.length) : name;
 }
 
 const ALREADY_ON = 'Access in Drive already follows Frapp.';

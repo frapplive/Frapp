@@ -5,10 +5,7 @@ import {
   type GoogleDriveRole,
   type IGoogleDriveApi,
 } from '#domain/adapters/google-drive.interface';
-import type {
-  ChapterDocument,
-  ChapterDocumentFolder,
-} from '#domain/entities/chapter-document.entity';
+import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import type {
   ChapterDriveAccess,
@@ -23,7 +20,6 @@ import {
   UnavailableError,
 } from '#domain/errors/domain-error';
 import type { IChapterDocumentRepository } from '#domain/repositories/chapter-document.repository.interface';
-import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
 import type { IChapterDriveAccessRepository } from '#domain/repositories/chapter-drive-access.repository.interface';
 import type { IChapterDriveRepository } from '#domain/repositories/chapter-drive.repository.interface';
 import type { DriveReviewSeer } from '#domain/utils/drive-access-review';
@@ -71,6 +67,7 @@ const CONNECTION = {
   status: 'active',
   last_synced_at: ago(HOUR),
   folders_left_out: 0,
+  folders_elsewhere: 0,
 } as ChapterDriveConnection;
 
 const entry = (
@@ -238,10 +235,6 @@ describe('GoogleDriveAccessService', () => {
         findAccounts: async () => accounts,
       } as unknown as IChapterDriveAccessRepository,
       {
-        findByChapter: async () =>
-          inputs.documents as unknown as ChapterDocumentFolder[],
-      } as unknown as IChapterDocumentFolderRepository,
-      {
         findDriveCopiesWithList: async () => kept,
       } as unknown as IChapterDocumentRepository,
       { load: async () => inputs } as unknown as GoogleDriveAccessInputsService,
@@ -256,7 +249,7 @@ describe('GoogleDriveAccessService', () => {
     };
 
     it('is off until an officer asks', async () => {
-      await expect(service.status('ch-1', NOW)).resolves.toEqual({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toEqual({
         state: 'off',
         updating: false,
         folders_done: 0,
@@ -264,12 +257,13 @@ describe('GoogleDriveAccessService', () => {
         checked_at: null,
         problem: null,
         problem_folder: null,
+        refused: [],
       });
     });
 
     it('says a review is open, and not that anything was checked', async () => {
       row = ROW;
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         state: 'review',
         updating: false,
         checked_at: null,
@@ -278,14 +272,14 @@ describe('GoogleDriveAccessService', () => {
 
     it('counts folders while Frapp changes them, from the moment it is on', async () => {
       on({ checked_at: null, folders_left: 2 });
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         state: 'on',
         updating: true,
         folders_done: 0,
         folders_total: 2,
       });
       on({ folders_left: 1 });
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         updating: true,
         folders_done: 1,
       });
@@ -293,7 +287,7 @@ describe('GoogleDriveAccessService', () => {
 
     it('says when every folder last matched', async () => {
       on();
-      await expect(service.status('ch-1', NOW)).resolves.toEqual({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toEqual({
         state: 'on',
         updating: false,
         folders_done: 2,
@@ -301,6 +295,7 @@ describe('GoogleDriveAccessService', () => {
         checked_at: ROW.checked_at,
         problem: null,
         problem_folder: null,
+        refused: [],
       });
     });
 
@@ -312,7 +307,7 @@ describe('GoogleDriveAccessService', () => {
       'nobody',
     ] as const)('says %s at once', async (problem) => {
       on({ problem, problem_since: ago(0), folders_left: 1 });
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         problem,
         updating: false,
         problem_folder: null,
@@ -323,12 +318,16 @@ describe('GoogleDriveAccessService', () => {
       'says %s only once it has lasted ten minutes',
       async (problem) => {
         on({ problem, problem_since: ago(9 * MINUTE), folders_left: 1 });
-        await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+        await expect(
+          service.status('ch-1', 'pres', NOW),
+        ).resolves.toMatchObject({
           problem: null,
           updating: true,
         });
         on({ problem, problem_since: ago(10 * MINUTE), folders_left: 1 });
-        await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+        await expect(
+          service.status('ch-1', 'pres', NOW),
+        ).resolves.toMatchObject({
           problem,
           updating: false,
         });
@@ -337,12 +336,61 @@ describe('GoogleDriveAccessService', () => {
 
     it('names the folder Google refuses, by its path in the connected one', async () => {
       on({ problem: 'folder', problem_folder_id: 'finance' });
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         problem_folder: 'Finance',
       });
       on({ problem: 'folder', problem_folder_id: 'top' });
-      await expect(service.status('ch-1', NOW)).resolves.toMatchObject({
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
         problem_folder: 'Files',
+      });
+    });
+
+    it('doesn’t name the folder to someone Frapp doesn’t show it to', async () => {
+      on({ problem: 'folder', problem_folder_id: 'finance' });
+      for (const viewer of ['ann', 'nobody']) {
+        await expect(
+          service.status('ch-1', viewer, NOW),
+        ).resolves.toMatchObject({ problem: 'folder', problem_folder: null });
+      }
+    });
+
+    it('lists whoever Google won’t share with, unless another address of theirs works', async () => {
+      const refuse = (email: string): ChapterDriveAccessAccount => ({
+        chapter_id: 'ch-1',
+        email,
+        permission_id: null,
+        refused_at: ago(30 * HOUR),
+      });
+      accounts = [refuse('ann@gmail.com'), refuse('old@gmail.com')];
+      inputs.seers.push(
+        {
+          ...seer('tom', 'old@gmail.com', ['actives']),
+          emails: ['old@gmail.com', 'tom@gmail.com'],
+        },
+        {
+          ...seer('', 'Old@gmail.com', ['treasurer']),
+          userId: null,
+          roleId: 'r-treasurer',
+          roleName: 'Treasurer',
+        },
+      );
+      on();
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
+        problem: null,
+        refused: [
+          { user_id: 'ann', role_id: null, address: 'ann@gmail.com' },
+          {
+            user_id: null,
+            role_id: 'r-treasurer',
+            role_name: 'Treasurer',
+            address: 'Old@gmail.com',
+          },
+        ],
+      });
+      // While it is off, the review is where they are listed.
+      row = ROW;
+      await expect(service.status('ch-1', 'pres', NOW)).resolves.toMatchObject({
+        refused: [],
       });
     });
   });
@@ -402,6 +450,11 @@ describe('GoogleDriveAccessService', () => {
         'Google won’t open some folders in it',
         { folders_left_out: 3 },
         'Frapp can’t open 3 folders in it. Share them with Frapp in Google Drive first.',
+      ],
+      [
+        'another chapter’s folder is inside it',
+        { folders_elsewhere: 1 },
+        'Another chapter’s folder is inside this one. Move it out in Google Drive first.',
       ],
     ])('refuses while %s', async (_, over, words) => {
       connection = { ...CONNECTION, ...over };
@@ -653,11 +706,14 @@ describe('GoogleDriveAccessService', () => {
       expect(audit.record).not.toHaveBeenCalled();
     });
 
-    it('goes ahead when only who gets access changed', async () => {
+    it('refuses when someone not shown would get access by now', async () => {
       row = ROW;
       const seen = await seenNow();
       inputs.seers.push(seer('new', 'new@gmail.com', ['actives']));
-      await expect(turnOn(seen)).resolves.toMatchObject({ state: 'on' });
+      await expect(codeOf(turnOn(seen))).resolves.toBe(
+        'google_drive.access_changed',
+      );
+      expect(access.turnOn).not.toHaveBeenCalled();
     });
 
     it.each([

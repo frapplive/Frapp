@@ -90,6 +90,7 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
 vi.mock("../ui/pdf", () => pdf);
 vi.mock("../settings/use-link-sign-in", () => ({
   useLinkSignIn: () => ({ link: state.link, linking: null, unmet: null }),
+  useLinkSignInReturn: () => {},
 }));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<

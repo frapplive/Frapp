@@ -3,6 +3,7 @@ import {
   SCHOOL_CODE_MAX_ATTEMPTS,
   can,
   isEveryoneRole,
+  permissionsNotGivable,
 } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { RoleEmail } from '#domain/entities/role-email.entity';
@@ -43,8 +44,8 @@ import { RANK_REFUSAL, RbacService } from './rbac.service';
 export interface RoleEmailView {
   role_id: string;
   email: string;
-  /** False once Google said the address is no Google account. */
-  google_account: boolean;
+  /** Google won't share with the address, most often as it is no account. */
+  refused: boolean;
 }
 
 export interface RoleEmails {
@@ -91,7 +92,7 @@ export class RoleEmailService {
       emails: emails.map(({ role_id, email }) => ({
         role_id,
         email,
-        google_account: !refused.has(mailboxOf(email)),
+        refused: refused.has(mailboxOf(email)),
       })),
     };
   }
@@ -104,7 +105,7 @@ export class RoleEmailService {
     typed: string,
     ip: string | undefined,
   ): Promise<SentSchoolCode> {
-    await this.roleToChange(chapterId, roleId, userId);
+    await this.roleToChange(chapterId, roleId, userId, { giving: true });
     if (!(await this.connections.findLive(chapterId))) {
       throw new ConflictError('Connect the chapter’s Google Drive first.');
     }
@@ -119,21 +120,22 @@ export class RoleEmailService {
     userId: string,
     code: string,
   ): Promise<RoleEmailView> {
-    const role = await this.roleToChange(chapterId, roleId, userId);
+    const role = await this.roleToChange(chapterId, roleId, userId, {
+      giving: true,
+    });
     const before = await this.emails.find(chapterId, roleId);
     const typed = await this.codes.typed(userId, code, roleId);
-    // Whatever Google said about this address before, it is asked again.
-    await this.access.forgetAccount(chapterId, mailboxOf(typed.email));
     const result = await this.emails.confirmCode({
       userId,
       roleId,
       codeId: typed.id,
       codeHash: typed.hash,
       maxAttempts: SCHOOL_CODE_MAX_ATTEMPTS,
+      mailbox: mailboxOf(typed.email),
     });
     if (!result.ok || !result.email) throw this.codes.refusal(result.reason);
     await this.log(userId, role, 'role_email_set', before, result.email);
-    return { role_id: roleId, email: result.email, google_account: true };
+    return { role_id: roleId, email: result.email, refused: false };
   }
 
   /** Takes the address off the role. Repeating it changes nothing. */
@@ -198,12 +200,15 @@ export class RoleEmailService {
 
   /**
    * The role, for someone who may change it: whoever may edit the role itself,
-   * and so for the President's, only the President.
+   * and so for the President's, only the President. Giving it an address hands
+   * that address what the role opens, so it takes holding what the role
+   * carries, as giving the role to a member does.
    */
   private async roleToChange(
     chapterId: string,
     roleId: string,
     userId: string,
+    { giving = false } = {},
   ): Promise<Role> {
     const { roles, reach, positions } = await this.rbac.getRankContext(
       chapterId,
@@ -216,6 +221,18 @@ export class RoleEmailService {
     }
     if (!canReach(reach, roleRank(role, positions))) {
       throw new NotAllowedError(RANK_REFUSAL);
+    }
+    const missing = giving
+      ? permissionsNotGivable(
+          { wildcard: reach.wildcard, held: reach.permissions },
+          role.permissions,
+          roles,
+        )
+      : [];
+    if (missing.length > 0) {
+      throw new NotAllowedError(
+        `You can only add an email to a role whose permissions you hold: ${missing.join(', ')}.`,
+      );
     }
     return role;
   }

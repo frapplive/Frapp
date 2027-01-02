@@ -72,8 +72,11 @@ export class GoogleDriveController {
       "Whether Google Drive is offered here, and the chapter's connected folder.",
   })
   @ApiOkResponse({ type: GoogleDriveStatusDto })
-  status(@CurrentChapterId() chapterId: string): Promise<GoogleDriveStatusDto> {
-    return this.drive.status(chapterId);
+  status(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GoogleDriveStatusDto> {
+    return this.drive.status(chapterId, userId);
   }
 
   @Put()
@@ -137,8 +140,9 @@ export class GoogleDriveController {
   @ApiOkResponse({ type: GoogleDriveStatusDto })
   syncNow(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
   ): Promise<GoogleDriveStatusDto> {
-    return this.drive.syncNow(chapterId);
+    return this.drive.syncNow(chapterId, userId);
   }
 
   @Delete()
@@ -184,7 +188,7 @@ export class GoogleDriveController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when someone not in the review would lose access by now.',
+      'Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show.',
   })
   @ApiOkResponse({ type: GoogleDriveAccessDto })
   turnAccessOn(

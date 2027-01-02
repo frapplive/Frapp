@@ -33,15 +33,7 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
 }));
 // Taking a role from one holder (#7898 row 1) writes through this.
 // It reads the member again first (`useTakeRole`), through `get`.
-const memberRoles = vi.hoisted(() => ({
-  update: vi.fn(),
-  get: vi.fn(),
-  /** Every other read, with no role email offered. */
-  api: (path: string, ...options: unknown[]): unknown =>
-    path === "/v1/roles/emails"
-      ? Promise.resolve({ data: { offered: false, emails: [] } })
-      : memberRoles.get(path, ...options),
-}));
+const memberRoles = vi.hoisted(() => ({ update: vi.fn(), get: vi.fn() }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateMemberRoles: () => ({
@@ -115,6 +107,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { roleEmailKeys } from "@repo/hooks/use-role-emails";
 import { screenText } from "@/test/screen-text";
 
 const channel = (
@@ -157,11 +150,17 @@ describe("the phone's role Channels", () => {
   });
 
   const draw = async (screen: React.ReactNode) => {
+    const cache = new QueryClient();
+    // No role's email is offered; `roles-screen.spec.tsx` has those.
+    cache.setQueryData(roleEmailKeys.list("c1"), {
+      offered: false,
+      emails: [],
+    });
     await act(async () => {
       tree = create(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={cache}>
           <FrappClientProvider
-            client={{ GET: memberRoles.api } as never}
+            client={{ GET: memberRoles.get } as never}
             chapterId="c1"
           >
             <FrappUi>{screen}</FrappUi>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import { record } from "@repo/observability/identified-posthog";
 import {
@@ -15,6 +15,7 @@ import {
   driveAccessProblemLine,
   driveAccessRows,
   driveAccessSearched,
+  driveAccessWarns,
   driveFoldersDone,
   searchDriveAccessRows,
   type DriveAccess,
@@ -22,6 +23,7 @@ import {
 } from "./drive-access";
 import { useChatOnly } from "./chapter-gates";
 import { canTryAgain, errorCopy, failureLine } from "./error-copy";
+import { documentsSummaryKey } from "./use-documents";
 import type { Tell } from "./use-failure-line";
 import {
   useActiveChapterId,
@@ -85,7 +87,21 @@ function driveAccessReviewQuery(client: FrappClient, chapterId: string) {
   });
 }
 
-/** Keeps what the switch just answered, in the status every screen reads. */
+/** Goes on only while the page that asked is still open. */
+function useIfStillOpen() {
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  return (then: () => void) => {
+    if (open.current) then();
+  };
+}
+
+/** Keeps what the switch just answered, for every screen that reads it. */
 function useAccessWriter() {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
@@ -95,6 +111,10 @@ function useAccessWriter() {
       googleDriveKeys.chapter(chapterId),
       (current) => current && { ...current, access },
     );
+    // A file's permissions and its way into Drive depend on it.
+    void queryClient.invalidateQueries({
+      queryKey: documentsSummaryKey(chapterId),
+    });
   };
 }
 
@@ -115,6 +135,8 @@ export function useDriveAccessSwitch({
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const write = useAccessWriter();
+  const ifStillOpen = useIfStillOpen();
+  const names = useMemberDisplayNames();
   const chatOnly = useChatOnly();
   const access = useGoogleDriveStatus().data?.access ?? null;
   /** Frapp is a Viewer on the folder, which the officer changes in Drive. */
@@ -150,7 +172,7 @@ export function useDriveAccessSwitch({
     try {
       await start.mutateAsync();
       setAskingForEditor(false);
-      onReview();
+      ifStillOpen(onReview);
     } catch (error) {
       if (codeOf(error) === "google_drive.make_editor") {
         setAskingForEditor(true);
@@ -182,9 +204,9 @@ export function useDriveAccessSwitch({
     /** A chapter that is chat only can turn it off, and not on. */
     shown: access !== null && (on || !chatOnly),
     on,
-    line: access ? driveAccessLine(access) : WORDS.followLine,
-    /** Frapp can't do it until someone does something. */
-    warns: on && access?.problem != null,
+    line: access && driveAccessLine(access, names.nameFor),
+    /** Frapp can't do all of it until someone does something. */
+    warns: access !== null && driveAccessWarns(access),
     busy: start.isPending || stop.isPending,
     flip: () => void (on ? turnOff() : review()),
     askingForEditor,
@@ -208,6 +230,7 @@ export function useDriveAccessReview({
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const write = useAccessWriter();
+  const ifStillOpen = useIfStillOpen();
   const names = useMemberDisplayNames();
   const status = useGoogleDriveStatus();
   const on = status.data?.access?.state === "on";
@@ -243,7 +266,7 @@ export function useDriveAccessReview({
     try {
       await turnOn.mutateAsync(review.seen);
       tell(WORDS.turnedOn);
-      onTurnedOn();
+      ifStillOpen(onTurnedOn);
     } catch (error) {
       if (codeOf(error) === "google_drive.access_changed") {
         tell(WORDS.changed);

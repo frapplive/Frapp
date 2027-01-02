@@ -18,8 +18,6 @@ type Folder = components["schemas"]["GoogleDriveAccessFolderDto"];
 
 export const DRIVE_ACCESS_WORDS = {
   follow: "Access in Drive follows Frapp",
-  followLine:
-    "A change to a folder's permissions here changes who can open it in Drive.",
   review: "Review access in Drive",
   turnOn: "Turn on",
   turnedOn: "Access in Drive follows Frapp",
@@ -40,6 +38,9 @@ export const DRIVE_ACCESS_WORDS = {
   copyAddress: "Copy address",
   checkAgain: "Check again",
 } as const;
+
+/** More folders than this open as a list instead of being named on the line. */
+const NAMED = 2;
 
 /** What stops Frapp, as the row under the switch and the review say it. */
 const PROBLEM_LINES: Record<Exclude<DriveAccessProblem, "folder">, string> = {
@@ -70,12 +71,37 @@ export function driveFoldersDone({
   return `${folders_done.toLocaleString("en-US")} of ${countOf(folders_total, "folder")}`;
 }
 
-/** The line under the switch: what it does, and once on, how it is going. */
+/** Whoever Google won't share with, whose officers they have to sort it out. */
+function refusedLine(
+  refused: DriveAccess["refused"],
+  nameOf: (userId: string) => string | null,
+): string {
+  const names = refused.map((each) =>
+    each.user_id
+      ? (nameOf(each.user_id) ?? each.address ?? "a member")
+      : `${each.role_name ?? "a role"}'s email`,
+  );
+  return `Google won't share with ${whoCanSummary(names, NAMED)}`;
+}
+
+/** Whether someone has to do something before Drive matches Frapp. */
+export function driveAccessWarns(access: DriveAccess): boolean {
+  if (access.state !== "on") return false;
+  return (
+    access.problem !== null || (!access.updating && access.refused.length > 0)
+  );
+}
+
+/**
+ * The line under the switch once it is on: how it is going. `nameOf` is the
+ * chapter's own names, by user.
+ */
 export function driveAccessLine(
   access: DriveAccess,
+  nameOf: (userId: string) => string | null,
   now: Date = new Date(),
-): string {
-  if (access.state !== "on") return DRIVE_ACCESS_WORDS.followLine;
+): string | null {
+  if (access.state !== "on") return null;
   if (access.problem) {
     return driveAccessProblemLine(access.problem, access.problem_folder);
   }
@@ -84,10 +110,8 @@ export function driveAccessLine(
       .filter(Boolean)
       .join(" · ");
   }
-  return (
-    formatActedLabel("Checked", access.checked_at, now) ??
-    DRIVE_ACCESS_WORDS.followLine
-  );
+  if (access.refused.length > 0) return refusedLine(access.refused, nameOf);
+  return formatActedLabel("Checked", access.checked_at, now);
 }
 
 /** One person, role or link in the review, as its row is drawn. */
@@ -112,8 +136,6 @@ export interface DriveAccessRows {
 
 const EVERY_FOLDER = "Every folder";
 const CAN = { reader: "View", writer: "Edit" } as const;
-/** More folders than this open as a list instead of being named on the line. */
-const NAMED = 2;
 
 /** The review's three lists. `nameOf` is the chapter's own names, by user. */
 export function driveAccessRows(

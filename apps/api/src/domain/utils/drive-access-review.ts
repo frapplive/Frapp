@@ -95,7 +95,7 @@ interface DriveReviewGetting {
 }
 
 /** Someone Frapp shows a folder to who has no Google account to open it with. */
-interface DriveReviewNoAccount {
+export interface DriveReviewNoAccount {
   user_id: string | null;
   role_id: string | null;
   role_name: string | null;
@@ -126,7 +126,7 @@ export function reviewDriveAccess(input: DriveReviewInput): DriveReview {
   return {
     losing: losing(tree, input, show),
     getting: getting(tree, input, documents, show),
-    no_account: noAccount(input),
+    no_account: withoutGoogleAccount(input),
   };
 }
 
@@ -278,11 +278,15 @@ function partRoleOn(
   return driveRoleOn(folder, { holder, manage: part.manage });
 }
 
-function noAccount({
+/** Whoever sees a folder and has no address Google shares with. */
+export function withoutGoogleAccount({
   seers,
   documents,
   nameOf,
-}: DriveReviewInput): DriveReviewNoAccount[] {
+}: Pick<
+  DriveReviewInput,
+  'seers' | 'documents' | 'nameOf'
+>): DriveReviewNoAccount[] {
   return seers
     .filter(
       (seer) =>

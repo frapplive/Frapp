@@ -55,6 +55,7 @@ const live = (
   synced_count: 12,
   skipped_count: 1,
   folders_left_out: 2,
+  folders_elsewhere: 0,
   created_at: '2026-11-16T15:00:00.000Z',
   who_can_see: null,
   ...over,
@@ -69,6 +70,7 @@ const OFF: GoogleDriveAccessStatus = {
   checked_at: null,
   problem: null,
   problem_folder: null,
+  refused: [],
 };
 
 describe('GoogleDriveService', () => {
@@ -130,6 +132,7 @@ describe('GoogleDriveService', () => {
 
     const status = await service.status(
       'ch-1',
+      'user-1',
       new Date('2026-11-16T15:50:00.000Z'),
     );
 
@@ -383,7 +386,7 @@ describe('GoogleDriveService', () => {
     });
 
     it('offers the picker in the status, with the project number as its app id', async () => {
-      const status = await service.status('ch-1');
+      const status = await service.status('ch-1', 'user-1');
       expect(status.picker).toEqual({
         client_id: CLIENT_ID,
         api_key: 'AIza-picker-key',
@@ -393,7 +396,7 @@ describe('GoogleDriveService', () => {
 
     it('offers no picker without its API key, so the link flow stays', async () => {
       delete process.env.GOOGLE_PICKER_API_KEY;
-      expect((await service.status('ch-1')).picker).toBeNull();
+      expect((await service.status('ch-1', 'user-1')).picker).toBeNull();
       await expect(
         service.connectPicked('ch-1', 'user-1', FOLDER_ID, TOKEN),
       ).rejects.toBeInstanceOf(UnavailableError);
@@ -669,7 +672,7 @@ describe('GoogleDriveService', () => {
     );
     repo.findLive.mockResolvedValue(live());
     await expect(
-      service.status('ch-1', new Date('2026-12-20T00:00:00.000Z')),
+      service.status('ch-1', 'user-1', new Date('2026-12-20T00:00:00.000Z')),
     ).resolves.toMatchObject({
       available: false,
       connection: { status: 'active', syncing: false },
@@ -679,7 +682,9 @@ describe('GoogleDriveService', () => {
   it('Sync now and Disconnect need a connected folder', async () => {
     repo.markDue.mockResolvedValue(false);
     repo.disconnect.mockResolvedValue(false);
-    await expect(service.syncNow('ch-1')).rejects.toThrow(NotFoundError);
+    await expect(service.syncNow('ch-1', 'user-1')).rejects.toThrow(
+      NotFoundError,
+    );
     await expect(service.disconnect('ch-1')).rejects.toThrow(NotFoundError);
   });
 

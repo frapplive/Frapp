@@ -1297,6 +1297,7 @@ export interface Database {
           p_code_id: string;
           p_code_hash: string;
           p_max_attempts: number;
+          p_mailbox: string;
         };
         Returns: Json;
       };

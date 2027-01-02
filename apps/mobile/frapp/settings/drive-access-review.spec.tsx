@@ -335,6 +335,31 @@ describe("the phone's review of who can open the folders in Drive", () => {
     expect(router.back).toHaveBeenCalledOnce();
   });
 
+  it("leaves the page that covers it by then alone", async () => {
+    let answer: ((given: unknown) => void) | undefined;
+    api.POST.mockImplementation((path: string) =>
+      path === REVIEW
+        ? Promise.resolve({ data: READY })
+        : new Promise((resolve) => {
+            answer = resolve;
+          }),
+    );
+    await draw();
+    await press("Turn on");
+    const { __blur, __refocus } = (await import("expo-router")) as unknown as {
+      __blur: () => void;
+      __refocus: () => void;
+    };
+    act(() => __blur());
+    answer!({ data: { state: "on" } });
+    await settle();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Access in Drive follows Frapp" }),
+    );
+    expect(router.back).not.toHaveBeenCalled();
+    act(() => __refocus());
+  });
+
   it("opens Google Drive after a link opened the review", async () => {
     vi.mocked(router.canGoBack).mockReturnValue(false);
     api.POST.mockImplementation((path: string) =>

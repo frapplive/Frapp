@@ -8,19 +8,22 @@
  * the one it sits in is limited, one as wide takes its people from there, and
  * one wider adds the rest itself.
  *
- * Three promises hold after every single change, whatever fails next:
+ * Four promises hold after every single change, whatever fails next:
  * - Frapp keeps every folder it has, or it couldn't put a mistake right.
  * - Nobody can open a folder they couldn't before and shouldn't. Before someone
  *   is added, every folder that would pass them on is checked.
  * - Nobody who should open a folder loses it on the way, so an account is added
- *   where it stays before it is taken off where it doesn't. Only a folder
- *   Google refuses to change breaks this one.
+ *   where it stays before it is taken off where it doesn't. Only what Google
+ *   refuses breaks this one.
+ * - The Drive is never left to nobody: until Google has taken one of the people
+ *   who should open a folder, people are only added.
  *
  * Each change is worked out on a copy of Drive that already has the ones before
  * it, and `drive-access-plan.spec.ts` plays plans against a model of Google's
  * rules.
  */
-import type { DriveRole, DriveWant } from './drive-access';
+import type { GoogleDriveAccessEntry } from '../adapters/google-drive.interface';
+import { isGoogleId, type DriveRole, type DriveWant } from './drive-access';
 import {
   DriveTree,
   driveRank,
@@ -49,9 +52,20 @@ export interface DriveAccessPlan {
   leaving: number;
   /** How many folders someone wrongly can or can't open right now. */
   foldersLeft: number;
+  /**
+   * Whether Google has an account for anyone who should open a folder. Until
+   * it does, `steps` only add people, and the rest is planned after one of them.
+   */
+  someone: boolean;
 }
 
-export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
+export function planDriveAccess({
+  given = new Set(),
+  ...input
+}: DriveTreeInput & {
+  /** The accounts Frapp itself added to a folder in this Drive. */
+  given?: ReadonlySet<string>;
+}): DriveAccessPlan {
   const tree = new DriveTree(input);
   const foldersLeft = tree.folders.filter((f) => !matches(tree, f)).length;
   const steps: DriveAccessStep[] = [];
@@ -59,6 +73,17 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
   const take = (folder: DriveTreeFolder, account: string) => {
     steps.push({ kind: 'take', folderId: folder.id, account });
     folder.direct.delete(account);
+  };
+  const takeOff = (
+    folder: DriveTreeFolder,
+    which: (account: string, type: GoogleDriveAccessEntry['type']) => boolean,
+  ) => {
+    if (folder.stuck) return;
+    for (const [account, { rank, type }] of [...folder.direct]) {
+      if (tree.managed(account, rank) && which(account, type)) {
+        take(folder, account);
+      }
+    }
   };
   /** Lists the account on the folder, unless that lets it into one below. */
   const list = (folder: DriveTreeFolder, account: string, want: DriveWant) => {
@@ -83,19 +108,38 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
     });
   };
 
-  // 1. People who should open nothing here any more: whoever left, and anyone
-  // who was never a member. Nothing else waits on them and they wait on nothing.
+  /** Everyone not yet where they should be, from the top down. */
+  const addTheRest = () => {
+    for (const folder of tree.folders) {
+      for (const [account, want] of listedOn(tree, folder, folder.limited)) {
+        list(folder, account, want);
+      }
+    }
+  };
+
   const wantedSomewhere = new Set(
     tree.folders.flatMap((folder) => [...folder.want.keys()]),
   );
-  for (const folder of [...tree.folders, ...tree.former]) {
-    if (folder.stuck) continue;
-    for (const [account, { rank, type }] of [...folder.direct]) {
-      if (type !== 'user' || !tree.managed(account, rank)) continue;
-      if (!wantedSomewhere.has(account)) take(folder, account);
-    }
+  const someone = [...wantedSomewhere].some(isGoogleId);
+  if (!someone) {
+    addTheRest();
+    return { steps, leaving: 0, foldersLeft, someone };
+  }
+
+  // 1. People who should open nothing here any more: whoever left, and anyone
+  // who was never a member. Nothing else waits on them and they wait on nothing.
+  const stranger = (account: string) => !wantedSomewhere.has(account);
+  for (const folder of tree.folders) {
+    takeOff(folder, (account, type) => type === 'user' && stranger(account));
+  }
+  // A folder that left the connected one is no longer Frapp's: whoever Frapp
+  // added to it comes off, and whoever its owner has there stays.
+  const added = (account: string) => given.has(account);
+  for (const folder of tree.former) {
+    takeOff(folder, (account) => added(account) && stranger(account));
   }
   const leaving = steps.length;
+  for (const folder of tree.former) takeOff(folder, added);
 
   // 2. Frapp itself, where only a link or a group lets it in: taking that off
   // would shut it out.
@@ -158,13 +202,9 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
     folder.limited = false;
   }
 
-  // 6. Everyone else who should open a folder, from the top down.
-  for (const folder of tree.folders) {
-    for (const [account, want] of listedOn(tree, folder, folder.limited)) {
-      list(folder, account, want);
-    }
-  }
-  return { steps, leaving, foldersLeft };
+  // 6. Everyone else who should open a folder.
+  addTheRest();
+  return { steps, leaving, foldersLeft, someone };
 }
 
 /** Whether someone would reach the folder from above with more than it allows. */

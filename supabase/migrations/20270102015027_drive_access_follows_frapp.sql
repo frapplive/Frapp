@@ -8,7 +8,10 @@
 --
 -- 1. `chapter_document_folders.drive_parent_id`: the Drive folder a synced
 --    folder sits in. Names can't say: a deep one is shortened with "…".
---    `create_drive_folder_inside` writes it too.
+--    `create_drive_folder_inside` writes it too. And
+--    `chapter_drive_connections.folders_elsewhere`: folders in the connected one
+--    that feed another chapter, so that one chapter's people can't be let into
+--    another's.
 -- 2. `role_emails`: one Google account per role, such as the president's, that
 --    passes from officer to officer. Proved by the same emailed code as a
 --    member's contact email, so `contact_email_codes` gains `role_id`, and the
@@ -18,10 +21,10 @@
 --    With it, `..._folders` holds who could open each Drive folder when the API
 --    last read it, and `..._accounts` Google's id for each address Frapp shares
 --    with, since Google may write the address another way. Both go with the row.
--- 4. Triggers that mark the chapter due, in the same save, when a member, a role, a
---    folder's lists, a role's email, a Google account or the connection changes.
---    They only ever update a row that exists, so they cost one indexed look-up
---    for a chapter that has it off.
+-- 4. Triggers that mark the chapter due, as the save commits, when a member, a
+--    role, a folder's lists, a role's email, a Google account or the connection
+--    changes. They only ever update a row that exists, so they cost one indexed
+--    look-up for a chapter that has it off.
 -- 5. `chapter_google_accounts`: each member's Google account, from the sign-in
 --    they proved it with. `claim_chapter_drive_access`: what the worker takes
 --    next. `scheduled_work_due` learns the new job.
@@ -51,6 +54,12 @@ alter table public.chapter_document_folders
 
 comment on column public.chapter_document_folders.drive_parent_id is
   'The Drive folder this one sits in, written by the sync; null on the connected folder, on one made in Frapp, and until the sync next reads it.';
+
+alter table public.chapter_drive_connections
+  add column if not exists folders_elsewhere integer not null default 0;
+
+comment on column public.chapter_drive_connections.folders_elsewhere is
+  'Folders in the connected one that another chapter connected first, which the last finished sync left to it. Access in Drive can''t be turned on with any.';
 
 -- As 20270102002850's, and the folder it goes in is where it sits in Drive too.
 create or replace function public.create_drive_folder_inside(
@@ -333,14 +342,16 @@ begin
 end;
 $$;
 
--- On a match, the address becomes the role's. Returns `{ ok, reason, email }`.
+-- On a match, the address becomes the role's, and Google is asked about its
+-- mailbox again, whatever it said before. Returns `{ ok, reason, email }`.
 -- Whether the caller may change the role is the API's to check.
 create or replace function public.confirm_role_email_code(
   p_user_id      uuid,
   p_role_id      uuid,
   p_code_id      uuid,
   p_code_hash    text,
-  p_max_attempts integer
+  p_max_attempts integer,
+  p_mailbox      text
 )
 returns jsonb
 language plpgsql
@@ -366,6 +377,13 @@ begin
      set email = excluded.email,
          set_by = excluded.set_by,
          verified_at = excluded.verified_at;
+
+  update public.chapter_drive_access_accounts a
+     set refused_at = null
+    from public.roles r
+   where r.id = p_role_id
+     and a.chapter_id = r.chapter_id
+     and a.email = p_mailbox;
 
   perform public.close_email_codes(p_user_id, p_role_id, p_code_id);
   return v_check;
@@ -438,19 +456,30 @@ comment on table public.chapter_drive_access is
 
 -- 4. ------------------------------------------------------------------------
 
+-- Every trigger below waits for the end of its transaction (`initially
+-- deferred`), so the save and the mark still commit together. A chapter has one
+-- row here, and marked in the middle of a save, two saves of one chapter could
+-- each hold what the other needed next. By the end a save needs nothing more.
+--
 -- Once per transaction: a second change in one save finds `due_at` already now.
+-- Nobody's save or sign-in may fail on this, so a failure is a warning in the
+-- database's log, and the daily check finds what it missed.
 create or replace function public.mark_drive_access_due(p_chapter_id uuid)
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+begin
   update public.chapter_drive_access
      set revision = revision + 1,
          due_at = now()
    where chapter_id = p_chapter_id
      and state = 'on'
      and due_at is distinct from now();
+exception when others then
+  raise warning 'mark_drive_access_due: %', sqlerrm;
+end;
 $$;
 
 -- For a table with a `chapter_id`.
@@ -484,9 +513,8 @@ begin
 end;
 $$;
 
--- For `users` and `auth.identities`. Signing in must never fail on this, so a
--- failure is a warning in the database's log, and the daily check finds what it
--- missed.
+-- For `users` and `auth.identities`, in the chapters' order, so that two
+-- sign-ins can't wait on each other. Signing in must never fail on this either.
 create or replace function public.drive_access_account_changed()
 returns trigger
 language plpgsql
@@ -495,6 +523,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_user uuid;
+  v_chapter uuid;
 begin
   if tg_table_schema = 'auth' then
     select u.id into v_user
@@ -504,10 +533,15 @@ begin
   else
     v_user := new.id;
   end if;
-  perform public.mark_drive_access_due(a.chapter_id)
-     from public.chapter_drive_access a
-     join public.members m on m.chapter_id = a.chapter_id
-    where m.user_id = v_user;
+  for v_chapter in
+    select a.chapter_id
+      from public.chapter_drive_access a
+      join public.members m on m.chapter_id = a.chapter_id
+     where m.user_id = v_user
+     order by a.chapter_id
+  loop
+    perform public.mark_drive_access_due(v_chapter);
+  end loop;
   return null;
 exception when others then
   raise warning 'drive_access_account_changed: %', sqlerrm;
@@ -516,13 +550,15 @@ end;
 $$;
 
 drop trigger if exists members_mark_drive_access on public.members;
-create trigger members_mark_drive_access
+create constraint trigger members_mark_drive_access
   after insert or delete on public.members
+  deferrable initially deferred
   for each row execute function public.drive_access_row_changed();
 
 drop trigger if exists members_change_marks_drive_access on public.members;
-create trigger members_change_marks_drive_access
+create constraint trigger members_change_marks_drive_access
   after update of role_ids, pledge_class_id on public.members
+  deferrable initially deferred
   for each row
   when (old.role_ids is distinct from new.role_ids
         or old.pledge_class_id is distinct from new.pledge_class_id)
@@ -533,24 +569,27 @@ create trigger members_change_marks_drive_access
 -- a role's page saves: `permissions` follows from it in a trigger, and that
 -- alone doesn't count as an update of the column.
 drop trigger if exists roles_mark_drive_access on public.roles;
-create trigger roles_mark_drive_access
+create constraint trigger roles_mark_drive_access
   after update of tier_id, permissions, permission_overrides on public.roles
+  deferrable initially deferred
   for each row
   when (old.tier_id is distinct from new.tier_id
         or old.permissions is distinct from new.permissions)
   execute function public.drive_access_row_changed();
 
 drop trigger if exists document_folders_mark_drive_access on public.chapter_document_folders;
-create trigger document_folders_mark_drive_access
+create constraint trigger document_folders_mark_drive_access
   after insert on public.chapter_document_folders
+  deferrable initially deferred
   for each row
   when (new.drive_folder_id is not null)
   execute function public.drive_access_row_changed();
 
 drop trigger if exists document_folders_change_marks_drive_access on public.chapter_document_folders;
-create trigger document_folders_change_marks_drive_access
+create constraint trigger document_folders_change_marks_drive_access
   after update of who_can_see, can_edit, can_manage, drive_folder_id, drive_parent_id
   on public.chapter_document_folders
+  deferrable initially deferred
   for each row
   when (new.drive_folder_id is not null
         and (old.who_can_see is distinct from new.who_can_see
@@ -561,32 +600,37 @@ create trigger document_folders_change_marks_drive_access
   execute function public.drive_access_row_changed();
 
 drop trigger if exists role_emails_mark_drive_access on public.role_emails;
-create trigger role_emails_mark_drive_access
+create constraint trigger role_emails_mark_drive_access
   after insert or update or delete on public.role_emails
+  deferrable initially deferred
   for each row execute function public.drive_access_row_changed();
 
 drop trigger if exists drive_connections_mark_drive_access on public.chapter_drive_connections;
-create trigger drive_connections_mark_drive_access
+create constraint trigger drive_connections_mark_drive_access
   after update of status on public.chapter_drive_connections
+  deferrable initially deferred
   for each row
   when (old.status is distinct from new.status)
   execute function public.drive_access_connection_changed();
 
 drop trigger if exists users_mark_drive_access on public.users;
-create trigger users_mark_drive_access
+create constraint trigger users_mark_drive_access
   after update of email on public.users
+  deferrable initially deferred
   for each row
   when (old.email is distinct from new.email)
   execute function public.drive_access_account_changed();
 
 drop trigger if exists identities_mark_drive_access on auth.identities;
-create trigger identities_mark_drive_access
+create constraint trigger identities_mark_drive_access
   after insert or delete on auth.identities
+  deferrable initially deferred
   for each row execute function public.drive_access_account_changed();
 
 drop trigger if exists identities_change_marks_drive_access on auth.identities;
-create trigger identities_change_marks_drive_access
+create constraint trigger identities_change_marks_drive_access
   after update of identity_data on auth.identities
+  deferrable initially deferred
   for each row
   when (old.identity_data ->> 'email' is distinct from new.identity_data ->> 'email')
   execute function public.drive_access_account_changed();
@@ -800,7 +844,7 @@ revoke execute on function public.close_email_codes(uuid, uuid, uuid)
   from public, anon, authenticated;
 revoke execute on function public.confirm_contact_email_code(uuid, uuid, text, integer, integer)
   from public, anon, authenticated;
-revoke execute on function public.confirm_role_email_code(uuid, uuid, uuid, text, integer)
+revoke execute on function public.confirm_role_email_code(uuid, uuid, uuid, text, integer, text)
   from public, anon, authenticated;
 revoke execute on function public.mark_drive_access_due(uuid)
   from public, anon, authenticated;
@@ -821,7 +865,7 @@ revoke execute on function public.scheduled_work_due(
 grant execute on function public.start_contact_email_code(
   uuid, text, text, text, text, integer, integer, integer, integer, integer, integer, uuid)
   to service_role;
-grant execute on function public.confirm_role_email_code(uuid, uuid, uuid, text, integer)
+grant execute on function public.confirm_role_email_code(uuid, uuid, uuid, text, integer, text)
   to service_role;
 grant execute on function public.chapter_google_accounts(uuid) to service_role;
 grant execute on function public.claim_chapter_drive_access(timestamptz, integer, integer)

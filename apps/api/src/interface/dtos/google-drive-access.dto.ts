@@ -9,6 +9,27 @@ import { DRIVE_ACCESS_STATES } from '../../application/services/google-drive/goo
 const PROBLEMS =
   'What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).';
 
+/** Someone who sees a folder in Frapp and has no Google account for Drive. */
+export class GoogleDriveAccessNoAccountDto {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  user_id: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  role_id: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Their highest role, or the role whose email it is',
+  })
+  role_name: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The address Google won’t share with, most often because it is no Google account',
+  })
+  address: string | null;
+}
+
 /** Whether who can open a chapter's Drive folders follows Frapp (#6598). */
 export class GoogleDriveAccessDto {
   @ApiProperty({
@@ -41,9 +62,16 @@ export class GoogleDriveAccessDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'The folder Google refuses, for `folder`',
+    description:
+      'The folder Google refuses, for `folder`. Null too when the caller can’t see it.',
   })
   problem_folder: string | null;
+  @ApiProperty({
+    type: [GoogleDriveAccessNoAccountDto],
+    description:
+      'Members and roles whose only address Google won’t share with, so they open nothing in Drive',
+  })
+  refused: GoogleDriveAccessNoAccountDto[];
 }
 
 export class GoogleDriveAccessFolderDto {
@@ -137,26 +165,6 @@ export class GoogleDriveAccessGettingDto {
   folders: GoogleDriveAccessFolderDto[];
 }
 
-/** Someone who sees a folder in Frapp and has no Google account for Drive. */
-export class GoogleDriveAccessNoAccountDto {
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  user_id: string | null;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  role_id: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Their highest role, or the role whose email it is',
-  })
-  role_name: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'The address Google says is no Google account',
-  })
-  address: string | null;
-}
-
 export class GoogleDriveAccessReviewDto {
   @ApiProperty({
     description: 'False while folders are being read; the lists are then empty',
@@ -175,7 +183,7 @@ export class GoogleDriveAccessReviewDto {
     type: String,
     nullable: true,
     description:
-      'Sent back to turn access on, so nobody missing from `losing` loses it. Null until ready.',
+      'Sent back to turn access on, so it does only what these lists say. Null until ready.',
   })
   seen: string | null;
   @ApiProperty({ type: [GoogleDriveAccessLosingDto] })

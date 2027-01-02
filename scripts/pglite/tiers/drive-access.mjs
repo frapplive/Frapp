@@ -55,6 +55,8 @@ console.log(
         values ('${C}', 'top', 'Top', '${OFFICER}', 'active');
       insert into chapter_document_folders (chapter_id, name, drive_folder_id)
         values ('${C}', 'Top', 'top'), ('${C}', 'Made here', null);
+      set constraints all immediate;
+      set constraints all deferred;
     `);
 
     const accounts = await rows(
@@ -73,17 +75,23 @@ console.log(
     await db.exec(`
       insert into chapter_drive_access (chapter_id, folder_id, state, requested_by, due_at, check_due_at)
         values ('${C}', 'top', 'on', '${OFFICER}', null, now() + interval '1 day');`);
-    const marks = async (sql, state = "on") => {
+    const marks = async (sql, { state = "on", atOnce = false } = {}) => {
       await db.exec("savepoint c;");
       try {
         await db.exec(
           `update chapter_drive_access set state = '${state}' where chapter_id = '${C}';`,
         );
         await db.exec(sql);
-        const row = await one(
-          `select due_at is not null as due, revision::int as revision from chapter_drive_access where chapter_id = '${C}'`,
-        );
-        return row ? (row.due ? row.revision : 0) : "gone";
+        const read = async () => {
+          const row = await one(
+            `select due_at is not null as due, revision::int as revision from chapter_drive_access where chapter_id = '${C}'`,
+          );
+          return row ? (row.due ? row.revision : 0) : "gone";
+        };
+        if (atOnce) return await read();
+        // As the save commits.
+        await db.exec("set constraints all immediate;");
+        return await read();
       } finally {
         await db.exec("rollback to savepoint c;");
       }
@@ -187,7 +195,16 @@ console.log(
       const got = await marks(sql);
       check(`${name} doesn't`, got === 0, got);
     }
-    const reviewing = await marks(SAVES[0][1], "review");
+    const early = [];
+    for (const [name, sql] of SAVES) {
+      if ((await marks(sql, { atOnce: true })) !== 0) early.push(name);
+    }
+    check(
+      "none of them holds the chapter's row before the save is done, so two saves can't wait on each other",
+      early.length === 0,
+      early,
+    );
+    const reviewing = await marks(SAVES[0][1], { state: "review" });
     check("a review isn't marked", reviewing === 0, reviewing);
     const gone = await marks(
       `update chapter_drive_connections set status = 'disconnecting' where chapter_id = '${C}'`,
@@ -263,7 +280,7 @@ console.log(
     const confirmRole = async (role, id, hash) =>
       (
         await one(
-          `select confirm_role_email_code('${OFFICER}', $1, $2, $3, 3) as r`,
+          `select confirm_role_email_code('${OFFICER}', $1, $2, $3, 3, 'president@school.test') as r`,
           [role, id, hash],
         )
       ).r;
@@ -275,7 +292,17 @@ console.log(
       )
     ).r;
     const asOther = await confirmRole(OTHER, sent.id, "h1");
+    await db.exec(`
+      insert into chapter_drive_access_accounts (chapter_id, email, permission_id, refused_at)
+        values ('${C}', 'president@school.test', null, now()), ('${C}', 'other@school.test', null, now());`);
+    const refusals = async () =>
+      (
+        await rows(
+          `select email from chapter_drive_access_accounts where refused_at is not null order by email`,
+        )
+      ).map((each) => each.email);
     const wrong = await confirmRole(ROLE, sent.id, "nope");
+    const beforeRight = await refusals();
     const right = await confirmRole(ROLE, sent.id, "h1");
     const again = await confirmRole(ROLE, sent.id, "h1");
     const own = await start("mine@school.test", null, "h2");
@@ -305,6 +332,13 @@ console.log(
         stored.set_by === OFFICER,
       stored,
     );
+    const afterRight = await refusals();
+    check(
+      "Google is asked about the address again once it is proved, and about no other",
+      beforeRight.length === 2 &&
+        JSON.stringify(afterRight) === '["other@school.test"]',
+      { beforeRight, afterRight },
+    );
     await db.exec(`delete from roles where id = '${ROLE}';`);
     const left = await one(
       `select (select count(*)::int from role_emails where chapter_id = '${C}') as emails,
@@ -317,7 +351,7 @@ console.log(
         cross join unnest(array[
           'check_email_code(uuid, uuid, uuid, text, integer)',
           'close_email_codes(uuid, uuid, uuid)',
-          'confirm_role_email_code(uuid, uuid, uuid, text, integer)',
+          'confirm_role_email_code(uuid, uuid, uuid, text, integer, text)',
           'mark_drive_access_due(uuid)',
           'chapter_google_accounts(uuid)',
           'claim_chapter_drive_access(timestamptz, integer, integer)']) f

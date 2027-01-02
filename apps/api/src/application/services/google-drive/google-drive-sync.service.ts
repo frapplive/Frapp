@@ -440,6 +440,7 @@ export class GoogleDriveSyncService implements OnModuleDestroy {
       synced_count: filed,
       skipped_count: tree.skipped + unreadable,
       folders_left_out: tree.unopened.size,
+      folders_elsewhere: tree.elsewhere,
       // Due from now, not from when it was claimed: chapters that came due
       // while this one copied go first.
       ...(more ? { sync_due_at: this.in(0) } : {}),

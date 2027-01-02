@@ -12,6 +12,8 @@ export interface ChapterDriveSyncResult {
   skipped_count?: number;
   /** Folders Google wouldn't open. */
   folders_left_out?: number;
+  /** Folders in it that another chapter connected first. */
+  folders_elsewhere?: number;
   /** Set to bring the next sync forward (more to copy) or push it back. */
   sync_due_at?: string;
 }

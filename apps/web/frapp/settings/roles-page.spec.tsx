@@ -22,6 +22,8 @@ const byUser = vi.hoisted(() => vi.fn());
 /** Every role's email (#6598), and what the card writes. */
 const emails = vi.hoisted(() => ({
   read: { offered: false, emails: [] as Record<string, unknown>[] },
+  /** Nobody has read them yet, and what reading them comes to. */
+  reading: null as Promise<unknown> | null,
   post: vi.fn(),
   remove: vi.fn(),
 }));
@@ -109,27 +111,35 @@ import {
   setAddress,
   useAddressSearchParams,
 } from "@/tests/address-search-params";
+import { roleEmailKeys } from "@repo/hooks/use-role-emails";
 import { RolesPage } from "./roles-page";
 
 const client = {
   GET: (path: string, options: { params?: unknown }) =>
     path === "/v1/roles/emails"
-      ? Promise.resolve({ data: emails.read })
+      ? (emails.reading ?? Promise.resolve({ data: emails.read }))
       : byUser(path, { params: options.params }),
   POST: emails.post,
   DELETE: emails.remove,
 };
 const context = () => ({ permissions: state.permissions });
-const render = (ui: ReactNode) =>
-  draw(ui, {
+const render = (ui: ReactNode) => {
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  if (!emails.reading) {
+    cache.setQueryData(roleEmailKeys.list("c1"), emails.read);
+  }
+  return draw(ui, {
     wrapper: ({ children }) => (
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={cache}>
         <FrappClientProvider client={client as never} chapterId="c1">
           {children}
         </FrappClientProvider>
       </QueryClientProvider>
     ),
   });
+};
 
 /** The page as the Settings window draws it: whatever the address names. */
 function PageAtAddress() {
@@ -154,6 +164,7 @@ describe("Roles and permissions", () => {
   beforeEach(() => {
     presidency.line = null;
     emails.read = { offered: false, emails: [] };
+    emails.reading = null;
     emails.post.mockReset();
     emails.remove.mockReset().mockResolvedValue({});
     fixtures.seedRolesSpec(state, {
@@ -506,17 +517,14 @@ describe("Roles and permissions", () => {
 
   describe("A role's email (#6598)", () => {
     const ADDRESS = "recruitment@example.com";
-    const kept = (role_id: string, google_account = true) => {
+    const kept = (role_id: string, refused = false) => {
       emails.read = {
         offered: true,
-        emails: [{ role_id, email: ADDRESS, google_account }],
+        emails: [{ role_id, email: ADDRESS, refused }],
       };
     };
     const open = (item: string) =>
       render(<RolesPage context={context()} view="role" item={item} />);
-    /** Long enough for the read to have landed. */
-    const read = () =>
-      act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
     const pick = async (name: string) => {
       await userEvent.click(
         await screen.findByRole("button", { name: `More for ${ADDRESS}` }),
@@ -524,9 +532,45 @@ describe("Roles and permissions", () => {
       await userEvent.click(await screen.findByRole("menuitem", { name }));
     };
 
-    it("isn't there before the chapter has a Drive folder, nor on Everyone", async () => {
+    it("lands with the rest of the card, or says it couldn't be read", async () => {
+      let answer: ((given: unknown) => void) | undefined;
+      emails.reading = new Promise((resolve) => {
+        answer = resolve;
+      });
       const { unmount } = open("r-rec");
-      await read();
+      await act(async () => {});
+      expect(screen.queryByText("Held by")).toBeNull();
+      await act(async () => answer!({ data: { offered: true, emails: [] } }));
+      expect(await screen.findByText("Held by")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Email, Add" }),
+      ).toBeInTheDocument();
+      unmount();
+
+      emails.reading = Promise.resolve({ error: { statusCode: 403 } });
+      open("r-rec");
+      expect(
+        await screen.findByText("Couldn't load its email"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Held by")).toBeInTheDocument();
+    });
+
+    it("can only be taken off once the chapter has no Drive folder", async () => {
+      kept("r-rec");
+      emails.read.offered = false;
+      open("r-rec");
+      await userEvent.click(
+        screen.getByRole("button", { name: `More for ${ADDRESS}` }),
+      );
+      expect(
+        (await screen.findAllByRole("menuitem")).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual(["Remove"]);
+    });
+
+    it("isn't there before the chapter has a Drive folder, nor on Everyone", () => {
+      const { unmount } = open("r-rec");
       expect(screen.getByText("Held by")).toBeInTheDocument();
       expect(screen.queryByText("Email")).toBeNull();
       unmount();
@@ -539,7 +583,6 @@ describe("Roles and permissions", () => {
         }),
       ];
       open("r-all");
-      await read();
       expect(screen.getByText("Held by")).toBeInTheDocument();
       expect(screen.queryByText("Email")).toBeNull();
     });
@@ -549,7 +592,7 @@ describe("Roles and permissions", () => {
       emails.post.mockImplementation((path: string) =>
         Promise.resolve({
           data: path.endsWith("/confirm")
-            ? { role_id: "r-rec", email: ADDRESS, google_account: true }
+            ? { role_id: "r-rec", email: ADDRESS, refused: false }
             : { email: ADDRESS, resend_after_seconds: 60 },
         }),
       );
@@ -594,14 +637,18 @@ describe("Roles and permissions", () => {
       expect(
         screen.getByRole("button", { name: `More for ${ADDRESS}` }),
       ).toBeInTheDocument();
-      expect(screen.queryByText("Not a Google account")).toBeNull();
+      expect(
+        screen.queryByText("Google won't share with this email"),
+      ).toBeNull();
     });
 
-    it("says when it is no Google account, and changes from an empty field", async () => {
-      kept("r-rec", false);
+    it("says when Google won't share with it, and changes from an empty field", async () => {
+      kept("r-rec", true);
       open("r-rec");
       expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
-      expect(screen.getByText("Not a Google account")).toBeInTheDocument();
+      expect(
+        screen.getByText("Google won't share with this email"),
+      ).toBeInTheDocument();
       await pick("Change email");
       const dialog = await screen.findByRole("dialog", {
         name: "Change Recruitment Chair's email",

@@ -155,28 +155,31 @@ A switch in Settings, **Access in Drive follows Frapp**, makes who can open each
 
 - It takes Manage documents and seeing every synced folder, because the officer decides for all of them and the review names them all.
 - The officer first reads who loses access, who gets it and who has no Google account. Reading the folders for that changes nothing in Drive.
-- Turn on is refused when who would lose access isn't what the officer was shown, or the folders were read over an hour ago. The officer looks at the new list first. A review nobody answers is dropped after a day.
+- Turn on is refused when it would do anything the officer wasn't shown, or the folders were read over an hour ago. The officer looks at the new list first. A review nobody answers is dropped after a day.
 - It is refused while a synced file has a list of its own. The refusal names the files, and each has to be set back to the same as its folder first.
 - It works only on a folder in a My Drive. In a shared drive an Editor can't limit a folder, so a folder there only syncs.
 - It takes a folder a sync has finished on, with no folder in it that Google won't open for Frapp, however many there are. Frapp can't look after a folder it can't open.
+- It is refused while another chapter's connected folder sits inside this one, because whoever opens a folder in Drive opens what is in it.
 
 ### While it is on
 
 - Someone with no Google account Frapp could share with is asked to link one when they press Open in Google Drive, and never at sign-up. Whoever holds a role that has an email isn't asked. A file added by link isn't asked about, because its sharing isn't Frapp's.
-- A change that could move someone's access reaches Drive within a few minutes: a member, a role, a pledge class, a folder's lists or place, a role's email or a Google sign-in. Database triggers mark the chapter in the same save. Anything new that decides who sees a folder has to mark it too (`mark_drive_access_due`), or Drive is a day behind.
+- A change that could move someone's access reaches Drive within a few minutes: a member, a role, a pledge class, a folder's lists or place, a role's email or a Google sign-in. Database triggers mark the chapter as the save commits, never in the middle of it, so two officers saving at once don't wait on each other. Anything new that decides who sees a folder has to mark it too (`mark_drive_access_due`), or Drive is a day behind.
 - Every folder is read again about once a day, at a time of the chapter's own, so a change made by hand in Drive is put back then, or sooner when something changes in Frapp.
 - People who should open nothing any more come off first. After each change to Drive, nobody can open a folder they couldn't before and shouldn't, so a run can stop anywhere.
-- When Google refuses one folder, that one is left as it is, the others still follow, and Settings names it.
+- Nobody comes off until Google has taken one account Frapp wants there. Until then Frapp only adds people.
+- When Google refuses one folder, that one is left as it is, the others still follow, and Settings names it to an officer who sees it in Frapp.
 - Whatever stops it, such as Frapp made a Viewer again, is tried again within minutes, then every hour.
 - While someone who should open nothing can still open a folder, what Frapp can retry is tried at least every ten minutes, and a run that fails after fifteen reports it as an error.
-- An address Google says is no Google account gets nothing and is asked about again at the daily check.
+- An address Google won't share with, most often because it is no Google account, gets nothing and doesn't hold up the folder. Settings names whose it is, and it is asked about again at the daily check.
+- When a folder is moved out of the connected one, whoever Frapp added comes off it once, and it is then left alone. Anyone else on it stays.
 - With no Google account on any member or role, Frapp changes nothing, because following that would empty the Drive.
 
 ### When it ends
 
 - Turning it off, or disconnecting the folder, leaves everyone the access they have in Drive.
 - A chapter that isn't paying can turn it off and not on. While it is on it keeps following, so whoever leaves still loses access.
-- Losing sight of the folder stops it until Frapp can see the folder again.
+- Losing sight of the folder stops it until Frapp can see the folder again, which it keeps looking for.
 
 ## Google Drive file by link
 

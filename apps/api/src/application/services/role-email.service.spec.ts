@@ -86,10 +86,19 @@ describe('RoleEmailService', () => {
       discardCode: jest.fn(),
     };
     confirmCode = jest.fn(
-      async ({ roleId, codeHash }: { roleId: string; codeHash: string }) => {
+      async ({
+        roleId,
+        codeHash,
+        mailbox,
+      }: {
+        roleId: string;
+        codeHash: string;
+        mailbox: string;
+      }) => {
         if (codeHash !== hashSchoolCode('salt', CODE)) {
           return { ok: false, reason: 'wrong_code' };
         }
+        refused = refused.filter((each) => each.email !== mailbox);
         keep(roleId, 'money@school.test');
         return { ok: true, email: 'money@school.test' };
       },
@@ -117,9 +126,6 @@ describe('RoleEmailService', () => {
       } as unknown as IChapterDriveRepository,
       {
         findAccounts: async () => refused,
-        forgetAccount: async (_chapter: string, mailbox: string) => {
-          refused = refused.filter((each) => each.email !== mailbox);
-        },
       } as unknown as IChapterDriveAccessRepository,
       new EmailCodeService(
         codes as unknown as IContactEmailRepository,
@@ -190,6 +196,22 @@ describe('RoleEmailService', () => {
       },
     );
 
+    it('refuses an address on a lower role that carries what they don’t hold, and lets them take one off', async () => {
+      const role = ROLE.treasuryAssistant;
+      keep(role, 'old@school.test');
+
+      await expect(send(role, USER.riskChair)).rejects.toThrow(
+        'You can only add an email to a role whose permissions you hold: billing:view.',
+      );
+      await expect(confirm(role, USER.riskChair)).rejects.toThrow(
+        NotAllowedError,
+      );
+      expect(kept.get(role)?.email).toBe('old@school.test');
+
+      await service.remove(CHAPTER_ID, role, USER.riskChair);
+      expect(kept.size).toBe(0);
+    });
+
     it('lets the President set their own role’s, and an officer one below theirs', async () => {
       await expect(send(ROLE.president)).resolves.toMatchObject({
         email: 'money@school.test',
@@ -227,7 +249,7 @@ describe('RoleEmailService', () => {
       await expect(confirm(ROLE.treasurer)).resolves.toEqual({
         role_id: ROLE.treasurer,
         email: 'money@school.test',
-        google_account: true,
+        refused: false,
       });
 
       expect(codes.findLatestCode).toHaveBeenCalledWith(
@@ -254,13 +276,13 @@ describe('RoleEmailService', () => {
         { email: 'money@school.test', refused_at: '2027-01-01T00:00:00.000Z' },
       ];
       await expect(service.list(CHAPTER_ID)).resolves.toMatchObject({
-        emails: [{ google_account: false }],
+        emails: [{ refused: true }],
       });
 
       await confirm(ROLE.treasurer);
 
       await expect(service.list(CHAPTER_ID)).resolves.toMatchObject({
-        emails: [{ google_account: true }],
+        emails: [{ refused: false }],
       });
     });
 
@@ -283,6 +305,7 @@ describe('RoleEmailService', () => {
         codeId: 'code-1',
         codeHash: hashSchoolCode('salt', '000000'),
         maxAttempts: SCHOOL_CODE_MAX_ATTEMPTS,
+        mailbox: 'money@school.test',
       });
       expect(kept.get(ROLE.treasurer)?.email).toBe('old@school.test');
       expect(audit.record).not.toHaveBeenCalled();
@@ -333,7 +356,7 @@ describe('RoleEmailService', () => {
         {
           role_id: ROLE.treasurer,
           email: 'money@school.test',
-          google_account: true,
+          refused: false,
         },
       ];
       await expect(service.list(CHAPTER_ID)).resolves.toEqual({
@@ -353,7 +376,7 @@ describe('RoleEmailService', () => {
         { email: 'themoney@gmail.com', refused_at: '2027-01-01T00:00:00.000Z' },
       ];
       await expect(service.list(CHAPTER_ID)).resolves.toMatchObject({
-        emails: [{ google_account: false }],
+        emails: [{ refused: true }],
       });
     });
   });

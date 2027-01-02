@@ -57,17 +57,24 @@ export function mailboxOf(email: string): string {
 }
 
 /**
- * How long an address Google called no Google account is left alone. Under a
- * day, so each daily check asks once more.
+ * How long an address Google refused is left alone. Under a day, so each daily
+ * check asks once more.
  */
 const REFUSED_FOR_MS = 16 * 60 * 60 * 1000;
 
 /**
  * The name an address goes by: Google's id for the account once it is known
  * (the same on every folder, and through a change of address), until then the
- * mailbox. Null for an address Google just said is no Google account.
+ * mailbox. Null for an address Google just refused.
  */
 export type DriveAccountNames = (email: string) => string | null;
+
+const MAILBOX = 'mailbox:';
+/** The name of an account Google hasn't given an id for yet. */
+export const mailboxName = (email: string): string =>
+  `${MAILBOX}${mailboxOf(email)}`;
+/** Whether a name is Google's own id: there is an account, and it takes it. */
+export const isGoogleId = (name: string): boolean => !name.startsWith(MAILBOX);
 
 /**
  * @param stored What Frapp kept from sharing with these addresses before.
@@ -102,7 +109,7 @@ export function driveAccountNames(
   return (email) => {
     const mailbox = mailboxOf(email);
     if (refused.has(mailbox)) return null;
-    return ids.get(mailbox) ?? `mailbox:${mailbox}`;
+    return ids.get(mailbox) ?? mailboxName(mailbox);
   };
 }
 

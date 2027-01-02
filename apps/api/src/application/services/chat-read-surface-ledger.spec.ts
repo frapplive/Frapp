@@ -1152,13 +1152,14 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
-  // "You're now Treasurer", to whoever just got a role with an email (#6598).
+  // "You're now Treasurer" and "Change treasurer@…'s password", to whoever just
+  // got a role with an email (#6598).
   'application/services/role-email.service.ts': {
     calls: 1,
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Names the role, and no one else. The address is never in it.',
+        why: 'Names the role and its own email, and no one else.',
       },
     ],
   },

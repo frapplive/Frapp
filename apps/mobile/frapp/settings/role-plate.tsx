@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TieredRole } from "@repo/hooks/role-tiers";
 import { useRoleHolders, type RoleHolder } from "@repo/hooks/use-role-holders";
-import { useRoleEmail } from "@repo/hooks/use-role-emails";
+import type { RoleEmailKept } from "@repo/hooks/use-role-emails";
 import type { RoleTierChoices, RoleView } from "@repo/hooks/use-role-view";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -42,16 +42,17 @@ export function RolePlate({
   data,
   role,
   view,
+  email,
   isOffline,
 }: {
   data: RolesPageData;
   role: TieredRole;
   view: RoleView;
+  email: RoleEmailKept;
   isOffline: boolean;
 }) {
   const { lockedReason } = view;
   const shade = roleColorOrNull(role.color);
-  const email = useRoleEmail(role, data.canManage);
   return (
     <AtInset>
       <Plate
@@ -82,7 +83,7 @@ export function RolePlate({
         }
       >
         <HeldBy data={data} role={role} writable={view.writable} />
-        {email.offered ? (
+        {email.offered || email.email !== null ? (
           <RoleEmail
             role={role}
             view={view}

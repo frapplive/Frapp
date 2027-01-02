@@ -19,6 +19,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
+import { LockedHere } from "@repo/ui/web/locked";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
@@ -149,12 +150,16 @@ export function DriveSettingsView({
             metaTone={access.warns ? "warn" : undefined}
             wrap="whole"
             trailing={
-              <Switch
-                label={DRIVE_ACCESS_WORDS.follow}
-                checked={access.on}
-                disabled={access.busy || isOffline}
-                onCheckedChange={access.flip}
-              />
+              // A chat only chapter can't change this page, but it can still
+              // turn this off.
+              <LockedHere value={null}>
+                <Switch
+                  label={DRIVE_ACCESS_WORDS.follow}
+                  checked={access.on}
+                  disabled={access.busy || isOffline}
+                  onCheckedChange={access.flip}
+                />
+              </LockedHere>
             }
           />
         ) : null}

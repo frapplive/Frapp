@@ -42,6 +42,7 @@ const connection = (
   synced_count: 0,
   skipped_count: 0,
   folders_left_out: 0,
+  folders_elsewhere: 0,
   created_at: createdAt,
 });
 

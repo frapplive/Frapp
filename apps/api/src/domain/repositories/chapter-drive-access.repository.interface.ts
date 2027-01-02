@@ -85,7 +85,7 @@ export interface IChapterDriveAccessRepository {
   deleteFolder(chapterId: string, driveFolderId: string): Promise<void>;
   findAccounts(chapterId: string): Promise<ChapterDriveAccessAccount[]>;
   saveAccount(account: ChapterDriveAccessAccount): Promise<void>;
-  /** Forgets that Google refused a mailbox, so it is asked again. */
+  /** Forgets a mailbox that no longer needs the Drive. */
   forgetAccount(chapterId: string, mailbox: string): Promise<void>;
   /** Each member's own Google account, from how they sign in. */
   findGoogleAccounts(

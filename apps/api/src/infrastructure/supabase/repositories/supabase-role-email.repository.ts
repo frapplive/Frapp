@@ -42,6 +42,7 @@ export class SupabaseRoleEmailRepository implements IRoleEmailRepository {
     codeId: string;
     codeHash: string;
     maxAttempts: number;
+    mailbox: string;
   }): Promise<ConfirmRoleEmailCodeResult> {
     const { data, error } = await this.supabase.rpc('confirm_role_email_code', {
       p_user_id: input.userId,
@@ -49,6 +50,7 @@ export class SupabaseRoleEmailRepository implements IRoleEmailRepository {
       p_code_id: input.codeId,
       p_code_hash: input.codeHash,
       p_max_attempts: input.maxAttempts,
+      p_mailbox: input.mailbox,
     });
     if (error) throw new SupabaseQueryError(error);
     return data as unknown as ConfirmRoleEmailCodeResult;

@@ -7,6 +7,7 @@ const record = vi.hoisted(() => vi.fn());
 vi.mock("@repo/observability/identified-posthog", () => ({ record }));
 
 import type { DriveAccess, DriveAccessReview } from "./drive-access";
+import { documentsSummaryKey } from "./use-documents";
 import { useDriveAccessReview, useDriveAccessSwitch } from "./use-drive-access";
 import { useGoogleDriveStatus } from "./use-google-drive";
 
@@ -33,6 +34,7 @@ const access = (over: Partial<DriveAccess> = {}): DriveAccess => ({
   checked_at: null,
   problem: null,
   problem_folder: null,
+  refused: [],
   ...over,
 });
 const ON = access({
@@ -177,6 +179,22 @@ describe("the switch (#6598)", () => {
     expect(record.mock.calls).toEqual([
       ["drive-access", { action: "review", ok: true }],
     ]);
+  });
+
+  it("opens nothing once the officer has left the page", async () => {
+    const { result, unmount } = await drawSwitch();
+    let answer: ((given: Answer) => void) | undefined;
+    api.POST.mockReturnValue(
+      new Promise<Answer>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    act(() => result.current.flip());
+    await pass();
+    unmount();
+    answer?.(ok(reading(0)));
+    await pass();
+    expect(onReview).not.toHaveBeenCalled();
   });
 
   it("asks for Editor first, and goes on once Frapp is one", async () => {
@@ -487,8 +505,27 @@ describe("the review", () => {
     return view;
   };
 
+  it("moves nobody who left before it answered, and still says it is on", async () => {
+    const { result, unmount } = await ready();
+    let answer: ((given: Answer) => void) | undefined;
+    api.POST.mockReturnValue(
+      new Promise<Answer>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    act(() => result.current.review.turnOn.press());
+    await pass();
+    unmount();
+    answer?.(ok(ON));
+    await pass();
+    expect(tell.mock.calls).toEqual([["Access in Drive follows Frapp"]]);
+    expect(onTurnedOn).not.toHaveBeenCalled();
+  });
+
   it("turns on with what was seen, keeps the new status, and goes back", async () => {
-    const { result } = await ready();
+    const { result, queryClient } = await ready();
+    // Resources reads from it whether a file's folder is followed.
+    queryClient.setQueryData(documentsSummaryKey("c1"), {});
     const updating = access({
       state: "on",
       updating: true,
@@ -505,6 +542,9 @@ describe("the review", () => {
     expect(asked("GET", "/v1/google-drive")).toBe(1);
     expect(tell.mock.calls).toEqual([["Access in Drive follows Frapp"]]);
     expect(onTurnedOn).toHaveBeenCalledOnce();
+    expect(
+      queryClient.getQueryState(documentsSummaryKey("c1"))?.isInvalidated,
+    ).toBe(true);
     expect(record.mock.calls).toEqual([
       ["drive-access", { action: "on", ok: true }],
     ]);

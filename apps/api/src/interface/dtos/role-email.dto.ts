@@ -6,9 +6,9 @@ export class RoleEmailDto {
   @ApiProperty() email: string;
   @ApiProperty({
     description:
-      'False once Google said the address is no Google account, so it opens nothing in Drive',
+      'Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account.',
   })
-  google_account: boolean;
+  refused: boolean;
 }
 
 export class RoleEmailsDto {

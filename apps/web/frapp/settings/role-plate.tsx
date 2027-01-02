@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TieredRole } from "@repo/hooks/role-tiers";
-import { useRoleEmail } from "@repo/hooks/use-role-emails";
+import type { RoleEmailKept } from "@repo/hooks/use-role-emails";
 import { useRoleHolders, type RoleHolder } from "@repo/hooks/use-role-holders";
 import {
   type RoleTierChoices,
@@ -44,16 +44,17 @@ export function RolePlate({
   data,
   role,
   view,
+  email,
   isOffline,
 }: {
   data: RolesPageData;
   role: TieredRole;
   view: RoleModel;
+  email: RoleEmailKept;
   isOffline: boolean;
 }) {
   const { lockedReason } = view;
   const shade = roleColorOrNull(role.color);
-  const email = useRoleEmail(role, data.canManage);
   return (
     <Plate
       color={data.hues.get(role.id) ?? UNCOLORED}
@@ -82,7 +83,7 @@ export function RolePlate({
       }
     >
       <HeldBy data={data} role={role} writable={view.writable} />
-      {email.offered ? (
+      {email.offered || email.email !== null ? (
         <RoleEmailRow
           role={role}
           kept={email}

@@ -14,6 +14,7 @@ import {
   GoogleDriveAccessRunService,
 } from '../services/google-drive/google-drive-access-run.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runJob } from '../../infrastructure/observability/run-job';
 import { ReportedCron } from './reported-cron.decorator';
 import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 
@@ -83,8 +84,12 @@ export class GoogleDriveAccessSweepService implements OnApplicationShutdown {
         DRIVE_ACCESS_LEASE_SECONDS,
       );
       for (const chapter of claimed) {
-        const run = this.runs
-          .process(chapter)
+        // A row of its own for each run: how long it took and what it did.
+        const run = runJob(
+          'google-drive-access-pass',
+          { chapterId: chapter.chapter_id },
+          () => this.runs.process(chapter),
+        )
           .then(() => undefined)
           .catch((error: unknown) => {
             reportCaughtFailure(this.logger, {

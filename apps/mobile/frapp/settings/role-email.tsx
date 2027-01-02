@@ -5,7 +5,7 @@ import {
   ROLE_EMAIL_WORDS as WORDS,
   useRemoveRoleEmail,
   useRoleEmailForm,
-  type useRoleEmail,
+  type RoleEmailKept,
 } from "@repo/hooks/use-role-emails";
 import type { RoleView } from "@repo/hooks/use-role-view";
 import { LOCKED_WORDS, OFFLINE_WORD } from "@repo/validation";
@@ -30,12 +30,12 @@ const tell = tellAs("role-email: line");
 export function RoleEmail({
   role,
   view,
-  kept: { email, notGoogle },
+  kept: { offered, email, refused },
   isOffline,
 }: {
   role: TieredRole;
   view: RoleView;
-  kept: ReturnType<typeof useRoleEmail>;
+  kept: RoleEmailKept;
   isOffline: boolean;
 }) {
   /** The title of the sheet an address is typed in, while it is open. */
@@ -73,21 +73,25 @@ export function RoleEmail({
         <PlateRow
           label={WORDS.label}
           value={email}
-          note={notGoogle ? WORDS.notGoogle : undefined}
+          note={refused ? WORDS.refused : undefined}
         >
           <MoreMenu
             size="small"
             track="role-email: more"
             label={WORDS.more(email)}
             entries={[
-              {
-                label: WORDS.change,
-                icon: "edit",
-                disabled: isOffline,
-                detail: isOffline ? OFFLINE_WORD : undefined,
-                onSelect: () => type(WORDS.changeTitle(role.name)),
-              },
-              "separator",
+              ...(offered
+                ? [
+                    {
+                      label: WORDS.change,
+                      icon: "edit",
+                      disabled: isOffline,
+                      detail: isOffline ? OFFLINE_WORD : undefined,
+                      onSelect: () => type(WORDS.changeTitle(role.name)),
+                    } as const,
+                    "separator" as const,
+                  ]
+                : []),
               {
                 label: WORDS.remove,
                 icon: "delete",

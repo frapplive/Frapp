@@ -62,6 +62,8 @@ export interface DriveTree {
    * isn't in `files` may still be in Drive, so the read can't say what left.
    */
   unopened: Set<string>;
+  /** How many folders were left to the chapter that connected them first. */
+  elsewhere: number;
 }
 
 /**
@@ -94,6 +96,7 @@ export async function readDriveTree(
     files: [],
     skipped: 0,
     unopened: new Set(),
+    elsewhere: 0,
   };
   // An item in two places counts once, and a folder below itself ends there.
   const seen = new Set<string>([root.id]);
@@ -130,7 +133,10 @@ export async function readDriveTree(
         if (seen.has(item.id)) continue;
         seen.add(item.id);
         if (item.mimeType === GOOGLE_DRIVE_FOLDER_MIME) {
-          if (leave.folders.has(item.id)) continue;
+          if (leave.folders.has(item.id)) {
+            tree.elsewhere += 1;
+            continue;
+          }
           const name = cleanName(item.name) || 'Untitled folder';
           const found: PlannedFolder = {
             driveId: item.id,

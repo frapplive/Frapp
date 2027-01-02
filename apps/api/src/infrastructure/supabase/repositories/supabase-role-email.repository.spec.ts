@@ -60,6 +60,7 @@ describe('SupabaseRoleEmailRepository — tenant scope', () => {
         codeId: 'code',
         codeHash: 'hash',
         maxAttempts: 5,
+        mailbox: 'president@school.test',
       }),
     ).resolves.toEqual({ ok: false, reason: 'incorrect' });
     expect(harness.rpcCalls).toEqual([
@@ -71,6 +72,7 @@ describe('SupabaseRoleEmailRepository — tenant scope', () => {
           p_code_id: 'code',
           p_code_hash: 'hash',
           p_max_attempts: 5,
+          p_mailbox: 'president@school.test',
         },
       },
     ]);

@@ -18,10 +18,10 @@ const sayFailed = vi.fn();
 
 const TREASURER = { id: "r-treasurer" };
 const ADDRESS = "treasurer@example.com";
-const kept = (role_id: string, email: string, google_account = true) => ({
+const kept = (role_id: string, email: string, refused = false) => ({
   role_id,
   email,
-  google_account,
+  refused,
 });
 const emails = (...list: ReturnType<typeof kept>[]) => ({
   data: { offered: true, emails: list },
@@ -41,7 +41,7 @@ function draw({
   role = TREASURER,
   canManage = true,
 }: {
-  role?: Parameters<typeof useRoleEmail>[0];
+  role?: NonNullable<Parameters<typeof useRoleEmail>[0]>;
   canManage?: boolean;
 } = {}) {
   const queryClient = createTestQueryClient();
@@ -72,20 +72,41 @@ describe("a role's email on its page (#6598)", () => {
     expect(before.result.current.row.offered).toBe(false);
     before.unmount();
 
-    api.GET.mockResolvedValue(emails(kept(TREASURER.id, ADDRESS, false)));
+    api.GET.mockResolvedValue(emails(kept(TREASURER.id, ADDRESS, true)));
     const { result } = draw();
-    expect(result.current.row.offered).toBe(false);
+    expect(result.current.row).toMatchObject({ coming: true, offered: false });
     await waitFor(() => expect(result.current.row.offered).toBe(true));
-    expect(result.current.row).toEqual({
+    expect(result.current.row).toMatchObject({
+      coming: false,
+      failed: null,
       offered: true,
       email: ADDRESS,
-      notGoogle: true,
+      refused: true,
     });
-    expect(result.current.other).toEqual({
+    expect(result.current.other).toMatchObject({
       offered: true,
       email: null,
-      notGoogle: false,
+      refused: false,
     });
+  });
+
+  it("is still there once the chapter has no folder, for whoever takes it off", async () => {
+    const left = emails(kept(TREASURER.id, ADDRESS));
+    api.GET.mockResolvedValue({ data: { ...left.data, offered: false } });
+    const { result } = draw();
+    await waitFor(() => expect(result.current.row.email).toBe(ADDRESS));
+    expect(result.current.row.offered).toBe(false);
+  });
+
+  it("says it couldn't be read, and reads it again", async () => {
+    api.GET.mockResolvedValue({ error: { statusCode: 500 } });
+    const { result } = draw();
+    await waitFor(() => expect(result.current.row.failed).not.toBeNull());
+    expect(result.current.row.coming).toBe(false);
+    api.GET.mockResolvedValue(emails(kept(TREASURER.id, ADDRESS)));
+    act(() => result.current.row.failed!.retry());
+    await waitFor(() => expect(result.current.row.email).toBe(ADDRESS));
+    expect(result.current.row.failed).toBeNull();
   });
 
   it("isn't for Everyone", async () => {
@@ -153,10 +174,10 @@ describe("changing a role's email", () => {
     api.POST.mockResolvedValueOnce({ data: kept(TREASURER.id, ADDRESS) });
     await act(async () => result.current.form.check("123456"));
     await waitFor(() =>
-      expect(result.current.row).toEqual({
+      expect(result.current.row).toMatchObject({
         offered: true,
         email: ADDRESS,
-        notGoogle: false,
+        refused: false,
       }),
     );
   });
@@ -211,10 +232,10 @@ describe("changing a role's email", () => {
       params: { path: { id: TREASURER.id } },
     });
     await waitFor(() =>
-      expect(result.current.row).toEqual({
+      expect(result.current.row).toMatchObject({
         offered: true,
         email: null,
-        notGoogle: false,
+        refused: false,
       }),
     );
     expect(result.current.other.email).toBe("rush@example.com");

@@ -90,6 +90,7 @@ import {
   setAddress,
   useAddressSearchParams,
 } from "@/tests/address-search-params";
+import { PageLock } from "../settings/page-lock";
 import { ResourcesPage } from "../settings/resources-page";
 import { DriveAccessPane, DrivePane } from "./drive-settings";
 
@@ -105,6 +106,7 @@ const OFF: DriveAccess = {
   checked_at: null,
   problem: null,
   problem_folder: null,
+  refused: [],
 };
 const ON: DriveAccess = {
   ...OFF,
@@ -265,11 +267,6 @@ describe("Access in Drive follows Frapp, the switch", () => {
     );
     expect(window.location.search).toBe("?tab=documents&view=drive");
     expect(await follows()).not.toBeChecked();
-    expect(
-      screen.getByText(
-        "A change to a folder's permissions here changes who can open it in Drive.",
-      ),
-    ).toBeInTheDocument();
     await userEvent.click(await follows());
     expect(
       await screen.findByRole("heading", { name: "Review access in Drive" }),
@@ -363,7 +360,13 @@ describe("Access in Drive follows Frapp, the switch", () => {
     expect(screen.queryByRole("switch")).toBeNull();
     view.unmount();
     state.access = ON;
-    renderAt(DRIVE);
+    setAddress(DRIVE);
+    // As the Settings window draws it, with the whole page locked.
+    render(
+      <PageLock page="resources">
+        <PageAtAddress />
+      </PageLock>,
+    );
     expect(await follows()).toBeEnabled();
   });
 });

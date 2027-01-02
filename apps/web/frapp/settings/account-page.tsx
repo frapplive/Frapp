@@ -20,7 +20,6 @@ import { useContactEmails } from "@repo/hooks/use-contact-email";
 import { useCouncilEmailComing } from "@repo/hooks/use-council-officers";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
 import { CONTROL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
-import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLeaveAccount } from "../gate/use-leave-account";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
@@ -39,7 +38,7 @@ import { errorToast, toast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
-import { useLinkSignIn } from "./use-link-sign-in";
+import { useLinkSignIn, useLinkSignInReturn } from "./use-link-sign-in";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
@@ -113,15 +112,7 @@ function SignInMethods({
 }: {
   methods: ReturnType<typeof useSignInMethods>;
 }) {
-  // How a Link round trip ended, said once (`lib/linked-apps/returns.ts`).
-  useSignInLinkReturn(({ label, failure }) =>
-    (failure ? errorToast : toast)({
-      line: failure
-        ? `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError({ code: failure }, label)}`
-        : SIGN_IN_LINK_COPY.linked(label),
-      track: "account-page: link failed title",
-    }),
-  );
+  useLinkSignInReturn();
   const queryClient = useQueryClient();
   const [unlinking, setUnlinking] = useState<LinkableSignInMethodKey | null>(
     null,

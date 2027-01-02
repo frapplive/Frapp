@@ -2,25 +2,21 @@
 
 import { record } from "@repo/observability/identified-posthog";
 import type { components } from "@repo/api-sdk";
-import {
-  CONTACT_EMAIL_CODE_LENGTH,
-  CONTACT_EMAIL_REFUSAL_COPY,
-  isContactEmailAddress,
-  isEveryoneRole,
-} from "@repo/validation";
+import { isEveryoneRole } from "@repo/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useEmailCodeForm } from "./email-code-form";
-import { ACCOUNT_PAGE_WORDS } from "./settings-user-pages";
+import { onFirstTry, useFailedRead } from "./first-try";
+import { CONTACT_EMAIL_FORM } from "./use-contact-email";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
  * The email a role keeps when its officer changes (#6598;
  * `spec/behavior/rbac.md` § A role's email): a Google account that opens the
  * role's folders in the chapter's Drive. It is a row on the role's page, once
- * the chapter has connected a folder.
+ * the chapter has connected a folder, and for as long as the role keeps one.
  */
-const roleEmailKeys = createChapterQueryKeys("role-emails");
+export const roleEmailKeys = createChapterQueryKeys("role-emails");
 
 type RoleEmails = components["schemas"]["RoleEmailsDto"];
 type RoleEmail = components["schemas"]["RoleEmailDto"];
@@ -31,7 +27,7 @@ export const ROLE_EMAIL_WORDS = {
   change: "Change email",
   remove: "Remove",
   removeTitle: "Remove this email?",
-  notGoogle: "Not a Google account",
+  refused: "Google won't share with this email",
   addTitle: (role: string) => `Add an email to ${role}`,
   changeTitle: (role: string) => `Change ${role}'s email`,
   line: "For this role's folders in Google Drive.",
@@ -40,6 +36,7 @@ export const ROLE_EMAIL_WORDS = {
   saved: "Email added",
   more: (email: string) => `More for ${email}`,
   removeFailed: "Couldn't remove the email",
+  readFailed: "Couldn't load its email",
 } as const;
 
 function useRoleEmails({ enabled }: { enabled: boolean }) {
@@ -57,24 +54,30 @@ function useRoleEmails({ enabled }: { enabled: boolean }) {
   });
 }
 
-/**
- * One role's row. `offered` is whether it is there at all: not for Everyone,
- * who have no inbox of their own, and not before the chapter has a Drive folder.
- */
+/** One role's email. Everyone has none: they have no inbox of their own. */
 export function useRoleEmail(
-  role: { id: string; system_key?: string | null },
+  /** Null while the roles are still being read. */
+  role: { id: string; system_key?: string | null } | null,
   /** Holds `roles:manage`, which the read asks for. */
   canManage: boolean,
 ) {
-  const everyone = isEveryoneRole(role);
+  const everyone = role !== null && isEveryoneRole(role);
   const emails = useRoleEmails({ enabled: canManage && !everyone });
-  const kept = emails.data?.emails.find((each) => each.role_id === role.id);
+  const failed = useFailedRead(emails);
+  const read = everyone ? undefined : emails.data;
+  const kept = read?.emails.find((each) => each.role_id === role?.id);
   return {
-    offered: !everyone && (emails.data?.offered ?? false),
+    /** Out for the first time, so the page it is on waits. */
+    coming: onFirstTry(emails),
+    failed: everyone ? null : failed,
+    /** One can be added or changed: the chapter has a Drive folder. */
+    offered: read?.offered ?? false,
     email: kept?.email ?? null,
-    notGoogle: kept?.google_account === false,
+    refused: kept?.refused ?? false,
   };
 }
+
+export type RoleEmailKept = ReturnType<typeof useRoleEmail>;
 
 const recordAs = (action: "send" | "confirm" | "remove") => ({
   onSuccess: () => record("role-email", { action, ok: true }),
@@ -144,16 +147,7 @@ export function useRoleEmailForm({
     onError: confirmed.onError,
   });
   return useEmailCodeForm({
-    words: {
-      send: ACCOUNT_PAGE_WORDS.contactEmailSendCode,
-      confirm: ACCOUNT_PAGE_WORDS.contactEmailConfirm,
-      notAnEmail: CONTACT_EMAIL_REFUSAL_COPY.invalid,
-      sendFailed: ACCOUNT_PAGE_WORDS.contactEmailSendFailed,
-      confirmFailed: ACCOUNT_PAGE_WORDS.contactEmailConfirmFailed,
-    },
-    codeLength: CONTACT_EMAIL_CODE_LENGTH,
-    refusals: "contact_email.",
-    isEmail: isContactEmailAddress,
+    ...CONTACT_EMAIL_FORM,
     send,
     confirm,
     onConfirmed: onSaved,

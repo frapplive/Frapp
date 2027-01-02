@@ -1,6 +1,7 @@
 import type { ChapterDriveAccess } from '#domain/entities/chapter-drive-access.entity';
 import type { IChapterDriveAccessRepository } from '#domain/repositories/chapter-drive-access.repository.interface';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
+import { rowsWritten } from '#test/helpers/written-rows';
 import {
   DRIVE_ACCESS_LEASE_SECONDS,
   type GoogleDriveAccessRunService,
@@ -111,6 +112,29 @@ describe('GoogleDriveAccessSweepService', () => {
     await expect(sweep.idle()).resolves.toBeUndefined();
     await sweep.sweep(NOW);
     expect(claim).toHaveBeenLastCalledWith(NOW, 3, DRIVE_ACCESS_LEASE_SECONDS);
+  });
+
+  it('leaves a row for each run, saying how it ended', async () => {
+    due = ['a', 'b'];
+    const sweep = replica();
+    jest.spyOn(sweep['logger'], 'error').mockImplementation(() => undefined);
+
+    const rows = await rowsWritten(async () => {
+      await sweep.sweep(NOW);
+      going.get('a')!.end();
+      await settled();
+      going.get('b')!.fail(new Error('database away'));
+      await sweep.idle();
+    });
+
+    expect(
+      rows
+        .filter(({ kind }) => kind === 'job')
+        .map(({ name, outcome }) => [name, outcome]),
+    ).toEqual([
+      ['google-drive-access-pass', 'ok'],
+      ['google-drive-access-pass', 'failed'],
+    ]);
   });
 
   it('keeps its room when a claim fails', async () => {

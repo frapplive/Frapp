@@ -108,6 +108,7 @@ export class GoogleDriveService {
 
   async status(
     chapterId: string,
+    userId: string,
     now = new Date(),
   ): Promise<GoogleDriveStatus> {
     const available = this.drive.isConfigured();
@@ -124,7 +125,7 @@ export class GoogleDriveService {
           }
         : null,
       connection: live ? toStatus(live, now, available) : null,
-      access: live ? await this.access.status(chapterId, now) : null,
+      access: live ? await this.access.status(chapterId, userId, now) : null,
     };
   }
 
@@ -164,7 +165,7 @@ export class GoogleDriveService {
     await this.refuseIfTaken(chapterId, folder);
     await this.requireProof(chapterId, folder);
     await this.save(chapterId, userId, folder, list);
-    return this.status(chapterId);
+    return this.status(chapterId, userId);
   }
 
   /**
@@ -228,7 +229,7 @@ export class GoogleDriveService {
       // Active again and due now, so the panel shows it syncing at once; a
       // pass that still can't see it turns it back.
       await this.connections.restoreAccess(chapterId, new Date());
-      return this.status(chapterId);
+      return this.status(chapterId, userId);
     }
     try {
       await this.save(chapterId, userId, folder, list);
@@ -251,7 +252,7 @@ export class GoogleDriveService {
       }
       throw error;
     }
-    return this.status(chapterId);
+    return this.status(chapterId, userId);
   }
 
   /**
@@ -533,12 +534,12 @@ export class GoogleDriveService {
   }
 
   /** Brings the next sync forward to the worker's next pass. */
-  async syncNow(chapterId: string): Promise<GoogleDriveStatus> {
+  async syncNow(chapterId: string, userId: string): Promise<GoogleDriveStatus> {
     this.requireAvailable();
     if (!(await this.connections.markDue(chapterId, new Date()))) {
       throw new NotFoundError('No Drive folder is connected.');
     }
-    return this.status(chapterId);
+    return this.status(chapterId, userId);
   }
 
   /**

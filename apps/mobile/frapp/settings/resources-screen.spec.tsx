@@ -105,6 +105,7 @@ const ACCESS = {
   checked_at: null,
   problem: null,
   problem_folder: null,
+  refused: [],
 };
 
 const CONNECTED = {
@@ -278,13 +279,10 @@ describe("the phone's Chapter › Resources", () => {
       response: { status: 409 },
     });
 
-    it("is the folder's last row, off, saying what it does", async () => {
+    it("is the folder's last row, and off", async () => {
       await draw(<DriveScreen />);
       const said = screenText(tree!);
       expect(said.indexOf("Permissions")).toBeLessThan(said.indexOf(FOLLOW));
-      expect(said).toContain(
-        "A change to a folder's permissions here changes who can open it in Drive.",
-      );
       expect(follow()!.props.value).toBe(false);
     });
 
@@ -299,6 +297,29 @@ describe("the phone's Chapter › Resources", () => {
       expect(router.push).toHaveBeenCalledWith(
         "/settings-page?page=resources&view=drive-access",
       );
+    });
+
+    it("opens nothing over the page the officer went to meanwhile", async () => {
+      let answer: ((given: unknown) => void) | undefined;
+      api.POST.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await draw(<DriveScreen />);
+      await flip(true);
+      const { __blur, __refocus } =
+        (await import("expo-router")) as unknown as {
+          __blur: () => void;
+          __refocus: () => void;
+        };
+      act(() => __blur());
+      await act(async () => {
+        answer!({ data: { ready: false } });
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+      expect(router.push).not.toHaveBeenCalled();
+      act(() => __refocus());
     });
 
     it("turns off at once, and says nobody's access changed", async () => {
@@ -343,6 +364,24 @@ describe("the phone's Chapter › Resources", () => {
             "Make Frapp an Editor of the folder in Google Drive",
       )[0];
       expect(StyleSheet.flatten(line!.props.style).color).toBe(color.warn);
+    });
+
+    it("names a role's email Google won't share with", async () => {
+      withAccess({
+        state: "on",
+        refused: [
+          {
+            user_id: null,
+            role_id: "r-treas",
+            role_name: "Treasurer",
+            address: "treasurer@example.com",
+          },
+        ],
+      });
+      await draw(<DriveScreen />);
+      expect(screenText(tree!)).toContain(
+        "Google won't share with Treasurer's email",
+      );
     });
 
     it("asks to make Frapp an Editor first, then looks again", async () => {

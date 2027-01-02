@@ -60,7 +60,7 @@ describe('RoleEmailController', () => {
     const view = {
       role_id: 'role-1',
       email: 'money@school.test',
-      google_account: true,
+      refused: false,
     };
     roleEmails.confirm.mockResolvedValue(view);
 

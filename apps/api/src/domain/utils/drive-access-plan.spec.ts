@@ -246,11 +246,11 @@ describe('planDriveAccess', () => {
   it('never touches Frapp, the Drive’s owner or a folder’s own owner', () => {
     const plan = planDriveAccess({
       folders: [
-        { id: 'top', parentId: null, want: want({}) },
-        { id: 'theirs', parentId: 'top', want: want({}) },
+        { id: 'top', parentId: null, want: want({ ann: 'reader' }) },
+        { id: 'theirs', parentId: 'top', want: want({ ann: 'reader' }) },
       ],
       now: new Map([
-        ['top', on(...TOP)],
+        ['top', on(...TOP, user('ann', 'reader'))],
         [
           'theirs',
           on(
@@ -262,7 +262,12 @@ describe('planDriveAccess', () => {
       ]),
       frappEmail: FRAPP,
     });
-    expect(plan).toEqual({ steps: [], leaving: 0, foldersLeft: 0 });
+    expect(plan).toEqual({
+      steps: [],
+      leaving: 0,
+      foldersLeft: 0,
+      someone: true,
+    });
   });
 
   it('puts Frapp on the folder itself before taking off the link it came in by', () => {
@@ -315,7 +320,7 @@ describe('planDriveAccess', () => {
     expect(words(plan.steps)).toEqual(['take gone top', 'give pat top writer']);
   });
 
-  it('takes someone who left off a folder Frapp no longer keeps, and changes nothing else there', () => {
+  it('takes whoever Frapp added off a folder that left the connected one, whoever left first', () => {
     const plan = planDriveAccess({
       folders: [{ id: 'top', parentId: null, want: want({ ann: 'reader' }) }],
       now: new Map([
@@ -323,15 +328,44 @@ describe('planDriveAccess', () => {
         [
           'moved',
           on(
-            user('gone', 'writer'),
             user('ann', 'writer'),
+            user('gone', 'writer'),
+            user('accountant', 'writer'),
             user('frapp', 'writer'),
           ),
         ],
       ]),
       frappEmail: FRAPP,
+      given: new Set(['ann', 'gone', 'frapp']),
     });
-    expect(words(plan.steps)).toEqual(['take gone moved']);
+    expect(words(plan.steps)).toEqual(['take gone moved', 'take ann moved']);
+    expect(plan.leaving).toBe(1);
+  });
+
+  it('only adds people until Google has taken one of them', () => {
+    const wanted: DriveWant = { role: 'reader', email: 'new@x.test' };
+    const plan = planDriveAccess({
+      folders: [
+        {
+          id: 'top',
+          parentId: null,
+          want: new Map([['mailbox:new@x.test', wanted]]),
+        },
+      ],
+      now: new Map([['top', on(...TOP, user('gone', 'writer'), link())]]),
+      frappEmail: FRAPP,
+    });
+    expect(words(plan.steps)).toEqual(['give mailbox:new@x.test top reader']);
+    expect(plan).toMatchObject({ someone: false, leaving: 0, foldersLeft: 1 });
+  });
+
+  it('changes nothing when nobody should open any folder', () => {
+    const plan = planDriveAccess({
+      folders: [{ id: 'top', parentId: null, want: want({}) }],
+      now: new Map([['top', on(...TOP, user('gone', 'writer'))]]),
+      frappEmail: FRAPP,
+    });
+    expect(plan).toMatchObject({ steps: [], someone: false });
   });
 });
 
@@ -464,6 +498,8 @@ describe('a plan, played against Google’s rules', () => {
     for (const seed of CASES) {
       const { folders, now } = drawn(seed);
       const drive = play(seed, { folders, now }, new Set());
+      // With nobody to leave the Drive to, it is left as it is.
+      if (folders.every((folder) => folder.want.size === 0)) continue;
       for (const folder of folders) {
         for (const who of EVERYONE) {
           const should = RANK[folder.want.get(who)?.role as DriveRole] ?? 0;

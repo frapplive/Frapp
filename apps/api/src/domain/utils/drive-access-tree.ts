@@ -10,7 +10,7 @@ import {
   type GoogleDriveAccessEntry,
   type GoogleDriveRole,
 } from '../adapters/google-drive.interface';
-import { mailboxOf, type DriveWant } from './drive-access';
+import { mailboxName, mailboxOf, type DriveWant } from './drive-access';
 
 /** A folder Frapp keeps, with who should open it. */
 export interface DriveFolderPlan {
@@ -63,7 +63,7 @@ export interface DriveTreeFolder {
 export class DriveTree {
   /** In the order they were given: parents first. */
   readonly folders: DriveTreeFolder[] = [];
-  /** Folders Frapp read once and no longer keeps: nobody is added to them. */
+  /** Folders that left the connected one, and what Frapp last knew of them. */
   readonly former: DriveTreeFolder[] = [];
   /** Who reaches the connected folder from above it in Drive. */
   readonly fromAbove = new Map<string, number>();
@@ -115,7 +115,7 @@ export class DriveTree {
     }
     // Looked for on every folder: the connected one may let Frapp in by a link
     // or a group, and only a folder inside it name Frapp.
-    let account = `mailbox:${frapp}`;
+    let account = mailboxName(frapp);
     for (const { entries } of now.values()) {
       account = entries.find(isFrapp)?.id ?? account;
     }

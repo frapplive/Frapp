@@ -5,7 +5,7 @@ import {
   ROLE_EMAIL_WORDS as WORDS,
   useRemoveRoleEmail,
   useRoleEmailForm,
-  type useRoleEmail,
+  type RoleEmailKept,
 } from "@repo/hooks/use-role-emails";
 import { LOCKED_WORDS } from "@repo/validation";
 import { EmailCode } from "@repo/ui/web/email-code";
@@ -20,18 +20,19 @@ import { ConfirmDelete, failed } from "./roles-parts";
 /**
  * The email a role keeps when its officer changes (#6598), on the role's card
  * under Held by: Add opens the address and its code, and one that is there has
- * Change email and Remove behind "...". The phone's is
+ * Change email and Remove behind "...", Remove alone once the chapter has no
+ * Drive folder. The phone's is
  * `apps/mobile/frapp/settings/role-email.tsx`.
  */
 export function RoleEmailRow({
   role,
-  kept: { email, notGoogle },
+  kept: { offered, email, refused },
   mayChange,
   lockedReason,
   isOffline,
 }: {
   role: { id: string; name: string };
-  kept: Pick<ReturnType<typeof useRoleEmail>, "email" | "notGoogle">;
+  kept: RoleEmailKept;
   mayChange: boolean;
   lockedReason: string | null;
   isOffline: boolean;
@@ -88,20 +89,24 @@ export function RoleEmailRow({
         <PlateRow
           label={WORDS.label}
           value={email}
-          note={notGoogle ? WORDS.notGoogle : undefined}
+          note={refused ? WORDS.refused : undefined}
         >
           <MoreMenu
             size="small"
             label={WORDS.more(email)}
             entries={[
-              {
-                label: WORDS.change,
-                icon: "edit",
-                disabled: isOffline,
-                movesFocus: true,
-                onSelect: openForm,
-              },
-              "separator",
+              ...(offered
+                ? [
+                    {
+                      label: WORDS.change,
+                      icon: "edit",
+                      disabled: isOffline,
+                      movesFocus: true,
+                      onSelect: openForm,
+                    } as const,
+                    "separator" as const,
+                  ]
+                : []),
               {
                 label: WORDS.remove,
                 icon: "delete",

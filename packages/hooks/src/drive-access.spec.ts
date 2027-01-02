@@ -4,6 +4,7 @@ import {
   driveAccessProblemLine,
   driveAccessRows,
   driveAccessSearched,
+  driveAccessWarns,
   driveFoldersDone,
   searchDriveAccessRows,
   type DriveAccess,
@@ -24,6 +25,7 @@ const access = (over: Partial<DriveAccess> = {}): DriveAccess => ({
   checked_at: new Date(2027, 0, 2, 9, 4).toISOString(),
   problem: null,
   problem_folder: null,
+  refused: [],
   ...over,
 });
 
@@ -80,34 +82,36 @@ const gettingRow = (over: Partial<Getting>) =>
   rowsOf({ getting: [getting(over)] }).getting[0]!;
 
 describe("the line under the switch (#6598)", () => {
-  it("says what the switch does until it is on", () => {
+  it("says nothing until it is on", () => {
     for (const state of ["off", "review"] as const) {
-      expect(
-        driveAccessLine(access({ state, problem: "make_editor" }), NOW),
-      ).toBe(
-        "A change to a folder's permissions here changes who can open it in Drive.",
-      );
+      const off = access({ state, problem: "make_editor" });
+      expect(driveAccessLine(off, nameOf, NOW)).toBeNull();
+      expect(driveAccessWarns(off)).toBe(false);
     }
   });
 
   it("counts the folders while Frapp changes them, once it knows how many", () => {
     const updating = { updating: true, checked_at: null };
     expect(
-      driveAccessLine(access({ ...updating, folders_done: 18 }), NOW),
+      driveAccessLine(access({ ...updating, folders_done: 18 }), nameOf, NOW),
     ).toBe("Updating access · 18 of 54 folders");
     expect(
       driveAccessLine(
         access({ ...updating, folders_done: 0, folders_total: 0 }),
+        nameOf,
         NOW,
       ),
     ).toBe("Updating access");
   });
 
   it("says when every folder last matched", () => {
-    expect(driveAccessLine(access(), NOW)).toBe("Checked today at 9:04 AM");
+    expect(driveAccessLine(access(), nameOf, NOW)).toBe(
+      "Checked today at 9:04 AM",
+    );
     expect(
       driveAccessLine(
         access({ checked_at: new Date(2027, 0, 1, 20, 30).toISOString() }),
+        nameOf,
         NOW,
       ),
     ).toBe("Checked yesterday at 8:30 PM");
@@ -121,9 +125,41 @@ describe("the line under the switch (#6598)", () => {
           problem: "folder",
           problem_folder: "Finance / Dues",
         }),
+        nameOf,
         NOW,
       ),
     ).toBe("Google won't let Frapp change Finance / Dues");
+  });
+
+  it("names whoever Google won't share with, once it is done with the rest", () => {
+    const refused = [
+      noAccount({ user_id: "u-ana" }),
+      noAccount({ user_id: null, role_id: "r-t", role_name: "Treasurer" }),
+      noAccount({ user_id: "u-gone", address: "gone@example.com" }),
+    ];
+    const line = (over: Partial<DriveAccess>) =>
+      driveAccessLine(access(over), nameOf, NOW);
+    expect(line({ refused: refused.slice(0, 1) })).toBe(
+      "Google won't share with Ana Ortiz",
+    );
+    expect(line({ refused: refused.slice(1) })).toBe(
+      "Google won't share with Treasurer's email, gone@example.com",
+    );
+    expect(line({ refused })).toBe(
+      "Google won't share with Ana Ortiz, Treasurer's email and 1 more",
+    );
+    expect(line({ refused, updating: true })).toBe(
+      "Updating access · 54 of 54 folders",
+    );
+  });
+
+  it("warns while someone has to do something", () => {
+    const warns = (over: Partial<DriveAccess>) =>
+      driveAccessWarns(access(over));
+    expect(warns({})).toBe(false);
+    expect(warns({ problem: "nobody" })).toBe(true);
+    expect(warns({ refused: [noAccount()] })).toBe(true);
+    expect(warns({ refused: [noAccount()], updating: true })).toBe(false);
   });
 });
 

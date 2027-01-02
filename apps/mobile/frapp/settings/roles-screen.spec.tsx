@@ -39,6 +39,8 @@ const memberRoles = vi.hoisted(() => ({ update: vi.fn(), get: vi.fn() }));
 const roleEmails = vi.hoisted(() => ({
   offered: false,
   emails: [] as Record<string, unknown>[],
+  /** Nobody has read them yet, and what reading them comes to. */
+  reading: null as Promise<unknown> | null,
   post: vi.fn(),
   remove: vi.fn(),
 }));
@@ -46,9 +48,7 @@ const roleEmails = vi.hoisted(() => ({
 const api = {
   GET: (path: string, ...options: unknown[]): unknown =>
     path === "/v1/roles/emails"
-      ? Promise.resolve({
-          data: { offered: roleEmails.offered, emails: roleEmails.emails },
-        })
+      ? roleEmails.reading
       : memberRoles.get(path, ...options),
   POST: roleEmails.post,
   DELETE: roleEmails.remove,
@@ -118,6 +118,7 @@ import { rolePreviewStore } from "@/lib/role-preview-store";
 import { menuEntries } from "@/frapp/settings/roles-parts";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { roleEmailKeys } from "@repo/hooks/use-role-emails";
 import { screenText } from "@/test/screen-text";
 
 /** Settings › Chapter › Roles and permissions on the phone (3F5, #7447). */
@@ -130,6 +131,7 @@ describe("the phone's Roles and permissions", () => {
     presidency.line = null;
     roleEmails.offered = false;
     roleEmails.emails = [];
+    roleEmails.reading = null;
     fixtures.seedRolesSpec(state, {
       groups: [
         fixtures.roleGroupFixture("g-2", "major", "Biology", false, [
@@ -148,9 +150,14 @@ describe("the phone's Roles and permissions", () => {
   });
 
   const draw = async (screen: React.ReactNode) => {
+    const cache = new QueryClient();
+    if (!roleEmails.reading) {
+      const { offered, emails } = roleEmails;
+      cache.setQueryData(roleEmailKeys.list("c1"), { offered, emails });
+    }
     await act(async () => {
       tree = create(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={cache}>
           <FrappClientProvider client={api as never} chapterId="c1">
             <FrappUi>{screen}</FrappUi>
           </FrappClientProvider>
@@ -782,7 +789,7 @@ describe("the phone's Roles and permissions", () => {
     const keeps = (role_id: string, over: Record<string, unknown> = {}) => ({
       role_id,
       email: EMAIL,
-      google_account: true,
+      refused: false,
       ...over,
     });
     const settle = () =>
@@ -822,6 +829,36 @@ describe("the phone's Roles and permissions", () => {
 
     beforeEach(() => {
       roleEmails.offered = true;
+    });
+
+    it("lands with the rest of the card, or says it couldn't be read", async () => {
+      let answer: ((given: unknown) => void) | undefined;
+      roleEmails.reading = new Promise((resolve) => {
+        answer = resolve;
+      });
+      await openRole("r-rec");
+      expect(screenText(tree!)).not.toContain("Held by");
+      answer!({ data: { offered: true, emails: [] } });
+      await settle();
+      expect(screenText(tree!)).toContain("Held by");
+      expect(named("Email, Add")).not.toHaveLength(0);
+      act(() => tree!.unmount());
+
+      roleEmails.reading = Promise.resolve({ error: { statusCode: 403 } });
+      await openRole("r-rec");
+      await vi.waitFor(() =>
+        expect(screenText(tree!)).toContain("Couldn't load its email"),
+      );
+      expect(screenText(tree!)).toContain("Held by");
+    });
+
+    it("can only be taken off once the chapter has no Drive folder", async () => {
+      roleEmails.offered = false;
+      roleEmails.emails = [keeps("r-rec")];
+      await openRole("r-rec");
+      await more();
+      expect(screenText(tree!)).toContain("Remove");
+      expect(screenText(tree!)).not.toContain("Change email");
     });
 
     it("isn't there before a Drive folder is connected, nor on Everyone", async () => {
@@ -886,11 +923,11 @@ describe("the phone's Roles and permissions", () => {
       expect(row!.props.disabled).toBe(true);
     });
 
-    it("says an address that is no Google account, and changes it", async () => {
-      roleEmails.emails = [keeps("r-rec", { google_account: false })];
+    it("says when Google won't share with it, and changes it", async () => {
+      roleEmails.emails = [keeps("r-rec", { refused: true })];
       await openRole("r-rec");
       expect(screenText(tree!)).toContain(EMAIL);
-      expect(screenText(tree!)).toContain("Not a Google account");
+      expect(screenText(tree!)).toContain("Google won't share with this email");
       await more();
       await press("Change email");
       expect(screenText(tree!)).toContain("Change Recruitment Chair's email");
@@ -901,7 +938,7 @@ describe("the phone's Roles and permissions", () => {
       roleEmails.emails = [keeps("r-rec")];
       roleEmails.remove.mockResolvedValueOnce({ error: { status: 503 } });
       await openRole("r-rec");
-      expect(screenText(tree!)).not.toContain("Not a Google account");
+      expect(screenText(tree!)).not.toContain("Google won't share");
       const removeIt = async () => {
         await more();
         await press("Remove");

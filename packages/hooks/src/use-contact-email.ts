@@ -169,6 +169,23 @@ export function useRemoveContactEmail() {
 }
 
 /**
+ * What every form with a contact email's code says and checks. A role's email
+ * (`use-role-emails.ts`) is proved by the same codes.
+ */
+export const CONTACT_EMAIL_FORM = {
+  words: {
+    send: WORDS.contactEmailSendCode,
+    confirm: WORDS.contactEmailConfirm,
+    notAnEmail: CONTACT_EMAIL_REFUSAL_COPY.invalid,
+    sendFailed: WORDS.contactEmailSendFailed,
+    confirmFailed: WORDS.contactEmailConfirmFailed,
+  },
+  codeLength: CONTACT_EMAIL_CODE_LENGTH,
+  refusals: "contact_email.",
+  isEmail: isContactEmailAddress,
+} as const;
+
+/**
  * Adding one: the address, then its code. What was typed wrong is
  * said on the field it was typed in; anything else is the app's toast.
  */
@@ -214,16 +231,7 @@ export function useContactEmailForm({
   });
 
   return useEmailCodeForm({
-    words: {
-      send: WORDS.contactEmailSendCode,
-      confirm: WORDS.contactEmailConfirm,
-      notAnEmail: CONTACT_EMAIL_REFUSAL_COPY.invalid,
-      sendFailed: WORDS.contactEmailSendFailed,
-      confirmFailed: WORDS.contactEmailConfirmFailed,
-    },
-    codeLength: CONTACT_EMAIL_CODE_LENGTH,
-    refusals: "contact_email.",
-    isEmail: isContactEmailAddress,
+    ...CONTACT_EMAIL_FORM,
     send,
     confirm,
     onConfirmed: onSaved,

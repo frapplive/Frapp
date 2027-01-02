@@ -32538,7 +32538,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when someone not in the review would lose access by now.",
+        "summary": "Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show.",
         "tags": [
           "Documents"
         ]
@@ -44292,15 +44292,15 @@
           "email": {
             "type": "string"
           },
-          "google_account": {
+          "refused": {
             "type": "boolean",
-            "description": "False once Google said the address is no Google account, so it opens nothing in Drive"
+            "description": "Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account."
           }
         },
         "required": [
           "role_id",
           "email",
-          "google_account"
+          "refused"
         ]
       },
       "RoleEmailsDto": {
@@ -67586,6 +67586,37 @@
         ],
         "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying)."
       },
+      "GoogleDriveAccessNoAccountDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their highest role, or the role whose email it is"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address Google won’t share with, most often because it is no Google account"
+          }
+        },
+        "required": [
+          "user_id",
+          "role_id",
+          "role_name",
+          "address"
+        ]
+      },
       "GoogleDriveAccessDto": {
         "type": "object",
         "properties": {
@@ -67627,7 +67658,14 @@
           "problem_folder": {
             "type": "string",
             "nullable": true,
-            "description": "The folder Google refuses, for `folder`"
+            "description": "The folder Google refuses, for `folder`. Null too when the caller can’t see it."
+          },
+          "refused": {
+            "description": "Members and roles whose only address Google won’t share with, so they open nothing in Drive",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessNoAccountDto"
+            }
           }
         },
         "required": [
@@ -67637,7 +67675,8 @@
           "folders_total",
           "checked_at",
           "problem",
-          "problem_folder"
+          "problem_folder",
+          "refused"
         ]
       },
       "GoogleDriveStatusDto": {
@@ -67887,37 +67926,6 @@
           "folders"
         ]
       },
-      "GoogleDriveAccessNoAccountDto": {
-        "type": "object",
-        "properties": {
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "role_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "role_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Their highest role, or the role whose email it is"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true,
-            "description": "The address Google says is no Google account"
-          }
-        },
-        "required": [
-          "user_id",
-          "role_id",
-          "role_name",
-          "address"
-        ]
-      },
       "GoogleDriveAccessReviewDto": {
         "type": "object",
         "properties": {
@@ -67943,7 +67951,7 @@
           "seen": {
             "type": "string",
             "nullable": true,
-            "description": "Sent back to turn access on, so nobody missing from `losing` loses it. Null until ready."
+            "description": "Sent back to turn access on, so it does only what these lists say. Null until ready."
           },
           "losing": {
             "type": "array",
