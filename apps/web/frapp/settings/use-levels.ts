@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import type { SettingsPageView } from "@repo/hooks";
 import { addressWith } from "@/lib/address/address";
 import { useAddress } from "../shell/use-address";
@@ -25,7 +25,9 @@ export type OpenLevel = (view: SettingsPageView, item?: string) => void;
 export function useLevels() {
   const { now, push, replace, closeTo } = useAddress();
   const here = useRef(false);
-  useEffect(() => {
+  // In the layout pass, so an effect of a page drawn with this one, which
+  // runs before this one's would, can already move it.
+  useLayoutEffect(() => {
     here.current = true;
     return () => {
       here.current = false;

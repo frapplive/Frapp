@@ -514,6 +514,18 @@ describe("Review access in Drive", () => {
     expect(window.location.search).toBe("?tab=documents&view=drive");
   });
 
+  it("goes back to Google Drive when it is already on, as its link is opened", async () => {
+    state.access = ON;
+    const { rerender } = renderAt(DRIVE);
+    expect(await follows()).toBeChecked();
+    // Opened afresh with what Drive's settings read still at hand.
+    rerender(<p>Chat</p>);
+    setAddress(REVIEW);
+    rerender(<PageAtAddress />);
+    expect(await follows()).toBeChecked();
+    expect(window.location.search).toBe("?tab=documents&view=drive");
+  });
+
   it("shows the new list when access changed under it", async () => {
     renderAt(REVIEW);
     await list("Losing access");
