@@ -83,8 +83,7 @@ import {
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { LEAD_UNDER_GRIP_CLASS, ListHeading } from "./list-heading";
-import { useRouter } from "@repo/ui/web/page-move";
-import { chatAddress, chatPaneAddress, useOpenChannel } from "./open-channel";
+import { chatAddress, useOpenChannel, useOpenPane } from "./open-channel";
 import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
@@ -284,21 +283,15 @@ export function ChannelList({
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
   const { threadId: openThreadId } = useOpenChannel();
-  const router = useRouter();
+  const openPane = useOpenPane(onOpen);
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     isUnread,
     // The same rows as the header's ⋯ and the phone's press (#7899 row 1).
-    onPinnedMessages: (channel) => {
-      onOpen(channel.id);
-      router.push(chatPaneAddress(channel.id, "pinned"));
-    },
+    onPinnedMessages: (channel) => openPane(channel.id, "pinned"),
     // Between chapters: a chapter's own channel has them in its details.
-    onPeople: (channel) => {
-      onOpen(channel.id);
-      router.push(chatPaneAddress(channel.id, "members"));
-    },
+    onPeople: (channel) => openPane(channel.id, "members"),
   });
   const permissionList = usePermissionList();
   const canCreate = canCreateChannel(permissionList);

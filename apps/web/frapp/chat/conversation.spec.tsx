@@ -140,7 +140,7 @@ import { goBack, goForward, inShell, spotOf } from "@/tests/in-shell";
 import { setAddress } from "@/tests/address-search-params";
 import { groupRow, outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
-import { chatAddress, chatPaneAddress } from "../shell/open-channel";
+import { chatAddress, useOpenPane } from "../shell/open-channel";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
@@ -2563,16 +2563,18 @@ describe.each([
 });
 
 describe("a pane opened from the sidebar", () => {
-  const sidebar = (open: (address: string) => void) => (
-    <button
-      onClick={() => {
-        open(chatAddress("c1"));
-        open(chatPaneAddress("c1", "pinned"));
-      }}
-    >
-      pinned messages
-    </button>
-  );
+  function Menu({ open }: { open: (address: string) => void }) {
+    const openPane = useOpenPane((id) => open(chatAddress(id)));
+    return (
+      <>
+        <button onClick={() => openPane("c1", "pinned")}>
+          pinned messages
+        </button>
+        <button onClick={() => openPane("c1", "details")}>its details</button>
+      </>
+    );
+  }
+  const sidebar = (open: (address: string) => void) => <Menu open={open} />;
   const draw = ({ address: at }: { address: string }) =>
     at.startsWith("/chat") ? (
       <Conversation channel={CHANNEL} />
@@ -2591,6 +2593,17 @@ describe("a pane opened from the sidebar", () => {
     expect(address()).toBe("/chat?channel=c1");
     await press("pinned messages");
     expect(pane()).toContain("pinned");
+    await goBack();
+    expect(address()).toBe("/chat?channel=c1");
+    await goBack();
+    expect(address()).toBe("/documents");
+  });
+
+  it("takes the place of the panes open in it, as its header's buttons do", async () => {
+    inShell({ at: "/documents", draw, sidebar });
+    await press("pinned messages");
+    await press("its details");
+    expect(pane()).toContain("details");
     await goBack();
     expect(address()).toBe("/chat?channel=c1");
     await goBack();

@@ -28,15 +28,20 @@ export function InSidePane({
   heading = "# Brothers",
   over = false,
   onClose = nothing,
+  cameBack = false,
   children,
 }: {
   heading?: string;
   over?: boolean;
   onClose?: () => void;
+  /** Its conversation was come back to. */
+  cameBack?: boolean;
   children: ReactNode;
 }) {
   return (
-    <PaneFrameContext value={{ ...PAGE, room: !over }}>
+    <PaneFrameContext
+      value={{ ...PAGE, room: !over, cameBack: () => cameBack }}
+    >
       <SidePaneFrame
         place={over ? "over" : "beside"}
         heading={heading}

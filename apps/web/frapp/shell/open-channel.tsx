@@ -5,6 +5,7 @@ import {
   CHAT_CHANNEL_PARAM,
   CHAT_THREAD_PARAM,
   chatDeepLink,
+  NO_PANES,
   type ChatView,
 } from "@/lib/chat/chat-links";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
@@ -12,7 +13,8 @@ import { usePathname, useRouter } from "@repo/ui/web/page-move";
 import { addressWith } from "@/lib/address/address";
 import { partsOf } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
-import { rootOf } from "./screen";
+import { paneKeyOf, rootOf } from "./screen";
+import { openInPlaceOf, readScreen } from "./screen-history";
 import { PaneKeyContext, ScreenContext, useAddress } from "./use-address";
 
 /**
@@ -88,18 +90,40 @@ export function chatAddress(
 }
 
 /**
- * A conversation with one of its own panes open, which the sidebar's and
- * Messages' menus open (#7833, #7899). Opened as a step after the conversation,
- * so Back closes the pane, as its arrow does.
+ * Opens one of a conversation's own panes from outside it: the sidebar's and
+ * Messages' menus (#7833, #7899), and its settings. In the conversation the
+ * member is in, it is what its header's buttons do (`useConversationPanes`):
+ * the pane takes the place of what is open there, and is one step from the
+ * conversation. Any other is opened first (`onOpen`) and the pane a step after
+ * it. So Back closes the pane, as its arrow does.
  */
-export function chatPaneAddress(
-  channelId: string,
-  pane: "details" | "pinned" | "members",
+export function useOpenPane(
+  onOpen: (channelId: string) => void,
   view?: ChatView,
-): string {
-  return addressWith(chatAddress(channelId, view), {
-    [WEB_ADDRESS_PARAMS.chat.pane]: pane,
-  });
+): (channelId: string, pane: "details" | "pinned" | "members") => void {
+  const router = useRouter();
+  return useCallback(
+    (channelId, pane) => {
+      const now = readScreen();
+      const root = rootOf(now);
+      const bare = addressWith(root.address, NO_PANES);
+      const beside = now.over === root && now.size === "side";
+      const inIt =
+        (now === root || beside) &&
+        (bare === chatAddress(channelId) ||
+          bare === chatAddress(channelId, "direct"));
+      const to = addressWith(inIt ? bare : chatAddress(channelId, view), {
+        [WEB_ADDRESS_PARAMS.chat.pane]: pane,
+      });
+      if (inIt && (beside || root.address !== bare)) {
+        openInPlaceOf(paneKeyOf(root), to, NO_PANES);
+        return;
+      }
+      if (!inIt) onOpen(channelId);
+      router.push(to);
+    },
+    [onOpen, router, view],
+  );
 }
 
 /**

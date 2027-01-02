@@ -110,16 +110,21 @@ let gone: (Opened & { over: Opened | null }) | null = null;
  * it opened, the next row) leaves it there.
  *
  * Another pane can be drawn as this one goes. One it had covered (the members
- * under a thread) is only back, so this one has closed. Any other (a task's
- * Edit, the next page) has taken its place: the focus goes back to no one, and
- * the new pane keeps what opened the first, for its own close.
+ * under a thread) is only back, so this one has closed. So is one drawn afresh
+ * on a page that was come back to (`cameBack`). Any other (a task's Edit, the
+ * next page) has taken its place: the focus goes back to no one, and the new
+ * pane keeps what opened the first, for its own close.
  */
 export function useFocusBack(
   pane: RefObject<HTMLElement | null>,
-  orElse?: () => HTMLElement | null,
+  {
+    orElse,
+    cameBack = () => false,
+  }: { orElse?: () => HTMLElement | null; cameBack?: () => boolean } = {},
 ): HTMLElement | null {
   // As the pane is first drawn, before a field in it takes the focus.
   const [first] = useState(() => pressedNow() ?? orElse?.() ?? null);
+  const isBack = useEffectEvent(cameBack);
   useLayoutEffect(() => {
     const drawn = pane.current;
     const label = () => drawn?.getAttribute("aria-label") ?? null;
@@ -127,6 +132,10 @@ export function useFocusBack(
     let over: Opened | null = null;
     if (gone?.over && gone.over.label === label()) {
       opener = gone.over.opener;
+    } else if (gone && !opener?.isConnected && isBack()) {
+      // What was pressed went with the one that closed, which gives the focus
+      // to what opened it.
+      opener = null;
     } else if (gone) {
       if (opener?.isConnected)
         over = { label: gone.label, opener: gone.opener };
@@ -157,7 +166,7 @@ export function useLayerFocusBack(
   orElse?: () => HTMLElement | null,
 ): RefCallback<HTMLElement> {
   const box = useRef<HTMLElement>(null);
-  const opener = useFocusBack(box, orElse);
+  const opener = useFocusBack(box, { orElse });
   return useCallback(
     (layer) => {
       box.current = layer;

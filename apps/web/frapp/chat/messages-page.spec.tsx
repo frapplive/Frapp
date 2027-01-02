@@ -787,6 +787,24 @@ describe("requests between chapters", () => {
       expect(address()).toBe("/messages");
     });
 
+    it("are never what Back opens again once their arrow closed them", async () => {
+      holding([COLIN, LEE]);
+      render(MessagesPage);
+      await userEvent.click(row(/Sam Whitlock/));
+      await userEvent.click(requests()!);
+      await userEvent.click(row(/Lee Park/));
+      expect(address()).toBe("/messages?request=q-2");
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: backLabel(MESSAGES_PAGE_WORDS.title),
+        }),
+      );
+      // The conversation that was open beside the list is there again.
+      await waitFor(() => expect(address()).toBe("/messages?channel=dm-sam"));
+      await goBack();
+      expect(address()).toBe("/messages");
+    });
+
     it("open one the member sent beside Messages, whose row it is", () => {
       at("request=s-1");
       holding([COLIN], [MINE]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import {
   CHAPTER_CHAT_WORDS,
   useChannels,
@@ -10,12 +11,15 @@ import { canSetChannelDisplayLock } from "@repo/hooks/use-chat";
 import { canSetChannelBackground } from "@repo/hooks/use-chat-background";
 import { can } from "@repo/validation";
 import { Group } from "@repo/ui/web/group";
-import { useRouter } from "@repo/ui/web/page-move";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { ChannelDetails } from "../chat/details-pane";
-import { chatAddress, chatPaneAddress } from "../shell/open-channel";
+import {
+  chatAddress,
+  useGoToConversation,
+  useOpenPane,
+} from "../shell/open-channel";
 
 /**
  * Settings › Chapter › Chat › Channels › one channel: the settings its
@@ -34,7 +38,9 @@ export function ChannelView({
   const channels = asRows<ChatChannel>(useChannels().data);
   const permissions = usePermissionList();
   const viewerId = useChatViewerId();
-  const router = useRouter();
+  const go = useGoToConversation();
+  const openChannel = useCallback((id: string) => go(chatAddress(id)), [go]);
+  const openPane = useOpenPane(openChannel);
   const channel = channels.find(({ id }) => id === channelId);
   if (!channel) {
     return (
@@ -54,10 +60,7 @@ export function ChannelView({
       canLockDisplay={canSetChannelDisplayLock(channel, viewerId, permissions)}
       canSetBackground={canSetChannelBackground(channel, permissions)}
       onSeeReports={onReports}
-      onSeeMembers={() => {
-        router.push(chatAddress(channelId));
-        router.push(chatPaneAddress(channelId, "members"));
-      }}
+      onSeeMembers={() => openPane(channelId, "members")}
     />
   );
 }

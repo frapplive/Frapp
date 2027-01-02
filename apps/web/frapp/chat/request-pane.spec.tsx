@@ -468,6 +468,18 @@ describe("a request that can't be shown", () => {
     expect(screen.queryByText(WORDS.requestGone)).toBeNull();
   });
 
+  it("can be left while it is read, in a narrow window, by its arrow and by Escape", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => undefined)),
+    );
+    draw("q-1", TO_LIST);
+    await userEvent.click(button(new RegExp(MESSAGES_PAGE_WORDS.title)));
+    expect(page.onBack).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    expect(page.onBack).toHaveBeenCalledTimes(2);
+  });
+
   it("says one that isn't there anymore is gone, with the way back in a narrow window", async () => {
     holding([]);
     draw("q-1", TO_LIST);

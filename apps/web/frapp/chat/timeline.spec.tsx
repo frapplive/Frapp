@@ -33,6 +33,7 @@ import type { RowKit } from "./message-row";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Timeline } from "./timeline";
 import { Pane } from "../ui/pane";
+import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
 
 /**
  * The conversation's list and today's "New" line (`useNewMessages`, #6052):
@@ -386,6 +387,9 @@ describe("a pane that changes width under the messages", () => {
     screen.queryByRole("button", { name: /jump to latest/i });
   /** The row at the top of the pane, and how far down it the pane begins. */
   const atTop = () => pane.top / rowHeight();
+  const MESSAGES = Array.from({ length: COUNT }, (_, at) =>
+    message(`m${at}`, `10:${String(at).padStart(2, "0")}`),
+  );
 
   beforeEach(() => {
     pane.width = 720;
@@ -423,12 +427,7 @@ describe("a pane that changes width under the messages", () => {
         disconnect() {}
       },
     );
-    draw(
-      Array.from({ length: COUNT }, (_, at) =>
-        message(`m${at}`, `10:${String(at).padStart(2, "0")}`),
-      ),
-      { mark: null },
-    );
+    draw(MESSAGES, { mark: null });
     // The first message's day is a row of its own, and none of this is
     // about it.
     document.querySelector("[data-day-line]")!.remove();
@@ -489,6 +488,49 @@ describe("a pane that changes width under the messages", () => {
     wrapAt(0, 0);
     wrapAt(720, 1400);
     expect(atTop()).toBe(10.5);
+  });
+
+  /** The conversation gone from the page, and then drawn afresh. */
+  const drawnAgain = (cameBack: boolean) => {
+    cleanup();
+    vi.mocked(scrollWithin).mockClear();
+    pane.top = 0;
+    draw(MESSAGES, { mark: MARK }, ({ children }) => (
+      <PaneFrameContext value={{ cameBack: () => cameBack } as PaneFrame}>
+        {children}
+      </PaneFrameContext>
+    ));
+  };
+
+  it("is at the message it was left at when it is come back to, whatever is new and however wide", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    pane.width = 364;
+    drawnAgain(true);
+    expect(atTop()).toBe(10.5);
+    expect(rowUnderNewLine()).not.toBeNull();
+    expect(scrolledRows()).toEqual([]);
+    // And is left from there as it was the first time.
+    drawnAgain(true);
+    expect(atTop()).toBe(10.5);
+  });
+
+  it("is still at the newest when it was left there", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    pane.top = end();
+    fireEvent.scroll(scroller());
+    drawnAgain(true);
+    expect(pane.top).toBe(end());
+    expect(scrolledRows()).toEqual([]);
+  });
+
+  it("opens at its newest, or what is new, when it is opened and not come back to", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    drawnAgain(false);
+    expect(pane.top).toBe(end());
+    expect(scrolledRows()).not.toEqual([]);
   });
 });
 

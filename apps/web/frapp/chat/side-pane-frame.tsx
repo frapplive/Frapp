@@ -70,7 +70,7 @@ export function SidePaneFrame({
             onClose,
             resize: null,
             top,
-            cameBack: () => false,
+            cameBack: around?.cameBack ?? (() => false),
             onNamed: nothing,
             onCovered: () => nothing,
             onOwnPane: nothing,

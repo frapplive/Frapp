@@ -177,7 +177,7 @@ export function Timeline({
     },
     [dayScrollerRef, checks],
   );
-  const newest = useAtNewest();
+  const newest = useAtNewest(`conversation:${channelId}`);
   const edgeClass = usePaneEdge();
   // Read by `report`, which keeps one identity across renders.
   const rowsRef = useRef(rows);
@@ -247,7 +247,8 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
-    holdLanding: jumping,
+    // Come back to, it is where it was left, line or no line.
+    holdLanding: jumping || newest.returned,
   });
   const { reportRange, userScrolled, sent } = unread;
 
@@ -381,17 +382,8 @@ export function Timeline({
   // in sight as new ones land below while they were reading the newest.
   const firstKey = rows[0]?.row.message.client_message_id ?? null;
   const lastKey = rows.at(-1)?.row.message.client_message_id ?? null;
-  // Each conversation opens at its newest message, unless the "New" line
-  // takes it there first. Declared before the
-  // effect below, so on opening that one records the first rows after this
-  // reset and holds the reader's place from the first older page on.
-  useLayoutEffect(() => {
-    newest.come();
-    before.current = { first: null, height: 0, top: 0 };
-    const node = scroller.current;
-    if (node) newest.pin(node);
-  }, [channelId, newest]);
-
+  // A conversation opens at its newest message, unless the "New" line takes it
+  // there first, or it was come back to and left somewhere else.
   useLayoutEffect(() => {
     const node = scroller.current;
     if (!node) return;
@@ -399,8 +391,8 @@ export function Timeline({
     if (was.first !== null && firstKey !== was.first && rows.length > 0) {
       // Older rows were put above: hold what was on screen where it was.
       node.scrollTop = was.top + (node.scrollHeight - was.height);
-    } else if (newest.isThere()) {
-      newest.pin(node);
+    } else {
+      newest.settle(node);
     }
     before.current = {
       first: firstKey,

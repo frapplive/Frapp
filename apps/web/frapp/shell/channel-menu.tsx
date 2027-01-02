@@ -34,11 +34,7 @@ import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
-import {
-  chatAddress,
-  chatPaneAddress,
-  useLeaveForMessages,
-} from "./open-channel";
+import { chatAddress, useLeaveForMessages, useOpenPane } from "./open-channel";
 import { albumAddress } from "./pages";
 import { copyText } from "@repo/ui/web/copy";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -144,6 +140,7 @@ export function useChannelRowMenus({
   omit?: readonly ChannelRowActionKey[];
 }) {
   const router = useRouter();
+  const openPane = useOpenPane(onOpen);
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
     undefined,
@@ -173,12 +170,7 @@ export function useChannelRowMenus({
     on: {
       // Its submenu opens itself.
       notifications: () => undefined,
-      details:
-        onDetails ??
-        ((channel) => {
-          onOpen(channel.id);
-          router.push(chatPaneAddress(channel.id, "details"));
-        }),
+      details: onDetails ?? ((channel) => openPane(channel.id, "details")),
       copyLink: (channel) =>
         copyText(
           `${window.location.origin}${chatAddress(channel.id)}`,

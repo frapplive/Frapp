@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, useFocusFirst } from "./form-pane";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { Pane, PaneBody } from "./pane";
-import type { OwnPanePlace } from "./pane-frame";
+import {
+  PaneFrameContext,
+  type OwnPanePlace,
+  type PaneFrame,
+} from "./pane-frame";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
@@ -221,6 +225,38 @@ describe("closing gives the focus back", () => {
     // And the members' own close still knows what opened them.
     await userEvent.click(screen.getByText("Close Members"));
     expect(screen.getByText("Show members")).toHaveFocus();
+  });
+
+  it("gives the focus back when the page it covered is drawn afresh, and its panes with it", async () => {
+    function App() {
+      const [at, setAt] = useState<"page" | "thread" | "back">("page");
+      return (
+        <>
+          <button type="button" onClick={() => setAt("thread")}>
+            Notifications
+          </button>
+          <PaneFrameContext
+            value={{ cameBack: () => at === "back" } as PaneFrame}
+          >
+            {at === "thread" ? (
+              <Pane width="side" aria-label="Thread" key="thread">
+                <button type="button" onClick={() => setAt("back")}>
+                  Close thread
+                </button>
+              </Pane>
+            ) : null}
+            {at === "back" ? (
+              <Pane width="side" aria-label="Members" key="members" />
+            ) : null}
+          </PaneFrameContext>
+        </>
+      );
+    }
+    render(<App />);
+    await userEvent.click(screen.getByText("Notifications"));
+    await userEvent.click(screen.getByText("Close thread"));
+    expect(screen.getByLabelText("Members")).toBeTruthy();
+    expect(screen.getByText("Notifications")).toHaveFocus();
   });
 
   it("shows a row's hover controls again to give one its focus back", async () => {

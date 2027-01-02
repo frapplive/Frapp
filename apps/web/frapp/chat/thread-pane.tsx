@@ -442,15 +442,14 @@ export function ThreadPane({
   );
 
   // A new reply keeps the list at its end while the member is there; the
-  // first replies to load put it there.
-  const newest = useAtNewest();
+  // first replies to load put it there, or where it was left.
+  const newest = useAtNewest(`thread:${rootId}`);
   const replyCount = thread.messages.length;
   // The list mounts once the first message is here, which may be after the
   // replies, so its arrival scrolls too.
   const hasRoot = root !== null;
   useLayoutEffect(() => {
-    const node = list.current;
-    if (node && newest.isThere()) newest.pin(node);
+    if (list.current) newest.settle(list.current);
   }, [replyCount, hasRoot, newest]);
   useEffect(() => {
     if (hasRoot && list.current) return newest.watch(list.current);

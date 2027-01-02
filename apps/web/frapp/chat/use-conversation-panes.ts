@@ -17,7 +17,14 @@ import { useSearchParams } from "@repo/ui/web/page-move";
 import { errorToast } from "@repo/ui/web/toast";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import {
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+  NO_PANES,
+  PANE_PARAMS,
+  PANES_PARAMS,
+  THREAD_PARAMS,
+} from "@/lib/chat/chat-links";
 import type { SuggestedTaskForm } from "../ask/task-beside";
 import { useOverAPage } from "../shell/open-channel";
 import { partsOf } from "../shell/opens-as";
@@ -32,7 +39,6 @@ import {
 import { rememberFormRow } from "./form-rows";
 import {
   listInDetails,
-  PANE_PARAMS,
   paneName,
   paneParams,
   panesNamed,
@@ -43,17 +49,7 @@ import {
   type SidePane,
 } from "./side-pane";
 
-/**
- * What closing a thread takes off the address: `thread=`, and the
- * `message=` beside it, which names a reply in that thread (#7194). Left
- * behind, that reply would become a jump in the timeline, which never holds
- * it, and end on "can't reach".
- */
-const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
-
 const [PANE_PARAM, ITEM_PARAM] = PANE_PARAMS;
-const ALL_PARAMS = [...PANE_PARAMS, ...THREAD_PARAMS] as const;
-const NOTHING_OPEN = Object.fromEntries(ALL_PARAMS.map((name) => [name, null]));
 
 /** A pane to draw, and where it stands. */
 export type DrawnPane = {
@@ -194,14 +190,14 @@ export function useConversationPanes({
     (changes: Record<string, string | null>, over = false) => {
       shellPanel?.close();
       const { query } = partsOf(address.now());
-      const to = over ? changes : { ...NOTHING_OPEN, ...changes };
+      const to = over ? changes : { ...NO_PANES, ...changes };
       if (Object.entries(to).every(([name, is]) => query.get(name) === is)) {
         pressed();
       } else if (
         !over &&
         (query.has(PANE_PARAM) || query.has(CHAT_THREAD_PARAM))
       ) {
-        address.instead(to, ALL_PARAMS);
+        address.instead(to, PANES_PARAMS);
       } else {
         address.push(to);
       }
@@ -235,7 +231,7 @@ export function useConversationPanes({
     shellPanel?.close();
     pressed();
     setMembersShown(true);
-    address.close(ALL_PARAMS);
+    address.close(PANES_PARAMS);
   };
   // Gives the pane back: one function, so a pane that leaves by itself (a
   // form deleted while it is open) calls it once.
@@ -374,7 +370,7 @@ export function useConversationPanes({
      */
     goToUnder: (messageId: string) => {
       if (!frame?.aside) {
-        address.push({ ...NOTHING_OPEN, [CHAT_MESSAGE_PARAM]: messageId });
+        address.push({ ...NO_PANES, [CHAT_MESSAGE_PARAM]: messageId });
         return;
       }
       address.replace({ [CHAT_MESSAGE_PARAM]: messageId });
@@ -382,7 +378,7 @@ export function useConversationPanes({
     },
     /** Gives the conversation its place back from every pane over it. */
     uncover: () => {
-      if (place === "over" && side) address.close(ALL_PARAMS);
+      if (place === "over" && side) address.close(PANES_PARAMS);
     },
   };
 }
