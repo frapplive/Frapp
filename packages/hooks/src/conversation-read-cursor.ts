@@ -34,11 +34,12 @@ export const READ_SETTLE_MS = 500;
 const ARRIVAL_SLACK_MS = 10_000;
 
 /**
- * The open conversation Mark unread was pressed in. Loading the app again
- * would open it, and read it, so the app doesn't do that by itself meanwhile.
+ * The open conversations Mark unread was pressed in. Loading the app again
+ * would open them, and read them, so the app doesn't do that by itself
+ * meanwhile.
  */
-let leftUnread: string | null = null;
-countsAsUnsaved(() => leftUnread !== null);
+const leftUnread = new Set<string>();
+countsAsUnsaved(() => leftUnread.size > 0);
 
 /**
  * The read cursor of one open conversation, as both apps' new chat moves it
@@ -58,11 +59,10 @@ countsAsUnsaved(() => leftUnread !== null);
  * `onUnreadError` reports a Mark unread the server refused, in each app's
  * own toast.
  *
- * `active` is whether the conversation is the one in front. Web's is
- * whenever it is mounted. The phone's screen stays mounted under one pushed
- * over it, so it passes its focus: it claims and stamps on focus and
- * releases and stamps on blur, as `claimViewedChannel` asks of a phone
- * thread (focus, not mount).
+ * `active` is whether the conversation is on screen. Web's stays mounted
+ * under what covers it and the phone's under a screen pushed over it, so it
+ * claims and stamps as it comes on screen, and releases and stamps as it
+ * leaves (`claimViewedChannel`).
  */
 export function useConversationReadCursor(
   channelId: string,
@@ -109,7 +109,7 @@ export function useConversationReadCursor(
     release.current = releaseViewed;
     return () => {
       current = false;
-      leftUnread = null;
+      leftUnread.delete(channelId);
       clearTimeout(settle);
       releaseViewed();
       release.current = null;
@@ -125,7 +125,7 @@ export function useConversationReadCursor(
     };
   }, [channelId, active, stamp, stampAsync, queryClient]);
   const markRead = useCallback(() => {
-    leftUnread = null;
+    leftUnread.delete(channelId);
     releaseChannelUnread(channelId);
     stamp(channelId);
   }, [channelId, stamp]);
@@ -137,7 +137,7 @@ export function useConversationReadCursor(
   const markUnread = useCallback(
     (messageId: string) => {
       holdChannelUnread(channelId);
-      leftUnread = channelId;
+      leftUnread.add(channelId);
       release.current?.();
       release.current = null;
       unreadAsync(messageId).catch((error: unknown) =>

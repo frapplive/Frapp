@@ -47,8 +47,9 @@ vi.mock("@repo/hooks/use-find-time-schedule", async (importOriginal) => ({
     return seen.taken;
   },
 }));
-vi.mock("../shell/open-channel", () => ({
-  useGoToConversation: () => seen.go,
+vi.mock("@repo/ui/web/page-move", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/page-move")>()),
+  useOpen: () => seen.go,
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/ui/web/toast")>()),
@@ -66,12 +67,12 @@ const chat = {
   postEvent: vi.fn(async () => ({ ok: true })),
   postTask: vi.fn(async () => ({ ok: true })),
 };
-const panes = { backTo: () => undefined, close: vi.fn() };
+const panes = { close: vi.fn(), closeSide: vi.fn(), keepSearch: vi.fn() };
 const onGo = vi.fn();
 
 const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
   <ConversationSide
-    side={side}
+    drawn={{ pane: side, place: "beside", back: null }}
     panes={panes as never}
     channel={{ id: "c1", type } as ChatChannel}
     title="general"
@@ -108,9 +109,10 @@ describe("ConversationSide", () => {
     expect(draw({ kind: "thread", rootId: "m1" }).heldRoot).toBe(LIVE);
     expect(draw({ kind: "thread", rootId: "gone" }).heldRoot).toBeNull();
     const pressed = message("m1");
-    expect(
-      draw({ kind: "form", message: pressed, view: "answer" as never }),
-    ).toMatchObject({ live: LIVE, pressed });
+    expect(draw({ kind: "form", message: pressed })).toMatchObject({
+      live: LIVE,
+      pressed,
+    });
   });
 
   it("unpins from the list, and Undo pins it again", async () => {
@@ -150,14 +152,19 @@ describe("ConversationSide", () => {
     );
   });
 
-  it("goes to a search hit here, or to the conversation it is in", () => {
+  it("goes to a search hit here, or opens the conversation it is in in the middle and stays", () => {
     const open = draw({ kind: "search" }).onOpen as (hit: object) => void;
     open({ channelId: "c1", messageId: "m2" });
     expect(onGo).toHaveBeenCalledWith("m2");
     expect(seen.go).not.toHaveBeenCalled();
+    expect(panes.keepSearch).not.toHaveBeenCalled();
     open({ channelId: "c2", messageId: "m9" });
     expect(seen.go).toHaveBeenCalledTimes(1);
-    expect(seen.go.mock.calls[0]?.[0]).toContain("m9");
+    expect(seen.go).toHaveBeenCalledWith(
+      "/chat?channel=c2&message=m9",
+      "middle",
+    );
+    expect(panes.keepSearch).toHaveBeenCalledOnce();
   });
 
   it("links the event a Schedule made, and says when it stands alone", () => {

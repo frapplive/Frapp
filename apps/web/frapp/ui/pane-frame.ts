@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useRef,
 } from "react";
 import { isTextEntry } from "@repo/ui/web/text-entry";
 
@@ -77,12 +78,22 @@ export function useOwnPane(open: string | null): OwnPanePlace {
     onOwnPane?.(true);
     return () => onOwnPane?.(false);
   }, [takesSide, onOwnPane]);
-  // Opened after what is at the side, it takes that one's place.
+  // Opened after what is at the side, it takes that one's place. What the page
+  // came with was open before, and waits under it.
+  const was = useRef(open);
+  // Clearing goes Back, which lands after this: once is enough.
+  const clearing = useRef(false);
   const onOpened = useEffectEvent(() => {
-    if (place === "hidden") frame?.onClearSide();
+    if (place !== "hidden" || clearing.current) return;
+    clearing.current = true;
+    frame?.onClearSide();
   });
   useEffect(() => {
-    if (open !== null) onOpened();
+    if (place !== "hidden") clearing.current = false;
+  }, [place]);
+  useEffect(() => {
+    if (open !== null && open !== was.current) onOpened();
+    was.current = open;
   }, [open]);
   return place;
 }

@@ -10,27 +10,26 @@ import {
 } from "react";
 import {
   CHAT_CHANNEL_PARAM,
+  CHAT_THREAD_PARAM,
   chatDeepLink,
   type ChatView,
 } from "@/lib/chat/chat-links";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
-import { replaceAddress } from "@/lib/address/address";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
+import { partsOf } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
-import { useRouter } from "@repo/ui/web/page-move";
+import { rootOf } from "./screen";
+import { PaneKeyContext, ScreenContext, useAddress } from "./use-address";
 
 /**
- * Which conversation is on screen, for the shell's sidebar.
- *
- * The address says it (#6450): `/chat?channel=<id>`, or
- * `/messages?channel=<id>` for a direct conversation, so Back, a reload and
- * a shared link land on it. The chat page reads the address
- * and tells the shell here, so the sidebar lights the row without reading
- * the address itself (a layout that read it would need a Suspense boundary
- * of its own). With none named, the chat page opens the channel the app
- * lands on and writes it into the address.
+ * Which conversation is open, for the shell's sidebar: the one the place the
+ * window is at names (#6450), `/chat?channel=<id>` or
+ * `/messages?channel=<id>`. What is opened over that page changes nothing
+ * here, a second conversation at its side included: only a place lights a row
+ * (`spec/ui/web-dashboard/README.md` § What opens where).
  */
 type OpenChannel = {
-  /** The conversation the chat page shows, `null` off chat. */
+  /** `null` off chat. */
   channelId: string | null;
   /**
    * The thread open beside it (`?thread=`), `null` with none: the rail
@@ -39,17 +38,8 @@ type OpenChannel = {
   threadId: string | null;
 };
 
-/**
- * What the chat page and the sidebar tell each other. Its own context, apart
- * from which conversation is open: the conversation reads this one, and is
- * not drawn a second time to be told that it is the one open (#7607).
- */
+/** What the sidebar asks of a conversation. */
 type OpenChannelDesk = {
-  /**
-   * The chat page says what it shows, and `null` as it leaves: the
-   * conversation, and the thread its address names, if any.
-   */
-  show: (channelId: string | null, threadId?: string | null) => void;
   /**
    * A pane the sidebar asked a conversation to open (its right click's
    * Channel details, Edit channel, Pinned messages or People, #7833, #7899),
@@ -66,13 +56,7 @@ type OpenChannelDesk = {
 export type AskablePane = "details" | "pinned" | "members";
 export type PaneAsk = { channelId: string; pane: AskablePane };
 
-const OpenChannelContext = createContext<OpenChannel>({
-  channelId: null,
-  threadId: null,
-});
-
 const OpenChannelDeskContext = createContext<OpenChannelDesk>({
-  show: () => undefined,
   paneAsked: null,
   askPane: () => undefined,
   askDetails: () => undefined,
@@ -80,23 +64,9 @@ const OpenChannelDeskContext = createContext<OpenChannelDesk>({
 });
 
 export function OpenChannelProvider({ children }: { children: ReactNode }) {
-  const [shown, setShown] = useState<{
-    channelId: string | null;
-    threadId: string | null;
-  }>({ channelId: null, threadId: null });
   const [paneAsked, setPaneAsked] = useState<PaneAsk | null>(null);
-  const show = useCallback(
-    (channelId: string | null, threadId: string | null = null) =>
-      setShown((was) =>
-        was.channelId === channelId && was.threadId === threadId
-          ? was
-          : { channelId, threadId: channelId ? threadId : null },
-      ),
-    [],
-  );
   const desk = useMemo(
     () => ({
-      show,
       paneAsked,
       askPane: (id: string, pane: AskablePane) =>
         setPaneAsked({ channelId: id, pane }),
@@ -104,23 +74,45 @@ export function OpenChannelProvider({ children }: { children: ReactNode }) {
         setPaneAsked({ channelId: id, pane: "details" }),
       paneOpened: () => setPaneAsked(null),
     }),
-    [show, paneAsked],
+    [paneAsked],
   );
   return (
-    <OpenChannelDeskContext value={desk}>
-      <OpenChannelContext value={shown}>{children}</OpenChannelContext>
-    </OpenChannelDeskContext>
+    <OpenChannelDeskContext value={desk}>{children}</OpenChannelDeskContext>
   );
 }
+
+const NOTHING_OPEN: OpenChannel = { channelId: null, threadId: null };
 
 /** Which conversation, and which thread beside it, is open. */
 export function useOpenChannel(): OpenChannel {
-  return useContext(OpenChannelContext);
+  const screen = useContext(ScreenContext);
+  const address = screen && rootOf(screen).address;
+  return useMemo(() => {
+    if (address === null) return NOTHING_OPEN;
+    const { pathname, query } = partsOf(address);
+    const channelId = Object.values(CONVERSATION_PATHS).includes(pathname)
+      ? query.get(CHANNEL_PARAM)
+      : null;
+    return channelId
+      ? { channelId, threadId: query.get(CHAT_THREAD_PARAM) }
+      : NOTHING_OPEN;
+  }, [address]);
 }
 
-/** Saying what is open, and asking an open conversation for a pane. */
+/** Asking a conversation for one of its panes. */
 export function useOpenChannelDesk(): OpenChannelDesk {
   return useContext(OpenChannelDeskContext);
+}
+
+/**
+ * Whether the chat page this is called in stands over another page, as a
+ * conversation opened at the side does: it is that conversation alone, and
+ * neither lands on another nor becomes the one chat opens at next time.
+ */
+export function useOverAPage(): boolean {
+  const key = useContext(PaneKeyContext);
+  const page = usePathname();
+  return key !== null && key !== page;
 }
 
 /** The query parameter that names the conversation on both chat pages. */
@@ -158,23 +150,27 @@ export function requestAddress(id: string): string {
 }
 
 /**
- * Back to Messages' list once a conversation has left it. The answer can come
- * after something else was opened, which stays.
+ * Leaves a conversation that is no longer the member's: back to the page it
+ * was opened over, or to Messages' list. The answer can come after something
+ * else was opened, which stays.
  */
 export function useLeaveForMessages(): (channelId: string) => void {
   const go = useGoToConversation();
+  const address = useAddress();
+  const over = useOverAPage();
   return useCallback(
     (channelId) => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get(CHANNEL_PARAM) !== channelId) return;
+      const { query } = partsOf(address.now());
+      if (query.get(CHANNEL_PARAM) !== channelId) return;
+      if (over) address.finish();
       // A new message is written over it, and keeps its own address.
-      if (params.has(ONE_SHOT_ADDRESS_PARAMS.new)) {
-        replaceAddress({ [CHANNEL_PARAM]: null });
+      else if (query.has(ONE_SHOT_ADDRESS_PARAMS.new)) {
+        address.replace({ [CHANNEL_PARAM]: null });
       } else {
         go(CONVERSATION_PATHS.direct, "replace");
       }
     },
-    [go],
+    [go, address, over],
   );
 }
 

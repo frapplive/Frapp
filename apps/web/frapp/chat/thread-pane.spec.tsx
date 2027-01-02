@@ -49,6 +49,7 @@ import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import { messageMenuButton } from "@/tests/message-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * The thread beside a conversation (#6450's second slice, R6Thread). The
@@ -323,42 +324,35 @@ afterEach(() => {
   gifs.available = false;
 });
 
-function pane(
-  props: Partial<Parameters<typeof ThreadPane>[0]> = {},
-  options?: Parameters<typeof render>[1],
-): ReturnType<typeof render> {
-  return render(
-    <ThreadPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      rootId="root"
-      heldRoot={null}
-      tools={tools()}
-      onClose={vi.fn()}
-      {...props}
-    />,
-    options,
+type PaneProps = Partial<Parameters<typeof ThreadPane>[0]> &
+  Pick<Parameters<typeof InSidePane>[0], "onClose" | "over">;
+
+function drawn({ onClose, over, ...props }: PaneProps) {
+  return (
+    <InSidePane onClose={onClose} over={over}>
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools()}
+        {...props}
+      />
+    </InSidePane>
   );
 }
 
+function pane(
+  props: PaneProps = {},
+  options?: Parameters<typeof render>[1],
+): ReturnType<typeof render> {
+  return render(drawn(props), options);
+}
+
 /** The pane again, over whatever `thread.current` now holds. */
-const again = (
-  view: ReturnType<typeof render>,
-  props: Partial<Parameters<typeof ThreadPane>[0]>,
-) =>
-  view.rerender(
-    <ThreadPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      rootId="root"
-      heldRoot={null}
-      tools={tools()}
-      onClose={vi.fn()}
-      {...props}
-    />,
-  );
+const again = (view: ReturnType<typeof render>, props: PaneProps) =>
+  view.rerender(drawn(props));
 
 const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
 const JOINED = {
@@ -428,7 +422,6 @@ describe("someone who joined after the roster loaded (#8288)", () => {
             tint: null,
           }),
         })}
-        onClose={vi.fn()}
       />
     );
   }
@@ -685,7 +678,7 @@ describe("the thread pane", () => {
 
   it("goes back to the conversation in a narrow window, with no X", async () => {
     const onBack = vi.fn();
-    pane({ back: { to: "# Brothers", onBack } });
+    pane({ over: true, onClose: onBack });
     expect(
       screen.queryByRole("button", {
         name: closeLabel(ROOT_TITLE),
@@ -1167,7 +1160,7 @@ describe("the thread pane", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     cleanup();
     const onBack = vi.fn();
-    pane({ back: { to: "# Brothers", onBack } });
+    pane({ over: true, onClose: onBack });
     screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder).focus();
     await userEvent.keyboard("{Escape}");
     expect(onBack).toHaveBeenCalledTimes(1);
@@ -1433,7 +1426,6 @@ describe("files and photos in a thread's reply", () => {
           rootId="root-iso"
           heldRoot={null}
           tools={tools()}
-          onClose={vi.fn()}
         />
       </>,
     );
@@ -1566,7 +1558,6 @@ describe("files and photos in a thread's reply", () => {
             rootId="root-drop-sep"
             heldRoot={null}
             tools={tools()}
-            onClose={vi.fn()}
           />
         </>
       );

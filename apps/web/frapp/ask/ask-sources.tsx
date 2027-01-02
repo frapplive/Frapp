@@ -33,7 +33,8 @@ import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Link } from "@repo/ui/web/page-move";
+import { Link, useOpen } from "@repo/ui/web/page-move";
+import { PaneKeyContext } from "../shell/use-address";
 /**
  * An answer's sources: the numbered marker after each cited sentence, and the
  * sources folded into a count under the words (Paul, 2026-12-15), each opening
@@ -53,6 +54,22 @@ export const SOURCE_PRESS_CLASS = cn(
   "fr:flex fr:w-full fr:cursor-pointer fr:flex-col fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:disabled:cursor-default fr:disabled:opacity-disabled fr:aria-busy:opacity-pressed",
   FOCUS_CLASS,
 );
+
+/**
+ * From an answer in a conversation, a message is read in the middle with that
+ * conversation at its side. Every other source opens where its address does.
+ */
+function useReadBeside(source: AskSource, href: string | null) {
+  const inPage = useContext(PaneKeyContext) !== null;
+  const open = useOpen();
+  if (!href || !inPage || askSourceOpenTarget(source)?.type !== "message") {
+    return undefined;
+  }
+  return (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    open(href, "middle");
+  };
+}
 
 /**
  * How one source opens, the one rule its marker and its row both follow: a
@@ -86,6 +103,7 @@ function SourceOpener({
     enabled: askSourceOpenTarget(source)?.type === "meeting",
   });
   const href = askSourceHref(source, minutes.byId);
+  const onNavigate = useReadBeside(source, href);
   const backworkId = askSourceBackworkId(source);
   const pressableClass = cn(className, pressClassName, FOCUS_CLASS);
   if (backworkId) {
@@ -128,6 +146,7 @@ function SourceOpener({
         className={pressableClass}
         aria-label={label}
         onClick={() => opened?.()}
+        onNavigate={onNavigate}
       >
         {children(false)}
       </Link>
@@ -185,8 +204,13 @@ export function SourceMention({
   children: ReactNode;
 }) {
   const opened = useContext(SourceOpened);
+  const href = askSourceHref(source);
   return (
-    <MessageMention href={askSourceHref(source) ?? undefined} onOpen={opened}>
+    <MessageMention
+      href={href ?? undefined}
+      onOpen={opened}
+      onNavigate={useReadBeside(source, href)}
+    >
       {children}
     </MessageMention>
   );

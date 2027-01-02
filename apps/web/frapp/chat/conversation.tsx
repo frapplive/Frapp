@@ -27,6 +27,7 @@ import {
   useRosterCatchUp,
   useImportantMessages,
   conversationTitle,
+  otherMemberId,
   useComposerSendLater,
   useCategories,
   sidebarUnreadCounts,
@@ -79,7 +80,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { chatAddress, useGoToConversation } from "../shell/open-channel";
+import { chatAddress } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
 import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
@@ -134,13 +135,15 @@ import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
 import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
+import { TaskBesideContext } from "../ask/task-beside";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
 import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
+import { useInSight } from "./use-in-sight";
 import { TypingRow } from "./typing-row";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -149,8 +152,14 @@ import { useRouter } from "@repo/ui/web/page-move";
  *
  * Beside it, one pane at a time (R6Chat, R6Thread, R15Messages): who is in
  * it, a thread the address names, a search inside it, its pinned messages,
- * or a channel's details behind the three dots. In a narrow window that
- * pane takes the conversation's place, with a back arrow to it (R15Shell).
+ * or a channel's details behind the three dots. Where there is no room
+ * beside it that pane takes the conversation's place, with a back arrow to it
+ * (R15Shell).
+ *
+ * Two conversations can be on screen at once, one opened over another page or
+ * over the other, so nothing in one may assume it is the only one: its draft,
+ * its scroll, its jump and its thread are its own, and one out of sight reads
+ * nothing (`useInSight`).
  *
  * The three dots are a real menu on every conversation (#7899), the same
  * rows as its right click in the sidebar (`useChannelRowMenus`): its
@@ -163,8 +172,8 @@ import { useRouter } from "@repo/ui/web/page-move";
  * opens, by today's rules (`useMessageJump`).
  *
  * Forward in a message's menu asks only where (`forward-picker.tsx`, #6524)
- * and opens the conversation picked, where the message waits above the
- * composer until it is sent with whatever note is written under it, or
+ * and opens the conversation picked at the side, where the message waits above
+ * the composer until it is sent with whatever note is written under it, or
  * removed. Leaving the conversation forwards nothing.
  *
  * Everything under it is today's chat, opened to the new tree by name
@@ -193,8 +202,8 @@ export function Conversation(props: ConversationProps) {
 type ConversationProps = {
   channel: ChatChannel;
   /**
-   * Where a back arrow before the title goes, when the conversation has the
-   * middle to itself (a narrow window, R15Shell).
+   * Where a back arrow before the title goes, when Messages' list has given
+   * the conversation its room (R15Shell).
    */
   back?: { to: string; onBack: () => void };
 };
@@ -237,9 +246,6 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // The connection mark in the sidebar says how this conversation's link is.
   useReportOpenChatTransport(chat.connection);
 
-  const { markRead, markUnread, stamped } = useReadCursor(channelId);
-  const mark = useOpenMark(channelId, stamped);
-
   // What the member may do here.
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
@@ -267,11 +273,19 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const threads = allowsThreads(channel);
 
   const router = useRouter();
-  const go = useGoToConversation();
+  const open = useOpen();
   // The pane beside: a thread, who is in it, a search, a form, its details.
   const readerIds = useConversationReaders(channel);
   const panes = useConversationPanes({ channel, readerIds, direct, threads });
-  const { side, named, openThread, openForm, scheduleFindTime } = panes;
+  const {
+    side,
+    named,
+    openThread,
+    openForm,
+    openFormInThread,
+    scheduleFindTime,
+    scheduleInThread,
+  } = panes;
   const popout = useMemberPopout();
 
   const { thread, blockState, blockList } = useThreadBlockList(
@@ -446,6 +460,14 @@ function OpenConversation({ channel, back }: ConversationProps) {
         : null,
     [meeting, addToAgenda, openMeeting],
   );
+  // Over the conversation the pane beside takes its place, and the
+  // conversation waits hidden under it, so going back finds the timeline
+  // where it was.
+  const covered =
+    panes.covers && !(side?.kind === "meeting" && meeting === null);
+  const inSight = useInSight() && !covered;
+  const { markRead, markUnread, stamped } = useReadCursor(channelId, inSight);
+  const mark = useOpenMark(channelId, stamped);
   // Going to one message: the one the address names as the conversation
   // opens, a pin, a search hit, a reply's quote.
   const jumping = useMessageJump({
@@ -453,7 +475,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
     ...drawn.jump,
   });
   const { jumpTo } = jumping;
-  // From a pane: in a narrow window it covers the conversation.
+  // From a pane, which may be over the conversation.
   const goTo = (messageId: string) => {
     panes.giveMiddleBack();
     jumpTo(messageId);
@@ -524,10 +546,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const { extrasFor } = extras;
 
   // Forward (#6524): the picker asks only where, and the message then waits
-  // above that conversation's composer. Picked for another conversation, it
-  // is held for the moment it takes to open (`staged-forward`); the
-  // conversation is keyed by its channel, so this one takes it as it mounts.
-  const waitToForward = useWaitingForward({
+  // above that conversation's composer (`staged-forward`): this one's too,
+  // where a pane over it gives it back.
+  useWaitingForward({
     channelId,
     canWait: canPost && !between,
     inFront: true,
@@ -539,14 +560,14 @@ function OpenConversation({ channel, back }: ConversationProps) {
     waiting: ForwardTarget,
     destination: ForwardDestination,
   ) => {
-    if (destination.id === channelId) {
-      // Here: a pane covering the conversation gives the middle back.
-      panes.uncover();
-      waitToForward(waiting);
-      return;
-    }
     stageForward(destination.id, waiting);
-    go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
+    if (destination.id === channelId) panes.uncover();
+    else {
+      open(
+        chatAddress(destination.id, destination.direct ? "direct" : "channels"),
+        "side",
+      );
+    }
   };
   // A forward's Send: one key as written, the row into the timeline at
   // once (`useChannelPass`).
@@ -621,7 +642,11 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const { open: openPopout } = popout;
   const pageOf = usePageOf();
   const openCard = useCallback(
-    (userId: string, anchor: HTMLElement, side: "left" | "right") => {
+    (
+      userId: string,
+      anchor: HTMLElement,
+      side: "left" | "right" | "bottom",
+    ) => {
       const page = pageOf(userId);
       if (!page) return;
       const chapterId = page.kind === "outside" ? page.chapterId : undefined;
@@ -633,12 +658,14 @@ function OpenConversation({ channel, back }: ConversationProps) {
     (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "right"),
     [openCard],
   );
-  // With one person at another chapter, the header names them: the row has
-  // who they are, so their card doesn't wait for the conversation's people.
+  // With one other person, the header names them, and their name opens their
+  // card. At another chapter the row has who they are, so their card doesn't
+  // wait for the conversation's people.
   const outside =
     isOutsideRow(channel) && channel.closed === null ? channel : null;
   const outsideId = outside?.person.user_id;
   const outsideChapterId = outside?.chapter.id;
+  const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const openPerson =
     outsideId && outsideChapterId
       ? (anchor: HTMLElement) =>
@@ -648,7 +675,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
             anchor,
             side: "bottom",
           })
-      : undefined;
+      : other && pageOf(other)
+        ? (anchor: HTMLElement) => openCard(other, anchor, "bottom")
+        : undefined;
   // A row of the member list opens it to the list's left, over the
   // conversation (Paul, 2026-12-17).
   const openMember = useCallback(
@@ -672,6 +701,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const important = useImportantMessages(
     between ? null : channelId,
     chat.isLoading ? undefined : chat.messages,
+    { isOnScreen: () => inSight },
   );
   const kit = useMemo<RowKit>(
     () => ({
@@ -792,8 +822,8 @@ function OpenConversation({ channel, back }: ConversationProps) {
       readerIds,
       closePoll: (id, root) => closePoll(id, root),
       closeCard: (id, root, kind) => closeCardRow(id, root, kind),
-      scheduleFindTime,
-      openForm,
+      scheduleFindTime: scheduleInThread,
+      openForm: openFormInThread,
       forward: startForward,
       mentions,
       extrasFor,
@@ -832,43 +862,13 @@ function OpenConversation({ channel, back }: ConversationProps) {
       readerIds,
       closePoll,
       closeCardRow,
-      scheduleFindTime,
-      openForm,
+      scheduleInThread,
+      openFormInThread,
       mentions,
     ],
   );
 
   const heading = direct ? title : `# ${title}`;
-  const sidePane = side ? (
-    <ConversationSide
-      side={side}
-      panes={panes}
-      channel={channel}
-      title={title}
-      heading={heading}
-      direct={direct}
-      viewerId={viewerId}
-      permissions={permissions}
-      canManage={canManage}
-      isAuditLog={isAuditLog}
-      chat={chat}
-      tools={threadTools}
-      meeting={meeting}
-      seeded={seeded}
-      editingCard={cardFormOpen ? waitingCard : null}
-      stageCard={setWaitingCard}
-      onGo={goTo}
-      onOpenMember={openMember}
-      openMemberId={
-        popout.target?.side === "left" ? popout.target.userId : null
-      }
-    />
-  ) : null;
-  // Narrow, the pane beside takes the middle and the conversation waits
-  // hidden under it, so going back finds the timeline where it was.
-  const covered =
-    panes.narrow && side !== null && !(side.kind === "meeting" && !meeting);
-
   // Who is typing, under the last message (or the empty line), less anyone
   // the viewer blocked. A one-to-one conversation's header already names
   // the typist, so its row shows the face and dots alone. Between chapters
@@ -947,49 +947,51 @@ function OpenConversation({ channel, back }: ConversationProps) {
                   {typing}
                 </div>
               ) : (
-                <Timeline
-                  channelId={channelId}
-                  name={title}
-                  rows={rows}
-                  heldCount={
-                    blockListNotice(blockList.status, thread.heldCount)
-                      ? 0
-                      : thread.heldCount
-                  }
-                  kit={kit}
-                  receipt={receipt}
-                  albumOffer={albumOffer}
-                  addingAgendaId={addingFrom}
-                  mark={mark}
-                  onMarkRead={markRead}
-                  hasOlder={chat.hasOlder}
-                  olderFillsIn={olderFillsIn(
-                    chat.hasOlder,
-                    chat.messages.length,
-                  )}
-                  // A window whose read messages were all deleted since still holds
-                  // the cursor: the "New" line never pages history for it (today's
-                  // guard). Scrolling up still pages on.
-                  olderMayHoldCursor={
-                    chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-                  }
-                  isLoadingOlder={chat.isLoadingOlder}
-                  olderError={Boolean(chat.olderError)}
-                  loadOlder={() => void chat.loadOlder()}
-                  follow={follow}
-                  landing={jumping.landing}
-                  jumping={jumping.active}
-                  endJump={jumping.dismiss}
-                  movedIn={movedIn}
-                  askPost={channelAsk && !between ? askPostStage : null}
-                  onVisibleMessages={important.reportVisible}
-                  dayHidden={
-                    jumping.notice !== null ||
-                    (important.total > 0 && important.next !== null)
-                  }
-                  footer={typing}
-                  checks={checks}
-                />
+                <TaskBesideContext value={panes.openSuggestedTask}>
+                  <Timeline
+                    channelId={channelId}
+                    name={title}
+                    rows={rows}
+                    heldCount={
+                      blockListNotice(blockList.status, thread.heldCount)
+                        ? 0
+                        : thread.heldCount
+                    }
+                    kit={kit}
+                    receipt={receipt}
+                    albumOffer={albumOffer}
+                    addingAgendaId={addingFrom}
+                    mark={mark}
+                    onMarkRead={markRead}
+                    hasOlder={chat.hasOlder}
+                    olderFillsIn={olderFillsIn(
+                      chat.hasOlder,
+                      chat.messages.length,
+                    )}
+                    // A window whose read messages were all deleted since still holds
+                    // the cursor: the "New" line never pages history for it (today's
+                    // guard). Scrolling up still pages on.
+                    olderMayHoldCursor={
+                      chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+                    }
+                    isLoadingOlder={chat.isLoadingOlder}
+                    olderError={Boolean(chat.olderError)}
+                    loadOlder={() => void chat.loadOlder()}
+                    follow={follow}
+                    landing={jumping.landing}
+                    jumping={jumping.active}
+                    endJump={jumping.dismiss}
+                    movedIn={movedIn}
+                    askPost={channelAsk && !between ? askPostStage : null}
+                    onVisibleMessages={important.reportVisible}
+                    dayHidden={
+                      jumping.notice !== null ||
+                      (important.total > 0 && important.next !== null)
+                    }
+                    footer={typing}
+                    checks={checks}
+                  />
+                </TaskBesideContext>
               )}
             </div>
           </OnBackground.Provider>
@@ -1121,7 +1123,32 @@ function OpenConversation({ channel, back }: ConversationProps) {
           <ComposerClosed line={closedLine} />
         ) : null}
       </Pane>
-      {sidePane}
+      {panes.drawn.map((drawn) => (
+        <ConversationSide
+          key={`${drawn.pane.kind}:${drawn.pane.kind === "thread" ? drawn.pane.rootId : ""}`}
+          drawn={drawn}
+          panes={panes}
+          channel={channel}
+          title={title}
+          heading={heading}
+          direct={direct}
+          viewerId={viewerId}
+          permissions={permissions}
+          canManage={canManage}
+          isAuditLog={isAuditLog}
+          chat={chat}
+          tools={threadTools}
+          meeting={meeting}
+          seeded={seeded}
+          editingCard={cardFormOpen ? waitingCard : null}
+          stageCard={setWaitingCard}
+          onGo={goTo}
+          onOpenMember={openMember}
+          openMemberId={
+            popout.target?.side === "left" ? popout.target.userId : null
+          }
+        />
+      ))}
       <MemberPopout target={popout.target} onClose={popout.close} />
       {menu.node}
       {waiting.invite ? <EventInviteDialog {...waiting.invite} /> : null}

@@ -3,12 +3,22 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import {
+  isValidElement,
+  useContext,
+  useEffect,
+  useReducer,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type ContextType,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   FrappClientProvider,
@@ -100,9 +110,9 @@ import {
 } from "@repo/chat-core/composer-card";
 import { JUMP_SEEKING_COPY } from "@repo/chat-core/jump";
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
+import { TaskBesideContext } from "../ask/task-beside";
 import { taskPagePath } from "../tasks/task-paths";
-import { closeAddress, consumeAddressParam } from "@/lib/address/address";
-import { PanelBesideContext } from "../shell/use-window-form";
+import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
 import { ConversationFrame } from "./conversation-frame";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import {
@@ -114,7 +124,6 @@ import {
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { ComposerCreate } from "./composer-plus";
 import type { ComposerSlash } from "./use-composer-slash";
@@ -123,6 +132,8 @@ import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
+import { goBack, inShell, spotOf } from "@/tests/in-shell";
+import { setAddress } from "@/tests/address-search-params";
 import { groupRow, outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
@@ -150,8 +161,6 @@ const presence = vi.hoisted(() => ({
 const page = vi.hoisted(() => ({
   typingUsers: [] as string[],
   params: new URLSearchParams(),
-  push: vi.fn(),
-  replace: vi.fn(),
   send: vi.fn<(text: string, opts?: unknown) => Promise<void>>(
     async () => undefined,
   ),
@@ -257,6 +266,8 @@ const page = vi.hoisted(() => ({
   ],
   mentionRoles: [{ name: "New Member" }],
   threadTools: null as unknown,
+  /** What a suggested task's card in the timeline opens its form with. */
+  openSuggestedTask: null as ContextType<typeof TaskBesideContext>,
   /** Who the details pane was told may set Always formal and a background. */
   detailsLook: null as null | {
     canLockDisplay?: boolean;
@@ -333,10 +344,7 @@ const page = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: page.push, replace: page.replace }),
-  useSearchParams: () => page.params,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const real = await importOriginal<typeof import("@tanstack/react-query")>();
   return {
@@ -655,6 +663,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useGifAvailability: () => ({ available: true, provider: "Klipy" }),
     useGifFavorites: () => ({ isStarred: (id: string) => id === "starred" }),
     useToggleMessageGifFavorite: () => ({ mutate: page.toggleGif }),
+    // The chapter a member's card is read against: the card is its own spec's.
+    useDirectory: () => ({}),
     useMemberByUserId: () => ({ data: undefined }),
     useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -773,6 +783,21 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     postTask: vi.fn(async () => ({ ok: true })),
   }),
 }));
+vi.mock("../tasks/task-form", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  AskTaskPane: ({
+    seed,
+    onClose,
+  }: {
+    seed: { title: string };
+    onClose: () => void;
+  }) => (
+    <div data-testid="pane">
+      changing {seed.title}
+      <button onClick={onClose}>not this task</button>
+    </div>
+  ),
+}));
 vi.mock("../events/event-form", () => ({
   NewEventPane: (props: Record<string, unknown>) => {
     page.eventPane = props;
@@ -796,19 +821,9 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
     },
   }),
 }));
-vi.mock("@/lib/address/address", () => ({
-  pushAddress: vi.fn(),
-  closeAddress: vi.fn(),
-  consumeAddressParam: vi.fn(),
-  // Every move here is read off the router (`goWithinPage` has its own spec).
-  goWithinPage: () => false,
-}));
-vi.mock("../shell/use-window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/use-window-form")>()),
-  useWindowForm: () => page.form,
-}));
 vi.mock("../shell/shell-panel", () => ({
   useShellPanel: () => page.panel,
+  useShellPanelView: () => null,
 }));
 vi.mock("./read-cursor", () => ({
   useReadCursor: () => ({ markRead: vi.fn(), markUnread: vi.fn() }),
@@ -833,6 +848,10 @@ vi.mock("./outside-card", () => ({
       card of {of.userId} from {of.chapterId}
     </p>
   ),
+}));
+// Nor what a member's own holds.
+vi.mock("../directory/member-card", () => ({
+  MemberCard: ({ userId }: { userId: string }) => <p>{`card of ${userId}`}</p>,
 }));
 vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
@@ -889,24 +908,29 @@ vi.mock("./composer-held", () => ({
     return null;
   },
 }));
+/** What the list was last drawn with. */
+const drew = (seen: Partial<typeof page>) => void Object.assign(page, seen);
 /** On, the list is the real one, for what the conversation checks about it. */
 const liveList = vi.hoisted(() => ({ on: false }));
 vi.mock("./timeline", async (importOriginal) => {
   const real = await importOriginal<typeof import("./timeline")>();
   type Props = ComponentProps<typeof real.Timeline>;
   const StandIn = (props: Props) => {
-    page.kit = props.kit;
-    page.movedIn = props.movedIn;
-    // What a row of this timeline would read its `@` words against.
-    page.chips = useMentionChips({ mentions: ["u2"] });
-    page.timeline = {
-      landing: props.landing,
-      jumping: !!props.jumping,
-      follow: props.follow,
-      hasOlder: props.hasOlder,
-      albumOffer: props.albumOffer,
-      heldCount: props.heldCount,
-    };
+    drew({
+      openSuggestedTask: useContext(TaskBesideContext),
+      kit: props.kit,
+      movedIn: props.movedIn,
+      // What a row of this timeline would read its `@` words against.
+      chips: useMentionChips({ mentions: ["u2"] }),
+      timeline: {
+        landing: props.landing,
+        jumping: !!props.jumping,
+        follow: props.follow,
+        hasOlder: props.hasOlder,
+        albumOffer: props.albumOffer,
+        heldCount: props.heldCount,
+      },
+    });
     return <div data-testid="timeline">{props.footer}</div>;
   };
   return {
@@ -938,13 +962,13 @@ vi.mock("./thread-pane", () => ({
     tools: unknown;
     seek?: string | null;
     onSought?: (id: string) => void;
-    onClose: () => void;
   }) => {
+    const frame = usePaneFrame();
     page.threadTools = props.tools;
     page.threadSeek = {
       seek: props.seek ?? null,
       onSought: props.onSought,
-      onClose: props.onClose,
+      onClose: frame?.onClose ?? undefined,
     };
     return <div data-testid="pane">thread {props.rootId}</div>;
   },
@@ -1064,7 +1088,80 @@ function symbols(): string[] {
     .filter((name) => names.includes(name) || name.startsWith("More for #"));
 }
 
-const pane = () => screen.queryByTestId("pane")?.textContent ?? null;
+/**
+ * What is drawn now, and how the page that holds it is asked to draw again: a
+ * spec changes what `page` holds, or the address, under a page already open.
+ */
+let drawn: ReactNode = null;
+const redraws = new Set<() => void>();
+function Live() {
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    redraws.add(redraw);
+    return () => void redraws.delete(redraw);
+  }, []);
+  return drawn;
+}
+
+/** The address of the conversation drawn, with what `page.params` adds. */
+function here(ui: ReactNode): string {
+  const channel =
+    isValidElement<{ channel?: ChatChannel }>(ui) && ui.props.channel;
+  const params = new URLSearchParams(page.params);
+  if (channel) params.set("channel", channel.id);
+  const direct = channel && /DM$/.test(channel.type);
+  return `${direct ? "/messages" : "/chat"}?${params}`;
+}
+
+/**
+ * The conversation in the shell's own panes, at its address. Anything opened
+ * over it says its address and nothing else.
+ */
+function render(
+  ui: ReactElement,
+  { wrapper }: { wrapper?: ComponentType<{ children: ReactNode }> } = {},
+) {
+  drawn = ui;
+  let at = here(ui);
+  const [root] = at.split("?");
+  const id = new URLSearchParams(at.split("?")[1]).get("channel");
+  const view = inShell({
+    at,
+    form: page.form,
+    wrapper,
+    draw: ({ address }) =>
+      address.startsWith(root!) &&
+      !address.includes("responses=") &&
+      new URLSearchParams(address.split("?")[1]).get("channel") === id ? (
+        <Live />
+      ) : (
+        <p data-testid="opened">{address}</p>
+      ),
+  });
+  return {
+    container: view.container,
+    unmount: view.unmount,
+    /** The same, or another, over what `page` holds now. */
+    rerender: (next: ReactNode) => {
+      drawn = next;
+      act(() => {
+        if (here(next) !== at) setAddress((at = here(next)));
+        redraws.forEach((redraw) => redraw());
+      });
+    },
+  };
+}
+const address = () => `${window.location.pathname}${window.location.search}`;
+/** What was opened from the conversation, and where it stands. */
+const opened = () => {
+  const over = screen.queryByTestId("opened");
+  return over && { at: over.textContent, spot: spotOf(over) };
+};
+
+const pane = () =>
+  screen
+    .queryAllByTestId("pane")
+    .find((each) => !each.closest('[class~="fr:hidden"]'))?.textContent ?? null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 /** Picks one top-level row of a message's menu. */
@@ -1154,8 +1251,6 @@ beforeEach(() => {
   page.sendCard.mockClear();
   forgetCreateDrafts();
   page.params = new URLSearchParams();
-  page.push = vi.fn();
-  page.replace = vi.fn();
   page.send = vi.fn<(text: string, opts?: unknown) => Promise<void>>(
     async () => undefined,
   );
@@ -1354,13 +1449,23 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
     presence.status = "offline";
     presence.isReady = false;
     render(<Conversation channel={DIRECT} />);
-    expect(screen.getByRole("img", { name: "Maya Kim" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Maya Kim" }),
+    ).toBeInTheDocument();
     cleanup();
     presence.isReady = true;
     render(<Conversation channel={DIRECT} />);
     expect(
-      screen.getByRole("img", { name: "Maya Kim, Offline" }),
+      screen.getByRole("button", { name: "Maya Kim, Offline" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the other person's card from their name", async () => {
+    render(<Conversation channel={DIRECT} />);
+    await press("Maya Kim");
+    expect(screen.getByText("card of u2")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByText("card of u2")).toBeNull();
   });
 
   it("gives a direct conversation Search and its own three dots, a menu (R6DMs, R15Messages)", () => {
@@ -1765,7 +1870,7 @@ describe("a channel's three dots (#7899)", () => {
     await userEvent.click(
       within(menu).getByRole("menuitem", { name: CHANNEL_ALBUM_WORDS.open }),
     );
-    expect(page.push).toHaveBeenCalledWith("/photos?album=al1");
+    expect(opened()?.at).toBe("/photos?album=al1");
   });
 
   it("starts with Ask Frapp Intelligence for a member who has it, about this channel (#8548)", async () => {
@@ -1939,15 +2044,14 @@ describe("a channel opened with its details (pane=details)", () => {
     page.params = new URLSearchParams("channel=c1&pane=details");
     render(<Conversation channel={CHANNEL} />);
     expect(pane()).toContain("details");
-    expect(consumeAddressParam).toHaveBeenCalledWith("pane", "details");
+    expect(address()).toBe("/chat?channel=c1");
   });
 
   it("opens nothing for a direct conversation, which has no details", () => {
-    vi.mocked(consumeAddressParam).mockClear();
     page.params = new URLSearchParams("channel=d1&pane=details");
     render(<Conversation channel={DIRECT} />);
     expect(pane()).toBeNull();
-    expect(consumeAddressParam).not.toHaveBeenCalledWith("pane", "details");
+    expect(address()).toBe("/messages?channel=d1&pane=details");
   });
 
   it("ignores a pane it doesn't know", () => {
@@ -2150,7 +2254,6 @@ describe("a direct conversation's three dots (R15Messages)", () => {
   });
 
   it("asks before leaving a group, then leaves and shows Messages' list", async () => {
-    window.history.replaceState(null, "", "/messages?channel=g1");
     render(<Conversation channel={GROUP} />);
     await userEvent.click(
       within(await open()).getByRole("menuitem", {
@@ -2167,7 +2270,7 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       }),
     );
     expect(page.leave).toHaveBeenCalledExactlyOnceWith("g1");
-    expect(page.replace).toHaveBeenCalledWith("/messages");
+    expect(address()).toBe("/messages");
   });
 
   it("says in its own words when a group couldn't be left or a one-to-one hidden", async () => {
@@ -2407,6 +2510,46 @@ describe("who may change a channel's look from its details (#4031)", () => {
   });
 });
 
+describe("what a card opens", () => {
+  it("opens everyone's answers in the middle, with the conversation at their side, and its arrow back", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.kit as RowKit).openForm!(message("m1"), "responses"));
+    expect(opened()).toEqual({
+      at: "/chat?channel=c1&responses=m1",
+      spot: "middle",
+    });
+    expect(spotOf(screen.getByTestId("timeline"))).toBe("side");
+    // Only the conversation fits beside them: its members wait.
+    expect(pane()).toBeNull();
+    await goBack();
+    expect(opened()).toBeNull();
+    expect(spotOf(screen.getByTestId("timeline"))).toBe("middle");
+    expect(pane()).toBe("members");
+  });
+
+  it("opens a suggested task's form beside the conversation, filled in from its card", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    const onCreate = vi.fn(async () => undefined);
+    act(() =>
+      page.openSuggestedTask!({
+        suggestionId: "s1",
+        seed: {
+          title: "Book the bus",
+          description: "",
+          due: null,
+          assigneeIds: [],
+        },
+        openWho: false,
+        onCreate,
+      }),
+    );
+    expect(pane()).toContain("changing Book the bus");
+    expect(screen.getByTestId("timeline")).toBeVisible();
+    await press("not this task");
+    expect(pane()).toBe("members");
+  });
+});
+
 describe("going to a message", () => {
   it("goes to a search result here in this conversation, and lights it", async () => {
     render(<Conversation channel={CHANNEL} />);
@@ -2416,17 +2559,24 @@ describe("going to a message", () => {
       landing: { id: "m1" },
       jumping: true,
     });
-    expect(page.push).not.toHaveBeenCalled();
+    expect(opened()).toBeNull();
     // Wide, the search stays beside it.
     expect(pane()).toContain("search");
   });
 
-  it("opens a result from another conversation at its own address, with the message", async () => {
+  it("opens a result from another conversation in the middle, at the message, with the search still there", async () => {
     render(<Conversation channel={CHANNEL} />);
     await press(SIDE_PANE_WORDS.search);
     await press("hit elsewhere");
-    expect(page.push).toHaveBeenCalledWith("/chat?channel=c2&message=m9");
+    expect(opened()).toEqual({
+      at: "/chat?channel=c2&message=m9",
+      spot: "middle",
+    });
+    expect(pane()).toContain("search");
     expect(page.timeline?.landing).toBeNull();
+    await goBack();
+    expect(opened()).toBeNull();
+    expect(pane()).toContain("search");
   });
 
   it("waits for a kept conversation's newest page before going to a message, which that read may drop", () => {
@@ -2532,26 +2682,31 @@ describe("in a narrow window", () => {
 });
 
 describe("beside the shell's panel (#8548)", () => {
-  // The shell's part: open, the page beside it reads its form as narrow.
+  // The shell's part: open, the page beside it has no room for two.
   let show: (open: boolean) => void;
+  let asked = "";
   function Shell() {
-    const [now, setNow] = useState({ open: false });
-    show = (open) =>
-      act(() => {
-        page.form = open ? "narrow" : "wide";
-        // A new object, so an address that changed is read again.
-        setNow({ open });
-      });
+    const [open, setOpen] = useState(false);
+    useEffect(() => {
+      show = (next) =>
+        act(() => {
+          const to = here(<Conversation channel={CHANNEL} />);
+          if (to !== asked) setAddress((asked = to));
+          setOpen(next);
+        });
+    }, []);
+    const frame = usePaneFrame();
     return (
-      <PanelBesideContext.Provider value={now.open}>
+      <PaneFrameContext value={frame && { ...frame, room: !open }}>
         <Conversation channel={{ ...CHANNEL }} />
-      </PanelBesideContext.Provider>
+      </PaneFrameContext>
     );
   }
   const chat = () => screen.queryByRole("region", { name: "general" });
   beforeEach(() => {
     page.panel.close.mockReset();
     page.panel.close.mockImplementation(() => show(false));
+    asked = "";
     render(<Shell />);
   });
   afterEach(() => {
@@ -2586,7 +2741,7 @@ describe("beside the shell's panel (#8548)", () => {
     expect(chat()).not.toBeNull();
   });
 
-  it("closes the panel for a thread, a card's form and the plus's forms", () => {
+  it("closes the panel for a thread, a card's form and the plus's forms", async () => {
     show(true);
     const kit = page.kit as RowKit;
     act(() => kit.openThread?.(message("m1")));
@@ -2597,8 +2752,9 @@ describe("beside the shell's panel (#8548)", () => {
     show(true);
     act(() => (page.composer!.create as ComposerCreate).onOpen("poll"));
     expect(page.panel.close).toHaveBeenCalledTimes(3);
+    // The thread leaves the address first.
     expect(
-      screen.getByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
+      await screen.findByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
     ).toBeVisible();
     expect(chat()).not.toBeNull();
   });
@@ -2607,12 +2763,8 @@ describe("beside the shell's panel (#8548)", () => {
     page.params = new URLSearchParams("channel=c1&thread=m1");
     show(false);
     show(true);
-    vi.mocked(closeAddress).mockClear();
     await press(SIDE_PANE_WORDS.search);
-    expect(closeAddress).toHaveBeenCalledWith([
-      CHAT_THREAD_PARAM,
-      CHAT_MESSAGE_PARAM,
-    ]);
+    await waitFor(() => expect(address()).toBe("/chat?channel=c1"));
   });
 
   it("opens Members in the column, hidden there before or not", async () => {
@@ -3054,17 +3206,14 @@ describe("a link to a thread's reply (#7194)", () => {
     expect(page.threadSeek?.seek).toBe("r3");
     expect(page.timeline).toMatchObject({ landing: null });
     page.threadSeek?.onSought?.("r3");
-    expect(consumeAddressParam).toHaveBeenCalledWith(CHAT_MESSAGE_PARAM, "r3");
+    expect(address()).toBe("/chat?thread=m1&channel=c1");
   });
 
-  it("takes the reply off the address with the thread when the thread closes, so the timeline doesn't go looking for it", () => {
+  it("takes the reply off the address with the thread when the thread closes, so the timeline doesn't go looking for it", async () => {
     page.params = new URLSearchParams({ thread: "m1", message: "r3" });
     render(<Conversation channel={CHANNEL} />);
-    page.threadSeek?.onClose?.();
-    expect(closeAddress).toHaveBeenCalledWith([
-      CHAT_THREAD_PARAM,
-      CHAT_MESSAGE_PARAM,
-    ]);
+    act(() => page.threadSeek?.onClose?.());
+    await waitFor(() => expect(address()).toBe("/chat?channel=c1"));
     // Not a jump in the timeline meanwhile: the reply is the thread's.
     expect(page.timeline).toMatchObject({ landing: null });
   });
@@ -3476,10 +3625,7 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.create as ComposerCreate).onOpen("task"));
-    expect(closeAddress).toHaveBeenCalledWith([
-      CHAT_THREAD_PARAM,
-      CHAT_MESSAGE_PARAM,
-    ]);
+    expect(address()).toBe("/chat?channel=c1");
   });
 
   it("opens a form from the plus in the pane beside, whose poll waits in the box until Send (#8187)", async () => {
@@ -3737,13 +3883,14 @@ describe("Forward is pick, then go (#6524)", () => {
       ) => Promise<void>
     )("m1", note, picks);
 
-  it("asks only where, and opens the conversation picked with nothing sent", async () => {
+  it("asks only where, and opens the conversation picked at the side with nothing sent", async () => {
     render(<Conversation channel={CHANNEL} />);
     expect(screen.queryByTestId("forward-picker")).toBeNull();
     pickForward();
     await userEvent.click(screen.getByRole("button", { name: "to rides" }));
     expect(screen.queryByTestId("forward-picker")).toBeNull();
-    expect(page.push).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(opened()).toEqual({ at: "/chat?channel=c2", spot: "side" });
+    expect(spotOf(screen.getByTestId("timeline"))).toBe("middle");
     expect(page.forward).not.toHaveBeenCalled();
     // It waits for that conversation, not over this one's composer.
     expect(target()).toBeNull();
@@ -3754,7 +3901,7 @@ describe("Forward is pick, then go (#6524)", () => {
     render(<Conversation channel={CHANNEL} />);
     pickForward();
     await userEvent.click(screen.getByRole("button", { name: "to maya" }));
-    expect(page.push).toHaveBeenCalledWith("/messages?channel=d1");
+    expect(opened()).toEqual({ at: "/messages?channel=d1", spot: "side" });
   });
 
   it("waits above the composer of the conversation that opens, naming who wrote it", () => {
@@ -3798,7 +3945,7 @@ describe("Forward is pick, then go (#6524)", () => {
     render(<Conversation channel={CHANNEL} />);
     pickForward();
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
-    expect(page.push).not.toHaveBeenCalled();
+    expect(opened()).toBeNull();
     expect(target()).toMatchObject({
       kind: "forward",
       messageId: "m1",
@@ -3812,7 +3959,7 @@ describe("Forward is pick, then go (#6524)", () => {
     await userEvent.click(screen.getByRole("button", { name: "close picker" }));
     expect(screen.queryByTestId("forward-picker")).toBeNull();
     expect(target()).toBeNull();
-    expect(page.push).not.toHaveBeenCalled();
+    expect(opened()).toBeNull();
     expect(page.forward).not.toHaveBeenCalled();
   });
 
@@ -3924,10 +4071,7 @@ describe("Forward is pick, then go (#6524)", () => {
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.threadTools as ThreadTools).forward(message("m2")));
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
-    expect(closeAddress).toHaveBeenCalledWith([
-      CHAT_THREAD_PARAM,
-      CHAT_MESSAGE_PARAM,
-    ]);
+    expect(address()).toBe("/chat?channel=c1");
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
 
@@ -4136,7 +4280,7 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
     );
     render(<Conversation channel={CHANNEL} />);
     act(() => controls().onEdit());
-    expect(page.push).toHaveBeenCalledWith(taskPagePath("task-9"));
+    expect(opened()?.at).toBe(taskPagePath("task-9"));
     expect(
       screen.queryByRole("region", {
         name: COMPOSER_CARD_WORDS.editTitle.task,
@@ -4176,7 +4320,7 @@ describe("minutes sent here with Send in chat (#7285, #8187)", () => {
     stageCard("c1", minutesComposerCard(MINUTES, "UTC"));
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.card as { onEdit: () => void }).onEdit());
-    expect(page.push).toHaveBeenCalledWith(minutesWebHref("meeting-1"));
+    expect(opened()?.at).toBe(minutesWebHref("meeting-1"));
   });
 
   it("are held while offline, as any card that has no outbox", () => {
@@ -4394,8 +4538,8 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     };
     expect(said.line).toBe(albumMadeLine("Spring formal"));
     expect(said.action.label).toBe(ALBUM_OFFER_WORDS.openAlbum);
-    said.action.onAction();
-    expect(page.push).toHaveBeenCalledWith("/photos?album=a%201");
+    act(() => said.action.onAction());
+    expect(opened()?.at).toBe("/photos?album=a+1");
   });
 });
 
@@ -4677,13 +4821,15 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
     expect(page.closeCard).toHaveBeenCalledWith("s1", null, "signup");
   });
 
-  it("gives a thread the same close and the same Schedule", () => {
+  it("gives a thread the same close, and its Schedule the thread's place", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={CHANNEL} />);
     const tools = page.threadTools as ThreadTools;
     void tools.closeCard("r1", "m1", "form");
     expect(page.closeCard).toHaveBeenCalledWith("r1", "m1", "form");
-    expect(tools.scheduleFindTime).toBe((page.kit as RowKit).scheduleFindTime);
+    act(() => tools.scheduleFindTime!(card("find_time", "u1"), "o1"));
+    expect(pane()).toBe("new event");
+    expect(address()).toContain("thread=m1");
   });
 
   it("opens New event filled in from a time, and links the event it makes", () => {

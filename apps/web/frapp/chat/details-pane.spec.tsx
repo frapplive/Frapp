@@ -177,8 +177,6 @@ function pane(
 ) {
   const handlers = {
     onSeeMembers: vi.fn(),
-    onSeePinned: vi.fn(),
-    onClose: vi.fn(),
   };
   render(
     <DetailsPane
@@ -525,10 +523,10 @@ describe("how the channel looks (#7590)", () => {
 
 describe("where Details goes (#7590, #7899 rows 14 and 19)", () => {
   it("opens the channel's Links in the pane's place, and no Saved, Threads or Pinned", async () => {
-    const onSeeList = vi.fn();
-    pane(CHANNEL, { onSeeList, canManage: true });
+    const onSeeLinks = vi.fn();
+    pane(CHANNEL, { onSeeLinks, canManage: true });
     await userEvent.click(screen.getByRole("button", { name: "Links" }));
-    expect(onSeeList).toHaveBeenCalledWith("links");
+    expect(onSeeLinks).toHaveBeenCalledOnce();
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
     expect(screen.queryByText("Threads")).not.toBeInTheDocument();
     expect(screen.queryByText("Pinned messages")).not.toBeInTheDocument();

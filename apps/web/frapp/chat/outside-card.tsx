@@ -28,13 +28,13 @@ import {
   SkeletonNameCard,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
+import { useOpen } from "@repo/ui/web/page-move";
 import { tellAs } from "@repo/ui/web/toast";
 import { MEMBER_CARD_CLASS } from "../directory/member-card";
 import {
   chatAddress,
   NEW_MESSAGE_ADDRESS,
   requestAddress,
-  useGoToConversation,
 } from "../shell/open-channel";
 import { AskFirst, BlockDialog } from "./moderation-dialogs";
 import { OutsideFailed } from "./other-chapters";
@@ -105,11 +105,13 @@ function Person({
 >) {
   const [asking, setAsking] = useState<OutsideAction | null>(null);
   const { src, tint } = useOutsideFace()(card);
-  const go = useGoToConversation();
+  const open = useOpen();
+  const openBeside = (address: string) => open(address, "side");
   const write = useWriteToOutside(useChatViewerId(), {
-    openConversation: (channelId) => go(chatAddress(channelId, "direct")),
-    openRequest: (requestId) => go(requestAddress(requestId)),
-    openNewMessage: () => go(NEW_MESSAGE_ADDRESS),
+    openConversation: (channelId) =>
+      openBeside(chatAddress(channelId, "direct")),
+    openRequest: (requestId) => openBeside(requestAddress(requestId)),
+    openNewMessage: () => openBeside(NEW_MESSAGE_ADDRESS),
     tell: tellAs("outside-card: already asked"),
   });
   const { user_id: userId, name, chapter } = card;

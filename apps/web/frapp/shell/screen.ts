@@ -287,11 +287,13 @@ export function stepped(
   if (keyAt(moving, address) === paneKeyOf(moving) || moving !== now) {
     return withAddressIn(now, paneKeyOf(moving), address);
   }
-  if (!record || (record.at === null && !at)) return placeAt(address);
+  if (!record) return placeAt(address);
+  // The next of the same sort: a new message that is a conversation once sent.
+  const next = recordAt(now.address)?.kind === record.kind;
+  if (record.at === null && !at && !(now.over && next)) return placeAt(address);
   const size = sizeFor(record, at);
   if (!moving.over) return { address, ...size, over: moving };
-  // The next of the same sort stays the size the last one was made.
-  const keeps =
-    !at && (now.size === "full" || recordAt(now.address)?.kind === record.kind);
+  // It stays the size the last one was made.
+  const keeps = !at && (now.size === "full" || next);
   return { ...now, address, ...(keeps ? {} : size) };
 }

@@ -40,9 +40,9 @@ import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { usePageSeen } from "../new-version/use-page-seen";
 import { cn } from "../ui/cn";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
@@ -61,7 +61,9 @@ import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import type { MessageExtras } from "./message-extras";
 import { MessageRow, type RowKit } from "./message-row";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { TypingRow } from "./typing-row";
+import { useInSight } from "./use-in-sight";
 import { useMessageMenu } from "./use-message-menu";
 
 /** What a thread needs from the conversation it opened beside. */
@@ -181,8 +183,7 @@ const NO_DRAFT = { text: "", picks: NO_DRAFT_PICKS };
 /**
  * A thread (R6Thread): its first message, a line with how many replied, the
  * replies, and a composer that replies in it. It takes the one pane beside
- * the conversation; its X closes it, and in a narrow window it takes the
- * conversation's place with a back arrow.
+ * the conversation.
  *
  * Today's thread underneath (`useMessageThread`): its own cache of replies
  * fed by the open channel's realtime, the read cursor it moves as replies
@@ -196,8 +197,7 @@ export function ThreadPane({
   rootId,
   heldRoot,
   tools,
-  onClose,
-  back,
+  shown: inPlace = true,
   seek = null,
   onSought,
 }: {
@@ -214,9 +214,8 @@ export function ThreadPane({
    */
   heldRoot: ChatMessage | null;
   tools: ThreadTools;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
+  /** It is in its place, not under a form a card in it opened. */
+  shown?: boolean;
   /**
    * A reply to bring on screen, as a link to it names it
    * (`&thread=<root>&message=<reply>`, #7194): scrolled to and lit, with
@@ -233,9 +232,11 @@ export function ThreadPane({
   onSought?: (messageId: string) => void;
 }) {
   const { viewerId } = tools;
+  const seen = useInSight() && inPlace;
+  const frame = usePaneFrame();
   // Under the title: "# Brothers", or a group's people (R6Thread).
   const conversation = direct ? name : `# ${name}`;
-  const thread = useMessageThread(channelId, rootId, viewerId, usePageSeen());
+  const thread = useMessageThread(channelId, rootId, viewerId, seen);
   const root = heldRoot ?? thread.root;
   const { thread: blocked, blockState } = useThreadBlockList(
     thread.messages,
@@ -516,8 +517,7 @@ export function ThreadPane({
     },
   ];
 
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   let body: ReactNode;
   if (!root && thread.metaError) {
     body = (
@@ -627,15 +627,15 @@ export function ThreadPane({
     );
   }
 
+  const leave = frame?.back?.onBack ?? frame?.onClose;
   return (
     <Pane
       ref={pane}
-      width={back ? "fill" : "side"}
       tabIndex={-1}
       aria-label={SIDE_PANE_WORDS.thread}
       className="fr:outline-none"
-      // Escape closes the thread, or goes back from it in a narrow window.
-      onKeyDown={paneEscape(back?.onBack ?? onClose)}
+      // Escape closes the thread, or goes back from it to the conversation.
+      onKeyDown={leave ? paneEscape(leave) : undefined}
     >
       <PaneHeader
         compact
@@ -644,10 +644,8 @@ export function ThreadPane({
         title={
           threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
         }
-        meta={back ? undefined : conversation}
-        back={back}
+        meta={conversation}
         more={more}
-        onClose={back ? undefined : onClose}
       />
       <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}

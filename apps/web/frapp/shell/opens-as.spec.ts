@@ -52,6 +52,13 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   ["/documents?view=backwork&class=MATH 2010", "folder  middle", "/documents"],
   ["/photos?album=a1", "album  middle", "/photos"],
   ["/messages?channel=c1", "conversation c1 null", "/messages"],
+  ["/messages?new=1", "conversation  null", "/messages"],
+  ["/messages?request=r1", "conversation r1 null", "/messages"],
+  [
+    "/chat?channel=c1&thread=m1&responses=m2",
+    "form-responses m2 middle",
+    "/chat?channel=c1&thread=m1",
+  ],
   ["/profile?open=points", "profile  side", "/members"],
   ["/rush?view=signups&prospect=p1", "prospect p1 side", "/rush?view=signups"],
   ["/rush?vote=v1", "bid-vote v1 alone", "/rush"],
@@ -84,10 +91,13 @@ describe("what each address opens", () => {
     expect(record?.home).toBe(home);
   });
 
-  it.each(["/chat", "/events?day=2026-08-04", "/documents", "/photos"])(
-    "%s is a place",
-    (address) => expect(recordAt(address)).toBeNull(),
-  );
+  it.each([
+    "/chat",
+    "/messages?request=all",
+    "/events?day=2026-08-04",
+    "/documents",
+    "/photos",
+  ])("%s is a place", (address) => expect(recordAt(address)).toBeNull());
 
   it("keeps an event in its pane through its parts, and a file in its own", () => {
     expect(recordAt("/events?event=e1&part=tasks")?.key).toBe(

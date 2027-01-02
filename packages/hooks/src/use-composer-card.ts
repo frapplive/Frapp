@@ -6,7 +6,7 @@ import {
   type sendComposerCard,
 } from "@repo/chat-core/composer-card";
 import type { CardNote } from "@repo/chat-core/dispatch";
-import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { receiveStagedCard } from "@repo/chat-core/staged-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useWaitingCard } from "./create-drafts";
 import { useDocumentChannelReach } from "./use-documents";
@@ -49,8 +49,8 @@ export function useComposerCard(input: {
   const { toast, errorToast } = input.toasts;
   const [card, setCard] = useWaitingCard<ComposerCard>(viewerId, channelId);
 
-  // Picked in the item's own menu, taken once as this conversation comes to
-  // the front (`staged-card`). Where the member can't post, it says so.
+  // Picked in the item's own menu, taken as this conversation comes to the
+  // front or while it is there (`staged-card`). Where the member can't post, it says so.
   const take = useRef<(staged: ComposerCard) => void>(() => undefined);
   useEffect(() => {
     take.current = (staged) => {
@@ -60,8 +60,7 @@ export function useComposerCard(input: {
   });
   useEffect(() => {
     if (!inFront) return;
-    const staged = takeStagedCard(channelId);
-    if (staged) take.current(staged);
+    return receiveStagedCard(channelId, (staged) => take.current(staged));
   }, [channelId, inFront]);
 
   // A document's "2 of 30 here can't open this": sending it never changes

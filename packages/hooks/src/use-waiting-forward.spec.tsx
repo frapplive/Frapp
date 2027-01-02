@@ -73,6 +73,12 @@ describe("a forward waiting in this conversation (#6524, #7028)", () => {
     expect(setTarget).toHaveBeenCalledExactlyOnceWith(WAITING);
   });
 
+  it("takes one sent to it while it is on screen", () => {
+    open();
+    act(() => stageForward("c1", forward()));
+    expect(setTarget).toHaveBeenCalledExactlyOnceWith(WAITING);
+  });
+
   it("waits for the screen to come to the front", () => {
     stageForward("c1", forward());
     const { rerender } = open({ inFront: false });

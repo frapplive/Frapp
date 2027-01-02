@@ -40,7 +40,6 @@ const state = vi.hoisted(() => ({
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
   /** Who can read the posted minutes, or that it is still being read. */
-  go: vi.fn(),
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
   liveRecordings: [] as { event_id: string; user_id: string }[],
@@ -183,10 +182,6 @@ vi.mock("../minutes/minutes-writing", () => ({
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
-}));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useGoToConversation: () => state.go,
 }));
 vi.mock("../chat/forward-picker", () => ({
   // A stand-in that names what it asks and picks where it is told to: what
@@ -366,7 +361,6 @@ beforeEach(() => {
   state.headDraft = null;
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
-  state.go.mockReset();
   takeStagedCard("none");
   for (const fn of [
     state.decide,
@@ -892,7 +886,7 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
     await userEvent.click(
       within(picker).getByRole("button", { name: "to brothers" }),
     );
-    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
     expect(takeStagedCard("c2")).toMatchObject({
       kind: "minutes",
       recordId: "meeting-1",
@@ -1048,7 +1042,7 @@ describe("the event's ⋯ (#7897)", () => {
     await userEvent.click(
       within(picker).getByRole("button", { name: "to brothers" }),
     );
-    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
     expect(takeStagedCard("c2")).toMatchObject({
       kind: "event",
       made: false,

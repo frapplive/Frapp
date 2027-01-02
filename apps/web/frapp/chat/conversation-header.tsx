@@ -74,7 +74,7 @@ export function ConversationHeader({
   /** What its three dots hold. */
   entries: MenuEntry[];
   panes: ConversationPanes;
-  /** Opens the card of the one other person, at another chapter. */
+  /** Opens the card of the one other person. */
   onOpenPerson?: (anchor: HTMLElement) => void;
 }) {
   const face = useConversationFace()(channel);
@@ -87,6 +87,7 @@ export function ConversationHeader({
   // chapter can be on this roster too.
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const otherLine = other ? presence.lineOf(other) : null;
+  const away = other ? awayWordOf(presence, other) : null;
   const open = panes.side?.kind;
   return (
     <PaneHeader
@@ -95,6 +96,7 @@ export function ConversationHeader({
         onOpenPerson ? (
           <PersonName
             name={heading}
+            away={away}
             track={PERSON_PRESS}
             onOpen={onOpenPerson}
           />
@@ -106,12 +108,7 @@ export function ConversationHeader({
             {back ? <PaneBack {...back} /> : null}
             {face ? (
               <PersonFace track={PERSON_PRESS} onOpen={onOpenPerson}>
-                <Face
-                  name={title}
-                  {...face}
-                  size="medium"
-                  away={other ? awayWordOf(presence, other) : null}
-                />
+                <Face name={title} {...face} size="medium" away={away} />
               </PersonFace>
             ) : null}
             {groupFaces.length > 0 ? <GroupFaces faces={groupFaces} /> : null}
@@ -216,10 +213,13 @@ const PERSON_PRESS = "conversation-header: person";
 /** A header's name that opens whose it is. */
 export function PersonName({
   name,
+  away = null,
   track,
   onOpen,
 }: {
   name: string;
+  /** The word their dimmed face stands for, which a screen reader can't see. */
+  away?: string | null;
   track: string;
   onOpen: (anchor: HTMLElement) => void;
 }) {
@@ -234,6 +234,7 @@ export function PersonName({
       )}
     >
       <EmojiText text={name} />
+      {away ? <span className="fr:sr-only">{`, ${away}`}</span> : null}
     </button>
   );
 }

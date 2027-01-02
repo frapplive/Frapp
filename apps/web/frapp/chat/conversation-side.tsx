@@ -11,8 +11,9 @@ import { CONVERSATION_MENU_WORDS, isGroupConversation } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
-import { useGoToConversation } from "../shell/open-channel";
+import { useOpen } from "@repo/ui/web/page-move";
 import { toast } from "@repo/ui/web/toast";
+import { AskTaskPane } from "../tasks/task-form";
 import { CreatePane } from "./create-pane";
 import { DetailsPane } from "./details-pane";
 import { ScheduledNewEventPane } from "./find-time-schedule-pane";
@@ -23,37 +24,35 @@ import { MembersPane, SharedMembersPane } from "./members-pane";
 import { PinnedPane } from "./pinned-pane";
 import { SearchPane, type SearchHit } from "./search-pane";
 import type { SidePane } from "./side-pane";
+import { SidePaneFrame } from "./side-pane-frame";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
-import type { ConversationPanes } from "./use-conversation-panes";
+import type { ConversationPanes, DrawnPane } from "./use-conversation-panes";
 
 /**
- * The one pane beside a conversation (R6Chat, R6Thread, R15Messages), drawn
- * from what `useConversationPanes` says is open: a thread, who is in it, a
- * search inside it, its links or pinned messages, a form the plus or a card
- * opened, its next meeting, or a channel's details.
+ * A pane of a conversation's own (R6Chat, R6Thread, R15Messages), drawn where
+ * `useConversationPanes` says it stands: a thread, who is in it, a search
+ * inside it, its links or pinned messages, a form the plus or a card opened,
+ * its next meeting, or a channel's details.
  */
 export function ConversationSide({
-  side,
-  panes,
-  channel,
-  title,
-  heading,
-  direct,
-  viewerId,
-  permissions,
-  canManage,
-  isAuditLog,
-  chat,
-  tools,
-  meeting,
-  seeded,
-  editingCard,
-  stageCard,
-  onGo,
-  onOpenMember,
-  openMemberId,
-}: {
-  side: SidePane;
+  drawn: { pane, place, back },
+  ...rest
+}: SideProps & { drawn: DrawnPane }) {
+  const { panes, heading } = rest;
+  return (
+    <SidePaneFrame
+      place={place}
+      heading={heading}
+      back={back}
+      quiet={panes.quiet}
+      onClose={panes.closeSide}
+    >
+      <SidePaneBody {...rest} side={pane} seen={place !== "hidden"} />
+    </SidePaneFrame>
+  );
+}
+
+type SideProps = {
   panes: ConversationPanes;
   channel: ChatChannel;
   title: string;
@@ -78,133 +77,177 @@ export function ConversationSide({
   onOpenMember: (userId: string, anchor: HTMLElement) => void;
   /** Whose card is open from the member list. */
   openMemberId: string | null;
+};
+
+function SidePaneBody({
+  side,
+  seen,
+  panes,
+  channel,
+  title,
+  direct,
+  viewerId,
+  permissions,
+  canManage,
+  isAuditLog,
+  chat,
+  tools,
+  meeting,
+  seeded,
+  editingCard,
+  stageCard,
+  onGo,
+  onOpenMember,
+  openMemberId,
+}: SideProps & {
+  side: SidePane;
+  /** It is on screen, or under what took its place. */
+  seen: boolean;
 }) {
   const channelId = channel.id;
-  const go = useGoToConversation();
-  const back = panes.backTo(heading);
+  const open = useOpen();
   const { setPinned } = chat;
   const byId = useMemo(
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
   );
   const openHit = (hit: SearchHit) => {
-    if (hit.channelId === channelId) onGo(hit.messageId);
-    // Another conversation: its own address, with the message to go to. A
-    // direct one named on `/chat` moves to Messages, as every link does.
-    else go(chatDeepLink(hit));
+    if (hit.channelId === channelId) {
+      onGo(hit.messageId);
+      return;
+    }
+    // Another conversation is read in the middle, at the message, and the
+    // results stay here to go on to the next from.
+    panes.keepSearch();
+    open(chatDeepLink(hit), "middle");
   };
-  return side.kind === "thread" ? (
-    <ThreadPane
-      key={side.rootId}
-      channelId={channelId}
-      name={title}
-      direct={direct}
-      rootId={side.rootId}
-      heldRoot={byId.get(side.rootId) ?? null}
-      tools={tools}
-      seek={panes.threadSeek}
-      onSought={panes.threadSought}
-      onClose={panes.closeThread}
-      back={back}
-    />
-  ) : side.kind === "members" &&
-    (isCouncilRow(channel) || isGroupRow(channel)) ? (
-    <SharedMembersPane
-      channel={channel}
-      onOpenMember={onOpenMember}
-      openId={openMemberId}
-      onClose={panes.closeMembers}
-      back={back}
-    />
-  ) : side.kind === "members" ? (
-    <MembersPane
-      onOpenMember={onOpenMember}
-      openId={openMemberId}
-      channelId={channelId}
-      title={
-        isGroupConversation(channel)
-          ? CONVERSATION_MENU_WORDS.people
-          : undefined
-      }
-      onClose={panes.closeMembers}
-      back={back}
-    />
-  ) : side.kind === "search" ? (
-    <SearchPane
-      channelId={channelId}
-      name={title}
-      direct={direct}
-      onOpen={openHit}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : side.kind === "links" ? (
-    <LinksPane channelId={channelId} onClose={panes.close} back={back} />
-  ) : side.kind === "pinned" ? (
-    <PinnedPane
-      channelId={channelId}
-      canManage={canManage}
-      isAuditLog={isAuditLog}
-      onGo={onGo}
-      onUnpin={(messageId) => unpinWithUndo(messageId, setPinned, toast)}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : isCreateKind(side.kind) ? (
-    <CreatePane
-      key={`${channelId}:${side.kind}:${seeded}:${editingCard ? "edit" : "new"}`}
-      kind={side.kind}
-      channelId={channelId}
-      viewerId={viewerId}
-      stage={stageCard}
-      editing={editingCard?.draft}
-      posts={{
-        poll: (poll) => chat.sendPoll(channelId, poll),
-        event: (input) => chat.postEvent(channelId, input),
-        task: (input) => chat.postTask(channelId, input),
-        findTime: (card) => chat.sendFindTime(channelId, card),
-      }}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : side.kind === "schedule" ? (
-    <ScheduledNewEventPane
-      key={side.schedule.template.key}
-      schedule={side.schedule}
-      chat={chat}
-      viewerId={viewerId}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : side.kind === "form" ? (
-    <FormPagePane
-      // The conversation's live copy, so a close or a delete reaches it.
-      live={byId.get(side.message.id)}
-      pressed={side.message}
-      view={side.view}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : side.kind === "meeting" ? (
-    // A meeting that ended while its pane was open leaves with it.
-    meeting ? (
-      <MeetingPane
-        key={meeting.id}
-        eventId={meeting.id}
-        onClose={panes.close}
-        back={back}
+  if (side.kind === "thread") {
+    return (
+      <ThreadPane
+        channelId={channelId}
+        name={title}
+        direct={direct}
+        rootId={side.rootId}
+        heldRoot={byId.get(side.rootId) ?? null}
+        tools={tools}
+        shown={seen}
+        seek={panes.threadSeek}
+        onSought={panes.threadSought}
       />
-    ) : null
-  ) : side.kind === "details" ? (
-    <DetailsPane
-      channel={channel}
-      canManage={canManage}
-      canLockDisplay={canSetChannelDisplayLock(channel, viewerId, permissions)}
-      canSetBackground={canSetChannelBackground(channel, permissions)}
-      onSeeMembers={panes.showMembers}
-      onSeeList={panes.swapTo}
-      onClose={panes.close}
-      back={back}
-    />
-  ) : null;
+    );
+  }
+  if (isCreateKind(side.kind)) {
+    return (
+      <CreatePane
+        key={`${side.kind}:${seeded}:${editingCard ? "edit" : "new"}`}
+        kind={side.kind}
+        channelId={channelId}
+        viewerId={viewerId}
+        stage={stageCard}
+        editing={editingCard?.draft}
+        posts={{
+          poll: (poll) => chat.sendPoll(channelId, poll),
+          event: (input) => chat.postEvent(channelId, input),
+          task: (input) => chat.postTask(channelId, input),
+          findTime: (card) => chat.sendFindTime(channelId, card),
+        }}
+        onDone={panes.close}
+      />
+    );
+  }
+  switch (side.kind) {
+    case "members":
+      return isCouncilRow(channel) || isGroupRow(channel) ? (
+        <SharedMembersPane
+          channel={channel}
+          onOpenMember={onOpenMember}
+          openId={openMemberId}
+        />
+      ) : (
+        <MembersPane
+          onOpenMember={onOpenMember}
+          openId={openMemberId}
+          channelId={channelId}
+          title={
+            isGroupConversation(channel)
+              ? CONVERSATION_MENU_WORDS.people
+              : undefined
+          }
+        />
+      );
+    case "search":
+      return (
+        <SearchPane
+          channelId={channelId}
+          name={title}
+          direct={direct}
+          onOpen={openHit}
+        />
+      );
+    case "links":
+      return <LinksPane channelId={channelId} />;
+    case "pinned":
+      return (
+        <PinnedPane
+          channelId={channelId}
+          canManage={canManage}
+          isAuditLog={isAuditLog}
+          onGo={onGo}
+          onUnpin={(messageId) => unpinWithUndo(messageId, setPinned, toast)}
+        />
+      );
+    case "schedule":
+      return (
+        <ScheduledNewEventPane
+          key={side.schedule.template.key}
+          schedule={side.schedule}
+          chat={chat}
+          viewerId={viewerId}
+          onDone={panes.close}
+        />
+      );
+    case "suggested-task": {
+      const { suggestionId, ...form } = side.form;
+      return (
+        <AskTaskPane
+          key={suggestionId}
+          {...form}
+          inCard={false}
+          onClose={panes.close}
+        />
+      );
+    }
+    case "form":
+      return (
+        <FormPagePane
+          key={side.message.id}
+          // The conversation's live copy, so a close or a delete reaches it.
+          live={byId.get(side.message.id)}
+          pressed={side.message}
+          onDone={panes.close}
+        />
+      );
+    case "meeting":
+      // A meeting that ended while its pane was open leaves with it.
+      return meeting ? (
+        <MeetingPane key={meeting.id} eventId={meeting.id} />
+      ) : null;
+    case "details":
+      return (
+        <DetailsPane
+          channel={channel}
+          canManage={canManage}
+          canLockDisplay={canSetChannelDisplayLock(
+            channel,
+            viewerId,
+            permissions,
+          )}
+          canSetBackground={canSetChannelBackground(channel, permissions)}
+          onSeeMembers={() => panes.openFromDetails("members")}
+          onSeeLinks={() => panes.openFromDetails("links")}
+        />
+      );
+    default:
+      return null;
+  }
 }

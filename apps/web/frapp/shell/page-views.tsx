@@ -60,6 +60,11 @@ const chat = view(() =>
 const messages = view(() =>
   import("../chat/chat-pages").then((page) => page.MessagesPage),
 );
+const formResponses = record(() =>
+  import("../chat/form-responses-record").then(
+    (page) => page.FormResponsesRecord,
+  ),
+);
 const calendar = view(() =>
   import("../calendar/calendar-place").then((page) => page.CalendarPlace),
 );
@@ -169,6 +174,7 @@ const RECORDS: Readonly<
   "import-folder": drawnBy(resources),
   "drive-settings": drawnBy(resources),
   "new-minutes": drawnBy(resources),
+  "form-responses": drawnBy(formResponses),
   profile: {
     warm: directory.warm,
     draw: () => <directory.Draw own />,

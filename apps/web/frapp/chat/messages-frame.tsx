@@ -1,11 +1,10 @@
 "use client";
 
-import { useContext } from "react";
 import { MESSAGES_PAGE_WORDS } from "@repo/validation";
-import { PanelBesideContext } from "../shell/use-window-form";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { useRoomBeside } from "./use-room-beside";
 
 const WIDTHS = ["medium", "long", "short", "medium", "long", "medium"] as const;
 
@@ -30,12 +29,11 @@ export function MessagesListSkeleton({
  * Drawn by the server too (`AppFrame`), so the fold is a breakpoint.
  */
 export function MessagesFrame() {
-  // With Frapp Intelligence docked the list has the room to itself.
-  const beside = useContext(PanelBesideContext);
+  const room = useRoomBeside();
   return (
     <>
       <Pane
-        width={beside ? "fill" : "list"}
+        width={room ? "list" : "fill"}
         className="fr:max-narrow:w-auto fr:max-narrow:flex-1"
       >
         <PaneHeader title={MESSAGES_PAGE_WORDS.title} />
@@ -46,7 +44,7 @@ export function MessagesFrame() {
           <MessagesListSkeleton />
         </PaneBody>
       </Pane>
-      {beside ? null : <Pane className="fr:max-narrow:hidden" />}
+      {room ? <Pane className="fr:max-narrow:hidden" /> : null}
     </>
   );
 }

@@ -131,6 +131,20 @@ describe("one in place of another", () => {
     expect(seen(next)).toBe(`/events?task=t2 | ${chat.address}`);
   });
 
+  it("keeps a new message beside the page once it is a conversation", () => {
+    const calendar = place("/events");
+    const writing = opened(calendar, "/events", "/messages?new=1", {
+      at: "side",
+    })!.to;
+    const sent = stepped(writing, paneKeyOf(writing), "/messages?channel=c2");
+    expect(seen(sent)).toBe("/events | /messages?channel=c2");
+    // On its own page it stays a place.
+    const alone = place("/messages?new=1");
+    expect(stepped(alone, null, "/messages?channel=c2")).toEqual(
+      place("/messages?channel=c2"),
+    );
+  });
+
   it("moves the page at the side without touching what is open", () => {
     const now = after(MINUTES);
     const next = stepped(now, paneKeyOf(chat), "/chat?channel=c2");

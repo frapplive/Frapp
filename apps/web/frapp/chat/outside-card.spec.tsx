@@ -35,9 +35,9 @@ const page = vi.hoisted(() => ({
   list: {} as object,
   asked: [] as string[],
 }));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useGoToConversation: () => page.go,
+vi.mock("@repo/ui/web/page-move", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/page-move")>()),
+  useOpen: () => page.go,
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 
@@ -140,7 +140,7 @@ describe("the card of someone at another chapter", () => {
     await open();
     await userEvent.click(message()!);
     expect(page.onClose).toHaveBeenCalledOnce();
-    expect(page.go).toHaveBeenCalledWith("/messages?new=1");
+    expect(page.go).toHaveBeenCalledWith("/messages?new=1", "side");
     expect(readNewMessageDraft("me", "chapter").to[0]).toMatchObject({
       user_id: "kai",
       chapter: { id: "delta" },
@@ -152,7 +152,7 @@ describe("the card of someone at another chapter", () => {
     answers({ channel_id: "d-kai" });
     await open();
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?channel=d-kai");
+    expect(page.go).toHaveBeenCalledWith("/messages?channel=d-kai", "side");
 
     await userEvent.click(more()!);
     await userEvent.click(
@@ -179,7 +179,7 @@ describe("the card of someone at another chapter", () => {
     await open();
     await vi.waitFor(() => expect(more()).not.toBeNull());
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?request=q-1");
+    expect(page.go).toHaveBeenCalledWith("/messages?request=q-1", "side");
 
     await userEvent.click(more()!);
     expect(
@@ -225,7 +225,7 @@ describe("the card of someone at another chapter", () => {
     await open();
     await vi.waitFor(() => expect(message()).not.toBeNull());
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?request=q-2");
+    expect(page.go).toHaveBeenCalledWith("/messages?request=q-2", "side");
   });
 
   it("offers someone blocked no message, and to unblock them", async () => {

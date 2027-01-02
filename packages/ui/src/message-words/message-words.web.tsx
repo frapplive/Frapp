@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import type { MessageWordsLook } from "./message-words.look";
@@ -127,11 +127,14 @@ export function MessageMention({
   tint,
   href,
   onOpen,
+  onNavigate,
   children,
 }: {
   tint?: string | null;
   href?: string;
   onOpen?: ((at: HTMLElement) => void) | null;
+  /** For a link that opens somewhere other than where its address does. */
+  onNavigate?: ComponentProps<typeof Link>["onNavigate"];
   children?: ReactNode;
 }) {
   const { on } = useWordsOn();
@@ -154,6 +157,7 @@ export function MessageMention({
         href={href}
         className={PRESSED_CLASS}
         onClick={onOpen ? (event) => onOpen(event.currentTarget) : undefined}
+        onNavigate={onNavigate}
       >
         {named}
       </Link>

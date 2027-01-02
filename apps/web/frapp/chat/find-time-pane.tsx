@@ -20,7 +20,6 @@ import { FIND_TIME_ENDINGS } from "@repo/validation";
 import { DateField } from "@repo/ui/web/date-field";
 import { TextArea } from "@repo/ui/web/field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
-import type { OwnPanePlace } from "../ui/pane-frame";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "@repo/ui/web/picker";
@@ -40,18 +39,15 @@ export function FindTimePane({
   viewerId,
   post,
   onBackToEvent,
-  onClose,
-  back,
-  place,
+  onDone,
 }: {
   channelId: string;
   viewerId: string | null;
   post: PostFindTime;
   /** Back to New event, where it was opened from there. */
   onBackToEvent?: () => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
+  /** It is posted. */
+  onDone: () => void;
 }) {
   const {
     kept,
@@ -67,7 +63,7 @@ export function FindTimePane({
     viewerId,
     channelId,
     post,
-    onDone: onClose,
+    onDone,
     onWarning: (line) =>
       toast({ line, track: "find-time-pane: result warning", lasting: true }),
   });
@@ -82,12 +78,6 @@ export function FindTimePane({
       unmet={unmet}
       pending={kept.posting}
       onAction={submit}
-      onClose={() => {
-        kept.drop();
-        onClose();
-      }}
-      back={back}
-      place={place}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}

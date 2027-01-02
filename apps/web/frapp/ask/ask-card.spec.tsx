@@ -216,6 +216,7 @@ vi.mock("./report-answer-dialog", () => ({
 
 import { forgetAskCard } from "@repo/hooks";
 import { AskAnswerCards, AskProposalCard } from "./ask-card";
+import { TaskBesideContext } from "./task-beside";
 
 // What a card keeps lives past it, by its id; each test starts afresh.
 afterEach(() => forgetAskCard("s-1"));
@@ -606,6 +607,29 @@ describe("a task card", () => {
       task: { title: "Book the formal bus" },
     });
     expect(await screen.findByTestId("ask-card-ended")).toBeInTheDocument();
+  });
+
+  it("hands that form to a conversation that opens it beside its messages, and stays as it was", async () => {
+    const openBeside = vi.fn();
+    render(
+      <TaskBesideContext value={openBeside}>
+        <Turn proposal={proposed({ task: TASK as Task })} />
+      </TaskBesideContext>,
+    );
+    await userEvent.click(named(ACT_COPY.edit));
+    expect(openBeside).toHaveBeenCalledWith(
+      expect.objectContaining({
+        suggestionId: "s-1",
+        seed: expect.objectContaining({ title: "Book the formal bus" }),
+        openWho: false,
+      }),
+    );
+    expect(screen.queryByText(/^Task form:/)).toBeNull();
+    await openBeside.mock.calls[0]![0].onCreate({ title: "Book it" });
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      task: { title: "Book it" },
+    });
   });
 
   it("asks who it is for when nobody is named, rather than creating", async () => {

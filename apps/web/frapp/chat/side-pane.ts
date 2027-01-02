@@ -4,29 +4,31 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { MEMBERS_HIDDEN_COOKIE } from "@/lib/shell-cache/frame-copy";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
-import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { CreateKind } from "@repo/hooks/create-drafts";
+import type { SuggestedTaskForm } from "../ask/task-beside";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
  * in it, a thread, a search inside it, its pinned messages, a channel's
  * details, or a form the composer's plus opened (`CreateKind`, #6450 step
- * 3c). Only one is open at a time.
+ * 3c) or a card did. Only one is open at a time.
  */
-export type SidePane =
-  | { kind: "members" }
-  | { kind: "thread"; rootId: string }
-  | { kind: "form"; message: ChatMessage; view: FormPageView }
-  | { kind: "schedule"; schedule: FindTimeSchedule }
-  | { kind: AskedPane };
+export type SidePane = { kind: "thread"; rootId: string } | OpenedPane;
 
-/**
- * A form a card opened (#7590 part 3b): the form to answer, or its
- * creator's Responses. The row as the card had it when pressed, which the
- * pane keeps for a form the conversation doesn't hold live (a thread's).
- */
-export type OpenForm = { message: ChatMessage; view: FormPageView };
+/** Any of them but a thread, which the address names. */
+export type OpenedPane =
+  /**
+   * A form to answer (#7590 part 3b): the row as the card had it when
+   * pressed, which the pane keeps for one the conversation doesn't hold live
+   * (a thread's).
+   */
+  | { kind: "form"; message: ChatMessage }
+  /** New event, as a Find a time card fills it in (#7590). */
+  | { kind: "schedule"; schedule: FindTimeSchedule }
+  /** New task, as a suggested task's card under a message fills it in. */
+  | { kind: "suggested-task"; form: SuggestedTaskForm }
+  | { kind: AskedPane };
 
 /**
  * A pane the member opened, for this visit only: from the header, Search,
@@ -34,9 +36,11 @@ export type OpenForm = { message: ChatMessage; view: FormPageView };
  * behind "...", or the channel's next meeting from its card (#7689); from
  * the composer's plus, one of its forms, whose draft is kept while it is
  * away (`@repo/hooks/create-drafts`).
- * Not remembered as Members is; a conversation never opens on one.
+ * Members here is the one opened from the details; where it is left open is
+ * remembered (`useMembersShown`).
  */
 export type AskedPane =
+  | "members"
   | "search"
   | "pinned"
   | "details"
@@ -48,14 +52,15 @@ export type AskedPane =
 /**
  * Which pane is open. In order: the thread the address names, where the
  * conversation has threads (`allowsThreads`: not a one-to-one
- * conversation or the audit log); the pane the member asked for from the
- * header, where the conversation offers it; else Members, where it has them
- * and the member left them shown.
+ * conversation or the audit log); the pane the member asked for, where the
+ * conversation offers it; else Members, where it has them and the member
+ * left them shown.
  *
  * A thread takes the pane from whatever held it, and closing the thread
  * gives it back: a search stays where it was under a thread opened from one
- * of its results. The thread lives in the address (`?thread=`), as today's
- * chat keeps it, so a reload and Back reopen it.
+ * of its results. What a card in the thread opened stands over it. The thread
+ * lives in the address (`?thread=`), as today's chat keeps it, so a reload
+ * and Back reopen it.
  */
 export function sidePaneFor(input: {
   threadId: string | null;
@@ -64,31 +69,24 @@ export function sidePaneFor(input: {
   /** The conversation lists its members: not a one-to-one one. */
   hasMembers: boolean;
   membersShown: boolean;
-  /** The pane the member opened from the header, if any. */
-  asked?: AskedPane | null;
-  /** A form a card opened, which takes the pane as a header pane does. */
-  form?: OpenForm | null;
-  /**
-   * New event a Find a time card opened (#7590), which takes the pane as a
-   * form does.
-   */
-  schedule?: FindTimeSchedule | null;
+  /** The pane the member opened, if any. */
+  asked?: OpenedPane | null;
+  /** It was opened from a card in the thread. */
+  overThread?: boolean;
   /**
    * The details are a channel's. A direct conversation has none: its three
    * dots are a menu, which is also where its pinned list opens from.
    */
   channel?: boolean;
 }): SidePane | null {
-  if (input.threadId && input.threads) {
-    return { kind: "thread", rootId: input.threadId };
+  const { asked } = input;
+  const thread = input.threadId && input.threads;
+  if (thread && !(asked && input.overThread)) {
+    return { kind: "thread", rootId: input.threadId! };
   }
-  if (input.form) return { kind: "form", ...input.form };
-  if (input.schedule) return { kind: "schedule", schedule: input.schedule };
   // The details and the Links are a channel's own.
-  const channelOnly = input.asked === "details" || input.asked === "links";
-  if (input.asked && (!channelOnly || input.channel)) {
-    return { kind: input.asked };
-  }
+  const channelOnly = asked?.kind === "details" || asked?.kind === "links";
+  if (asked && (!channelOnly || input.channel)) return asked;
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;
 }
 
