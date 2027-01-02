@@ -55,6 +55,8 @@ describe("a popover's place", () => {
     );
     expect(panel?.className).toContain("fr:overscroll-contain");
     expect(panel).toHaveClass("ui-float-panel");
+    // As wide as its words, so long ones would run it out of a narrow window.
+    expect(panel).toHaveClass("fr:max-w-float-room-across");
   });
 });
 

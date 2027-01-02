@@ -79,8 +79,11 @@ const POPOVER_WIDTH_CLASSES = {
   content: "",
   base: "fr:w-popover",
   /** For a member's card, and rows whose words are long. */
-  wide: "fr:w-member-card fr:max-w-float-room-across",
+  wide: "fr:w-member-card",
 } as const;
+
+/** However long the words in it are, it stays in the window; they are cut. */
+const ROOM_ACROSS_CLASS = "fr:max-w-float-room-across";
 
 /**
  * A popover: a small solid panel that floats under the button that opened
@@ -226,6 +229,7 @@ export function Popover({
               layerClass,
               FLOAT_ENTER_CLASS,
               FLOAT_ROOM_CLASS,
+              ROOM_ACROSS_CLASS,
               POPOVER_WIDTH_CLASSES[width],
               padded ? PADDED_CLASS : "",
               className,
