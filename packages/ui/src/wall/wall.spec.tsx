@@ -49,12 +49,25 @@ describe("the wall", () => {
     ).toEqual(said);
   });
 
-  it("puts what turns the month under every name where it is narrow, and never on a small one", () => {
-    const month = (size?: "small") =>
-      draw(WebWall, { ...props, size, children: null }).findByType("h2").props
-        .className as string;
-    expect(month()).toContain("wall:basis-full");
-    expect(month("small")).not.toContain("wall-narrow");
+  it("puts only the way to today under the month where it is narrow, so what turns it stays beside the name, and never on a small one", () => {
+    const named = (size?: "small") =>
+      draw(WebWall, {
+        ...props,
+        size,
+        today: "Today",
+        aside: "turns",
+        children: null,
+      }).findByType("h2").parent!;
+    expect(named().props.className).toContain("wall-narrow/wall:flex-col");
+    expect(named().children).toContain("Today");
+    expect(named().children).not.toContain("turns");
+    expect(named("small").props.className).not.toContain("wall-narrow");
+  });
+
+  // Left to its own shape it stood at the top of a day on a narrow wall.
+  it("rings the whole of the number picked on web, as on the phone", () => {
+    const day = draw(WebDay, { number: "14", dots: [], picked: true });
+    expect(day.findByType("svg").props.className).toBe("fr:size-full");
   });
 
   it("is its band's coral with the lights down, where everything on it shows", () => {

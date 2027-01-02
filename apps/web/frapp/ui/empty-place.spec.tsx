@@ -11,9 +11,13 @@ import { PaneHeader } from "./pane-header";
 const { photos, tags } = EMPTY_PLACES;
 
 describe("the page's one main button", () => {
-  const page = (body: React.ReactNode) => (
+  const page = (body: React.ReactNode, views?: React.ReactNode) => (
     <Pane>
-      <PaneHeader title="Photos" action={<Button label={photos.add} />} />
+      <PaneHeader
+        title="Photos"
+        views={views}
+        action={<Button label={photos.add} />}
+      />
       <PaneBody>{body}</PaneBody>
     </Pane>
   );
@@ -24,10 +28,16 @@ describe("the page's one main button", () => {
       page(<EmptyPlace place="photos" onAdd={vi.fn()} />),
     );
     expect(buttons()).toHaveLength(1);
-    // The header's keeps its room unseen, so nothing beside it slides.
-    expect(screen.getAllByText(photos.add)).toHaveLength(2);
+    // It leaves no gap at the header's end, where a symbol beside it moves up.
+    expect(screen.getAllByText(photos.add)).toHaveLength(1);
     rerender(page(<p>Formal</p>));
     expect(buttons()).toHaveLength(1);
+  });
+
+  it("keeps its room unseen beside the page's views, so they don't slide", () => {
+    render(page(<EmptyPlace place="photos" onAdd={vi.fn()} />, <p>Views</p>));
+    expect(buttons()).toHaveLength(1);
+    expect(screen.getAllByText(photos.add)).toHaveLength(2);
   });
 
   it("stays in the header beside a search that found nothing", async () => {

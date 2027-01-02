@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
+import { goBack } from "@/tests/in-shell";
 import {
   MEMBERS_OFFICER_PERMISSIONS,
   classMemberFixture,
@@ -235,6 +237,19 @@ describe("Members and invites", () => {
     );
   });
 
+  it("opens the Invited list, and Back is this page", async () => {
+    inSettings("/settings/chapter/members", (level) => (
+      <MembersPage context={context()} {...level} />
+    ));
+    await userEvent.click(screen.getByRole("link", { name: "Invited" }));
+    expect(window.location.pathname + window.location.search).toBe(
+      "/members?tab=invited",
+    );
+    expect(screen.queryByRole("link", { name: "Invited" })).toBeNull();
+    await goBack();
+    expect(screen.getByRole("link", { name: "Invited" })).toBeInTheDocument();
+  });
+
   it("draws the Invited row with no count while its list loads or has failed", () => {
     state.invitedLoaded = false;
     render(<MembersPage context={context()} />);
@@ -387,17 +402,26 @@ describe("Members and invites", () => {
 
   describe("Member fields", () => {
     it("opens from its row, and Back returns to the page", async () => {
-      render(<MembersPage context={context()} />);
+      inSettings("/settings/chapter/members", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
       await userEvent.click(
         screen.getByRole("button", { name: "Member fields" }),
       );
       expect(
         screen.getByRole("list", { name: "Member fields" }),
       ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Hometown" }));
+      expect(screen.getByRole("textbox", { name: "Name" })).toBeVisible();
+      // The browser's Back goes up one page, and so does the page's own arrow.
+      await goBack();
+      expect(
+        screen.getByRole("list", { name: "Member fields" }),
+      ).toBeInTheDocument();
       await userEvent.click(
         screen.getByRole("button", { name: "Members and invites" }),
       );
-      expect(screen.getByText("Invited")).toBeInTheDocument();
+      expect(await screen.findByText("Invited")).toBeInTheDocument();
     });
 
     it("opens on its list from the address", () => {
@@ -494,7 +518,9 @@ describe("Members and invites", () => {
     });
 
     it("opens the address's field only the first time", async () => {
-      render(<MembersPage context={context()} view="fields" item="f1" />);
+      inSettings("/settings/chapter/members?view=fields&item=f1", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
       expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
         "Hometown",
       );
@@ -572,6 +598,45 @@ describe("Members and invites", () => {
       expect(state.deleteField).toHaveBeenCalledWith("f2");
     });
 
+    it("keeps what Add a field holds, whichever way it is left", async () => {
+      inSettings("/settings/chapter/members?view=fields", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
+      const add = () =>
+        userEvent.click(screen.getByRole("button", { name: "Add a field" }));
+      const name = () => screen.getByRole("textbox", { name: "Name" });
+      await add();
+      expect(screen.queryByText("Draft restored")).toBeNull();
+      await userEvent.type(name(), "Major");
+      await goBack();
+      await add();
+      expect(name()).toHaveValue("Major");
+      // The arrow asks nothing: it keeps it too.
+      await userEvent.click(
+        screen.getByRole("button", { name: "Member fields" }),
+      );
+      await screen.findByRole("list", { name: "Member fields" });
+      await add();
+      expect(name()).toHaveValue("Major");
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(name()).toHaveValue("");
+      expect(screen.queryByText("Draft restored")).toBeNull();
+      expect(state.createField).not.toHaveBeenCalled();
+    });
+
+    it("saves a name typed when Back leaves the field with the cursor in it", async () => {
+      inSettings("/settings/chapter/members?view=fields", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
+      await userEvent.click(screen.getByRole("button", { name: "Hometown" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "!");
+      await goBack();
+      expect(state.updateField).toHaveBeenCalledWith({
+        id: "f1",
+        body: { label: "Hometown!" },
+      });
+    });
+
     it("holds Add field until the field has a name, then makes it", async () => {
       state.createField.mockImplementation(async () => {
         state.fields = [
@@ -580,7 +645,9 @@ describe("Members and invites", () => {
         ];
         return { id: "f3" };
       });
-      render(<MembersPage context={context()} view="fields" item="new" />);
+      inSettings("/settings/chapter/members?view=fields&item=new", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
       const add = screen.getByRole("button", { name: "Add field" });
       await userEvent.click(add);
       expect(state.createField).not.toHaveBeenCalled();
@@ -601,7 +668,9 @@ describe("Members and invites", () => {
 
   describe("Pledge class", () => {
     it("opens from its row with each class's count and @mention switch", async () => {
-      render(<MembersPage context={context()} />);
+      inSettings("/settings/chapter/members", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
       await userEvent.click(
         screen.getByRole("button", { name: "Pledge class" }),
       );

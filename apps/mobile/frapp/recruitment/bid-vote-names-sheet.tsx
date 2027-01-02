@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type {
   RushBidVoteNamesTab,
@@ -6,7 +6,10 @@ import type {
 } from "@repo/hooks/rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
+import { space } from "@repo/theme/phone";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "@repo/ui/phone/sheet";
@@ -23,10 +26,13 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 export function BidVoteNamesSheet({
   of,
   onClose,
+  onOpenVote,
 }: {
   /** Whose vote, or `null` while the sheet is closed. */
   of: Pick<RushBidVoteNameView, "nameId" | "name"> | null;
   onClose: () => void;
+  /** Away from the vote: opens it, for a reader who may. */
+  onOpenVote?: (voteId: string) => void;
 }) {
   return (
     <Sheet
@@ -37,13 +43,20 @@ export function BidVoteNamesSheet({
       height="tall"
       edge="flush"
     >
-      <Names nameId={of?.nameId ?? null} />
+      <Names nameId={of?.nameId ?? null} onOpenVote={onOpenVote} />
     </Sheet>
   );
 }
 
-function Names({ nameId }: { nameId: string | null }) {
+function Names({
+  nameId,
+  onOpenVote,
+}: {
+  nameId: string | null;
+  onOpenVote: ((voteId: string) => void) | undefined;
+}) {
   const names = useRushBidVoteNames(nameId);
+  const { voteId } = names;
   if (!names.tabs) {
     return names.failed ? (
       <ErrorCard title={WORDS.namesFailed} onRetry={names.tryAgain} />
@@ -57,6 +70,15 @@ function Names({ nameId }: { nameId: string | null }) {
   }
   return (
     <>
+      {onOpenVote && voteId ? (
+        <AtInset style={styles.door}>
+          <LinkButton
+            label={WORDS.openVote}
+            opens
+            onPress={() => onOpenVote(voteId)}
+          />
+        </AtInset>
+      ) : null}
       {names.tabs.map((tab) => (
         <View key={tab.answer}>
           <SectionHeader title={tab.label} />
@@ -89,3 +111,5 @@ function People({ people }: { people: RushBidVoteNamesTab["people"] }) {
     />
   ));
 }
+
+const styles = StyleSheet.create({ door: { paddingBottom: space[2] } });

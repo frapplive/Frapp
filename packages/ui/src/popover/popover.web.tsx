@@ -79,8 +79,11 @@ const POPOVER_WIDTH_CLASSES = {
   content: "",
   base: "fr:w-popover",
   /** For a member's card, and rows whose words are long. */
-  wide: "fr:w-member-card fr:max-w-float-room-across",
+  wide: "fr:w-member-card",
 } as const;
+
+/** However long the words in it are, it stays in the window; they are cut. */
+const ROOM_ACROSS_CLASS = "fr:max-w-float-room-across";
 
 /**
  * A popover: a small solid panel that floats under the button that opened
@@ -93,9 +96,10 @@ const POPOVER_WIDTH_CLASSES = {
  * go round its controls and never leave it, and where it has none to Tab to
  * (a short picker's list, a sentence) Tab does nothing. Escape or a click
  * outside closes it. Escape gives focus back to its button, as does a
- * close its owner makes (a `Picker`'s pick); a click outside leaves focus
- * where the click put it, and an anchored popover says where focus goes
- * (`onCloseAutoFocus`). It carries no title and no Cancel.
+ * close its owner makes (a `Picker`'s pick), unless what it opened has taken
+ * it; a click outside leaves focus where the click put it, and an anchored
+ * popover says where focus goes (`onCloseAutoFocus`). It carries no title and
+ * no Cancel.
  * It is not a side card and not a dialog: a record or a form opens its own
  * page or pane.
  */
@@ -117,6 +121,7 @@ export function Popover({
   focusPanel = false,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onKeyDown,
   track,
   children,
 }: {
@@ -129,10 +134,11 @@ export function Popover({
    */
   anchor?: ReactNode;
   /**
-   * What it floats from when that is an element drawn elsewhere: the name
-   * or row a member's card opened from. It follows the element as it moves.
+   * What it floats from when that is an element drawn elsewhere, or where one
+   * was: the name or row a member's card opened from. It follows it as it
+   * moves.
    */
-  anchorElement?: HTMLElement | null;
+  anchorElement?: { getBoundingClientRect: () => DOMRect } | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";
@@ -161,6 +167,8 @@ export function Popover({
   onCloseAutoFocus?: (event: Event) => void;
   /** Escape, before it closes: a panel that saves as it closes skips it then. */
   onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+  /** A key in it that nothing in it has used. */
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   /**
    * The name it is recorded under when it opens and closes (#8313), when
    * its title or label is built at runtime. Fixed wording needs none.
@@ -207,17 +215,27 @@ export function Popover({
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            // What a press in it opened (someone's card) has the focus already.
+            if (document.activeElement !== document.body) {
+              event.preventDefault();
+            }
+            onCloseAutoFocus?.(event);
+          }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);
             if (!event.defaultPrevented) closeHowRef.current = "back";
           }}
-          onKeyDown={holdTab}
+          onKeyDown={(event) => {
+            holdTab(event);
+            onKeyDown?.(event);
+          }}
           className={floatPanelClass(
             [
               layerClass,
               FLOAT_ENTER_CLASS,
               FLOAT_ROOM_CLASS,
+              ROOM_ACROSS_CLASS,
               POPOVER_WIDTH_CLASSES[width],
               padded ? PADDED_CLASS : "",
               className,

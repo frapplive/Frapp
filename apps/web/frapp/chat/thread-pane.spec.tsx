@@ -49,6 +49,7 @@ import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import { messageMenuButton } from "@/tests/message-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * The thread beside a conversation (#6450's second slice, R6Thread). The
@@ -323,42 +324,35 @@ afterEach(() => {
   gifs.available = false;
 });
 
-function pane(
-  props: Partial<Parameters<typeof ThreadPane>[0]> = {},
-  options?: Parameters<typeof render>[1],
-): ReturnType<typeof render> {
-  return render(
-    <ThreadPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      rootId="root"
-      heldRoot={null}
-      tools={tools()}
-      onClose={vi.fn()}
-      {...props}
-    />,
-    options,
+type PaneProps = Partial<Parameters<typeof ThreadPane>[0]> &
+  Pick<Parameters<typeof InSidePane>[0], "onClose" | "over" | "cameBack">;
+
+function drawn({ onClose, over, cameBack, ...props }: PaneProps) {
+  return (
+    <InSidePane onClose={onClose} over={over} cameBack={cameBack}>
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools()}
+        {...props}
+      />
+    </InSidePane>
   );
 }
 
+function pane(
+  props: PaneProps = {},
+  options?: Parameters<typeof render>[1],
+): ReturnType<typeof render> {
+  return render(drawn(props), options);
+}
+
 /** The pane again, over whatever `thread.current` now holds. */
-const again = (
-  view: ReturnType<typeof render>,
-  props: Partial<Parameters<typeof ThreadPane>[0]>,
-) =>
-  view.rerender(
-    <ThreadPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      rootId="root"
-      heldRoot={null}
-      tools={tools()}
-      onClose={vi.fn()}
-      {...props}
-    />,
-  );
+const again = (view: ReturnType<typeof render>, props: PaneProps) =>
+  view.rerender(drawn(props));
 
 const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
 const JOINED = {
@@ -428,7 +422,6 @@ describe("someone who joined after the roster loaded (#8288)", () => {
             tint: null,
           }),
         })}
-        onClose={vi.fn()}
       />
     );
   }
@@ -685,7 +678,7 @@ describe("the thread pane", () => {
 
   it("goes back to the conversation in a narrow window, with no X", async () => {
     const onBack = vi.fn();
-    pane({ back: { to: "# Brothers", onBack } });
+    pane({ over: true, onClose: onBack });
     expect(
       screen.queryByRole("button", {
         name: closeLabel(ROOT_TITLE),
@@ -1167,10 +1160,22 @@ describe("the thread pane", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     cleanup();
     const onBack = vi.fn();
-    pane({ back: { to: "# Brothers", onBack } });
+    pane({ over: true, onClose: onBack });
     screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder).focus();
     await userEvent.keyboard("{Escape}");
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open on Escape with words typed in the reply", async () => {
+    const onClose = vi.fn();
+    pane({ onClose });
+    const reply = screen.getByPlaceholderText(
+      SIDE_PANE_WORDS.threadPlaceholder,
+    );
+    await userEvent.type(reply, "after roll call");
+    await userEvent.keyboard("{Escape}{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(reply).toHaveFocus();
   });
 
   it("leaves Escape to an edit in progress, which it stops", async () => {
@@ -1457,7 +1462,6 @@ describe("files and photos in a thread's reply", () => {
           rootId="root-iso"
           heldRoot={null}
           tools={tools()}
-          onClose={vi.fn()}
         />
       </>,
     );
@@ -1590,7 +1594,6 @@ describe("files and photos in a thread's reply", () => {
             rootId="root-drop-sep"
             heldRoot={null}
             tools={tools()}
-            onClose={vi.fn()}
           />
         </>
       );
@@ -1752,6 +1755,57 @@ describe("the newest reply, as the rows change height", () => {
     fireEvent.scroll(list);
     grow(1040);
     expect(list.scrollTop).toBe(200);
+  });
+});
+
+describe("a thread drawn afresh", () => {
+  // jsdom lays nothing out: each message here is 500 tall, in a list 400 tall.
+  const list = () => screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+  const rows = () => [...list().querySelectorAll("[data-message-id]")];
+  let top = 0;
+  beforeEach(() => {
+    top = 0;
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(proto, "clientWidth", "get").mockReturnValue(380);
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(
+      () => rows().length * 500,
+    );
+    Object.defineProperty(proto, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (to: number) => {
+        top = Math.max(0, Math.min(to, rows().length * 500 - 400));
+      },
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = rows().indexOf(this);
+      const from = at === -1 ? 0 : at * 500 - top;
+      const height = at === -1 ? 0 : 500;
+      return { top: from, height, bottom: from + height } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTop");
+  });
+
+  it("is where it was left when it is come back to, and at its newest when it is opened", () => {
+    const view = pane();
+    const end = rows().length * 500 - 400;
+    expect(end).toBeGreaterThan(300);
+    expect(top).toBe(end);
+    top = 150;
+    fireEvent.scroll(list());
+    view.unmount();
+    top = 0;
+    const back = pane({ cameBack: true });
+    expect(top).toBe(150);
+    back.unmount();
+    pane();
+    expect(top).toBe(end);
   });
 });
 

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { size } from "@repo/theme/tokens";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
 import { Row } from "@repo/ui/web/row";
@@ -100,6 +101,43 @@ describe("Row", () => {
     expect(
       screen.getByText("Zeta Psi").closest(".fr\\:min-w-pane-title-floor"),
     ).not.toBeNull();
+  });
+
+  // jsdom lays nothing out: the width the buttons fold at is what is checked.
+  it("drops them sooner beside a line that is read whole", () => {
+    render(
+      <Group aria-label="Waiting for review">
+        <Row
+          title="Sam"
+          meta="Park clean-up · Monday, April 28 · 2h"
+          wrap="whole"
+          trailing={<button>Approve</button>}
+          trailingFolds
+        />
+      </Group>,
+    );
+    const words = screen.getByText("Sam").closest(".fr\\:basis-row-reads");
+    expect(words).toHaveTextContent("2h");
+    expect(size.rowReads).toBeGreaterThan(size.paneTitleFloor);
+  });
+
+  it("drops a value the same way, which then has the row's whole width", () => {
+    render(
+      <Group aria-label="Loses access">
+        <Row title="Sam" meta="sam@school.edu" value="Budget and 2 more" />
+        <Row
+          title="Alex"
+          meta="alex@school.edu"
+          value="Budget and 2 more"
+          trailingFolds
+        />
+      </Group>,
+    );
+    const [beside, folds] = screen.getAllByRole("listitem");
+    const half = '[class*="max-w-1/2"]';
+    expect(beside!.querySelector(half)).not.toBeNull();
+    expect(folds!.className).toContain("fr:flex-wrap");
+    expect(folds!.querySelector(half)).toBeNull();
   });
 });
 

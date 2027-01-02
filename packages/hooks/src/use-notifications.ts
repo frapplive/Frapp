@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
 import {
   type QueryClient,
   useMutation,
@@ -17,6 +17,7 @@ import {
 } from "./use-frapp-client";
 import { INBOX_FIRST_PAGE_SIZE, isJoinRequestNotice } from "@repo/validation";
 import { failureLine } from "./error-copy";
+import { isNoticeAbout, type NoticeSubject } from "./notification-rows";
 import type { Tell } from "./use-failure-line";
 
 /**
@@ -410,6 +411,7 @@ export function isNotificationListKey(queryKey: readonly unknown[]): boolean {
 
 type CachedNotificationRow = Record<string, unknown> & {
   read_at?: unknown;
+  data?: unknown;
 };
 
 /**
@@ -752,40 +754,58 @@ export function useMarkNotificationsRead() {
 }
 
 /**
- * Mark read the notifications that point at a screen the member is looking
- * at (#3929): an event notice is seen once Events is open, on whichever
- * device, the way a chat notice is seen once its channel is.
+ * What a page shows, as notices name it: every row for some
+ * `data.target.screen` values (`events`, `tasks`) on a page that lists them,
+ * or the one thing a page is about.
+ */
+export type NoticesShown = readonly string[] | NoticeSubject;
+
+/**
+ * Mark read the notifications about what the member is looking at (#3929): an
+ * event's notice is seen once that event is open, or Calendar, which lists it,
+ * on whichever device, the way a chat notice is seen once its channel is.
  *
- * `screens` are `data.target.screen` values (`events`, `tasks`). Nothing is
- * sent unless the cached list shows an unread row for one of them, and each
- * distinct set of such rows is tried once, so a failed write is not retried
- * in a loop and the API's write budget is spent only when there is something
- * to clear. Chat rows are not handled here: reading the channel clears them.
+ * Nothing is sent unless the cached list shows an unread row about it, and
+ * each distinct set of such rows is tried once, so a failed write is not
+ * retried in a loop and the API's write budget is spent only when there is
+ * something to clear. Chat rows are not handled here: reading the channel
+ * clears them.
  */
 export function useMarkNotificationScreensSeen(
-  screens: readonly string[],
+  shown: NoticesShown,
   { enabled = true }: { enabled?: boolean } = {},
 ): void {
   const { data } = useNotifications();
   const { mutate } = useMarkNotificationsRead();
-  const screensKey = screens.join(",");
-  const unreadKey = useMemo(() => {
-    if (!screensKey) return "";
-    const wanted = screensKey.split(",");
-    return cachedRows(data)
-      .filter((row) => row.read_at === null && isReadByScreens(row, wanted))
-      .map((row) => String(row.id))
-      .sort()
-      .join(",");
-  }, [data, screensKey]);
+  const shownKey = JSON.stringify(shown);
+  const unreadKey = useMemo(
+    () =>
+      cachedRows(data)
+        .filter(
+          (row) =>
+            row.read_at === null &&
+            ("to" in shown
+              ? isNoticeAbout(row, shown)
+              : isReadByScreens(row, shown)),
+        )
+        .map((row) => String(row.id))
+        .sort()
+        .join(","),
+    // By what it says: a page names it afresh each time it draws.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, shownKey],
+  );
   const attempted = useRef("");
+  const onSeen = useEffectEvent(() =>
+    mutate("to" in shown ? { ids: unreadKey.split(",") } : shown),
+  );
   useEffect(() => {
     if (!enabled || !unreadKey) return;
-    const attempt = `${screensKey}|${unreadKey}`;
+    const attempt = `${shownKey}|${unreadKey}`;
     if (attempted.current === attempt) return;
     attempted.current = attempt;
-    mutate(screensKey.split(","));
-  }, [enabled, mutate, screensKey, unreadKey]);
+    onSeen();
+  }, [enabled, shownKey, unreadKey]);
 }
 
 /**

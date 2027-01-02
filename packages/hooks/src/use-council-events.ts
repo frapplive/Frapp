@@ -8,7 +8,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { codeOf, type components } from "@repo/api-sdk";
-import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
   canManageCouncilCalendar,
   COUNCIL_EVENT_REFUSAL,
@@ -30,12 +29,13 @@ import {
   type CouncilEventSheetRow,
 } from "./council-events";
 import { canTryAgain, failureLine } from "./error-copy";
+import { overHeldRow } from "./held-row";
 import {
   readKeptDraft,
   useKeptDraftKeys,
   useKeptFormDraft,
 } from "./kept-drafts";
-import { actionFailure, type Tell } from "./use-failure-line";
+import { actionFailure, useSaveFailure, type Tell } from "./use-failure-line";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -103,7 +103,7 @@ export function useCouncilEvents({ enabled = true } = {}) {
 export function useCouncilEvent(id: string | null) {
   const client = useFrappClient();
   const councilId = useActiveChapterId();
-  return useQuery({
+  const read = useQuery({
     queryKey: keys.event(councilId, id ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/events/{id}", {
@@ -117,6 +117,7 @@ export function useCouncilEvent(id: string | null) {
     refetchInterval: (query) =>
       councilEventPollMs(query.state.data, Date.now()),
   });
+  return { ...read, data: overHeldRow(read, null).data };
 }
 
 /** Whether a read failed because the event is gone, not because it didn't load. */
@@ -182,18 +183,26 @@ export function useCouncilEventForm({
   day,
   onClose,
   onSaved,
+  settle,
 }: {
   editing: CouncilEventRow | null;
   /** The day picked on the calendar a new one was opened from. */
   day?: string;
-  onClose: () => void;
+  /** For a form that draws a way out of its own (`close`). */
+  onClose?: () => void;
+  /** Where the window goes once it is saved. */
   onSaved: (event: CouncilEventDetail) => void;
+  /** Says it was saved, wherever the member is by then. */
+  settle: (event: CouncilEventDetail) => void;
 }) {
   const client = useFrappClient();
   const councilId = useActiveChapterId();
   const queryClient = useQueryClient();
   const drafts = useKeptDraftKeys();
-  const form = editing ? `council-event-edit:${editing.id}` : "council-event";
+  const form = editing
+    ? `council-event-edit:${editing.id}`
+    : // One for each day, so a form never opens on what was typed for another.
+      ["council-event", day].filter(Boolean).join(":");
   const [start] = useState<CouncilEventDraft>(() =>
     editing
       ? councilEventDraftOf(editing)
@@ -204,7 +213,10 @@ export function useCouncilEventForm({
   );
   const [draft, setDraft] = useState(opening ?? start);
   const [problem, setProblem] = useState<string | null>(null);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "council event: failed",
+    drafts.draft(form),
+  );
   const kept = useKeptFormDraft(form, true, draft, {
     restoredAtMount: opening !== undefined,
   });
@@ -231,7 +243,7 @@ export function useCouncilEventForm({
     if (unmet || save.isPending) return;
     const check = checkCouncilEvent(draft, editing ? null : new Date());
     if (!check.ok) return setProblem(check.problem);
-    setFailure(null);
+    clear();
     kept.hold();
     // A promise, not `mutate`'s callbacks, which are dropped if the form has
     // gone by the time it answers.
@@ -240,15 +252,17 @@ export function useCouncilEventForm({
         kept.drop();
         queryClient.setQueryData(keys.event(councilId, saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: keys.all(councilId) });
-        onSaved(saved);
+        movePage(() => onSaved(saved));
+        settle(saved);
       },
       (error: unknown) => {
         kept.release();
-        setFailure(
+        say(
           actionFailure(
             error,
             failureLine(error, editing ? WORDS.saveFailed : WORDS.createFailed),
           ),
+          submit,
         );
       },
     );
@@ -262,7 +276,7 @@ export function useCouncilEventForm({
         | ((held: CouncilEventDraft) => CouncilEventDraft),
     ) => {
       setProblem(null);
-      setFailure(null);
+      clear();
       setDraft((held) =>
         typeof change === "function" ? change(held) : { ...held, ...change },
       );
@@ -276,8 +290,9 @@ export function useCouncilEventForm({
     submit,
     /** Closing it, once any question about what was typed is answered. */
     close: () => {
-      kept.drop();
-      onClose();
+      // What is being saved is let go once it lands, and kept if it doesn't.
+      if (!save.isPending) kept.drop();
+      onClose?.();
     },
     restored: kept.restored,
     /** Back to what it opened as. */
@@ -285,7 +300,7 @@ export function useCouncilEventForm({
       kept.discard();
       setDraft(start);
       setProblem(null);
-      setFailure(null);
+      clear();
     },
   };
 }

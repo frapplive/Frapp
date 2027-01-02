@@ -127,9 +127,13 @@ export const SETTINGS_PAGE_VIEWS = [
   // 3F6 (#7448): Members and invites' lists.
   "fields",
   "classes",
-  // 3F7 (#7449): Chapter › Chat's channels and report queue.
+  // 3F7 (#7449): Chapter › Chat's channels, one of them (`item`) and its
+  // report queue.
   "channels",
+  "channel",
   "reports",
+  // One permission of a feature page (`item`).
+  "permission",
   // 3F8 (#7450): Calendar's event types, Meetings' sections, Resources' Drive.
   "event-types",
   "sections",
@@ -150,6 +154,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "tags",
   // #7900: Resources' document types.
   "document-types",
+  // Plan and billing: what the plan holds.
+  "plan",
 ] as const;
 
 export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];

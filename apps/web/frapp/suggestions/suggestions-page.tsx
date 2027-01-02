@@ -1,26 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import {
-  useSuggestion,
   useSuggestionBoard,
   useSuggestionUpvote,
 } from "@repo/hooks/use-suggestions";
 import {
   DOCKED_PANELS,
+  suggestionPath,
   SUGGESTION_VIEWS,
   SUGGESTION_WORDS as WORDS,
   WEB_ADDRESS_PARAMS,
   type SuggestionView,
 } from "@repo/validation";
+import { addressWith } from "@/lib/address/address";
+import { useListSteps } from "../shell/list-steps";
+import { PAGE_PATHS } from "../shell/pages";
 import {
-  closeAddress,
-  pushAddress,
-  replaceAddress,
-} from "@/lib/address/address";
-import { CHAT_PATH } from "../shell/pages";
-import { useReturnTo } from "../shell/place-address";
+  finishRecord,
+  isOpenNow,
+  showInstead,
+  useAddress,
+  useOpenId,
+} from "../shell/use-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
@@ -36,16 +38,16 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
-import { SuggestionFormPane } from "./suggestion-form";
-import { SuggestionPane } from "./suggestion-pane";
 import { SuggestionRow } from "./suggestion-row";
 import { useSuggestionMenus } from "./use-suggestion-menus";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.suggestions;
-/** Everything that opens beside the list. */
-const BESIDE = [PARAMS.suggestion, PARAMS.edit, PARAMS.panel];
-const NOTHING_BESIDE = Object.fromEntries(BESIDE.map((name) => [name, null]));
+/** What its rows open, for Up and Down through them. */
+const ROWS_OPEN = ["suggestion"] as const;
+const NEW_SUGGESTION_ADDRESS = addressWith(PAGE_PATHS.suggestions, {
+  [PARAMS.panel]: DOCKED_PANELS.suggestions.new,
+});
 
 const viewIn = (value: string | null): SuggestionView | null =>
   SUGGESTION_VIEWS.find((view) => view === value) ?? null;
@@ -54,120 +56,48 @@ const viewIn = (value: string | null): SuggestionView | null =>
  * Suggestions for Frapp (#8869; `spec/behavior/suggestions.md`): one board
  * every chapter reads, upvotes and comments on. A name shows only inside its
  * own chapter, and to Frapp's team, whose board opens on what it hasn't
- * answered.
- *
- * A suggestion, its Edit and New suggestion open beside the list at their
- * own address, so a link opens them and Back closes them; in a narrow window
- * they take the list's place.
+ * answered. A suggestion, its Edit and New suggestion open over it
+ * (`suggestion-record.tsx`).
  */
 export function SuggestionsPage() {
   const router = useRouter();
-  const returnTo = useReturnTo();
-  const params = useSearchParams();
-  const form = useWindowForm();
-  const single = form !== "wide";
+  const { replace } = useAddress();
+  const asked = viewIn(useSearchParams().get(PARAMS.view));
   const [typed, setTyped] = useState("");
-  const board = useSuggestionBoard(viewIn(params.get(PARAMS.view)), typed);
+  const board = useSuggestionBoard(asked, typed);
   const upvote = useSuggestionUpvote(tellAs("suggestions: upvote"));
-
-  const openId = params.get(PARAMS.suggestion);
-  const adding = params.get(PARAMS.panel) === DOCKED_PANELS.suggestions.new;
-  const opened = useSuggestion(adding ? null : openId);
-  const { movedTo } = opened;
-  useEffect(() => {
-    if (movedTo) replaceAddress({ [PARAMS.suggestion]: movedTo });
-  }, [movedTo]);
-
-  const open = (id: string) => {
-    const changes = { ...NOTHING_BESIDE, [PARAMS.suggestion]: id };
-    if (openId || adding) replaceAddress(changes);
-    else pushAddress(changes);
-  };
-  const close = () => closeAddress(BESIDE);
-  const add = () =>
-    pushAddress({
-      ...NOTHING_BESIDE,
-      [PARAMS.panel]: DOCKED_PANELS.suggestions.new,
-    });
+  const openId = useOpenId("suggestion");
+  const steps = useListSteps(ROWS_OPEN);
+  const add = () => router.push(NEW_SUGGESTION_ADDRESS);
   const menus = useSuggestionMenus({
     team: board.team,
     onEdit: (id) =>
-      pushAddress({
-        ...NOTHING_BESIDE,
-        [PARAMS.suggestion]: id,
-        [PARAMS.edit]: "1",
-      }),
-    onGone: (id) => {
-      if (id === openId) close();
-    },
+      router.push(addressWith(suggestionPath(id), { [PARAMS.edit]: "1" })),
+    onGone: (id) => finishRecord("suggestion", id),
     onMerged: (id, into) => {
-      if (id === openId) replaceAddress({ [PARAMS.suggestion]: into });
+      if (isOpenNow(suggestionPath(id))) showInstead(suggestionPath(into));
     },
   });
-
-  const backTo = (onBack: () => void) =>
-    single ? { to: WORDS.title, onBack } : undefined;
-  const editing =
-    params.get(PARAMS.edit) !== null && opened.suggestion?.mine
-      ? opened.suggestion
-      : null;
-  const closeEdit = () => closeAddress([PARAMS.edit]);
-  const beside = adding ? (
-    <SuggestionFormPane
-      key="new"
-      editing={null}
-      back={backTo(close)}
-      onClose={close}
-      onSaved={open}
-      onOpen={open}
-      onUpvote={upvote}
-    />
-  ) : editing ? (
-    <SuggestionFormPane
-      key={`edit:${editing.id}`}
-      editing={editing}
-      back={backTo(closeEdit)}
-      onClose={closeEdit}
-      onSaved={closeEdit}
-      onOpen={open}
-      onUpvote={upvote}
-    />
-  ) : openId ? (
-    <SuggestionPane
-      key={openId}
-      opened={opened}
-      team={board.team}
-      back={backTo(close)}
-      onClose={close}
-      onUpvote={upvote}
-      cardMenu={menus.cardMenu}
-      commentMenu={menus.commentMenu}
-    />
-  ) : null;
 
   return (
     <>
       {menus.dialogs}
-      {single && beside ? null : (
-        <Pane>
-          <PaneHeader
-            title={form === "rail" ? WORDS.titleShort : WORDS.title}
-            action={<NewButton thing="suggestion" onClick={add} />}
-            onClose={() => router.push(returnTo(CHAT_PATH))}
-          />
-          <Board
-            board={board}
-            typed={typed}
-            onType={setTyped}
-            openId={adding ? null : openId}
-            menuFor={menus.cardMenu}
-            onOpen={open}
-            onAdd={add}
-            onUpvote={upvote}
-          />
-        </Pane>
-      )}
-      {beside}
+      <Pane {...steps}>
+        <PaneHeader
+          title={useWindowForm() === "rail" ? WORDS.titleShort : WORDS.title}
+          action={<NewButton thing="suggestion" onClick={add} />}
+        />
+        <Board
+          board={board}
+          typed={typed}
+          onType={setTyped}
+          onView={(view) => replace({ [PARAMS.view]: view })}
+          openId={openId}
+          menuFor={menus.cardMenu}
+          onAdd={add}
+          onUpvote={upvote}
+        />
+      </Pane>
     </>
   );
 }
@@ -177,18 +107,18 @@ function Board({
   board,
   typed,
   onType,
+  onView,
   openId,
   menuFor,
-  onOpen,
   onAdd,
   onUpvote,
 }: {
   board: ReturnType<typeof useSuggestionBoard>;
   typed: string;
   onType: (typed: string) => void;
+  onView: (view: SuggestionView) => void;
   openId: string | null;
   menuFor: ReturnType<typeof useSuggestionMenus>["cardMenu"];
-  onOpen: (id: string) => void;
   onAdd: () => void;
   onUpvote: ReturnType<typeof useSuggestionUpvote>;
 }) {
@@ -224,7 +154,7 @@ function Board({
               value={typed.trim() ? null : view}
               onChange={(next) => {
                 onType("");
-                replaceAddress({ [PARAMS.view]: next });
+                onView(next);
               }}
             />
           </div>
@@ -278,7 +208,6 @@ function Board({
                   current={card.id === openId}
                   tight={tight}
                   menu={() => menuFor(card)}
-                  onOpen={() => onOpen(card.id)}
                   onUpvote={onUpvote}
                 />
               ))}

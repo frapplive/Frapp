@@ -1,6 +1,7 @@
 import {
   LOCKED_WORDS,
   MODULE_ALWAYS_ON,
+  SHELL_WORDS,
   isBetaOffModule,
 } from "@repo/validation";
 import { moduleSettingsFor, type ModuleSettings } from "./module-settings";
@@ -139,9 +140,11 @@ export const CHAPTER_CHAT_WORDS = {
   channelsFailed: "Couldn't load the channels.",
   noChannels: "No channels yet.",
   newChannel: "New channel",
-  reports: "Reports",
+  reports: SHELL_WORDS.reports,
   openReports: (count: number) =>
     count === 0 ? "None open" : `${count.toLocaleString("en-US")} open`,
+  /** A channel's reports, reached by a link, for someone who can't read them. */
+  cantReview: "Your role can't see reports.",
   reportStatus: "Report status",
   reported: (age: string) => `Reported ${age}`,
   markReviewed: "Mark reviewed",

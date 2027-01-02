@@ -8,6 +8,7 @@ import {
 import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { Chip } from "@repo/ui/web/chip";
+import { PersonRow } from "../events/person-press";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
@@ -19,8 +20,8 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /**
  * A council's Officers (#8921, `spec/behavior/council-officers.md`): who does
- * a job in every chapter, with the email Copy emails takes, then the chapters
- * with no one to write to and why. The phone's:
+ * a job in every chapter, each opening their card, with the email Copy emails
+ * takes, then the chapters with no one to write to and why. The phone's:
  * `apps/mobile/frapp/council/council-officers.tsx`.
  */
 export function CouncilOfficers({
@@ -74,8 +75,11 @@ export function CouncilOfficers({
           <SectionHeader title={list.job} count={people.length} />
           <Group>
             {people.map((row) => (
-              <Row
+              <PersonRow
                 key={row.key}
+                userId={row.userId}
+                chapterId={row.chapter.id}
+                known={row}
                 lead={
                   <Face
                     size="medium"

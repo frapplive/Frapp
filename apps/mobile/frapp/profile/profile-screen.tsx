@@ -25,6 +25,7 @@ import {
   type ProfileDoor,
   type ProfileOpening,
 } from "@repo/hooks/profile-records";
+import { useFiguresFailed } from "@repo/hooks/use-figures-failed";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import {
   nameCardLine,
@@ -45,12 +46,14 @@ import { NameCard } from "@repo/ui/phone/name-card";
 import { ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Header } from "../ui/header";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Skeleton } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
@@ -68,7 +71,7 @@ import { FactBars, FactRow } from "@repo/ui/phone/fact";
 
 /**
  * The Profile tab is your page (#9149), as web's
- * `frapp/profile/profile-pane.tsx` is: who you are on a name card, your
+ * `frapp/profile/profile-page.tsx` is: who you are on a name card, your
  * points and hours, your notifications, your settings, then the facts about you. Edit is the
  * bar's own button. On the card your photo opens its menu, your status its
  * sheet, and your roles the whole list. A number opens its page.
@@ -130,6 +133,10 @@ export function ProfileScreen({
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
+  const figuresFailed = useFiguresFailed(
+    { points: pointsRead, standing },
+    words,
+  );
   const { nameComing, figuresComing, cardComing } = ownProfileComing({
     modules: modules.status,
     points: pointsRead,
@@ -238,7 +245,7 @@ export function ProfileScreen({
         {nameComing ? (
           <ProfileBars />
         ) : (
-          <View style={styles.top}>
+          <AtInset style={styles.top}>
             <NameCard
               color={nameCardColour(profile.id)}
               face={
@@ -327,7 +334,8 @@ export function ProfileScreen({
                 }}
               />
             ) : null}
-          </View>
+            {figuresFailed ? <ErrorCard {...figuresFailed} /> : null}
+          </AtInset>
         )}
         <OwnNotifications />
         <OwnSettings />
@@ -407,7 +415,7 @@ const LINE_REACH = touchReach(size.chip);
 
 const styles = StyleSheet.create({
   page: { gap: space[5] },
-  top: { gap: space[4], paddingHorizontal: size.screenInset },
+  top: { gap: space[4] },
   figure: { flex: 1 },
   pressed: { backgroundColor: color.fillActive },
 });

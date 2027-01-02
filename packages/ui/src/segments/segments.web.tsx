@@ -27,7 +27,21 @@ const uiClass = webLook<SegmentsLook>("segments");
 /** A track is a button's height: `base` (36), or `small` (32). */
 export type SegmentSize = Extract<ControlSize, "base" | "small">;
 
-const SEGMENT_CLASS = `fr:cursor-pointer fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default ${FOCUS_CLASS} ${REACH_CLASS}`;
+const PRESS_CLASS = `fr:cursor-pointer fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default ${FOCUS_CLASS}`;
+const SEGMENT_CLASS = `${PRESS_CLASS} ${REACH_CLASS}`;
+
+/**
+ * A track whose segments go on to a second line: its own height while one
+ * line holds them, then as tall as its lines, in a corner its first and last
+ * segments stay inside of.
+ */
+const wrapsClass = (size: SegmentSize) =>
+  `fr:h-auto fr:flex-wrap fr:rounded-pane ${size === "small" ? "fr:min-h-control-small" : "fr:min-h-control"}`;
+/**
+ * One of its segments fills its line. By touch it is as tall as a finger
+ * needs, as a reach past its edge would take the press of the line by it.
+ */
+const WRAPS_SEGMENT_CLASS = `${PRESS_CLASS} fr:grow fr:py-1 fr:pointer-coarse:min-h-touch`;
 
 /** Even shares, until a phone's window is too narrow for them. */
 const SHARE_CLASS = `${SEGMENT_CLASS} fr:flex-1 fr:max-rail:flex-auto`;
@@ -102,10 +116,12 @@ function Segments<T extends string>({
   track,
   size,
   moveOnly = false,
+  wraps = false,
 }: SegmentsSaid<T> & {
   role: "tablist" | "radiogroup";
   size: SegmentSize;
   moveOnly?: boolean;
+  wraps?: boolean;
 }) {
   const { onKeyDown, refFor } = useRovingKeys(
     options,
@@ -121,7 +137,11 @@ function Segments<T extends string>({
       role={role}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={uiClass("track", trackPicks(size), "fr:inline-flex")}
+      className={uiClass(
+        "track",
+        trackPicks(size),
+        wraps ? `fr:inline-flex ${wrapsClass(size)}` : "fr:inline-flex",
+      )}
     >
       {options.map((option) => {
         const held = option.value === value;
@@ -142,7 +162,7 @@ function Segments<T extends string>({
             className={uiClass(
               "segment",
               { ...segment, ...live },
-              SEGMENT_CLASS,
+              wraps ? WRAPS_SEGMENT_CLASS : SEGMENT_CLASS,
             )}
           >
             <Inside option={option} size={size} />
@@ -218,7 +238,14 @@ export function Choice<T extends string>({
   size = "small",
   clearable = false,
   ...said
-}: ChoiceProps<T> & { size?: SegmentSize }) {
+}: ChoiceProps<T> & {
+  size?: SegmentSize;
+  /**
+   * Its answers go on to a second line where one can't hold their words, as
+   * four in a form do in a phone's window. Left out, the words are cut.
+   */
+  wraps?: boolean;
+}) {
   return (
     <Segments
       {...said}

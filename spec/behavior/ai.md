@@ -220,6 +220,7 @@ A member back after hours away finds **While you were away** at the top of Chann
 - Two members, or two roles, with the same name are never guessed between.
 - A card from the tool loop places names by the roster lookup alone, with no model matching, because that model may have read what another member wrote (#6625).
 - People named for an event are invited one by one, never through a role, because a role brings in everyone who holds it (#6359).
+- On the web, Edit on an event's card opens the event's own form, filled in, and saving there is the yes. A change or agenda items saved there take the card down and never accept it, because accepting one makes it again.
 - "Everyone who came" is read only for a member who may mark that event's attendance.
 - Confirm refuses to overwrite an event field someone changed after the card was made.
 - There are no fines by asking. A fine stays something an officer does on the points page.

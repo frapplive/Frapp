@@ -31,7 +31,6 @@ import {
   useVisitPeople,
 } from "@repo/hooks/use-council-visits";
 import { useNowDate } from "@repo/hooks/use-now";
-import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
@@ -49,27 +48,19 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { tellAs } from "@repo/ui/web/toast";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
+import { PersonPress, PersonRow } from "./person-press";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
 
 /**
  * A council's event in a chapter's own Frapp (#8909; boards he-1 to he-3),
- * beside Calendar's list as the chapter's own events open: how many of them
+ * which opens as the chapter's own events do: how many of them
  * have to be there, who the chapter picked to go or who fills each role, and
  * who came. What a chapter plans here only the chapter sees; the council
  * reads who checked in.
  */
-export function CouncilVisitPage({
-  eventId,
-  narrow,
-}: {
-  eventId: string;
-  /** The page takes the list's place instead of sitting beside it. */
-  narrow: boolean;
-}) {
+export function CouncilVisitPage({ eventId }: { eventId: string }) {
   const read = useCouncilVisit(eventId);
-  const panelBack = usePanelBack();
-  const docked = !narrow;
   const visit = read.data;
 
   let body: ReactNode;
@@ -91,21 +82,15 @@ export function CouncilVisitPage({
   }
 
   return (
-    <Pane
-      width={docked ? "side" : "fill"}
-      aria-label={visit?.name ?? WORDS.eyebrow}
-      {...{ [PANEL_MARK]: "" }}
-    >
+    <Pane aria-label={visit?.name ?? WORDS.eyebrow}>
       <PaneHeader
-        compact={docked}
         lead={
           visit ? (
             <ChapterMark {...markOf(visit.council)} size="wide" />
           ) : undefined
         }
         title={visit?.council.name ?? WORDS.eyebrow}
-        back={docked ? undefined : panelBack}
-        onClose={docked ? panelBack.onBack : undefined}
+        name={visit?.name}
       />
       <PaneBody>{body}</PaneBody>
     </Pane>
@@ -285,7 +270,8 @@ function GoingRow({
 }) {
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   return (
-    <Row
+    <PersonRow
+      userId={person.user_id}
       size="compact"
       lead={
         <Face
@@ -372,11 +358,13 @@ function RoleRow({
       size="compact"
       lead={
         first ? (
-          <Face
-            name={first.name}
-            src={avatarFor(first.user_id)}
-            tint={avatarTintFor(first.user_id)}
-          />
+          <PersonPress userId={first.user_id} name={first.name}>
+            <Face
+              name={first.name}
+              src={avatarFor(first.user_id)}
+              tint={avatarTintFor(first.user_id)}
+            />
+          </PersonPress>
         ) : (
           <span
             aria-hidden="true"
@@ -416,28 +404,29 @@ function RoleRow({
 
 function HereRow({ person }: { person: CouncilVisitPerson }) {
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
-  return (
-    <Row
-      size="compact"
-      lead={
-        <Face
-          name={person.name}
-          src={person.user_id ? avatarFor(person.user_id) : null}
-          tint={person.user_id ? avatarTintFor(person.user_id) : null}
-        />
-      }
-      title={person.name}
-      meta={councilPersonLine(person) ?? undefined}
-      trailing={
-        <span className="fr:flex fr:items-center fr:gap-3 fr:text-label fr:whitespace-nowrap fr:text-text-muted fr:tabular-nums">
-          {person.typed ? <span>{WORDS.typed}</span> : null}
-          <time dateTime={person.checked_in_at}>
-            {formatTimeOfDay(person.checked_in_at)}
-          </time>
-        </span>
-      }
-    />
-  );
+  const userId = person.user_id;
+  const said = {
+    size: "compact",
+    lead: (
+      <Face
+        name={person.name}
+        src={userId ? avatarFor(userId) : null}
+        tint={userId ? avatarTintFor(userId) : null}
+      />
+    ),
+    title: person.name,
+    meta: councilPersonLine(person) ?? undefined,
+    trailing: (
+      <span className="fr:flex fr:items-center fr:gap-3 fr:text-label fr:whitespace-nowrap fr:text-text-muted fr:tabular-nums">
+        {person.typed ? <span>{WORDS.typed}</span> : null}
+        <time dateTime={person.checked_in_at}>
+          {formatTimeOfDay(person.checked_in_at)}
+        </time>
+      </span>
+    ),
+  } as const;
+  // A name that was typed in may be nobody's in the chapter.
+  return userId ? <PersonRow userId={userId} {...said} /> : <Row {...said} />;
 }
 
 /** Who was expected and isn't here, the first few until Show all. */
@@ -471,8 +460,9 @@ function NotHere({
       />
       <Group>
         {(all ? missing : missing.slice(0, NOT_HERE_SHOWN)).map((person) => (
-          <Row
+          <PersonRow
             key={person.id}
+            userId={person.id}
             size="compact"
             lead={
               <Face

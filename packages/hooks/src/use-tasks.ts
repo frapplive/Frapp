@@ -26,6 +26,7 @@ import {
 import { useViewerUserId } from "./use-user";
 import { useChapterScope } from "./chapter-scope";
 import { invalidatePointReads } from "./use-points";
+import { useServesChapterFeatures } from "./tenant-kind";
 import { activityKeys } from "./use-activity";
 import { KEPT_WHILE_OPEN } from "./warm-reads";
 
@@ -459,12 +460,14 @@ export function useOwnOpenTasks(options: { enabled?: boolean } = {}) {
   const chapterId = useActiveChapterId();
   // No chapter-scoped read without a chapter to scope it to (#4094).
   const scope = useChapterScope();
+  // A council has no tasks, and the API refuses it.
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     queryKey: taskKeys.ownOpen(chapterId),
     queryFn: ({ signal }) =>
       readAllTaskPages(client, signal, { scope: "mine_open" }),
     staleTime: 30_000,
-    enabled: scope === "chapter" && (options.enabled ?? true),
+    enabled: scope === "chapter" && servesChapter && (options.enabled ?? true),
   });
 }
 

@@ -269,7 +269,7 @@ describe("Calendar for a 50-member chapter (3A10)", () => {
     state.data = calendar([], []);
     state.tasks = sixtyOpenTasks();
     state.params = new URLSearchParams({ view: "tasks" });
-    const first = timed(() => render(<TasksPage />));
+    const first = timed(() => render(<TasksPage days="/events" />));
     fireEvent.click(
       screen.getByRole("button", { name: new RegExp(TASK_VIEW_WORDS.scope) }),
     );

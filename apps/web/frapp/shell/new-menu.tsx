@@ -14,18 +14,15 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu } from "@repo/ui/web/menu";
 import { usePrefetchPages } from "@repo/ui/web/page-move";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { NEW_MINUTES_PATH } from "../resources/resource-paths";
+import { NEW_MINUTES_PATH, uploadPath } from "../resources/resource-paths";
 import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { newIntentPath, PAGE_PATHS, PLACE_PATHS, profilePath } from "./pages";
 
 /**
- * Where each of New's actions opens, with its symbol (R10New). Each opens
- * the form its page's own button opens, so there is one form per job: New
- * message, New event and New task (3A9, #7008), Upload, which Resources
- * opens over its top (3C13, #7305), Log hours, which your Profile's Hours
- * tab opens (3D7, #7439), and New minutes, which Resources opens over its
- * Minutes folder (#7713). The rest of the shared list belong to the phone
- * or to another row (`WEB_NEW_ACTIONS`).
+ * What each of New's actions opens, with its symbol (R10New): the form its
+ * page's own button opens, so there is one form per job. It opens over the
+ * page the member is on, where `opens-as.ts` says. The rest of the shared list
+ * belong to the phone or to another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
   Record<NewActionKey, { href: string; icon: SymbolName }>
@@ -38,7 +35,7 @@ const ACTIONS: Partial<
   },
   message: { href: newIntentPath(PLACE_PATHS.messages), icon: "messages" },
   logHours: { href: newIntentPath(profilePath("service")), icon: "hours" },
-  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: "upload" },
+  upload: { href: uploadPath(null), icon: "upload" },
 };
 
 /** A council's New event opens on its own Calendar (#8909). */

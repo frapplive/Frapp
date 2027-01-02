@@ -30,14 +30,34 @@ export function useBackworkResources(options: { enabled?: boolean } = {}) {
 }
 
 /**
+ * One file with the signed link it is read from, for the viewer that has it
+ * open. A list never mounts this, for the reason below.
+ */
+export function useBackworkResource(id: string, options: { enabled: boolean }) {
+  const client = useFrappClient();
+  return useQuery({
+    queryKey: ["backwork", id],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/backwork/{id}", {
+        signal,
+        params: { path: { id } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    enabled: options.enabled,
+  });
+}
+
+/**
  * Fetches one resource's detail (with its fresh signed `downloadUrl`) on
  * demand, for a Download press.
  *
- * It replaced `useBackworkResource`, a mounted query: `/backwork` rendered one
- * per row, so every page load asked the API for a signed URL for every file in
- * the library, minting links nobody clicked. This fetches only when
- * called, and never reuses a cached link (`staleTime: 0`), because the signed
- * URL expires quickly.
+ * Never a mounted query per row: every page load would ask the API for a
+ * signed URL for every file in the library. This fetches only when called, and
+ * never reuses a cached link (`staleTime: 0`), because the signed URL expires
+ * quickly.
  */
 export function useFetchBackworkResource() {
   const client = useFrappClient();

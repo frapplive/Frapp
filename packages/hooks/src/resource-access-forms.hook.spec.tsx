@@ -1,12 +1,15 @@
-import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
 import {
   fileAccessOptions,
   fileLimitLine,
+  folderAccessStart,
   useFileAccessForm,
 } from "./resource-access-forms";
+import { ACCESS_WORDS, useFolderAccessForm } from "./resource-access";
 import { documentRow } from "./resources-fixtures";
+import { sayLateFailuresWith } from "./use-failure-line";
 
 /**
  * A file's Permissions (3C9, #7301): what its picker offers, and that the
@@ -96,6 +99,7 @@ describe("useFileAccessForm", () => {
         doc: { id: "d1", who_can_see: whoCanSee },
         locked,
         save: { mutate: vi.fn(), isPending: false } as never,
+        tell: vi.fn(),
         onSaved: vi.fn(),
       }),
     ).result.current;
@@ -112,5 +116,89 @@ describe("useFileAccessForm", () => {
     const form = render(["role:treasurer"], []);
     expect(form.isPicked("role:treasurer")).toBe(true);
     expect(form.isPicked("role:secretary")).toBe(false);
+  });
+});
+
+/** A save whose answer waits for `land` or `fail`. */
+function heldSave() {
+  const held: { land: (saved?: unknown) => void; fail: () => void }[] = [];
+  const mutateAsync = vi.fn(
+    () =>
+      new Promise((resolve, reject) =>
+        held.push({
+          land: resolve,
+          fail: () => reject(new TypeError("Failed to fetch")),
+        }),
+      ),
+  );
+  return {
+    save: { mutateAsync, isPending: false } as never,
+    mutateAsync,
+    held,
+  };
+}
+
+describe.each(["file", "folder"] as const)("a %s's save, left", (of) => {
+  const errorToast = vi.fn<
+    (said: { line: string; retry?: () => void }) => number
+  >(() => 1);
+  beforeEach(() => {
+    errorToast.mockClear();
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
+  });
+  afterEach(() => sayLateFailuresWith(null));
+
+  async function leftWhileSaving() {
+    const { save, mutateAsync, held } = heldSave();
+    const tell = vi.fn();
+    const onSaved = vi.fn();
+    const folder = {
+      id: "f1",
+      view_access: null,
+      edit_access: null,
+      manage_access: null,
+    } as never;
+    const view = renderHook((): { submit: () => void } =>
+      of === "file"
+        ? useFileAccessForm({
+            doc: { id: "d1", who_can_see: ["role:treasurer"] },
+            locked: [],
+            save,
+            tell,
+            onSaved,
+          })
+        : useFolderAccessForm({
+            folder,
+            start: folderAccessStart(folder, {
+              options: [],
+              kept_tiers: [],
+              outranking: [],
+            }),
+            inside: 2,
+            save,
+            reread: async () => ({ data: [folder] }),
+            tell,
+            onSaved,
+          }),
+    );
+    await act(async () => view.result.current.submit());
+    view.unmount();
+    return { mutateAsync, held, tell, onSaved };
+  }
+
+  it("says that it failed wherever the member is, and Try again saves", async () => {
+    const { mutateAsync, held, tell, onSaved } = await leftWhileSaving();
+    await act(async () => held[0]!.fail());
+    expect(errorToast).toHaveBeenCalledOnce();
+    const said = errorToast.mock.calls[0]![0];
+    expect(said.line).toContain(ACCESS_WORDS.cantSave);
+    await act(async () => said.retry!());
+    expect(mutateAsync).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      held[1]!.land({ folders_inside_changed: 2, folders_inside_kept: 0 }),
+    );
+    expect(tell).toHaveBeenCalledOnce();
+    // The pane it would close is another's by now.
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

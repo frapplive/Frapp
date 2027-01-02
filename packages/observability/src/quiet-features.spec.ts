@@ -31,6 +31,7 @@ describe("a quiet feature's names", () => {
     "settings-page/chapter-chat/tab/view",
     "settings-page/chapter-chat/view",
     "team/reports",
+    "channel-reports",
     "Decline request",
     "Decline-request:failed",
     "Couldn't decline the request",

@@ -144,6 +144,35 @@ export function ownCardRoles(
   return { roles: shown, more, opens: more !== null || canAdd };
 }
 
+/**
+ * The same chips where the rest show in place, as web's Profile has them: the
+ * last one folds them out, then adds a role for someone who may give
+ * themselves one, or folds them in again.
+ */
+export function ownCardChips(input: {
+  held: readonly NameCardRole[];
+  open: boolean;
+  canAdd: boolean;
+}): { roles: NameCardRole[]; more: NameCardMore | null } {
+  const { shown, hidden, toggle } = cutChips(chipRoles(input.held), input.open);
+  if (toggle?.expands) {
+    return {
+      roles: shown,
+      more: { label: WORDS.moreRoles(hidden), does: "open" },
+    };
+  }
+  if (input.canAdd) {
+    return {
+      roles: shown,
+      more: { label: OWN_PROFILE_WORDS.addRole, does: "add" },
+    };
+  }
+  return {
+    roles: shown,
+    more: toggle ? { label: WORDS.fewerRoles, does: "fold" } : null,
+  };
+}
+
 /** Your status on your own card: what it says, when that ends, and its dot. */
 export function ownCardStatus(own: {
   status: MemberStatus | null;

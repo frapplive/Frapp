@@ -18,6 +18,26 @@ export const CHAT_CHANNEL_PARAM = CHAT_LINK_CHANNEL_PARAM;
 export const CHAT_MESSAGE_PARAM = CHAT_LINK_MESSAGE_PARAM;
 /** The open thread's root message on `/chat` (#6041). */
 export const CHAT_THREAD_PARAM = WEB_ADDRESS_PARAMS.chat.thread;
+
+const { pane: PANE_PARAM, item: ITEM_PARAM } = WEB_ADDRESS_PARAMS.chat;
+
+/** What closing a pane takes off the address. */
+export const PANE_PARAMS = [PANE_PARAM, ITEM_PARAM] as const;
+
+/**
+ * What closing a thread takes off the address: `thread=`, and the
+ * `message=` beside it, which names a reply in that thread (#7194). Left
+ * behind, that reply would become a jump in the timeline, which never holds
+ * it, and end on "can't reach".
+ */
+export const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
+
+/** Everything a conversation has open of its own, and its address with none. */
+export const PANES_PARAMS = [...PANE_PARAMS, ...THREAD_PARAMS] as const;
+export const NO_PANES: Readonly<Record<string, null>> = Object.fromEntries(
+  PANES_PARAMS.map((name) => [name, null]),
+);
+
 /**
  * The two kinds of conversation, and the two lists that hold them: the
  * chapter's channels, which live in the sidebar, and the member's direct and

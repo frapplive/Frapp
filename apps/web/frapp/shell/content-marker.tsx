@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "@repo/ui/web/page-move";
 import { Suspense } from "react";
 import { useContentReady } from "../ui/content-ready";
 import { moveScreenFor } from "./move-screen";

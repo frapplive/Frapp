@@ -312,14 +312,21 @@ describe("readTappedChat for a thread's reply", () => {
 
   it("is what the thread draws when it opens on them, with no second copy asked for", async () => {
     readTappedChat(queryClient, api, tap);
-    const { result } = renderHook(() => useMessageThread(CHANNEL, "m1", "u1"), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(
-          FrappClientProvider,
-          { client: api, chapterId: "chapter-1" } as ProviderProps,
-          createElement(QueryClientProvider, { client: queryClient }, children),
-        ),
-    });
+    const { result } = renderHook(
+      () => useMessageThread(CHANNEL, "m1", "u1", true),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(
+            FrappClientProvider,
+            { client: api, chapterId: "chapter-1" } as ProviderProps,
+            createElement(
+              QueryClientProvider,
+              { client: queryClient },
+              children,
+            ),
+          ),
+      },
+    );
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
     await waitFor(() => expect(result.current.root?.id).toBe("m1"));
     expect(result.current.hasOlder).toBe(false);

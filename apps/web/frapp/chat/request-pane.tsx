@@ -19,22 +19,23 @@ import { DayLine } from "@repo/ui/web/day-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Face } from "@repo/ui/web/face";
-import { MoreMenu } from "@repo/ui/web/menu";
 import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useGoToConversation } from "../shell/open-channel";
 import { cn } from "../ui/cn";
-import { Pane, PaneBody } from "../ui/pane";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
+import { PaneHeader } from "../ui/pane-header";
 import { ComposerClosed } from "./composer-held";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { ConversationPaneFrame } from "./conversation-frame";
 import { PersonFace, PersonName } from "./conversation-header";
 import { DeclineDialog } from "./decline-dialog";
-import { MemberPopout, useMemberPopout } from "./member-popout";
+import { useOpenPerson, type PersonToOpen } from "../shell/box";
 import { MessageRow, type RowKit } from "./message-row";
 import { BlockDialog } from "./moderation-dialogs";
 import { ReportOutsideDialog } from "./report-dialog";
 import { systemAvatar } from "./row-people";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { MESSAGES_LIST_CLASS, MESSAGES_SCROLL_CLASS } from "./timeline-look";
 
 /** What a press on their name or face is recorded under. */
@@ -62,8 +63,9 @@ export function RequestPane({
   onAnswered: (to: "requests" | "messages") => void;
 }) {
   const go = useGoToConversation();
+  const frame = usePaneFrame();
   const density = useChatDensity(null);
-  const popout = useMemberPopout();
+  const openCard = useOpenPerson();
   const open = useOpenRequest(id, {
     supabase: getRealtimeClient(),
     openConversation: (channelId) =>
@@ -73,7 +75,11 @@ export function RequestPane({
     clear: () => clearFailure(ANSWER_FAILED),
   });
   const { state, name, person, face, message, line, failed } = open;
-  const kit = useRequestKit(open, popout.open);
+  /** Their card, in which a report or a block answers the request. */
+  const openFrom = (person: PersonToOpen) =>
+    openCard({ ...person, request: { id, onAnswered: open.answered } });
+  const kit = useRequestKit(open, openFrom);
+  const edgeClass = useSidePaneEdge();
 
   if (state === "loading") {
     return (
@@ -87,7 +93,9 @@ export function RequestPane({
   if (!message || !face) {
     return (
       <Pane aria-label={WORDS.requests}>
-        {back ? <PaneHeader title={WORDS.requests} back={back} /> : null}
+        {back || frame?.back || frame?.onClose ? (
+          <PaneHeader title={WORDS.requests} back={back} />
+        ) : null}
         <PaneBody
           className={cn("fr:justify-center", !failed && "fr:items-center")}
         >
@@ -107,8 +115,7 @@ export function RequestPane({
   }
   const openPerson =
     person &&
-    ((anchor: HTMLElement) =>
-      popout.open({ ...person, anchor, side: "bottom" }));
+    ((anchor: HTMLElement) => openFrom({ ...person, anchor, side: "bottom" }));
   return (
     <>
       <Pane aria-label={name}>
@@ -123,32 +130,28 @@ export function RequestPane({
               />
             ) : undefined
           }
+          arrow={back}
           lead={
-            <>
-              {back ? <PaneBack {...back} /> : null}
-              <PersonFace track={PERSON_PRESS} onOpen={openPerson ?? undefined}>
-                <Face name={name} {...face} size="medium" />
-              </PersonFace>
-            </>
+            <PersonFace track={PERSON_PRESS} onOpen={openPerson ?? undefined}>
+              <Face name={name} {...face} size="medium" />
+            </PersonFace>
           }
           meta={line ?? undefined}
-          panes={
-            open.actions.length > 0 ? (
-              <MoreMenu
-                label={CONVERSATION_MENU_WORDS.more}
-                entries={open.actions.map(({ onPress, ...action }) => ({
+          more={
+            open.actions.length > 0
+              ? open.actions.map(({ onPress, ...action }) => ({
                   label: action.label,
                   track: action.track,
                   icon: action.icon,
                   danger: action.danger,
                   movesFocus: true,
                   onSelect: onPress,
-                }))}
-              />
-            ) : undefined
+                }))
+              : undefined
           }
+          moreSays={CONVERSATION_MENU_WORDS.more}
         />
-        <div className={MESSAGES_SCROLL_CLASS}>
+        <div className={cn(MESSAGES_SCROLL_CLASS, edgeClass)}>
           <div
             role="list"
             aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
@@ -170,11 +173,6 @@ export function RequestPane({
           <RequestAnswer accept={open.accept} decline={open.decline} />
         )}
       </Pane>
-      <MemberPopout
-        target={popout.target}
-        onClose={popout.close}
-        request={{ id, onAnswered: open.answered }}
-      />
       <DeclineDialog {...open.declining} />
       <ReportOutsideDialog
         of={open.reporting}
@@ -203,8 +201,9 @@ export function RequestAnswer({
   accept,
   decline,
 }: Pick<OpenRequest, "accept" | "decline">) {
+  const edgeClass = usePaneEdge();
   return (
-    <div className={cn("fr:shrink-0", COMPOSER_PLACE_CLASS)}>
+    <div className={cn("fr:shrink-0", edgeClass, COMPOSER_PLACE_CLASS)}>
       <div className="fr:flex fr:min-h-composer fr:items-end fr:justify-end fr:gap-2">
         <Button
           label={decline.label}
@@ -239,7 +238,7 @@ const nothing = () => undefined;
  */
 function useRequestKit(
   { state, request, name, face, person }: OpenRequest,
-  openCard: ReturnType<typeof useMemberPopout>["open"],
+  openCard: (person: PersonToOpen) => void,
 ): RowKit {
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();

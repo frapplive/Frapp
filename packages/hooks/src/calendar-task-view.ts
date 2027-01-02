@@ -43,7 +43,7 @@ import {
   type AiSuggestion,
 } from "./use-ai-suggestions";
 import { useKeptShell } from "./kept-shell";
-import { onFirstTry } from "./first-try";
+import { onFirstTry, useFirstHold } from "./first-try";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useChatOnly } from "./chapter-gates";
@@ -52,6 +52,7 @@ import { useMemberDisplayNames } from "./use-members";
 import { useNow, useNowSelect } from "./use-now";
 import { usePointWords } from "./use-point-words";
 import { useShellLook } from "./shell-look";
+import { useActiveChapterId } from "./use-frapp-client";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { useOwnOpenTasks, useTasks } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -179,6 +180,8 @@ export type TaskViewRow =
       kind: "task";
       key: string;
       taskId: string;
+      /** `RowInput.copiesOf`. */
+      copies: readonly string[];
       title: string;
       meta: string;
       overdue: boolean;
@@ -199,6 +202,8 @@ export type TaskViewRow =
       key: string;
       /** A copy to open: the group's page is any copy's. */
       taskId: string;
+      /** `RowInput.copiesOf`. */
+      copies: readonly string[];
       title: string;
       meta: string;
       overdue: boolean;
@@ -474,10 +479,19 @@ export function tickOf(row: TaskRowModel): TaskRowModel | null {
     : null;
 }
 
-function taskRow(
-  row: TaskRowModel,
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
-): TaskViewRow {
+type RowInput = {
+  viewerId: string | null;
+  nameOf: (id: string) => string;
+  /**
+   * Everyone's copies of a task given to many, done ones too, else its own id
+   * alone: its page goes from one person's to the next, and its row is the
+   * open one for each of them.
+   */
+  copiesOf: (row: TaskRowModel) => readonly string[];
+  now: Date;
+};
+
+function taskRow(row: TaskRowModel, input: RowInput): TaskViewRow {
   const mine = row.assigneeId === input.viewerId;
   const due = row.isDone
     ? doneLine(row, input.now)
@@ -486,6 +500,7 @@ function taskRow(
     kind: "task",
     key: `task:${row.id}`,
     taskId: row.id,
+    copies: input.copiesOf(row),
     title: row.title,
     meta: [
       due,
@@ -508,7 +523,7 @@ function taskRow(
  */
 function foldGroups(
   rows: readonly TaskRowModel[],
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+  input: RowInput,
 ): { item: TaskViewRow; lead: TaskRowModel }[] {
   const groups = new Map<string, TaskRowModel[]>();
   const out: { item: TaskViewRow; lead: TaskRowModel }[] = [];
@@ -536,6 +551,7 @@ function foldGroups(
         kind: "group",
         key: `group:${groupId}`,
         taskId: lead.id,
+        copies: input.copiesOf(lead),
         title: lead.title,
         meta: [
           formatDueLabel(dueOf(lead), input.now),
@@ -559,7 +575,7 @@ function foldGroups(
 /** Open tasks in due sections: Overdue, Today, This week, Later, No due date. */
 function dueSections(
   rows: readonly TaskRowModel[],
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+  input: RowInput,
   keyPrefix: string,
   { nudgeOverdue = false }: { nudgeOverdue?: boolean } = {},
 ): TaskViewSection[] {
@@ -788,10 +804,15 @@ export function calendarTaskView(input: {
   const { tasks, scope, viewerId, canManage, now } = input;
   const words = input.pointWords ?? DEFAULT_POINT_WORDS;
   const open = selectOpenTasks([...input.open]);
-  const lines = {
+  const copies = new Map<string, string[]>();
+  for (const { id, groupId } of tasks) {
+    if (groupId) copies.set(groupId, [...(copies.get(groupId) ?? []), id]);
+  }
+  const lines: RowInput = {
     viewerId,
-    nameOf: (userId: string) =>
-      memberLabel(input.nameFor(userId) ?? null, userId),
+    nameOf: (userId) => memberLabel(input.nameFor(userId) ?? null, userId),
+    copiesOf: ({ id, groupId }) =>
+      (groupId !== null && copies.get(groupId)) || [id],
     now,
   };
 
@@ -829,6 +850,8 @@ export function calendarTaskView(input: {
           kind: "task",
           key: `waiting:${row.id}`,
           taskId: row.id,
+          // One person's, whoever else has it.
+          copies: [row.id],
           title: row.title,
           meta: waitingLine(row, input.nameFor),
           overdue: false,
@@ -963,7 +986,8 @@ export function taskViewScopes(
 export function useCalendarTaskView(asked: TaskViewScope) {
   const nowMs = useNow();
   const viewerId = useViewerUserId();
-  const permissions = useMyPermissions().data?.permissions as
+  const permissionsQuery = useMyPermissions();
+  const permissions = permissionsQuery.data?.permissions as
     readonly string[] | undefined;
   const shownPermissions = useShellLook().access.permissions;
   // Named from what this device kept until the live ones land, so an
@@ -987,14 +1011,13 @@ export function useCalendarTaskView(asked: TaskViewScope) {
   const suggestionsQuery = useAiSuggestions({
     enabled: readsSuggestions,
   });
-  const meetingsQuery = useMeetings({
-    enabled:
-      readsSuggestions &&
-      canManage &&
-      (suggestionsQuery.data?.items ?? []).some(
-        (item) => isWaitingTask(item) && item.source.type === "meeting",
-      ),
-  });
+  const readsMeetings =
+    readsSuggestions &&
+    canManage &&
+    (suggestionsQuery.data?.items ?? []).some(
+      (item) => isWaitingTask(item) && item.source.type === "meeting",
+    );
+  const meetingsQuery = useMeetings({ enabled: readsMeetings });
   const { nameFor } = useMemberDisplayNames();
   // Read by its two words, so the list isn't rebuilt on every render.
   const { point, points } = usePointWords();
@@ -1034,18 +1057,25 @@ export function useCalendarTaskView(asked: TaskViewScope) {
       points,
     ],
   );
+  const unread = tasksQuery.data === undefined && !tasksQuery.isError;
+  // An officer's view also waits for Suggested, which stands beside the rest
+  // on a wide page, so nothing makes room for it as it arrives. Another page
+  // can read the minutes at any time, so only a read this one asked for holds
+  // it, and nothing takes the list away once it is drawn.
+  const held = useFirstHold(
+    unread ||
+      onFirstTry(permissionsQuery) ||
+      (readsSuggestions && onFirstTry(suggestionsQuery)) ||
+      (readsMeetings && onFirstTry(meetingsQuery)),
+    useActiveChapterId() ?? undefined,
+  );
   return {
     sections,
     canManage,
     scopes,
     /** The one shown: the one asked for, or yours when it isn't offered. */
     scope,
-    // An officer's view also waits for Suggested, which stands beside the rest
-    // on a wide page, so nothing makes room for it as it arrives.
-    loading:
-      (tasksQuery.data === undefined && !tasksQuery.isError) ||
-      (readsSuggestions && suggestionsQuery.isLoading) ||
-      (canManage && meetingsQuery.isLoading),
+    loading: unread || held,
     failed: tasksQuery.data === undefined && tasksQuery.isError,
     retrying: tasksQuery.isFetching,
     retry: () => {

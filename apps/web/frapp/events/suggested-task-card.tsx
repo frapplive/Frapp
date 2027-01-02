@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { EventFormDraft } from "@repo/chat-core/event-form";
 import { useMemberDisplayNames, useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
-  suggestedTaskFormWho,
   useSuggestedTaskCard,
   type SuggestedTaskCard as Card,
   type SuggestedTaskOutcome,
@@ -26,11 +24,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { ReportAnswerDialog } from "../ask/report-answer-dialog";
-import { taskPagePath } from "../tasks/task-paths";
-import {
-  SuggestionTaskPane,
-  type SuggestionFormSeed,
-} from "../tasks/task-form";
+import { minutesFormPath, taskPagePath } from "../tasks/task-paths";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "@repo/ui/web/date-field";
@@ -41,12 +35,11 @@ import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Choice } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
-import { NewEventPane } from "./event-form";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { memberFace } from "@repo/hooks/member-face";
 import { Face } from "@repo/ui/web/face";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -54,7 +47,7 @@ const KIND = SUGGESTION_KIND_COPY;
 type OpenTarget = { kind: "task" | "event"; id: string };
 
 /** A press's outcome, said as one line, with Open when it made or named something. */
-function say(
+export function say(
   outcome: SuggestedTaskOutcome | null,
   open?: (target: OpenTarget) => void,
 ) {
@@ -74,56 +67,6 @@ function say(
       ? { action: { label: KIND.open, onAction: () => open(target) } }
       : {}),
   });
-}
-
-/**
- * What a card opens in the page's place: New task's form on the suggestion
- * (Change before creating), or New event filled in from it (Create event,
- * #8159), whose `onCreated` records the event on the suggestion.
- */
-export type SuggestionOpening =
-  | { kind: "task"; seed: SuggestionFormSeed }
-  | {
-      kind: "event";
-      seed: { draft: EventFormDraft; key: string };
-      onCreated: (eventId: string | null, name: string) => void;
-    };
-
-/**
- * The form a card opened, in the page's place (as Ask's Edit docks New
- * event): Back and Cancel come back to the minutes. The page draws it.
- */
-export function SuggestionFormPane({
-  opening,
-  back,
-  onClose,
-}: {
-  opening: SuggestionOpening;
-  back: { to: string; onBack: () => void };
-  onClose: () => void;
-}) {
-  if (opening.kind === "task") {
-    return (
-      <SuggestionTaskPane
-        seed={opening.seed}
-        back={back}
-        onClose={onClose}
-        onCreated={onClose}
-      />
-    );
-  }
-  return (
-    <NewEventPane
-      seed={opening.seed}
-      seedIn="pane"
-      back={back}
-      onClose={onClose}
-      onCreated={(eventId, name) => {
-        onClose();
-        opening.onCreated(eventId, name);
-      }}
-    />
-  );
 }
 
 /**
@@ -150,11 +93,8 @@ export function SuggestionFormPane({
  */
 export function SuggestedTaskCard({
   meeting,
-  onOpen,
 }: {
   meeting: { id: string; event_start_time: string };
-  /** Change before creating or Create event: the page opens that form. */
-  onOpen: (opening: SuggestionOpening) => void;
 }) {
   const card = useSuggestedTaskCard(meeting);
   if (!card) return null;
@@ -187,34 +127,24 @@ export function SuggestedTaskCard({
           ) : undefined
         }
       />
-      <CardBody key={card.item.id} card={card} onOpen={onOpen} />
+      <CardBody key={card.item.id} card={card} meetingId={meeting.id} />
     </section>
   );
 }
 
-function CardBody({
-  card,
-  onOpen,
-}: {
-  card: Card;
-  onOpen: (opening: SuggestionOpening) => void;
-}) {
-  const router = useRouter();
+function CardBody({ card, meetingId }: { card: Card; meetingId: string }) {
+  const openAt = useOpen();
+  const { push } = useRouter();
+  /** New task or New event, filled in from the suggestion (`minutes-forms.tsx`). */
+  const openForm = (what: SuggestionKind) =>
+    push(minutesFormPath(meetingId, { what, suggestionId: card.item.id }));
   const open = (target: OpenTarget) =>
-    router.push(
+    openAt(
       target.kind === "task"
         ? taskPagePath(target.id)
         : eventWebHref(target.id),
+      "in-minutes",
     );
-  const createEvent = () =>
-    onOpen({
-      kind: "event",
-      seed: card.eventSeed(window.location.href),
-      onCreated: (eventId, name) =>
-        void card
-          .madeEvent(eventId, name)
-          .then((outcome) => say(outcome, open)),
-    });
   const event = card.kind === "event";
   return (
     <div className="fr:flex fr:flex-col fr:gap-2.5">
@@ -249,7 +179,7 @@ function CardBody({
             label={KIND.createEvent}
             variant="accent"
             disabled={card.busy}
-            onClick={createEvent}
+            onClick={() => openForm("event")}
           />
         ) : (
           <Button
@@ -262,7 +192,7 @@ function CardBody({
         )}
         <span className="fr:flex-1" />
         <KindSwitch card={card} />
-        <CardMenu card={card} onOpen={onOpen} />
+        <CardMenu card={card} onChange={() => openForm("task")} />
       </div>
     </div>
   );
@@ -338,6 +268,7 @@ function Match({
           href={
             task ? taskPagePath(match.task.id) : eventWebHref(match.event.id)
           }
+          at="in-minutes"
         />
       </div>
       <Button
@@ -427,13 +358,7 @@ function EventPills({ card }: { card: Card }) {
  * ⋯: Change before creating (Task side only), Add to next meeting's agenda,
  * Already done, Dismiss, and under a line, Report this.
  */
-function CardMenu({
-  card,
-  onOpen,
-}: {
-  card: Card;
-  onOpen: (opening: SuggestionOpening) => void;
-}) {
+function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
   const permissions = useMyPermissions().data?.permissions;
   const [reporting, setReporting] = useState(false);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
@@ -445,19 +370,7 @@ function CardMenu({
             label: COPY.change,
             icon: "edit",
             disabled: card.busy,
-            onSelect: () =>
-              onOpen({
-                kind: "task",
-                seed: {
-                  suggestionId: id,
-                  title: card.title,
-                  description: card.item.task.description ?? null,
-                  // Everyone invited or a set opens kept, until a pick replaces it.
-                  ...suggestedTaskFormWho(card.who),
-                  due: card.due,
-                  guessed: card.guessed,
-                },
-              }),
+            onSelect: onChange,
           } satisfies MenuEntry,
         ]
       : []),

@@ -17,17 +17,19 @@ export function Details({ details, on }: DetailsProps) {
             className={uiClass("item", { read: long ? "long" : undefined })}
           >
             {icon}
-            {words ? (
-              <span className={uiClass("words", { on }, WORDS_CLASS)}>
-                {words}
-              </span>
-            ) : null}
-            {was ? (
-              <s className={uiClass("was", { on }, WORDS_CLASS)}>{was}</s>
-            ) : null}
-            {now ? (
-              <span className={uiClass("now", {}, WORDS_CLASS)}>{now}</span>
-            ) : null}
+            <span className={uiClass("said")}>
+              {words ? (
+                <span className={uiClass("words", { on }, WORDS_CLASS)}>
+                  {words}
+                </span>
+              ) : null}
+              {was ? (
+                <s className={uiClass("was", { on }, WORDS_CLASS)}>{was}</s>
+              ) : null}
+              {now ? (
+                <span className={uiClass("now", {}, WORDS_CLASS)}>{now}</span>
+              ) : null}
+            </span>
           </span>
         );
       })}

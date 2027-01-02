@@ -1,7 +1,6 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useEffectEvent,
@@ -31,15 +30,10 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellNoticeAs } from "@repo/ui/web/toast";
-import {
-  closeAddress,
-  pushAddress,
-  replaceAddress,
-} from "@/lib/address/address";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { sortPicked } from "@/lib/backwork-upload/device";
 import { backworkSession } from "@/lib/backwork-upload/session";
@@ -51,11 +45,11 @@ import {
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { usePaidWriteHold } from "../../chat/chapter-modules";
 import { shellPage } from "../../shell/pages";
+import { useAddress } from "../../shell/use-address";
 import { useShellAccess } from "../../shell/use-shell-access";
-import { useWindowForm } from "../../shell/use-window-form";
 import { Pane, PaneBody } from "../../ui/pane";
+import { useOwnPane, usePaneFrame } from "../../ui/pane-frame";
 import { PaneHeader } from "../../ui/pane-header";
-import { useBackToResources } from "../use-back-to-resources";
 import {
   BACKWORK_UPLOAD_PATH,
   BACKWORK_VIEW_PATH,
@@ -67,7 +61,8 @@ import { UploadList } from "./upload-list";
 const FILE_PARAM = WEB_ADDRESS_PARAMS.backworkUpload.file;
 const tell = tellNoticeAs("backwork-upload-page");
 
-type Back = { to: string; onBack: () => void };
+/** The page above it, which a link to it goes up to. */
+type Above = { from: string; onBack: () => void };
 
 /** Who may upload, over the upload itself. */
 export function BackworkUploadPage() {
@@ -75,16 +70,15 @@ export function BackworkUploadPage() {
   const userId = useAuthUserId();
   const { access } = useShellAccess();
   const permissionsRead = useMyPermissions();
-  const router = useRouter();
+  const { closeTo } = useAddress();
   const params = useSearchParams();
-  // The class it was opened from: filled in for what is added, and where Back
-  // goes, unless Resources' own page opened it.
+  // The class it was opened from: filled in for what is added.
   const course = backworkUploadCourse((name) => params.get(name));
   const classKey = backworkCourseKey(course);
-  const back = useBackToResources() ?? {
-    to: classKey ?? W.back,
+  const above: Above = {
+    from: classKey ?? W.back,
     onBack: () =>
-      router.push(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH),
+      closeTo(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH),
   };
 
   let instead: ReactNode = null;
@@ -106,7 +100,10 @@ export function BackworkUploadPage() {
   if (instead || !chapterId || !userId) {
     return (
       <Pane>
-        <PaneHeader title={shellPage(BACKWORK_UPLOAD_PATH).title} back={back} />
+        <PaneHeader
+          title={shellPage(BACKWORK_UPLOAD_PATH).title}
+          path={above}
+        />
         <PaneBody>{instead}</PaneBody>
       </Pane>
     );
@@ -119,7 +116,7 @@ export function BackworkUploadPage() {
       userId={userId}
       chapterId={chapterId}
       course={course}
-      back={back}
+      above={above}
     />
   );
 }
@@ -148,13 +145,13 @@ function Workspace({
   userId,
   chapterId,
   course,
-  back,
+  above,
 }: {
   userId: string;
   chapterId: string;
   /** The class it was opened from, or null. */
   course: BackworkCourseFields | null;
-  back: Back;
+  above: Above;
 }) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -162,12 +159,16 @@ function Workspace({
     backworkSession({ userId, chapterId, client, queryClient }),
   );
   const { batch, device, setOnScreen } = session;
+  const frame = usePaneFrame();
+  const onScreen = frame?.spot !== "hidden";
   useEffect(() => {
+    if (!onScreen) return;
     setOnScreen(true);
     return () => setOnScreen(false);
-  }, [setOnScreen]);
+  }, [onScreen, setOnScreen]);
 
   const router = useRouter();
+  const address = useAddress();
   const { access } = useShellAccess();
   const { hold } = usePaidWriteHold();
   const upload = useBackworkUpload({
@@ -179,7 +180,11 @@ function Workspace({
   });
   const { view, drafts } = upload;
   const { order, total } = view;
-  const wide = useWindowForm() === "wide";
+  const listed = total > 0 || view.notAdded.length > 0;
+  // The files are this page's own pane. Something opened from the page takes
+  // their place, and with no room a file opens over them.
+  const place = useOwnPane(listed || drafts.isPending ? "files" : null);
+  const wide = place !== "over";
 
   const asked = useSearchParams().get(FILE_PARAM);
   // Beside the list something is always open. It stays open as sorting moves
@@ -206,15 +211,17 @@ function Workspace({
     const item = order.find((one) => one.id === id);
     // A draft's own id, which a reload still finds.
     const file = item?.draftId ?? id;
-    if (wide || named) replaceAddress({ [FILE_PARAM]: file });
-    else pushAddress({ [FILE_PARAM]: file });
+    if (wide || named) address.replace({ [FILE_PARAM]: file });
+    else address.push({ [FILE_PARAM]: file });
   };
-  const closeFile = () => closeAddress([FILE_PARAM]);
+  const closeFile = () => address.close([FILE_PARAM]);
   const step = (by: number) => {
     if (at === -1 || total < 2) return;
     show(order[(at + by + total) % total]!.id);
   };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
+    // What was opened over this page has the keys.
+    if (frame && !frame.top) return;
     if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
     if (event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest(OWNS_ARROWS)) {
@@ -434,7 +441,7 @@ function Workspace({
         ) : (
           <PaneHeader
             title={W.title}
-            back={back}
+            path={above}
             action={total > 0 ? publish : undefined}
           />
         )}
@@ -462,7 +469,7 @@ function Workspace({
       <Pane {...drops}>
         <PaneHeader
           title={W.title}
-          back={back}
+          path={above}
           panes={arrows}
           action={total > 0 ? publish : undefined}
         />
@@ -470,7 +477,7 @@ function Workspace({
         {inputs}
         {removeDialog}
       </Pane>
-      {total > 0 || view.notAdded.length > 0 ? (
+      {listed && place === "beside" ? (
         <Pane width="side" aria-label={W.files(total)} {...drops}>
           <PaneHeader compact title={W.files(total)} panes={plus} />
           <PaneBody>{list}</PaneBody>

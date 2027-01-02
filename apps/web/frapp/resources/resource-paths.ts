@@ -18,15 +18,11 @@ import { newIntentPath, PLACE_PATHS } from "../shell/pages";
  */
 export const folderPath = documentsFolderWebHref;
 
-/**
- * A place's own address: by the folder's full name, as an older link has it,
- * and the "…" row, which no name opens, by its key.
- */
-export function placePath(place: ResourcesPlace): string {
-  return folderPath(place.folder?.name ?? place.key);
-}
+/** A place's own address, which it keeps when it is renamed. */
+export const placePath = (place: ResourcesPlace): string =>
+  folderPath(place.key);
 
-/** Resources standing in `folder` (a full name, a key, or null), plus `extra`. */
+/** Resources standing in `folder` (a place's key, or null), plus `extra`. */
 function folderWith(
   folder: string | null,
   extra: Readonly<Record<string, string>>,
@@ -57,10 +53,9 @@ export function importPath(folder: string | null): string {
 
 /**
  * A folder's or a file's Permissions (3C9, #7301), by its
- * id, over the place it was opened from: the address today's page opens the
- * same thing at.
+ * id, over the place it was opened from, which for a folder is the folder.
  */
-export function accessPath(id: string, folder: string | null): string {
+export function accessPath(id: string, folder: string | null = id): string {
   return folderWith(folder, { [WEB_ADDRESS_PARAMS.documents.access]: id });
 }
 

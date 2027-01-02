@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ComponentType, type ReactNode } from "react";
 import {
   act,
   cleanup,
@@ -32,6 +32,8 @@ import type { ConversationChecks } from "./conversation-checks";
 import type { RowKit } from "./message-row";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Timeline } from "./timeline";
+import { Pane } from "../ui/pane";
+import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
 
 /**
  * The conversation's list and today's "New" line (`useNewMessages`, #6052):
@@ -147,6 +149,7 @@ const MARK: NewMessagesMark = {
 function draw(
   messages: ChatMessage[],
   overrides: Partial<Parameters<typeof Timeline>[0]> = {},
+  wrapper?: ComponentType<{ children: ReactNode }>,
 ) {
   const loadOlder = vi.fn();
   const timeline = (extra: Partial<Parameters<typeof Timeline>[0]> = {}) => (
@@ -158,6 +161,7 @@ function draw(
       kit={KIT}
       mark={MARK}
       onMarkRead={vi.fn()}
+      inFront
       hasOlder={false}
       olderFillsIn={false}
       olderMayHoldCursor={false}
@@ -171,7 +175,7 @@ function draw(
       {...extra}
     />
   );
-  const view = render(timeline());
+  const view = render(timeline(), { wrapper });
   return {
     loadOlder,
     /** Draws it again with other props, as the conversation would. */
@@ -271,6 +275,18 @@ describe("Timeline's New line", () => {
   });
 });
 
+describe("the edge Timeline's messages keep", () => {
+  it.each([
+    ["fill", "fr:px-pane-pad"],
+    ["side", "fr:px-side-pane-pad"],
+  ] as const)("is the title's, in a %s pane", (paneWidth, edge) => {
+    draw([message("a", "10:00")], { mark: null }, ({ children }) => (
+      <Pane width={paneWidth}>{children}</Pane>
+    ));
+    expect(screen.getByRole("list").parentElement).toHaveClass(edge);
+  });
+});
+
 describe("where Timeline's messages rest (#9180)", () => {
   // jsdom lays nothing out: the list here is as tall as each test says.
   const size = { list: 600, rows: 0 };
@@ -354,6 +370,168 @@ describe("where Timeline's messages rest (#9180)", () => {
     size.rows = 2400;
     draw(said(40), { mark: null });
     expect(scrolled()).toBe(1800);
+  });
+});
+
+describe("a pane that changes width under the messages", () => {
+  // jsdom lays nothing out: forty rows here, each as tall as its words wrap
+  // at the pane's width, and a scroll position that stops where a browser's
+  // does.
+  const COUNT = 40;
+  const VIEW = 600;
+  const pane = { width: 720, top: 0 };
+  const rowHeight = () => (pane.width > 400 ? 60 : pane.width > 0 ? 100 : 0);
+  const end = () => COUNT * rowHeight() - VIEW;
+  let resized: () => void = () => {};
+  const scroller = () => screen.getByRole("list").parentElement as HTMLElement;
+  const jumpPill = () =>
+    screen.queryByRole("button", { name: /jump to latest/i });
+  /** The row at the top of the pane, and how far down it the pane begins. */
+  const atTop = () => pane.top / rowHeight();
+  const MESSAGES = Array.from({ length: COUNT }, (_, at) =>
+    message(`m${at}`, `10:${String(at).padStart(2, "0")}`),
+  );
+
+  beforeEach(() => {
+    pane.width = 720;
+    pane.top = 0;
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientWidth", "get").mockImplementation(() => pane.width);
+    vi.spyOn(proto, "clientHeight", "get").mockImplementation(() =>
+      pane.width > 0 ? VIEW : 0,
+    );
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(
+      () => COUNT * rowHeight(),
+    );
+    Object.defineProperty(proto, "scrollTop", {
+      configurable: true,
+      get: () => pane.top,
+      set: (value: number) => {
+        pane.top = Math.max(0, Math.min(value, end()));
+      },
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = this.dataset.rowIndex;
+      const height = index ? rowHeight() : VIEW;
+      const top = index ? Number(index) * height - pane.top : 0;
+      return { top, height, bottom: top + height } as DOMRect;
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(changed: () => void) {
+          resized = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    draw(MESSAGES, { mark: null });
+    // The first message's day is a row of its own, and none of this is
+    // about it.
+    document.querySelector("[data-day-line]")!.remove();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    // The element's own again, from the prototype above this one.
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTop");
+  });
+
+  /**
+   * The rows wrap again, the browser moves the list with them, and the list
+   * hears that as a scroll before it hears its new size.
+   */
+  const wrapAt = (width: number, movedTo: number) => {
+    pane.width = width;
+    pane.top = movedTo;
+    fireEvent.scroll(scroller());
+    act(() => resized());
+    fireEvent.scroll(scroller());
+  };
+
+  it("stays at the newest, to the side and back", () => {
+    expect(pane.top).toBe(end());
+    wrapAt(364, 2900);
+    expect(pane.top).toBe(end());
+    expect(jumpPill()).toBeNull();
+    wrapAt(720, 1700);
+    expect(pane.top).toBe(end());
+    expect(jumpPill()).toBeNull();
+  });
+
+  it("keeps the message at the top of one scrolled up", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    expect(atTop()).toBe(10.5);
+    wrapAt(364, 630);
+    expect(atTop()).toBe(10.5);
+    expect(jumpPill()).not.toBeNull();
+    wrapAt(720, 1050);
+    expect(atTop()).toBe(10.5);
+  });
+
+  it("keeps it while the conversation is out of sight", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    // At no size the browser takes it to its top, and it hears that too.
+    wrapAt(0, 0);
+    wrapAt(364, 0);
+    expect(atTop()).toBe(10.5);
+    expect(jumpPill()).not.toBeNull();
+  });
+
+  it("keeps it as it is shown again at the width it had, where the browser moved it", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    wrapAt(0, 0);
+    wrapAt(720, 1400);
+    expect(atTop()).toBe(10.5);
+  });
+
+  /** The conversation gone from the page, and then drawn afresh. */
+  const drawnAgain = (cameBack: boolean) => {
+    cleanup();
+    vi.mocked(scrollWithin).mockClear();
+    pane.top = 0;
+    draw(MESSAGES, { mark: MARK }, ({ children }) => (
+      <PaneFrameContext value={{ cameBack: () => cameBack } as PaneFrame}>
+        {children}
+      </PaneFrameContext>
+    ));
+  };
+
+  it("is at the message it was left at when it is come back to, whatever is new and however wide", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    pane.width = 364;
+    drawnAgain(true);
+    expect(atTop()).toBe(10.5);
+    expect(rowUnderNewLine()).not.toBeNull();
+    expect(scrolledRows()).toEqual([]);
+    // And is left from there as it was the first time.
+    drawnAgain(true);
+    expect(atTop()).toBe(10.5);
+  });
+
+  it("is still at the newest when it was left there", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    pane.top = end();
+    fireEvent.scroll(scroller());
+    drawnAgain(true);
+    expect(pane.top).toBe(end());
+    expect(scrolledRows()).toEqual([]);
+  });
+
+  it("opens at its newest, or what is new, when it is opened and not come back to", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    drawnAgain(false);
+    expect(pane.top).toBe(end());
+    expect(scrolledRows()).not.toEqual([]);
   });
 });
 
@@ -503,6 +681,7 @@ describe("a scroll (#9145)", () => {
     const box = (top: number) =>
       ({ top, height: 100, bottom: top + 100 }) as DOMRect;
     list.getBoundingClientRect = () => box(0);
+    Object.defineProperty(list, "clientHeight", { value: 100 });
     list.querySelectorAll<HTMLElement>("[data-row-index]").forEach((row, n) => {
       row.getBoundingClientRect = () => box(n * 100 - list.scrollTop);
     });
@@ -785,6 +964,7 @@ describe("reply quotes", () => {
         kit={{ ...KIT, authorOf, quotes }}
         mark={null}
         onMarkRead={vi.fn()}
+        inFront
         hasOlder={false}
         olderFillsIn={false}
         olderMayHoldCursor={false}

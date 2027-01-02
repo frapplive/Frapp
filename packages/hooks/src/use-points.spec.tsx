@@ -2,8 +2,35 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useAdjustPoints, type AdjustPointsBody } from "./use-points";
+import {
+  useAdjustPoints,
+  useMyPoints,
+  type AdjustPointsBody,
+} from "./use-points";
 import { createHookWrapper } from "./test-utils";
+
+const place = vi.hoisted(() => ({ kind: "chapter" }));
+vi.mock("./tenant-kind", () => ({
+  useServesChapterFeatures: () => place.kind === "chapter",
+}));
+
+describe("useMyPoints", () => {
+  const read = (kind: string) => {
+    place.kind = kind;
+    const GET = vi.fn().mockResolvedValue({ data: { balance: 0 } });
+    const wrapper = createHookWrapper({
+      client: { GET },
+      chapterId: "chapter-a",
+    });
+    renderHook(() => useMyPoints("semester"), { wrapper });
+    return GET;
+  };
+
+  it("asks for your points in a chapter, and for nothing in a council", () => {
+    expect(read("chapter")).toHaveBeenCalledTimes(1);
+    expect(read("council")).not.toHaveBeenCalled();
+  });
+});
 
 /**
  * `useAdjustPoints`' idempotency key (#1906). The server dedupes a replayed
@@ -84,8 +111,9 @@ describe("useAdjustPoints", () => {
   /** The `client_message_id` of each POST, in call order. */
   function sentKeys(): string[] {
     return post.mock.calls.map(
-      (call) => (call[1] as { body: { client_message_id: string } }).body
-        .client_message_id,
+      (call) =>
+        (call[1] as { body: { client_message_id: string } }).body
+          .client_message_id,
     );
   }
 
@@ -244,16 +272,19 @@ describe("useAdjustPoints", () => {
     ["member", { target_user_id: "22222222-2222-4222-8222-222222222222" }],
     ["category", { category: "FINE" as const }],
     ["reason", { reason: "Ran the philanthropy table, corrected" }],
-  ])("mints a fresh key when the %s changes after a failure", async (_l, change) => {
-    post.mockResolvedValue(badGateway());
-    const { result } = render();
+  ])(
+    "mints a fresh key when the %s changes after a failure",
+    async (_l, change) => {
+      post.mockResolvedValue(badGateway());
+      const { result } = render();
 
-    await submit(result);
-    await submit(result, { ...BODY, ...change });
+      await submit(result);
+      await submit(result, { ...BODY, ...change });
 
-    const keys = sentKeys();
-    expect(keys[3]).not.toBe(keys[0]);
-  });
+      const keys = sentKeys();
+      expect(keys[3]).not.toBe(keys[0]);
+    },
+  );
 
   it("keeps the key when a retry is refused after an attempt that may have committed", async () => {
     // A throttler 429 or a guard 403 runs before the server's replay check, so
@@ -272,7 +303,9 @@ describe("useAdjustPoints", () => {
   });
 
   it("drops a key the server says was used for another adjustment", async () => {
-    post.mockResolvedValueOnce(badGateway()).mockResolvedValueOnce(refused(409));
+    post
+      .mockResolvedValueOnce(badGateway())
+      .mockResolvedValueOnce(refused(409));
     const { result } = render();
 
     await submit(result);

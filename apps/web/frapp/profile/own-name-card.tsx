@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   nameCardLine,
-  ownCardRoles,
+  ownCardChips,
   ownCardStatus,
   nameCardColour,
 } from "@repo/hooks/name-card";
@@ -21,30 +21,34 @@ import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 
-/** Your own name card: your photo opens its menu, your status its menu, and your roles the whole list. */
+/** Your own name card: your photo opens its menu, your status its menu, and the last of your roles the rest of them, or Add role. */
 export function OwnNameCard({
   profile,
   own,
   isAlumni,
   roles,
-  canAddRole,
   photoEntries,
   onCustomStatus,
-  onRoles,
+  onAddRole,
 }: {
   profile: OwnProfile;
   own: ReturnType<typeof useOwnStatus>;
   isAlumni?: boolean;
-  roles: Parameters<typeof ownCardRoles>[0];
-  canAddRole: boolean;
+  roles: Parameters<typeof ownCardChips>[0]["held"];
   photoEntries: MenuEntry[];
   onCustomStatus: () => void;
-  onRoles: () => void;
+  /** Absent when you may give yourself no role. */
+  onAddRole?: () => void;
 }) {
   const faces = useMemberDisplayNames();
   const name = profile.displayName ?? "";
   const status = ownCardStatus(own);
-  const card = ownCardRoles(roles, canAddRole);
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const { roles: chips, more } = ownCardChips({
+    held: roles,
+    open: rolesOpen,
+    canAdd: onAddRole !== undefined,
+  });
   const statusEntries: MenuEntry[] = [
     ...ownStatusEntries(own.status, own.setStatus),
     "separator",
@@ -98,8 +102,8 @@ export function OwnNameCard({
         }
       }
       bio={profile.bio?.trim()}
-      roles={card.roles}
-      more={card.more}
+      roles={chips}
+      more={more?.label}
       around={{
         status: (drawn: ReactNode) => (
           <Menu
@@ -118,21 +122,25 @@ export function OwnNameCard({
             }
           />
         ),
-        roles: card.opens
-          ? (drawn: ReactNode) => (
-              <button
-                type="button"
-                {...pressAttributes(WORDS.roles)}
-                aria-label={`${WORDS.roles}: ${
-                  roles.map((role) => role.name).join(", ") || WORDS.addRole
-                }`}
-                onClick={onRoles}
-                className={cn(PART_PRESS_CLASS, "fr:rounded-chip")}
-              >
-                {drawn}
-              </button>
-            )
-          : undefined,
+        more: (chip: ReactNode) => (
+          <button
+            type="button"
+            {...pressAttributes(
+              more?.does === "add"
+                ? WORDS.addRole
+                : "own-name-card: more roles",
+            )}
+            aria-expanded={more?.does === "add" ? undefined : rolesOpen}
+            onClick={
+              more?.does === "add"
+                ? onAddRole
+                : () => setRolesOpen(more?.does === "open")
+            }
+            className={cn(PART_PRESS_CLASS, "fr:rounded-full")}
+          >
+            {chip}
+          </button>
+        ),
       }}
     />
   );

@@ -23,6 +23,7 @@ const ui = phoneLook(formRowLook);
 /** What each kind of row asks the phone for. */
 const KINDS = {
   number: { keyboardType: "number-pad" },
+  decimal: { keyboardType: "decimal-pad" },
   phone: { keyboardType: "phone-pad", autoComplete: "tel" },
 } as const satisfies Record<NonNullable<TypeRowProps["kind"]>, TextInputProps>;
 

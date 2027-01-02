@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   updateEvent: vi.fn(),
   toasts: [] as { line: string; lasting?: boolean }[],
   target: null as unknown,
+  /** The event was deleted since it was read. */
+  gone: false,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -130,6 +132,7 @@ vi.mock("@repo/hooks/event-edit-target", () => ({
   useEventEditTarget: () => ({
     target: state.target,
     ready: state.target !== null,
+    gone: state.gone,
     failed: false,
     retry: vi.fn(),
   }),
@@ -147,6 +150,7 @@ import {
   EVENT_FORM_WORDS,
   eventFormDraftFrom,
 } from "@repo/chat-core/event-form";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
@@ -227,6 +231,7 @@ describe("New event and Edit on the phone", () => {
     state.updateEvent.mockImplementation(async () => ({ id: "e1" }));
     state.toasts = [];
     state.target = null;
+    state.gone = false;
     state.types = [];
     state.roles = ROLES;
     state.members = MEMBERS;
@@ -501,7 +506,7 @@ describe("New event and Edit on the phone", () => {
         line: EVENT_FORM_LABELS.created("Officers dinner"),
       }),
     ]);
-    expect(onCreated).toHaveBeenCalledWith("e7", "Officers dinner");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   describe("whom Everyone leaves out (#8816)", () => {
@@ -633,7 +638,7 @@ describe("New event and Edit on the phone", () => {
       channel_id: "brothers",
       client_message_id: "client-e",
     });
-    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   const drawSchedule = async (track: {
@@ -683,7 +688,7 @@ describe("New event and Edit on the phone", () => {
         line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
       }),
     ]);
-    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {
@@ -737,6 +742,13 @@ describe("New event and Edit on the phone", () => {
     await press(EVENT_FORM_LABELS.create);
     expect(track.failed).toHaveBeenCalled();
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("draws no form for an event that is gone", async () => {
+    state.gone = true;
+    await drawEdit();
+    expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
+    expect(named(EVENT_FORM_LABELS.save)).toBeUndefined();
   });
 
   it("says who must come on a mixed event and draws no switch to flatten it (#7897)", async () => {

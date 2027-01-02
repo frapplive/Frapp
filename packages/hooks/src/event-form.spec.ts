@@ -213,7 +213,7 @@ describe("saveEventEdit (#8141)", () => {
       others_invited: true,
     });
     const mutateAsync = vi.fn(async () => ({ id: "e1" }));
-    const leave = await saveEventEdit({
+    const saved = await saveEventEdit({
       target: single,
       patch: { name: "Chapter meeting" },
       scope: "instance",
@@ -223,7 +223,7 @@ describe("saveEventEdit (#8141)", () => {
       id: "e1",
       body: { name: "Chapter meeting", scope: "instance" },
     });
-    expect(leave).toBe(false);
+    expect(saved).toEqual({ leave: false, eventId: "e1" });
 
     // Editing a recurring occurrence's whole series targets the parent event;
     // when the server returns a different id, leavesAfterSave reports true.
@@ -254,7 +254,7 @@ describe("saveEventEdit (#8141)", () => {
       others_invited: true,
     })!;
     const seriesMutate = vi.fn(async () => ({ id: "e-head" }));
-    const leavesSeries = await saveEventEdit({
+    const savedSeries = await saveEventEdit({
       target: {
         event: occurrence,
         seriesRule: seriesRuleOf(occurrence, parent),
@@ -274,7 +274,8 @@ describe("saveEventEdit (#8141)", () => {
         scope: "series",
       },
     });
-    expect(leavesSeries).toBe(true);
+    // The occurrence is gone: what was saved is on the one that came back.
+    expect(savedSeries).toEqual({ leave: true, eventId: "e-head" });
   });
 
   it("rethrows failures from update.mutateAsync", async () => {

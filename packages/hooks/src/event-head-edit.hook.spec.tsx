@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
 import { useEventHeadEdit } from "./event-head-edit";
 import { createHookWrapper } from "./test-utils";
+import { useEvents } from "./use-events";
 
 // A weekly meeting, so a change to it asks "Change which events?" first.
 const weekly = {
@@ -27,10 +28,9 @@ function setup(patch = vi.fn().mockResolvedValue({ data: { id: "e1" } })) {
     PATCH: patch,
   };
   const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
-  const view = renderHook(
-    () => useEventHeadEdit("e1", { onLeave: vi.fn() }),
-    { wrapper },
-  );
+  const view = renderHook(() => useEventHeadEdit("e1", { onLeave: vi.fn() }), {
+    wrapper,
+  });
   return { client, view };
 }
 
@@ -114,5 +114,31 @@ describe("useEventHeadEdit and Change which events? (review, 2026-12-16)", () =>
       await waitFor(() => expect(view.result.current.failure).toBe(words));
       view.unmount();
     }
+  });
+});
+
+describe("useEventHeadEdit on an event that doesn't repeat", () => {
+  it("stays ready while another page reads every event", async () => {
+    const client = {
+      GET: vi.fn((path: string) =>
+        path === "/v1/events/{id}"
+          ? Promise.resolve({ data: { ...weekly, recurrence_rule: null } })
+          : new Promise(() => {}),
+      ),
+    };
+    const view = renderHook(
+      ({ reads }) => ({
+        head: useEventHeadEdit("e1", { onLeave: vi.fn() }),
+        list: useEvents({ enabled: reads }),
+      }),
+      {
+        wrapper: createHookWrapper({ client, chapterId: "chapter-1" }),
+        initialProps: { reads: false },
+      },
+    );
+    await waitFor(() => expect(view.result.current.head.ready).toBe(true));
+    view.rerender({ reads: true });
+    await waitFor(() => expect(view.result.current.list.isFetching).toBe(true));
+    expect(view.result.current.head.ready).toBe(true);
   });
 });

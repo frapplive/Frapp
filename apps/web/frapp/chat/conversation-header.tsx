@@ -20,7 +20,6 @@ import {
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
   isGroupConversation,
-  moreLabel,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -28,14 +27,14 @@ import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-prov
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { PaneHeader } from "../ui/pane-header";
 import { MeetingHeaderCard } from "./meeting-pane";
 import type { ConversationPanes } from "./use-conversation-panes";
 
@@ -74,7 +73,7 @@ export function ConversationHeader({
   /** What its three dots hold. */
   entries: MenuEntry[];
   panes: ConversationPanes;
-  /** Opens the card of the one other person, at another chapter. */
+  /** Opens the card of the one other person. */
   onOpenPerson?: (anchor: HTMLElement) => void;
 }) {
   const face = useConversationFace()(channel);
@@ -87,6 +86,7 @@ export function ConversationHeader({
   // chapter can be on this roster too.
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const otherLine = other ? presence.lineOf(other) : null;
+  const away = other ? awayWordOf(presence, other) : null;
   const open = panes.side?.kind;
   return (
     <PaneHeader
@@ -95,23 +95,19 @@ export function ConversationHeader({
         onOpenPerson ? (
           <PersonName
             name={heading}
+            away={away}
             track={PERSON_PRESS}
             onOpen={onOpenPerson}
           />
         ) : undefined
       }
+      arrow={back}
       lead={
-        back || face || groupFaces.length > 0 ? (
+        face || groupFaces.length > 0 ? (
           <>
-            {back ? <PaneBack {...back} /> : null}
             {face ? (
               <PersonFace track={PERSON_PRESS} onOpen={onOpenPerson}>
-                <Face
-                  name={title}
-                  {...face}
-                  size="medium"
-                  away={other ? awayWordOf(presence, other) : null}
-                />
+                <Face name={title} {...face} size="medium" away={away} />
               </PersonFace>
             ) : null}
             {groupFaces.length > 0 ? <GroupFaces faces={groupFaces} /> : null}
@@ -177,16 +173,14 @@ export function ConversationHeader({
               label={SIDE_PANE_WORDS.members}
               aria-pressed={open === "members"}
               onClick={() =>
-                open === "members" ? panes.closeMembers() : panes.showMembers()
+                open === "members" ? panes.closeSide() : panes.showMembers()
               }
             />
           ) : null}
-          <MoreMenu
-            label={direct ? CONVERSATION_MENU_WORDS.more : moreLabel(heading)}
-            entries={entries}
-          />
         </>
       }
+      more={entries}
+      moreSays={direct ? CONVERSATION_MENU_WORDS.more : undefined}
     />
   );
 }
@@ -216,10 +210,13 @@ const PERSON_PRESS = "conversation-header: person";
 /** A header's name that opens whose it is. */
 export function PersonName({
   name,
+  away = null,
   track,
   onOpen,
 }: {
   name: string;
+  /** The word their dimmed face stands for, which a screen reader can't see. */
+  away?: string | null;
   track: string;
   onOpen: (anchor: HTMLElement) => void;
 }) {
@@ -234,6 +231,7 @@ export function PersonName({
       )}
     >
       <EmojiText text={name} />
+      {away ? <span className="fr:sr-only">{`, ${away}`}</span> : null}
     </button>
   );
 }

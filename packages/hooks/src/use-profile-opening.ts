@@ -19,9 +19,8 @@ function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
 }
 
 /**
- * Your Profile's tab and Hours view, opened from an address (3D7, #7439):
- * web's `profile-pane.tsx` and the phone's `profile-screen.tsx` both keep
- * them here, so an address opens the same tab on both.
+ * The phone's Profile tab and Hours view, opened from an address (3D7,
+ * #7439). Web reads both off its own address (`profile-page.tsx`).
  *
  * It starts on the tab `opening` names (`profileOpening`), and a new
  * address while Profile is open (a notice tapped) moves it there. Every
@@ -59,12 +58,10 @@ export function useProfileOpening(
 }
 
 /**
- * What an address hands your Profile (3D7, #7439), on web
- * (`/profile?open=&new=`, `directory-page.tsx`) and the phone (the Profile
- * tab's route): the tab it opens, and the writes that keep the address
- * true to it. `read` gets a parameter's one value; `write` sets parameters
- * in place (`null` removes one): `replaceAddress` on web, `setParams` on
- * the phone.
+ * What the phone's Profile tab is handed from its route (3D7, #7439): the
+ * tab it opens, and the writes that keep the route true to it. `read` gets a
+ * parameter's one value; `write` sets parameters in place (`null` removes
+ * one), as the router's `setParams` does.
  */
 export function profileAddressProps(
   read: (name: string) => string | null,

@@ -221,7 +221,7 @@ function Files({
         where={row.where}
         pinned={row.pinned}
         entries={menu.fileEntries(index, row.doc)}
-        onOpen={() => menu.openFile(row.doc)}
+        href={menu.fileHref(row.doc)}
       />
     );
   const starred = top.starred.length + top.starredComing;
@@ -277,7 +277,7 @@ function Files({
                   doc={doc}
                   where={where}
                   entries={menu.fileEntries(index, doc)}
-                  onOpen={() => menu.openFile(doc)}
+                  href={menu.fileHref(doc)}
                 />
               ))}
               {all !== null ? (

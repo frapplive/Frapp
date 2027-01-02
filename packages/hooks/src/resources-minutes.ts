@@ -11,10 +11,8 @@ import {
   MEETING_LIST_COPY,
   MEETING_TYPE_LABELS,
   can,
-  eventWebHref,
   guessMeetingType,
   isMinutesFolderName,
-  meetingMinutesWebHref,
   minutesEditorWebHref,
   minutesRowTags,
   minutesStateWho,
@@ -651,7 +649,7 @@ export function useMinutesFound(
 /** Where a press on minutes goes, on web and the phone alike. */
 export type MinutesOpening =
   /** Posted minutes: their meeting's page in the new look (3B2). */
-  | { kind: "event"; eventId: string }
+  | { kind: "event"; eventId: string; meetingId: string }
   /** A draft: the one-page editor (3B6). */
   | { kind: "editor"; meetingId: string }
   /**
@@ -667,28 +665,24 @@ export function minutesOpening(
   meeting: Pick<MeetingSummary, "event_id" | "status"> | undefined,
 ): MinutesOpening {
   if (meeting?.status === "draft") return { kind: "editor", meetingId };
-  if (meeting?.event_id) return { kind: "event", eventId: meeting.event_id };
+  if (meeting?.event_id) {
+    return { kind: "event", eventId: meeting.event_id, meetingId };
+  }
   if (meeting?.status === "posted") return { kind: "meeting", meetingId };
   return { kind: "today", meetingId };
 }
 
 /**
- * Minutes' address on the web, for web's rows and Resources' Open:
- * posted minutes on their meeting's page, a draft where it is written, and
- * minutes whose meeting is gone on `/meetings/<id>`. Copy link gives `/meetings/<id>`
- * itself, which names the minutes whatever has loaded.
+ * Minutes' address on the web: a draft where it is written, and any others
+ * on `/meetings/<id>`, which is what Copy link gives too.
  */
-export function minutesOpeningWebHref(opening: MinutesOpening): string {
-  switch (opening.kind) {
-    case "event":
-      return eventWebHref(opening.eventId);
-    case "editor":
-      return minutesEditorWebHref(opening.meetingId);
-    case "meeting":
-      return meetingMinutesWebHref(opening.meetingId);
-    case "today":
-      return minutesWebHref(opening.meetingId);
-  }
+export function minutesOpeningWebHref({
+  kind,
+  meetingId,
+}: MinutesOpening): string {
+  return kind === "editor"
+    ? minutesEditorWebHref(meetingId)
+    : minutesWebHref(meetingId);
 }
 
 /** Where a list row goes when pressed; Write minutes starts them instead. */
@@ -696,7 +690,9 @@ export function minutesRowOpening(
   row: Exclude<MinutesListRow, { kind: "to-write" }>,
 ): MinutesOpening {
   if (row.kind === "draft") return { kind: "editor", meetingId: row.meetingId };
-  if (row.eventId) return { kind: "event", eventId: row.eventId };
+  if (row.eventId) {
+    return { kind: "event", eventId: row.eventId, meetingId: row.meetingId };
+  }
   return row.noEvent
     ? { kind: "meeting", meetingId: row.meetingId }
     : { kind: "today", meetingId: row.meetingId };

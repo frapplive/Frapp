@@ -13,6 +13,10 @@ import type { WaitingTaskSuggestion } from "./use-ai-suggestions";
 const JAKE = "11111111-1111-4111-8111-111111111111";
 const SAM = "22222222-2222-4222-8222-222222222222";
 
+const MEETING = vi.hoisted(() => ({
+  id: "m1",
+  event_start_time: new Date(Date.now() - 86_400_000).toISOString(),
+}));
 const state = vi.hoisted(() => ({
   items: [] as unknown[],
   modules: {} as Record<string, boolean>,
@@ -23,15 +27,23 @@ const state = vi.hoisted(() => ({
   twin: null as unknown,
   permissions: [] as string[],
   events: [] as unknown[],
+  listError: false,
+  membersPending: false,
 }));
 
 vi.mock("./use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-ai-suggestions")>()),
-  useAiSuggestions: () => ({ data: { items: state.items, has_more: false } }),
+  useAiSuggestions: () =>
+    state.listError
+      ? { data: undefined, isError: true }
+      : { data: { items: state.items, has_more: false }, isError: false },
   useAcceptAiSuggestion: () => ({ mutateAsync: state.accept }),
   useDismissAiSuggestion: () => ({ mutateAsync: state.dismiss }),
   useSendAiSuggestionToNextAgenda: () => ({ mutateAsync: state.toAgenda }),
   useUndoAiSuggestionNextAgenda: () => ({ mutateAsync: state.undo }),
+  // By whom is `use-ai-suggestions.hook.spec.tsx`'s.
+  useSuggestionDecided: (_id: string, waits: boolean) =>
+    waits ? null : "elsewhere",
 }));
 vi.mock("./similar-tasks", () => ({
   useSimilarTasks: () => ({
@@ -42,6 +54,7 @@ vi.mock("./similar-tasks", () => ({
 }));
 vi.mock("./use-members", () => ({
   useMembers: () => ({
+    isPending: state.membersPending,
     data: [
       { user_id: JAKE, display_name: "Jake Moreno" },
       { user_id: SAM, display_name: "Sam Whitlock" },
@@ -51,6 +64,10 @@ vi.mock("./use-members", () => ({
     nameFor: (id: string) =>
       id === JAKE ? "Jake Moreno" : id === SAM ? "Sam Whitlock" : null,
   }),
+}));
+vi.mock("./use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-meetings")>()),
+  useMeeting: () => ({ data: MEETING, isError: false }),
 }));
 vi.mock("./use-events", () => ({
   useEvents: () => ({ data: state.events }),
@@ -64,13 +81,9 @@ vi.mock("./use-chapters", () => ({
 
 import {
   forgetKeptSuggestionCards,
+  useMeetingSuggestion,
   useSuggestedTaskCard,
 } from "./suggested-task-card";
-
-const MEETING = {
-  id: "m1",
-  event_start_time: new Date(Date.now() - 86_400_000).toISOString(),
-};
 
 function suggestion(
   id: string,
@@ -112,6 +125,8 @@ beforeEach(() => {
   state.twin = null;
   state.permissions = [];
   state.events = [];
+  state.listError = false;
+  state.membersPending = false;
   forgetKeptSuggestionCards();
 });
 
@@ -477,5 +492,58 @@ describe("useSuggestedTaskCard", () => {
       expect(again.result.current?.kind).toBe("event");
       expect(again.result.current?.eventDay).toBe("2026-12-19");
     });
+  });
+});
+
+describe("useMeetingSuggestion", () => {
+  const open = (id: string) =>
+    renderHook(() => useMeetingSuggestion("m1", id)).result;
+
+  it("is the one asked for, as its card on the minutes stands", () => {
+    state.items = [suggestion("s1", {}), suggestion("s2", {})];
+    const minutes = renderHook(() => useSuggestedTaskCard(MEETING));
+    act(() => minutes.result.current!.next!());
+    act(() =>
+      minutes.result.current!.pickWho({ kind: "people", userIds: [SAM] }),
+    );
+    expect(open("s2").current).toMatchObject({
+      status: "ready",
+      card: { title: "Task s2", whoLabel: "Sam Whitlock" },
+    });
+  });
+
+  it("waits for the members its guess of who is read from", () => {
+    state.membersPending = true;
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    const hook = renderHook(() => useMeetingSuggestion("m1", "s1"));
+    expect(hook.result.current).toEqual({ status: "loading" });
+    state.membersPending = false;
+    hook.rerender();
+    expect(hook.result.current).toMatchObject({
+      status: "ready",
+      card: { whoLabel: "Jake Moreno" },
+    });
+  });
+
+  it("stays as it opened once it is off the list, and says it was decided", () => {
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    const hook = renderHook(() => useMeetingSuggestion("m1", "s1"));
+    expect(hook.result.current).toMatchObject({
+      status: "ready",
+      decided: null,
+    });
+    state.items = [];
+    hook.rerender();
+    expect(hook.result.current).toMatchObject({
+      status: "ready",
+      decided: "elsewhere",
+    });
+  });
+
+  it("is gone once someone decided it, and never for a list that didn't load", () => {
+    state.items = [suggestion("s2", {})];
+    expect(open("s1").current).toEqual({ status: "gone" });
+    state.listError = true;
+    expect(open("s1").current).toEqual({ status: "error" });
   });
 });

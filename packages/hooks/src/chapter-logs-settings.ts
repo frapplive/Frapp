@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   CHAPTER_LOGS_COPY,
   CHAPTER_LOGS_PERMISSIONS,
@@ -18,6 +18,7 @@ import {
   type ChapterLogRow,
 } from "./chapter-logs";
 import type { FilterRow } from "./filter-rows";
+import { useKeptView } from "./kept-view";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import { useMyPermissions } from "./use-user";
 
@@ -79,7 +80,9 @@ type ChapterLogsStatus = "loading" | "error" | "empty" | "ready";
 export function useChapterLogsSettings() {
   const granted = useMyPermissions().data?.permissions;
   const access = chapterLogsAccess(granted as readonly string[] | undefined);
-  const [filters, setFilters] = useState<ChapterLogFilters>(
+  // Kept for coming back from what a line opened, which takes the page's place.
+  const [filters, setFilters] = useKeptView<ChapterLogFilters>(
+    "logs:filters",
     CHAPTER_LOG_NO_FILTERS,
   );
   const logs = useChapterLogs(filters, { enabled: access.reads });
@@ -88,7 +91,7 @@ export function useChapterLogsSettings() {
 
   const filterRows = useMemo(
     () => chapterLogsFilterRows(roster.data ?? [], filters, setFilters),
-    [roster.data, filters],
+    [roster.data, filters, setFilters],
   );
   const groups: { day: string; rows: ChapterLogRow[] }[] = useMemo(() => {
     const entries = logs.data?.pages.flat() ?? [];

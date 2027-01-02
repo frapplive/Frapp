@@ -56,11 +56,10 @@ import { ChapterSemester } from "./chapter-semester";
 import { CouncilCheckInButton } from "./event-check-in";
 
 /**
- * One event on a council's calendar (#8909, #9148), in the calendar's place:
- * its ticket, as a chapter's opened event has, and a tile for each chapter
- * that lights once it has sent enough. The counts move by themselves while
- * check-in is open. Once it is over the chapters are Short and Full, and
- * Download holds the names.
+ * One event on a council's calendar (#8909, #9148), opened: its ticket, as a
+ * chapter's opened event has, and a tile for each chapter that lights once it
+ * has sent enough. The counts move by themselves while check-in is open. Once
+ * it is over the chapters are Short and Full, and Download holds the names.
  *
  * Every council member reads the counts. Check-in, the names behind a
  * chapter, and changing the event are `council:calendar_manage`.
@@ -69,26 +68,17 @@ export function CouncilEventPane({
   event,
   manage,
   names,
-  openChapterId,
   onOpenChapter,
   onEdit,
   onDeleted,
-  back,
-  onClose,
-  narrowed,
 }: {
   event: CouncilEventDetail;
   manage: boolean;
   /** Reads the names behind a chapter's count, and downloads them. */
   names: boolean;
-  openChapterId: string | null;
   onOpenChapter: (id: string) => void;
   onEdit: () => void;
   onDeleted: () => void;
-  back: { to: string; onBack: () => void };
-  onClose?: () => void;
-  /** A pane is open beside it. */
-  narrowed: boolean;
 }) {
   const now = useNowDate();
   const actions = useCouncilEventActions(event.id, tellAs("council-event"));
@@ -144,14 +134,11 @@ export function CouncilEventPane({
     : downloads;
 
   return (
-    <Pane
-      width="fill"
-      aria-label={event.name}
-      className={narrowed ? "fr:max-w-pane-narrow" : undefined}
-    >
+    <Pane aria-label={event.name}>
       <PaneHeader
         title={event.name}
-        back={back}
+        // Its ticket says the name large.
+        titleHidden
         more={more}
         action={
           checksIn ? (
@@ -166,10 +153,9 @@ export function CouncilEventPane({
             />
           ) : undefined
         }
-        onClose={onClose}
       />
       <PaneBody>
-        {narrowed ? null : <ReadOnlyRow />}
+        <ReadOnlyRow />
         <SideBySide
           ticket={<EventHead event={event} now={now} />}
           chapters={
@@ -188,7 +174,6 @@ export function CouncilEventPane({
                       count={councilCount(chapter)}
                       share={councilShare(chapter)}
                       track="council event: chapter"
-                      current={chapter.id === openChapterId}
                       onOpen={
                         names ? () => onOpenChapter(chapter.id) : undefined
                       }
@@ -270,20 +255,19 @@ function EventHead({ event, now }: { event: CouncilEventDetail; now: Date }) {
 }
 
 /**
- * One chapter at the event (boards ce-5 and ce-6), beside it: who is here,
- * when they came, and how the chapter has done this semester. A name someone
- * typed at the door says so, and is the only kind that can be taken off.
+ * One chapter at the event (boards ce-5 and ce-6), in the event's pane: who is
+ * here, when they came, and how the chapter has done this semester. A name
+ * someone typed at the door says so, and is the only kind that can be taken
+ * off.
  */
 export function CouncilEventChapterPane({
   event,
   chapter,
-  onClose,
-  back,
+  onBack,
 }: {
   event: CouncilEventDetail;
   chapter: CouncilEventChapter;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
+  onBack: () => void;
 }) {
   const now = useNowDate();
   const read = useCouncilEventChapter(event, chapter.id);
@@ -332,7 +316,7 @@ export function CouncilEventChapterPane({
             ))}
           </Group>
         )}
-        <ChapterSemester counted detail={read.data} />
+        <ChapterSemester counted detail={read.data} at={event.id} />
       </>
     );
   } else if (read.isError) {
@@ -354,27 +338,18 @@ export function CouncilEventChapterPane({
   }
 
   return (
-    <Pane width="fill" aria-label={chapter.name}>
-      <PaneHeader
-        title={chapter.name}
-        lead={
-          back ? undefined : <ChapterMark {...markOf(chapter)} size="wide" />
-        }
-        back={back}
-        onClose={back ? undefined : onClose}
-      />
+    <Pane aria-label={chapter.name}>
+      <PaneHeader title={chapter.name} back={{ to: event.name, onBack }} />
       <PaneBody>
-        {back ? (
-          <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-            <ChapterMark {...markOf(chapter)} size="wide" />
-            <p
-              aria-hidden="true"
-              className="fr:m-0 fr:min-w-0 fr:break-words fr:text-title"
-            >
-              {chapter.name}
-            </p>
-          </div>
-        ) : null}
+        <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
+          <ChapterMark {...markOf(chapter)} size="wide" />
+          <p
+            aria-hidden="true"
+            className="fr:m-0 fr:min-w-0 fr:break-words fr:text-title"
+          >
+            {chapter.name}
+          </p>
+        </div>
         {figure ? (
           <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-4 fr:gap-y-2">
             <p className="fr:m-0 fr:text-title fr:text-text fr:tabular-nums">

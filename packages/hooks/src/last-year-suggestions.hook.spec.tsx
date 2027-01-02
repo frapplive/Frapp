@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   listError: false,
   dismiss: vi.fn(),
   accept: vi.fn(),
+  accepting: false,
   event: undefined as unknown,
   eventError: false,
 }));
@@ -31,7 +32,13 @@ vi.mock("./use-ai-suggestions", async (importOriginal) => ({
     isPending: false,
     variables: undefined,
   }),
-  useAcceptAiSuggestion: () => ({ mutateAsync: state.accept }),
+  useAcceptAiSuggestion: () => ({
+    mutateAsync: state.accept,
+    isPending: state.accepting,
+  }),
+  // By whom is `use-ai-suggestions.hook.spec.tsx`'s.
+  useSuggestionDecided: (_id: string, waits: boolean) =>
+    waits ? null : "elsewhere",
 }));
 vi.mock("./use-events", () => ({
   useEvent: () => ({ data: state.event, isError: state.eventError }),
@@ -59,6 +66,7 @@ beforeEach(() => {
   state.accept.mockReset().mockResolvedValue(undefined);
   state.event = undefined;
   state.eventError = false;
+  state.accepting = false;
 });
 
 describe("useLastYearDecide", () => {
@@ -109,16 +117,25 @@ describe("useLastYearSuggestion", () => {
     state.listError = false;
     state.items = [eventSuggestion];
     rerender();
-    expect(result.current.status).toBe("ready");
-    // The form's own Create takes it off the list: still ready.
+    expect(result.current).toMatchObject({ status: "ready", decided: null });
+    // Off the list it is still what the form opened on, and was decided.
     state.items = [];
     rerender();
-    expect(result.current.status).toBe("ready");
+    expect(result.current).toMatchObject({
+      status: "ready",
+      decided: "elsewhere",
+    });
   });
 
   it("answers gone for one not waiting, or not last year's", () => {
     state.items = [
-      { ...eventSuggestion, id: "minutes", kind: "task", event: null, task: { title: "x", last_year_on: null } },
+      {
+        ...eventSuggestion,
+        id: "minutes",
+        kind: "task",
+        event: null,
+        task: { title: "x", last_year_on: null },
+      },
     ];
     expect(
       renderHook(() => useLastYearSuggestion("minutes")).result.current.status,
@@ -161,11 +178,39 @@ describe("useLastYearEventForm", () => {
     });
   });
 
+  it("says it was decided since, unless its own event did it", () => {
+    state.items = [eventSuggestion];
+    state.event = {
+      name: "Winter Formal 2025",
+      start_time: new Date(2025, 11, 14, 18).toISOString(),
+      end_time: new Date(2025, 11, 14, 22).toISOString(),
+      attendance: {
+        is_mandatory: false,
+        others_invited: true,
+        required_role_ids: [],
+        optional_role_ids: [],
+        excluded_role_ids: [],
+      },
+    };
+    const { result, rerender } = renderHook(() =>
+      useLastYearEventForm("ly-event"),
+    );
+    state.items = [];
+    rerender();
+    expect(result.current).toMatchObject({ decided: "elsewhere" });
+    state.accepting = true;
+    rerender();
+    expect(result.current).toMatchObject({ decided: null });
+  });
+
   it("says why it can't open", () => {
     state.items = [];
     expect(
       renderHook(() => useLastYearEventForm("ly-event")).result.current,
-    ).toEqual({ status: "failed", line: "That suggestion was already decided." });
+    ).toEqual({
+      status: "failed",
+      line: "That suggestion was already decided.",
+    });
     state.items = [eventSuggestion];
     state.eventError = true;
     const form = renderHook(() => useLastYearEventForm("ly-event")).result

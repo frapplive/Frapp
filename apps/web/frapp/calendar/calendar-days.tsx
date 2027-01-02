@@ -28,7 +28,12 @@ import { Ticket } from "@repo/ui/web/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { CALENDAR_TASKS_PATH, calendarTasksPath } from "../tasks/task-paths";
+import { finishRecord, useOpenId } from "../shell/use-address";
+import {
+  CALENDAR_TASKS_PATH,
+  calendarTasksPath,
+  taskPagePath,
+} from "../tasks/task-paths";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { ContextMenu } from "@repo/ui/web/menu";
 import { CardPress } from "@repo/ui/web/card-press";
@@ -36,13 +41,8 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { tellNoticeAs } from "@repo/ui/web/toast";
-import { useCalendarMoves } from "./calendar-moves";
-import {
-  useEventPanel,
-  useEventPanelHref,
-  useTaskPanel,
-  useTaskPanelHref,
-} from "./calendar-panel";
+import { useRouter } from "@repo/ui/web/page-move";
+import { eventRowHref } from "./calendar-address";
 import { WaitingCard } from "./waiting-card";
 import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
 import { memberFace } from "@repo/hooks/member-face";
@@ -64,11 +64,11 @@ function EventTicket({
   row: EventRow;
   menu: ReturnType<typeof useEventMenu>;
 }) {
-  const current = row.event.id === useEventPanel();
-  const href = useEventPanelHref()(row.event);
+  const current =
+    row.event.id === useOpenId("event", "council-visit", "council-event");
   const ticket = (
     <CardPress
-      href={href}
+      href={eventRowHref(row.event)}
       label={eventTicketLabel(row)}
       aria-current={current || undefined}
       corners="control"
@@ -94,8 +94,12 @@ function EventTicket({
 function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
   const names = useMemberDisplayNames();
   const id = calendarTaskOpenId(row.task);
-  const hrefOf = useTaskPanelHref();
-  const openId = useTaskPanel();
+  const openId = useOpenId("task");
+  // Its page goes from one person's copy to the next.
+  const copies =
+    row.task.kind === "mine"
+      ? [row.task.taskId]
+      : row.task.assignees.map(({ taskId }) => taskId);
   // A card of one group's copies acts on every copy; one that merged copies
   // of different tasks by title has no menu (`calendarTaskMenuTarget`).
   const target = calendarTaskMenuTarget(row.task);
@@ -120,8 +124,8 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
           <Face size="medium" {...memberFace(names, person)} />
         ) : undefined
       }
-      href={id && hrefOf(id)}
-      current={id !== undefined && id === openId}
+      href={id && taskPagePath(id)}
+      current={openId !== null && copies.includes(openId)}
       {...menu}
     />
   );
@@ -134,7 +138,7 @@ export function WaitingOnYou({
   /** `useWaitingOnYou`. */
   waiting: readonly WaitingTask[];
 }) {
-  const go = useCalendarMoves();
+  const router = useRouter();
   if (waiting.length === 0) return null;
   const first = waiting.slice(0, 2);
   return (
@@ -146,7 +150,7 @@ export function WaitingOnYou({
           waiting.length > first.length ? (
             <LinkButton
               label={CALENDAR_WORDS.seeAll}
-              onClick={() => go.open(CALENDAR_TASKS_PATH)}
+              onClick={() => router.push(CALENDAR_TASKS_PATH)}
             />
           ) : undefined
         }
@@ -174,7 +178,7 @@ function Day({
   /** What a day with nothing on it shows. */
   empty?: ReactNode;
 }) {
-  const go = useCalendarMoves();
+  const router = useRouter();
   // A plan's hold leaves nothing to tick, as on the Tasks page.
   const held = usePaidWriteHold().hold !== null;
   return (
@@ -186,7 +190,7 @@ function Day({
           line={overdue.line}
           late
           icon={"task"}
-          onOpen={() => go.open(calendarTasksPath(overdue.whose))}
+          onOpen={() => router.push(calendarTasksPath(overdue.whose))}
         />
       ) : null}
       {entry.rows.map((row) =>
@@ -241,7 +245,9 @@ export function CalendarDays({
   onClearFilters?: () => void;
 }) {
   const ticks = useDayTicks(schedule.days, taskRows, sayTicked);
-  const menu = useEventMenu();
+  const menu = useEventMenu({
+    onDeleted: (ids) => finishRecord("event", ...ids),
+  });
   const { earlier, overdue } = schedule;
   if (
     !waiting &&

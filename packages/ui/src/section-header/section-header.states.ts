@@ -20,19 +20,19 @@ export const sectionHeaderStates: Record<
 > = {
   "a part of a page": {
     props: { title: "Tasks", size: "title" },
-    draws: ["frame", "name", "title"],
+    draws: ["frame", "head", "name", "title"],
   },
   "a shelf of rows": {
     props: { title: "Chapter officers", size: "label", count: 9 },
-    draws: ["frame", "name", "title", "count"],
+    draws: ["frame", "head", "name", "title", "count"],
   },
   "with what is in it": {
     props: { title: "People", size: "title", count: "4 people · 1 done" },
-    draws: ["frame", "name", "title", "count"],
+    draws: ["frame", "head", "name", "title", "count"],
   },
   "with something to do": {
     props: { title: "Tasks", size: "title", count: 5, countTone: "warn" },
-    draws: ["frame", "name", "title", "count"],
+    draws: ["frame", "head", "name", "title", "count"],
   },
   "with what is new": {
     props: {
@@ -41,27 +41,27 @@ export const sectionHeaderStates: Record<
       count: 3,
       countTone: "unread",
     },
-    draws: ["frame", "name", "title"],
+    draws: ["frame", "head", "name", "title"],
   },
   "With an action": {
     props: { title: "Members", size: "label", count: 12 },
-    draws: ["frame", "name", "title", "count"],
+    draws: ["frame", "head", "name", "title", "count"],
     action: "Message all",
   },
   "with a plus to add one": {
     props: { title: "Files", size: "title", count: 7 },
-    draws: ["frame", "name", "title", "count"],
+    draws: ["frame", "head", "name", "title", "count"],
     symbols: ["plus"],
     add: "Upload files",
   },
   "open, and folds": {
     props: { title: "House", size: "label", ...folds },
-    draws: ["frame", "name", "title"],
+    draws: ["frame", "head", "name", "title"],
     symbols: ["expand"],
   },
   "folded away": {
     props: { title: "House", size: "label", folded: true, ...folds },
-    draws: ["frame", "name", "title"],
+    draws: ["frame", "head", "name", "title"],
     symbols: ["open"],
   },
 };

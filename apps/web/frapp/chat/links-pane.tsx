@@ -11,13 +11,14 @@ import { LINKS_PANE_WORDS } from "@repo/validation";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
+import { useSidePaneEdge } from "./side-pane-frame";
 
 /**
  * A channel's Links beside its conversation, from its details (#7590 part
@@ -26,12 +27,6 @@ import { Symbol } from "@repo/ui/web/symbol";
  * Saved and the All threads list that once sat beside it are gone (Paul,
  * 2026-12-17): threads sit under their channel in the rail.
  */
-
-type PaneFrame = {
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
-};
 
 /** A pane's frame and its loading, failed and empty states. */
 function ListPane({
@@ -42,10 +37,8 @@ function ListPane({
   error,
   onRetry,
   isEmpty,
-  onClose,
-  back,
   children,
-}: PaneFrame & {
+}: {
   title: string;
   count: number;
   loading: string | null;
@@ -55,17 +48,14 @@ function ListPane({
   isEmpty: boolean;
   children: ReactNode;
 }) {
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={title}>
+    <Pane aria-label={title}>
       <PaneHeader
         compact
         title={title}
         // A count once there is something to count, as Pinned's.
         meta={count > 0 ? String(count) : undefined}
-        back={back}
-        onClose={back ? undefined : onClose}
       />
       {failed ? (
         <div
@@ -105,17 +95,13 @@ function ListPane({
  * opens the form in a new tab, and its check marks it done for the member,
  * or takes the mark back; one they hid reads as done.
  */
-export function LinksPane({
-  channelId,
-  ...frame
-}: PaneFrame & { channelId: string }) {
+export function LinksPane({ channelId }: { channelId: string }) {
   const links = useChannelLinks(channelId);
   const markDone = useSetActivityLinkState("done");
   const clear = useClearActivityLinkState();
   const rows = linkListRows(links.data ?? []);
   return (
     <ListPane
-      {...frame}
       title={LINKS_PANE_WORDS.links}
       count={rows.length}
       loading={links.data ? null : LINKS_PANE_WORDS.linksLoading}

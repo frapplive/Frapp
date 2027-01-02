@@ -16,7 +16,6 @@ import {
 import {
   FORM_PAGE_WORDS,
   FORM_YES_NO_OPTIONS,
-  type FormPageView,
   type FormPayload,
   type FormQuestion,
 } from "@repo/chat-core/forms";
@@ -55,14 +54,10 @@ import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { exportEntries } from "./export-entries";
 
 /**
- * A form a card opened, beside its conversation (#7590 part 3b): the form to
- * answer, or its creator's Responses. Today's chat opens both over the
- * conversation in a dialog (`components/chat/form-fill-dialog.tsx`,
- * `form-responses-dialog.tsx`); the new look docks a whole record or form in
- * place and keeps dialogs for a short question, so here it is
- * the one pane beside the conversation, as a thread, Pinned and the plus's
- * forms are, the way Slack opens a workflow's form beside the channel and
- * Google Forms reads one page of questions.
+ * A form a card opened (#7590 part 3b): the form to answer, beside its
+ * conversation or in a thread's place, and its creator's Responses, a page of
+ * their own (`form-responses-record.tsx`), the way Slack opens a workflow's
+ * form beside the channel and Google Forms reads one page of questions.
  *
  * The conversation hands it the card's live row on every render, so a close
  * or a delete that reaches the timeline reaches the open pane too; a form
@@ -72,41 +67,30 @@ import { exportEntries } from "./export-entries";
 export function FormPagePane({
   live,
   pressed,
-  view,
-  onClose,
-  back,
+  waits = false,
+  onDone,
 }: {
   /** The conversation's live copy of the card, when it has one. */
   live: ChatMessage | null | undefined;
-  /** The copy the card handed over when it was pressed. */
-  pressed: ChatMessage;
-  view: FormPageView;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
+  /** The copy the card handed over as it was pressed; none after a reload. */
+  pressed: ChatMessage | null;
+  /** The conversation is still loading, and may bring the form. */
+  waits?: boolean;
+  /** The answers are sent, or the form is gone. */
+  onDone: () => void;
 }) {
   const page = useFormPageRow(live, pressed);
+  const gone = page.gone && !waits;
   useEffect(() => {
-    if (page.gone) onClose();
-  }, [page.gone, onClose]);
-  if (!page.message || !page.payload) return null;
-  return view === "responses" ? (
-    <FormResponsesPane
-      key={page.message.id}
-      messageId={page.message.id}
-      payload={page.payload}
-      onClose={onClose}
-      back={back}
-    />
-  ) : (
+    if (gone) onDone();
+  }, [gone, onDone]);
+  return page.message && page.payload ? (
     <FormFillPane
-      key={page.message.id}
       messageId={page.message.id}
       payload={page.payload}
-      onClose={onClose}
-      back={back}
+      onDone={onDone}
     />
-  );
+  ) : null;
 }
 
 /** "Form · Closes Friday": the line under the title in the pane's header. */
@@ -117,17 +101,15 @@ function typeLine(head: string, rest: string | null): string {
 function FormFillPane({
   messageId,
   payload,
-  onClose,
-  back,
+  onDone,
 }: {
   messageId: string;
   payload: FormPayload;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
+  onDone: () => void;
 }) {
   const fill = useFormFill(messageId, payload, {
     onSent: (line) => toast({ line, track: "form-pages: line" }),
-    onDone: onClose,
+    onDone,
   });
   useFailureToast(fill.failure, {
     track: "form-pages: send failed",
@@ -142,18 +124,6 @@ function FormFillPane({
       fill.discard();
       go();
     });
-  const leave = () => leaveBy(onClose);
-  const commit = fill.closed ? null : (
-    <Button
-      label={fill.sendLabel}
-      track="form-pages: send label"
-      variant="main"
-      size="small"
-      unmet={fill.sendUnmet}
-      pending={fill.sending}
-      onClick={() => void fill.send()}
-    />
-  );
 
   let questions: ReactNode;
   if (fill.pending && fill.note) {
@@ -201,17 +171,26 @@ function FormFillPane({
   }
 
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={payload.title}>
+    <Pane aria-label={payload.title}>
       <PaneHeader
         compact
         stacked
         title={payload.title}
         meta={typeLine(MORE_CARD_WORDS.form, fill.deadline)}
-        back={
-          back ? { to: back.to, onBack: () => leaveBy(back.onBack) } : undefined
+        action={
+          fill.closed ? null : (
+            <Button
+              label={fill.sendLabel}
+              track="form-pages: send label"
+              variant="main"
+              size="small"
+              unmet={fill.sendUnmet}
+              pending={fill.sending}
+              onClick={() => void fill.send()}
+            />
+          )
         }
-        action={commit}
-        onClose={back ? undefined : leave}
+        onLeave={leaveBy}
       />
       <form
         noValidate
@@ -246,20 +225,10 @@ function FormFillPane({
             ) : null}
           </div>
           {questions}
-          {/* A long form also ends with its commit, with what
-              stopped the last press beside it. */}
-          {fill.problemLine || (commit && fill.loaded) ? (
-            <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-3">
-              {fill.problemLine ? (
-                <p
-                  role="alert"
-                  className="fr:m-0 fr:mr-auto fr:text-meta fr:text-bad"
-                >
-                  {fill.problemLine}
-                </p>
-              ) : null}
-              {commit && fill.loaded ? commit : null}
-            </div>
+          {fill.problemLine ? (
+            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+              {fill.problemLine}
+            </p>
           ) : null}
         </PaneBody>
       </form>
@@ -479,16 +448,12 @@ function QuestionField({
  * a copy for Google Sheets, through Reports' own export). The two views are
  * the header's switch, where a page's views live.
  */
-function FormResponsesPane({
+export function FormResponsesPane({
   messageId,
   payload,
-  onClose,
-  back,
 }: {
   messageId: string;
   payload: FormPayload;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
 }) {
   const responses = useFormResponses(messageId, payload);
   const { data, query } = responses;
@@ -639,7 +604,7 @@ function FormResponsesPane({
   }
 
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={payload.title}>
+    <Pane aria-label={payload.title}>
       <PaneHeader
         compact
         stacked
@@ -648,7 +613,6 @@ function FormResponsesPane({
           FORM_PAGE_WORDS.responses,
           formResponsesLine(responses.count, responses.deadline),
         )}
-        back={back}
         views={
           data && data.responses.length > 0 ? (
             <ViewSwitch
@@ -671,7 +635,6 @@ function FormResponsesPane({
             />
           ) : undefined
         }
-        onClose={back ? undefined : onClose}
       />
       <PaneBody>{body}</PaneBody>
     </Pane>

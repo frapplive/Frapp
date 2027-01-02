@@ -17,7 +17,6 @@ import {
 import { eventWebHref, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
-import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
@@ -32,14 +31,6 @@ export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 /** `/events?event=<id>&edit=1`: the event's Edit (3A9, #7008). */
 function eventEditorPath(eventId: string): string {
   return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
-}
-
-/**
- * `/events?event=<id>&full=1`: the event on its own page, the side panel's
- * expand (#8138). Plain `eventWebHref` opens it beside Calendar's list.
- */
-export function eventFullPagePath(eventId: string): string {
-  return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.full}=1`;
 }
 
 const ICONS: Record<EventMenuKey, SymbolName> = {
@@ -62,15 +53,14 @@ const ICONS: Record<EventMenuKey, SymbolName> = {
  */
 export function useEventMenu({
   onDeleted,
-  full = false,
 }: {
-  /** After a delete lands: the event page leaves for Calendar. */
-  onDeleted?: (eventId: string) => void;
-  /** On the event's own page: Edit comes back to it, not the panel. */
-  full?: boolean;
-} = {}) {
+  /**
+   * After a delete lands, with every event it took: the page of each is done
+   * with, where it is open.
+   */
+  onDeleted: (eventIds: readonly string[]) => void;
+}) {
   const router = useRouter();
-  const go = useCalendarMoves();
   const [sending, setSending] = useState<EventMenuEvent | null>(null);
   const menu = useEventMenuModel<MenuEntry>({
     grants: eventMenuGrantsOf(
@@ -83,12 +73,7 @@ export function useEventMenu({
     onDeleted,
     make: (key, row) => ({ ...row, icon: ICONS[key] }),
     moves: {
-      edit: (id) =>
-        go.open(
-          full
-            ? `${eventEditorPath(id)}&${WEB_ADDRESS_PARAMS.events.full}=1`
-            : eventEditorPath(id),
-        ),
+      edit: (id) => router.push(eventEditorPath(id)),
       duplicate: (id) => router.push(duplicateEventPath(id)),
       copyLink: (id) =>
         copyText(

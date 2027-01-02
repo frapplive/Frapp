@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { MeetingAddress } from "@/frapp/events/meeting-address";
+import { MeetingRecord } from "@/frapp/events/meeting-record";
+import { MEETING_PAGE_TITLES } from "@/frapp/shell/pages";
 
-export const metadata: Metadata = { title: "Your notes" };
+export const metadata: Metadata = { title: MEETING_PAGE_TITLES.notes };
 
 /**
- * Today's `/meetings/<id>/notes`, a note-taker's own notes, for an account
- * previewing the new look (3B12, #7290): the meeting's page, whose start
- * card holds the notes (`meeting-address.tsx`).
+ * `/meetings/<id>/notes`, a note-taker's own notes: the meeting's page, whose
+ * start card holds them (`meeting-record.tsx`).
  */
-export default async function NewFrappMeetingNotesPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  return <MeetingAddress key={id} meetingId={id} part="notes" />;
+export default function NewFrappMeetingNotesPage() {
+  return <MeetingRecord />;
 }

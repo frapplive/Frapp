@@ -4,7 +4,8 @@ import {
   SPACE_LINK_PARAM,
   webAddressRow,
 } from "@repo/validation";
-import { PLACE_PATHS } from "./pages";
+import { addressWith } from "@/lib/address/address";
+import { recordAt } from "./opens-as";
 
 /**
  * The code's own words in the new tree's addresses: every route folder
@@ -17,6 +18,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "appearance",
   "backwork",
   "bid",
+  "channel-reports",
   "chapter",
   "chapters",
   "chat",
@@ -43,6 +45,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "reports",
   "rush",
   "school",
+  "service-review",
   "settings",
   "setup",
   "sign-in",
@@ -58,13 +61,14 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Where `?new=` is a form that is open for as long as the address has it, not a
- * mark the page takes off: closing it is going back to the page under it.
+ * Whether `?new=` opens a form that stays for as long as the address has it
+ * (`opens-as.ts`), and so isn't a mark the page takes off: closing it is going
+ * back to the page under it.
  */
-const FORMS_IN_ADDRESS: readonly string[] = [
-  PLACE_PATHS.messages,
-  PLACE_PATHS.calendar,
-];
+function opensForm(address: string): boolean {
+  const without = addressWith(address, { [ONE_SHOT_ADDRESS_PARAMS.new]: null });
+  return recordAt(address)?.key !== recordAt(without)?.key;
+}
 
 /**
  * The name a move's span carries for the page at an address (#7604): the
@@ -85,7 +89,10 @@ export function moveScreenFor(
   search: string,
 ): { screen: string; of: string; unmarked: string } {
   const params = new URLSearchParams(search);
-  const row = webAddressRow(pathname);
+  const page = webAddressRow(pathname);
+  // Its row names every Settings page alike, so a page there is named by its
+  // own words.
+  const row = page?.path.startsWith("/settings/") ? null : page;
   const path = row ? row.path : templateOf(pathname);
   // A jump to a message, who asked to join, and the one-shot handshakes, move
   // nothing.
@@ -102,7 +109,8 @@ export function moveScreenFor(
   for (const mark of Object.values(ONE_SHOT_ADDRESS_PARAMS)) {
     const holds =
       opens.includes(mark) ||
-      (mark === ONE_SHOT_ADDRESS_PARAMS.new && FORMS_IN_ADDRESS.includes(path));
+      (mark === ONE_SHOT_ADDRESS_PARAMS.new &&
+        opensForm(`${pathname}?${params.toString()}`));
     if (!holds) unmarked.delete(mark);
   }
   return {
@@ -121,8 +129,9 @@ function segmentsOf(path: string): string[] {
 }
 
 /**
- * A path no page in the address table owns: the code's route words stay
- * (`ROUTE_WORDS`), anything else (an id, a code, a slug, a name) is `[id]`.
+ * A Settings page, or a path no page in the address table owns: the code's
+ * route words stay (`ROUTE_WORDS`), anything else (an id, a code, a slug, a
+ * name) is `[id]`.
  */
 function templateOf(pathname: string): string {
   return pathname

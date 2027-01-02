@@ -1,5 +1,6 @@
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   DraftMinutes,
@@ -16,6 +18,7 @@ import type {
   MinutesTaskRow,
   PostedMinutes,
 } from "@repo/hooks/event-minutes";
+import { Link } from "@repo/ui/web/page-move";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import {
@@ -28,8 +31,12 @@ import {
   transcriptTurns,
   type MeetingActionItem,
 } from "@repo/validation";
+import { setAddress } from "@/tests/address-search-params";
+import { goBack, inShell, spotOf } from "@/tests/in-shell";
+import { PaneHeader } from "../ui/pane-header";
 import { EventPage } from "./event-page";
-import { EventsPlace } from "./events-place";
+import { CalendarRecord } from "./calendar-record";
+import { MeetingRecord } from "./meeting-record";
 
 /**
  * A past meeting's page once it has minutes (#9147), the author's draft
@@ -44,32 +51,18 @@ const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
   notYet: { status: "hidden" } as unknown,
+  meeting: undefined as unknown,
   meetingMinutes: { status: "loading" } as unknown,
   meetingPart: { status: "loading" } as unknown,
-  partElsewhere: null as unknown,
   people: null as unknown,
   part: { status: "loading" } as unknown,
-  params: new URLSearchParams(),
-  replace: vi.fn(),
-  push: vi.fn(),
-  close: vi.fn(),
-  routerPush: vi.fn(),
-  routerReplace: vi.fn(),
-  assign: vi.fn(),
-  pushHref: vi.fn(),
   card: null as unknown,
+  decide: null as ((by: "here" | "elsewhere") => void) | null,
   toast: vi.fn(),
   permissions: [] as string[],
   make: vi.fn(),
   tick: vi.fn(),
 }));
-
-// Opening today's pages (a task, the minutes editor) replaces the document;
-// jsdom's real `location.assign` throws "not implemented".
-Object.defineProperty(window, "location", {
-  value: { ...window.location, assign: state.assign },
-  writable: true,
-});
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
 const pointWords = vi.hoisted(() => ({
@@ -136,18 +129,22 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/events",
-  useRouter: () => ({ push: state.routerPush, replace: state.routerReplace }),
-  useSearchParams: () => state.params,
-}));
-vi.mock("@/lib/address/address", () => ({
-  replaceAddress: state.replace,
-  pushAddress: state.push,
-  closeAddress: state.close,
-  pushAddressHref: state.pushHref,
-  goWithinPage: () => false,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({
+      push: (href: string) => window.history.pushState(null, "", href),
+      replace: (href: string) => window.history.replaceState(null, "", href),
+    }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 // The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s;
 // here, only that a study session draws no card to start them (#8758).
 vi.mock("@repo/hooks/minutes-not-yet", async (importOriginal) => ({
@@ -162,7 +159,7 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useMeetingMinutes: () => state.meetingMinutes,
   useMeetingMinutesPart: () => ({
     page: state.meetingPart,
-    elsewhere: state.partElsewhere,
+    elsewhere: null,
   }),
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
@@ -182,6 +179,7 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
   useEventRecordingNow: () => false,
+  useMeeting: () => ({ data: state.meeting, isError: false }),
   // A Not tasks yet row's Assign and Make a task (#6062).
   useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
@@ -261,10 +259,18 @@ vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
           }
         : "open",
 }));
-// The card's rules are `suggested-task-card.spec.ts`'s; this draws it.
+// The card's rules are `suggested-task-card.spec.ts`'s; this draws it, and the
+// forms its suggestion opens.
 vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
   useSuggestedTaskCard: () => state.card,
+  useMeetingSuggestion: () => {
+    const [decided, decide] = useState<"here" | "elsewhere" | null>(null);
+    state.decide = decide;
+    return state.card
+      ? { status: "ready", card: state.card, decided }
+      : { status: "gone" };
+  },
 }));
 // The task finder's chapter (2026-12-17): its people, read as the app reads them.
 vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
@@ -349,20 +355,22 @@ vi.mock("./event-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./event-form")>()),
   NewEventPane: ({
     seed,
-    seedIn,
     onCreated,
+    settle,
   }: {
     seed?: { key: string };
-    seedIn?: string;
-    onCreated?: (id: string | null, name: string) => void;
+    onCreated?: (id: string | null) => void;
+    settle?: (id: string | null, name: string) => void;
   }) => (
     <div>
-      <p>
-        New event on {seed?.key} as a {seedIn}
-      </p>
+      <PaneHeader title="New event" />
+      <p>New event on {seed?.key}</p>
       <button
         type="button"
-        onClick={() => onCreated?.("e9", "Rush postering night")}
+        onClick={() => {
+          onCreated?.("e9");
+          settle?.("e9", "Rush postering night");
+        }}
       >
         Make it
       </button>
@@ -463,9 +471,21 @@ const tasksPart = (tasks: PostedMinutes["tasks"] = TASKS): MinutesPartData => ({
   body: { kind: "tasks", tasks },
 });
 
-/** Read by an officer who may give tasks (#6062). */
+/** Read by an officer who may give tasks (#6062), and the form on the line. */
 function makeable(item: Partial<MeetingActionItem> = {}): MinutesPartData {
   const row: MinutesTaskRow = TASKS.notTasks[0]!;
+  state.permissions = ["tasks:manage", "members:view"];
+  state.meeting = {
+    event_id: "e1",
+    status: "posted",
+    content: {
+      action_items: Array.from({ length: row.index + 1 }, (_, index) =>
+        index === row.index
+          ? { ...row.item, ...item }
+          : { ...row.item, text: "Another" },
+      ),
+    },
+  };
   return tasksPart({
     ...TASKS,
     notTasks: [{ ...row, item: { ...row.item, ...item }, makeable: true }],
@@ -562,6 +582,7 @@ function posted(
 
 beforeEach(() => {
   state.card = null;
+  state.meeting = undefined;
   state.make.mockReset();
   state.tick.mockReset();
   state.permissions = [];
@@ -571,20 +592,34 @@ beforeEach(() => {
   state.notYet = { status: "hidden" };
   state.people = { status: "ready", missed: [], came: [] };
   state.part = { status: "loading" };
-  state.params = new URLSearchParams("event=e1");
-  for (const fn of [
-    state.replace,
-    state.push,
-    state.close,
-    state.routerPush,
-    state.routerReplace,
-    state.assign,
-    state.pushHref,
-  ]) {
-    fn.mockReset();
-  }
+  setAddress("/events?event=e1");
 });
 afterEach(cleanup);
+
+/** The address on screen. */
+const at = () => `${window.location.pathname}${window.location.search}`;
+
+/** A form the minutes fill in, which `CalendarRecord` draws as it does them. */
+const FORM = /^\/events\?new=.*&minutes=/;
+
+/**
+ * The meeting beside Calendar, as the shell draws it, with the forms its
+ * minutes fill in. What else its presses open is a page that only says its
+ * address.
+ */
+const beside = (on = "/events?event=e1", form?: "narrow") =>
+  inShell({
+    at: on,
+    form,
+    draw: ({ address }) =>
+      address.startsWith("/meetings/") ? (
+        <MeetingRecord />
+      ) : address.startsWith("/events?event=e1") || FORM.test(address) ? (
+        <CalendarRecord />
+      ) : (
+        <p>{address}</p>
+      ),
+  });
 
 /** The press with this name, whatever it is drawn as. */
 const row = (name: RegExp | string) => screen.getByRole("button", { name });
@@ -670,9 +705,7 @@ describe("a meeting's minutes on its event page", () => {
       }),
     ).toBeNull();
     await userEvent.click(row(add));
-    expect(state.routerPush).toHaveBeenCalledWith(
-      "/events?new=1&day=2026-12-09",
-    );
+    expect(at()).toBe("/events?new=1&day=2026-12-09");
     expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
   });
 
@@ -691,11 +724,21 @@ describe("a meeting's minutes on its event page", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("20 topics")).toBeTruthy();
     await userEvent.click(row(/^Transcript/));
-    expect(state.push).toHaveBeenCalledWith({ part: "transcript" });
+    // At an address of its own, to be read beside the minutes.
+    expect(at()).toBe("/meetings/m1/transcript");
+    act(() => setAddress("/events?event=e1"));
     // The count is People's way in, so there is no row for it too.
     expect(screen.queryByRole("button", { name: "People" })).toBeNull();
     await userEvent.click(row("43 of 50 came"));
-    expect(state.push).toHaveBeenLastCalledWith({ part: "people" });
+    expect(at()).toBe("/events?event=e1&part=people");
+  });
+
+  it("draws no People row while how many came is being read", () => {
+    state.minutes = posted();
+    state.page = { ...page, count: null, countComing: "coming" };
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("20 topics")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "People" })).toBeNull();
   });
 
   it("gives People a row while nobody was marked", async () => {
@@ -703,55 +746,68 @@ describe("a meeting's minutes on its event page", () => {
     state.page = { ...page, count: null };
     render(<EventPage eventId="e1" />);
     await userEvent.click(row("People"));
-    expect(state.push).toHaveBeenCalledWith({ part: "people" });
+    expect(at()).toBe("/events?event=e1&part=people");
   });
 
   it.each([
-    ["tab=tasks", { part: "tasks" }],
-    ["tab=people", { part: "people" }],
-    // Which the row above then takes on.
-    ["attend=1", { tab: "people" }],
+    ["tab=tasks", "tasks"],
+    ["tab=people", "people"],
+    ["attend=1", "people"],
   ])("takes an old address's %s on to its page", async (old, part) => {
     state.minutes = posted();
-    state.params = new URLSearchParams(`event=e1&${old}`);
+    setAddress(`/events?event=e1&${old}`);
     render(<EventPage eventId="e1" />);
-    await waitFor(() =>
-      expect(state.replace).toHaveBeenCalledWith(expect.objectContaining(part)),
-    );
+    await waitFor(() => expect(at()).toBe(`/events?event=e1&part=${part}`));
+  });
+
+  it("goes to People from an old Take attendance link pressed with the meeting on screen", async () => {
+    state.minutes = posted();
+    inShell({
+      at: "/events?event=e1",
+      draw: ({ address }) =>
+        address === "/events" ? (
+          <Link href="/events?event=e1&attend=1">Who was there</Link>
+        ) : (
+          <CalendarRecord />
+        ),
+    });
+    expect(screen.getByText("In short")).toBeTruthy();
+    await userEvent.click(screen.getByText("Who was there"));
+    await waitFor(() => expect(at()).toBe("/events?event=e1&part=people"));
   });
 
   it("stays on the meeting for an old address to a part it doesn't have", async () => {
     state.minutes = posted({ parts: [] });
-    state.params = new URLSearchParams("event=e1&tab=tasks");
+    setAddress("/events?event=e1&tab=tasks");
     render(<EventPage eventId="e1" />);
-    await waitFor(() =>
-      expect(state.replace).toHaveBeenCalledWith({ tab: null }),
-    );
+    await waitFor(() => expect(at()).toBe("/events?event=e1"));
   });
 
-  it("takes a link to People on to its page once the draft behind it is read", async () => {
-    state.minutes = { status: "none", reading: true };
-    state.params = new URLSearchParams("event=e1&tab=people");
-    const { rerender } = render(<EventPage eventId="e1" />);
-    state.minutes = draftMinutes([]);
-    rerender(<EventPage eventId="e1" />);
-    await waitFor(() =>
-      expect(state.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ part: "people" }),
-      ),
-    );
-  });
+  it.each([
+    ["tab=people", "the draft behind it", { reading: true }],
+    ["attend=1", "the draft behind it", { reading: true }],
+    ["tab=people", "the event's own list", { fromList: true }],
+    ["attend=1", "the event's own list", { fromList: true }],
+  ])(
+    "takes a link's %s on to People's page once %s is read",
+    async (old, _what, still) => {
+      state.minutes = { status: "none", ...still };
+      setAddress(`/events?event=e1&${old}`);
+      const { rerender } = render(<EventPage eventId="e1" />);
+      state.minutes = draftMinutes([]);
+      rerender(<EventPage eventId="e1" />);
+      await waitFor(() => expect(at()).toBe("/events?event=e1&part=people"));
+    },
+  );
 
   it("leaves someone reading People there when minutes land later", async () => {
     state.minutes = { status: "none" };
-    state.params = new URLSearchParams("event=e1&tab=people");
+    setAddress("/events?event=e1&tab=people");
     const { rerender } = render(<EventPage eventId="e1" />);
     state.minutes = posted();
     rerender(<EventPage eventId="e1" />);
     expect(screen.getByText("In short")).toBeTruthy();
-    expect(state.replace).not.toHaveBeenCalledWith(
-      expect.objectContaining({ part: "people" }),
-    );
+    expect(at()).not.toContain("part=");
   });
 
   it("offers Edit minutes in the ⋯ only to whoever may edit them", async () => {
@@ -770,7 +826,7 @@ describe("a meeting's minutes on its event page", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: /Edit minutes/ }),
     );
-    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
+    expect(at()).toBe("/events?minutes=m1");
   });
 
   it("offers no minutes to start at a study session", () => {
@@ -820,7 +876,7 @@ const transcript = (text: string): MinutesPartData => ({
 
 describe("a part of the minutes on its own page", () => {
   it("opens from the address in place of the event", () => {
-    state.params = new URLSearchParams("event=e1&part=announcements");
+    setAddress("/events?event=e1&part=announcements");
     state.part = {
       status: "ready",
       meetingId: "m1",
@@ -835,7 +891,7 @@ describe("a part of the minutes on its own page", () => {
         ],
       },
     };
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Announcements" }),
     ).toBeTruthy();
@@ -844,15 +900,15 @@ describe("a part of the minutes on its own page", () => {
   });
 
   it("ignores a part it doesn't know, and opens the event", () => {
-    state.params = new URLSearchParams("event=e1&part=decisions");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=decisions");
+    render(<CalendarRecord />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Chapter" }),
     ).toBeTruthy();
   });
 
   it("reads Discussion by topic", () => {
-    state.params = new URLSearchParams("event=e1&part=discussion_log");
+    setAddress("/events?event=e1&part=discussion_log");
     state.part = {
       status: "ready",
       meetingId: "m1",
@@ -869,7 +925,7 @@ describe("a part of the minutes on its own page", () => {
         ],
       },
     };
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     expect(
       screen.getByRole("heading", { level: 2, name: "Kitchen crews" }),
     ).toBeTruthy();
@@ -877,11 +933,11 @@ describe("a part of the minutes on its own page", () => {
   });
 
   it("finds in the transcript, marking the words, and says when nothing matches", async () => {
-    state.params = new URLSearchParams("event=e1&part=transcript");
+    setAddress("/events?event=e1&part=transcript");
     state.part = transcript(
       "Elias Brandt: Next is kitchen crews.\nSpeaker 4: Does that mean more nights?",
     );
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     expect(
       screen.getByText("Chapter · Sunday, November 29 · 2 voices"),
     ).toBeTruthy();
@@ -900,19 +956,19 @@ describe("a part of the minutes on its own page", () => {
   });
 
   it("goes back to the meeting with its back arrow", async () => {
-    state.params = new URLSearchParams("event=e1&part=transcript");
+    setAddress("/events?event=e1&part=transcript");
     state.part = transcript("Speaker 1: Hello.");
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     await userEvent.click(
       screen.getByRole("button", { name: /Back to Chapter/ }),
     );
-    expect(state.close).toHaveBeenCalledWith(["part"]);
+    expect(at()).toBe("/events?event=e1");
   });
 
   it("says when the part isn't in these minutes", () => {
-    state.params = new URLSearchParams("event=e1&part=old_business");
+    setAddress("/events?event=e1&part=old_business");
     state.part = { status: "gone" };
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     expect(
       screen.getByText("This part of the minutes isn't here."),
     ).toBeTruthy();
@@ -922,8 +978,8 @@ describe("a part of the minutes on its own page", () => {
 describe("a posted meeting's Tasks and People (3B3)", () => {
   it("lists open, done and not-yet-task items, three at a time", async () => {
     state.part = tasksPart();
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     expect(screen.getByText("5 · 1 overdue")).toBeTruthy();
     expect(screen.getByText("Send the budget")).toBeTruthy();
     expect(screen.queryByText("Print programs")).toBeNull();
@@ -941,8 +997,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("shows All or Mine off the word in the list's heading, never a switcher over it", async () => {
     state.part = tasksPart();
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     await userEvent.click(row("Whose tasks, All"));
     await userEvent.click(screen.getByRole("option", { name: /Mine/ }));
     expect(screen.getByText("Send the budget")).toBeTruthy();
@@ -955,8 +1011,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("reads Not tasks yet rows only, for a member who can't give tasks (#6062)", () => {
     state.part = tasksPart();
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     expect(screen.getByText("Think about spring")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Assign Think about spring/ }),
@@ -970,8 +1026,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("makes nothing when Assign is left without Done (#6062)", async () => {
     state.part = makeable();
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
@@ -992,12 +1048,12 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("assigns a Not tasks yet row to the people ticked once the finder closes (#6062)", async () => {
     state.part = makeable();
-    state.params = new URLSearchParams("event=e1&part=tasks");
+    setAddress("/events?event=e1&part=tasks");
     state.make.mockResolvedValue({
       index: 9,
       task: { id: "t9", who: { assignee_ids: ["tess"] } },
     });
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     // Only the row never made a task offers it.
     expect(
       screen.queryByRole("button", { name: /Assign Send the budget/ }),
@@ -1029,12 +1085,12 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("says when the item was already a task for someone else (#6062)", async () => {
     state.part = makeable();
-    state.params = new URLSearchParams("event=e1&part=tasks");
+    setAddress("/events?event=e1&part=tasks");
     state.make.mockResolvedValue({
       index: 9,
       task: { id: "t9", who: { assignee_ids: ["sam"] } },
     });
-    render(<EventsPlace />);
+    render(<CalendarRecord />);
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
@@ -1055,16 +1111,14 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("makes a task from the row's button on New task's form, saved through the minutes (#6062)", async () => {
     // The minutes' day stands even once it has passed (2020: always past).
-    state.part = makeable({ owner_user_id: "sam", due_date: "2020-12-18" });
-    state.params = new URLSearchParams("event=e1&part=tasks");
+    const owner = "6f1d2c3b-4a59-4e68-8f77-0a1b2c3d4e5f";
+    state.part = makeable({ owner_user_id: owner, due_date: "2020-12-18" });
     state.make.mockResolvedValue({
       index: 9,
-      task: { id: "t9", who: { assignee_ids: ["sam"] } },
+      task: { id: "t9", who: { assignee_ids: [owner] } },
     });
-    render(<EventsPlace />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Make a task of Think about spring" }),
-    );
+    beside("/events?event=e1&part=tasks");
+    await userEvent.click(row("Make a task of Think about spring"));
     expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
@@ -1080,16 +1134,17 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
         index: 9,
         body: {
           text: "Think about spring",
-          assignee_ids: ["sam"],
+          assignee_ids: [owner],
           title: "Think about spring",
           due_date: "2020-12-18",
         },
       }),
     );
-    // Back on the meeting.
+    // Back on the meeting's Tasks.
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Make a task" })).toBeNull(),
     );
+    expect(at()).toBe("/events?event=e1&part=tasks");
   });
 
   it("shows a reader who came and who didn't", () => {
@@ -1109,8 +1164,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
         { userId: "u2", name: "Jordan Ellis", avatarUrl: null, status: "late" },
       ],
     };
-    state.params = new URLSearchParams("event=e1&part=people");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=people");
+    render(<CalendarRecord />);
     expect(screen.getByText("Didn't come")).toBeTruthy();
     expect(screen.getByText("Came")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Late" })).toBeTruthy();
@@ -1121,8 +1176,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("says nothing about tasks until their marks are read", () => {
     state.part = tasksPart({ status: "loading" });
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     expect(screen.getByLabelText("Loading the tasks")).toBeTruthy();
     expect(screen.queryByText(/· Suggested/)).toBeNull();
   });
@@ -1135,8 +1190,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       retrying: false,
       retry,
     });
-    state.params = new URLSearchParams("event=e1&part=tasks");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=tasks");
+    render(<CalendarRecord />);
     expect(screen.getByText("Couldn't load these tasks")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
     expect(retry).toHaveBeenCalled();
@@ -1154,8 +1209,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
         status: "here",
       })),
     };
-    state.params = new URLSearchParams("event=e1&part=people");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=people");
+    render(<CalendarRecord />);
     expect(screen.getByText("Member 7")).toBeTruthy();
     expect(screen.queryByText("Member 8")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show all 10" }));
@@ -1172,8 +1227,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     };
     // `useMinutesPeople` reads nothing for the taker.
     state.people = null;
-    state.params = new URLSearchParams("event=e1&part=people");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=people");
+    render(<CalendarRecord />);
     expect(screen.getByText("Marking attendance")).toBeTruthy();
     expect(screen.queryByText("Didn't come")).toBeNull();
     expect(
@@ -1184,8 +1239,8 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
   it("keeps the event's own people where the chapter shows readers no attendance", () => {
     state.minutes = posted();
     state.people = null;
-    state.params = new URLSearchParams("event=e1&part=people");
-    render(<EventsPlace />);
+    setAddress("/events?event=e1&part=people");
+    render(<CalendarRecord />);
     expect(screen.getByText("Who's coming")).toBeTruthy();
   });
 });
@@ -1334,7 +1389,7 @@ describe("the author's own draft, written on its meeting's page (3B7)", () => {
     expect(state.toast).toHaveBeenCalledWith({
       line: MINUTES_PAGE_EDITOR_COPY.postedToast,
     });
-    expect(state.replace).not.toHaveBeenCalled();
+    expect(at()).toBe("/events?event=e1");
   });
 
   it("says nothing when the post didn't land", async () => {
@@ -1346,18 +1401,30 @@ describe("the author's own draft, written on its meeting's page (3B7)", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
-  it("asks before leaving words someone else's save kept from saving", async () => {
+  it("asks before its X lets go of words someone else's save kept from saving", async () => {
     const { discard, keep, title } = UNSAVED_CHANGES_WORDS;
-    state.minutes = draftMinutes(items, { stale: true, dirty: true });
-    render(<EventPage eventId="e1" />);
-    const back = screen.getByRole("button", { name: /Back to Calendar/ });
+    const revert = vi.fn();
+    state.minutes = draftMinutes(items, { stale: true, unsent: true, revert });
+    beside();
+    const back = screen.getByRole("button", { name: "Close Chapter" });
     await userEvent.click(back);
-    expect(state.routerReplace).not.toHaveBeenCalled();
+    expect(at()).toBe("/events?event=e1");
     expect(screen.getByText(title)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: keep }));
+    expect(revert).not.toHaveBeenCalled();
     await userEvent.click(back);
     await userEvent.click(screen.getByRole("button", { name: discard }));
-    expect(state.routerReplace).toHaveBeenCalled();
+    expect(revert).toHaveBeenCalled();
+    expect(at()).toBe("/events");
+  });
+
+  it("leaves by Escape without asking: the words are kept", async () => {
+    const revert = vi.fn();
+    state.minutes = draftMinutes(items, { stale: true, unsent: true, revert });
+    beside();
+    await userEvent.keyboard("{Escape}");
+    expect(at()).toBe("/events");
+    expect(revert).not.toHaveBeenCalled();
   });
 
   it("says someone else saved, and offers their version", async () => {
@@ -1627,7 +1694,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     const shown = card();
     state.card = shown;
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Bring two folding tables" }),
     );
@@ -1639,9 +1707,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Change before creating" }),
     );
-    expect(
-      screen.getByRole("heading", { name: "Change before creating" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "New task" })).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
         .value,
@@ -1700,7 +1766,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       whoLabel: "Everyone invited",
     });
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Bring two folding tables" }),
     );
@@ -1842,7 +1909,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     });
     state.card = shown;
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["events:create", "members:view"];
+    beside();
     expect(screen.getByText("Rush postering night")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Same event" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create task" })).toBeNull();
@@ -1850,17 +1918,21 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(screen.getByRole("button", { name: /^Time\?/ })).toBeTruthy();
     expect(screen.getByLabelText("Who's coming: Everyone")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Create event" }));
-    expect(shown.eventSeed).toHaveBeenCalled();
-    // The page draws New event in the minutes' place, on the card's seed.
+    // With a link to the minutes, whatever is open beside them.
+    expect(shown.eventSeed).toHaveBeenCalledWith(
+      `${window.location.origin}/meetings/m1`,
+    );
+    // New event opens beside the minutes, on the card's seed.
     expect(
-      await screen.findByText("New event on suggestion-event:s1 as a pane"),
+      await screen.findByText("New event on suggestion-event:s1"),
     ).toBeTruthy();
-    // Making the event there names it on the suggestion, and the page comes back.
+    // Making the event there names it on the suggestion, and the form closes.
     await userEvent.click(screen.getByRole("button", { name: "Make it" }));
     expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Rush postering night");
-    expect(
-      await screen.findByRole("region", { name: "Suggested tasks" }),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByText("New event on suggestion-event:s1")).toBeNull(),
+    );
+    expect(at()).toBe("/events?event=e1");
   });
 });
 
@@ -1879,13 +1951,14 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
   };
 
   beforeEach(() => {
-    state.params = new URLSearchParams("meeting=m1");
+    setAddress("/meetings/m1");
+    state.meeting = { event_id: null, status: "posted" };
     state.meetingMinutes = { status: "loading" };
   });
 
   it("opens at /events?meeting= as an event's page reads, with its name and day on its ticket", () => {
     state.meetingMinutes = noEvent();
-    render(<EventsPlace />);
+    render(<MeetingRecord />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Retreat planning" }),
     ).toBeTruthy();
@@ -1900,71 +1973,462 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
 
   it("offers Link a meeting on its ticket to whoever may edit them", () => {
     state.meetingMinutes = noEvent({ canEdit: true });
-    render(<EventsPlace />);
+    render(<MeetingRecord />);
     expect(screen.getByText("Link button")).toBeTruthy();
   });
 
   it("draws the suggested-task card, as an event's page does", () => {
     state.card = card();
     state.meetingMinutes = noEvent();
-    render(<EventsPlace />);
+    render(<MeetingRecord />);
     expect(
       screen.getByRole("region", { name: "Suggested tasks" }),
     ).toBeTruthy();
   });
 
-  it("sends minutes with an event, or a draft, on to where they open", async () => {
-    state.meetingMinutes = {
-      status: "elsewhere",
-      meeting: { id: "m1", event_id: "e1", status: "posted" },
-    };
-    render(<EventsPlace />);
-    await waitFor(() =>
-      expect(state.routerReplace).toHaveBeenCalledWith("/events?event=e1"),
-    );
-    cleanup();
-    state.meetingMinutes = {
-      status: "elsewhere",
-      meeting: { id: "m1", event_id: null, status: "draft" },
-    };
-    render(<EventsPlace />);
-    await waitFor(() =>
-      expect(state.routerReplace).toHaveBeenCalledWith("/events?minutes=m1"),
-    );
-  });
-
   it("says minutes that are gone are gone, and goes back to Calendar", async () => {
     state.meetingMinutes = { status: "none" };
-    render(<EventsPlace />);
+    inShell({
+      at: "/events",
+      draw: ({ address }) =>
+        address.startsWith("/meetings/") ? (
+          <MeetingRecord />
+        ) : (
+          <Link href="/meetings/m1">A link to them</Link>
+        ),
+    });
+    await userEvent.click(screen.getByText("A link to them"));
     expect(screen.getByText("These minutes aren't here.")).toBeTruthy();
     await userEvent.click(
       screen.getByRole("button", { name: /Back to Calendar/ }),
     );
-    expect(state.routerPush).toHaveBeenCalledWith("/events");
+    expect(at()).toBe("/events");
+  });
+
+  it("says nothing of their people isn't here before they are read", async () => {
+    setAddress("/meetings/m1?part=people");
+    state.meeting = undefined;
+    state.meetingPart = { status: "loading" };
+    const { rerender } = render(<MeetingRecord />);
+    expect(screen.queryByText(MINUTES_PAGE_COPY.partGone)).toBeNull();
+    const retry = vi.fn();
+    state.meetingPart = {
+      status: "error",
+      error: { status: 500 },
+      retrying: false,
+      retry,
+    };
+    rerender(<MeetingRecord key="failed" />);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it("opens a Notes row's part on its own page by the minutes' id", async () => {
     state.meetingMinutes = noEvent();
-    state.params = new URLSearchParams("meeting=m1&part=transcript");
+    setAddress("/meetings/m1/transcript");
     // The event's read says nothing here: only the minutes' own is drawn.
     state.part = { status: "gone" };
     state.meetingPart = transcript("Speaker 1: Welcome.");
-    state.partElsewhere = null;
-    render(<EventsPlace />);
+    render(<MeetingRecord />);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("searchbox")).toBeTruthy();
   });
+});
 
-  it("takes a part of minutes that have an event now on to their event's page", async () => {
-    state.params = new URLSearchParams("meeting=m1&part=transcript");
-    state.meetingPart = { status: "loading" };
-    state.partElsewhere = { id: "m1", event_id: "e1", status: "posted" };
-    render(<EventsPlace />);
+describe("where a press in the minutes opens", () => {
+  const head = (name: string) =>
+    screen.getByRole("heading", { level: 1, name });
+  const spots = (...things: Element[]) => things.map(spotOf);
+  /** A close is the browser's Back, which answers a moment later. */
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
+  const TASKS_PART = "/events?event=e1&part=tasks";
+
+  beforeEach(() => {
+    state.minutes = posted({ canAdd: true, canEdit: true });
+    state.meeting = { event_id: "e1", status: "posted" };
+  });
+
+  it("opens a part inside the minutes, at the size they are, and goes back to them", async () => {
+    state.part = tasksPart();
+    beside();
+    await userEvent.click(row(/^Tasks/));
+    expect(spots(head("Tasks"), screen.getByText("/events"))).toEqual([
+      "side",
+      "middle",
+    ]);
+    // Every way out of it is the meeting's.
+    await userEvent.click(screen.getByRole("button", { name: "Expand Tasks" }));
+    expect(spotOf(head("Tasks"))).toBe("middle");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Chapter" }),
+    );
+    await settle();
+    expect(spotOf(head("Chapter"))).toBe("middle");
+  });
+
+  it("gives the transcript the middle, with the minutes at its side", async () => {
+    state.part = transcript("Speaker 1: Hello.");
+    beside();
+    await userEvent.click(row(/^Transcript/));
+    expect(spots(head("Transcript"), head("Chapter"))).toEqual([
+      "middle",
+      "side",
+    ]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Chapter" }),
+    );
+    await settle();
+    expect(at()).toBe("/events?event=e1");
+    expect(spots(head("Chapter"), screen.getByText("/events"))).toEqual([
+      "side",
+      "middle",
+    ]);
+  });
+
+  it("opens the reader's own task beside them", async () => {
+    beside();
+    await userEvent.click(
+      screen.getByRole("link", { name: /^Bring two folding tables/ }),
+    );
+    expect(spots(screen.getByText("/events?task=t1"), head("Chapter"))).toEqual(
+      ["side", "middle"],
+    );
+  });
+
+  it("opens an event that is coming up in their pane, and Back returns to them", async () => {
+    beside();
+    await userEvent.click(
+      screen.getByRole("link", { name: /^Power Point Night/ }),
+    );
+    expect(
+      spots(screen.getByText("/events?event=e2"), screen.getByText("/events")),
+    ).toEqual(["side", "middle"]);
+    await goBack();
+    expect(spotOf(head("Chapter"))).toBe("side");
+  });
+
+  it.each([
+    [
+      "Add on a date with no event",
+      () =>
+        userEvent.click(
+          row(MINUTES_PAGE_COPY.addLabel("Composite photo retake")),
+        ),
+      "/events?new=1&day=2026-12-09",
+    ],
+    [
+      "Edit minutes",
+      async () => {
+        await userEvent.click(row("More for Chapter"));
+        await userEvent.click(
+          screen.getByRole("menuitem", { name: /Edit minutes/ }),
+        );
+      },
+      "/events?minutes=m1",
+    ],
+  ])("%s takes the middle, with them at its side", async (_, press, opens) => {
+    beside();
+    await press();
+    expect(spots(screen.getByText(opens), head("Chapter"))).toEqual([
+      "middle",
+      "side",
+    ]);
+  });
+
+  it.each([
+    ["a task", "Book the DJ, Ada", "/events?task=t8"],
+    ["an event", /^Rush postering/, "/events?event=e7"],
+  ])(
+    "opens %s made from the meeting beside its Tasks",
+    async (_, name, opens) => {
+      state.part = tasksPart({
+        ...TASKS,
+        done: [
+          ...TASKS.done,
+          {
+            ...task(10, "Rush postering", null, "Saturday"),
+            event: { id: "e7" },
+          },
+        ] as ReadyTasks["done"],
+      });
+      beside(TASKS_PART);
+      await userEvent.click(screen.getByRole("link", { name }));
+      expect(spots(screen.getByText(opens), head("Tasks"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    },
+  );
+
+  it("opens Make a task over the meeting's Tasks with no room beside them", async () => {
+    state.part = makeable();
+    beside(TASKS_PART, "narrow");
+    await userEvent.click(row("Make a task of Think about spring"));
+    expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
+    expect(spotOf(head("Tasks"))).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Tasks" }),
+    );
+    await settle();
+    expect(spotOf(head("Tasks"))).toBe("middle");
+  });
+
+  const makeATask = async () => {
+    state.part = makeable();
+    beside(TASKS_PART);
+    await userEvent.click(row("Make a task of Think about spring"));
+  };
+  const changeFirst = async () => {
+    state.card = card();
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
+    await userEvent.click(row("More for Bring two folding tables"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+  };
+  const createEvent = async () => {
+    state.card = card({ kind: "event", eventName: "Rush postering night" });
+    state.permissions = ["events:create", "members:view"];
+    beside();
+    await userEvent.click(row("Create event"));
+  };
+  const taskForm = () => screen.queryByRole("textbox", { name: "Task name" });
+  const eventForm = () =>
+    screen.queryByText("New event on suggestion-event:s1");
+
+  describe.each([
+    [
+      "Make a task",
+      makeATask,
+      taskForm,
+      "/events?new=task&minutes=m1&item=9",
+      { on: TASKS_PART, head: "Tasks" },
+    ],
+    [
+      "Change before creating",
+      changeFirst,
+      taskForm,
+      "/events?new=task&minutes=m1&suggestion=s1",
+      { on: "/events?event=e1", head: "Chapter" },
+    ],
+    [
+      "Create event",
+      createEvent,
+      eventForm,
+      "/events?new=1&minutes=m1&suggestion=s1",
+      { on: "/events?event=e1", head: "Chapter" },
+    ],
+  ])("%s", (_, press, form, address, minutes) => {
+    it("opens its form beside them, at an address of its own", async () => {
+      await press();
+      expect(at()).toBe(address);
+      expect(spots(form()!, head(minutes.head))).toEqual(["side", "middle"]);
+    });
+
+    it.each([
+      ["Back", goBack],
+      [
+        "Escape",
+        async () => {
+          // In a field, the key is the field's.
+          act(() => (document.activeElement as HTMLElement).blur());
+          await userEvent.keyboard("{Escape}");
+          await settle();
+        },
+      ],
+    ])("closes only the form on %s", async (_way, leave) => {
+      await press();
+      await leave();
+      expect(form()).toBeNull();
+      expect(at()).toBe(minutes.on);
+      expect(spots(head(minutes.head), screen.getByText("/events"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    });
+
+    it("opens again from its address", async () => {
+      await press();
+      cleanup();
+      beside(address);
+      expect(form()).toBeTruthy();
+    });
+  });
+
+  it("keeps what was typed in a suggestion's form for when it is opened again", async () => {
+    await changeFirst();
+    await userEvent.type(taskForm()!, " and chairs");
+    await goBack();
+    await userEvent.click(row("More for Bring two folding tables"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+    expect(taskForm()).toHaveProperty(
+      "value",
+      "Bring two folding tables and chairs",
+    );
+    // The X asks before it is let go.
+    await userEvent.click(row("Close New task"));
+    expect(screen.getByText(UNSAVED_CHANGES_WORDS.title)).toBeTruthy();
+  });
+
+  it("leaves a suggestion someone decided, and says so", async () => {
+    state.permissions = ["tasks:manage", "members:view"];
+    beside("/events?new=task&minutes=m1&suggestion=s1");
     await waitFor(() =>
-      expect(state.routerReplace).toHaveBeenCalledWith(
-        "/events?event=e1&part=transcript",
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
       ),
     );
-    state.partElsewhere = null;
+    expect(at()).toBe("/meetings/m1");
+  });
+
+  it.each(["new=task", "new=1"])(
+    "leaves the form of %s once the member decides its suggestion",
+    async (form) => {
+      state.permissions = ["tasks:manage", "events:create", "members:view"];
+      state.card = card({});
+      beside(`/events?${form}&minutes=m1&suggestion=s1`);
+      act(() => state.decide!("here"));
+      await waitFor(() => expect(at()).toBe("/meetings/m1"));
+      expect(state.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
+      );
+    },
+  );
+
+  it.each([
+    ["new=task", taskForm],
+    ["new=1", eventForm],
+  ])(
+    "says someone else decided the suggestion of %s, and keeps its form",
+    async (of, form) => {
+      state.permissions = ["tasks:manage", "events:create", "members:view"];
+      state.card = card({
+        eventSeed: () => ({ key: "suggestion-event:s1", draft: {} as never }),
+      });
+      const address = `/events?${of}&minutes=m1&suggestion=s1`;
+      beside(address);
+      const open = form();
+      expect(open).toBeTruthy();
+      act(() => state.decide!("elsewhere"));
+      expect(state.toast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
+      );
+      expect(at()).toBe(address);
+      expect(form()).toBe(open);
+    },
+  );
+
+  it("opens a look-alike, or the one a suggestion became, beside them", async () => {
+    state.card = card({
+      match: {
+        kind: "task",
+        task: {
+          id: "t9",
+          title: "Bring folding tables",
+          status: "TODO",
+          due: null,
+          points_awarded: false,
+          sent_back_at: null,
+        },
+      },
+      sameAsMatch: vi.fn(async () => ({
+        ok: true as const,
+        line: "Noted",
+        open: { kind: "task" as const, id: "t10" },
+      })),
+    });
+    beside();
+    await userEvent.click(
+      screen.getByRole("link", { name: /^Bring folding tables/ }),
+    );
+    expect(spots(screen.getByText("/events?task=t9"), head("Chapter"))).toEqual(
+      ["side", "middle"],
+    );
+    await userEvent.click(row("Same task"));
+    await waitFor(() => expect(state.toast).toHaveBeenCalled());
+    act(() => state.toast.mock.lastCall![0].action.onAction());
+    expect(
+      spots(screen.getByText("/events?task=t10"), head("Chapter")),
+    ).toEqual(["side", "middle"]);
+  });
+
+  /** A suggestion that is an event, and the one the chapter has like it. */
+  const alikeEvent = () =>
+    card({
+      kind: "event",
+      eventName: "Rush postering night",
+      match: {
+        kind: "event",
+        event: {
+          id: "e8",
+          name: "Rush postering",
+          start_time: "2026-12-12T23:00:00Z",
+        },
+      } as SuggestedTaskCard["match"],
+      sameAsMatch: vi.fn(async () => ({
+        ok: true as const,
+        line: "Noted",
+        open: { kind: "event" as const, id: "e8" },
+      })),
+      madeEvent: vi.fn(async () => ({
+        ok: true as const,
+        line: "Created",
+        open: { kind: "event" as const, id: "e9" },
+      })),
+    });
+  const openFromToast = async () => {
+    await waitFor(() => expect(state.toast).toHaveBeenCalled());
+    act(() => state.toast.mock.lastCall![0].action.onAction());
+  };
+
+  it.each([
+    [
+      "the one it is like",
+      () =>
+        userEvent.click(screen.getByRole("link", { name: /^Rush postering/ })),
+      "/events?event=e8",
+    ],
+    [
+      "the one it turned out to be",
+      async () => {
+        await userEvent.click(row("Same event"));
+        await openFromToast();
+      },
+      "/events?event=e8",
+    ],
+  ])(
+    "opens %s, an event, beside the event whose minutes they are",
+    async (_, press, opens) => {
+      state.permissions = ["events:create", "members:view"];
+      state.card = alikeEvent();
+      beside();
+      await press();
+      expect(spots(screen.getByText(opens), head("Chapter"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    },
+  );
+
+  it("opens the event made from one at their side, and goes back to them", async () => {
+    state.permissions = ["events:create", "members:view"];
+    state.card = alikeEvent();
+    beside();
+    await userEvent.click(row("Create event"));
+    await userEvent.click(row("Make it"));
+    await settle();
+    await openFromToast();
+    expect(spotOf(screen.getByText("/events?event=e9"))).toBe("side");
+    await goBack();
+    await waitFor(() => expect(spotOf(head("Chapter"))).toBe("side"));
   });
 });

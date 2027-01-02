@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -27,6 +27,7 @@ import {
   SHARED_UNCHECKED_REFUSAL,
 } from "@repo/validation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
 import { OtherChaptersPane } from "./other-chapters";
 
 /** The panes over a real client whose answers a test sets: the rules are theirs. */
@@ -88,6 +89,24 @@ const PATHS = {
 
 const on = { picked: vi.fn(), request: vi.fn(), back: vi.fn() };
 
+const nothing = () => undefined;
+/** New message, open in the middle: what was opened last. */
+const MIDDLE: PaneFrame = {
+  spot: "middle",
+  aside: false,
+  taken: false,
+  room: true,
+  back: null,
+  onClose: null,
+  resize: null,
+  top: true,
+  cameBack: () => false,
+  onNamed: nothing,
+  onCovered: () => nothing,
+  onOwnPane: nothing,
+  onClearSide: nothing,
+};
+
 /**
  * The panes with the address they are drawn for, in a shell that reads the
  * channels: the list between chapters follows them.
@@ -120,7 +139,9 @@ function open(start: string = OTHER_CHAPTERS_ALL) {
       }
     >
       <FrappClientProvider client={client} chapterId="chapter">
-        <Panes start={start} />
+        <PaneFrameContext value={MIDDLE}>
+          <Panes start={start} />
+        </PaneFrameContext>
       </FrappClientProvider>
     </QueryClientProvider>,
   );
@@ -360,9 +381,10 @@ describe("one other chapter", () => {
     expect(inTo()).toEqual([]);
   });
 
-  it("goes back to the list on Escape", async () => {
+  it("goes back to the list on Escape, wherever the focus is", async () => {
     open("delta");
     await screen.findByRole("heading", { name: "Delta Nu Rho" });
+    act(() => (document.activeElement as HTMLElement).blur());
     await userEvent.keyboard("{Escape}");
     expect(await chapter("Alpha Theta Rho")).toBeInTheDocument();
     expect(on.back).not.toHaveBeenCalled();

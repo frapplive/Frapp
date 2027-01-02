@@ -34,32 +34,19 @@ const { router, version, chunks, fetched, stub, settingsCode } = vi.hoisted(
 );
 
 vi.mock("next/navigation", async () => {
-  const React = await import("react");
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
   return {
     useRouter: () => router,
     // Next folds pushState into its router, so the path follows it.
     usePathname: () => {
-      const [path, setPath] = React.useState(window.location.pathname);
-      React.useEffect(() => {
-        const { pushState, replaceState } = window.history;
-        const follow = (of: typeof pushState) =>
-          function followed(
-            this: History,
-            ...args: Parameters<History["pushState"]>
-          ) {
-            of.apply(this, args);
-            setPath(window.location.pathname);
-          };
-        window.history.pushState = follow(pushState);
-        window.history.replaceState = follow(replaceState);
-        return () => {
-          Object.assign(window.history, { pushState, replaceState });
-        };
-      }, []);
-      return path;
+      useAddressSearchParams();
+      return window.location.pathname;
     },
+    useSearchParams: useAddressSearchParams,
   };
 });
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("next/link", () => ({
   default: ({
     href,
@@ -90,22 +77,22 @@ vi.mock("../chat/chat-pages", () => ({
   ChatPage: () => <h1>Chat page</h1>,
   MessagesPage: () => <h1>Messages page</h1>,
 }));
-vi.mock("../events/events-place", () => ({
-  EventsPlace: () => <h1>Calendar page</h1>,
+vi.mock("../calendar/calendar-place", () => ({
+  CalendarPlace: () => <h1>Calendar page</h1>,
 }));
-vi.mock("../events/meeting-address", () => ({
-  MeetingAddress: ({
-    meetingId,
-    part,
-  }: {
-    meetingId: string;
-    part: string;
-  }) => <h1>{`${meetingId} ${part}`}</h1>,
+vi.mock("../events/calendar-record", () => ({
+  CalendarRecord: () => <h1>An event of Calendar</h1>,
+}));
+vi.mock("../events/meeting-record", () => ({
+  MeetingRecord: function Meeting() {
+    return <h1>{`Minutes at ${usePathname()}`}</h1>;
+  },
 }));
 vi.mock("../directory/directory-page", () => ({
-  DirectoryPage: ({ own }: { own?: boolean }) => (
-    <h1>{own ? "Your profile" : "Directory page"}</h1>
-  ),
+  DirectoryPage: () => <h1>Directory page</h1>,
+}));
+vi.mock("../profile/profile-page", () => ({
+  ProfilePage: () => <h1>Your profile</h1>,
 }));
 vi.mock("../settings/settings-window", () => ({
   SettingsWindow: function Settings() {
@@ -155,16 +142,11 @@ vi.mock("../root/frapp-error", () => ({
 }));
 vi.mock("./system-pages", () => ({ FrappLoading: () => <p>Loading</p> }));
 
-import { Link, useRouter } from "@repo/ui/web/page-move";
+import { Link, usePathname, useRouter } from "@repo/ui/web/page-move";
 import { noteTriedVersion, takeReloadNote } from "../new-version/reload-note";
-import { isOpeningPage } from "./opening";
-import {
-  PageAtAddress,
-  PageMovesProvider,
-  pageDrawnAt,
-  useKeepPagesReady,
-} from "./page-views";
+import { drawnAt, useKeepPagesReady } from "./page-views";
 import { routePages } from "./route-pages";
+import { ScreenPanes, ScreenProvider } from "./screen-panes";
 
 let push: (href: string) => void;
 function Router() {
@@ -181,14 +163,14 @@ async function open(address: string) {
   await act(async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <PageMovesProvider>
+        <ScreenProvider>
           <Router />
           <Link href="/events?event=e1">An event</Link>
           <Link href="/nowhere">Nowhere</Link>
-          <PageAtAddress>
+          <ScreenPanes panel={null}>
             <h1>What Next drew</h1>
-          </PageAtAddress>
-        </PageMovesProvider>
+          </ScreenPanes>
+        </ScreenProvider>
       </QueryClientProvider>,
     );
   });
@@ -226,7 +208,7 @@ describe("the pages the shell draws", () => {
       .map(({ route }) => route)
       .filter(
         (route) =>
-          !pageDrawnAt(
+          !drawnAt(
             route
               .replace("/settings/[page]", "/settings/account")
               .replace("/settings/chapter/[page]", "/settings/chapter/roles")
@@ -241,13 +223,17 @@ describe("the pages the shell draws", () => {
     await open("/chat");
     expect(await screen.findByText("Chat page")).toBeInTheDocument();
     await press(screen.getByText("An event"));
-    expect(await screen.findByText("Calendar page")).toBeInTheDocument();
+    expect(await screen.findByText("An event of Calendar")).toBeInTheDocument();
+    // Beside the page it was pressed on.
+    expect(screen.getByText("Chat page")).toBeInTheDocument();
     expect(window.location.href).toContain("/events?event=e1");
-    expect(document.title).toBe("Calendar · Frapp");
+    expect(document.title).toBe("Event · Frapp");
     await go("/profile");
     expect(await screen.findByText("Your profile")).toBeInTheDocument();
     await go("/meetings/m1/transcript");
-    expect(await screen.findByText("m1 transcript")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Minutes at /meetings/m1/transcript"),
+    ).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByText("An event")).toHaveAttribute(
       "data-prefetch",
@@ -278,16 +264,6 @@ describe("the pages the shell draws", () => {
     expect(
       await screen.findByText("Settings opened at /settings/chapter/billing"),
     ).toBeInTheDocument();
-  });
-
-  it("says so to what closes itself on a press elsewhere (#8669)", async () => {
-    await open("/members?member=u1");
-    let during = false;
-    await act(async () => {
-      push("/events");
-      during = isOpeningPage();
-    });
-    expect(during).toBe(true);
   });
 
   it("draws what Next did at an address it has no page for", async () => {
@@ -378,20 +354,25 @@ describe("getting pages ready", () => {
       window.setTimeout(run),
     );
     renderHook(() => useKeepPagesReady());
-    await waitFor(() =>
-      expect([...fetched].sort()).toEqual([
-        "BackworkUploadPage",
-        "ChaptersPage",
-        "CouncilEventsPage",
-        "CouncilRecruitmentPage",
-        "RecruitmentPage",
-        "ResourcesPage",
-        "SetupPage",
-        "SuggestionsPage",
-        "WhatsNewPage",
-      ]),
+    await waitFor(
+      () =>
+        expect([...fetched].sort()).toEqual([
+          "BackworkUploadPage",
+          "ChaptersPage",
+          "CouncilEventsPage",
+          "CouncilRecruitmentPage",
+          "RecruitmentPage",
+          "ResourcesPage",
+          "SetupPage",
+          "SuggestionsPage",
+          "WhatsNewPage",
+        ]),
+      // The records' own code is the real one here, and slow to read.
+      { timeout: 30_000 },
     );
     // Settings' own pages come once every place is here.
-    await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled());
-  });
+    await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled(), {
+      timeout: 5_000,
+    });
+  }, 40_000);
 });

@@ -9,6 +9,7 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { eventWebHref, minutesEditorWebHref } from "@repo/validation";
+import { useMeetingOpen } from "../events/open-meeting";
 import type { useResourceMenu } from "./resource-menu";
 import { PressedMeeting } from "@repo/ui/web/day-ticket";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -31,6 +32,10 @@ export function MeetingTicket({
   writing?: MeetingWriting;
 }) {
   const router = useRouter();
+  const current = useMeetingOpen(
+    row.kind === "to-write" ? row.event.id : row.eventId,
+    row.kind === "to-write" ? null : row.meetingId,
+  );
   const take = meetingTake(row, {
     finish: (meetingId) => router.push(minutesEditorWebHref(meetingId)),
     writing,
@@ -54,6 +59,7 @@ export function MeetingTicket({
           ? eventWebHref(row.event.id)
           : minutesOpeningWebHref(minutesRowOpening(row))
       }
+      current={current}
     />
   );
 }

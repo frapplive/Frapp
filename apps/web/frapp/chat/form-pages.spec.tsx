@@ -6,6 +6,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 /**
@@ -47,10 +48,11 @@ vi.mock("../settings/reports-export", () => ({
 }));
 
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
-import { FORM_PAGE_WORDS, type FormPageView } from "@repo/chat-core/forms";
+import { FORM_PAGE_WORDS, readFormPayload } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
 import { UNSAVED_CHANGES_WORDS, EMPTY_PLACES } from "@repo/validation";
-import { FormPagePane } from "./form-pages";
+import { FormPagePane, FormResponsesPane } from "./form-pages";
+import { InSidePane } from "@/tests/in-side-pane";
 
 const NOW = new Date(2026, 11, 1, 12, 0);
 
@@ -108,25 +110,45 @@ const client = {
   }),
 };
 
-function draw(view: FormPageView, row: ChatMessage = formRow()) {
+const inClient = (pane: ReactNode, queryClient: QueryClient) => (
+  <QueryClientProvider client={queryClient}>
+    <FrappClientProvider client={client as never} chapterId="chapter">
+      {pane}
+    </FrappClientProvider>
+  </QueryClientProvider>
+);
+
+const newQueries = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/** The form to answer, as a card's Fill opens it. */
+function draw(row: ChatMessage = formRow()) {
   const onClose = vi.fn();
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const tree = (next: ChatMessage | undefined) => (
-    <QueryClientProvider client={queryClient}>
-      <FrappClientProvider client={client as never} chapterId="chapter">
-        <FormPagePane live={next} pressed={row} view={view} onClose={onClose} />
-      </FrappClientProvider>
-    </QueryClientProvider>
+  const Live = ({ live }: { live: ChatMessage | undefined }) => (
+    <InSidePane onClose={onClose}>
+      <FormPagePane live={live} pressed={row} onDone={onClose} />
+    </InSidePane>
   );
-  const view_ = render(tree(row));
+  const queries = newQueries();
+  const view = render(inClient(<Live live={row} />, queries));
   return {
     onClose,
-    rerender: (next: ChatMessage | undefined) => view_.rerender(tree(next)),
-    unmount: view_.unmount,
+    rerender: (next: ChatMessage | undefined) =>
+      view.rerender(inClient(<Live live={next} />, queries)),
+    unmount: view.unmount,
   };
 }
+
+const drawResponses = () =>
+  render(
+    inClient(
+      <FormResponsesPane
+        messageId="m1"
+        payload={readFormPayload(formRow())!}
+      />,
+      newQueries(),
+    ),
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -147,7 +169,7 @@ const nameField = () =>
 describe("the form to answer", () => {
   it("says it is offline under the no-connection symbol", async () => {
     onlineManager.setOnline(false);
-    draw("fill");
+    draw();
     const note = await screen.findByRole("status");
     expect(note.querySelector("[data-symbol=cloudOff]")).not.toBeNull();
     expect(note.querySelector("[data-symbol=problem]")).toBeNull();
@@ -155,17 +177,16 @@ describe("the form to answer", () => {
   });
 
   it("reads its questions, and Send asks for the required ones first", async () => {
-    draw("fill");
+    draw();
     expect(screen.getByText("Formal RSVP")).toBeTruthy();
     expect(screen.getByText(/^Form · Closes /)).toBeTruthy();
     expect(screen.getByText("Tell us about your date")).toBeTruthy();
     await nameField();
     expect(screen.getByRole("radio", { name: "Chicken" })).toBeTruthy();
 
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     expect(screen.getByRole("alert").textContent).toBe(
       "One question needs an answer.",
     );
@@ -173,13 +194,12 @@ describe("the form to answer", () => {
   });
 
   it("sends the answers, says so and closes", async () => {
-    const { onClose } = draw("fill");
+    const { onClose } = draw();
     await userEvent.type(await nameField(), "Jordan");
     await userEvent.click(screen.getByRole("radio", { name: "Pasta" }));
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(data.put).toHaveBeenCalledWith({ q1: "Jordan", q2: "o2" });
     expect(data.toast).toHaveBeenCalledWith(
@@ -189,12 +209,11 @@ describe("the form to answer", () => {
 
   it("says in an error toast that they didn't send, and Try again sends them", async () => {
     client.PUT.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    const { onClose } = draw("fill");
+    const { onClose } = draw();
     await userEvent.type(await nameField(), "Jordan");
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() =>
       expect(data.toast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -211,12 +230,11 @@ describe("the form to answer", () => {
 
   it("updates answers sent before", async () => {
     data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
-    draw("fill");
+    draw();
     expect(((await nameField()) as HTMLInputElement).value).toBe("Jordan");
-    const [update] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.update,
-    });
-    await userEvent.click(update!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.update }),
+    );
     await waitFor(() =>
       expect(data.toast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -228,10 +246,7 @@ describe("the form to answer", () => {
 
   it("shows a closed form's answers read-only, with nothing to send", async () => {
     data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
-    draw(
-      "fill",
-      formRow({ payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" } }),
-    );
+    draw(formRow({ payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" } }));
     const field = (await nameField()) as HTMLInputElement;
     await waitFor(() =>
       expect(screen.getByText(/These are the answers you sent/)).toBeTruthy(),
@@ -243,7 +258,7 @@ describe("the form to answer", () => {
   });
 
   it("closes once the form is deleted", async () => {
-    const { onClose, rerender } = draw("fill");
+    const { onClose, rerender } = draw();
     await nameField();
     act(() => rerender(formRow({ is_deleted: true })));
     expect(onClose).toHaveBeenCalled();
@@ -253,11 +268,11 @@ describe("the form to answer", () => {
 describe("the open form's row (#7590)", () => {
   it("stays closed once seen closed, after its row leaves the loaded window", async () => {
     data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
-    const { rerender } = draw("fill");
+    const { rerender } = draw();
     await nameField();
     expect(
-      screen.getAllByRole("button", { name: FORM_PAGE_WORDS.update }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.update }),
+    ).toBeTruthy();
     act(() =>
       rerender(
         formRow({ payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" } }),
@@ -279,13 +294,13 @@ describe("the open form's row (#7590)", () => {
 describe("unsent answers (#7590)", () => {
   it("keeps them when something else takes the pane, and shows them on the next open", async () => {
     data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
-    const first = draw("fill");
+    const first = draw();
     const field = await nameField();
     await userEvent.clear(field);
     await userEvent.type(field, "Riley");
     first.unmount();
 
-    draw("fill");
+    draw();
     await waitFor(async () =>
       expect(((await nameField()) as HTMLInputElement).value).toBe("Riley"),
     );
@@ -293,22 +308,21 @@ describe("unsent answers (#7590)", () => {
   });
 
   it("drops them once they are sent", async () => {
-    const first = draw("fill");
+    const first = draw();
     await userEvent.type(await nameField(), "Jordan");
-    const [send] = screen.getAllByRole("button", {
-      name: FORM_PAGE_WORDS.send,
-    });
-    await userEvent.click(send!);
+    await userEvent.click(
+      screen.getByRole("button", { name: FORM_PAGE_WORDS.send }),
+    );
     await waitFor(() => expect(first.onClose).toHaveBeenCalled());
     first.unmount();
 
     data.own = null;
-    draw("fill");
+    draw();
     expect(((await nameField()) as HTMLInputElement).value).toBe("");
   });
 
   it("drops them when the X's Discard is chosen", async () => {
-    const first = draw("fill");
+    const first = draw();
     await userEvent.type(await nameField(), "Jordan");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
     await userEvent.click(
@@ -319,7 +333,7 @@ describe("unsent answers (#7590)", () => {
     expect(first.onClose).toHaveBeenCalled();
     first.unmount();
 
-    draw("fill");
+    draw();
     expect(((await nameField()) as HTMLInputElement).value).toBe("");
   });
 });
@@ -340,7 +354,7 @@ describe("a form's responses", () => {
   });
 
   it("sums each question and names who hasn't answered", async () => {
-    draw("responses");
+    drawResponses();
     await screen.findByText("1. Name");
     expect(screen.getByText(/^Responses · 1 response · Closes /)).toBeTruthy();
     expect(screen.getByText("Jordan")).toBeTruthy();
@@ -351,7 +365,7 @@ describe("a form's responses", () => {
   });
 
   it("shows each person's answers, and exports them", async () => {
-    draw("responses");
+    drawResponses();
     await userEvent.click(
       await screen.findByRole("tab", { name: "Individual" }),
     );
@@ -366,7 +380,7 @@ describe("a form's responses", () => {
 
   it("says no one has answered, with nothing to export", async () => {
     data.responses = { responses: [], not_responded: [] };
-    draw("responses");
+    drawResponses();
     await screen.findByText(EMPTY_PLACES.responses.line);
     expect(
       screen.queryByRole("button", { name: FORM_RESPONSES_WORDS.export }),

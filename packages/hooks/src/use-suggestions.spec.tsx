@@ -15,6 +15,7 @@ import {
   SUGGESTION_VIEWER,
 } from "./suggestion-fixtures";
 import { createHookWrapper } from "./test-utils";
+import { sayLateFailuresWith } from "./use-failure-line";
 import { useCurrentUser } from "./use-user";
 import {
   useReportSuggestion,
@@ -328,6 +329,31 @@ describe("posting and editing", () => {
     expect(onSaved).not.toHaveBeenCalled();
     act(() => result.current.set({ details: "on the phone" }));
     expect(result.current.failure).toBeNull();
+  });
+
+  it("says a post that failed once the form has gone, and leads nowhere when it lands", async () => {
+    const errorToast = vi.fn<
+      (said: { line: string; retry?: () => void }) => number
+    >(() => 1);
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
+    const server = fakeSuggestionServer();
+    const { result, onSaved, unmount } = form(server);
+    act(() => result.current.set({ title: "Dark icons" }));
+    server.refuse("POST /v1/suggestions");
+    act(() => result.current.submit());
+    unmount();
+    await waitFor(() => expect(errorToast).toHaveBeenCalledOnce());
+    sayLateFailuresWith(null);
+    expect(errorToast.mock.calls[0]![0].line).toContain(WORDS.postFailed);
+    expect(form(server).result.current.draft.title).toBe("Dark icons");
+
+    const second = form(server);
+    act(() => second.result.current.submit());
+    second.unmount();
+    await waitFor(() => expect(server.writes()).toHaveLength(2));
+    await act(async () => {});
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(second.onSaved).not.toHaveBeenCalled();
   });
 
   it("opens an edit as it stands, and saving no change sends nothing", async () => {

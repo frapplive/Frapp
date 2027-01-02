@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveTaskPhoto } from "@repo/hooks";
+import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import {
   CONTROL_WORDS,
@@ -184,8 +185,25 @@ describe("a task's photo viewer on web", () => {
     expect(window.open).not.toHaveBeenCalled();
   });
 
-  it("opens the photo in a tab when its bytes can't be saved", async () => {
+  it("says so when the photo's link has run out", async () => {
     vi.mocked(fetch).mockResolvedValue({ ok: false, status: 403 } as Response);
+    const user = userEvent.setup();
+    renderHandedIn();
+    await user.click(
+      screen.getByRole("button", { name: TASK_PAGE_WORDS.proofPhoto(1, 3) }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: PHOTOS_COPY.download,
+      }),
+    );
+    await waitFor(() => expect(toasts).toEqual([RESOURCES_WORDS.cantDownload]));
+    expect(window.open).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("opens the photo in a tab when the page can't fetch its bytes", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
     const user = userEvent.setup();
     renderHandedIn();
     await user.click(
@@ -220,9 +238,7 @@ describe("a task's photo viewer on web", () => {
         name: PHOTOS_COPY.download,
       }),
     );
-    await waitFor(() =>
-      expect(toasts).toEqual([TASK_PAGE_WORDS.downloadFailed]),
-    );
+    await waitFor(() => expect(toasts).toEqual([RESOURCES_WORDS.cantDownload]));
   });
 
   it("gives the focus back to the thumbnail of the photo it was showing", async () => {

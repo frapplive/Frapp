@@ -17,6 +17,7 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
 } from "@repo/validation";
+import { inShell, shown } from "@/tests/in-shell";
 import { MinutesNotYet } from "./minutes-not-yet";
 
 /**
@@ -30,13 +31,16 @@ import { MinutesNotYet } from "./minutes-not-yet";
 const state = vi.hoisted(() => ({
   notYet: { status: "hidden" } as unknown,
   card: null as unknown,
-  pushHref: vi.fn(),
+  push: vi.fn(),
   toast: vi.fn(),
 }));
 
-vi.mock("@/lib/address/address", () => ({
-  pushAddressHref: state.pushHref,
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
@@ -99,7 +103,7 @@ function show(next: MinutesNotYetState) {
 beforeEach(() => {
   state.notYet = { status: "hidden" };
   state.card = card();
-  state.pushHref.mockReset();
+  state.push.mockReset();
   state.toast.mockReset();
 });
 afterEach(cleanup);
@@ -219,13 +223,6 @@ describe("a meeting with no posted minutes", () => {
     expect(screen.getByRole("textbox")).toBeTruthy();
   });
 
-  it("opens the member's own draft from its row", async () => {
-    show({ status: "draft", meetingId: "m1" });
-    expect(screen.getByText("Draft")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
-  });
-
   it("shows one status row while the minutes are drafted (#8045)", () => {
     show({ status: "drafting", meetingId: "m1" });
     expect(
@@ -289,6 +286,24 @@ describe("the start card", () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it("gives an event opened to check the middle, as it is written in from there", () => {
+    state.notYet = start;
+    inShell({
+      at: "/events?event=e1",
+      draw: ({ address }) =>
+        address.includes("event=") ? <MinutesNotYet event={EVENT} /> : null,
+    });
+    expect(shown().size).toBe("side");
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    expect(shown()).toMatchObject({
+      address: "/events?event=e1",
+      size: "middle",
+      over: { address: "/events" },
+    });
+  });
+
   it("opens straight on the card for minutes already started, or a note-taker", () => {
     const { unmount } = show({ ...start, meetingId: "m1" });
     expect(
@@ -343,7 +358,7 @@ describe("the start card", () => {
       screen.getByRole("button", { name: "Own notes only" }),
     );
     expect(byHand.byHand).toHaveBeenCalled();
-    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
+    expect(state.push).toHaveBeenCalledWith("/events?minutes=m9");
   });
 
   it("offers Upload a transcript, and names the note-takers", () => {

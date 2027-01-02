@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/react-native";
 import { useRouter } from "expo-router";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -37,7 +39,8 @@ describe("the new Frapp's error boundary on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   let blur: (() => void) | null = null;
   const navigation = {
-    addListener: (_: "blur", callback: () => void) => {
+    isFocused: () => true,
+    addListener: (_: "blur" | "focus", callback: () => void) => {
       blur = callback;
       return () => {
         blur = null;
@@ -127,6 +130,31 @@ describe("the new Frapp's error boundary on the phone", () => {
       );
     });
     expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
+  });
+
+  it("keeps a form's late save from leaving the screen opened over it", async () => {
+    let landed!: ReturnType<typeof useMovePage>;
+    function Form() {
+      const movePage = useMovePage(useStillHere());
+      useEffect(() => {
+        landed = movePage;
+      }, [movePage]);
+      return null;
+    }
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          {frappStackScreenLayout({
+            route: { name: "event-new" },
+            navigation: { ...navigation, isFocused: () => false },
+            children: <Form />,
+          })}
+        </FrappUi>,
+      );
+    });
+    const leave = vi.fn();
+    act(() => landed(leave));
+    expect(leave).not.toHaveBeenCalled();
   });
 
   it("clears when the member leaves the screen", async () => {

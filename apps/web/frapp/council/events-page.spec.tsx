@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
@@ -10,6 +10,9 @@ import {
   moreLabel,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
+import { addressWith } from "@/lib/address/address";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { recordAt } from "../shell/opens-as";
 
 /**
  * A council's Calendar and one event on it (#8909): what an officer can do,
@@ -20,43 +23,15 @@ const api = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
   PUT: vi.fn(),
+  PATCH: vi.fn(),
   DELETE: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
-  params: new URLSearchParams(),
   permissions: ["*"] as string[],
-  windowForm: "wide",
-  push: vi.fn(),
-  pushHref: vi.fn(),
-  replace: vi.fn(),
-  close: vi.fn(),
-  routerReplace: vi.fn(),
   copied: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: state.routerReplace }),
-  useSearchParams: () => state.params,
-  usePathname: () => "/council-events",
-}));
-vi.mock("@/lib/address/address", () => ({
-  pushAddress: state.push,
-  pushAddressHref: state.pushHref,
-  replaceAddress: state.replace,
-  closeAddress: state.close,
-  consumeAddressParam: vi.fn(),
-}));
-vi.mock("../shell/place-address", () => ({
-  useRecordBack: (back: unknown) => back,
-  keptNow: () => null,
-}));
-vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
-  useWholeWindowForm: () => state.windowForm,
-}));
-vi.mock("../shell/use-window-form", () => ({
-  useWindowForm: () => state.windowForm,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: {
@@ -70,6 +45,7 @@ vi.mock("../shell/use-shell-access", () => ({
 vi.mock("@repo/ui/web/copy", () => ({ copyText: state.copied }));
 
 const { CouncilEventsPage } = await import("./events-page");
+const { CouncilEventRecord } = await import("./event-record");
 
 // At noon, so what began an hour ago began today whenever this runs.
 vi.useFakeTimers({ toFake: ["Date"], now: new Date().setHours(12, 0, 0, 0) });
@@ -136,34 +112,38 @@ let list: object[] = [RUNNING];
 /** The council itself, as `GET /v1/chapters/current` answers it. */
 let council: object = {};
 
-const draw = () =>
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <FrappClientProvider client={api as never} chapterId="council-1">
-        <CouncilEventsPage />
-      </FrappClientProvider>
-    </QueryClientProvider>,
-  );
-const PARAMS = WEB_ADDRESS_PARAMS.councilEvents;
-const open = (chapterId?: string) => {
-  state.params = new URLSearchParams({
-    [PARAMS.event]: "e1",
-    ...(chapterId ? { [PARAMS.chapter]: chapterId } : {}),
+const draw = (at = "/council-events") => {
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
   });
-  return draw();
+  return inShell({
+    at,
+    draw: ({ address }) =>
+      recordAt(address) ? <CouncilEventRecord /> : <CouncilEventsPage />,
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider client={api as never} chapterId="council-1">
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+  });
 };
+const PARAMS = WEB_ADDRESS_PARAMS.councilEvents;
+const open = (chapterId?: string) =>
+  draw(
+    addressWith(councilEventWebHref("e1"), {
+      [PARAMS.chapter]: chapterId ?? null,
+    }),
+  );
+const calendar = () => screen.getByRole("heading", { name: "Calendar" });
+const back = (to: string) =>
+  userEvent.click(screen.getByRole("button", { name: `Back to ${to}` }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   dropAllKeptDrafts();
-  window.history.pushState({}, "", "/council-events");
-  state.params = new URLSearchParams();
   state.permissions = ["*"];
-  state.windowForm = "wide";
   event = RUNNING;
   list = [RUNNING];
   council = { name: "Northfield IFC" };
@@ -196,9 +176,12 @@ describe("a council's Calendar", () => {
       screen.getByText("Union 214 · 8 from each chapter"),
     ).toBeInTheDocument();
     await userEvent.click(row);
-    expect(state.pushHref).toHaveBeenCalledWith(
-      expect.stringContaining(councilEventWebHref("e1")),
+    expect(spotOf(await screen.findByText("11 of 16 here"))).toBe("side");
+    expect(spotOf(calendar())).toBe("middle");
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Close Hazing prevention/ }),
     );
+    expect(shown()).toMatchObject({ address: "/council-events", over: null });
   });
 
   it("gives New event to the officers who run it, and to nobody else", async () => {
@@ -230,6 +213,8 @@ describe("a council's Calendar", () => {
     const form = screen
       .getByRole("textbox", { name: WORDS.name })
       .closest("section")!;
+    expect(spotOf(form)).toBe("middle");
+    expect(spotOf(calendar())).toBe("side");
     const [year, month, day] = last.dataset.day!.split("-").map(Number);
     expect(form).toHaveTextContent(
       new Date(year!, month! - 1, day).toLocaleDateString("en-US", {
@@ -272,6 +257,10 @@ describe("a council's Calendar", () => {
       screen.getByRole("textbox", { name: WORDS.name }),
       "Risk training",
     );
+    // Four answers, so a phone's window draws them on two lines.
+    expect(
+      screen.getByRole("radiogroup", { name: WORDS.eachSends }),
+    ).toHaveClass("fr:flex-wrap");
     await user.click(screen.getByText(WORDS.percent));
     await user.type(
       screen.getByRole("textbox", { name: new RegExp(`^${WORDS.percent}`) }),
@@ -285,10 +274,10 @@ describe("a council's Calendar", () => {
       need_kind: "percent",
       need_value: 80,
     });
-    // Saved, so the form is gone and the calendar is back.
-    await waitFor(() =>
-      expect(screen.queryByRole("textbox", { name: WORDS.name })).toBeNull(),
-    );
+    // Saved, so the event has the form's place.
+    expect(await screen.findByText("11 of 16 here")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: WORDS.name })).toBeNull();
+    expect(shown().address).toBe(councilEventWebHref("e1"));
   });
 });
 
@@ -304,21 +293,36 @@ describe("one event", () => {
     expect(rows.findIndex((row) => row.includes("Chi Phi"))).toBeLessThan(
       rows.findIndex((row) => row.includes("Beta Theta Pi")),
     );
-    await userEvent.click(screen.getByText("Chi Phi"));
-    expect(state.push).toHaveBeenCalledWith({
-      [PARAMS.chapter]: "chi",
-      [PARAMS.edit]: null,
-    });
+    const spot = spotOf(screen.getByText("Chi Phi"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Chi Phi, 3 of 8" }),
+    );
+    // In the event's own pane, with an arrow back to it.
+    expect(spotOf(await screen.findByText("Ana Diaz"))).toBe(spot);
+    expect(screen.queryByText("11 of 16 here")).toBeNull();
+    await back("Hazing prevention");
+    expect(await screen.findByText("11 of 16 here")).toBeInTheDocument();
+    expect(shown().address).toBe(councilEventWebHref("e1"));
   });
 
-  it("rings the chapter that is open beside it, and reads out its count", async () => {
-    open("chi");
-    expect(
-      await screen.findByRole("button", { name: "Chi Phi, 3 of 8" }),
-    ).toHaveAttribute("class", expect.stringContaining("ring-current"));
-    expect(
-      screen.getByRole("button", { name: "Beta Theta Pi, 8 of 8" }),
-    ).not.toHaveAttribute("class", expect.stringContaining("ring-current"));
+  it("edits in the middle, and comes back to the event once saved", async () => {
+    api.PUT.mockResolvedValue({ data: RUNNING });
+    api.PATCH.mockResolvedValue({ data: RUNNING });
+    draw();
+    await userEvent.click(await screen.findByText("Hazing prevention"));
+    await userEvent.click(
+      await screen.findByRole("button", { name: moreLabel(RUNNING.name) }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: WORDS.edit }));
+    const name = await screen.findByRole("textbox", { name: WORDS.name });
+    expect(spotOf(name)).toBe("middle");
+    await userEvent.type(name, " two");
+    await userEvent.click(screen.getByRole("button", { name: WORDS.save }));
+    expect(await screen.findByText("11 of 16 here")).toBeInTheDocument();
+    expect(shown()).toMatchObject({
+      address: councilEventWebHref("e1"),
+      over: { address: "/council-events" },
+    });
   });
 
   it("holds one chapter and thirty the same way", async () => {
@@ -373,18 +377,19 @@ describe("one event", () => {
     // The names behind a chapter are the officers', even from its address.
     expect(screen.queryByText("Ana Diaz")).toBeNull();
     await userEvent.click(screen.getByText("Chi Phi"));
-    expect(state.push).not.toHaveBeenCalled();
+    expect(screen.getByText("11 of 16 here")).toBeInTheDocument();
   });
 
   it("keeps the names and takes the rest away while it isn't paying", async () => {
     council = { name: "Northfield IFC", chat_only: true };
     open("chi");
     expect(await screen.findByText("Ana Diaz")).toBeInTheDocument();
+    await back("Hazing prevention");
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: WORDS.checkIn })).toBeNull(),
     );
     expect(
-      screen.getByRole("button", { name: WORDS.download }),
+      await screen.findByRole("button", { name: WORDS.download }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: moreLabel(RUNNING.name) }),
@@ -419,9 +424,7 @@ describe("one event", () => {
     await user.click(
       within(dialog).getByRole("button", { name: WORDS.delete }),
     );
-    await waitFor(() =>
-      expect(state.routerReplace).toHaveBeenCalledWith("/council-events"),
-    );
+    await waitFor(() => expect(shown().address).toBe("/council-events"));
   });
 
   it("says a deleted event is gone, not that it failed", async () => {
@@ -434,6 +437,10 @@ describe("one event", () => {
     });
     open();
     expect(await screen.findByText(WORDS.gone)).toBeInTheDocument();
+    // No ticket says the name, so the header does.
+    expect(screen.getByRole("heading", { name: "Event" })).not.toHaveClass(
+      "fr:sr-only",
+    );
   });
 });
 
@@ -464,10 +471,11 @@ describe("one chapter at it", () => {
     );
   });
 
-  it("takes the event's place in a narrow window", async () => {
-    state.windowForm = "narrow";
+  it("opens one of its events in the same pane, with an arrow back to it", async () => {
     open("chi");
+    await userEvent.click(await screen.findByText("Summit"));
+    expect(shown().address).toContain("event=y");
+    await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
     expect(await screen.findByText("Ana Diaz")).toBeInTheDocument();
-    expect(screen.queryByText("11 of 16 here")).toBeNull();
   });
 });

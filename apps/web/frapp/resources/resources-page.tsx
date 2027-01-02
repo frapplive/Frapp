@@ -1,23 +1,18 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { backworkViewer, resourcesViews } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { FrappLoading } from "../shell/system-pages";
 import { useLinkSignInReturn } from "../settings/use-link-sign-in";
 import { useShellAccess } from "../shell/use-shell-access";
 import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkPage } from "./backwork/backwork-page";
-import {
-  BACKWORK_CLEANUP_PANEL,
-  BACKWORK_VIEW,
-  BACKWORK_VIEW_PATH,
-} from "./backwork/backwork-paths";
+import { BACKWORK_CLEANUP_PANEL } from "./backwork/backwork-paths";
 import { LibraryPage } from "./library-page";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Resources (`/documents`), the phone's `resources/resources-screen.tsx`:
@@ -30,7 +25,6 @@ import { useRouter } from "@repo/ui/web/page-move";
  * A member with Backwork and no documents opens on Backwork.
  */
 export function ResourcesPage() {
-  const router = useRouter();
   const params = useSearchParams();
   const { access } = useShellAccess();
   const { hold, chatOnly } = usePaidWriteHold();
@@ -50,10 +44,7 @@ export function ResourcesPage() {
   const at = WEB_ADDRESS_PARAMS.documents;
   if (viewer && (!inResources || params.get(at.view) === BACKWORK_VIEW)) {
     return params.get(at.panel) === BACKWORK_CLEANUP_PANEL && viewer.admin ? (
-      <BackworkCleanupPane
-        hold={hold}
-        onBack={() => router.push(BACKWORK_VIEW_PATH)}
-      />
+      <BackworkCleanupPane hold={hold} />
     ) : (
       <BackworkPage
         viewer={viewer}
@@ -64,7 +55,5 @@ export function ResourcesPage() {
       />
     );
   }
-  return (
-    <LibraryPage hold={hold} chatOnly={chatOnly} backworkViewer={viewer} />
-  );
+  return <LibraryPage hold={hold} backworkViewer={viewer} />;
 }

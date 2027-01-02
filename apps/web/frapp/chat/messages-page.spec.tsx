@@ -1,12 +1,18 @@
 import {
+  act,
   cleanup,
   fireEvent,
-  render as renderPlain,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import {
+  useEffect,
+  useReducer,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +32,7 @@ import {
   backLabel,
   BETWEEN_WORDS,
   CHANNEL_VIEW_WORDS,
+  closeLabel,
   CONVERSATION_MENU_WORDS,
   ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
@@ -33,6 +40,9 @@ import {
   EMPTY_PLACES,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { useOpen } from "@repo/ui/web/page-move";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { ChatPage, MessagesPage } from "./chat-pages";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 import {
@@ -40,6 +50,7 @@ import {
   sentRequestFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
+import { goBack, goForward, inShell, spotOf } from "@/tests/in-shell";
 import { groupRow, outsideRow } from "@/tests/outside-row";
 
 /**
@@ -50,11 +61,6 @@ import { groupRow, outsideRow } from "@/tests/outside-row";
  */
 const page = vi.hoisted(() => ({
   params: new URLSearchParams(),
-  push: vi.fn(),
-  replace: vi.fn(),
-  pushAddress: vi.fn(),
-  replaceAddress: vi.fn(),
-  closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
   /** A list the order is made of is out for the first time. */
@@ -62,6 +68,8 @@ const page = vi.hoisted(() => ({
   /** The list's last read failed; the rows it held stay. */
   listFailed: false,
   last: null as string | null,
+  /** What is kept as the last one open. */
+  wrote: vi.fn(),
   latest: [] as unknown[],
   /** What is between chapters besides the rows above, `undefined` unread. */
   shared: undefined as object | undefined,
@@ -73,14 +81,10 @@ const page = vi.hoisted(() => ({
   leave: vi.fn<(id: string) => Promise<unknown>>(() => Promise.resolve()),
   threads: [] as unknown[],
   markRead: vi.fn(),
-  askPane: vi.fn(),
   refetch: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: page.push, replace: page.replace }),
-  useSearchParams: () => page.params,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 // `useReopenConversation` reads it inside `@repo/hooks`, so it is mocked
 // where it imports it from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -179,29 +183,19 @@ vi.mock("@/lib/realtime/supabase-realtime", () => ({
 }));
 vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: () => page.last,
-  writeLastChannel: vi.fn(),
+  writeLastChannel: page.wrote,
 }));
-vi.mock("@/lib/address/address", () => ({
-  pushAddress: (changes: unknown) => page.pushAddress(changes),
-  replaceAddress: (changes: unknown) => page.replaceAddress(changes),
-  closeAddress: (names: unknown) => page.closeAddress(names),
-  // Every move here is read off the router (`goWithinPage` has its own spec).
-  goWithinPage: () => false,
-}));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useOpenChannel: () => ({ channelId: null, threadId: null }),
-  useOpenChannelDesk: () => ({ show: vi.fn(), askPane: page.askPane }),
-}));
-vi.mock("../shell/use-window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/use-window-form")>()),
-  useWindowForm: () => page.form,
-}));
-vi.mock("./conversation", () => ({
-  Conversation: ({ channel }: { channel: ChatChannel }) => (
-    <div data-testid="middle">conversation {channel.id}</div>
-  ),
-}));
+vi.mock("./conversation", async () => {
+  const { Link } = await import("@repo/ui/web/page-move");
+  return {
+    Conversation: ({ channel }: { channel: ChatChannel }) => (
+      <div data-testid="middle">
+        conversation {channel.id}
+        <Link href="/events?event=e1" aria-label="an event" />
+      </div>
+    ),
+  };
+});
 vi.mock("./request-pane", () => ({
   RequestPane: ({
     id,
@@ -280,11 +274,23 @@ const DM_RAVI = {
   hidden: true,
 };
 
+/** Draws the pages again, over what `page` holds now. */
+const redraws = new Set<() => void>();
+function Live({ children }: { children: () => ReactElement }) {
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    redraws.add(redraw);
+    return () => void redraws.delete(redraw);
+  }, []);
+  return children();
+}
+const again = () => act(() => redraws.forEach((redraw) => redraw()));
+
 /**
  * Every page here holds a row menu, whose writes reach a client that never
  * answers: nothing here goes to a server.
  */
-function render(ui: ReactElement) {
+function nowhere(): ComponentType<{ children: ReactNode }> {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, enabled: false } },
   });
@@ -296,27 +302,40 @@ function render(ui: ReactElement) {
     PUT: never,
     DELETE: never,
   };
-  return renderPlain(ui, {
-    wrapper: ({ children }: { children: ReactNode }) => (
+  return function Nowhere({ children }: { children: ReactNode }) {
+    return (
       <QueryClientProvider client={queryClient}>
         <FrappClientProvider client={client as never}>
           {children}
         </FrappClientProvider>
       </QueryClientProvider>
-    ),
+    );
+  };
+}
+
+/** The page in the shell's own panes, at its address. */
+const render = (Page: typeof MessagesPage) => drawIn(Page, nowhere());
+
+function drawIn(
+  Page: typeof MessagesPage,
+  wrapper: ComponentType<{ children: ReactNode }>,
+) {
+  const search = page.params.toString();
+  const path = Page === ChatPage ? "/chat" : "/messages";
+  return inShell({
+    at: search ? `${path}?${search}` : path,
+    form: page.form,
+    draw: () => <Live>{() => <Page />}</Live>,
+    wrapper,
   });
 }
 
+const address = () => `${window.location.pathname}${window.location.search}`;
 const middle = () => screen.queryByTestId("middle")?.textContent ?? null;
 const pencil = () => screen.getByRole("button", { name: NEW_MESSAGE_TITLE });
 
 beforeEach(() => {
   page.params = new URLSearchParams();
-  page.push = vi.fn();
-  page.replace = vi.fn();
-  page.pushAddress = vi.fn();
-  page.replaceAddress = vi.fn();
-  page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
   page.coming = false;
@@ -332,7 +351,6 @@ beforeEach(() => {
   page.permissions = [];
   page.leave.mockReset();
   page.markRead = vi.fn();
-  page.askPane = vi.fn();
   page.threads = [];
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
@@ -346,7 +364,7 @@ describe("a list that didn't load again (#8993)", () => {
     page.channels = [DM_SAM, { id: "general", name: "general", type: "TEXT" }];
     page.params = new URLSearchParams(`channel=${id}`);
     page.listFailed = true;
-    render(<Page />);
+    render(Page);
     expect(middle()).toBe(`conversation ${id}`);
   });
 
@@ -359,17 +377,17 @@ describe("a list that didn't load again (#8993)", () => {
     async (_page, Page, form) => {
       page.form = form;
       page.params = new URLSearchParams("channel=new-dm");
-      const { rerender } = render(<Page />);
+      render(Page);
       expect(page.refetch).toHaveBeenCalledTimes(1);
       page.listFailed = true;
-      rerender(<Page />);
+      again();
       expect(screen.queryByText(CHANNEL_VIEW_WORDS.gone)).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
       );
       expect(page.refetch).toHaveBeenCalledTimes(2);
       page.listFailed = false;
-      rerender(<Page />);
+      again();
       expect(
         screen.queryByRole("button", { name: ERROR_CARD_WORDS.retry }),
       ).toBeNull();
@@ -384,18 +402,18 @@ describe("a list that didn't load again (#8993)", () => {
 describe("the first drawing of the list", () => {
   it("waits for all that decides its order, and isn't taken back after", () => {
     page.coming = true;
-    const { rerender } = render(<MessagesPage />);
+    render(MessagesPage);
     const loading = () =>
       screen.queryByRole("status", { name: MESSAGES_PAGE_WORDS.loading });
     const sam = () => screen.queryByRole("button", { name: /Sam Whitlock/ });
     expect(loading()).toBeInTheDocument();
     expect(sam()).toBeNull();
     page.coming = false;
-    rerender(<MessagesPage />);
+    again();
     expect(loading()).toBeNull();
     expect(sam()).toBeInTheDocument();
     page.coming = true;
-    rerender(<MessagesPage />);
+    again();
     expect(sam()).toBeInTheDocument();
   });
 
@@ -403,52 +421,52 @@ describe("the first drawing of the list", () => {
     page.channels = [];
     page.coming = true;
     page.form = "narrow";
-    const { rerender } = render(<MessagesPage />);
+    render(MessagesPage);
     const start = () => screen.queryAllByRole("button", { name: /message/i });
     const before = start().length;
     page.coming = false;
-    rerender(<MessagesPage />);
+    again();
     expect(start().length).toBeGreaterThan(before);
   });
 });
 
 describe("the pencil in Messages' header (R6DMs)", () => {
   it("starts a new message as a step in the address", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(pencil()).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(pencil());
-    expect(page.pushAddress).toHaveBeenCalledWith({ new: "1" });
+    expect(address()).toBe("/messages?new=1");
   });
 
   it("puts the new message in the conversation's place, and closes it by going back", async () => {
     page.params = new URLSearchParams("channel=dm-sam&new=1");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toContain("new message");
     // The row under it isn't marked as the one open.
     expect(screen.queryByRole("button", { current: "page" })).toBeNull();
     expect(pencil()).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(pencil());
-    expect(page.closeAddress).toHaveBeenCalledWith(["new", "others"]);
+    expect(address()).toBe("/messages?channel=dm-sam");
   });
 
   it("opens on the new message a link names, without landing on the last conversation", () => {
     page.last = "dm-sam";
     page.params = new URLSearchParams("new=1");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toContain("new message");
-    expect(page.replace).not.toHaveBeenCalled();
+    expect(address()).toBe("/messages?new=1");
   });
 
   it("writes the conversation a new message found over its own address", async () => {
     page.params = new URLSearchParams("new=1");
-    render(<MessagesPage />);
+    render(MessagesPage);
     await userEvent.click(screen.getByRole("button", { name: "found" }));
-    expect(page.replace).toHaveBeenCalledWith("/messages?channel=dm-sam");
+    expect(address()).toBe("/messages?channel=dm-sam");
   });
 
   it("says a message left unsent is kept", () => {
     keepNewMessageDraft("me", "chapter", { to: ["sam"], text: "" });
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(
       screen.getByRole("button", { name: NEW_MESSAGE_WORDS.draftKept }),
     ).toBeInTheDocument();
@@ -457,13 +475,13 @@ describe("the pencil in Messages' header (R6DMs)", () => {
   it("in a narrow window gives the new message the middle, with a way back to the list", async () => {
     page.form = "narrow";
     page.params = new URLSearchParams("new=1");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toContain("new message");
     expect(
       screen.queryByRole("heading", { name: MESSAGES_PAGE_WORDS.title }),
     ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "back" }));
-    expect(page.closeAddress).toHaveBeenCalledWith(["new", "others"]);
+    expect(address()).toBe("/messages");
   });
 });
 
@@ -473,9 +491,9 @@ describe("the other chapters, over a new message", () => {
 
   it("are a step of their own in the address", async () => {
     page.params = new URLSearchParams("new=1");
-    render(<MessagesPage />);
+    render(MessagesPage);
     await press("other chapters");
-    expect(page.pushAddress).toHaveBeenCalledWith({ others: "all" });
+    expect(address()).toBe("/messages?new=1&others=all");
   });
 
   it.each(["wide", "narrow"] as const)(
@@ -483,27 +501,29 @@ describe("the other chapters, over a new message", () => {
     async (form) => {
       page.form = form;
       page.params = new URLSearchParams("new=1&others=all");
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(middle()).toContain("others all");
       await press("chapter");
-      expect(page.pushAddress).toHaveBeenCalledWith({ others: "delta" });
+      expect(address()).toBe("/messages?new=1&others=delta");
     },
   );
 
   it("give back one step at a time, and the new message once someone is picked", async () => {
     page.params = new URLSearchParams("new=1&others=delta");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toContain("others delta");
     await press("list");
-    expect(page.replaceAddress).toHaveBeenCalledWith({ others: "all" });
-    await press("back");
+    expect(address()).toBe("/messages?new=1&others=all");
     await press("pick");
-    expect(page.closeAddress.mock.calls).toEqual([[["others"]], [["others"]]]);
+    expect(address()).toBe("/messages?new=1");
+    await press("other chapters");
+    await press("back");
+    await waitFor(() => expect(middle()).toContain("new message"));
   });
 
   it("show nothing without the new message they stand over", () => {
     page.params = new URLSearchParams("channel=dm-sam&others=all");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toBe("conversation dm-sam");
   });
 });
@@ -531,7 +551,7 @@ describe("a conversation with someone at another chapter", () => {
   });
 
   it("stands with the rest by time, its chapter said and its line without a name", () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     const rows = screen
       .getAllByRole("button")
       .filter((button) => /Kai Reyes|Sam Whitlock/.test(button.textContent!));
@@ -546,7 +566,7 @@ describe("a conversation with someone at another chapter", () => {
   });
 
   it("is reported from its right click, whole", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     fireEvent.contextMenu(row());
     const report = await screen.findByRole("menuitem", {
       name: BETWEEN_WORDS.report,
@@ -580,15 +600,15 @@ describe("a group between chapters", () => {
   });
 
   it("says who wrote its last line, and opens", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(row()).toHaveTextContent("we can do the 16th");
     expect(row()).toHaveTextContent(/reid(?: Miller)?: we can/i);
     await userEvent.click(row()!);
-    expect(page.push).toHaveBeenCalledWith("/messages?channel=sg");
+    expect(address()).toBe("/messages?channel=sg");
   });
 
   it("is found by its name, or by someone in it whom its name leaves out", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     const search = screen.getByPlaceholderText(MESSAGES_PAGE_WORDS.search);
     await userEvent.type(search, "kai rey");
     expect(row()).toBeInTheDocument();
@@ -631,26 +651,29 @@ describe("requests between chapters", () => {
   describe("on Messages", () => {
     it("wait behind one row over the list, which opens them", async () => {
       holding([COLIN, LEE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(
         requests()!.compareDocumentPosition(row(/Sam Whitlock/)) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       // Their names are behind it, not on it.
       expect(screen.queryByText("Colin Marsh")).toBeNull();
+      await userEvent.click(row(/Sam Whitlock/));
       await userEvent.click(requests()!);
-      expect(page.push).toHaveBeenCalledWith("/messages?request=all");
+      // Their list takes the other's place, and the conversation stays.
+      expect(list(BETWEEN_WORDS.requests)).toBeInTheDocument();
+      expect(middle()).toBe("conversation dm-sam");
     });
 
     it("have no row when none waits", () => {
       holding([], [MINE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(screen.queryByRole("button", { name: /^Requests/ })).toBeNull();
     });
 
     it("stand while a name is searched only for someone of that name", async () => {
       holding([COLIN, LEE], [MINE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       await userEvent.type(search(), "colin");
       expect(requests()).toBeInTheDocument();
       expect(screen.queryByText(MESSAGES_PAGE_WORDS.noMatch)).toBeNull();
@@ -690,10 +713,10 @@ describe("requests between chapters", () => {
               /Sam Whitlock|Kai Reyes|Ravi Shah/.exec(each.textContent!)?.[0],
           )
           .filter(Boolean);
-      const { rerender } = render(<MessagesPage />);
+      render(MessagesPage);
       expect(names()).toEqual(["Sam Whitlock", "Kai Reyes", "Ravi Shah"]);
       page.pinned = new Set(["dm-ravi"]);
-      rerender(<MessagesPage />);
+      again();
       expect(names()).toEqual(["Ravi Shah", "Sam Whitlock", "Kai Reyes"]);
 
       const kai = row(/Kai Reyes/);
@@ -702,7 +725,7 @@ describe("requests between chapters", () => {
       fireEvent.contextMenu(kai);
       expect(screen.queryByRole("menu")).toBeNull();
       await userEvent.click(kai);
-      expect(page.push).toHaveBeenCalledWith("/messages?request=s-1");
+      expect(address()).toBe("/messages?request=s-1");
     });
 
     it.each([
@@ -711,7 +734,7 @@ describe("requests between chapters", () => {
     ])("aren't an empty place while %s", (_what, hold) => {
       page.channels = [];
       hold();
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(screen.queryByText(EMPTY_PLACES.messages.line)).toBeNull();
     });
   });
@@ -721,7 +744,7 @@ describe("requests between chapters", () => {
       page.last = "dm-sam";
       at("request=all");
       holding([COLIN, LEE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(list(BETWEEN_WORDS.requests)).toBeInTheDocument();
       expect(list(MESSAGES_PAGE_WORDS.title)).toBeNull();
       // The one not looked at is said to be new.
@@ -733,31 +756,59 @@ describe("requests between chapters", () => {
       );
       expect(screen.getByText(BETWEEN_WORDS.pickRequest)).toBeInTheDocument();
       expect(middle()).toBeNull();
-      expect(page.replace).not.toHaveBeenCalled();
+      expect(address()).toBe("/messages?request=all");
+    });
+
+    it("go back to Messages on Escape, wherever the focus is, as by their arrow", async () => {
+      at("request=q-1");
+      holding([COLIN, LEE]);
+      render(MessagesPage);
+      expect(document.body).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      expect(address()).toBe("/messages");
+      expect(list(MESSAGES_PAGE_WORDS.title)).toBeInTheDocument();
     });
 
     it("open beside their list, and win over a conversation named with them", async () => {
       at("request=q-1&channel=dm-sam");
       holding([COLIN, LEE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(middle()).toContain("request q-1");
       expect(screen.getByRole("button", { current: "page" })).toBe(
         row(/Colin Marsh/),
       );
       await userEvent.click(row(/Lee Park/));
-      expect(page.push).toHaveBeenCalledWith("/messages?request=q-2");
+      expect(address()).toBe("/messages?request=q-2");
       await userEvent.click(
         screen.getByRole("button", {
           name: backLabel(MESSAGES_PAGE_WORDS.title),
         }),
       );
-      expect(page.push).toHaveBeenLastCalledWith("/messages");
+      expect(address()).toBe("/messages");
+    });
+
+    it("are never what Back opens again once their arrow closed them", async () => {
+      holding([COLIN, LEE]);
+      render(MessagesPage);
+      await userEvent.click(row(/Sam Whitlock/));
+      await userEvent.click(requests()!);
+      await userEvent.click(row(/Lee Park/));
+      expect(address()).toBe("/messages?request=q-2");
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: backLabel(MESSAGES_PAGE_WORDS.title),
+        }),
+      );
+      // The conversation that was open beside the list is there again.
+      await waitFor(() => expect(address()).toBe("/messages?channel=dm-sam"));
+      await goBack();
+      expect(address()).toBe("/messages");
     });
 
     it("open one the member sent beside Messages, whose row it is", () => {
       at("request=s-1");
       holding([COLIN], [MINE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(middle()).toContain("request s-1");
       expect(list(MESSAGES_PAGE_WORDS.title)).toBeInTheDocument();
       expect(screen.getByRole("button", { current: "page" })).toBe(
@@ -769,26 +820,26 @@ describe("requests between chapters", () => {
       at("request=q-9");
       holding([COLIN]);
       page.channels = [DM_SAM, outsideRow("dm-kai", { request_id: "q-9" })];
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(list(MESSAGES_PAGE_WORDS.title)).toBeInTheDocument();
     });
 
     it("give way to a new message written over them", () => {
       at("request=q-1&new=1");
       holding([COLIN]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       expect(middle()).toContain("new message");
       expect(list(MESSAGES_PAGE_WORDS.title)).toBeInTheDocument();
     });
 
     it("hold their place while they load, and say so when they didn't, or there are none", async () => {
       at("request=all");
-      const { rerender } = render(<MessagesPage />);
+      render(MessagesPage);
       expect(
         screen.getByRole("status", { name: BETWEEN_WORDS.requestsLoading }),
       ).toBeInTheDocument();
       page.sharedFailed = true;
-      rerender(<MessagesPage />);
+      again();
       expect(
         screen.getByText(BETWEEN_WORDS.requestsFailed),
       ).toBeInTheDocument();
@@ -798,16 +849,16 @@ describe("requests between chapters", () => {
       expect(page.refetch).toHaveBeenCalled();
       page.sharedFailed = false;
       holding([]);
-      rerender(<MessagesPage />);
+      again();
       expect(screen.getByText(BETWEEN_WORDS.noRequests)).toBeInTheDocument();
       expect(screen.queryByText(BETWEEN_WORDS.pickRequest)).toBeNull();
     });
 
     it("are opened in New message's place by picking someone they are with", async () => {
       at("new=1&others=delta");
-      render(<MessagesPage />);
+      render(MessagesPage);
       await userEvent.click(screen.getByRole("button", { name: "asked" }));
-      expect(page.replace).toHaveBeenCalledWith("/messages?request=q-1");
+      expect(address()).toBe("/messages?request=q-1");
     });
   });
 
@@ -819,15 +870,13 @@ describe("requests between chapters", () => {
     it("go back a step at a time: the one open, the others, Messages", async () => {
       at("request=q-1");
       holding([COLIN, LEE]);
-      const { rerender } = render(<MessagesPage />);
+      render(MessagesPage);
       expect(middle()).toContain("request q-1");
       expect(list(BETWEEN_WORDS.requests)).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: "back to Requests" }),
       );
-      expect(page.push).toHaveBeenLastCalledWith("/messages?request=all");
-      at("request=all");
-      rerender(<MessagesPage />);
+      expect(address()).toBe("/messages?request=all");
       expect(middle()).toBeNull();
       // Back where they were in the list.
       expect(row(/Colin Marsh/)).toHaveFocus();
@@ -836,17 +885,17 @@ describe("requests between chapters", () => {
           name: backLabel(MESSAGES_PAGE_WORDS.title),
         }),
       );
-      expect(page.push).toHaveBeenLastCalledWith("/messages");
+      expect(address()).toBe("/messages");
     });
 
     it("go back to Messages from one the member sent", async () => {
       at("request=s-1");
       holding([COLIN], [MINE]);
-      render(<MessagesPage />);
+      render(MessagesPage);
       await userEvent.click(
         screen.getByRole("button", { name: "back to Messages" }),
       );
-      expect(page.push).toHaveBeenLastCalledWith("/messages");
+      expect(address()).toBe("/messages");
     });
   });
 
@@ -854,28 +903,155 @@ describe("requests between chapters", () => {
     it("go on from the next, which takes the focus", async () => {
       at("request=q-1");
       holding([COLIN, LEE]);
-      const { rerender } = render(<MessagesPage />);
-      await userEvent.click(screen.getByRole("button", { name: "answered" }));
-      expect(page.replace).toHaveBeenCalledWith("/messages?request=all");
+      render(MessagesPage);
+      // The answer takes it off the list, then the page moves on.
       holding([LEE]);
-      at("request=all");
-      rerender(<MessagesPage />);
+      again();
+      await userEvent.click(screen.getByRole("button", { name: "answered" }));
+      expect(address()).toBe("/messages?request=all");
       expect(row(/Lee Park/)).toHaveFocus();
     });
 
     it("go on from Messages after the last", async () => {
       at("request=q-1");
       holding([COLIN]);
-      const { rerender } = render(<MessagesPage />);
+      render(MessagesPage);
       await userEvent.click(
         screen.getByRole("button", { name: "last answered" }),
       );
-      expect(page.replace).toHaveBeenCalledWith("/messages");
+      expect(address()).toBe("/messages");
       holding([]);
-      at("");
-      rerender(<MessagesPage />);
+      again();
       expect(list(MESSAGES_PAGE_WORDS.title)).toHaveFocus();
     });
+  });
+});
+
+describe("opened over another page", () => {
+  /** The calendar, with a press that opens `href` beside it. */
+  function Calendar({ href }: { href: string }) {
+    const open = useOpen();
+    return (
+      <Pane aria-label="Calendar">
+        <PaneHeader title="Calendar" />
+        <button onClick={() => open(href, "side")}>open beside</button>
+      </Pane>
+    );
+  }
+  const beside = async (href: string, Page = MessagesPage) => {
+    inShell({
+      at: "/events",
+      draw: ({ address: at }) =>
+        at === "/events" ? (
+          <Calendar href={href} />
+        ) : (
+          <Live>{() => <Page />}</Live>
+        ),
+      wrapper: nowhere(),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "open beside" }));
+  };
+  const calendar = () => screen.getByRole("region", { name: "Calendar" });
+  const side = () => spotOf(screen.queryByTestId("middle"));
+  const noList = () =>
+    expect(
+      screen.queryByRole("region", { name: MESSAGES_PAGE_WORDS.title }),
+    ).toBeNull();
+
+  beforeEach(() => page.wrote.mockClear());
+
+  it("is the conversation alone, and not where Messages opens next time", async () => {
+    await beside("/messages?channel=dm-sam");
+    expect(middle()).toBe("conversation dm-sam");
+    expect(side()).toBe("side");
+    expect(spotOf(calendar())).toBe("middle");
+    noList();
+    expect(page.wrote).not.toHaveBeenCalled();
+  });
+
+  it("opens a direct conversation a chat link names, as it is", async () => {
+    await beside("/chat?channel=dm-sam", ChatPage);
+    expect(middle()).toBe("conversation dm-sam");
+    expect(address()).toBe("/chat?channel=dm-sam");
+  });
+
+  it("keeps a new message there as it becomes the conversation", async () => {
+    await beside("/messages?new=1");
+    expect(middle()).toContain("new message");
+    noList();
+    await userEvent.click(screen.getByRole("button", { name: "found" }));
+    expect(middle()).toBe("conversation dm-sam");
+    expect(side()).toBe("side");
+    expect(spotOf(calendar())).toBe("middle");
+    await goBack();
+    expect(middle()).toBeNull();
+    expect(address()).toBe("/events");
+  });
+
+  it("leaves a request for the page once it is answered", async () => {
+    await beside("/messages?request=q-1");
+    expect(middle()).toContain("request q-1");
+    noList();
+    await userEvent.click(screen.getByRole("button", { name: "answered" }));
+    await waitFor(() => expect(middle()).toBeNull());
+    expect(address()).toBe("/events");
+  });
+
+  it("can still be closed when the conversations didn't load", async () => {
+    page.listFailed = true;
+    await beside("/messages?channel=dm-gone");
+    expect(
+      screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: closeLabel(MESSAGES_PAGE_WORDS.title),
+      }),
+    );
+    await waitFor(() => expect(address()).toBe("/events"));
+  });
+});
+
+describe("Back to Messages with none open", () => {
+  it("asks which to open, as it did before one was picked", async () => {
+    page.wrote.mockImplementation((_viewer, _chapter, id) => {
+      page.last = id;
+    });
+    render(MessagesPage);
+    const asks = () => screen.queryByText(MESSAGES_PAGE_WORDS.pick);
+    expect(asks()).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /Sam Whitlock/ }));
+    expect(middle()).toBe("conversation dm-sam");
+    await goBack();
+    expect(address()).toBe("/messages");
+    expect(asks()).toBeVisible();
+    await goForward();
+    expect(middle()).toBe("conversation dm-sam");
+    page.wrote.mockReset();
+  });
+});
+
+describe("something opened from Messages", () => {
+  it("takes the room of its list, and the conversation keeps its own", async () => {
+    page.params = new URLSearchParams("channel=dm-sam");
+    inShell({
+      at: "/messages?channel=dm-sam",
+      draw: ({ address: at }) =>
+        at.startsWith("/messages") ? <MessagesPage /> : <p>the event</p>,
+      wrapper: nowhere(),
+    });
+    const conversation = screen.getByTestId("middle");
+    const list = () =>
+      screen.queryByRole("region", { name: MESSAGES_PAGE_WORDS.title });
+    expect(list()).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "an event" }));
+    expect(spotOf(screen.getByText("the event"))).toBe("side");
+    expect(list()).toBeNull();
+    // The same one, as it was scrolled and with what was written in it.
+    expect(screen.getByTestId("middle")).toBe(conversation);
+    await goBack();
+    expect(list()).toBeVisible();
+    expect(screen.getByTestId("middle")).toBe(conversation);
   });
 });
 
@@ -883,37 +1059,35 @@ describe("Messages with nothing in it (R15Empty)", () => {
   it("shows its empty place, with the way to start a conversation", async () => {
     // The chapter's channels are no conversation.
     page.channels = [{ id: "general", name: "general", type: "TEXT" }];
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(screen.getByText(EMPTY_PLACES.messages.line)).toBeInTheDocument();
     // The pencil in the header, then the empty place's own.
     const [, own] = screen.getAllByRole("button", {
       name: EMPTY_PLACES.messages.add,
     });
     await userEvent.click(own!);
-    expect(page.pushAddress).toHaveBeenCalledWith({ new: "1" });
+    expect(address()).toBe("/messages?new=1");
   });
 });
 
 describe("conversations the member hid", () => {
   it("wait folded at the end of the list, and opening one brings it back", async () => {
     page.channels = [DM_SAM, DM_RAVI];
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(screen.queryByText("Ravi Shah")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
     );
     await userEvent.click(screen.getByRole("button", { name: /Ravi Shah/ }));
     expect(page.reopen).toHaveBeenCalledWith({ member_id: "ravi" });
-    await vi.waitFor(() =>
-      expect(page.push).toHaveBeenCalledWith("/messages?channel=dm-ravi"),
-    );
+    await vi.waitFor(() => expect(address()).toBe("/messages?channel=dm-ravi"));
   });
 
   it("keep their usual place, marked, while one is the conversation open", () => {
     // A link or a notification opens a hidden conversation by its id.
     page.channels = [DM_SAM, DM_RAVI];
     page.params = new URLSearchParams("channel=dm-ravi");
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toContain("conversation dm-ravi");
     expect(
       screen.getByRole("button", { name: /Ravi Shah/, current: "page" }),
@@ -925,14 +1099,14 @@ describe("conversations the member hid", () => {
 
   it("are listed even when every conversation is hidden", () => {
     page.channels = [DM_RAVI];
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(
       screen.getByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
     ).toBeInTheDocument();
   });
 
   it("draw no heading when there are none", () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(
       screen.queryByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
     ).toBeNull();
@@ -963,7 +1137,7 @@ describe("a conversation's right click on Messages (#7899)", () => {
   it("gives a one-to-one its header's rows, Hide last behind a line, whatever the viewer's role", async () => {
     for (const permissions of [[], ["channels:create", "channels:manage"]]) {
       page.permissions = permissions;
-      const { unmount } = render(<MessagesPage />);
+      const { unmount } = render(MessagesPage);
       fireEvent.contextMenu(
         screen.getByRole("button", { name: /Sam Whitlock/ }),
       );
@@ -982,7 +1156,7 @@ describe("a conversation's right click on Messages (#7899)", () => {
   it("gives a group its Name and Leave, and Mark as read while it is unread", async () => {
     page.channels = [GROUP];
     page.unread = [{ channel_id: "group-social", unread_count: 2 }];
-    render(<MessagesPage />);
+    render(MessagesPage);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Social/ }));
     expect(await entries()).toEqual([
       CONVERSATION_MENU_WORDS.name,
@@ -1002,30 +1176,32 @@ describe("a conversation's right click on Messages (#7899)", () => {
 
   it("says how many are unread in the conversation's own name", () => {
     page.channels = [GROUP];
-    const { unmount } = render(<MessagesPage />);
+    const { unmount } = render(MessagesPage);
     expect(screen.queryByRole("button", { name: /Social.*unread/ })).toBeNull();
     unmount();
     page.unread = [{ channel_id: "group-social", unread_count: 2 }];
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(
       screen.getByRole("button", { name: /Social.*2 unread/ }),
     ).toBeInTheDocument();
   });
 
   it("opens the conversation's pinned messages beside it", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Sam Whitlock/ }));
     await userEvent.click(
       await screen.findByRole("menuitem", {
         name: CONVERSATION_MENU_WORDS.pinnedMessages,
       }),
     );
-    expect(page.push).toHaveBeenCalledWith("/messages?channel=dm-sam");
-    expect(page.askPane).toHaveBeenCalledWith("dm-sam", "pinned");
+    expect(address()).toBe("/messages?channel=dm-sam&pane=pinned");
+    // Back closes them, and the conversation stays.
+    await goBack();
+    expect(address()).toBe("/messages?channel=dm-sam");
   });
 
   it("asks before hiding a one-to-one, then hides it", async () => {
-    render(<MessagesPage />);
+    render(MessagesPage);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Sam Whitlock/ }));
     await userEvent.click(
       await screen.findByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
@@ -1039,13 +1215,10 @@ describe("a conversation's right click on Messages (#7899)", () => {
 
   it("stays on the open conversation when another is hidden from its row, and shows the list when the open one is", async () => {
     page.params = new URLSearchParams("channel=dm-sam");
-    window.history.replaceState(null, "", "/messages?channel=dm-sam");
     page.channels = [DM_SAM, { ...DM_RAVI, hidden: false }];
-    render(<MessagesPage />);
+    render(MessagesPage);
     expect(middle()).toBe("conversation dm-sam");
     const hide = async (row: RegExp) => {
-      page.replace.mockClear();
-      page.push.mockClear();
       fireEvent.contextMenu(screen.getByRole("button", { name: row }));
       await userEvent.click(
         await screen.findByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
@@ -1059,17 +1232,16 @@ describe("a conversation's right click on Messages (#7899)", () => {
 
     await hide(/Ravi Shah/);
     expect(page.leave).toHaveBeenLastCalledWith("dm-ravi");
-    expect(page.replace).not.toHaveBeenCalled();
-    expect(page.push).not.toHaveBeenCalled();
+    expect(address()).toBe("/messages?channel=dm-sam");
 
     await hide(/Sam Whitlock/);
     expect(page.leave).toHaveBeenLastCalledWith("dm-sam");
-    expect(page.replace).toHaveBeenCalledWith("/messages");
+    expect(address()).toBe("/messages");
   });
 
   it("gives no menu to a hidden conversation waiting folded at the end", async () => {
     page.channels = [DM_SAM, DM_RAVI];
-    render(<MessagesPage />);
+    render(MessagesPage);
     await userEvent.click(
       screen.getByRole("button", { name: HIDDEN_CONVERSATIONS_LABEL }),
     );
@@ -1101,7 +1273,7 @@ describe("emoji in Messages' list (#6735)", () => {
         created_at: "2026-12-04T12:00:00Z",
       },
     ];
-    render(<MessagesPage />);
+    render(MessagesPage);
     const row = screen.getByRole("button", { name: /Social/ });
     expect(row).toHaveTextContent("Social 🎉");
     expect(row).toHaveTextContent("see you there 👍🏽");
@@ -1126,13 +1298,13 @@ describe("conversation prefetching on Messages", () => {
       getChapterId: () => "chapter",
       batchFirstScreenReads: true,
     });
-    return renderPlain(
+    return drawIn(MessagesPage, ({ children }) => (
       <QueryClientProvider client={queryClient}>
         <FrappClientProvider client={client} chapterId="chapter">
-          <MessagesPage />
+          {children}
         </FrappClientProvider>
-      </QueryClientProvider>,
-    );
+      </QueryClientProvider>
+    ));
   }
 
   it("skips /open prefetch on a bare narrow window where land is false", async () => {
@@ -1225,20 +1397,18 @@ describe("threads on Messages", () => {
   it("lists a group's threads under it, and opens one beside it", async () => {
     page.channels = [GROUP];
     page.threads = [THREAD];
-    render(<MessagesPage />);
+    render(MessagesPage);
     const row = screen.getByRole("button", {
       name: "Thread: who has the cooler, in Social, 1 new",
     });
     await userEvent.setup().click(row);
-    expect(page.push).toHaveBeenCalledWith(
-      "/messages?channel=group-social&thread=t1",
-    );
+    expect(address()).toBe("/messages?channel=group-social&thread=t1");
   });
 
   it("lists no threads under search results", async () => {
     page.channels = [GROUP];
     page.threads = [THREAD];
-    render(<MessagesPage />);
+    render(MessagesPage);
     await userEvent.setup().type(screen.getByRole("searchbox"), "Soc");
     expect(screen.queryByRole("button", { name: /^Thread:/ })).toBeNull();
   });

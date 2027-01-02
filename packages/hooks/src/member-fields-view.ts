@@ -27,7 +27,14 @@ import {
   movedList,
   useMemberFieldOrder,
 } from "./members-settings";
+import {
+  hasKeptDraft,
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "./kept-drafts";
 import { savedOrSaid } from "./saved-or-said";
+import { useStillHere } from "./still-here";
 import {
   useCreateCustomField,
   useDeleteCustomField,
@@ -213,9 +220,13 @@ export function memberFieldChoices({
   };
 }
 
+const NEW_FIELD_FORM = "member-field";
+
 /**
  * "Add a field": a field held here until "Add field" makes it. Its key comes
- * from its name and the keys already taken, so nobody types one.
+ * from its name and the keys already taken, so nobody types one. Leaving keeps
+ * what was put in for the next time it opens (`restored`); one on its way to
+ * the server isn't kept, so the next one opens empty.
  */
 export function useNewMemberField({
   existing,
@@ -230,7 +241,13 @@ export function useNewMemberField({
   onUnnamed: () => void;
 }) {
   const create = useCreateCustomField();
-  const [draft, setDraft] = useState<NewFieldDraft>(EMPTY_FIELD_DRAFT);
+  const key = useKeptDraftKeys().draft(NEW_FIELD_FORM);
+  const [opening] = useState(() => readKeptDraft<NewFieldDraft>(key));
+  const [draft, setDraft] = useState(opening ?? EMPTY_FIELD_DRAFT);
+  const kept = useKeptFormDraft(NEW_FIELD_FORM, true, draft, {
+    restoredAtMount: opening !== undefined,
+  });
+  const here = useStillHere();
   const set = (patch: Partial<NewFieldDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
   const missing = newFieldBlocker(draft);
@@ -244,21 +261,32 @@ export function useNewMemberField({
     missing,
     changed: JSON.stringify(draft) !== JSON.stringify(EMPTY_FIELD_DRAFT),
     pending: create.isPending,
+    /** It opened on what an earlier visit left. */
+    restored: kept.restored,
+    discard: () => {
+      kept.discard();
+      setDraft(EMPTY_FIELD_DRAFT);
+    },
     submit: () => {
       if (missing || create.isPending || refuseOffline()) return;
-      create
-        .mutateAsync(createFieldBody(draft, existing))
-        .then((made) => {
+      kept.hold();
+      create.mutateAsync(createFieldBody(draft, existing)).then(
+        (made) => {
+          // Left meanwhile: what is kept or open by then is another field.
+          if (!here.current) return;
+          kept.drop();
           const id = (made as { id?: string } | undefined)?.id;
           if (id) onCreated(id);
           else onUnnamed();
-        })
-        .catch((error: unknown) =>
+        },
+        (error: unknown) => {
+          if (!hasKeptDraft(key)) kept.release();
           errorToast({
             line: failureLine(error, WORDS.addFieldFailed),
             track: "members-fields: add field failed",
-          }),
-        );
+          });
+        },
+      );
     },
   };
 }

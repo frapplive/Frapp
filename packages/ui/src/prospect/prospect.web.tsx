@@ -53,6 +53,12 @@ export function ProspectCard(props: ProspectCardProps) {
   );
 }
 
+/** In a narrow pane the end gives its room, and its size, to a long name. */
+const FOLD = {
+  side: "fr:@max-property-fold:w-ticket-stub-small",
+  title: "fr:max-w-full fr:break-words fr:@max-property-fold:text-title",
+} as const;
+
 /** Who they are and how far they have come, over everything else on their page. */
 export function OpenedProspect({
   initials,
@@ -65,10 +71,10 @@ export function OpenedProspect({
 }: OpenedProspectProps) {
   const { color, cut, size, corner } = openedProspectPicks(props);
   return (
-    <div className={uiClass("sheet")}>
+    <div className={uiClass("sheet", {}, "fr:@container")}>
       <div
         aria-hidden="true"
-        className={uiClass("side", { color, size })}
+        className={uiClass("side", { color, size }, FOLD.side)}
         style={cut ? { backgroundColor: cut.stub } : undefined}
       >
         <span className={uiClass("sideWords", { size })}>{initials}</span>
@@ -78,7 +84,7 @@ export function OpenedProspect({
         style={cut ? { backgroundImage: cut.light } : undefined}
       >
         <div className={uiClass("head", { corner })}>
-          <h2 className={uiClass("title")}>{name}</h2>
+          <h2 className={uiClass("title", {}, FOLD.title)}>{name}</h2>
           {by ? <p className={uiClass("by")}>{by}</p> : null}
         </div>
         {rating ? <Rating {...rating} on="card" /> : null}

@@ -14,6 +14,7 @@ import {
 import { MembersPane, SharedMembersPane } from "./members-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { groupRow } from "@/tests/outside-row";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * The members beside a channel (#6450's second slice, R6Chat). The grouping
@@ -125,7 +126,7 @@ function member(id: string, officer: boolean): Member {
 describe("the members pane", () => {
   it("groups readers by tier with their count, and an officer's title under their name", () => {
     members.data = [member("a", true), member("b", false)];
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     const exec = screen.getByRole("region", { name: "Exec board" });
     expect(within(exec).getByText("Name a")).toBeInTheDocument();
     expect(within(exec).getByText("President")).toBeInTheDocument();
@@ -139,7 +140,7 @@ describe("the members pane", () => {
     members.data = Array.from({ length: 13 }, (_, index) =>
       member(`m${index}`, false),
     );
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     const field = screen.getByPlaceholderText(
       SIDE_PANE_WORDS.searchMembers(13),
     );
@@ -150,7 +151,11 @@ describe("the members pane", () => {
   it("closes with its X", async () => {
     members.data = [member("a", true)];
     const onClose = vi.fn();
-    render(<MembersPane channelId="c1" onClose={onClose} />);
+    render(
+      <InSidePane onClose={onClose}>
+        <MembersPane channelId="c1" />
+      </InSidePane>,
+    );
     await userEvent.click(
       screen.getByRole("button", { name: closeLabel(SIDE_PANE_WORDS.members) }),
     );
@@ -160,14 +165,14 @@ describe("the members pane", () => {
   it("dims an away member's face and says the word, never before presence loads (#6680)", () => {
     members.data = [member("a", true), member("b", false)];
     presence.away.add("b");
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     expect(
       screen.getByRole("img", { name: "Name b, Idle" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Name a" })).toBeInTheDocument();
     cleanup();
     presence.isReady = false;
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     expect(screen.getByRole("img", { name: "Name b" })).toBeInTheDocument();
   });
 
@@ -177,7 +182,7 @@ describe("the members pane", () => {
     const { rerender } = render(
       <MembersPane
         channelId="c1"
-        onClose={vi.fn()}
+
         onOpenMember={onOpenMember}
       />,
     );
@@ -188,7 +193,7 @@ describe("the members pane", () => {
     rerender(
       <MembersPane
         channelId="c1"
-        onClose={vi.fn()}
+
         onOpenMember={onOpenMember}
         openId="a"
       />,
@@ -205,13 +210,13 @@ describe("the members pane", () => {
 
   it("draws an officer's title in their role's colour", () => {
     members.data = [member("a", true)];
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     expect(screen.getByText("President")).toHaveStyle({ color: "#E5484D" });
   });
 
   it("draws the list's shape while it loads", () => {
     members.data = undefined;
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     expect(
       screen.getByLabelText(SIDE_PANE_WORDS.membersLoading),
     ).toBeInTheDocument();
@@ -223,7 +228,7 @@ describe("emoji in people's names (#6796)", () => {
     const sam = `Sam ${String.fromCodePoint(0x1f3c8)}`;
     members.data = [member("a", false)];
     names.override = { a: sam };
-    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    render(<MembersPane channelId="c1" />);
     const name = screen.getByText(/^Sam/, { selector: "p" });
     expect(name).toHaveTextContent(sam);
     expect(emojiSources(name)).toEqual([notoPath("🏈")]);
@@ -238,9 +243,7 @@ describe("the members of a channel between chapters", () => {
     display_order: 0,
   };
   const pane = (props: { onOpenMember?: () => void } = {}) =>
-    render(
-      <SharedMembersPane channel={presidents} onClose={vi.fn()} {...props} />,
-    );
+    render(<SharedMembersPane channel={presidents} {...props} />);
   beforeEach(() => {
     shared.isError = false;
     shared.roster = [{ user_id: "mine" }];
@@ -310,8 +313,7 @@ describe("the members of a channel between chapters", () => {
 
 describe("the people of a group between chapters", () => {
   const group = groupRow("g");
-  const pane = () =>
-    render(<SharedMembersPane channel={group} onClose={vi.fn()} />);
+  const pane = () => render(<SharedMembersPane channel={group} />);
   beforeEach(() => {
     shared.isError = false;
     shared.data = {

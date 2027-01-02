@@ -28,20 +28,21 @@
  */
 import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
-import { usePathname } from "expo-router";
+import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   invalidateNotificationLists,
   useMarkNotificationScreensSeen,
   useReportQueueFollowsNotices,
   useViewerUserId,
+  useWithItsMinutes,
 } from "@repo/hooks";
 import { CHANGE_EVENT, changeTopic } from "@repo/chat-core/change-topics";
 import { attachTopicChannel } from "@repo/chat-core/topic-attach";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useAppActive } from "@/lib/use-app-active";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
-import { notificationScreensForPathname } from "./seen-screens";
+import { noticesShownOn } from "./seen-screens";
 
 export function useNotificationSyncRuntime(): void {
   const queryClient = useQueryClient();
@@ -73,7 +74,9 @@ export function useNotificationSyncRuntime(): void {
 
   const pathname = usePathname();
   const appActive = useAppActive();
-  useMarkNotificationScreensSeen(notificationScreensForPathname(pathname), {
+  const params = useGlobalSearchParams();
+  const shown = useWithItsMinutes(noticesShownOn(pathname, params));
+  useMarkNotificationScreensSeen(shown, {
     enabled: signedIn && appActive,
   });
 }

@@ -83,21 +83,20 @@ export function WallCalendar({
     <Wall
       month={title}
       size={beside ? "small" : undefined}
+      today={
+        wall.toToday ? (
+          <button
+            type="button"
+            {...pressAttributes("Calendar today")}
+            onClick={wall.toToday}
+            className={cn(BAND_CLASS, "fr:mr-1 fr:text-label fr:font-semibold")}
+          >
+            {CALENDAR_WORDS.today}
+          </button>
+        ) : null
+      }
       aside={
         <div className="fr:flex fr:items-center fr:gap-2 fr:pr-2">
-          {wall.toToday ? (
-            <button
-              type="button"
-              {...pressAttributes("Calendar today")}
-              onClick={wall.toToday}
-              className={cn(
-                BAND_CLASS,
-                "fr:mr-1 fr:text-label fr:font-semibold",
-              )}
-            >
-              {CALENDAR_WORDS.today}
-            </button>
-          ) : null}
           <Turn
             icon={"back"}
             label={

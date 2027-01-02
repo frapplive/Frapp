@@ -224,7 +224,7 @@ export function ResourcesPlaceList({
         place="folder"
         onAdd={
           mayUploadHere(place, data.viewer)
-            ? () => router.push(uploadPath(place.folder?.name ?? null))
+            ? () => router.push(uploadPath(place.key))
             : undefined
         }
       />
@@ -239,7 +239,7 @@ export function ResourcesPlaceList({
           doc={doc}
           showDrive
           entries={menu.fileEntries(index, doc)}
-          onOpen={() => menu.openFile(doc)}
+          href={menu.fileHref(doc)}
         />
       ))}
     </Group>

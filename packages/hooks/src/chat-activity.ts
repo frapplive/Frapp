@@ -137,19 +137,15 @@ export const CHAT_JOIN_CHECK_MS = 1_000;
 export const CHAT_READ_STAMP_INTERVAL_MS = 8_000;
 
 /*
-  The channel a thread screen is showing right now, process-wide.
+  The channels on screen right now, process-wide, in the order they were
+  claimed. The web can show two; the phone shows one.
 
   Not "subscribed": a mobile thread stays mounted and subscribed under a screen
-  pushed over it (another thread, an event), and a message there is not on
-  screen. Each thread claims this on focus (mobile's `useFocusEffect`) or while
-  it is the active channel (web), and releases it on blur. A newer claim wins,
-  and a stale release can't clear it.
+  pushed over it (another thread, an event), and a web conversation under what
+  covers it, and a message there is not on screen. Each claims this as it comes
+  on screen and releases it as it leaves.
 */
-let viewedChannel: {
-  channelId: string;
-  token: symbol;
-  settled: boolean;
-} | null = null;
+const viewed = new Set<{ channelId: string; settled: boolean }>();
 
 const viewedHearers = new Set<(channelId: string) => void>();
 
@@ -160,7 +156,7 @@ export function onChannelViewed(hear: (channelId: string) => void): () => void {
 }
 
 /**
- * Says `channelId` is the thread on screen until the returned release runs.
+ * Says `channelId` is a thread on screen until the returned release runs.
  * Call it as the thread comes on screen, and release where it stamps on blur.
  *
  * `settled: false` is a thread that may only be passed through (#8804): what
@@ -170,27 +166,36 @@ export function claimViewedChannel(
   channelId: string,
   { settled = true }: { settled?: boolean } = {},
 ): () => void {
-  const token = Symbol(channelId);
-  viewedChannel = { channelId, token, settled };
+  const claim = { channelId, settled };
+  viewed.add(claim);
   for (const hear of [...viewedHearers]) hear(channelId);
   return () => {
-    if (viewedChannel?.token === token) viewedChannel = null;
+    viewed.delete(claim);
   };
 }
 
 /** Says the member stayed on `channelId`, so what lands there now is read. */
 export function settleViewedChannel(channelId: string): void {
-  if (viewedChannel?.channelId === channelId) viewedChannel.settled = true;
+  for (const claim of viewed) {
+    if (claim.channelId === channelId) claim.settled = true;
+  }
 }
 
-/** The channel a thread screen has claimed, or `null`. */
+/** The channel a thread screen claimed last, or `null`. */
 export function viewedChannelId(): string | null {
-  return viewedChannel?.channelId ?? null;
+  return [...viewed].at(-1)?.channelId ?? null;
 }
 
-/** The claimed channel once the member has stayed on it, or `null`. */
-export function readingChannelId(): string | null {
-  return viewedChannel?.settled ? viewedChannel.channelId : null;
+/** Whether a thread on screen now shows `channelId`. */
+export function isChannelViewed(channelId: string): boolean {
+  return [...viewed].some((claim) => claim.channelId === channelId);
+}
+
+/** The claimed channels the member has stayed on. */
+export function readingChannelIds(): readonly string[] {
+  return [...viewed]
+    .filter((claim) => claim.settled)
+    .map((claim) => claim.channelId);
 }
 
 export interface ChatActivityHandlerOptions {
@@ -198,11 +203,11 @@ export interface ChatActivityHandlerOptions {
   /** `users.id` of the signed-in member, read at the time of each message. */
   viewerId: () => string | null;
   /**
-   * The channel the member is looking at right now (its thread on screen, and
-   * the app or tab in front of them), or `null`. Only there does a message
-   * count as read.
+   * The channels the member is looking at right now (their threads on screen,
+   * and the app or tab in front of them). Only there does a message count as
+   * read.
    */
-  viewing: () => string | null;
+  viewing: () => readonly string[];
   /** `POST /v1/channels/{id}/read`; its result is not read. */
   markRead: (channelId: string) => Promise<unknown>;
   delayMs?: number;
@@ -211,12 +216,12 @@ export interface ChatActivityHandlerOptions {
   /** {@link CHAT_READ_STAMP_INTERVAL_MS}, overridable for tests. */
   stampIntervalMs?: number;
   /**
-   * The channel the member stayed on, whether or not the app is in front
-   * ({@link readingChannelId}, the default). A held stamp is sent on the way out
-   * of view only for the channel still claimed: one the member already left
+   * The channels the member stayed on, whether or not the app is in front
+   * ({@link readingChannelIds}, the default). A held stamp is sent on the way
+   * out of view only for a channel still claimed: one the member already left
    * was stamped as they left it.
    */
-  claimed?: () => string | null;
+  claimed?: () => readonly string[];
   /**
    * The phone's app is closed (`ChatRealtimeManager.pause`), so nothing is
    * read: the `resync` of its return reads both summaries. Left out on web,
@@ -315,7 +320,7 @@ export function createChatActivityHandler(
   const closed = options.closed ?? (() => false);
   const stampIntervalMs =
     options.stampIntervalMs ?? CHAT_READ_STAMP_INTERVAL_MS;
-  const claimed = options.claimed ?? readingChannelId;
+  const claimed = options.claimed ?? readingChannelIds;
   /** When each channel's latest stamp was queued, for the throttle. */
   const lastStampAt = new Map<string, number>();
   /** Stamps the throttle is holding, each sent when its window ends. */
@@ -464,7 +469,7 @@ export function createChatActivityHandler(
           // own stamp), and the tab or app going out of view sent this through
           // `flushStamps`. Stamping now would read what arrived since, unseen.
           // A re-read the held stamp deferred still runs.
-          if (options.viewing() === channelId) stampNow(channelId);
+          if (options.viewing().includes(channelId)) stampNow(channelId);
           else if (!isTouched()) return;
           timer ??= setTimeout(flush, 0);
         },
@@ -479,7 +484,7 @@ export function createChatActivityHandler(
     for (const [channelId, held] of [...heldStamps]) {
       // A channel left already was stamped as the member left it; stamping it
       // now would read what arrived since, unseen.
-      if (channelId === stillClaimed) {
+      if (stillClaimed.includes(channelId)) {
         stampNow(channelId);
       } else {
         clearTimeout(held);
@@ -510,8 +515,7 @@ export function createChatActivityHandler(
       touched = "all";
       // Not throttled: it is rare (a rejoin, a return to the foreground), and
       // what arrived while away has to be read at once.
-      const viewed = options.viewing();
-      if (viewed) stampNow(viewed);
+      options.viewing().forEach(stampNow);
     } else if (activity.type === "requests") {
       requests = true;
     } else if (activity.type === "changed") {
@@ -520,7 +524,7 @@ export function createChatActivityHandler(
       const viewerId = options.viewerId();
       const fromSomeoneElse =
         activity.senderId !== null && activity.senderId !== viewerId;
-      if (fromSomeoneElse && options.viewing() === activity.channelId) {
+      if (fromSomeoneElse && options.viewing().includes(activity.channelId)) {
         // Queues its own round when it stamps at once.
         stampThrottled(activity.channelId);
         return;
@@ -608,7 +612,7 @@ export function useChatActivityHandler(
     const handler = createChatActivityHandler({
       queryClient,
       viewerId: () => viewerRef.current,
-      viewing: () => (foregroundRef.current() ? readingChannelId() : null),
+      viewing: () => (foregroundRef.current() ? readingChannelIds() : []),
       closed: () => closedRef.current?.() ?? false,
       markRead: async (id) => {
         // A channel seen to go gets no stamp (#5936).

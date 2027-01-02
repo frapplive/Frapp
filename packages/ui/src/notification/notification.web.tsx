@@ -63,7 +63,9 @@ export function Notification({ item, crest, onPress }: NotificationProps) {
       <span className={uiClass("dot")}>{unread ? <UnreadDot /> : null}</span>
       <Whose item={item} crest={crest} />
       <span className={uiClass("words")}>
-        <span className={uiClass("title", {}, "fr:line-clamp-2")}>
+        <span
+          className={uiClass("title", {}, "fr:line-clamp-2 fr:break-words")}
+        >
           {around ? (
             <>
               <EmojiText text={around.before} />

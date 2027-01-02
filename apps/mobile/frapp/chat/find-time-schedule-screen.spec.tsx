@@ -57,6 +57,7 @@ vi.mock("@repo/ui/phone/toast", () => ({
 }));
 
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
+import { useJumpRequests } from "./jump-request";
 import { ScheduledNewEventScreen } from "./find-time-schedule-screen";
 
 const GET = vi.fn();
@@ -92,6 +93,12 @@ let tree: ReactTestRenderer | null = null;
 let schedule: FindTimeSchedule;
 const onLeave = vi.fn();
 const onMade = vi.fn();
+/** The conversation the card is in, under the form. */
+const toNewest = vi.fn();
+function Under() {
+  useJumpRequests("brothers", vi.fn(), toNewest, true);
+  return null;
+}
 
 beforeEach(() => {
   data.ctx = { tag: "ctx" };
@@ -102,6 +109,7 @@ beforeEach(() => {
   data.track.mockReset();
   onLeave.mockReset();
   onMade.mockReset();
+  toNewest.mockReset();
   GET.mockReset();
   queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   schedule = findTimeSchedule(CARD, "o1", emptyAttendanceDraft())!;
@@ -109,6 +117,7 @@ beforeEach(() => {
   act(() => {
     tree = create(
       <App>
+        <Under />
         <ScheduledNewEventScreen
           schedule={schedule}
           onLeave={onLeave}
@@ -237,8 +246,14 @@ const screen = () =>
       hold: string | null;
     };
     onClose: () => void;
-    onCreated: (eventId: string | null, name: string) => void;
+    onCreated: (eventId: string | null) => void;
+    settle: (eventId: string | null, name: string) => void;
   };
+/** What New event does with the event it made. */
+const made = (eventId: string | null) => {
+  screen().onCreated(eventId);
+  screen().settle(eventId, "Exec retreat");
+};
 const flush = () => act(async () => undefined);
 
 /**
@@ -251,7 +266,10 @@ describe("New event from a Find a time's Make the event", () => {
     expect(screen().template.key).toBe("find-time:m1:o1");
     expect(screen().template.channelId).toBe("brothers");
     expect(screen().template.draft.name).toBe("Exec retreat");
+    expect(toNewest).not.toHaveBeenCalled();
     screen().template.track("brothers", "Exec retreat");
+    // The conversation it came from goes to it, as to anything sent there.
+    expect(toNewest).toHaveBeenCalledOnce();
     expect(data.track).toHaveBeenCalledWith(
       { tag: "ctx" },
       "brothers",
@@ -281,7 +299,7 @@ describe("New event from a Find a time's Make the event", () => {
   });
 
   it("links the made event to the card's time, then opens the event", async () => {
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.link).toHaveBeenCalledWith(
       expect.objectContaining({ tag: "ctx" }),
@@ -301,14 +319,14 @@ describe("New event from a Find a time's Make the event", () => {
 
   it("says when the link was refused, in today's words", async () => {
     data.link.mockRejectedValue(new Error("refused"));
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);
     expect(onMade).toHaveBeenCalledWith("e9");
   });
 
   it("says where an event whose id was lost is, and leaves", async () => {
-    act(() => screen().onCreated(null, "Exec retreat"));
+    act(() => made(null));
     await flush();
     expect(data.link).not.toHaveBeenCalled();
     expect(data.toasts).toEqual([
@@ -338,7 +356,7 @@ describe("New event from a Find a time's Make the event", () => {
       );
     });
     expect(screen().template.channelId).toBeNull();
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.link).not.toHaveBeenCalled();
     expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);

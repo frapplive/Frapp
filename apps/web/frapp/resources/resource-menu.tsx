@@ -10,7 +10,6 @@ import {
   folderMenu,
   menuFolderOf,
   minutesOpeningWebHref,
-  resourcePlaceOf,
   useDocumentStars,
   useMinutesMeetings,
   useReplaceDocumentFile,
@@ -36,6 +35,7 @@ import {
 } from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref, toastLine } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
+import { finishRecord, useAddress } from "../shell/use-address";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
@@ -48,7 +48,12 @@ import {
   RenameResourceDialog,
 } from "./resource-dialogs";
 import { MoveResourceDialog } from "./resource-move";
-import { accessPath, folderPath, uploadPath } from "./resource-paths";
+import {
+  accessPath,
+  folderPath,
+  placePath,
+  uploadPath,
+} from "./resource-paths";
 import { useRouter } from "@repo/ui/web/page-move";
 
 /** The shared rows as the kit's entries, a line between groups. */
@@ -76,8 +81,8 @@ function openTab(url: string) {
  * `folderMenu` list, nothing added and nothing greyed, each doing its job.
  * Right click and a row's "..." open the same entries.
  *
- * Each row is built here: Upload here opens the upload over the folder
- * and Permissions over the place (`uploadPath`, `accessPath`), New folder
+ * Each row is built here: Upload here opens the upload beside the folder
+ * and Permissions beside the list (`uploadPath`, `accessPath`), New folder
  * and Move are dialogs, and Upload a new version picks the file and sends
  * it (3C6, #7298; 3C9, #7301). A file opens in the new look's viewer (3C7,
  * #7299), and minutes on their meeting's page (3C10, #7302;
@@ -85,12 +90,15 @@ function openTab(url: string) {
  */
 export function useResourceMenu(
   data: ResourcesData,
-  /** The place the page stands in: deleting it steps out of it. */
-  standingKey: string | null,
-  /** The file the viewer has open: deleting it steps back to its folder. */
-  openFileId: string | null = null,
+  {
+    standingKey,
+  }: {
+    /** The place the page stands in: deleting it steps out of it. */
+    standingKey?: string;
+  } = {},
 ) {
   const router = useRouter();
+  const { closeTo } = useAddress();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a press on it goes:
@@ -167,9 +175,6 @@ export function useResourceMenu(
     doc.meeting_id
       ? minutesOpeningWebHref(menu.minutesOf(doc.meeting_id))
       : documentWebHref(doc.id);
-  const openFile = (doc: ResourceDocumentRow) => {
-    router.push(fileHref(doc));
-  };
 
   const downloadFile = useDownloadFile();
   const download = (doc: ResourceDocumentRow) => downloadFile(doc.id);
@@ -194,9 +199,12 @@ export function useResourceMenu(
     );
     return menuEntries(rows, (action) =>
       menu.fileAction(doc, action, {
-        open: openFile,
+        open: (file) => router.push(fileHref(file)),
         download,
-        access: (file) => router.push(accessPath(file.id, file.folder ?? null)),
+        access: (file) =>
+          router.push(
+            accessPath(file.id, menuFolderOf(index, file)?.id ?? null),
+          ),
         newVersion: (file) => {
           versionOf.current = file;
           versionInput.current?.click();
@@ -205,7 +213,7 @@ export function useResourceMenu(
     );
   };
 
-  /** Upload into a folder. */
+  /** Upload into a folder, by its key. */
   const uploadTo = (folder: string | null) => router.push(uploadPath(folder));
 
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
@@ -220,9 +228,9 @@ export function useResourceMenu(
       }),
       (action) =>
         menu.folderAction(place, action, {
-          open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
-          uploadHere: (folder) => uploadTo(folder.name),
-          access: (folder) => router.push(accessPath(folder.id, folder.name)),
+          open: (at) => router.push(placePath(at)),
+          uploadHere: (folder) => uploadTo(folder.id),
+          access: (folder) => router.push(accessPath(folder.id)),
         }),
     );
 
@@ -255,9 +263,7 @@ export function useResourceMenu(
         onClose={menu.close}
         onMade={(folder, openAccess) =>
           router.push(
-            openAccess
-              ? accessPath(folder.id, folder.name)
-              : folderPath(folder.name),
+            openAccess ? accessPath(folder.id) : folderPath(folder.id),
           )
         }
       />
@@ -265,19 +271,17 @@ export function useResourceMenu(
       <DeleteResourceDialog
         target={menu.shown.delete}
         onClose={menu.close}
-        onDeletedFile={(doc) => {
-          if (doc.id !== openFileId) return;
-          const place = data.index ? resourcePlaceOf(data.index, doc) : null;
-          router.replace(folderPath(place?.folder?.name ?? place?.key ?? null));
+        onDeletedFile={({ id }) => {
+          finishRecord("file", id);
+          finishRecord("permissions", id);
         }}
         onDeletedPlace={(place) => {
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {
-            const parent = place.parent;
-            router.replace(
-              folderPath(parent?.folder?.name ?? parent?.key ?? null),
-            );
+            const { parent } = place;
+            closeTo(parent ? placePath(parent) : folderPath(null));
           }
+          if (place.folder) finishRecord("permissions", place.folder.id);
         }}
       />
       {sending ? (
@@ -304,7 +308,6 @@ export function useResourceMenu(
   return {
     fileEntries,
     folderEntries,
-    openFile,
     /** Where a file's address goes, once the minutes read has settled. */
     fileHref,
     minutesSettled: minutesMeetings.settled,

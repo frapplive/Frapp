@@ -39,6 +39,11 @@ export function AtSignWords({ words }: { words: string }) {
   );
 }
 
+/** In a narrow box its label stands over its value, which gets the whole line. */
+const FOLD_CLASS =
+  "fr:@max-property-fold:flex-wrap fr:@max-property-fold:gap-y-0.5";
+const FOLD_LABEL_CLASS = "fr:@max-property-fold:w-full";
+
 /** One fact about a person. What a press does is the caller's. */
 export function Fact({
   label,
@@ -51,8 +56,12 @@ export function Fact({
   around = (drawn) => drawn,
 }: FactProps) {
   return (
-    <span className={uiClass("frame", { place })}>
-      <span className={uiClass("label", {}, "fr:break-words")}>{label}</span>
+    <span className={uiClass("frame", { place }, FOLD_CLASS)}>
+      <span
+        className={uiClass("label", {}, `fr:break-words ${FOLD_LABEL_CLASS}`)}
+      >
+        {label}
+      </span>
       <span className={uiClass("beside")}>
         {control ??
           around(
@@ -84,7 +93,10 @@ export function Facts({
   children: ReactNode;
 }) {
   return (
-    <Group aria-label={label} className="fr:divide-y fr:divide-line">
+    <Group
+      aria-label={label}
+      className="fr:@container fr:divide-y fr:divide-line"
+    >
       {children}
     </Group>
   );
@@ -204,15 +216,15 @@ export function FactRow({
 /** Facts on their way: a label beside its value. */
 export function FactBars({ rows = 3 }: { rows?: number }) {
   return (
-    <Group className="fr:divide-y fr:divide-line">
+    <Group className="fr:@container fr:divide-y fr:divide-line">
       {Array.from({ length: rows }, (_, row) => (
         <div
           key={row}
           role="listitem"
           aria-hidden="true"
-          className={uiClass("frame", { place: "box" })}
+          className={uiClass("frame", { place: "box" }, FOLD_CLASS)}
         >
-          <span className="fr:w-fact-label">
+          <span className={`fr:w-fact-label ${FOLD_LABEL_CLASS}`}>
             <SkeletonWords size="label" width="long" />
           </span>
           <span className="fr:flex-1">

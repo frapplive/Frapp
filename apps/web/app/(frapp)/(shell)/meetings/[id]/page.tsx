@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { MeetingAddress } from "@/frapp/events/meeting-address";
+import { MeetingRecord } from "@/frapp/events/meeting-record";
+import { MEETING_PAGE_TITLES } from "@/frapp/shell/pages";
 
-export const metadata: Metadata = { title: "Minutes" };
+export const metadata: Metadata = { title: MEETING_PAGE_TITLES.minutes };
 
 /**
- * Today's minutes address, `/meetings/<id>`, for an account previewing the
- * new look (3B12, #7290): it opens the minutes on their meeting's page in
- * Calendar, or a draft in the editor (`meeting-address.tsx`).
+ * Minutes at their own address, `/meetings/<id>`: over the page they were
+ * opened from, or over Meetings from a link (`meeting-record.tsx`).
  */
-export default async function NewFrappMeetingPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  return <MeetingAddress key={id} meetingId={id} part="minutes" />;
+export default function NewFrappMeetingPage() {
+  return <MeetingRecord />;
 }

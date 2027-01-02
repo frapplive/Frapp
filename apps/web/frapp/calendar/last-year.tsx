@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { useMyPermissions } from "@repo/hooks";
 import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
 import {
@@ -19,8 +20,12 @@ import { NewEventPane } from "../events/event-form";
 import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { Pane, PaneBody } from "../ui/pane";
-import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
+import {
+  OpeningForm,
+  useLeaveUnopened,
+  useSuggestionAnswered,
+} from "../shell/opening-form";
+import { useAddress, useOpenId } from "../shell/use-address";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { PressedTask } from "@repo/ui/web/task-card";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -83,6 +88,7 @@ export function LastYearCard({
       title={row.title}
       line={row.meta}
       href={form ?? undefined}
+      current={useOpenId("new-event", "new-task") === row.suggestionId}
       menu={entries}
       menuLabel={LAST_YEAR_COPY.more(row.title)}
       more
@@ -90,64 +96,36 @@ export function LastYearCard({
   );
 }
 
-/** What shows while a form reads its suggestion: the form's own frame. */
-function FormLoading() {
-  return (
-    <Pane>
-      <PaneBody>
-        <Skeleton label={LAST_YEAR_COPY.loading}>
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
-      </PaneBody>
-    </Pane>
-  );
-}
-
-/** Says why a form can't open, once, and leaves. */
-function useLeaveOnFailure(line: string | null, onLeave: () => void) {
-  const leave = useRef(onLeave);
-  useEffect(() => {
-    leave.current = onLeave;
-  });
-  useEffect(() => {
-    if (!line) return;
-    errorToast({ line, track: "last-year: line" });
-    leave.current();
-  }, [line]);
-}
-
 /**
  * Add to calendar (#7811, `?new=1&suggestion=<id>`): New event filled in
  * from last year's event, once it is read (`useLastYearEventForm`). Made,
  * the suggestion records the new event and the new event's page opens. A
- * suggestion no longer waiting, or an event that can't be read, says so
- * and leaves.
+ * suggestion no longer waiting, or an event that can't be read, says so and
+ * leaves.
  */
-export function LastYearEventPlace({
+export function LastYearEventForm({
   suggestionId,
-  onLeave,
+  onCreated,
 }: {
   suggestionId: string;
-  onLeave: (createdId: string | null) => void;
+  onCreated: (eventId: string | null) => void;
 }) {
+  const { finish } = useAddress();
   const form = useLastYearEventForm(suggestionId);
-  useLeaveOnFailure(form.status === "failed" ? form.line : null, () =>
-    onLeave(null),
-  );
-  if (form.status !== "ready") return <FormLoading />;
+  useLeaveUnopened(form.status === "failed" ? form.line : null);
+  useSuggestionAnswered(form.status === "ready" ? form.decided : null);
+  if (form.status !== "ready") {
+    return <OpeningForm heading={EVENT_FORM_LABELS.newTitle} />;
+  }
   return (
     <NewEventPane
-      width="fill"
       template={form.template}
-      onClose={() => onLeave(null)}
-      onCreated={(id) => {
-        if (id) {
-          form.made(id);
-          toast({ line: LAST_YEAR_COPY.eventAdded });
-        }
-        onLeave(id);
+      onClose={() => finish()}
+      onCreated={onCreated}
+      settle={(id) => {
+        if (!id) return;
+        form.made(id);
+        toast({ line: LAST_YEAR_COPY.eventAdded });
       }}
     />
   );
@@ -158,13 +136,8 @@ export function LastYearEventPlace({
  * last year's task, whose Create task accepts the suggestion with what the
  * form holds, as Change before creating does for the minutes'.
  */
-export function LastYearTaskPlace({
-  suggestionId,
-  onLeave,
-}: {
-  suggestionId: string;
-  onLeave: () => void;
-}) {
+export function LastYearTaskForm({ suggestionId }: { suggestionId: string }) {
+  const { finish } = useAddress();
   const suggestion = useLastYearSuggestion(suggestionId);
   const seed =
     suggestion.status === "ready" ? lastYearTaskSeed(suggestion.item) : null;
@@ -174,9 +147,16 @@ export function LastYearTaskPlace({
       : suggestion.status === "error"
         ? LAST_YEAR_COPY.cantLoad
         : null;
-  useLeaveOnFailure(failure, onLeave);
-  if (!seed) return <FormLoading />;
+  useLeaveUnopened(failure);
+  if (suggestion.status !== "ready" || !seed) {
+    return <OpeningForm heading={TASK_FORM_LABELS.newTitle} />;
+  }
   return (
-    <SuggestionTaskPane seed={seed} onClose={onLeave} onCreated={onLeave} />
+    <SuggestionTaskPane
+      seed={seed}
+      decided={suggestion.decided}
+      onClose={() => finish()}
+      onCreated={() => finish()}
+    />
   );
 }

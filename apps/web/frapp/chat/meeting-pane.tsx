@@ -20,7 +20,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen } from "@repo/ui/web/page-move";
 
 /**
  * A channel's next meeting beside its conversation (#7689): what it is,
@@ -37,17 +37,8 @@ import { useRouter } from "@repo/ui/web/page-move";
  * (check-in, excuses, attendance, minutes) stays on its one page, which
  * Open in Calendar goes to.
  */
-export function MeetingPane({
-  eventId,
-  onClose,
-  back,
-}: {
-  eventId: string;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
-}) {
-  const router = useRouter();
+export function MeetingPane({ eventId }: { eventId: string }) {
+  const open = useOpen();
   const page = useEventPage(eventId, { fromList: true });
   // Where, and once it is over how many came.
   const meta =
@@ -60,22 +51,17 @@ export function MeetingPane({
           .join(" · ")
       : "";
   return (
-    <Pane
-      width={back ? "fill" : "side"}
-      aria-label={CHANNEL_MEETING_WORDS.paneTitle}
-    >
+    <Pane aria-label={CHANNEL_MEETING_WORDS.paneTitle}>
       <PaneHeader
         compact
         title={CHANNEL_MEETING_WORDS.paneTitle}
-        back={back}
         panes={
           <IconButton
             symbol="calendar"
             label={CHANNEL_MEETING_WORDS.openInCalendar}
-            onClick={() => router.push(eventWebHref(eventId))}
+            onClick={() => open(eventWebHref(eventId), "open-in-calendar")}
           />
         }
-        onClose={back ? undefined : onClose}
       />
       <PaneBody>
         {page.status === "loading" ? (

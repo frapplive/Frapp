@@ -28,6 +28,66 @@ function entry(over: Partial<ChapterLogEntry>): ChapterLogEntry {
   } as ChapterLogEntry;
 }
 
+describe("what a line opens", () => {
+  const about = (over: Partial<ChapterLogEntry>) =>
+    chapterLogRow(entry({ target_id: "t1", ...over }), nameFor).about;
+
+  it("is the page of Settings that holds a role, a tier or a field", () => {
+    expect(about({ action: "role_updated", target_type: "role" })).toEqual({
+      to: "page",
+      home: { page: "roles", view: "role" },
+      item: "t1",
+    });
+    expect(
+      about({ action: "role_tier_created", target_type: "role_tier" }),
+    ).toMatchObject({ home: { view: "tier" }, item: "t1" });
+    expect(
+      about({
+        action: "chapter_custom_field_updated",
+        target_type: "chapter_custom_field",
+      }),
+    ).toMatchObject({ home: { page: "members", view: "fields" }, item: "t1" });
+    // The email went, and the role is still there.
+    expect(
+      about({ action: "role_email_removed", target_type: "role" }),
+    ).toMatchObject({ home: { view: "role" }, item: "t1" });
+    expect(about({ action: "chapter_profile_updated" })).toEqual({
+      to: "page",
+      home: { page: "chapter-profile" },
+    });
+  });
+
+  it("is the member it was done to, or who changed their own", () => {
+    const member = { target_type: "member" };
+    expect(
+      about({ ...member, action: "member_muted", diff: { user_id: ETHAN } }),
+    ).toEqual({ to: "member", userId: ETHAN });
+    expect(
+      about({ ...member, action: "member_renamed", actor_user_id: ETHAN }),
+    ).toEqual({ to: "member", userId: ETHAN });
+    // Its line is about the chapter, and names the new President.
+    expect(
+      about({ action: "presidency_transferred", diff: { user_id: ETHAN } }),
+    ).toEqual({ to: "member", userId: ETHAN });
+  });
+
+  it("is nothing once it is gone, or where the line names nobody", () => {
+    expect(about({ action: "role_deleted", target_type: "role" })).toBeNull();
+    expect(
+      about({
+        action: "member_removed",
+        target_type: "member",
+        diff: { user_id: ETHAN },
+      }),
+    ).toBeNull();
+    expect(
+      about({ action: "president_orphaned", target_type: "member" }),
+    ).toBeNull();
+    expect(about({ action: "chapter_config_updated" })).toBeNull();
+    expect(about({ action: "presidency_transferred" })).toBeNull();
+  });
+});
+
 describe("chapterLogRow", () => {
   it("reads who, what, and the fields that changed", () => {
     const row = chapterLogRow(

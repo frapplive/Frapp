@@ -1,7 +1,9 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
+  BACKWORK_VIEW,
   COUNCIL_EVENT_PARAM,
   COUNCIL_VISIT_PARAM,
+  DOCUMENTS_VIEW_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
   EVENT_LINK_PATH,
@@ -18,14 +20,13 @@ import { isOnOneOfOrigins } from "./native-app";
  * Every web shell screen's address, and the phone screen it opens (#6034).
  *
  * The approved scheme (Paul, 2026-11-25; `spec/ui/web-dashboard/README.md`
- * § Addresses owns it): the **path** is the page whose sidebar row is lit,
- * and the **query** is anything that draws its own back arrow or X in place
- * of that page (a folder, a record, an editor, a Settings page, a named
- * view). Typing, filter chips, menus and dialogs are never in the address.
+ * § Addresses owns it): the **path** is the thing's own place, and the
+ * **query** is anything that draws its own way out (a folder, a record, an
+ * editor, a Settings page, a named view). Typing, filter chips, menus and
+ * dialogs are never in the address.
  *
- * The parameter names live here, not in `apps/web`: the web's own names
- * (`EVENT_PARAM`, `TASKS_TASK_PARAM` and the rest) are read from here, and
- * the phone maps a web link to its own screen from the same rows
+ * The parameter names live here, not in `apps/web`: the web reads its own
+ * from here, and the phone maps a web link to its own screen from the same rows
  * (`apps/mobile/lib/links/web-address-link.ts`: a link tapped in a message,
  * and `app/+native-intent.tsx`, #6050), so a rename can't split the two apps.
  * The chat names stay `CHAT_LINK_*` (`./message-link`), which the phone
@@ -43,11 +44,23 @@ export const WEB_ADDRESS_PARAMS = {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
+    /** Everyone's answers to a form, by the id of the message it is in. */
+    responses: "responses",
+    /**
+     * A pane of the conversation's own, opened beside it: a search, its
+     * details ({@link CHAT_DETAILS_PANE}), a form.
+     */
+    pane: "pane",
+    /** What that pane is open on: a list in the details, or the card a form is from. */
+    item: "item",
   },
   messages: {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
+    responses: "responses",
+    pane: "pane",
+    item: "item",
     /**
      * Over New message, the other chapters someone can write to
      * ({@link OTHER_CHAPTERS_ALL}) or one of them, by its id.
@@ -65,9 +78,12 @@ export const WEB_ADDRESS_PARAMS = {
     access: "access",
     type: DOCUMENTS_TYPE_PARAM,
     panel: "panel",
-    /** Resources' Backwork pages (#7304): `view=backwork`, */
-    view: "view",
-    /** and one class's: `view=backwork&class=MATH 2010`. */
+    /**
+     * Resources' Backwork pages (#7304): `view=backwork`, and one of its
+     * files with `document=`.
+     */
+    view: DOCUMENTS_VIEW_PARAM,
+    /** One class in Backwork: `view=backwork&class=MATH 2010`. */
     class: "class",
   },
   backwork: { panel: "panel" },
@@ -88,32 +104,35 @@ export const WEB_ADDRESS_PARAMS = {
     // of a meeting on its own page (`&part=transcript`), #7287.
     tab: "tab",
     part: "part",
-    // Minutes open in the one-page editor in Calendar's place
-    // (`?minutes=<id>`), #7288.
+    // Minutes open in the one-page editor (`?minutes=<id>`), #7288.
     minutes: MINUTES_EDITOR_PARAM,
-    // Posted minutes with no event, read on their own page
-    // (`?meeting=<id>`), #7809.
+    // An old address of posted minutes with no event (`?meeting=<id>`),
+    // which the web sends on to `/meetings/<id>`.
     meeting: MEETING_MINUTES_PARAM,
     // A task's page (#7007), and the Tasks page (`view=tasks`, #9143).
     task: "task",
     view: "view",
     whose: "whose",
-    // A task up for grabs, picked out on the Tasks page under All
-    // (#7713).
+    // A task up for grabs, beside the Tasks page's Everyone's (#7713).
     posting: "posting",
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
     duplicate: "duplicate",
     // This time last year's Add to calendar or Create task (#7811): New
     // event or New task filled in from the suggestion,
-    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
+    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`. With
+    // `minutes=<id>` it is one that meeting's minutes suggest.
     suggestion: "suggestion",
+    // New task filled in from a line of a meeting's minutes, by its place in
+    // them: `?new=task&minutes=<id>&item=<index>`.
+    item: "item",
+    // What Frapp Intelligence drafted, in the form it is changed in: a new
+    // event, `?new=1&ask=<suggestion>`, or a change or agenda items for one,
+    // `?event=<id>&edit=1&ask=<suggestion>`.
+    ask: "ask",
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",
-    // A task's page on its own, not beside Calendar's list (#8003):
-    // `?task=<id>&full=1`.
-    full: "full",
     // An event of the chapter's council, beside Calendar's list (#8909):
     // `?council=<id>`.
     council: COUNCIL_VISIT_PARAM,
@@ -128,32 +147,52 @@ export const WEB_ADDRESS_PARAMS = {
     review: "review",
     extension: "extension",
   },
-  members: { tab: "tab", member: "member", sort: "sort" },
-  // `vote` is a vote on bids, in the page's place (#7674).
-  rush: { view: "view", prospect: "prospect", vote: "vote" },
-  // A council's Recruitment (#8788): the candidate or the chapter beside it.
+  // `points=1` beside a member is their points history, for an officer who
+  // reads it, and `office` is the one opened in the list sorted by office.
+  members: {
+    tab: "tab",
+    member: "member",
+    sort: "sort",
+    points: "points",
+    office: "office",
+  },
+  // `vote` is a vote on bids, a page by itself (#7674). `code` is one of the
+  // sign-up form's codes, and `form=1` the form itself, with `question` one of
+  // its questions, or `new`.
+  rush: {
+    view: "view",
+    prospect: "prospect",
+    vote: "vote",
+    code: "code",
+    form: "form",
+    question: "question",
+  },
+  // A council's Recruitment (#8788): a candidate or a chapter at its side,
+  // and `view=chapters`, the same people by chapter.
   // `season` is the season it is read in, once one is picked by name, and
-  // `form=1` is the council's own sign-up form (#8802), in the list's place.
+  // `form=1` is the council's own sign-up form (#8802), a page by itself.
   councilRecruitment: {
     candidate: "candidate",
     chapter: "chapter",
     season: "season",
     form: "form",
+    view: "view",
   },
-  // A council's Chapters (#8307): one of them beside the list (#9148).
-  councilChapters: { chapter: "chapter" },
-  // A council's Calendar (#8909): an event in the page's place, one
-  // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
-  // not `event`, which opens beside a chapter's Calendar
-  // (`place-address.ts` goes by the name).
+  // A council's Chapters (#8307): one of them beside the list (#9148), and
+  // `view=officers`, who to write to in each (#8921).
+  councilChapters: { chapter: "chapter", view: "view" },
+  // A council's Calendar (#8909): an event at its side, one chapter's people
+  // at that event, the event's Edit (`edit=1`), and the day a new one is for
+  // (`?new=1&day=`).
   councilEvents: {
     event: COUNCIL_EVENT_PARAM,
     chapter: "chapter",
     edit: "edit",
+    day: "day",
   },
-  // Photos (#6263): the album open in place of the grid, and its Add photos
-  // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
-  photos: { album: "album", panel: "panel" },
+  // Photos (#6263): an album, its Add photos (`panel=add`,
+  // `DOCKED_PANELS.photos`), and the photo open over it.
+  photos: { album: "album", panel: "panel", photo: "photo" },
   // The suggestions board (#8869): its list, the suggestion beside it, that
   // one's Edit (`edit=1`), and New suggestion (`panel=new`).
   suggestions: {
@@ -162,7 +201,13 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     panel: "panel",
   },
-  profile: { open: "open" },
+  // `entry` is one of your service entries, over your hours. `field` is the
+  // form of one of your chapter's own fields, by its id, or of your nickname.
+  profile: { open: "open", entry: "entry", field: "field" },
+  // A part of posted minutes, in their own pane (`&part=transcript`).
+  meetings: { part: "part" },
+  // The reports waiting on one channel, beside its conversation.
+  channelReports: { channel: CHAT_LINK_CHANNEL_PARAM },
   preferences: { section: "section" },
   settings: {
     tab: "tab",
@@ -180,6 +225,9 @@ export const WEB_ADDRESS_PARAMS = {
     field: "field",
     member: "member",
   },
+  // A page of the Settings window: a tab of it, or what it opens inside
+  // itself (`view=`), and which one (`item=`).
+  settingsPage: { tab: "tab", view: "view", item: "item" },
 } as const;
 
 /** `/events?view=tasks&whose=<whose>`: Calendar's Tasks page, on those tasks. */
@@ -191,16 +239,15 @@ export function tasksWebHref(whose: "mine" | "given" | "chapter"): string {
 /** The Directory. */
 export const MEMBERS_LINK_PATH = "/members";
 
-/** `/members?member=<userId>`: a member's page beside the Directory. */
+/** `/members?member=<userId>`: someone's card, over the Directory from a link. */
 export function memberWebHref(userId: string): string {
   return `${MEMBERS_LINK_PATH}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
 }
 
 /**
- * `panel=`: the docked panel open in place of the page, a create panel or a
- * tool like Backwork's clean-up (#6157, Paul's option A on #6172). Opening
- * one pushes it, so Back closes it; New's `?new=1` is replaced by it once
- * acted on, and a reload reopens it empty.
+ * `panel=`: a create panel or a tool like Backwork's clean-up (#6157, Paul's
+ * option A on #6172). Opening one pushes it, so Back closes it, and a reload
+ * reopens it empty.
  */
 export const DOCKED_PANELS = {
   documents: {
@@ -225,7 +272,9 @@ export const DOCUMENTS_NO_FOLDER_PARAM_VALUE = " ";
 /**
  * Marks a page acts on once and then takes off the address with a replace,
  * so a reload or Back doesn't act again (§ Addresses, "One-shot marks").
- * `message` is chat's search jump, dropped once it lands.
+ * `message` is chat's search jump, dropped once it lands. `new` is such a mark
+ * on the phone; on web it stays for as long as its form is open, and a reload
+ * opens the form again.
  */
 export const ONE_SHOT_ADDRESS_PARAMS = {
   new: "new",
@@ -237,16 +286,15 @@ export const ONE_SHOT_ADDRESS_PARAMS = {
   // Description focused ("Add a description"), #6049.
   module: "module",
   focus: "focus",
-  // A channel's details opened once as the conversation opens (#6450): an
-  // old link to one channel's settings (`/settings?channel=`, today's Chat
-  // admin) lands on `/chat?channel=<id>&pane=details`.
-  pane: "pane",
   // The Directory on the list who asked to join a council is over, whole and
   // at its top (`asks=actives`), however it was left (#9332).
   asks: "asks",
 } as const;
 
-/** `pane=details` on `/chat`: the conversation opens with its details beside it. */
+/**
+ * `pane=details` on `/chat`: a channel's details, beside it. An old link to one
+ * channel's settings (`/settings?channel=`) lands there (#6450).
+ */
 export const CHAT_DETAILS_PANE = "details";
 
 /** A phone route a web address opens: its pathname and parameter names. */
@@ -281,6 +329,8 @@ export interface PhoneAddress {
 export interface FrappAddress {
   /** The parameters that pick this screen: every one present and non-empty. */
   when: readonly string[];
+  /** Those of `when` that pick it only at the named value: `view=backwork`. */
+  whenAt?: Readonly<Record<string, string>>;
   /** The expo-router pathname: `/resource-file`. */
   pathname: string;
   /** Web parameter name → the screen's parameter name. */
@@ -335,6 +385,26 @@ const SETTINGS_IDS = [
   P.settings.field,
 ];
 
+/**
+ * The Settings window's other pages, which only the web has at an address. A
+ * page with a name of its own comes before the one that takes any.
+ */
+const SETTINGS_WINDOW_PAGES: readonly WebAddressRow[] = [
+  "/settings/appearance",
+  "/settings/chapter",
+  "/settings/[page]",
+  "/settings/chapter/[page]",
+].map((path) => ({
+  path,
+  params: Object.values(P.settingsPage),
+  ids: [P.settingsPage.item],
+  frappMissing: {
+    [P.settingsPage.item]:
+      "The phone opens a Settings page by its own key and item (`/settings-page?page=&item=`), not by this address.",
+  },
+  phone: null,
+}));
+
 /** One suggestion (#8869), whichever list it was opened from. */
 const SUGGESTION_SCREENS: readonly FrappAddress[] = [
   {
@@ -358,7 +428,7 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
       [P.councilRecruitment.candidate]: "candidate",
       [P.councilRecruitment.season]: "season",
     },
-    implied: [P.councilRecruitment.chapter],
+    implied: [P.councilRecruitment.chapter, P.councilRecruitment.view],
   },
   {
     when: [P.councilRecruitment.chapter],
@@ -367,21 +437,36 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
       [P.councilRecruitment.chapter]: "chapter",
       [P.councilRecruitment.season]: "season",
     },
+    implied: [P.councilRecruitment.view],
   },
   {
     when: [P.councilRecruitment.form],
     pathname: "/council-form",
     params: {},
-    implied: [P.councilRecruitment.form],
+    implied: [P.councilRecruitment.form, P.councilRecruitment.view],
+  },
+  {
+    when: [P.councilRecruitment.view],
+    pathname: "/council-recruitment",
+    params: { [P.councilRecruitment.view]: "view" },
   },
 ];
 
-/** One of a council's chapters (#9148), beside its list or pushed over it. */
+/**
+ * One of a council's chapters (#9148), beside its list or pushed over it, and
+ * the list of their officers.
+ */
 const COUNCIL_CHAPTER_SCREENS: readonly FrappAddress[] = [
   {
     when: [P.councilChapters.chapter],
     pathname: "/council-chapter",
     params: { [P.councilChapters.chapter]: "chapter" },
+    implied: [P.councilChapters.view],
+  },
+  {
+    when: [P.councilChapters.view],
+    pathname: "/council-chapters",
+    params: { [P.councilChapters.view]: "view" },
   },
 ];
 
@@ -430,27 +515,36 @@ const REQUEST_SCREEN: FrappAddress = {
  * A conversation's new-look screens (#6851, #6979), for `/chat` and
  * `/messages` alike: a thread pushed on its own, or the conversation, going
  * to the message the link names (#6993). A thread link's message isn't
- * carried: the thread opens at its start.
+ * carried: the thread opens at its start. Nor is a pane open beside the
+ * conversation on the web.
  */
 function conversationScreens(names: {
   channel: string;
   thread: string;
   message: string;
+  pane: string;
+  item: string;
 }): FrappAddress[] {
   return [
     {
       when: [names.channel, names.thread],
       pathname: "/thread",
       params: { [names.channel]: "channel", [names.thread]: "thread" },
-      implied: [names.message],
+      implied: [names.message, names.pane, names.item],
     },
     {
       when: [names.channel],
       pathname: "/channel",
       params: { [names.channel]: "channel", [names.message]: "message" },
+      implied: [names.pane, names.item],
     },
   ];
 }
+
+const RESPONSES_ON_THE_PHONE =
+  "A form's responses open from its card on the phone, in the conversation.";
+const ITEM_ON_THE_PHONE =
+  "A card's form opens from the card on the phone: a link here opens the conversation.";
 
 /**
  * Every dashboard route that draws, and the address it owns. A route kept
@@ -462,8 +556,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/chat",
     params: Object.values(P.chat),
-    ids: [P.chat.channel, P.chat.thread, P.chat.message],
+    ids: [
+      P.chat.channel,
+      P.chat.thread,
+      P.chat.message,
+      P.chat.responses,
+      P.chat.item,
+    ],
     frapp: conversationScreens(P.chat),
+    frappMissing: {
+      [P.chat.responses]: RESPONSES_ON_THE_PHONE,
+      [P.chat.item]: ITEM_ON_THE_PHONE,
+    },
     phone: [
       {
         when: [P.chat.channel, P.chat.thread],
@@ -473,6 +577,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.chat.thread]: "threadRootId",
           [P.chat.message]: "focusMessageId",
         },
+        implied: [P.chat.pane, P.chat.item],
       },
       {
         when: [P.chat.channel, P.chat.message],
@@ -481,11 +586,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.chat.channel]: "channelId",
           [P.chat.message]: "focusMessageId",
         },
+        implied: [P.chat.pane, P.chat.item],
       },
       {
         when: [P.chat.channel],
         pathname: "/chat-thread",
         params: { [P.chat.channel]: "channelId" },
+        implied: [P.chat.pane, P.chat.item],
       },
       { pathname: "/" },
     ],
@@ -497,11 +604,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.messages.channel,
       P.messages.thread,
       P.messages.message,
+      P.messages.responses,
+      P.messages.item,
       P.messages.others,
       P.messages.request,
     ],
     frapp: [REQUEST_SCREEN, ...conversationScreens(P.messages)],
     frappMissing: {
+      [P.messages.responses]: RESPONSES_ON_THE_PHONE,
+      [P.messages.item]: ITEM_ON_THE_PHONE,
       [P.messages.others]:
         "It stands over New message, which no link opens on the phone: a link here opens Messages.",
     },
@@ -515,6 +626,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
           [P.messages.thread]: "threadRootId",
           [P.messages.message]: "focusMessageId",
         },
+        implied: [P.messages.pane, P.messages.item],
       },
       { pathname: "/messages" },
     ],
@@ -524,6 +636,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     params: Object.values(P.documents),
     ids: [P.documents.document, P.documents.access, P.documents.folder],
     frapp: [
+      // A Backwork file, which the phone shares from its class and has no
+      // screen for: the link opens Backwork.
+      {
+        when: [P.documents.view, P.documents.document],
+        whenAt: { [P.documents.view]: BACKWORK_VIEW },
+        pathname: "/resources",
+        params: { [P.documents.view]: "view" },
+        implied: [P.documents.document],
+      },
       // A file opened (3C8, #7300). Web's address may keep the folder it
       // was opened from, which the file screen doesn't need.
       {
@@ -578,13 +699,17 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.duplicate,
       P.events.meeting,
       P.events.suggestion,
+      P.events.ask,
       P.events.council,
     ],
-    // A suggestion is opened from Calendar's Tasks, where the phone hands
-    // the form what it holds; a link names only the web's (#7811).
+    // A suggestion is opened from Calendar's Tasks or its meeting's minutes,
+    // where the phone hands the form what it holds; a link names only the
+    // web's (#7811).
     frappMissing: {
       [P.events.suggestion]:
-        "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+        "A suggestion's form opens from the list or the minutes that suggest it (#7811)",
+      [P.events.ask]:
+        "A card's Edit opens the form in the card itself on the phone.",
     },
     frapp: [
       COUNCIL_VISIT_SCREEN,
@@ -648,8 +773,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/activity",
         params: { [P.events.task]: "task" },
       },
-      // A posting: today's Activity, which hands it on to the new
-      // Calendar's Tasks with it held (`activityHandoff`, #7713).
+      // A posting: the old Activity, which the phone's flip map sends on to
+      // Tasks with it held (`activityArrival`, #7713).
       {
         when: [P.events.posting],
         pathname: "/activity",
@@ -735,7 +860,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.members.member],
         pathname: "/member",
         params: { [P.members.member]: "member" },
-        implied: [P.members.tab],
+        implied: [P.members.tab, P.members.points],
       },
       {
         when: [ONE_SHOT_ADDRESS_PARAMS.asks],
@@ -763,7 +888,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/rush",
     params: Object.values(P.rush),
-    ids: [P.rush.prospect, P.rush.vote],
+    ids: [P.rush.prospect, P.rush.vote, P.rush.code],
+    frappMissing: {
+      [P.rush.code]:
+        "The phone shows a sign-up code from Sign-ups itself, so a link to one stays a web page there.",
+    },
     // One prospect (3G8, #7501), and one vote on bids (#7674).
     frapp: [
       {
@@ -794,16 +923,20 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/photos",
     params: Object.values(P.photos),
-    ids: [P.photos.album],
+    ids: [P.photos.album, P.photos.photo],
     frapp: [
       // An album (3H, #7694); its Add photos is opened from the album.
       {
         when: [P.photos.album],
         pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
-        implied: [P.photos.panel],
+        implied: [P.photos.panel, P.photos.photo],
       },
     ],
+    frappMissing: {
+      [P.photos.photo]:
+        "A photo opens over its album there, and a link to one opens the album.",
+    },
     phone: [
       // `panel=add` is web's Add photos over the album, which the phone
       // opens from the album's own +: implied, so the link still lands.
@@ -811,7 +944,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.photos.album],
         pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
-        implied: [P.photos.panel],
+        implied: [P.photos.panel, P.photos.photo],
       },
       { pathname: "/photos", implied: [P.photos.panel] },
     ],
@@ -819,14 +952,22 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/profile",
     params: Object.values(P.profile),
+    ids: [P.profile.entry, P.profile.field],
     // Your Profile tab, on the tab `?open=` names (3D7, #7439).
     frapp: [
       {
         when: [],
         pathname: "/profile",
         params: { [P.profile.open]: P.profile.open },
+        implied: [P.profile.entry, P.profile.field],
       },
     ],
+    frappMissing: {
+      [P.profile.entry]:
+        "An entry opens over your hours there, and a link to one opens the hours.",
+      [P.profile.field]:
+        "A field is changed in a dialog over your Profile there, and a link to one opens your Profile.",
+    },
     phone: [{ pathname: "/you" }],
   },
   {
@@ -894,6 +1035,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       { pathname: "/chapter-settings" },
     ],
   },
+  ...SETTINGS_WINDOW_PAGES,
   // Pages with no address of their own below the path. Frapp Intelligence's
   // threads have none on purpose (`spec/ui/web-dashboard/README.md`
   // § Addresses): on the web they are beside the page, and `/ask` is an old
@@ -912,7 +1054,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     ],
   },
   { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },
-  { path: "/meetings/[id]", params: [], phone: null },
+  { path: "/meetings/[id]", params: Object.values(P.meetings), phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },
   { path: "/backwork", params: Object.values(P.backwork), phone: null },
@@ -927,6 +1069,18 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     phone: null,
   },
   { path: "/affiliations", params: [], phone: null },
+  // Pages of Settings on the phone, which no link opens there.
+  { path: "/service-review", params: [], phone: null },
+  {
+    path: "/channel-reports",
+    params: Object.values(P.channelReports),
+    ids: [P.channelReports.channel],
+    frappMissing: {
+      [P.channelReports.channel]:
+        "A channel's reports open from Settings there, which no link opens.",
+    },
+    phone: null,
+  },
   {
     path: "/chapters",
     params: Object.values(P.councilChapters),
@@ -1020,8 +1174,12 @@ export function frappAddressFor(
       query.set(name, value);
     } else if (value.trim()) query.set(name, value.trim());
   }
-  const target = row.frapp.find((candidate) =>
-    candidate.when.every((name) => query.has(name)),
+  const target = row.frapp.find(
+    (candidate) =>
+      candidate.when.every((name) => query.has(name)) &&
+      Object.entries(candidate.whenAt ?? {}).every(
+        ([name, value]) => query.get(name) === value,
+      ),
   );
   if (!target) return null;
   const known = new Set([

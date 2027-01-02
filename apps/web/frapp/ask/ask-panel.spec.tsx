@@ -1,17 +1,17 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({
-  path: "/messages",
-  search: "",
-  channelId: null as string | null,
+const state = vi.hoisted(() => ({ channelId: null as string | null }));
+
+// m1's meeting is an event; m2's has none.
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMeeting: (id: string | null) => ({
+    data: id && { id, event_id: id === "m1" ? "e1" : null },
+  }),
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => state.path,
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(state.search),
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../shell/open-channel", () => ({
   useOpenChannel: () => ({ channelId: state.channelId }),
 }));
@@ -60,34 +60,43 @@ vi.mock("./ask-threads-pane", () => ({
   ),
 }));
 
-import { PLACE_PATHS } from "../shell/pages";
+import { inShell } from "@/tests/in-shell";
 import { AskPanel, useAskPageOpened } from "./ask-panel";
 
-const opened = () => renderHook(() => useAskPageOpened()).result.current;
-
-/** Which record the page beside the web panel has open (#7997). */
+/** What is open beside the panel, over whatever page (#7997). */
 describe("useAskPageOpened", () => {
-  it("reads the open channel in chat", () => {
-    state.path = "/messages";
-    state.search = "";
-    state.channelId = "c1";
-    expect(opened()).toEqual({ kind: "channel", id: "c1" });
-  });
+  function Beside() {
+    return <p>{JSON.stringify(useAskPageOpened())}</p>;
+  }
+  const openedAt = (at: string, channelId: string | null = null) => {
+    state.channelId = channelId;
+    inShell({
+      at,
+      draw: () => null,
+      panel: "beside",
+      sidebar: () => <Beside />,
+    });
+    return JSON.parse(screen.getByText(/^(null|\{)/).textContent!) as unknown;
+  };
 
-  it("reads Calendar's open event, then its open task", () => {
-    state.channelId = null;
-    state.path = PLACE_PATHS.calendar;
-    state.search = "event=e1";
-    expect(opened()).toEqual({ kind: "event", id: "e1" });
-    state.search = "task=t1";
-    expect(opened()).toEqual({ kind: "task", id: "t1" });
-  });
-
-  it("has nothing open elsewhere", () => {
-    state.path = "/directory";
-    state.search = "event=e1";
-    state.channelId = null;
-    expect(opened()).toBeNull();
+  it.each([
+    ["/chat", { kind: "channel", id: "c1" }, "c1"],
+    ["/events?event=e1", { kind: "event", id: "e1" }, null],
+    // The page under what is open is not what is asked about.
+    ["/events?event=e1", { kind: "event", id: "e1" }, "c1"],
+    ["/events?event=e1&edit=1", { kind: "event", id: "e1" }, null],
+    ["/events?task=t1", { kind: "task", id: "t1" }, null],
+    // A meeting is its event, whichever of its pages is open.
+    ["/meetings/m1", { kind: "event", id: "e1" }, null],
+    ["/meetings/m1", { kind: "event", id: "e1" }, "c1"],
+    ["/meetings/m1/transcript", { kind: "event", id: "e1" }, null],
+    ["/meetings/m1/notes", { kind: "event", id: "e1" }, null],
+    ["/events?minutes=m1", { kind: "event", id: "e1" }, null],
+    ["/meetings/m2", null, "c1"],
+    ["/documents?document=d1", null, "c1"],
+    ["/members", null, null],
+  ])("at %s", (at, opened, channelId) => {
+    expect(openedAt(at, channelId)).toEqual(opened);
   });
 });
 
@@ -102,18 +111,18 @@ describe("AskPanel", () => {
     close: vi.fn(),
   });
 
+  /** As the shell holds it, in no pane. */
+  const draw = (props: Parameters<typeof AskPanel>[0]) =>
+    inShell({
+      at: "/messages",
+      draw: () => null,
+      sidebar: () => <AskPanel {...props} />,
+    });
+
   it("draws the thread that shows, with the record the page has open", () => {
-    state.path = "/messages";
-    state.search = "";
     state.channelId = "c1";
     const ways = panel();
-    render(
-      <AskPanel
-        view={{ kind: "thread", key: "k1" }}
-        panel={ways}
-        back={null}
-      />,
-    );
+    draw({ view: { kind: "thread", key: "k1" }, panel: ways, back: null });
     const thread = screen.getByRole("region", { name: "A thread" });
     expect(thread.dataset).toMatchObject({ key: "k1", beside: "c1" });
     screen.getByRole("button", { name: "All threads" }).click();
@@ -128,22 +137,15 @@ describe("AskPanel", () => {
   it("draws All threads with its way back to the thread, and one way out in a narrow window", () => {
     const ways = panel();
     const view = { kind: "threads", from: "k1" } as const;
-    const { rerender } = render(
-      <AskPanel view={view} panel={ways} back={null} />,
-    );
+    const { unmount } = draw({ view, panel: ways, back: null });
     expect(
       screen.getByRole("region", { name: "All threads" }).dataset.current,
     ).toBe("k1");
     screen.getByRole("button", { name: "Back" }).click();
     expect(ways.backToThread).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
-    rerender(
-      <AskPanel
-        view={view}
-        panel={ways}
-        back={{ to: "Messages", onBack: vi.fn() }}
-      />,
-    );
+    unmount();
+    draw({ view, panel: ways, back: { to: "Messages", onBack: vi.fn() } });
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 });

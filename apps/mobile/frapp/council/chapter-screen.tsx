@@ -53,7 +53,7 @@ const tell = tellAs("chapter-screen: line");
 
 /**
  * One chapter of a council's (#9148), pushed from its Chapters: web's
- * `apps/web/frapp/council/chapter-page.tsx` on the same reads. The answer to
+ * `apps/web/frapp/council/chapter-record.tsx` on the same reads. The answer to
  * one still waiting, or Email officers, is in the bar.
  */
 export function CouncilChapterScreen({ chapterId }: { chapterId: string }) {

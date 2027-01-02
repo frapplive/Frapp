@@ -1,10 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   actionFailure,
+  sayLateFailuresWith,
   tellWith,
   useFailureLine,
   useFieldFailure,
+  useSaveFailure,
 } from "./use-failure-line";
 
 const toasts = {
@@ -138,5 +141,82 @@ describe("tellWith (#8544)", () => {
       line: "Couldn't finish it",
       track: "a menu: done",
     });
+  });
+});
+
+describe("useSaveFailure", () => {
+  const late = { errorToast: vi.fn(() => 1), dismissToast: vi.fn(() => true) };
+  const CANT_SAVE = actionFailure(OFFLINE, "Couldn't save");
+
+  beforeEach(() => {
+    late.errorToast.mockClear();
+    late.dismissToast.mockClear();
+    sayLateFailuresWith(late);
+  });
+  afterEach(() => sayLateFailuresWith(null));
+
+  it("is the form's own to say while the form is there", () => {
+    const { result } = renderHook(() => useSaveFailure("a form: not saved"));
+    act(() => result.current.say(CANT_SAVE, vi.fn()));
+    expect(result.current.failure).toBe(CANT_SAVE);
+    act(() => result.current.clear());
+    expect(result.current.failure).toBeNull();
+    expect(late.errorToast).not.toHaveBeenCalled();
+  });
+
+  it("is said wherever the member is once the form has gone, with Try again", () => {
+    const again = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useSaveFailure("a form: not saved"),
+    );
+    unmount();
+    result.current.say(CANT_SAVE, again);
+    expect(late.errorToast).toHaveBeenCalledExactlyOnceWith({
+      line: "Couldn't save",
+      track: "a form: not saved",
+      retry: again,
+    });
+  });
+
+  it("offers no Try again late for what would be refused again", () => {
+    const { result, unmount } = renderHook(() =>
+      useSaveFailure("a form: not saved"),
+    );
+    unmount();
+    result.current.say({ line: "Someone changed it", retry: false }, vi.fn());
+    expect(late.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ retry: undefined }),
+    );
+  });
+
+  const failsLate = (holds: unknown) => {
+    const { result, unmount } = renderHook(() =>
+      useSaveFailure("a form: not saved", holds),
+    );
+    unmount();
+    result.current.say(CANT_SAVE, vi.fn());
+    return result.current.say;
+  };
+
+  it("is taken down only by the form opened on what wasn't saved", () => {
+    const words = { title: "Paint the deck" };
+    failsLate(words);
+    renderHook(() => useSaveFailure("a form: not saved", { ...words }));
+    renderHook(() => useSaveFailure("another form: not saved", words));
+    renderHook(() => useSaveFailure("a form: not saved"));
+    expect(late.dismissToast).not.toHaveBeenCalled();
+    renderHook(() => useSaveFailure("a form: not saved", words));
+    expect(late.dismissToast).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("goes with a sign-out or a change of chapter, and none is said after", () => {
+    const say = failsLate("a draft");
+    act(() => dropAllKeptDrafts());
+    expect(late.dismissToast).toHaveBeenCalledExactlyOnceWith(1);
+    late.errorToast.mockClear();
+    say(CANT_SAVE, vi.fn());
+    expect(late.errorToast).not.toHaveBeenCalled();
+    failsLate("a draft typed since");
+    expect(late.errorToast).toHaveBeenCalledOnce();
   });
 });

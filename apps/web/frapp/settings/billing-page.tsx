@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
@@ -27,13 +26,18 @@ import {
   useFreeMonths,
 } from "@repo/hooks/free-months";
 import type { PlanChange } from "@repo/hooks/use-billing";
+import type { SettingsPageView } from "@repo/hooks";
 import {
   BILLING_INTERVALS,
   FRAPP_TEAM_EMAIL,
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { useRouter } from "@repo/ui/web/page-move";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
@@ -49,13 +53,16 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "@repo/ui/web/toast";
+import { LevelBack } from "./level-back";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { settingMark } from "@repo/hooks/settings-search";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useCopying } from "@repo/ui/web/copy";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
+import { openInTab } from "../ui/open-in-tab";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -73,11 +80,11 @@ import { SkeletonSection } from "./skeleton-section";
  * Cancel or close keep the element ids Search lands on (`plan-panel-heading`,
  * `plan-cancel-or-close`).
  */
-export function BillingPage() {
+export function BillingPage({ view }: { view?: SettingsPageView }) {
   const { isOffline } = useNetwork();
   const plan = usePlanBilling(isOffline, true);
   const stripeReturn = useStripeReturn(plan.status);
-  const [view, setView] = useState<"page" | "plan">("page");
+  const levels = useLevels();
   const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
   const ofChapter = !plan.council;
@@ -85,11 +92,7 @@ export function BillingPage() {
   const cancels = plan.canManage && plan.canCancel;
   const back = (
     <div>
-      <LinkButton
-        label={WORDS.title}
-        symbol="back"
-        onClick={() => setView("page")}
-      />
+      <LevelBack to={WORDS.title} onBack={() => levels.back()} />
     </div>
   );
   if (view === "plan") {
@@ -135,7 +138,7 @@ export function BillingPage() {
                       <Row
                         size="compact"
                         title={planMatrixTitle(plan.onPaidPlan)}
-                        onOpen={() => setView("plan")}
+                        onOpen={() => levels.open("plan")}
                         value={WORDS.modules(planMatrixModuleCount())}
                       />
                     ) : null}
@@ -143,7 +146,7 @@ export function BillingPage() {
                       <Row
                         size="compact"
                         title={WORDS.receipts}
-                        onOpen={() => handoff.go({ to: "portal" })}
+                        onOpen={handoff.openReceipts}
                         trailing={<RowArrow />}
                       />
                     ) : null}
@@ -264,16 +267,32 @@ function useStripeReturn(status: Plan["status"]) {
 
 type StripeReturn = ReturnType<typeof useStripeReturn>;
 
-/** Sends the browser to Stripe, or says why it couldn't. */
+/**
+ * Sends the browser to Stripe, or says why it couldn't. Paying goes in this
+ * tab, which Stripe sends back; receipts open in one of their own.
+ */
 function useHandoff() {
   const stripe = useStripeHandoff();
-  const go = async (to: StripeHandoff) => {
-    if (stripe.pending) return;
+  const linkTo = async (to: StripeHandoff): Promise<string> => {
     const result = await stripe.start(to, window.location.origin);
-    if ("url" in result) window.location.assign(result.url);
-    else errorToast({ line: result.failed, track: "billing-page: failed" });
+    if ("url" in result) return result.url;
+    throw new Error(result.failed);
   };
-  return { pending: stripe.pending, go: (to: StripeHandoff) => void go(to) };
+  const failed = (error: Error) =>
+    errorToast({ line: error.message, track: "billing-page: failed" });
+  return {
+    pending: stripe.pending,
+    go: (to: StripeHandoff) => {
+      if (stripe.pending) return;
+      void linkTo(to)
+        .then((url) => window.location.assign(url))
+        .catch(failed);
+    },
+    openReceipts: () => {
+      if (stripe.pending) return;
+      void openInTab(() => linkTo({ to: "portal" })).catch(failed);
+    },
+  };
 }
 
 type Handoff = ReturnType<typeof useHandoff>;

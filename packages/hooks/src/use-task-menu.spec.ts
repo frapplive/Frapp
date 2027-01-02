@@ -50,8 +50,9 @@ const task = (extra: Record<string, unknown> = {}) =>
     ...extra,
   })!;
 
-function open(hold: string | null = null) {
+function open(hold: string | null = null, own: { pickDate?: () => void } = {}) {
   const go = {
+    ...own,
     task: vi.fn(),
     edit: vi.fn(),
     reassign: vi.fn(),
@@ -128,6 +129,25 @@ describe("a task's menu rows", () => {
     ]);
   });
 
+  it("asks the app's own month for any other day, and Edit where it has none", () => {
+    const { hook, go } = open();
+    act(() => hook.result.current.dueRows(task()).pick.onSelect());
+    expect(go.edit).toHaveBeenCalledWith("t-1");
+
+    const pickDate = vi.fn();
+    const own = open(null, { pickDate });
+    act(() => own.hook.result.current.dueRows(task()).pick.onSelect());
+    expect(pickDate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-1" }),
+    );
+    expect(own.go.edit).not.toHaveBeenCalled();
+    act(() => own.hook.result.current.moveDue(task(), "2026-12-20"));
+    expect(api.update.mock.calls[0]![0]).toMatchObject({
+      id: "t-1",
+      body: { due_date: "2026-12-20" },
+    });
+  });
+
   it("records a quick due under its own name, never the day", () => {
     const { days } = open().hook.result.current.dueRows(task());
     expect(days.length).toBeGreaterThan(0);
@@ -160,6 +180,6 @@ describe("Delete, asked first", () => {
     expect(onGone).not.toHaveBeenCalled();
     act(() => api.del.mock.lastCall![1].onSuccess());
     expect(hook.result.current.deleteQuestion.open).toBe(false);
-    expect(onGone).toHaveBeenCalledOnce();
+    expect(onGone).toHaveBeenCalledExactlyOnceWith("t-1");
   });
 });

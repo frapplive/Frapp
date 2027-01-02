@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { putSignedUpload } from "@repo/hooks";
 import {
   LOG_HOURS_CHOICES,
   LOG_MINUTES_CHOICES,
   PROFILE_RECORDS_WORDS as WORDS,
   RECORD_COLORS,
+  type LogHoursDraft,
 } from "@repo/hooks/profile-records";
 import {
   useLogHoursForm,
@@ -36,6 +37,8 @@ import {
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "@repo/ui/web/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import { closeBox } from "../shell/box";
+import { useMayLogHours } from "./hours-page";
 
 type ProofFile = { file: File; contentType: string };
 
@@ -59,17 +62,34 @@ async function uploadProof(
 }
 
 /**
- * Log hours (#6454 step 3D6, #7438; R15Profile, "Logging hours"): what you
- * did, written on a card, then the day, how long, and proof on it. What it holds, what greys Send for
- * approval and sending it are `useLogHoursForm`'s, shared with the phone's
+ * Log hours (#6454 step 3D6, #7438; R15Profile, "Logging hours"), over
+ * whatever page it was asked for on: what you did, written on a card, then the
+ * day, how long, and proof on it. What it holds, what greys Send for approval
+ * and sending it are `useLogHoursForm`'s, shared with the phone's
  * `frapp/profile/log-hours-sheet.tsx`, this form as a sheet.
  *
  * Leaving by Escape or a click away keeps what was typed for the next open;
  * Cancel with something typed asks first.
  */
-export function useLogHours() {
+export function LogHoursBox({
+  box,
+}: {
+  box: { draft?: LogHoursDraft } | null;
+}) {
   const form = useLogHoursForm<ProofFile>({ upload: uploadProof, toast });
-  return { open: form.show, dialog: <LogHoursDialog form={form} /> };
+  const shown = useMayLogHours() ? box : null;
+  const follow = useEffectEvent(() =>
+    shown ? form.show(shown.draft) : form.close(),
+  );
+  useEffect(() => follow(), [shown]);
+  // Sent, cancelled or left, it closes itself.
+  const { open } = form;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) closeBox();
+    wasOpen.current = open;
+  }, [open]);
+  return <LogHoursDialog form={form} />;
 }
 
 function LogHoursDialog({

@@ -83,8 +83,7 @@ export function CreatePane({
   posts,
   stage,
   editing,
-  onClose,
-  back,
+  onDone,
 }: {
   kind: CreateKind;
   channelId: string;
@@ -97,11 +96,10 @@ export function CreatePane({
   stage?: (card: ComposerCard | null) => void;
   /** The waiting card's own draft, opened again by its pencil. */
   editing?: unknown;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. The draft stays. */
-  back?: { to: string; onBack: () => void };
+  /** What it makes is posted, or waits in the box. */
+  onDone: () => void;
 }) {
-  const props = { channelId, viewerId, onClose, back };
+  const props = { channelId, viewerId, onDone } as const;
   if (kind === "poll") {
     return (
       <PollForm
@@ -125,8 +123,7 @@ export function CreatePane({
           editing: editing as EventFormChat["editing"],
         }}
         viewerId={viewerId}
-        onClose={onClose}
-        back={back}
+        onClose={onDone}
       />
     );
   }
@@ -142,8 +139,7 @@ export function CreatePane({
         editing: editing as TaskFormChat["editing"],
       }}
       viewerId={viewerId}
-      onClose={onClose}
-      back={back}
+      onClose={onDone}
     />
   );
 }
@@ -151,8 +147,7 @@ export function CreatePane({
 type FormProps = {
   channelId: string;
   viewerId: string | null;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
+  onDone: () => void;
 };
 
 function PollForm({
@@ -166,7 +161,7 @@ function PollForm({
   editing?: PollDraft;
 }) {
   const kept = useCreateDraft<PollDraft>(
-    { ...form, onDone: form.onClose, editing: opened },
+    { ...form, editing: opened },
     "poll",
     emptyPollDraft,
   );
@@ -240,12 +235,6 @@ function PollForm({
       unmet={unmet}
       pending={kept.posting}
       onAction={submit}
-      onClose={() => {
-        // Closing Edit poll drops its changes; the waiting card stays as it was.
-        kept.drop();
-        form.onClose();
-      }}
-      back={form.back}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}

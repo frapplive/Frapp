@@ -12,13 +12,14 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { MessageWords } from "@repo/ui/web/message-words";
 import { PinnedMessage } from "@repo/ui/web/pinned-message";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ForwardedCard } from "./forwarded-card";
 import { MessageGifImage } from "./gif-image";
 import { MessageAttachments } from "./message-files";
 import { MessageBody } from "./message-body";
 import { systemAvatar } from "./row-people";
+import { useSidePaneEdge } from "./side-pane-frame";
 
 /**
  * A channel's pinned messages (R15Messages): beside the conversation, each
@@ -34,8 +35,6 @@ export function PinnedPane({
   isAuditLog = false,
   onGo,
   onUnpin,
-  onClose,
-  back,
 }: {
   channelId: string;
   /** `channels:manage`: the viewer may pin and unpin here. */
@@ -47,9 +46,6 @@ export function PinnedPane({
   isAuditLog?: boolean;
   onGo: (messageId: string) => void;
   onUnpin: (messageId: string) => void;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
 }) {
   const {
     read,
@@ -58,17 +54,14 @@ export function PinnedPane({
   } = usePinnedList({ channelId, canManage, isAuditLog, systemAvatar });
   const { refetch } = read;
 
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.pinned}>
+    <Pane aria-label={SIDE_PANE_WORDS.pinned}>
       <PaneHeader
         compact
         title={SIDE_PANE_WORDS.pinned}
         // A count once there is something to count: "Pinned 4", never "Pinned 0".
         meta={shown.length > 0 ? String(shown.length) : undefined}
-        back={back}
-        onClose={back ? undefined : onClose}
       />
       {read.isError && !read.data ? (
         <div

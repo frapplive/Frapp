@@ -26,11 +26,11 @@ import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextArea } from "@repo/ui/web/field";
 import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { tellAs } from "@repo/ui/web/toast";
 import { DraftRestored } from "@repo/ui/web/unsaved-guard";
+import { PersonRow } from "./person-press";
 
 const tell = tellAs("event-excuses: line");
 
@@ -62,8 +62,9 @@ export function EventExcuses({
       />
       <Group>
         {excuses.rows.map((row) => (
-          <Row
+          <PersonRow
             key={row.userId}
+            userId={row.userId}
             lead={
               <Face
                 name={row.name}
@@ -73,6 +74,9 @@ export function EventExcuses({
             }
             title={row.name}
             meta={row.meta}
+            // The reason is read whole before it is decided, and nowhere else.
+            wrap="whole"
+            trailingFolds
             trailing={
               row.decidable ? (
                 <div className="fr:flex fr:gap-2">

@@ -110,6 +110,15 @@ describe("a message whose files didn't go up, said away from its conversation (#
     expect(say).toHaveBeenCalledTimes(1);
   });
 
+  it("says nothing of either of two conversations on screen", () => {
+    const { say, fail } = listening();
+    const leave = [claimViewedChannel("general"), claimViewedChannel("dm")];
+    fail("general");
+    fail("dm");
+    expect(say).not.toHaveBeenCalled();
+    leave.forEach((end) => end());
+  });
+
   it("says it with no name while the conversations aren't read, and by name once they are", () => {
     reads.channels = undefined;
     const { say, fail, rerender, unmount, hearers } = listening();

@@ -1,10 +1,10 @@
 "use client";
 
 import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
-import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { consumeAddressParam } from "@/lib/address/address";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { useAddress } from "../shell/use-address";
 
 /**
  * Scrolls a Settings page to the row its address names (`?setting=`), where a
@@ -14,13 +14,14 @@ import { scrollWithin } from "@repo/ui/web/scroll-within";
  */
 export function ScrollToSetting() {
   const named = useSearchParams().get(ONE_SHOT_ADDRESS_PARAMS.setting);
+  const { consume } = useAddress();
   useEffect(() => {
     if (!named) return;
     const row = [
       ...document.querySelectorAll<HTMLElement>("[data-setting]"),
     ].find((marked) => marked.dataset.setting === named);
     scrollWithin(row, { block: "center" });
-    consumeAddressParam(ONE_SHOT_ADDRESS_PARAMS.setting, named);
-  }, [named]);
+    consume(ONE_SHOT_ADDRESS_PARAMS.setting, named);
+  }, [named, consume]);
   return null;
 }

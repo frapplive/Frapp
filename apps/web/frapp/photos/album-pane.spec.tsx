@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoAlbum } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import { PHOTOS_COPY } from "@repo/validation";
+import { setAddress } from "@/tests/address-search-params";
+import { PAGE } from "@/tests/in-side-pane";
 import { albumPhoto, openedAlbum } from "@/tests/photo-albums";
 
 /**
@@ -42,20 +44,26 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
 }));
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
+  usePathname: () => "/photos",
+}));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.said),
 }));
 
-import { Pane } from "../ui/pane";
+import { PaneFrameContext } from "../ui/pane-frame";
 import { AlbumPane } from "./album-pane";
 
 /** The pane's width: a cover is this by 400. */
 const WIDE = 800;
 const onGone = vi.fn();
 
-const pane = (props: { onClose?: () => void } = {}) => (
-  <Pane>
+/** As Photos draws it, on a page opened last, whose keys are its own. */
+const pane = () => (
+  <PaneFrameContext value={{ ...PAGE, top: true }}>
     <AlbumPane
       albumId="a"
       back={{ to: "Photos", onBack: vi.fn() }}
@@ -63,21 +71,17 @@ const pane = (props: { onClose?: () => void } = {}) => (
       onRename={vi.fn()}
       onDelete={vi.fn()}
       onGone={onGone}
-      {...props}
     />
-  </Pane>
+  </PaneFrameContext>
 );
 
-function open(
-  extra: Partial<PhotoAlbum> = {},
-  props: { onClose?: () => void } = {},
-) {
+function open(extra: Partial<PhotoAlbum> = {}) {
   state.read = {
     ...state.read,
     data: openedAlbum({ can_edit: true, ...extra }),
   };
   onGone.mockReset();
-  return render(pane(props));
+  return render(pane());
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -110,6 +114,7 @@ beforeEach(() => {
   state.remove.mockReset().mockResolvedValue({});
   state.said.mockReset();
   state.listed = undefined;
+  setAddress("/photos?album=a");
   state.read = {
     isPending: false,
     isError: false,
@@ -357,6 +362,8 @@ describe("an album read a page at a time", () => {
     };
     view.rerender(pane());
     expect(screen.queryByRole("dialog", { name: "Spring formal" })).toBeNull();
+    // By a step back, which lands a moment later.
+    await waitFor(() => expect(window.location.search).toBe("?album=a"));
   });
 
   it("opens a photo among all of them", async () => {
@@ -393,17 +400,12 @@ describe("Change cover", () => {
   });
 
   it("has Cancel as its one way out until it is done, so no press drops the cover", async () => {
-    const onClose = vi.fn();
-    open({}, { onClose });
+    open();
     const out = () =>
       screen
         .queryAllByRole("button", { name: /^(Back|Close|More for Spring)/ })
         .map((each) => each.getAttribute("aria-label"));
-    expect(out()).toEqual([
-      "Back to Photos",
-      "More for Spring formal",
-      "Close Spring formal",
-    ]);
+    expect(out()).toEqual(["Back to Photos", "More for Spring formal"]);
     await changeCover();
     expect(out()).toEqual([]);
     await press("Photo 3 of 3");

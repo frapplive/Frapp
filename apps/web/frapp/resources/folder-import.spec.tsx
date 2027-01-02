@@ -1,6 +1,7 @@
+import { useSyncExternalStore } from "react";
 import {
+  act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -11,18 +12,31 @@ import {
   folderRow,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
-import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { pickedFiles } from "@repo/hooks/picked-files";
+import { UPLOAD_WORDS } from "@repo/hooks/resource-upload";
+import {
+  RESOURCES_WORDS,
+  type ResourcesData,
+} from "@repo/hooks/resources-view";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { Link } from "@repo/ui/web/page-move";
 
-const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
-  mockMint: vi.fn(),
-  mockConfirm: vi.fn(),
-  mockInvalidate: vi.fn(),
-  state: {
-    hold: null as string | null,
-    typesFailed: false,
-    every: {} as object,
-  },
-}));
+const { toast, clearFailure, mockMint, mockConfirm, mockInvalidate, state } =
+  vi.hoisted(() => ({
+    toast: vi.fn(),
+    clearFailure: vi.fn(),
+    mockMint: vi.fn(),
+    mockConfirm: vi.fn(),
+    mockInvalidate: vi.fn(),
+    state: {
+      hold: null as string | null,
+      typesFailed: false,
+      every: {} as object,
+      data: {} as object,
+      follows: new Set<() => void>(),
+    },
+  }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
@@ -31,7 +45,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
     useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
     useInvalidateDocuments: () => mockInvalidate,
+    useFolderNameNow: () => async (id: string) =>
+      (state.data as ResourcesData).folderRows?.find((row) => row.id === id)
+        ?.name,
     useDocuments: () => state.every,
+    useResourcesData: () =>
+      useSyncExternalStore(
+        (listener) => {
+          state.follows.add(listener);
+          return () => void state.follows.delete(listener);
+        },
+        () => state.data,
+      ),
     useDocumentTypes: () =>
       state.typesFailed
         ? { data: undefined, isSuccess: false, isError: true }
@@ -44,8 +69,20 @@ vi.mock("@repo/hooks", async (importOriginal) => {
           },
   };
 });
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+  clearFailure,
+}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({
+    access: { permissions: [], enabledModules: {} },
+    places: new Set(),
+  }),
 }));
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u-1" }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -63,7 +100,8 @@ vi.mock("@/lib/stores/chapter-store", () => {
   return { useChapterStore };
 });
 
-const { FolderImportPane } = await import("./folder-import");
+const { ImportRecord } = await import("./folder-import");
+const { inShell } = await import("@/tests/in-shell");
 const { setFolderImport } =
   await import("@/lib/documents/folder-import-session");
 
@@ -75,20 +113,41 @@ function picked(path: string, body = path, type = "application/pdf") {
   return file;
 }
 
+const GOVERNANCE = folderRow("Governance");
 const DATA = resourcesDataFixture({
-  folders: [folderRow("Governance")],
+  folders: [GOVERNANCE],
   documents: [],
   viewer: { manages: true, uploads: true },
 });
 
 beforeEach(() => {
   state.every = { data: [] };
+  state.data = DATA;
 });
 
-function draw(onBack = vi.fn()) {
-  render(<FolderImportPane data={DATA} onBack={onBack} />);
-  return onBack;
-}
+/** The pane beside Resources, where a link to it opens. */
+const draw = () =>
+  inShell({
+    at: "/documents?panel=import",
+    draw: ({ address }) =>
+      address === "/documents" ? (
+        <>
+          <p>The files</p>
+          <Link href="/documents?panel=import">Import</Link>
+          <Link href="/documents?access=f-1">Permissions</Link>
+        </>
+      ) : address.includes("access=") ? (
+        <p>Who can see it</p>
+      ) : (
+        <ImportRecord />
+      ),
+  });
+const closed = () =>
+  waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Import a folder" }),
+    ).toBeNull(),
+  );
 
 function pick(files: File[]) {
   fireEvent.change(screen.getByTestId("folder-import-folder"), {
@@ -172,6 +231,49 @@ describe("Import a folder", () => {
     ).toBeInTheDocument();
   });
 
+  /** The chapter's folders are changed beside the import. */
+  const changeFolders = (folders: ReturnType<typeof folderRow>[]) =>
+    act(() => {
+      state.data = resourcesDataFixture({
+        folders,
+        documents: [],
+        viewer: { manages: true, uploads: true },
+      });
+      state.follows.forEach((listener) => listener());
+    });
+  const importOne = async () => {
+    await userEvent.click(
+      screen.getByRole("button", { name: "Import 1 file" }),
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    await screen.findByText("Imported 1 of 1 file");
+    return mockConfirm.mock.calls[0]![0].documents[0];
+  };
+
+  it("follows a folder renamed beside it, and never makes the old one again", async () => {
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    await screen.findByText(/1 file to import/);
+    changeFolders([{ ...GOVERNANCE, name: "House rules" }]);
+    const rules = screen.getByRole("region", { name: "House rules" });
+    expect(within(rules).queryByText(/New folder/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Governance" })).toBeNull();
+    expect(await importOne()).toMatchObject({ folder: "House rules" });
+  });
+
+  it("says files go to the top once their folder is deleted, as Upload does", async () => {
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    await screen.findByText(/1 file to import/);
+    changeFolders([]);
+    const gone = screen.getByRole("region", { name: "Governance" });
+    expect(
+      within(gone).getByText(UPLOAD_WORDS.folderGoneTo(null)),
+    ).toBeInTheDocument();
+    expect(within(gone).queryByText(/New folder/)).toBeNull();
+    expect(await importOne()).not.toHaveProperty("folder");
+  });
+
   it("still suggests the starting types when the chapter's list can't be read", async () => {
     state.typesFailed = true;
     draw();
@@ -182,8 +284,8 @@ describe("Import a folder", () => {
     expect(type).toHaveTextContent("Bylaws");
   });
 
-  it("imports what's kept with the edits, then Done goes back", async () => {
-    const onBack = draw();
+  it("imports what's kept with the edits, then Done closes it", async () => {
+    draw();
     pick([
       picked("Drop/Governance/bylaws.pdf", "a"),
       picked("Drop/notes.pdf", "b"),
@@ -202,16 +304,20 @@ describe("Import a folder", () => {
       expect(screen.getByText("Imported 2 of 2 files")).toBeInTheDocument(),
     );
     const documents = mockConfirm.mock.calls[0]![0].documents;
-    expect(documents.map((d: { title: string }) => d.title)).toEqual([
-      "Bylaws",
-      "Spring notes",
-    ]);
-    expect(documents[0]).toMatchObject({
-      folder: "Governance",
-      document_type: "Bylaws",
-    });
+    expect(documents).toHaveLength(2);
+    expect(documents).toContainEqual(
+      expect.objectContaining({
+        title: "Bylaws",
+        folder: "Governance",
+        document_type: "Bylaws",
+      }),
+    );
+    expect(documents).toContainEqual(
+      expect.objectContaining({ title: "Spring notes" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onBack).toHaveBeenCalled();
+    await closed();
+    expect(screen.getByText("The files")).toBeInTheDocument();
   });
 
   it("names a file the server refused, and tries it again", async () => {
@@ -245,23 +351,107 @@ describe("Import a folder", () => {
     );
   });
 
-  it("keeps a review when Back leaves it", async () => {
+  /** The clock only ticks every 200ms here, and a press waits on it. */
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const close = () =>
+    user.click(screen.getByRole("button", { name: "Close Import a folder" }));
+  const answer = async (name: string) =>
+    user.click(await screen.findByRole("button", { name }));
+  const reopen = () => user.click(screen.getByRole("link", { name: "Import" }));
+
+  it("keeps a review when something else takes its place, until the X has asked", async () => {
     draw();
     pick([picked("Drop/notes.pdf", "b")]);
-    await waitFor(() =>
-      expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
-    // Drawn again, as Resources draws it when the address comes back.
+    await screen.findByText(/1 file to import/);
+    expect(hasUnsavedWork()).toBe(true);
+    await user.click(screen.getByRole("link", { name: "Permissions" }));
+    await closed();
+    expect(hasUnsavedWork()).toBe(true);
+    await reopen();
+    await screen.findByText(/1 file to import/);
+
+    await close();
+    await answer("Keep editing");
+    expect(screen.getByText(/1 file to import/)).toBeInTheDocument();
+    await close();
+    await answer("Discard");
+    await closed();
+    expect(hasUnsavedWork()).toBe(false);
+    await reopen();
+    expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
+  });
+
+  it("keeps the files that didn't import for trying again, until Done", async () => {
+    mockConfirm.mockRejectedValue(new Error("no"));
     draw();
-    expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);
+    pick([picked("Drop/bylaws.pdf")]);
+    await screen.findByText(/1 file to import/);
+    await answer("Import 1 file");
+    // Uploading, so leaving loses nothing and the X doesn't ask.
+    await close();
+    await closed();
+    expect(pickedFiles()).toBe(1);
+    await vi.advanceTimersByTimeAsync(7_000);
+    // Said wherever the member is by now, and sent again from there.
+    const refused = expect.objectContaining({
+      tone: "error",
+      line: "Imported 0 of 1 file",
+    });
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(refused));
+    toast.mock.lastCall![0].retry();
+    await vi.advanceTimersByTimeAsync(7_000);
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
+    expect(toast).toHaveBeenLastCalledWith(refused);
+    await reopen();
+    expect(await screen.findByText("Didn't import")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Permissions" }));
+    await closed();
+    await reopen();
+    expect(await screen.findByText("Didn't import")).toBeInTheDocument();
+    clearFailure.mockClear();
+    await answer("Done");
+    await closed();
+    // The offer to try them again goes with them.
+    expect(clearFailure).toHaveBeenCalledWith("folder-import: not imported");
+    await reopen();
+    expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
   });
 });
 
+it("goes with the chapter or the account, and stops what was on its way", async () => {
+  // Answers only when it is stopped, as a slow upload would.
+  const fetched = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, stop) =>
+        init.signal!.addEventListener("abort", () =>
+          stop(new DOMException("stopped", "AbortError")),
+        ),
+      ),
+  );
+  vi.stubGlobal("fetch", fetched);
+  setFolderImport("chap-1", null);
+  mockMint.mockResolvedValue({
+    tickets: [{ upload_url: "https://put/0", storage_path: "documents/0" }],
+  });
+  toast.mockClear();
+  draw();
+  pick([picked("Drop/notes.pdf", "b")]);
+  await screen.findByText(/1 file to import/);
+  expect(pickedFiles()).toBe(1);
+  await userEvent.click(screen.getByRole("button", { name: "Import 1 file" }));
+  await waitFor(() => expect(fetched).toHaveBeenCalled());
+  await act(async () => dropAllKeptDrafts());
+  expect(pickedFiles()).toBe(0);
+  expect(hasUnsavedWork()).toBe(false);
+  expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
+  expect(toast).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
 describe("before every file is here to look for copies in (#7680)", () => {
-  it("draws where a folder goes, its buttons grey, and its way back", async () => {
+  it("draws where a folder goes, its buttons grey", () => {
     state.every = { isError: false };
-    const onBack = draw();
+    draw();
     expect(
       screen.getByRole("heading", { name: "Import a folder" }),
     ).toBeInTheDocument();
@@ -272,8 +462,6 @@ describe("before every file is here to look for copies in (#7680)", () => {
         "true",
       );
     }
-    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
-    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it("says they didn't load, with Try again", async () => {

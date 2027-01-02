@@ -29,6 +29,11 @@ it.each(PLACES)("is written in the ink of what it is on: %s", (on) => {
   });
 });
 
+it("is as tall as its words, with no cap to scroll under", () => {
+  const web = draw(WebField, { ...said, at: "" }).findByType("textarea");
+  expect(web.props.className).not.toMatch(/max-h-|overflow-/);
+});
+
 it("keeps what is pasted on one line, unless it is for writing", () => {
   expect(written("Formal\n  and dinner", false)).toBe("Formal and dinner");
   expect(written("Formal\nand dinner", true)).toBe("Formal\nand dinner");

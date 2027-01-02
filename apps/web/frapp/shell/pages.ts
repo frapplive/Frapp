@@ -3,6 +3,9 @@ import type { PageWithReads } from "@repo/hooks/place-reads";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
 import {
   COUNCIL_CHAPTERS_COPY,
+  MEETING_COPY,
+  MEETING_NOTES_COPY,
+  MINUTES_PAGE_COPY,
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -15,12 +18,12 @@ import {
 
 /**
  * The new shell's pages: every page the shell opens, with the name its
- * header shows, the sidebar row it lights, and whether it can close.
+ * header shows, the sidebar row it lights and the reads it opens on.
  *
- * It is the one table the sidebar, the placeholders and the two route walks
- * read (`components/layout/every-page-has-a-way-back.spec.ts`), so a page
- * can't join the new tree without saying where it is in the app and how a
- * member gets back from it.
+ * It is the one table the sidebar, the placeholders and the route walks
+ * (`every-page-has-an-address.spec.ts`, `every-page-has-a-way-back.spec.ts`)
+ * read, so a page can't join the new tree without saying where it is in the
+ * app. Where each opens, and so its way back, is `opens-as.ts`'s.
  *
  * A page keeps today's address until the flip decides otherwise
  * (`spec/ui/cutover.md`), so Calendar is at `/events`, Resources at
@@ -55,12 +58,6 @@ export type ShellPage = {
    */
   row: ShellRowId | null;
   /**
-   * Whether its header draws a close. A page beside chat closes back to
-   * chat; chat and Messages are the shell's own pages, as today, and have
-   * nothing to close to.
-   */
-  closes: boolean;
-  /**
    * Whose reads it opens on (`PLACE_READS` in `@repo/hooks`). They load
    * before anyone presses its row and stay while the app is open, so a new
    * page names them here or says why it has none.
@@ -75,7 +72,8 @@ export type NoReads = {
     | "its own window loads them"
     | "it is drawn from the app"
     | "it opens on what this device holds"
-    | "each read is logged as someone looking";
+    | "each read is logged as someone looking"
+    | "only the few who review open it";
 };
 
 export const CHAT_PATH = "/chat";
@@ -140,14 +138,20 @@ export const PAGE_PATHS = {
    * chapter's is a place of its own (`PLACE_PATHS.calendar`), at `/events`.
    */
   councilCalendar: "/council-events",
+  /**
+   * The service hours waiting for an approver, beside the page they were
+   * pressed on: a conversation's card, the bell. Settings keeps a page of it.
+   */
+  serviceReview: "/service-review",
+  /** A channel's reports, beside its conversation. Settings keeps every one. */
+  channelReports: "/channel-reports",
   /** The officer setup checklist (#6563), opened from its row in the sidebar. */
   setup: "/setup",
 } as const;
 
 /**
  * Your Profile on a tab, `/profile?open=points|service|study` (3D7, #7439):
- * the address today's `/points`, `/service` and `/study` send to, and the
- * one today's Profile reads (`standingHref`).
+ * where the old `/points`, `/service` and `/study` send to.
  */
 export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
@@ -163,13 +167,31 @@ export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.membe
 export const JOIN_REQUESTS_PATH = `${PLACE_PATHS.directory}?${ONE_SHOT_ADDRESS_PARAMS.asks}=actives`;
 
 /**
- * A member's page beside the Directory, `/members?member=<userId>` (3D3,
- * #7435): a row, Find, the bell. Your own opens your Profile there, as the
- * Directory draws it (`directory-page.tsx`).
+ * Someone's card, `/members?member=<userId>` (3D3, #7435): a row, Find, the
+ * bell. It hangs from what was pressed, over whatever page that is, and a link
+ * from outside opens it over the Directory (`boxAt`). Your own opens your
+ * Profile.
  */
 export function memberAddress(userId: string): string {
   return memberWebHref(userId);
 }
+
+/** Their points, at the side, for an officer who reads them. */
+export function memberPointsAddress(userId: string): string {
+  return `${memberAddress(userId)}&${WEB_ADDRESS_PARAMS.members.points}=1`;
+}
+
+/** One of your own service entries, over the page of your Profile it is on. */
+export function serviceEntryAddress(
+  entryId: string,
+  door: ProfileDoor = "service",
+): string {
+  return `${profilePath(door)}&${WEB_ADDRESS_PARAMS.profile.entry}=${encodeURIComponent(entryId)}`;
+}
+
+/** Invite and Log hours, each a box over whatever page it is asked for on. */
+export const INVITE_PATH = newIntentPath(PLACE_PATHS.directory);
+export const LOG_HOURS_PATH = newIntentPath(profilePath("service"));
 
 /** An album on Photos, `/photos?album=<id>`: a channel's menu, chat's offer. */
 export function albumAddress(albumId: string): string {
@@ -184,6 +206,11 @@ export function prospectAddress(candidateId: string): string {
   return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(candidateId)}`;
 }
 
+/** A channel's reports, `/channel-reports?channel=<id>`: its details' row. */
+export function channelReportsAddress(channelId: string): string {
+  return `${PAGE_PATHS.channelReports}?${WEB_ADDRESS_PARAMS.channelReports.channel}=${encodeURIComponent(channelId)}`;
+}
+
 /**
  * A vote on bids, `/rush?vote=<id>` (#7674): its notice, Needs you, and
  * Recruitment itself. Whoever votes can open it, with or without the page
@@ -193,55 +220,55 @@ export function bidVoteAddress(voteId: string): string {
   return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.vote}=${encodeURIComponent(voteId)}`;
 }
 
+/** What a meeting's pages at `/meetings/<id>` are called, by which one it is. */
+export const MEETING_PAGE_TITLES = {
+  minutes: MINUTES_PAGE_COPY.title,
+  notes: MEETING_NOTES_COPY.heading,
+  transcript: MEETING_COPY.transcript,
+} as const;
+
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [
   {
     path: CHAT_PATH,
     title: SHELL_WORDS.chat,
     row: null,
-    closes: false,
     reads: { none: "the shell already holds them" },
   },
   {
     path: PLACE_PATHS.messages,
     title: SHELL_PLACE_NAMES.messages,
     row: "messages",
-    closes: false,
     reads: { none: "the shell already holds them" },
   },
   {
     path: PAGE_PATHS.councilCalendar,
     title: SHELL_PLACE_NAMES.calendar,
     row: "council-calendar",
-    closes: true,
     reads: "councilCalendar",
   },
   {
     path: PAGE_PATHS.councilRecruitment,
     title: SHELL_PLACE_NAMES.recruitment,
     row: "council-recruitment",
-    closes: true,
     reads: { none: "each read is logged as someone looking" },
   },
   {
     path: PAGE_PATHS.chapters,
     title: COUNCIL_CHAPTERS_COPY.title,
     row: "chapters",
-    closes: true,
     reads: "councilChapters",
   },
   {
     path: PLACE_PATHS.calendar,
     title: SHELL_PLACE_NAMES.calendar,
     row: "calendar",
-    closes: true,
     reads: "calendar",
   },
   {
     path: PLACE_PATHS.resources,
     title: SHELL_PLACE_NAMES.resources,
     row: "resources",
-    closes: true,
     reads: "resources",
   },
   // Adding to Backwork, under the Resources row: `/backwork` itself is
@@ -250,42 +277,36 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     path: "/backwork/upload",
     title: SHELL_WORDS.uploadBackwork,
     row: "resources",
-    closes: true,
     reads: { none: "it opens on what this device holds" },
   },
   {
     path: PLACE_PATHS.directory,
     title: SHELL_PLACE_NAMES.directory,
     row: "more",
-    closes: true,
     reads: "directory",
   },
   {
     path: PLACE_PATHS.recruitment,
     title: SHELL_PLACE_NAMES.recruitment,
     row: "more",
-    closes: true,
     reads: "recruitment",
   },
   {
     path: PLACE_PATHS.photos,
     title: SHELL_PLACE_NAMES.photos,
     row: "more",
-    closes: true,
     reads: "photos",
   },
   {
     path: PAGE_PATHS.profile,
     title: SHELL_WORDS.profile,
     row: null,
-    closes: true,
     reads: "profile",
   },
   {
     path: PAGE_PATHS.settings,
     title: SHELL_WORDS.settings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   // The window's pages, by their route: a page of either group is named in
@@ -294,49 +315,54 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     path: "/settings/[page]",
     title: SHELL_WORDS.settings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PLACE_PATHS.chapterSettings,
     title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: "/settings/chapter/[page]",
     title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PAGE_PATHS.appearance,
     title: SHELL_WORDS.appearance,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PAGE_PATHS.whatsNew,
     title: SHELL_WORDS.whatsNew,
     row: null,
-    closes: true,
     reads: { none: "it is drawn from the app" },
   },
   {
     path: PAGE_PATHS.suggestions,
     title: SUGGESTION_WORDS.title,
     row: null,
-    closes: true,
     reads: "suggestions",
+  },
+  {
+    path: PAGE_PATHS.serviceReview,
+    title: SHELL_WORDS.serviceReview,
+    row: null,
+    reads: { none: "only the few who review open it" },
+  },
+  {
+    path: PAGE_PATHS.channelReports,
+    title: SHELL_WORDS.reports,
+    row: null,
+    reads: { none: "only the few who review open it" },
   },
   {
     path: PAGE_PATHS.setup,
     title: SHELL_WORDS.setup,
     row: null,
-    closes: true,
     reads: { none: "the shell already holds them" },
   },
 ];

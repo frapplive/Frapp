@@ -1,7 +1,14 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "@repo/ui/web/button";
@@ -61,7 +68,8 @@ const FOCUSABLE =
   'button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** The classes that draw a focus mark: the white ring, or a pill's edge in the chapter's colour. */
-const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|outline-paper-ink|border-accent-text)/;
+const FOCUS_MARK =
+  /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|outline-paper-ink|border-accent-text)/;
 /**
  * Words typed where they are read, on the page or a ticket (`PaperField`),
  * have no box to mark: the caret, in a color of its own, is the mark, as in
@@ -83,7 +91,9 @@ function marksFocus(node: HTMLElement): boolean {
 describe("every control is reachable and visibly focused", () => {
   it("every focusable element in the gallery draws a focus mark", () => {
     render(<Gallery />);
-    const controls = [...document.body.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const controls = [
+      ...document.body.querySelectorAll<HTMLElement>(FOCUSABLE),
+    ];
     expect(controls.length).toBeGreaterThan(80);
     const unmarked = controls
       .filter((node) => !node.hasAttribute("disabled"))
@@ -92,7 +102,10 @@ describe("every control is reachable and visibly focused", () => {
       // Radix's tab list takes focus only to hand it to its current tab.
       .filter((node) => node.getAttribute("role") !== "tablist")
       .filter((node) => !marksFocus(node))
-      .map((node) => `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`);
+      .map(
+        (node) =>
+          `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`,
+      );
     expect(unmarked).toEqual([]);
   });
 
@@ -101,23 +114,31 @@ describe("every control is reachable and visibly focused", () => {
     const user = userEvent.setup();
     render(<Gallery />);
     await user.click(screen.getByRole("tab", { name: "Beside chat" }));
-    const controls = [...document.body.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const controls = [
+      ...document.body.querySelectorAll<HTMLElement>(FOCUSABLE),
+    ];
     expect(controls.length).toBeGreaterThan(80);
     const unmarked = controls
       .filter((node) => !node.hasAttribute("disabled"))
       .filter((node) => node.getAttribute("tabindex") !== "-1")
       .filter((node) => node.getAttribute("role") !== "tablist")
       .filter((node) => !marksFocus(node))
-      .map((node) => `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`);
+      .map(
+        (node) =>
+          `${node.tagName.toLowerCase()} "${node.getAttribute("aria-label") ?? node.textContent}"`,
+      );
     expect(unmarked).toEqual([]);
   });
 
   it("nothing in the gallery is taken out of the tab order but a roving group's members and a crumb's twin", () => {
     render(<Gallery />);
-    const skipped = [...document.body.querySelectorAll<HTMLElement>('[tabindex="-1"]')].filter(
+    const skipped = [
+      ...document.body.querySelectorAll<HTMLElement>('[tabindex="-1"]'),
+    ].filter(
       (node) =>
-        !["tab", "radio", "tabpanel"].includes(node.getAttribute("role") ?? "") &&
-        node.getAttribute("aria-hidden") !== "true",
+        !["tab", "radio", "tabpanel"].includes(
+          node.getAttribute("role") ?? "",
+        ) && node.getAttribute("aria-hidden") !== "true",
     );
     expect(skipped).toEqual([]);
   });
@@ -126,13 +147,20 @@ describe("every control is reachable and visibly focused", () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     render(
-      <Button label="Create event" variant="main" unmet="Add a title first" onClick={onClick}/>,
+      <Button
+        label="Create event"
+        variant="main"
+        unmet="Add a title first"
+        onClick={onClick}
+      />,
     );
     await user.tab();
     const button = screen.getByRole("button", { name: "Create event" });
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add a title first");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Add a title first",
+    );
     await user.keyboard("{Enter}");
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
@@ -141,7 +169,7 @@ describe("every control is reachable and visibly focused", () => {
   it("a pending button takes no second press", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    render(<Button label="Save" pending onClick={onClick}/>);
+    render(<Button label="Save" pending onClick={onClick} />);
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -190,7 +218,10 @@ describe("every control is reachable and visibly focused", () => {
     expect(screen.getByRole("tab", { name: "Month" })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Tasks" })).toHaveFocus();
-    expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Schedule" })).toHaveFocus();
     await user.keyboard("{End}");
@@ -199,7 +230,12 @@ describe("every control is reachable and visibly focused", () => {
 
   it("a page with one view draws no switch", () => {
     const { container } = render(
-      <ViewSwitch label="Views" value="mine" onChange={() => {}} views={[{ value: "mine", label: "Mine" }]} />,
+      <ViewSwitch
+        label="Views"
+        value="mine"
+        onChange={() => {}}
+        views={[{ value: "mine", label: "Mine" }]}
+      />,
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -233,7 +269,14 @@ describe("every control is reachable and visibly focused", () => {
       { value: "link", label: "Link" },
     ] as const;
     const onChange = vi.fn();
-    render(<Choice label="Proof" value={null} onChange={onChange} options={options} />);
+    render(
+      <Choice
+        label="Proof"
+        value={null}
+        onChange={onChange}
+        options={options}
+      />,
+    );
     await user.tab();
     await user.keyboard("{ArrowLeft}");
     expect(onChange).toHaveBeenLastCalledWith("link");
@@ -312,6 +355,10 @@ describe("the pane header beside chat", () => {
 
   it("at the window's width it draws every control in the boards' order", () => {
     panesAre(1100);
+    // Room for the search's words, which jsdom gives none.
+    const room = vi.spyOn(Element.prototype, "clientWidth", "get");
+    room.mockReturnValue(200);
+    onTestFinished(() => room.mockRestore());
     render(<Page />);
     const header = screen.getByRole("banner");
     const order = [
@@ -330,25 +377,39 @@ describe("the pane header beside chat", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
-    expect(within(header).getByRole("button", { name: "Filter, 2 on" })).toHaveTextContent("Filter2");
+    expect(
+      within(header).getByRole("button", { name: "Filter, 2 on" }),
+    ).toHaveTextContent("Filter2");
   });
 
   it("folds search and Filter to their symbols and three views to one picker, and keeps the title", () => {
     panesAre(576);
     render(<Page />);
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("heading", { name: "Calendar" })).toBeInTheDocument();
+    expect(
+      within(header).getByRole("heading", { name: "Calendar" }),
+    ).toBeInTheDocument();
     expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Filter, 2 on" })).toHaveTextContent("");
+    expect(
+      within(header).getByRole("button", { name: "Search" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Filter, 2 on" }),
+    ).toHaveTextContent("");
     expect(within(header).queryByRole("tablist")).not.toBeInTheDocument();
     expect(
       within(header).getByRole("button", { name: /Calendar views.*Month/ }),
     ).toBeInTheDocument();
     // Nothing leaves the header.
-    expect(within(header).getByRole("button", { name: "New event" })).toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "More for Calendar" })).toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Close Calendar" })).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "New event" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "More for Calendar" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Close Calendar" }),
+    ).toBeInTheDocument();
   });
 
   it("a folded search never hides a query: it stays open while it holds one, and closing clears it", async () => {
@@ -370,7 +431,9 @@ describe("the pane header beside chat", () => {
     expect(onQuery).toHaveBeenLastCalledWith("");
     expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(within(header).getByRole("button", { name: "Search" })).toHaveFocus(),
+      expect(
+        within(header).getByRole("button", { name: "Search" }),
+      ).toHaveFocus(),
     );
   });
 
@@ -385,7 +448,9 @@ describe("the pane header beside chat", () => {
     await user.keyboard("{Escape}");
     expect(within(header).queryByRole("searchbox")).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(within(header).getByRole("button", { name: "Search" })).toHaveFocus(),
+      expect(
+        within(header).getByRole("button", { name: "Search" }),
+      ).toHaveFocus(),
     );
   });
 });
@@ -403,7 +468,7 @@ describe("menus and dialogs trap focus and give it back", () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <Button label="Delete this message?" onClick={() => setOpen(true)}/>
+          <Button label="Delete this message?" onClick={() => setOpen(true)} />
           <button>Outside</button>
           <Dialog
             open={open}
@@ -411,8 +476,8 @@ describe("menus and dialogs trap focus and give it back", () => {
             title="Delete this message?"
             actions={
               <>
-                <Button label="Cancel" onClick={() => setOpen(false)}/>
-                <Button label="Delete" variant="danger"/>
+                <Button label="Cancel" onClick={() => setOpen(false)} />
+                <Button label="Delete" variant="danger" />
               </>
             }
           />
@@ -446,16 +511,21 @@ describe("menus and dialogs trap focus and give it back", () => {
     expect(more).toHaveFocus();
     await user.keyboard("{Enter}");
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Rename",
-      "Delete",
-    ]);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Rename", "Delete"]);
     // Opened from the keyboard, the first row has the focus already.
     await waitFor(() =>
-      expect(within(menu).getByRole("menuitem", { name: "Rename" })).toHaveFocus(),
+      expect(
+        within(menu).getByRole("menuitem", { name: "Rename" }),
+      ).toHaveFocus(),
     );
     await user.keyboard("{ArrowDown}");
-    expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveFocus();
+    expect(
+      within(menu).getByRole("menuitem", { name: "Delete" }),
+    ).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     await waitFor(() => expect(more).toHaveFocus());
@@ -468,12 +538,16 @@ describe("menus and dialogs trap focus and give it back", () => {
         <div>Spring budget</div>
       </ContextMenu>,
     );
-    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("Spring budget") });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Spring budget"),
+    });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-      "Rename",
-      "Delete",
-    ]);
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Rename", "Delete"]);
   });
 
   it("right click opens a row's second list, as the ... does", async () => {
@@ -493,12 +567,17 @@ describe("menus and dialogs trap focus and give it back", () => {
         <div>tailgate starts at 11</div>
       </ContextMenu>,
     );
-    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("tailgate starts at 11") });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("tailgate starts at 11"),
+    });
     const more = await screen.findByRole("menuitem", { name: "More" });
     expect(more).toHaveAttribute("aria-haspopup", "menu");
     act(() => more.focus());
     await user.keyboard("{ArrowRight}");
-    const row = await screen.findByRole("menuitem", { name: "Pin to the channel" });
+    const row = await screen.findByRole("menuitem", {
+      name: "Pin to the channel",
+    });
     await waitFor(() => expect(row).toHaveFocus());
     await user.keyboard("{Enter}");
     expect(pin).toHaveBeenCalledOnce();
@@ -518,9 +597,14 @@ describe("menus and dialogs trap focus and give it back", () => {
     const { unmount } = render(<MoreMenu label="Channels" entries={entries} />);
     await user.click(screen.getByRole("button", { name: "Channels" }));
     await screen.findByRole("menu");
-    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+    ]);
     // A plain action is no choice.
-    expect(screen.getByRole("menuitem", { name: "Rename" })).not.toHaveAttribute("aria-checked");
+    expect(
+      screen.getByRole("menuitem", { name: "Rename" }),
+    ).not.toHaveAttribute("aria-checked");
     await user.keyboard("{Escape}");
     unmount();
 
@@ -529,9 +613,15 @@ describe("menus and dialogs trap focus and give it back", () => {
         <div>Chapter</div>
       </ContextMenu>,
     );
-    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("Chapter") });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Chapter"),
+    });
     await screen.findByRole("menu");
-    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(ticks().map((row) => row.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+    ]);
   });
 
   it("Escape in a search field inside a popover clears the text first, and only then closes the popover", async () => {
@@ -539,8 +629,12 @@ describe("menus and dialogs trap focus and give it back", () => {
     function Filters() {
       const [query, setQuery] = useState("");
       return (
-        <Popover label="Filters" trigger={<Button label="Filter"/>}>
-          <SearchField value={query} onChange={setQuery} placeholder="Search roles" />
+        <Popover label="Filters" trigger={<Button label="Filter" />}>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Search roles"
+          />
         </Popover>
       );
     }
@@ -556,7 +650,9 @@ describe("menus and dialogs trap focus and give it back", () => {
     expect(screen.getByRole("dialog", { name: "Filters" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("dialog", { name: "Filters" }),
+      ).not.toBeInTheDocument(),
     );
   });
 
@@ -565,7 +661,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     render(
       <>
         <button>Before</button>
-        <Popover label="Filters" trigger={<Button label="Filter"/>}>
+        <Popover label="Filters" trigger={<Button label="Filter" />}>
           <button>First</button>
           <button>Last</button>
         </Popover>
@@ -591,7 +687,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     render(
       <>
         <button>Before</button>
-        <Popover label="Filters" trigger={<Button label="Filter"/>}>
+        <Popover label="Filters" trigger={<Button label="Filter" />}>
           <button>First</button>
           <button>Last</button>
           <button hidden>Shown on hover</button>
@@ -616,14 +712,22 @@ describe("menus and dialogs trap focus and give it back", () => {
     function Gifs() {
       const [tab, setTab] = useState<"search" | "starred">("search");
       return (
-        <Popover label="GIFs" trigger={<Button label="GIF"/>}>
+        <Popover label="GIFs" trigger={<Button label="GIF" />}>
           <Tabs
             label="GIFs"
             value={tab}
             onChange={setTab}
             tabs={[
-              { value: "search", label: "Search", content: <button>Result</button> },
-              { value: "starred", label: "Starred", content: <button>Kept</button> },
+              {
+                value: "search",
+                label: "Search",
+                content: <button>Result</button>,
+              },
+              {
+                value: "starred",
+                label: "Starred",
+                content: <button>Kept</button>,
+              },
             ]}
           />
         </Popover>
@@ -678,7 +782,9 @@ describe("menus and dialogs trap focus and give it back", () => {
     expect(panel).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard("{Enter}");
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Sorted by" })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("dialog", { name: "Sorted by" }),
+      ).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(pill).toHaveFocus());
   });
@@ -691,7 +797,13 @@ describe("menus and dialogs trap focus and give it back", () => {
     }));
     render(
       <>
-        <Picker label="Role" placeholder="Pick a role" value={null} onChange={vi.fn()} options={many} />
+        <Picker
+          label="Role"
+          placeholder="Pick a role"
+          value={null}
+          onChange={vi.fn()}
+          options={many}
+        />
         <button>After</button>
       </>,
     );
@@ -713,7 +825,7 @@ describe("menus and dialogs trap focus and give it back", () => {
           title="Messages"
           filter={
             <FilterButton>
-              <Button label="Clear" size="small"/>
+              <Button label="Clear" size="small" />
               <Picker
                 label="From"
                 placeholder="From"
@@ -761,19 +873,27 @@ describe("floating layers mount inside the Window, where the chapter's colour is
   it("a dialog and a toast are inside the element that carries the palette", async () => {
     function Page() {
       const [open, setOpen] = useState(true);
-      return <Dialog open={open} onOpenChange={setOpen} title="Rename folder" />;
+      return (
+        <Dialog open={open} onOpenChange={setOpen} title="Rename folder" />
+      );
     }
-    const accent = { "--accent-text": "var(--fr-color-ok)" } as React.CSSProperties;
+    const accent = {
+      "--accent-text": "var(--fr-color-ok)",
+    } as React.CSSProperties;
     const { container } = render(
       <Window accent={accent}>
         <Page />
       </Window>,
     );
     const scope = container.firstElementChild as HTMLElement;
-    expect(scope.style.getPropertyValue("--accent-text")).toBe("var(--fr-color-ok)");
+    expect(scope.style.getPropertyValue("--accent-text")).toBe(
+      "var(--fr-color-ok)",
+    );
     const dialog = await screen.findByRole("dialog", { name: "Rename folder" });
     expect(scope.contains(dialog)).toBe(true);
-    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }));
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }),
+    );
     expect(scope.contains(await screen.findByText("Deleted"))).toBe(true);
   });
 
@@ -805,7 +925,9 @@ describe("floating layers mount inside the Window, where the chapter's colour is
 
   it("a screen reader hears it in the phone's words, once (#6897)", async () => {
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }));
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: () => {} } }),
+    );
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(
         /^Notification Deleted\. Undo available\.$/,
@@ -821,7 +943,9 @@ describe("floating layers mount inside the Window, where the chapter's colour is
       act(() => toast({ line: "Minutes deleted", long: true, action }));
       act(() => vi.advanceTimersByTime(14_900));
       expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: CONTROL_WORDS.dismiss })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: CONTROL_WORDS.dismiss }),
+      ).toBeInTheDocument();
       act(() => vi.advanceTimersByTime(200));
       expect(screen.queryByText("Minutes deleted")).toBeNull();
     } finally {
@@ -832,10 +956,16 @@ describe("floating layers mount inside the Window, where the chapter's colour is
   it("a lasting toast stays until its Dismiss is pressed (#6897)", async () => {
     const user = userEvent.setup();
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Couldn't confirm the event was created", lasting: true }));
-    await user.click(await screen.findByRole("button", { name: CONTROL_WORDS.dismiss }));
+    act(() =>
+      toast({ line: "Couldn't confirm the event was created", lasting: true }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: CONTROL_WORDS.dismiss }),
+    );
     await waitFor(() =>
-      expect(screen.queryByText("Couldn't confirm the event was created")).toBeNull(),
+      expect(
+        screen.queryByText("Couldn't confirm the event was created"),
+      ).toBeNull(),
     );
   });
 });
@@ -850,7 +980,9 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
     const user = userEvent.setup();
     const onAction = vi.fn();
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction } }));
+    act(() =>
+      toast({ line: "Marked done", action: { label: "Undo", onAction } }),
+    );
     expect(await screen.findByText("Marked done")).toBeInTheDocument();
     await user.keyboard("{Control>}z{/Control}");
     expect(onAction).toHaveBeenCalledTimes(1);
@@ -867,7 +999,9 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
         <input aria-label="Name" />
       </Window>,
     );
-    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction } }));
+    act(() =>
+      toast({ line: "Marked done", action: { label: "Undo", onAction } }),
+    );
     await user.click(screen.getByRole("textbox", { name: "Name" }));
     await user.keyboard("{Control>}z{/Control}");
     expect(onAction).not.toHaveBeenCalled();
@@ -878,14 +1012,20 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
     const undo = vi.fn();
     const open = vi.fn();
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }));
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
+    );
     await user.click(await screen.findByRole("button", { name: "Undo" }));
     expect(undo).toHaveBeenCalledTimes(1);
     expect(runLastUndo()).toBe(false);
-    act(() => toast({ line: "Album made", action: { label: "Open", onAction: open } }));
+    act(() =>
+      toast({ line: "Album made", action: { label: "Open", onAction: open } }),
+    );
     expect(runLastUndo()).toBe(false);
     expect(open).not.toHaveBeenCalled();
-    act(() => toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }));
+    act(() =>
+      toast({ line: "Deleted", action: { label: "Undo", onAction: undo } }),
+    );
     expect(runLastUndo(Date.now() + UNDO_KEY_MS + 1)).toBe(false);
     expect(undo).toHaveBeenCalledTimes(1);
   });
@@ -893,7 +1033,9 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
   it("forgets an Undo once a newer toast says something else", () => {
     const undo = vi.fn();
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() =>
+      toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }),
+    );
     act(() => toast({ line: "Marked not done" }));
     expect(runLastUndo()).toBe(false);
     expect(undo).not.toHaveBeenCalled();
@@ -911,7 +1053,9 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
         <OwnUndo />
       </Window>,
     );
-    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() =>
+      toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }),
+    );
     await user.keyboard("{Control>}z{/Control}");
     expect(undo).not.toHaveBeenCalled();
     rerender(<Window>{null}</Window>);
@@ -935,7 +1079,9 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
   it("knows Ctrl+Z by its place on a layout whose letter isn't Latin", () => {
     const undo = vi.fn();
     render(<Window>{null}</Window>);
-    act(() => toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }));
+    act(() =>
+      toast({ line: "Marked done", action: { label: "Undo", onAction: undo } }),
+    );
     act(() => {
       window.dispatchEvent(
         new KeyboardEvent("keydown", { key: "я", code: "KeyZ", ctrlKey: true }),
@@ -946,14 +1092,20 @@ describe("Ctrl+Z runs the newest Undo (Paul, 2026-12-15)", () => {
 });
 
 describe("the unsaved-changes guard", () => {
-  function Form({ changed, onLeave }: { changed: boolean; onLeave: () => void }) {
+  function Form({
+    changed,
+    onLeave,
+  }: {
+    changed: boolean;
+    onLeave: () => void;
+  }) {
     const guard = useUnsavedGuard({
       changed,
       line: "You changed your major and have not saved it.",
     });
     return (
       <>
-        <Button label="Cancel" onClick={() => guard.attempt(onLeave)}/>
+        <Button label="Cancel" onClick={() => guard.attempt(onLeave)} />
         {guard.dialog}
       </>
     );
@@ -973,10 +1125,16 @@ describe("the unsaved-changes guard", () => {
     const onLeave = vi.fn();
     render(<Form changed onLeave={onLeave} />);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    const dialog = screen.getByRole("dialog", { name: "Discard your changes?" });
-    expect(dialog).toHaveTextContent("You changed your major and have not saved it.");
+    const dialog = screen.getByRole("dialog", {
+      name: "Discard your changes?",
+    });
+    expect(dialog).toHaveTextContent(
+      "You changed your major and have not saved it.",
+    );
     expect(onLeave).not.toHaveBeenCalled();
-    expect(within(dialog).getByRole("button", { name: "Keep editing" })).toHaveFocus();
+    expect(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onLeave).not.toHaveBeenCalled();
@@ -993,7 +1151,13 @@ describe("the error card reads the failure", () => {
   const noAnswer = Object.assign(new Error("Server error"), { status: 503 });
 
   it("offers no retry for a refusal, which would only be refused again", () => {
-    render(<ErrorCard title="Recruitment didn't load" error={refused} onRetry={() => {}} />);
+    render(
+      <ErrorCard
+        title="Recruitment didn't load"
+        error={refused}
+        onRetry={() => {}}
+      />,
+    );
     const card = screen.getByRole("alert");
     expect(card).toHaveTextContent("Recruitment didn't load");
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -1011,7 +1175,12 @@ describe("the error card reads the failure", () => {
   });
 
   it("takes a screen's own line, and with no failure and no retry is only words", () => {
-    render(<ErrorCard title="Google Drive stopped syncing" body="The link expired on Tuesday." />);
+    render(
+      <ErrorCard
+        title="Google Drive stopped syncing"
+        body="The link expired on Tuesday."
+      />,
+    );
     const card = screen.getByRole("alert");
     expect(card).toHaveTextContent("The link expired on Tuesday.");
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -1028,31 +1197,57 @@ describe("words and names", () => {
       </>,
     );
     const glyph = (word: string) =>
-      screen.getByRole("button", { name: word }).querySelector("path")?.getAttribute("d");
+      screen
+        .getByRole("button", { name: word })
+        .querySelector("path")
+        ?.getAttribute("d");
     expect(glyph(STATUS_WORDS.late)).toBe(glyph(STATUS_WORDS.waiting));
-    const glyphs = new Set(STATUS_SYMBOLS.map((status) => glyph(STATUS_WORDS[status])));
+    const glyphs = new Set(
+      STATUS_SYMBOLS.map((status) => glyph(STATUS_WORDS[status])),
+    );
     expect(glyphs.size).toBe(STATUS_SYMBOLS.length - 1);
   });
 
   it("a status takes its screen's word and a second line", () => {
-    render(<StatusSymbol status="absent" word="Not approved" detail="Luke Anders · Monday, November 2" />);
+    render(
+      <StatusSymbol
+        status="absent"
+        word="Not approved"
+        detail="Luke Anders · Monday, November 2"
+      />,
+    );
     expect(
-      screen.getByRole("button", { name: "Not approved. Luke Anders · Monday, November 2" }),
+      screen.getByRole("button", {
+        name: "Not approved. Luke Anders · Monday, November 2",
+      }),
     ).toBeInTheDocument();
   });
 
   it("a header's close and ... are named for their page, and it has one h1", () => {
     render(<PaneHeader title="Calendar" more={ENTRIES} onClose={() => {}} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "More for Calendar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close Calendar" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Calendar" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "More for Calendar" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Close Calendar" }),
+    ).toBeInTheDocument();
   });
 
   it("a page under another keeps its own name as the h1 and goes back by its crumb", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
-    render(<PaneHeader title="Wash the kitchen rags" back={{ to: "Calendar", onBack }} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Wash the kitchen rags" })).toBeInTheDocument();
+    render(
+      <PaneHeader
+        title="Wash the kitchen rags"
+        back={{ to: "Calendar", onBack }}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Wash the kitchen rags" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back to Calendar" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

@@ -57,7 +57,13 @@ export function Source({ icon, name, kind, day }: SourceProps) {
     <span className={uiClass("source")}>
       {icon}
       <span className={uiClass("sourceWords")}>
-        <span className={uiClass("sourceName", {}, "fr:line-clamp-2")}>
+        <span
+          className={uiClass(
+            "sourceName",
+            {},
+            "fr:line-clamp-2 fr:break-words",
+          )}
+        >
           {name}
         </span>
         {kind ? (

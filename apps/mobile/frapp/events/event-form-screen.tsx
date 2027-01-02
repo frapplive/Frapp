@@ -52,6 +52,7 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
   useWhoChoices,
   withNoBaseRoleChoice,
@@ -103,6 +104,7 @@ import { PaperField } from "@repo/ui/phone/paper-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { toast } from "@repo/ui/phone/toast";
@@ -155,7 +157,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * the event can carry one (`eventFormCardFor`), as web decides. A Find a
  * time's Schedule opens it filled in (`template`, `?schedule=`), under that
  * card's own key, posting the event's card to that conversation; its
- * `onCreated` then links the event to the card, as web's does.
+ * `settle` then links the event to the card, as web's does.
  */
 export function NewEventScreen({
   chat,
@@ -163,6 +165,7 @@ export function NewEventScreen({
   template,
   onClose,
   onCreated,
+  settle,
   seed,
   seedIn = "card",
 }: {
@@ -172,20 +175,23 @@ export function NewEventScreen({
   template?: EventFormTemplateOpening;
   onClose: () => void;
   /**
-   * After a create lands, in place of `onClose`, with the new event's id
-   * and its name.
+   * Where the screen goes after a create lands, in place of `onClose`, with
+   * the new event's id when the answer held it.
    */
-  onCreated?: (eventId: string | null, name: string) => void;
+  onCreated?: (eventId: string | null) => void;
+  /** What the event made settles, whoever is looking (`useNewEventForm`). */
+  settle?: (eventId: string | null, name: string) => void;
   /**
    * Opened from an Ask card's Edit (#7367), as web's `NewEventPane`: the
-   * card's event as the draft, kept under the card's own key, and Cancel
-   * keeps what was typed for the next Edit.
+   * card's event as the draft, kept under the card's own key, and its
+   * Cancel keeps what was typed for the next Edit.
    */
   seed?: { draft: EventFormDraft; key: string };
   /**
    * Where a seeded form comes from: an Ask card's Edit (`card`), or a
    * suggested task's Create event (`screen`, #8159), which is New event
-   * itself, filled in. Either way the draft is kept under the seed's key.
+   * itself, filled in, whose close asks before it drops what was typed.
+   * Either way the draft is kept under the seed's key.
    */
   seedIn?: "card" | "screen";
 }) {
@@ -203,6 +209,7 @@ export function NewEventScreen({
     grants,
     onClose,
     onCreated,
+    settle,
     toast,
     report: (error) =>
       Sentry.captureException(error, {
@@ -290,7 +297,9 @@ export function EditEventScreen({
         header={<SpokenTitle title={EVENT_FORM_LABELS.editTitle} />}
       >
         <View style={styles.form}>
-          {edit.failed ? (
+          {edit.gone ? (
+            <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+          ) : edit.failed ? (
             <ErrorCard
               title={EVENT_FORM_LABELS.cantOpen}
               retrying={false}

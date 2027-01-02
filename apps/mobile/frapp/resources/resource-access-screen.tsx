@@ -35,8 +35,8 @@ import {
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
 import { color, size, space, text } from "@repo/theme/phone";
-import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Checkbox } from "@repo/ui/phone/checkbox";
+import { AtInset } from "@repo/ui/phone/edge";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "@repo/ui/phone/picker";
@@ -50,24 +50,60 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "@repo/ui/phone/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 
+/**
+ * What was changed is kept when the screen is left by the swipe or Android's
+ * back. Cancel asks, then lets it go, or leaves a save under way going.
+ */
 function Frame({
   title,
   onClose,
-  main,
+  form,
   children,
 }: {
   title: string;
   onClose: () => void;
-  main?: BarMain;
+  /** What its Save and its ways out act on, once there is something to set. */
+  form?: {
+    pending: boolean;
+    unmet?: string | null;
+    submit: () => void;
+    changed: boolean;
+    restored: boolean;
+    discard: () => void;
+  };
   children: ReactNode;
 }) {
+  const guard = useUnsavedGuard({
+    changed: form ? form.changed && !form.pending : false,
+  });
   return (
     <Screen
-      bar={{ onCancel: onClose, main }}
+      bar={{
+        onCancel: () =>
+          guard.attempt(() => {
+            if (!form?.pending) form?.discard();
+            onClose();
+          }),
+        main: form && {
+          label: RESOURCES_WORDS.save,
+          pending: form.pending,
+          unmet: form.unmet,
+          onPress: form.submit,
+        },
+      }}
       header={<Header title={title} picture="keyRack" />}
     >
-      <View style={styles.form}>{children}</View>
+      <View style={styles.form}>
+        {form?.restored ? (
+          <AtInset>
+            <DraftRestored onDiscard={form.discard} />
+          </AtInset>
+        ) : null}
+        {children}
+      </View>
+      {guard.dialog}
     </Screen>
   );
 }
@@ -219,10 +255,8 @@ function FolderAccessForm({
     inside,
     save,
     reread,
-    onSaved: (line) => {
-      toast({ line, track: "resource-access-screen: line" });
-      onClose();
-    },
+    tell: (line) => toast({ line, track: "resource-access-screen: line" }),
+    onSaved: onClose,
   });
   const { state, covers } = form;
   useFailureToast(form.failure, {
@@ -274,11 +308,7 @@ function FolderAccessForm({
     <Frame
       title={folder.name.split(" / ").at(-1) ?? folder.name}
       onClose={onClose}
-      main={{
-        label: RESOURCES_WORDS.save,
-        pending: form.pending,
-        onPress: form.submit,
-      }}
+      form={form}
     >
       <View style={styles.inset}>
         <Text style={styles.heading} accessibilityRole="header">
@@ -382,10 +412,8 @@ function FileAccessForm({
     doc,
     locked,
     save: useSetDocumentAccess(),
-    onSaved: (line) => {
-      toast({ line, track: "resource-access-screen: line" });
-      onClose();
-    },
+    tell: (line) => toast({ line, track: "resource-access-screen: line" }),
+    onSaved: onClose,
   });
   const { mode } = form;
   useFailureToast(form.failure, {
@@ -394,16 +422,7 @@ function FileAccessForm({
   });
 
   return (
-    <Frame
-      title={doc.title}
-      onClose={onClose}
-      main={{
-        label: RESOURCES_WORDS.save,
-        pending: form.pending,
-        unmet: form.unmet,
-        onPress: form.submit,
-      }}
-    >
+    <Frame title={doc.title} onClose={onClose} form={form}>
       <View style={styles.inset}>
         <Text style={styles.heading} accessibilityRole="header">
           {ACCESS_WORDS.title}

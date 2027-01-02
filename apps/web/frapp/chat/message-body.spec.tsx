@@ -13,6 +13,7 @@ import {
   useMentionChips,
 } from "@repo/hooks/mention-chips";
 import { mentionTargets } from "@repo/hooks/chat-row-people";
+import { SETTINGS_PAGES, settingsPagePath } from "@repo/hooks/settings-pages";
 import { normalizeRow } from "@repo/chat-core/types";
 import type { MentionChipRole } from "@repo/validation";
 import { MessageBody } from "./message-body";
@@ -86,6 +87,19 @@ describe("a Frapp link in the words (#7609)", () => {
     const own = `${window.location.origin}/members?member=${ID}`;
     const link = body(`see [them](${own})`).querySelector("a");
     expect(link?.getAttribute("href")).toBe(`/members?member=${ID}`);
+    expect(link?.getAttribute("target")).toBeNull();
+  });
+
+  it.each([
+    "/settings",
+    "/settings/chapter",
+    "/settings/chapter/chat?view=channel&item=c1",
+    ...SETTINGS_PAGES.map(settingsPagePath),
+  ])("opens the Settings page at %s in the same window", (path) => {
+    const link = body(`[here](${window.location.origin}${path})`).querySelector(
+      "a",
+    );
+    expect(link?.getAttribute("href")).toBe(path);
     expect(link?.getAttribute("target")).toBeNull();
   });
 

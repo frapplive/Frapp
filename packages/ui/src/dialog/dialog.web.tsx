@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -21,6 +22,7 @@ import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { Button, type ButtonProps } from "../button/button.web";
 import { FloatsOverDialog, useLayerHost } from "../layer/layer.web";
 import { webLook } from "../look/web";
+import { PageMovesContext } from "../page-move/page-move.web";
 import type { DialogLook } from "./dialog.look";
 
 const uiClass = webLook<DialogLook>("dialog");
@@ -131,15 +133,16 @@ export function DialogCancel({
  * open and returns to what opened it; Escape and a click on the dim close it.
  * A form dialog passes `changed` (or its child calls `useDialogChanged`), so
  * Escape, a click outside and `DialogCancel` ask "Discard your changes?"
- * before throwing typed work away.
+ * before throwing typed work away. The browser's Back is an Escape too: the
+ * page moves, and a question about what was on it doesn't stay over the next.
  */
 const DIALOG_CLASS =
   "fr:fixed fr:top-1/2 fr:left-1/2 fr:z-dialog fr:max-h-full fr:max-w-window-room-across fr:-translate-x-1/2 fr:-translate-y-1/2 fr:overflow-y-auto fr:rounded-pane fr:border fr:border-lift-on-dim-edge fr:bg-lift-on-dim fr:px-6 fr:pt-5 fr:pb-4.5 fr:font-sans fr:text-body fr:text-text fr:shadow-lift-on-dim fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none";
 const DIALOG_SIZE_CLASSES = {
   base: "fr:w-dialog",
   wide: "fr:w-dialog-wide",
-  /** Two columns: a form, and what it makes beside it. */
-  split: "fr:w-dialog-split",
+  /** A form, and the page it makes drawn whole beside it. */
+  preview: "fr:w-dialog-preview",
 } as const;
 
 type DialogFrameProps = {
@@ -368,6 +371,16 @@ export function Dialog({
       });
     },
     [attempt, isBusy, markClose, onOpenChange],
+  );
+
+  const onBack = useContext(PageMovesContext)?.onBack;
+  // A second Back while it asks whether to discard what was typed is no answer.
+  const wentBack = useEffectEvent(() => {
+    if (!leaving) closeBy("back");
+  });
+  useEffect(
+    () => (open ? onBack?.(() => wentBack()) : undefined),
+    [open, onBack],
   );
 
   const contextValue = useMemo<DialogContextValue>(

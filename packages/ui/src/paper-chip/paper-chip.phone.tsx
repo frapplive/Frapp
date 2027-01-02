@@ -34,7 +34,11 @@ export function PaperChip(props: PaperChipProps) {
         <View {...dot} style={[dot.style, roleDot(props.roleColor)]} />
       ) : null}
       {props.lead}
-      <Text {...word} style={[word.style, SHRINKS]}>
+      <Text
+        {...word}
+        numberOfLines={props.end ? 2 : undefined}
+        style={[word.style, SHRINKS]}
+      >
         {props.word}
       </Text>
       {props.end}

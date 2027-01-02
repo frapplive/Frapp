@@ -74,7 +74,7 @@ const ALLOWED: Record<string, Record<string, string>> = {
   },
   "apps/web/frapp/directory/member-card.tsx": { MemberBody: LISTS },
   "apps/web/frapp/profile/own-name-card.tsx": { OwnNameCard: LISTS },
-  "apps/web/frapp/profile/profile-pane.tsx": { ProfilePane: LISTS },
+  "apps/web/frapp/profile/profile-page.tsx": { ProfilePage: LISTS },
   "apps/mobile/frapp/directory/member-screen.tsx": { Member: LISTS },
   "apps/mobile/frapp/profile/profile-screen.tsx": { ProfileScreen: LISTS },
   // Active and alumni counts.

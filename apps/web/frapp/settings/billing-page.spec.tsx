@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { inSettings } from "@/tests/in-settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FreeMonths } from "@repo/hooks/free-months";
 import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
@@ -692,7 +693,9 @@ describe("Plan and billing", () => {
   });
 
   it("opens the plan table and comes back", async () => {
-    render(<BillingPage />);
+    inSettings("/settings/chapter/billing", (level) => (
+      <BillingPage {...level} />
+    ));
     await userEvent.click(
       screen.getByRole("button", { name: "What your plan includes" }),
     );
@@ -705,7 +708,7 @@ describe("Plan and billing", () => {
       screen.getByRole("button", { name: "Plan and billing" }),
     );
     expect(
-      screen.getByText(/To close the chapter for good/),
+      await screen.findByText(/To close the chapter for good/),
     ).toBeInTheDocument();
   });
 

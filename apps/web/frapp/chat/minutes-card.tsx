@@ -2,9 +2,9 @@
 
 import { useEventTypeColorKey } from "@repo/hooks";
 import {
-  eventWebHref,
   MINUTES_CARD_WORDS,
   minutesCardLine,
+  minutesWebHref,
   type MinutesCardPayload,
 } from "@repo/validation";
 import {
@@ -27,7 +27,7 @@ import { WordLink } from "@repo/ui/web/link-button";
  * the event as it is now: the board's yellow is a Chapter meeting's type.
  * Where the event can't be read (a member it doesn't invite, which the API
  * 404s, or one deleted since) the stripe is plain, and Open lands on the
- * event page's own "isn't available". Minutes whose event is gone have no
+ * minutes' own "isn't available". Minutes whose event is gone have no
  * Open at all.
  */
 export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
@@ -43,7 +43,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
           payload.event_id ? (
             <WordLink
               label={MINUTES_CARD_WORDS.open}
-              href={eventWebHref(payload.event_id)}
+              href={minutesWebHref(payload.meeting_id)}
             />
           ) : null
         }

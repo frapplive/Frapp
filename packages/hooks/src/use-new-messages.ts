@@ -133,8 +133,8 @@ function settling(answered: VisitState["visible"]): VisitState["settle"] {
  * meanwhile. `holdLanding` says a jump to one
  * message owns this open (a search hit, a push about one message), and the
  * divider stays where it is without being scrolled to. `inFront` is false while
- * another screen is over a conversation that stays mounted, as the phone's
- * does: what they did before they left doesn't stop the next mark's open.
+ * something is over a conversation that stays mounted: what they did before
+ * they left doesn't stop the next mark's open.
  *
  * **The pill** shows while the divider is off screen (`pillDirection`); a tap
  * scrolls to it, paging back for it the same way, and Mark as read takes both

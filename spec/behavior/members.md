@@ -41,7 +41,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 
 ## Profiles
 
-- Another member is read in one place: a card over what you were reading on web, a page on the phone. Neither opens a fuller one (Paul, 2026-12-17).
+- Another member is read in one place: a card over what you were reading on web, a page on the phone. Neither opens a fuller one (Paul, 2026-12-17). On web an officer who reads the ledger opens the member's points from the card at the side, so a semester of them has room.
 - Members edit only their own profile. An officer may correct only another member's name and graduation year, with `roles:manage` and within the rank rules.
 - That correction is refused for someone who is also in another chapter, because the account row is shared and one chapter must not rename someone in another. It is checked again under a lock at the write, because an invite can be redeemed in between.
 - `display_name` is the name every screen shows. A database trigger fills in the first and last name when only `display_name` is written, so no writer has to.

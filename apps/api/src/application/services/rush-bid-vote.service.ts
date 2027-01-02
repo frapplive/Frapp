@@ -24,6 +24,7 @@ import type {
   RushBidVote,
   RushBidVoteAnswers,
   RushBidVoteName,
+  RushBidVoteNameReading,
   RushBidVoteNameView,
   RushBidVoteOutcome,
   RushBidVoteSettled,
@@ -140,10 +141,8 @@ export class RushBidVoteService {
       this.viewer(chapterId, userId),
       this.pipelineRepo.listCandidates(chapterId, [name.candidate_id]),
     ]);
-    const seesResult =
-      viewer.runsVotes ||
-      viewer.seesProspects ||
-      (await this.isVoter(name.vote_id, chapterId, userId));
+    const opensVote = await this.opensVote(name.vote_id, chapterId, viewer);
+    const seesResult = opensVote || viewer.seesProspects;
     if (!seesResult || prospect?.user_id === userId) throw voteNotFound();
     if (!seesWhoVoted(name, viewer.runsVotes)) {
       throw new NotAllowedError('Who voted on this name is private.');
@@ -166,7 +165,12 @@ export class RushBidVoteService {
       people
         .filter(({ answer }) => answer === wanted)
         .map(({ person }) => person);
-    return { yes: said('yes'), no: said('no'), abstain: said('abstain') };
+    return {
+      yes: said('yes'),
+      no: said('no'),
+      abstain: said('abstain'),
+      vote_id: opensVote ? name.vote_id : null,
+    };
   }
 
   /**
@@ -215,11 +219,11 @@ export class RushBidVoteService {
     if (outcome.reason === 'not_found') throw voteNotFound();
     // Someone who can't see the vote doesn't learn that it is there.
     const name = await this.votes.findName(nameId, chapterId);
-    const [viewer, isVoter] = await Promise.all([
-      this.viewer(chapterId, userId),
-      name ? this.isVoter(name.vote_id, chapterId, userId) : false,
-    ]);
-    if (!viewer.runsVotes && !isVoter) throw voteNotFound();
+    const viewer = await this.viewer(chapterId, userId);
+    const sees = name
+      ? await this.opensVote(name.vote_id, chapterId, viewer)
+      : viewer.runsVotes;
+    if (!sees) throw voteNotFound();
     if (outcome.reason === 'not_a_voter') {
       throw new NotAllowedError('You aren’t one of this name’s voters.');
     }
@@ -413,9 +417,7 @@ export class RushBidVoteService {
       this.votes.listNames(vote.id, chapterId),
       this.votes.listReadings(vote.id, chapterId, viewer.id),
     ]);
-    if (!viewer.runsVotes && !readings.some((reading) => reading.is_voter)) {
-      return null;
-    }
+    if (!mayOpenVote(viewer, readings)) return null;
 
     const candidateIds = names.map((name) => name.candidate_id);
     const [candidates, submissions, ratings] = await Promise.all([
@@ -478,13 +480,18 @@ export class RushBidVoteService {
     return { id: userId, ...rushReadRights(held) };
   }
 
-  private async isVoter(
+  private async opensVote(
     voteId: string,
     chapterId: string,
-    userId: string,
+    viewer: Viewer,
   ): Promise<boolean> {
-    const readings = await this.votes.listReadings(voteId, chapterId, userId);
-    return readings.some((reading) => reading.is_voter);
+    return (
+      viewer.runsVotes ||
+      mayOpenVote(
+        viewer,
+        await this.votes.listReadings(voteId, chapterId, viewer.id),
+      )
+    );
   }
 
   private async userNames(
@@ -578,6 +585,14 @@ export class RushBidVoteService {
       });
     }
   }
+}
+
+/** Only whoever runs votes, and the voters of one of its names, open a vote. */
+function mayOpenVote(
+  viewer: Viewer,
+  readings: readonly RushBidVoteNameReading[],
+): boolean {
+  return viewer.runsVotes || readings.some((reading) => reading.is_voter);
 }
 
 function voteNotFound(): NotFoundError {

@@ -175,7 +175,7 @@ describe("Settings › Chapter › Resources", () => {
     render(<ResourcesPage view="drive" />);
     const link = screen.getByRole("link", { name: /Permissions/ });
     expect(link.getAttribute("href")).toBe(
-      "/documents?folder=Chapter+files&access=folder-9",
+      "/documents?folder=folder-9&access=folder-9",
     );
     expect(link.getAttribute("href")).not.toContain("app=");
   });

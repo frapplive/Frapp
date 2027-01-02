@@ -172,7 +172,6 @@ export function useRecorderPage({
   isOffline,
   gate,
   place,
-  openOther,
   toasts,
   undoMillis,
 }: {
@@ -199,8 +198,6 @@ export function useRecorderPage({
   gate: { ensureConsent: () => Promise<boolean>; asking: boolean };
   /** The device's own words and ways. */
   place: RecorderPlace;
-  /** Opens the page of the meeting another recording is for. */
-  openOther: (other: { eventId: string | null; meetingId: string }) => void;
   toasts: RecorderToasts;
   /** How long End meeting's Undo stays, where it isn't the usual five seconds. */
   undoMillis?: () => Promise<number>;
@@ -250,13 +247,6 @@ export function useRecorderPage({
       can("meetings:record", permissions) &&
       writeOutSettled(ai, reads ? recordingRead : null),
     ensureConsent: gate.ensureConsent,
-    // Another meeting's recording is on that meeting's page.
-    openOther: (other) =>
-      openOther({
-        eventId:
-          state.phase !== "idle" ? (state.subject.eventId ?? null) : null,
-        meetingId: other,
-      }),
     place,
   });
   const levels = useRecorderLevels(
@@ -477,7 +467,6 @@ export function useRecorderPage({
           .filter(
             (action) =>
               action.does !== "record" &&
-              action.does !== "open_other" &&
               !(waiting && action.does === "upload"),
           )
           .map((action) =>

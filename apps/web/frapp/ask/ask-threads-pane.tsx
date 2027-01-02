@@ -15,8 +15,8 @@ import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { usePanelEscape } from "../ui/pane-frame";
+import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -86,12 +86,12 @@ export function AskThreadsPane({
       tabIndex={-1}
       aria-label={ASK_THREADS_COPY.title}
       className="fr:outline-none"
-      onKeyDown={paneEscape(back.onBack)}
+      onKeyDown={usePanelEscape(back.onBack)}
     >
       <PaneHeader
         compact
         title={ASK_THREADS_COPY.title}
-        lead={<PaneBack {...back} />}
+        arrow={back}
         action={<NewThreadButton onClick={onNew} />}
         onClose={onClose}
       />

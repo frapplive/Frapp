@@ -236,6 +236,28 @@ describe("useSavedText", () => {
     );
   });
 
+  it("sends what was typed when the control goes away with the cursor in it", async () => {
+    const save = slowSave();
+    const name = field({ value: "Rush", onSave: save.onSave });
+    name.type("Exec");
+    name.close();
+    expect(save.onSave.mock.calls).toEqual([["Exec", "Rush"]]);
+    const untouched = field({ value: "Rush", onSave: save.onSave });
+    untouched.close();
+    expect(save.onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends once what was sent already as the control goes away", async () => {
+    const save = slowSave();
+    const name = field({ value: "Rush", onSave: save.onSave });
+    name.type("Exec");
+    await name.leave();
+    name.close();
+    await save.land("That name is taken.");
+    expect(save.onSave).toHaveBeenCalledTimes(1);
+    expect(toasts.errorToast).toHaveBeenCalledTimes(1);
+  });
+
   it("puts a required name back when it is left blank, sending nothing", async () => {
     const onSave = vi.fn(async () => true as const);
     const name = field({ value: "Rush", required: true, onSave });

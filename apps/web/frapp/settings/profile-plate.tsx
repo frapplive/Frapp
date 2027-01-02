@@ -19,6 +19,7 @@ import {
 import { settingMark } from "@repo/hooks/settings-search";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
+import { useWindowEscape } from "../ui/pane-frame";
 import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { FOCUS_CLASS, FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
 import { LockedValue } from "@repo/ui/web/locked";
@@ -60,6 +61,9 @@ export function ProfilePlate({
   const { isOffline } = useNetwork();
   const accent = useAccentPicker({ settings, update, isOffline, say });
   const [picking, setPicking] = useState(colorOpen);
+  // Closed by the Escape pressed in Custom color, its colors would save what
+  // was typed: a field that goes away is a field that was left.
+  const escape = useWindowEscape();
   const locked = !settings.canEditProfile;
   const save = chapterProfileFieldSave(update);
   const swatch = (
@@ -109,6 +113,7 @@ export function ProfilePlate({
             <Popover
               open={picking}
               onOpenChange={setPicking}
+              {...escape}
               align="end"
               label={WORDS.color}
               trigger={

@@ -204,6 +204,7 @@ export * from "./use-arrange-channels";
 export * from "./use-ask";
 export * from "./use-ask-cards";
 export * from "./use-ask-dictation";
+export * from "./use-ask-drafted";
 export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";
@@ -335,6 +336,7 @@ export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
 export * from "./use-who-can";
+export * from "./use-with-its-minutes";
 export * from "./wall-calendar";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";

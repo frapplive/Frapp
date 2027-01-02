@@ -85,7 +85,7 @@ export function ResourceFileScreen({
     body = (
       <View style={styles.failed}>
         <ErrorCard
-          title={RESOURCES_WORDS.cantLoad}
+          title={RESOURCES_WORDS.cantShowFile}
           error={data.error}
           retrying={data.retrying}
           onRetry={data.retry}

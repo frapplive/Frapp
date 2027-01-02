@@ -68,6 +68,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Folder permissions can now decide who opens each folder in Google Drive.",
       "A role can keep its own email, so its Google Drive folders pass to the next officer.",
     ],
+    phone: [
+      "On Android, a link to something in Frapp opens the app.",
+      "In a chat, + puts your photos and camera where the keyboard is.",
+      "You can send videos in a chat from your phone.",
+    ],
   },
   {
     date: "2027-01-01",

@@ -13,10 +13,12 @@ import {
   type LibraryRow,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import { backworkFileWebHref } from "@repo/validation";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
+import { finishRecord, useOpenId } from "../../shell/use-address";
 import { KindTile, MenuRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
 import {
@@ -48,9 +50,9 @@ function RedactedMark() {
 export type BackworkMenu = ReturnType<typeof useBackworkMenu>;
 
 /**
- * Backwork's files: a press saves one, never shown as a page
- * (`spec/behavior/backwork.md` § Storage), and its right click and ⋯ are its
- * menu.
+ * Backwork's files: a press opens one in the viewer
+ * (`backwork-file-record.tsx`), where its row stays lit, and its right click
+ * and ⋯ are its menu.
  */
 export function BackworkRows({
   rows,
@@ -59,6 +61,7 @@ export function BackworkRows({
   rows: readonly BackworkFileRow[];
   menu: BackworkMenu;
 }) {
+  const open = useOpenId("backwork-file");
   return (
     <Group>
       {rows.map(({ row, title, meta, says, color, redacted }) => (
@@ -74,7 +77,8 @@ export function BackworkRows({
             .join(", ")}
           trailing={redacted ? <RedactedMark /> : undefined}
           meta={meta || undefined}
-          onOpen={() => menu.download(row)}
+          href={backworkFileWebHref(row.resource.id)}
+          current={open === row.resource.id}
           entries={menu.entries(row)}
         />
       ))}
@@ -220,6 +224,7 @@ export function useBackworkMenu(
         row={dialog?.kind === "delete" ? dialog.row : null}
         hold={hold}
         onClose={close}
+        onDeleted={(id) => finishRecord("backwork-file", id)}
       />
       <TaxonomyRenameDialog
         target={dialog?.kind === "rename" ? dialog.target : null}

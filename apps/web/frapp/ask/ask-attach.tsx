@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import {
   useAskAttachChoices,
   type AskPhotoAttached,
@@ -21,6 +21,7 @@ import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { PickerList } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
+import { ASK_PHOTO_ATTRIBUTE, AskPhotoViewer } from "./ask-photo-viewer";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */
 export type AskAttachments = ReturnType<typeof useAskAttachments>;
@@ -102,14 +103,15 @@ export function AskFieldPhotos({
 }
 
 /**
- * The photos a question went with, over it (#8327), each opening at full
- * size in a new tab. A kept chat's are links that work for an hour.
+ * The photos a question went with, over it (#8327), each opening large over
+ * the page. A kept chat's are links that work for an hour.
  */
 export function AskQuestionPhotos({
   photos,
 }: {
   photos: readonly AskPhotoAttached[] | undefined;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   if (!photos?.length) return null;
   return (
     <ul
@@ -118,12 +120,12 @@ export function AskQuestionPhotos({
     >
       {photos.map((photo) => (
         <li key={photo.url} className="fr:flex">
-          <a
+          <button
+            type="button"
             {...pressAttributes("ask-attach: open photo")}
-            href={photo.url}
-            target="_blank"
-            rel="noreferrer"
-            className={`fr:block fr:size-16 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active ${FOCUS_CLASS}`}
+            {...{ [ASK_PHOTO_ATTRIBUTE]: photo.url }}
+            onClick={() => setOpenId(photo.url)}
+            className={`fr:block fr:cursor-pointer fr:p-0 fr:size-16 fr:overflow-hidden fr:rounded-tile fr:border fr:border-line-strong fr:bg-fill-active ${FOCUS_CLASS}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL or a signed storage link, which Next's image optimiser can't load. */}
             <img
@@ -131,9 +133,15 @@ export function AskQuestionPhotos({
               alt={ASK_ATTACH_COPY.photoName}
               className="fr:block fr:size-full fr:object-cover"
             />
-          </a>
+          </button>
         </li>
       ))}
+      <AskPhotoViewer
+        photos={photos}
+        openId={openId}
+        onShow={setOpenId}
+        onClose={() => setOpenId(null)}
+      />
     </ul>
   );
 }

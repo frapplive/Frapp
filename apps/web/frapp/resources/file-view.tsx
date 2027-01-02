@@ -4,6 +4,7 @@ import { HoldContent } from "@repo/ui/web/hold-content";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,9 +19,9 @@ import {
   type OpeningRecord,
 } from "@repo/hooks/file-opened";
 import { space, timing } from "@repo/theme/tokens";
-import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
+import { useLeftAt } from "../ui/use-kept-scroll";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import {
@@ -68,9 +69,11 @@ function useFileZoom(
    * the whole window, where filling it would leave a few lines on screen.
    */
   fitCap: boolean,
+  /** The zoom it opens at. */
+  start: Zoom = "fit",
 ) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
-  const [zoom, setZoom] = useState<Zoom>("fit");
+  const [zoom, setZoom] = useState(start);
   const anchor = useRef<{ top: number; left: number } | null>(null);
   const room = width === null ? null : Math.max(width - FIT_GUTTER, 0);
   const fitted =
@@ -150,7 +153,7 @@ function useFileZoom(
 }
 
 /**
- * The floating control over the file (R4File): page, zoom, fit, full width.
+ * The floating control over the file (R4File): page, zoom, fit.
  * A solid floating layer, not glass: it sits over the file itself, mostly a
  * white page, where glass's thin fill left its words without contrast
  * (glass is for chrome over the wash, `packages/ui/src/glass`).
@@ -161,12 +164,9 @@ function FileControls({
   fit,
   onZoom,
   onStep,
-  fillsWindow = false,
 }: {
   /** "Page 1 of 2", for a PDF. */
   page?: string;
-  /** It has the whole window already, so there is no Full width. */
-  fillsWindow?: boolean;
   zoom: Zoom;
   fit: number;
   onZoom: (zoom: Zoom) => void;
@@ -231,21 +231,7 @@ function FileControls({
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
       />
-      {fillsWindow ? null : <FullWidth />}
     </div>
-  );
-}
-
-function FullWidth() {
-  const { wide, setWide } = useShellWide();
-  return (
-    <IconButton
-      symbol={wide ? "collapsePane" : "expandPane"}
-      label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
-      size="small"
-      aria-pressed={wide}
-      onClick={() => setWide(!wide)}
-    />
   );
 }
 
@@ -332,8 +318,8 @@ type PdfState =
 
 /**
  * A PDF, every page in one column (R4File). It is opened once with pdf.js and
- * kept in memory while the viewer is open: scrolling, zooming, Fit and Full
- * width all draw from that, never fetching it again. A large one comes in
+ * kept in memory while the viewer is open: scrolling, zooming and a pane made
+ * larger all draw from that, never fetching it again. A large one comes in
  * pieces, so its first page shows before the rest is here (`openPdf`). Each
  * page has its room from the start, and only the pages near the view are
  * drawn, at the zoom times the screen's density; a page that scrolls far away
@@ -589,7 +575,21 @@ function heldPage(was: Layout, now: Layout): number | null {
   );
 }
 
-/** The pages of an open PDF, with the control that zooms them. */
+/** What a PDF was left at: the page at the top of the view, and how far down it. */
+type LeftAt = { page: number; down: number; across: number };
+
+/** The page `layout` has at the top of its view. */
+function topPage({ pages, scrolled }: Layout): Omit<LeftAt, "across"> {
+  const below = pages.findIndex(({ top, height }) => top + height > scrolled);
+  const at = below < 0 ? pages.length - 1 : below;
+  const { top, height } = pages[at]!;
+  return { page: at + 1, down: height > 0 ? (scrolled - top) / height : 0 };
+}
+
+/**
+ * The pages of an open PDF, with the control that zooms them. A file's own
+ * page is gone back to where it was left, at the zoom it was left at.
+ */
 export function PdfPages({
   pdf,
   title,
@@ -620,7 +620,13 @@ export function PdfPages({
   // more, because fitting it at its own would shrink every page under the
   // reader.
   const [widest] = useState(() => Math.max(...sizes.map((size) => size.width)));
-  const view = useFileZoom(widest * PDF_PX_PER_POINT, fillsWindow);
+  // One over the window, or opened at a page, starts where it was asked to.
+  const returns = !fillsWindow && startAt === undefined;
+  const [left, keepPlace] = useLeftAt<LeftAt>(returns ? "pdf" : null);
+  const [leftZoom, keepZoom] = useLeftAt<Zoom>(returns ? "pdf-zoom" : null);
+  const view = useFileZoom(widest * PDF_PX_PER_POINT, fillsWindow, leftZoom);
+  const onZoomed = useEffectEvent(keepZoom);
+  useEffect(() => onZoomed(view.zoom), [view.zoom]);
   const scale = view.factor * PDF_PX_PER_POINT;
   const most = Math.max(widest * scale, view.room ?? 0);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -661,10 +667,16 @@ export function PdfPages({
   useLayoutEffect(() => {
     if (started.current || !measured) return;
     started.current = true;
-    const page = startAt ? pageRefs.current[startAt - 1] : null;
-    if (page && startAt !== 1)
-      view.ref.current?.scrollTo({ top: page.offsetTop });
-  }, [measured, startAt, view.ref]);
+    const from =
+      left ??
+      (startAt && startAt !== 1 ? { page: startAt, down: 0, across: 0 } : null);
+    const page = from && pageRefs.current[from.page - 1];
+    if (!page) return;
+    view.ref.current?.scrollTo({
+      top: page.offsetTop + from.down * page.offsetHeight,
+      left: from.across,
+    });
+  }, [measured, startAt, left, view.ref]);
 
   const onScroll = () => {
     const now = look();
@@ -672,6 +684,11 @@ export function PdfPages({
     const tops = now.pages.map(({ top }) => top);
     setPage(pageInView(tops, now.scrolled, now.height, now.column));
     if (now.scrolled > 0) setBegun(true);
+    // A hidden pane reads as at its top, which is not where it was left.
+    if (now.height > 0) {
+      const across = view.ref.current?.scrollLeft ?? 0;
+      keepPlace({ ...topPage(now), across });
+    }
   };
 
   useEffect(() => {
@@ -707,7 +724,6 @@ export function PdfPages({
             Math.min(page, sizes.length),
             sizes.length,
           )}
-          fillsWindow={fillsWindow}
           zoom={view.zoom}
           fit={view.fit}
           onZoom={view.zoomTo}

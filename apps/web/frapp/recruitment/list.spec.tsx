@@ -7,6 +7,11 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {
+  AppRouterContext,
+  type AppRouterInstance,
+} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import {
@@ -20,6 +25,8 @@ import {
   RUSH_STAGE_STAMP,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
+import { RUSH_LIST_DEFAULT_SORT } from "@repo/hooks/rush-list";
+import { prospectAddress } from "../shell/pages";
 import { ProspectList } from "./list";
 
 /** The list's own width; `null` is jsdom's, unmeasured. */
@@ -137,7 +144,6 @@ type Props = Parameters<typeof ProspectList>[0];
 function draw(overrides: Partial<Props> = {}) {
   const props: Props = {
     stages: STAGES,
-    tags: [],
     candidates: OPEN,
     access: rushPipelineAccess(EXEC),
     hold: null,
@@ -145,12 +151,23 @@ function draw(overrides: Partial<Props> = {}) {
     openId: null,
     staleDays: 7,
     today: TODAY,
-    onOpen: vi.fn(),
+    sort: RUSH_LIST_DEFAULT_SORT,
+    onSortChange: vi.fn(),
     onMove: vi.fn(),
     ...overrides,
   };
-  render(<ProspectList {...props} />);
+  render(
+    <AppRouterContext value={{} as AppRouterInstance}>
+      <Sorted {...props} />
+    </AppRouterContext>,
+  );
   return props;
+}
+
+/** The list as its page holds its sort. */
+function Sorted(props: Props) {
+  const [sort, onSortChange] = useState(props.sort);
+  return <ProspectList {...props} sort={sort} onSortChange={onSortChange} />;
 }
 
 /** The names down the list, top to bottom. */
@@ -158,7 +175,7 @@ function names(): string[] {
   const body = screen.getAllByRole("rowgroup")[1]!;
   return within(body)
     .getAllByRole("row")
-    .map((row) => within(row).getAllByRole("button")[0]!.textContent ?? "");
+    .map((row) => within(row).getByRole("link").textContent ?? "");
 }
 
 function headers(): string[] {
@@ -232,14 +249,15 @@ describe("Recruitment's List (R14List)", () => {
     expect(names()).toEqual(["Owen Tran", "Ada Lin", "Blake Farrow"]);
   });
 
-  it("draws the open prospect as current, and its name opens it", async () => {
-    const props = draw({ openId: "blake" });
-    const user = userEvent.setup();
+  it("draws the open prospect as current, and a name as the way to them", () => {
+    draw({ openId: "blake" });
     expect(
-      screen.getByRole("button", { name: "Blake Farrow" }).closest("tr"),
+      screen.getByRole("link", { name: "Blake Farrow" }).closest("tr"),
     ).toHaveAttribute("aria-current", "true");
-    await user.click(screen.getByRole("button", { name: "Ada Lin" }));
-    expect(props.onOpen).toHaveBeenCalledWith(OPEN[2]);
+    expect(screen.getByRole("link", { name: "Ada Lin" })).toHaveAttribute(
+      "href",
+      prospectAddress(OPEN[2]!.id),
+    );
   });
 
   it("adds the closed list's reason column", () => {
@@ -256,7 +274,7 @@ describe("Recruitment's List (R14List)", () => {
     expect(headers()).toContain("Closed reason");
     expect(headers()).not.toContain("Follow-up");
     const row = screen
-      .getByRole("button", { name: "Jonah Reeves" })
+      .getByRole("link", { name: "Jonah Reeves" })
       .closest("tr")!;
     expect(within(row).getByText("No response")).toBeInTheDocument();
     cleanup();
@@ -290,7 +308,7 @@ describe("Recruitment's List (R14List)", () => {
       ],
     });
     const row = (name: string) =>
-      within(screen.getByRole("button", { name }).closest("tr")!);
+      within(screen.getByRole("link", { name }).closest("tr")!);
     expect(row("Oscar Lindgren").getByText("Bid given")).toBeInTheDocument();
     expect(row("Nolan Fitch").getByText("Joined")).toBeInTheDocument();
     await openMenu("Oscar Lindgren");
@@ -367,22 +385,6 @@ describe("Recruitment's List (R14List)", () => {
       },
       expect.anything(),
     );
-  });
-
-  it("takes its sort from the page when the page holds it", async () => {
-    const onSortChange = vi.fn();
-    draw({ sort: { key: "name", dir: "asc" }, onSortChange });
-    expect(names()).toEqual(["Ada Lin", "Blake Farrow", "Owen Tran"]);
-    await userEvent
-      .setup()
-      .click(
-        within(screen.getByRole("columnheader", { name: "Name" })).getByRole(
-          "button",
-        ),
-      );
-    expect(onSortChange).toHaveBeenCalledWith({ key: "name", dir: "desc" });
-    // Held by the page: unchanged until the page passes the new one.
-    expect(names()).toEqual(["Ada Lin", "Blake Farrow", "Owen Tran"]);
   });
 
   it("names an owner the roster no longer has", () => {

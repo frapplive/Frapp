@@ -255,6 +255,8 @@ import {
   type MeetingContent,
 } from "@repo/validation";
 import { color } from "@repo/theme/phone";
+import { AtInset } from "@repo/ui/phone/edge";
+import { DraftRestored } from "@repo/ui/phone/unsaved-guard";
 import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
 import { resourceAccessPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -301,6 +303,8 @@ function ready(
     isDraft: (meeting.status ?? "draft") === "draft",
     draft: { meeting_type: "chapter", other_label: "", content: CONTENT },
     dirty: false,
+    unsent: false,
+    restored: false,
     stale: false,
     saving: false,
     posting: false,
@@ -442,7 +446,7 @@ describe("the minutes editor on the phone", () => {
   it("says a failed post as a toast and stays", async () => {
     const read = ready({
       post: vi.fn(async () => false),
-      failure: { kind: "post", error: new Error("offline") },
+      failure: { kind: "post", line: MEETING_COPY.postFailed, retry: true },
     });
     state.read = read;
     await draw();
@@ -540,6 +544,7 @@ describe("the minutes editor on the phone", () => {
     const read = ready({
       stale: true,
       dirty: true,
+      unsent: true,
       savedAt: new Date(2026, 10, 29, 21, 41),
     });
     state.read = read;
@@ -548,11 +553,6 @@ describe("the minutes editor on the phone", () => {
     // The bar says the words aren't stored, never the save before.
     expect(screenText(tree!)).toContain(MINUTES_PAGE_EDITOR_COPY.notSaved);
     expect(screenText(tree!)).not.toContain("Saved at");
-    // A draft refused as stale is the one draft a leave would lose: back asks.
-    await press("Back to Chapter");
-    expect(state.back).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
-    await press(UNSAVED_CHANGES_WORDS.keep);
     await act(async () =>
       input(MINUTES_EDITOR_COPY.decision.label(1)).props.onChangeText(
         "Four people on each kitchen crew",
@@ -568,10 +568,14 @@ describe("the minutes editor on the phone", () => {
     });
     await press(MEETING_COPY.loadTheirs);
     expect(read.loadTheirs).toHaveBeenCalled();
+    // Back keeps the words, so it asks nothing.
+    await press("Back to Chapter");
+    expect(state.back).toHaveBeenCalled();
+    expect(screenText(tree!)).not.toContain(UNSAVED_CHANGES_WORDS.title);
   });
 
   it("gives posted minutes Cancel and Save, and Cancel asks before throwing changes away", async () => {
-    const read = ready({ isDraft: false, dirty: true }, { status: "posted" });
+    const read = ready({ dirty: true, unsent: true }, { status: "posted" });
     state.read = read;
     await draw();
     const text = screenText(tree!);
@@ -583,6 +587,24 @@ describe("the minutes editor on the phone", () => {
     await press(UNSAVED_CHANGES_WORDS.discard);
     expect(read.revert).toHaveBeenCalled();
     expect(state.back).toHaveBeenCalled();
+  });
+
+  it("opens posted minutes on what was kept, until Discard", async () => {
+    const read = ready(
+      { dirty: true, unsent: true, restored: true },
+      { status: "posted" },
+    );
+    state.read = read;
+    await draw();
+    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.draftRestored);
+    // At the screen's inset, as the cards under it: the page adds none.
+    expect(
+      tree!.root
+        .findAllByType(AtInset)
+        .flatMap((inset) => inset.findAllByType(DraftRestored)),
+    ).toHaveLength(1);
+    await press(UNSAVED_CHANGES_WORDS.discard);
+    expect(read.revert).toHaveBeenCalled();
   });
 
   it("saves posted minutes and goes back", async () => {

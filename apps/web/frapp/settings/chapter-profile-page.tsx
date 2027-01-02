@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   CHAPTER_PROFILE_VIEW_TITLES,
   CHAPTER_PROFILE_WORDS as WORDS,
@@ -33,7 +33,6 @@ import { PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import {
@@ -47,6 +46,8 @@ import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
 import { TwoColumns } from "../ui/two-columns";
+import { LevelBack } from "./level-back";
+import { useLevels } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -76,50 +77,31 @@ export function ChapterProfilePage({
 }
 
 /**
- * Where a search result or a link lands (`?view=`): one of the pages, or the
- * card with its colors open. A new one while the page is open lands too, and
- * a page opened from the card is done with it: Back shows the card alone.
+ * What the address opens (`?view=`): one of the pages, or the card with its
+ * colors open.
  */
-function useLanding(opened: SettingsPageView | undefined) {
-  const [at, setAt] = useState({
-    view: chapterProfileView(opened) ?? null,
-    color: opensColor(opened),
-    opened,
-  });
-  if (at.opened !== opened) {
-    setAt({
-      view: chapterProfileView(opened) ?? null,
-      color: opensColor(opened),
-      opened,
-    });
-  }
+function useOpened(view: SettingsPageView | undefined) {
+  const levels = useLevels();
   return {
-    ...at,
-    go: (view: ChapterProfileView | null) =>
-      setAt({ view, color: false, opened }),
+    view: chapterProfileView(view) ?? null,
+    color: opensColor(view),
+    open: (next: ChapterProfileView) => levels.open(next),
+    back: () => levels.back(),
   };
 }
 
-function ChapterProfile({ view: opened }: { view?: SettingsPageView }) {
-  const { view, color, go } = useLanding(opened);
+function ChapterProfile({ view: asked }: { view?: SettingsPageView }) {
+  const { view, color, open, back } = useOpened(asked);
   const settings = useChapterProfileSettings();
 
   if (view) {
     return (
-      <Subpage view={view} onBack={() => go(null)}>
+      <Subpage view={view} onBack={back}>
         <ViewBody view={view} settings={settings} />
       </Subpage>
     );
   }
-  return (
-    <Overview
-      // Another search for the color opens its colors again.
-      key={String(opened)}
-      settings={settings}
-      colorOpen={color}
-      onOpen={go}
-    />
-  );
+  return <Overview settings={settings} colorOpen={color} onOpen={open} />;
 }
 
 /**
@@ -128,8 +110,8 @@ function ChapterProfile({ view: opened }: { view?: SettingsPageView }) {
  * and its logo, behind the mark. No config read: the route refuses a
  * council, so it has no short name, letters, chat background or vocabulary.
  */
-function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
-  const { view, color, go } = useLanding(opened);
+function CouncilProfile({ view: asked }: { view?: SettingsPageView }) {
+  const { view, color, open, back } = useOpened(asked);
   const settings = useChapterProfileSettings({ council: true });
   const { chapterQuery, profile } = settings;
   const chapter = chapterQuery.data as
@@ -139,11 +121,7 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
 
   if (view === "mark") {
     return (
-      <Subpage
-        view="mark"
-        backTo={COUNCIL_SETTINGS_COPY.profile}
-        onBack={() => go(null)}
-      >
+      <Subpage view="mark" backTo={COUNCIL_SETTINGS_COPY.profile} onBack={back}>
         <MarkView settings={settings} council />
       </Subpage>
     );
@@ -177,12 +155,11 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
   ].filter((fact) => fact !== null);
   return (
     <ProfilePlate
-      key={String(opened)}
       settings={settings}
       profile={profile}
       name={{ label: COUNCIL_SETTINGS_COPY.name, max: COUNCIL_NAME_MAX }}
       colorOpen={color}
-      onMark={() => go("mark")}
+      onMark={() => open("mark")}
     >
       {facts.map((fact) => (
         <PlateRow key={fact.title} label={fact.title} value={fact.value} />
@@ -234,11 +211,10 @@ function Subpage({
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton
-          label={backTo}
-          symbol="back"
+        <LevelBack
+          to={backTo}
           track="chapter-profile-page: back to"
-          onClick={onBack}
+          onBack={onBack}
         />
       </div>
       <SectionHeader title={CHAPTER_PROFILE_VIEW_TITLES[view]} />

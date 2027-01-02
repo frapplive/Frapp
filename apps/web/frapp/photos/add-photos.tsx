@@ -14,8 +14,9 @@ import {
   type ChannelPhoto,
 } from "@repo/hooks";
 import { albumAudience } from "@repo/hooks/album-audience";
-import { useCountsAsUnsaved } from "@repo/hooks/unsaved-guard";
+import { useStillHere } from "@repo/hooks/still-here";
 import {
+  canTryAgain,
   describeLoadFailure,
   errorCopy,
   failureLine,
@@ -27,19 +28,15 @@ import {
   PHOTOS_WRITE_FAILED,
   acceptAttribute,
   addPickedPhotosLabel,
+  addedPhotosLine,
   inspectUploadFile,
   photosFailure,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import {
-  actionFailure,
-  type ActionFailure,
-  useFailureToast,
-} from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { PaneBody } from "../ui/pane";
+import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
 import { Choice } from "@repo/ui/web/segments";
@@ -50,17 +47,34 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "@repo/ui/web/audience-line";
 import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { PhotoSquare } from "@repo/ui/web/photo-square";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import {
   AddPhotoSquare,
   AlbumImage,
   PHOTO_CORNER_CLASS,
-  PHOTO_GRID_CLASS,
+  PhotoGrid,
 } from "./album-image";
-import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
-import { clearFailure, errorToast } from "@repo/ui/web/toast";
+import {
+  bothPicks,
+  countPicks,
+  useAlbumAdds,
+  useDropGoneAlbumAdds,
+  type AlbumPicks,
+  type LocalUpload,
+} from "./album-adds";
+import { useAddToAlbum } from "./use-add-to-album";
+import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 
 /** A pick that was turned away, taken down by the next one that isn't. */
 const PICK_REFUSED = "add-photos: pick refused";
+/** Photos that didn't reach the album, taken down as they are sent again. */
+const ADD_FAILED = "add-photos: failed";
+
+/** Lets go of what was picked for an album that isn't among `albums`. */
+export function useDropGoneAlbums(albums: readonly string[] | null): void {
+  useDropGoneAlbumAdds(albums, () => clearFailure(ADD_FAILED));
+}
 
 type Source = "upload" | "channel";
 
@@ -69,15 +83,12 @@ const SOURCES = [
   { value: "channel", label: PHOTOS_COPY.fromChannel },
 ] as const satisfies readonly { value: Source; label: string }[];
 
-/** A picked file, with a local URL to draw it by until it is sent. */
-type LocalUpload = PickedUpload & { key: string; previewUrl: string };
-
 let uploadKeys = 0;
 
 /**
  * Add photos (`spec/behavior/photos.md` § Screens; P3HAlbum's main action):
- * the album's pane turned to the add flow (`&panel=add`), its back crumb
- * going back to the album, since it holds a growing grid.
+ * a pane in the album's place (`&panel=add`), with an arrow back to the
+ * album, since it holds a growing grid.
  * Two sources, as GroupMe's album and Google Photos' shared album offer
  * them: **Upload** (several at once, or dropped onto the pane) and
  * **Channel** (one of the channels the member reads, a locked one with its
@@ -87,15 +98,21 @@ let uploadKeys = 0;
  * `ALBUM_ADD_MAX`. With photos from a locked channel, one line says who will
  * see them (`albumAudience`).
  *
- * While it sends, the picks dim in place and the button reads Uploading; a
- * refusal is said in the error toast and the picks stay to try again.
+ * Left before they are added, the picks are kept for this album while the app
+ * is open, as a form's draft is; only the X lets them go, and asks first.
+ *
+ * Sending outlives the pane (`album-adds.ts`). What is on its way is dimmed,
+ * here or come back to, and what is picked meanwhile waits for the next
+ * press. The member goes to the album once it lands only from the pane they
+ * pressed Add in, with nothing more picked; anywhere else a toast says so. A
+ * refusal is said in the error toast wherever they are, and the picks are
+ * here to try again.
  */
 export function AddPhotosPane({
   albumTitle,
   albumId,
   onBack,
   onDone,
-  onClose,
 }: {
   albumTitle: string;
   albumId: string;
@@ -103,50 +120,45 @@ export function AddPhotosPane({
   onBack: () => void;
   /** Added: back to the album, which now holds them. */
   onDone: () => void;
-  onClose?: () => void;
 }) {
   const [source, setSource] = useState<Source>("upload");
-  const [uploads, setUploads] = useState<LocalUpload[]>([]);
-  // Each picked channel photo, with the channel it was picked from.
-  const [picks, setPicks] = useState<ReadonlyMap<string, string>>(
-    () => new Map(),
-  );
+  const { adds, picked, going } = useAlbumAdds(albumId);
+  const { uploads, picks } = picked;
+  const shown = going ? bothPicks(going, picked) : picked;
   const [channelId, setChannelId] = useState<string | null>(null);
   const channels = useAlbumSourceChannels({
-    enabled: source === "channel" || picks.size > 0,
+    enabled: source === "channel" || shown.picks.size > 0,
   });
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const adder = useAddToAlbum();
-  const count = uploads.length + picks.size;
-  useCountsAsUnsaved(count > 0);
-  const busy = adder.pending;
+  const addToAlbum = useAddToAlbum();
+  const count = countPicks(picked);
+  const busy = going !== null;
+  const [restored, setRestored] = useState(count > 0 && !busy);
+  const here = useStillHere();
   const audience = albumAudience({
     album: usePhotoAlbum(albumId).data,
     channels: channels.data,
-    picks: [...picks.values()],
-    uploads: uploads.length,
+    picks: [...shown.picks.values()],
+    uploads: shown.uploads.length,
     showing: source === "channel" ? channelId : null,
   });
 
-  // Each local URL is let go when its photo is, and all of them on close.
-  const live = useRef(uploads);
-  useEffect(() => {
-    live.current = uploads;
-  }, [uploads]);
-  useEffect(
-    () => () => {
-      for (const upload of live.current) URL.revokeObjectURL(upload.previewUrl);
-    },
-    [],
-  );
+  const drop = () => {
+    setRestored(false);
+    clearFailure(ADD_FAILED);
+    adds.discard();
+  };
+  const leaving = useLeaveFiles({
+    unsent: count > 0 && !busy,
+    sending: busy,
+    onDrop: drop,
+  });
 
   // Said by hand, not kept in state: the same refusal twice is said twice.
   const refuse = (line: string) => errorToast({ line, track: PICK_REFUSED });
 
   function addFiles(files: readonly File[]) {
-    if (busy) return;
-    setFailure(null);
-    const room = ALBUM_ADD_MAX - count;
+    clearFailure(ADD_FAILED);
+    const room = ALBUM_ADD_MAX - countPicks(shown);
     const accepted: LocalUpload[] = [];
     let skipped = false;
     let over = false;
@@ -164,85 +176,96 @@ export function AddPhotosPane({
         key: `upload-${(uploadKeys += 1)}`,
         file,
         contentType: inspected.contentType,
-        previewUrl: URL.createObjectURL(file),
       });
     }
-    if (accepted.length > 0) setUploads((current) => [...current, ...accepted]);
+    if (accepted.length > 0) {
+      adds.change((now) => ({
+        ...now,
+        uploads: [...now.uploads, ...accepted],
+      }));
+    }
     if (over) refuse(PHOTOS_COPY.tooMany);
     else if (skipped) refuse(PHOTOS_COPY.skipped);
     else clearFailure(PICK_REFUSED);
   }
 
   function removeUpload(key: string) {
-    if (busy) return;
-    setUploads((current) =>
-      current.filter((upload) => {
-        if (upload.key !== key) return true;
-        URL.revokeObjectURL(upload.previewUrl);
-        return false;
-      }),
-    );
+    adds.change((now) => ({
+      ...now,
+      uploads: now.uploads.filter((upload) => upload.key !== key),
+    }));
   }
 
   function togglePick(photo: ChannelPhoto, from: string) {
-    if (busy) return;
-    setFailure(null);
-    if (!picks.has(photo.attachment_id) && count >= ALBUM_ADD_MAX) {
+    if (going?.picks.has(photo.attachment_id)) return;
+    clearFailure(ADD_FAILED);
+    if (!picks.has(photo.attachment_id) && countPicks(shown) >= ALBUM_ADD_MAX) {
       refuse(PHOTOS_COPY.tooMany);
       return;
     }
     clearFailure(PICK_REFUSED);
-    setPicks((current) => {
-      const next = new Map(current);
+    adds.change((now) => {
+      const next = new Map(now.picks);
       if (next.has(photo.attachment_id)) next.delete(photo.attachment_id);
       else next.set(photo.attachment_id, from);
-      return next;
+      return { ...now, picks: next };
     });
   }
 
-  async function commit() {
-    if (count === 0 || busy) return;
-    setFailure(null);
-    try {
-      await adder.run({
-        albumId,
-        uploads,
-        chatAttachmentIds: [...picks.keys()],
-        limitedToChannelId: audience.limitedToChannelId,
-      });
-      onDone();
-    } catch (error) {
-      setFailure(
-        actionFailure(
-          error,
-          failureLine(error, PHOTOS_WRITE_FAILED.add, {
-            serverWritesForMembers: true,
-          }),
+  /** Sends what is picked, or what was just refused `again`. */
+  async function commit(again?: AlbumPicks) {
+    setRestored(false);
+    clearFailure(ADD_FAILED);
+    const run = await adds.start(
+      (sent, stopped) =>
+        addToAlbum(
+          {
+            albumId,
+            uploads: sent.uploads,
+            chatAttachmentIds: [...sent.picks.keys()],
+            limitedToChannelId: audience.limitedToChannelId,
+          },
+          stopped,
         ),
-      );
+      again,
+    );
+    if (!run) return;
+    if ("refused" in run) {
+      errorToast({
+        line: failureLine(run.error, PHOTOS_WRITE_FAILED.add, {
+          serverWritesForMembers: true,
+        }),
+        track: ADD_FAILED,
+        retry: canTryAgain(run.error)
+          ? () => void commit(run.refused)
+          : undefined,
+      });
+    } else if (here.current && run.left === 0) {
+      onDone();
+    } else {
+      toast({
+        line: addedPhotosLine(countPicks(run.added)),
+        track: "add-photos: added",
+      });
     }
   }
-  useFailureToast(failure, {
-    track: "add-photos: failed",
-    retry: () => void commit(),
-  });
 
   return (
-    <>
+    <Pane aria-label={PHOTOS_COPY.addPhotos}>
       <PaneHeader
         title={PHOTOS_COPY.addPhotos}
         back={{ to: albumTitle, onBack }}
+        onLeave={leaving.onLeave}
         action={
           <Button
             label={busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
             track="add-photos: uploading"
             variant="main"
             pending={busy}
-            unmet={count === 0 ? PHOTOS_COPY.addPhotos : null}
+            unmet={count === 0 && !busy ? PHOTOS_COPY.addPhotos : null}
             onClick={() => void commit()}
           />
         }
-        onClose={onClose}
       />
       <PaneBody
         aria-busy={busy || undefined}
@@ -260,6 +283,7 @@ export function AddPhotosPane({
         <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
           {PHOTOS_COPY.addPhotos}
         </p>
+        {restored && count > 0 ? <DraftRestored onDiscard={drop} /> : null}
         <div className="fr:flex fr:self-start">
           <Choice
             label={PHOTOS_COPY.addPhotos}
@@ -268,56 +292,61 @@ export function AddPhotosPane({
             onChange={setSource}
           />
         </div>
-        <div
-          className={cn(busy && "fr:pointer-events-none fr:opacity-disabled")}
-        >
-          {source === "upload" ? (
-            <div className="fr:flex fr:flex-col fr:gap-3">
-              {audience.line ? (
-                <AudienceLine>{audience.line}</AudienceLine>
-              ) : null}
-              <UploadPicks
-                uploads={uploads}
-                onFiles={addFiles}
-                onRemove={removeUpload}
-                busy={busy}
-              />
-            </div>
-          ) : (
-            <ChannelPicks
-              channels={channels}
-              channelId={channelId}
-              onChannel={setChannelId}
-              picks={picks}
-              onToggle={togglePick}
-              audience={audience.line}
+        {source === "upload" ? (
+          <div className="fr:flex fr:flex-col fr:gap-3">
+            {audience.line ? (
+              <AudienceLine>{audience.line}</AudienceLine>
+            ) : null}
+            <UploadPicks
+              going={going?.uploads ?? []}
+              uploads={uploads}
+              onFiles={addFiles}
+              onRemove={removeUpload}
             />
-          )}
-        </div>
+          </div>
+        ) : (
+          <ChannelPicks
+            channels={channels}
+            channelId={channelId}
+            onChannel={setChannelId}
+            going={going?.picks ?? NONE_GOING}
+            picks={picks}
+            onToggle={togglePick}
+            audience={audience.line}
+          />
+        )}
       </PaneBody>
-    </>
+      {leaving.dialog}
+    </Pane>
   );
 }
 
-/** Upload: the button where the first photo goes, then the picks. */
+const NONE_GOING: ReadonlyMap<string, string> = new Map();
+
+/** A photo on its way to the album: there, and not to be changed. */
+const GOING_CLASS = "fr:pointer-events-none fr:opacity-disabled";
+
+/**
+ * Upload: the button where the first photo goes, then what is on its way and
+ * the picks.
+ */
 function UploadPicks({
+  going,
   uploads,
   onFiles,
   onRemove,
-  busy,
 }: {
+  going: readonly LocalUpload[];
   uploads: readonly LocalUpload[];
   onFiles: (files: readonly File[]) => void;
   onRemove: (key: string) => void;
-  busy: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <ul role="list" className={PHOTO_GRID_CLASS}>
+    <PhotoGrid>
       <li>
         <AddPhotoSquare
           label={PHOTOS_COPY.upload}
-          disabled={busy}
           onClick={() => input.current?.click()}
         />
         <input
@@ -335,26 +364,44 @@ function UploadPicks({
           }}
         />
       </li>
+      {going.map((upload) => (
+        <li key={upload.key} className={GOING_CLASS}>
+          <PhotoSquare picture={<LocalPicture file={upload.file} />}>
+            <span className="fr:sr-only">
+              {`${upload.file.name}, ${PHOTOS_COPY.uploading}`}
+            </span>
+          </PhotoSquare>
+        </li>
+      ))}
       {uploads.map((upload) => (
         <li key={upload.key}>
-          <PhotoSquare
-            picture={<AlbumImage photo={{ url: upload.previewUrl }} />}
-          >
+          <PhotoSquare picture={<LocalPicture file={upload.file} />}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
                 symbol="close"
                 track="add-photos: Remove"
                 label={`Remove ${upload.file.name}`}
                 size="small"
-                disabled={busy}
                 onClick={() => onRemove(upload.key)}
               />
             </span>
           </PhotoSquare>
         </li>
       ))}
-    </ul>
+    </PhotoGrid>
   );
+}
+
+/** A picked photo drawn from this device, its local address freed with it. */
+function LocalPicture({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const made = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- made and freed together
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [file]);
+  return url ? <AlbumImage photo={{ url }} /> : null;
 }
 
 /** Channel: the channel, then its photos to press, a page at a time. */
@@ -362,6 +409,7 @@ function ChannelPicks({
   channels,
   channelId,
   onChannel,
+  going,
   picks,
   onToggle,
   audience,
@@ -369,6 +417,7 @@ function ChannelPicks({
   channels: ReturnType<typeof useAlbumSourceChannels>;
   channelId: string | null;
   onChannel: (channelId: string) => void;
+  going: ReadonlyMap<string, string>;
   picks: ReadonlyMap<string, string>;
   onToggle: (photo: ChannelPhoto, from: string) => void;
   /** Who will see what is picked from a locked channel. */
@@ -417,6 +466,7 @@ function ChannelPicks({
         <ChannelPhotoGrid
           key={channel.id}
           channelId={channel.id}
+          going={going}
           picks={picks}
           onToggle={(photo) => onToggle(photo, channel.id)}
         />
@@ -427,10 +477,12 @@ function ChannelPicks({
 
 function ChannelPhotoGrid({
   channelId,
+  going,
   picks,
   onToggle,
 }: {
   channelId: string;
+  going: ReadonlyMap<string, string>;
   picks: ReadonlyMap<string, string>;
   onToggle: (photo: ChannelPhoto) => void;
 }) {
@@ -455,11 +507,15 @@ function ChannelPhotoGrid({
   };
   return (
     <>
-      <ul role="list" className={PHOTO_GRID_CLASS}>
+      <PhotoGrid>
         {photos.map((photo, index) => {
-          const picked = picks.has(photo.attachment_id);
+          const sending = going.has(photo.attachment_id);
+          const picked = sending || picks.has(photo.attachment_id);
           return (
-            <li key={photo.attachment_id}>
+            <li
+              key={photo.attachment_id}
+              className={sending ? GOING_CLASS : undefined}
+            >
               <button
                 type="button"
                 aria-pressed={picked}
@@ -483,7 +539,7 @@ function ChannelPhotoGrid({
             </li>
           );
         })}
-      </ul>
+      </PhotoGrid>
       {isFetchingNextPage ? <SquaresSkeleton count={6} /> : null}
       {hasNextPage ? <MoreSentinel key={photos.length} onReach={more} /> : null}
     </>
@@ -493,7 +549,7 @@ function ChannelPhotoGrid({
 /** Squares standing in for photos while they load. */
 export function SquaresSkeleton({ count = 12 }: { count?: number }): ReactNode {
   return (
-    <ul role="list" aria-hidden="true" className={PHOTO_GRID_CLASS}>
+    <PhotoGrid aria-hidden="true">
       {Array.from({ length: count }, (_, index) => (
         <li key={index}>
           <span
@@ -504,6 +560,6 @@ export function SquaresSkeleton({ count = 12 }: { count?: number }): ReactNode {
           />
         </li>
       ))}
-    </ul>
+    </PhotoGrid>
   );
 }

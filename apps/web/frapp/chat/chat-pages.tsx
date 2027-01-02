@@ -1,9 +1,8 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useContext, useEffect, useMemo } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
   conversationReadStatus,
@@ -63,11 +62,6 @@ import {
   REQUESTS_ALL,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
-import {
-  closeAddress,
-  pushAddress,
-  replaceAddress,
-} from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
   CHAT_MESSAGE_PARAM,
@@ -82,18 +76,22 @@ import {
   requestAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
-  useOpenChannel,
-  useOpenChannelDesk,
+  useOpenPane,
+  useOverAPage,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
-import { useWindowForm } from "../shell/use-window-form";
+import { shellPageFor } from "../shell/pages";
+import { wasStoodAt } from "../shell/screen-history";
+import { partsOf } from "../shell/opens-as";
+import { useAddress } from "../shell/use-address";
 import { warmsAddress } from "../shell/warms-address";
 import { ConversationRow } from "@repo/ui/web/conversation-row";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "@repo/ui/web/toast";
@@ -119,6 +117,8 @@ import {
   useListFocus,
 } from "./requests-pane";
 import { withMessage, withThread } from "./side-pane";
+import { useRoomBeside } from "./use-room-beside";
+import { usePathname, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Chat (R6Chat): the channel the address names, `/chat?channel=<id>`, so
@@ -126,6 +126,9 @@ import { withMessage, withThread } from "./side-pane";
  * opens where today's chat lands (the channel last open, then the
  * chapter's default) and writes that into the address. A direct
  * conversation named here moves on to Messages, as today's does.
+ *
+ * Opened over another page (`useOverAPage`) it is the conversation the
+ * address names and nothing else, of either kind.
  */
 export function ChatPage() {
   const { channels, query } = useOpenableChannels();
@@ -166,6 +169,10 @@ export function ChatPage() {
  * row over the list, and `?request=` names one of them, or all: their list
  * stands in this one's place, beside the one open. One the member sent is a row
  * of this list, and opens beside it.
+ *
+ * Opened over another page it is the conversation, the request or the new
+ * message alone. Where there is no room for both, the list gives way to the
+ * one open, which has an arrow back to it.
  */
 /** Direct conversations sit in no category. */
 const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
@@ -173,6 +180,8 @@ const NO_CATEGORIES: readonly ChapterCategoryRow[] = [];
 export function MessagesPage() {
   const { channels, query } = useOpenableChannels();
   const params = useSearchParams();
+  const address = useAddress();
+  const over = useOverAPage();
   // A hidden conversation opened by a link or a notification keeps its
   // usual place while it is the one open, so the list marks it, as today's
   // does (`spec/behavior/chat/README.md` § Direct Messages).
@@ -181,7 +190,9 @@ export function MessagesPage() {
   const requestId = writing
     ? null
     : params.get(WEB_ADDRESS_PARAMS.messages.request);
-  const named = requestId === null ? params.get(CHANNEL_PARAM) : null;
+  // The list of them changes the list alone: the conversation stays.
+  const requestOpen = requestId === REQUESTS_ALL ? null : requestId;
+  const named = requestOpen === null ? params.get(CHANNEL_PARAM) : null;
   const direct = useMemo(
     () =>
       channels.filter(
@@ -214,12 +225,13 @@ export function MessagesPage() {
   );
 
   // A new message, in the conversation's place while it is written.
-  const startNew = () => pushAddress({ [NEW_PARAM]: "1" });
-  const stopNew = () => closeAddress([NEW_PARAM, OTHERS_PARAM]);
+  const startNew = () => address.push({ [NEW_PARAM]: "1" });
+  const stopNew = () =>
+    over ? address.leave() : address.close([NEW_PARAM, OTHERS_PARAM]);
   // Over it, the other chapters to write to, or one of them.
   const others = params.get(OTHERS_PARAM);
-  const openOthers = (at: string) => pushAddress({ [OTHERS_PARAM]: at });
-  const closeOthers = () => closeAddress([OTHERS_PARAM]);
+  const openOthers = (at: string) => address.push({ [OTHERS_PARAM]: at });
+  const closeOthers = () => address.close([OTHERS_PARAM]);
   const draftKept = useNewMessageDraftKept(viewerId, chapterId);
 
   const latestById = useMemo(
@@ -258,7 +270,6 @@ export function MessagesPage() {
     latestAt: (channel) => latestById.get(channel.id)?.created_at,
     pinned: (channel) => pinnedIds.has(channel.id),
   });
-  const requestOpen = requestId === REQUESTS_ALL ? null : requestId;
   // Which list stands beside the one open: the requests until it turns out to
   // be one the member sent, a conversation by now, or the last there was.
   const listed =
@@ -283,10 +294,11 @@ export function MessagesPage() {
   // (#5300); a search lists conversations only.
   const threadsByChannel = useSidebarThreads();
 
-  // A narrow window has room for one column beside the sidebar (R15Shell):
-  // the list, or the conversation open from it with a back arrow. With none
-  // named it shows the list rather than landing on one.
-  const single = useWindowForm() !== "wide";
+  // With room for one column (R15Shell) it is the list, or the conversation
+  // open from it with a back arrow. With none named it shows the list rather
+  // than landing on one.
+  const single = !useRoomBeside();
+  const stoodBare = useStoodBare(params);
   const state = useNamedConversation(
     "direct",
     named,
@@ -295,22 +307,23 @@ export function MessagesPage() {
     query,
     // A new message or a request opens on itself: landing would write the
     // address over it.
-    !single && !writing && requestId === null,
+    !single && !writing && requestId === null && !stoodBare,
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
-  const { threadId: openThreadId } = useOpenChannel();
-  const { askPane } = useOpenChannelDesk();
+  const openThreadId = params.get(CHAT_THREAD_PARAM);
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
+  const openRow = useCallback(
+    (channelId: string) => go(chatAddress(channelId, "direct")),
+    [go],
+  );
+  const openPane = useOpenPane(openRow, "direct");
   const menus = useChannelRowMenus({
-    onOpen: (channelId) => go(chatAddress(channelId, "direct")),
+    onOpen: openRow,
     categories: NO_CATEGORIES,
     isUnread: (channelId) => (counts?.get(channelId)?.unreadCount ?? 0) > 0,
-    onPinnedMessages: (channel) => {
-      go(chatAddress(channel.id, "direct"));
-      askPane(channel.id, "pinned");
-    },
+    onPinnedMessages: (channel) => openPane(channel.id, "pinned"),
     conversations: { titleOf: (channel) => titleOf(channel as ChatChannel) },
   });
 
@@ -326,12 +339,12 @@ export function MessagesPage() {
   };
   // The conversation a new message found or made takes its place: the
   // address it is written over, so Back doesn't come back to the pencil.
-  const newMessage = (back?: { to: string; onBack: () => void }) =>
+  const newMessage = (back?: WayBack) =>
     others !== null ? (
       <OtherChaptersPane
         at={others}
         onChapter={openOthers}
-        onList={() => replaceAddress({ [OTHERS_PARAM]: OTHER_CHAPTERS_ALL })}
+        onList={() => address.replace({ [OTHERS_PARAM]: OTHER_CHAPTERS_ALL })}
         onPicked={closeOthers}
         onOpenRequest={(id) => go(requestAddress(id), "replace")}
         onBack={closeOthers}
@@ -404,67 +417,78 @@ export function MessagesPage() {
     received.length === 0 &&
     sent.length === 0;
   const nothingYet = <EmptyPlace place="messages" onAdd={startNew} />;
-  const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
 
-  if (single && writing) return newMessage(backToList);
-
-  const toMessages = () => go(CONVERSATION_PATHS.direct);
-  const toRequests = () => go(requestAddress(REQUESTS_ALL));
-  const requestPane = (back?: { to: string; onBack: () => void }) =>
-    requestOpen === null ? null : (
-      <RequestPane
-        key={requestOpen}
-        id={requestOpen}
-        back={back}
-        onAnswered={(to) => {
-          onAnswered();
-          go(
-            to === "requests"
-              ? requestAddress(REQUESTS_ALL)
-              : CONVERSATION_PATHS.direct,
-            "replace",
-          );
-        }}
-      />
-    );
-  const requests = (
-    <RequestsPane
-      ref={list}
-      width={single ? "fill" : "list"}
-      openId={requestOpen}
-      onOpen={(id) => go(requestAddress(id))}
-      onBack={toMessages}
+  // An arrow goes Back to the list, where this tab opened from it.
+  const toMessages = () =>
+    address.closeTo(CONVERSATION_PATHS.direct, listsAlone);
+  const toRequests = () => address.push({ [REQUEST_PARAM]: REQUESTS_ALL });
+  const backTo = (to: string, onBack: () => void): WayBack | undefined =>
+    single && !over ? { to, onBack } : undefined;
+  const requestPane = (id: string) => (
+    <RequestPane
+      key={id}
+      id={id}
+      back={
+        listed === "requests"
+          ? backTo(BETWEEN_WORDS.requests, () =>
+              address.closeTo(requestAddress(REQUESTS_ALL), listsRequests),
+            )
+          : backTo(MESSAGES_PAGE_WORDS.title, toMessages)
+      }
+      onAnswered={(to) => {
+        if (over) {
+          address.finish();
+          return;
+        }
+        onAnswered();
+        go(
+          to === "requests"
+            ? requestAddress(REQUESTS_ALL)
+            : CONVERSATION_PATHS.direct,
+          "replace",
+        );
+      }}
     />
   );
+  /** What stands beside the list, or in its place. */
+  const opened = writing ? (
+    newMessage(backTo(MESSAGES_PAGE_WORDS.title, stopNew))
+  ) : requestOpen !== null ? (
+    requestPane(requestOpen)
+  ) : open ? (
+    <Conversation
+      key={open.id}
+      channel={open}
+      back={backTo(MESSAGES_PAGE_WORDS.title, toMessages)}
+    />
+  ) : null;
 
-  if (single && requestId !== null) {
+  if (over) {
     return (
-      requestPane(
-        listed === "requests"
-          ? { to: BETWEEN_WORDS.requests, onBack: toRequests }
-          : { to: MESSAGES_PAGE_WORDS.title, onBack: toMessages },
-      ) ?? requests
-    );
-  }
-
-  if (single && open) {
-    return (
-      <Conversation
-        key={open.id}
-        channel={open}
-        back={{
-          to: MESSAGES_PAGE_WORDS.title,
-          onBack: toMessages,
-        }}
-      />
+      opened ??
+      (state.kind === "failed" ? (
+        <ListFailed query={query} />
+      ) : (
+        <ConversationWaiting state={state.kind} channelId={state.waitingFor} />
+      ))
     );
   }
 
   return (
     <>
       {menus.dialogs}
-      {listed === "requests" ? (
-        requests
+      {single && opened ? null : listed === "requests" ? (
+        <RequestsPane
+          ref={list}
+          width={single ? "fill" : "list"}
+          openId={requestOpen}
+          onOpen={(id) => go(requestAddress(id))}
+          onBack={() =>
+            requestOpen === null
+              ? address.close([REQUEST_PARAM])
+              : address.closeTo(CONVERSATION_PATHS.direct, listsConversations)
+          }
+        />
       ) : (
         <Pane
           ref={list}
@@ -563,12 +587,10 @@ export function MessagesPage() {
           </PaneBody>
         </Pane>
       )}
-      {single ? null : writing ? (
-        newMessage()
-      ) : requestId !== null ? (
-        (requestPane() ?? <PickRequest />)
-      ) : open ? (
-        <Conversation key={open.id} channel={open} />
+      {opened ? (
+        opened
+      ) : single ? null : requestId !== null ? (
+        <PickRequest />
       ) : state.kind === "failed" ? (
         <ListFailed query={query} />
       ) : (
@@ -593,6 +615,37 @@ export function MessagesPage() {
 const NEW_PARAM = ONE_SHOT_ADDRESS_PARAMS.new;
 /** `&others=all`, or a chapter's id, while the other chapters stand over it. */
 const OTHERS_PARAM = WEB_ADDRESS_PARAMS.messages.others;
+
+const REQUEST_PARAM = WEB_ADDRESS_PARAMS.messages.request;
+
+type WayBack = { to: string; onBack: () => void };
+
+/** Messages with its list alone, which a narrow window shows. */
+const listsAlone = (address: string) => {
+  const { query } = partsOf(address);
+  return ![CHANNEL_PARAM, REQUEST_PARAM, NEW_PARAM].some((name) =>
+    query.has(name),
+  );
+};
+/** Messages with its conversations in the list, beside one of them or not. */
+const listsConversations = (address: string) => {
+  const { query } = partsOf(address);
+  return !query.has(REQUEST_PARAM) && !query.has(NEW_PARAM);
+};
+const listsRequests = (address: string) =>
+  partsOf(address).query.get(REQUEST_PARAM) === REQUESTS_ALL;
+
+/**
+ * Whether Messages stood at its own address, with nothing open, before
+ * something was picked there, and Back came to that again: it asks what to
+ * open, as it did then, and doesn't open what was just gone back from.
+ */
+function useStoodBare(params: Pick<URLSearchParams, "toString">): boolean {
+  const at = params.toString();
+  const [read, setRead] = useState(() => ({ at, stood: wasStoodAt() }));
+  if (read.at !== at) setRead({ at, stood: wasStoodAt() });
+  return read.stood;
+}
 
 /** Every conversation the member can open, between chapters included. */
 function useOpenableChannels() {
@@ -650,6 +703,8 @@ export function conversationState(input: {
   loaded: boolean;
   /** Whether a bare address lands on one (not in a narrow window). */
   land: boolean;
+  /** Over another page it opens either kind, as it has no list to be in. */
+  either?: boolean;
   /** The conversations this page can land on. */
   candidates: readonly ChatChannel[];
   all: readonly ChatChannel[];
@@ -679,7 +734,7 @@ export function conversationState(input: {
       };
     }
     const kind: ChatView = isDirectChannel(channel) ? "direct" : "channels";
-    return kind === input.view
+    return input.either || kind === input.view
       ? { kind: "open", channel }
       : { kind: "move", channelId: channel.id, view: kind };
   }
@@ -725,8 +780,8 @@ export function redirectTarget(
 
 /**
  * The conversation the address names on a page, or where the page lands
- * with none named. Tells the sidebar what is open, and remembers it as the
- * last one of its kind.
+ * with none named. The page's own is remembered as the last one of its kind;
+ * one opened over another page is not.
  */
 function useNamedConversation(
   view: ChatView,
@@ -746,7 +801,8 @@ function useNamedConversation(
   const chapterId = useActiveChapterId();
   const queryClient = useContext(QueryClientContext);
   const apiClient = useFrappClientIfAny();
-  const { show } = useOpenChannelDesk();
+  const over = useOverAPage();
+  const address = useAddress();
   const last = viewerId
     ? readLastChannel(viewerId, chapterId, view)
     : undefined;
@@ -762,7 +818,8 @@ function useNamedConversation(
     view,
     named,
     loaded,
-    land,
+    land: land && !over,
+    either: over,
     candidates,
     all,
     last,
@@ -800,27 +857,33 @@ function useNamedConversation(
   }, [target, go]);
 
   const id = state.kind === "open" ? state.channel.id : null;
-  // The thread beside it, which the rail lights under its channel.
-  const threadId = id ? params.get(CHAT_THREAD_PARAM) : null;
+  // A link may name it by its name. The address says its id, which the
+  // sidebar lights its row by.
   useEffect(() => {
-    if (!id) return;
-    show(id, threadId);
-  }, [id, threadId, show]);
+    if (id && !over && named !== id) address.replace({ [CHANNEL_PARAM]: id });
+  }, [id, over, named, address]);
   useEffect(() => {
-    if (!id) return;
-    return () => show(null);
-  }, [id, show]);
-  useEffect(() => {
-    if (id && viewerId) writeLastChannel(viewerId, chapterId, id, view);
-  }, [id, viewerId, chapterId, view]);
+    if (id && !over && viewerId)
+      writeLastChannel(viewerId, chapterId, id, view);
+  }, [id, over, viewerId, chapterId, view]);
 
   return { ...state, waitingFor: prefetchId };
+}
+
+/** The ways out of a pane that has no conversation to draw them, if any. */
+function WaysOut() {
+  const frame = usePaneFrame();
+  const page = shellPageFor(usePathname() ?? "");
+  return frame?.back || frame?.onClose ? (
+    <PaneHeader title={page?.title ?? ""} titleHidden />
+  ) : null;
 }
 
 /** The pane when the conversations didn't load, with a way to ask again. */
 function ListFailed({ query }: { query: ReturnType<typeof useAllChannels> }) {
   return (
     <Pane>
+      <WaysOut />
       <PaneBody className="fr:justify-center">
         <ErrorCard
           error={query.error}
@@ -854,6 +917,7 @@ function ConversationWaiting({
   }
   return (
     <Pane>
+      <WaysOut />
       <PaneBody className="fr:items-center fr:justify-center">
         <EmptyLine line={said} />
       </PaneBody>

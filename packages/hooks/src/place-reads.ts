@@ -141,14 +141,18 @@ export const PLACE_READS: Readonly<
   recruitment: ({ client, chapterId }) => [
     one(rushPipelineQuery(client, chapterId)),
   ],
-  profile: ({ client, chapterId, access }) => [
-    ...(isModuleEnabled(access.enabledModules, "points")
-      ? [one(myPointsQuery(client, chapterId, "semester"))]
-      : []),
-    ...(isModuleEnabled(access.enabledModules, "hours")
-      ? [one(activityStandingQuery(client, chapterId))]
-      : []),
-  ],
+  // A council has no points or hours, whatever its modules say.
+  profile: ({ client, chapterId, access }) =>
+    access.kind === "council"
+      ? []
+      : [
+          ...(isModuleEnabled(access.enabledModules, "points")
+            ? [one(myPointsQuery(client, chapterId, "semester"))]
+            : []),
+          ...(isModuleEnabled(access.enabledModules, "hours")
+            ? [one(activityStandingQuery(client, chapterId))]
+            : []),
+        ],
   councilCalendar: ({ client, chapterId }) => [
     one(councilEventsQuery(client, chapterId)),
   ],

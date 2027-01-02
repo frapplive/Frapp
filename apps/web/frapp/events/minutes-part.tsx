@@ -1,11 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import {
-  minutesOpening,
-  minutesOpeningWebHref,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+import { Fragment, useState, type ReactNode } from "react";
+import { useMemberDisplayNames } from "@repo/hooks";
 import {
   isMinutesOwnPart,
   useEventMinutes,
@@ -14,7 +10,6 @@ import {
   useMinutesPeople,
   type MinutesOwnPart,
   type MinutesPartPage as MinutesPartData,
-  type MinutesTaskRow,
   type TranscriptSpeaker,
 } from "@repo/hooks/event-minutes";
 import {
@@ -34,10 +29,9 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
-import { closeAddress } from "@/lib/address/address";
 import { MinutesTasks } from "../minutes/minutes-tasks";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { ActionItemTaskPane } from "../tasks/task-form";
+import { useAddress } from "../shell/use-address";
+import { minutesFormPath } from "../tasks/task-paths";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
@@ -45,6 +39,7 @@ import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
+import { meetingAt } from "../shell/opens-as";
 import { LitMark } from "@repo/ui/web/lit";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -53,19 +48,20 @@ import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
+import { PersonPress } from "./person-press";
 import { AttendanceMarking } from "./take-attendance";
-import { useRouter } from "@repo/ui/web/page-move";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
 /**
  * One part of a meeting on its own page (#7287): its Tasks, Announcements,
  * Discussion by topic, a chapter's officer reports or business, the
- * transcript with its find, and its event's agenda and People. At
- * `/events?event=<id>&part=<part>` (or `?meeting=<id>&part=` for minutes
- * with no event, #7809), pushed from its row, so the back arrow and Back go
- * to the meeting. The phone's `apps/mobile/frapp/events/minutes-part.tsx`
- * mirrors it.
+ * transcript with its find, and its event's agenda and People. `&part=<part>`
+ * on the meeting's address, in the meeting's own pane, so the back arrow and
+ * Back go to it; the transcript has an address of its own
+ * (`/meetings/<id>/transcript`), to be read beside the minutes. The phone's
+ * `apps/mobile/frapp/events/minutes-part.tsx` mirrors it.
  */
 export function MinutesPartPage(
   props: { part: MinutesPart } & (
@@ -157,11 +153,7 @@ function PeoplePart({ page }: { page: ReadyEvent }) {
   );
 }
 
-/**
- * Minutes with no event (#7809): `/events?meeting=<id>&part=<part>`.
- * Minutes that have an event now, or are a draft, take the part on to
- * where they open, as their page does.
- */
+/** A part of minutes with no event (#7809), or that aren't read yet. */
 function MeetingPart({
   meetingId,
   part,
@@ -169,54 +161,11 @@ function MeetingPart({
   meetingId: string;
   part: MinutesPart;
 }) {
-  // With no event there is no agenda and nobody marked.
-  return isMinutesOwnPart(part) ? (
-    <LoosePart meetingId={meetingId} part={part} />
-  ) : (
-    <MinutesPartPane page={{ status: "gone" }} />
-  );
+  return <MinutesPartPane page={useMeetingMinutesPart(meetingId, part).page} />;
 }
-
-function LoosePart({
-  meetingId,
-  part,
-}: {
-  meetingId: string;
-  part: MinutesOwnPart;
-}) {
-  const router = useRouter();
-  const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
-  useEffect(() => {
-    if (!elsewhere) return;
-    const opening = minutesOpening(elsewhere.id, elsewhere);
-    const href = minutesOpeningWebHref(opening);
-    router.replace(
-      opening.kind === "event"
-        ? `${href}&${new URLSearchParams({ [PART_PARAM]: part }).toString()}`
-        : href,
-    );
-  }, [router, elsewhere, part]);
-  return <MinutesPartPane page={page} />;
-}
-
-const back = () => closeAddress([PART_PARAM]);
 
 function MinutesPartPane({ page }: { page: MinutesPartData }) {
-  // Make a task (#6062): New task's form on the item, in the list's place.
-  const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const ready = page.status === "ready" ? page : null;
-  if (making && ready) {
-    const done = () => setMaking(null);
-    return (
-      <ActionItemTaskPane
-        meetingId={ready.meetingId}
-        row={making}
-        back={{ to: ready.title, onBack: done }}
-        onClose={done}
-        onCreated={done}
-      />
-    );
-  }
   return (
     <PartPane
       title={ready?.title ?? null}
@@ -224,7 +173,7 @@ function MinutesPartPane({ page }: { page: MinutesPartData }) {
       line={ready?.subtitle ?? null}
     >
       {ready ? (
-        <PartRead page={ready} onMakeTask={setMaking} />
+        <PartRead page={ready} />
       ) : page.status === "loading" ? (
         <PartBars />
       ) : page.status === "error" ? (
@@ -254,14 +203,22 @@ function PartPane({
   line: string | null;
   children: ReactNode;
 }) {
-  const router = useRouter();
-  const calendar = shellPage(PLACE_PATHS.calendar);
+  const { close } = useAddress();
+  // At an address of its own, its way back is the shell's.
+  const own = meetingAt(usePathname() ?? "")?.part === "transcript";
   return (
     <Pane>
       <PaneHeader
-        title={title ?? calendar.title}
-        back={{ to: from ?? calendar.title, onBack: back }}
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+        title={title ?? MINUTES_PAGE_COPY.title}
+        titleHidden
+        back={
+          own
+            ? undefined
+            : {
+                to: from ?? MINUTES_PAGE_COPY.title,
+                onBack: () => close([PART_PARAM]),
+              }
+        }
       />
       <PaneBody>
         {title && line ? <PageName title={title} line={line} /> : null}
@@ -281,18 +238,19 @@ function PartBars() {
 
 function PartRead({
   page: { body, meetingId },
-  onMakeTask,
 }: {
   page: Extract<MinutesPartData, { status: "ready" }>;
-  onMakeTask: (row: MinutesTaskRow) => void;
 }) {
+  const { push } = useRouter();
   switch (body.kind) {
     case "tasks":
       return (
         <MinutesTasks
           meetingId={meetingId}
           tasks={body.tasks}
-          onMakeTask={onMakeTask}
+          onMakeTask={({ index }) =>
+            push(minutesFormPath(meetingId, { what: "task", item: index }))
+          }
         />
       );
     case "transcript":
@@ -386,11 +344,13 @@ function Transcript({
   const found = transcriptFind(turns, query);
   return (
     <>
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        placeholder={MINUTES_PAGE_COPY.transcript.find}
-      />
+      <div className="fr:shrink-0">
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder={MINUTES_PAGE_COPY.transcript.find}
+        />
+      </div>
       {found.length === 0 ? (
         <EmptyLine line={MINUTES_PAGE_COPY.transcript.noMatch(query)} />
       ) : (
@@ -437,14 +397,18 @@ function Speaker({
       </div>
     );
   return (
-    <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
-      <Face
-        name={name}
-        src={member.avatarUrl}
-        tint={avatarTintFor(member.userId)}
-        size="small"
-      />
-      {name}
-    </span>
+    <div>
+      <PersonPress userId={member.userId} name={name}>
+        <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
+          <Face
+            name={name}
+            src={member.avatarUrl}
+            tint={avatarTintFor(member.userId)}
+            size="small"
+          />
+          {name}
+        </span>
+      </PersonPress>
+    </div>
   );
 }

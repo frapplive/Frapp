@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useFileLink } from "./file-link";
+import { useBackworkFileLink, useFileLink } from "./file-link";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 /** What an open file is drawn from, on web and on the phone (#3889). */
@@ -160,6 +160,45 @@ describe("useFileLink", () => {
     ]) {
       expect(result.current).toMatchObject({ as: "none", stands: "here" });
     }
+    expect(GET).not.toHaveBeenCalled();
+  });
+});
+
+/** A Backwork file is read from its own route, and Frapp makes no copies of it. */
+describe("useBackworkFileLink", () => {
+  const GET = vi.fn();
+  const open = (storage_path: string) =>
+    renderHook(() => useBackworkFileLink({ id: "bw-1", storage_path }), {
+      wrapper: createHookWrapper({
+        queryClient: createTestQueryClient(),
+        client: { GET },
+      }),
+    });
+  beforeEach(() => void GET.mockReset());
+
+  it("draws a PDF from its own link, and gets a new one when asked", async () => {
+    GET.mockResolvedValueOnce({ data: { downloadUrl: "https://signed/one" } });
+    GET.mockResolvedValueOnce({ data: { downloadUrl: "https://signed/two" } });
+    const { result } = open("c/midterm.pdf");
+    expect(result.current).toMatchObject({ as: "pdf", stands: "coming" });
+    await waitFor(() => expect(result.current.url).toBe("https://signed/one"));
+    expect(result.current).toMatchObject({ copied: false, stands: "here" });
+    await expect(result.current.freshUrl()).resolves.toBe("https://signed/two");
+    expect(GET.mock.calls.map(([path]) => path)).toEqual(
+      Array(2).fill("/v1/backwork/{id}"),
+    );
+  });
+
+  it("says a link that couldn't be had failed", async () => {
+    GET.mockResolvedValue({ error: { statusCode: 403, message: "no" } });
+    const { result } = open("c/midterm.pdf");
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current).toMatchObject({ stands: "failed", url: null });
+  });
+
+  it("asks for nothing for an Office file, which it has no copy to draw", () => {
+    const { result } = open("c/notes.docx");
+    expect(result.current).toMatchObject({ as: "none", stands: "here" });
     expect(GET).not.toHaveBeenCalled();
   });
 });

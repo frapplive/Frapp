@@ -40,7 +40,7 @@ describe("a screen while the access check is out", () => {
         <FrappUi>
           {layout({
             route: { name, params },
-            navigation: { addListener: () => () => {} },
+            navigation: { isFocused: () => true, addListener: () => () => {} },
             children: <Text>the screen</Text>,
           })}
         </FrappUi>

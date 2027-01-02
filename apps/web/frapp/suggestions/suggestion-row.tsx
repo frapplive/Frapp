@@ -7,6 +7,7 @@ import {
 } from "@repo/hooks/suggestions-board";
 import {
   moreLabel,
+  suggestionPath,
   SUGGESTION_WORDS as WORDS,
   type SuggestionCard,
 } from "@repo/validation";
@@ -27,7 +28,6 @@ export function SuggestionRow({
   current,
   tight,
   menu,
-  onOpen,
   onUpvote,
 }: {
   card: SuggestionCard;
@@ -35,7 +35,6 @@ export function SuggestionRow({
   /** A phone's window: no faces and no day, and the marks under the name. */
   tight: boolean;
   menu: () => readonly MenuEntry[];
-  onOpen: () => void;
   onUpvote: (card: SuggestionCard) => void;
 }) {
   const comments = (
@@ -78,7 +77,7 @@ export function SuggestionRow({
       menu={menu}
       menuLabel={moreLabel(card.title)}
       track="Suggestion"
-      onOpen={onOpen}
+      href={suggestionPath(card.id)}
       trailing={
         tight ? undefined : (
           <div className="fr:flex fr:items-center fr:gap-3">
@@ -102,11 +101,9 @@ export function SuggestionRow({
 /** One like what is being typed, in New suggestion: upvote it or open it. */
 export function SuggestionMatchRow({
   card,
-  onOpen,
   onUpvote,
 }: {
   card: SuggestionCard;
-  onOpen: () => void;
   onUpvote: (card: SuggestionCard) => void;
 }) {
   return (
@@ -123,7 +120,7 @@ export function SuggestionMatchRow({
       meta={WORDS.comments(card.comments)}
       label={suggestionLabel(card)}
       track="Suggestion match"
-      onOpen={onOpen}
+      href={suggestionPath(card.id)}
       trailing={
         card.state === "open" ? undefined : <StateSymbol state={card.state} />
       }

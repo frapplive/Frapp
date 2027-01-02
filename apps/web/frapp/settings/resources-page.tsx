@@ -8,19 +8,18 @@ import {
 } from "@repo/hooks";
 import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DRIVE_ACCESS_WORDS } from "@repo/hooks/drive-access";
-import { closeToAddress, pushAddressHref } from "@/lib/address/address";
 import { DriveAccessReview } from "../resources/drive-access-review";
 import { DriveSettingsView } from "../resources/drive-settings";
-import { driveSettingsPath } from "../resources/resource-paths";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { tellAs } from "@repo/ui/web/toast";
 import {
   FeaturePage,
+  useFeatureViewBack,
   type FeatureTabParts,
   type FeatureView,
-  type OpenFeatureView,
 } from "./feature-page";
+import { useLevels, type OpenLevel } from "./use-levels";
 import { DocumentTypesRow, DocumentTypesView } from "./document-types";
 import { ViewHead } from "./roles-parts";
 
@@ -47,73 +46,67 @@ export function ResourcesPage({ view }: { view?: SettingsPageView }) {
 
 const tell = tellAs("resources-page: line");
 
-function resourcesParts(
-  tab: FeatureTab,
-  open: OpenFeatureView,
-): FeatureTabParts {
+function resourcesParts(tab: FeatureTab, open: OpenLevel): FeatureTabParts {
   if (tab.id !== "documents") return {};
   return {
     tools: (
       <Group>
-        <DocumentTypesRow onOpen={() => open(documentTypesView)} />
-        <DriveRow />
+        <DocumentTypesRow onOpen={() => open("document-types")} />
+        <DriveRow onOpen={() => open("drive")} />
       </Group>
     ),
   };
 }
 
-const documentTypesView = {
-  key: "document-types",
-  title: DOCUMENT_TYPES_WORDS.title,
-  body: <DocumentTypesView />,
-};
-
-const backToDrive = () => closeToAddress(driveSettingsPath("drive"));
-
-/** The views an address opens straight to. */
+/** What its addresses open inside it. */
 const OPENED: Partial<Record<SettingsPageView, FeatureView>> = {
-  "document-types": documentTypesView,
-  drive: {
-    key: "drive",
-    title: WORDS.title,
-    body: (
-      <DriveSettingsView
-        onReview={() => pushAddressHref(driveSettingsPath("drive-access"))}
-      />
-    ),
-    onBack: () => closeToAddress(driveSettingsPath()),
+  "document-types": {
+    title: DOCUMENT_TYPES_WORDS.title,
+    body: <DocumentTypesView />,
   },
+  drive: { title: WORDS.title, body: <DriveView /> },
   "drive-access": {
-    key: "drive-access",
     title: DRIVE_ACCESS_WORDS.review,
-    body: (
-      <DriveAccessReview
-        onDone={backToDrive}
-        frame={(action, body) => (
-          <div className="fr:flex fr:flex-col fr:gap-6">
-            <ViewHead
-              backTo={WORDS.title}
-              onBack={backToDrive}
-              title={DRIVE_ACCESS_WORDS.review}
-              action={action}
-            />
-            {body}
-          </div>
-        )}
-      />
-    ),
+    body: <DriveAccessView />,
+    under: { title: WORDS.title, level: { view: "drive" } },
     whole: true,
   },
 };
 
-function DriveRow() {
+function DriveView() {
+  const { open } = useLevels();
+  return <DriveSettingsView onReview={() => open("drive-access")} />;
+}
+
+/** Who would lose and get access in Drive, opened from Drive's view. */
+function DriveAccessView() {
+  const back = useFeatureViewBack();
+  return (
+    <DriveAccessReview
+      onDone={back.onBack}
+      frame={(action, body) => (
+        <div className="fr:flex fr:flex-col fr:gap-6">
+          <ViewHead
+            backTo={back.to}
+            onBack={back.onBack}
+            title={DRIVE_ACCESS_WORDS.review}
+            action={action}
+          />
+          {body}
+        </div>
+      )}
+    />
+  );
+}
+
+function DriveRow({ onOpen }: { onOpen: () => void }) {
   const drive = useDriveSettings({ tell });
   if (!drive.manages) return null;
   return (
     <Row
       setting="drive-folder"
       title={WORDS.title}
-      onOpen={() => pushAddressHref(driveSettingsPath("drive"))}
+      onOpen={onOpen}
       value={drive.value}
     />
   );

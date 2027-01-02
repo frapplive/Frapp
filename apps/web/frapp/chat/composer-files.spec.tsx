@@ -37,7 +37,9 @@ import {
   GIF_PICKER_WORDS,
   type AskAccess,
 } from "@repo/validation";
+import { Pane } from "../ui/pane";
 import { Composer } from "./composer";
+import { ComposerClosed } from "./composer-held";
 import type { ComposerCreate } from "./composer-plus";
 import { resetStagedFilesForTests } from "./staged-files";
 import { REACH_CLASS } from "@repo/ui/web/focus";
@@ -279,6 +281,22 @@ describe("the composer's box", () => {
     expect(classes.some((name) => name.includes("fr:rounded-field"))).toBe(
       false,
     );
+  });
+
+  it.each([
+    ["fill", "fr:px-pane-pad"],
+    ["side", "fr:px-side-pane-pad"],
+  ] as const)("keeps the title's edge in a %s pane", (width, edge) => {
+    const { container } = render(
+      <Pane width={width}>
+        <Harness />
+        <ComposerClosed line="Closed" />
+      </Pane>,
+    );
+    const field = screen.getByPlaceholderText("Message # general");
+    const held = container.querySelector('[data-part="held"]')!;
+    expect(field.closest("[data-toast-clears]")).toHaveClass(edge);
+    expect(held.parentElement).toHaveClass(edge);
   });
 
   // #7599: the plus sits flush in the box's end as Send does, concentric with

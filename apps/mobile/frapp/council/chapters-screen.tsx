@@ -68,7 +68,12 @@ const tell = tellAs("chapters-screen: line");
  * invites, answers, suspends and removes, and opens Officers beside it
  * (#8921): who to write to in every chapter (`council-officers.tsx`).
  */
-export function ChaptersScreen() {
+export function ChaptersScreen({
+  opensOn = "chapters",
+}: {
+  /** The list a link names. */
+  opensOn?: CouncilChaptersList;
+} = {}) {
   const { chapter, permissions = [], access } = useShellAccess();
   const canInviteDelegates = can("members:invite", permissions);
   const space = chapter as
@@ -87,7 +92,7 @@ export function ChaptersScreen() {
   const nav = useShellNav();
   const open = (row: CouncilChapterRow) =>
     nav(councilChapterPath(row.chapter.id));
-  const [list, setList] = useState<CouncilChaptersList>("chapters");
+  const [list, setList] = useState<CouncilChaptersList>(opensOn);
   useOpenedAgain(() => setList("chapters"));
   const onOfficers = view.officers && list === "officers";
   const copyEmails = useCopyEmails(officers.emails);

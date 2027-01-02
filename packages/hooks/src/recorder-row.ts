@@ -102,7 +102,6 @@ export function useRecorderRow({
   server,
   mayRecord,
   ensureConsent,
-  openOther,
   place,
 }: {
   /** What the device it runs on can do, and its words. */
@@ -130,8 +129,6 @@ export function useRecorderRow({
   mayRecord: boolean;
   /** Asks the AI question when the officer hasn't answered it. */
   ensureConsent: () => Promise<boolean>;
-  /** Opens the meeting another recording is for ("Recording another meeting"). */
-  openOther: (meetingId: string) => void;
 }): RecorderRow {
   const { copy, keeps, confirm } = place;
   const { state, recorder } = useMeetingRecorder();
@@ -249,11 +246,6 @@ export function useRecorderRow({
       }
       case "open_settings":
         return place.openSettings?.();
-      case "open_other":
-        if (state.phase !== "idle") {
-          openOther(state.subject.meetingId);
-        }
-        return;
       case "stop_transcribing": {
         const yes = await confirm({
           title: copy.stopTranscribingTitle,

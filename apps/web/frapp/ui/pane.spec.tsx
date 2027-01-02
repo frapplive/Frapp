@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, useFocusFirst } from "./form-pane";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { Pane, PaneBody } from "./pane";
+import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
@@ -30,12 +31,11 @@ function NewThing({ onClose }: { onClose: () => void }) {
       unmet={null}
       pending={false}
       onAction={onClose}
-      onClose={onClose}
+      back={{ to: "List", onBack: onClose }}
       restored={false}
       onDiscard={() => undefined}
       failure={null}
       guard={guard}
-      width="fill"
       title={
         <FormTitle
           ref={title}
@@ -91,14 +91,14 @@ describe("closing gives the focus back", () => {
     render(<Page Opened={NewThing} />);
     await pressSecondRow();
     expect(document.activeElement).toBe(screen.getByLabelText("Title"));
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to List" }));
     expect(document.activeElement?.textContent).toBe("Second row");
   });
 
   it("to a row under it, in a window too narrow for both", async () => {
     render(<Page Opened={NewThing} covers />);
     await pressSecondRow();
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to List" }));
     expect(document.activeElement?.textContent).toBe("Second row");
   });
 
@@ -208,6 +208,38 @@ describe("closing gives the focus back", () => {
     // And the members' own close still knows what opened them.
     await userEvent.click(screen.getByText("Close Members"));
     expect(screen.getByText("Show members")).toHaveFocus();
+  });
+
+  it("gives the focus back when the page it covered is drawn afresh, and its panes with it", async () => {
+    function App() {
+      const [at, setAt] = useState<"page" | "thread" | "back">("page");
+      return (
+        <>
+          <button type="button" onClick={() => setAt("thread")}>
+            Notifications
+          </button>
+          <PaneFrameContext
+            value={{ cameBack: () => at === "back" } as PaneFrame}
+          >
+            {at === "thread" ? (
+              <Pane width="side" aria-label="Thread" key="thread">
+                <button type="button" onClick={() => setAt("back")}>
+                  Close thread
+                </button>
+              </Pane>
+            ) : null}
+            {at === "back" ? (
+              <Pane width="side" aria-label="Members" key="members" />
+            ) : null}
+          </PaneFrameContext>
+        </>
+      );
+    }
+    render(<App />);
+    await userEvent.click(screen.getByText("Notifications"));
+    await userEvent.click(screen.getByText("Close thread"));
+    expect(screen.getByLabelText("Members")).toBeTruthy();
+    expect(screen.getByText("Notifications")).toHaveFocus();
   });
 
   it("shows a row's hover controls again to give one its focus back", async () => {

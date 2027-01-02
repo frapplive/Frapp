@@ -2,7 +2,6 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { matchWords } from "@repo/hooks/lit-words";
-import { usePathname, useSearchParams } from "next/navigation";
 import {
   Fragment,
   useCallback,
@@ -50,12 +49,17 @@ import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { LitWords } from "@repo/ui/web/lit";
+import { partsOf } from "../shell/opens-as";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
-import { CHAT_PATH } from "../shell/pages";
-import { useOpenedOver, useReturnTo } from "../shell/place-address";
+import { RecordingRow } from "../shell/recording-row";
+import { keepOpener, openerHere, wasCameBackTo } from "../shell/screen-history";
+import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
+import { useFocusOnReturn, useLayerFocusBack } from "../ui/use-focus-back";
+import { useWindowEscape } from "../ui/pane-frame";
+import { useKeptScroll, useLeftScroll } from "../ui/use-kept-scroll";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -72,7 +76,19 @@ import { PageLock } from "./page-lock";
 import { BUILT_PAGE_VIEWS, settingsPageCode } from "./settings-page-views";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
-import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
+import {
+  LevelArrowContext,
+  LevelComingContext,
+  OpenedFromContext,
+  type WayBack,
+} from "./level-back";
+import {
+  PageMovesContext,
+  usePathname,
+  useRouter,
+  useSearchParams,
+  type PageMoves,
+} from "@repo/ui/web/page-move";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -142,6 +158,21 @@ function openedPage(
   return inArea[0] ?? pages[0];
 }
 
+/** Where the window is: a page, or what it opens inside itself. */
+const placeKey = (to: {
+  area: SettingsArea;
+  slug?: string;
+  view?: SettingsPageView;
+  item?: string;
+}) => [to.area, to.slug, to.view, to.item].join("|");
+
+/** The same for an address, `undefined` for one outside Settings. */
+function placeOf(href: string): string | undefined {
+  const { pathname, query } = partsOf(href);
+  const to = settingsAddress(pathname, query);
+  return to && placeKey(to);
+}
+
 export function SettingsWindow(props: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
@@ -153,6 +184,7 @@ export function SettingsWindow(props: {
   item?: string;
 }) {
   const host = useLayerHost();
+  const dim = useRef<HTMLDivElement>(null);
   const router = useRouter();
   // Where the window is, read from the address (#7605), which moves without
   // it being drawn again. The props stand in only where the address can't be
@@ -167,7 +199,7 @@ export function SettingsWindow(props: {
   // it (#9423) and no page opens; the check's own notice says when it failed.
   const gateOpen = useGateOpen();
   const [typed, setTyped] = useState("");
-  // Bumped each time the list opens a page: pressing the page that's open
+  // Bumped each time the list or Search opens the page that's open already: it
   // goes back to its top even while one of its own pages shows, where the
   // address (and so the page's key) doesn't change.
   const [opening, setOpening] = useState(0);
@@ -220,44 +252,11 @@ export function SettingsWindow(props: {
         : settingsPagesToWarm(inArea(next.area), next.id),
     );
   };
-  // A move inside the window keeps its page column mounted, so each page
-  // opens at its top here, as a fresh route did (#7605); `opening` sends
-  // the open page back to its top when the list opens it again. A layout
-  // effect, so a page drawn at once can still scroll to the row its address
-  // names (`ScrollToSetting`) after it.
-  const column = useRef<HTMLElement>(null);
-  const shown = page?.id;
-  // A view the page opens (a role, a person's hours) starts at its top too,
-  // and going back finds what it was opened over where it was left: the
-  // places from the page down to the one shown.
-  const at = view ? `${view}:${item ?? ""}` : "";
-  const places = useRef<{ at: string; top: number }[]>([]);
-  useLayoutEffect(() => {
-    places.current = [];
-  }, [shown, opening]);
-  useLayoutEffect(() => {
-    const under = places.current.findIndex((place) => place.at === at);
-    if (under === -1) places.current.push({ at, top: 0 });
-    else places.current.length = under + 1;
-    column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
-  }, [shown, opening, at]);
-  // The page the window was opened over (#8644).
-  const over = useOpenedOver();
-  const returnTo = useReturnTo();
-  const close = () => router.push(returnTo(CHAT_PATH));
-  // The page under the window, got ready so closing waits on nothing (#7605).
-  const prefetch = usePrefetchPages();
-  useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, list.context) : null),
     [typed, list.context],
   );
-  const reportSearch = useSettingsSearchReport({
-    typed,
-    found,
-    surface: "window",
-    send: useContext(AnalyticsContext),
-  });
+  const at = placeKey({ area, slug, view, item });
   // A phone's window shows the list or the page, a wider one both.
   const {
     oneColumn,
@@ -266,8 +265,6 @@ export function SettingsWindow(props: {
     lastPage,
     list: listColumn,
     arrow,
-    keepListPlace,
-    openInPlace,
     backToList,
   } = useOneColumn({
     area,
@@ -276,14 +273,100 @@ export function SettingsWindow(props: {
     page: coming,
     ready: list.context.permissions !== undefined,
   });
-  /** Opens an address: in place within the window, else through the router. */
-  const open = (href: string) => {
-    if (!openInPlace(href)) router.push(href);
-  };
+  // A page, and each thing it opens (a role, a person's hours), opens at its
+  // top, and where it was left once it is gone back to, in the window or from
+  // a page outside it, which takes the window off the screen (#7605).
+  // `opening` sends the open page back to its top when the list or Search
+  // opens it again; any other is a new place, and the one left keeps its own.
+  // A layout effect, so a page drawn at once can still scroll to the row its
+  // address names (`ScrollToSetting`) after it.
+  const column = useRef<HTMLElement>(null);
+  const place = `settings:${at}`;
+  const { forget } = useLeftScroll();
+  const opened = useRef(opening);
+  useLayoutEffect(() => {
+    const again = opened.current !== opening;
+    opened.current = opening;
+    if (!again && wasCameBackTo()) return;
+    forget(place);
+    if (column.current) column.current.scrollTop = 0;
+  }, [place, opening, forget]);
+  // Search results scroll in the page's place.
+  useKeptScroll(column, showsPage && !found ? place : undefined);
+  // The same for the focus: back on what was pressed, and, once the window
+  // closes, on what opened it.
+  const layer = useLayerFocusBack({ name: place, cameBack: wasCameBackTo });
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  const takeFrame = useCallback(
+    (taken: HTMLElement | null) => {
+      layer(taken);
+      setFrame(taken);
+    },
+    [layer],
+  );
+  useFocusOnReturn(frame, place, wasCameBackTo);
+  const { leave: close, now, closeTo } = useAddress();
+  const escape = useWindowEscape();
+  // A page opened from inside another one has an arrow back to that one. The
+  // list and a search open pages of their own, and take no one back.
+  const moves = useContext(PageMovesContext);
+  const from = page?.title;
+  const pageMoves = useMemo<PageMoves | null>(
+    () =>
+      moves && {
+        ...moves,
+        go: (href, mode, to) => {
+          const place = placeOf(href);
+          const was = now();
+          const went = moves.go(href, mode, to);
+          if (
+            went &&
+            mode === "push" &&
+            from &&
+            place &&
+            partsOf(href).pathname !== partsOf(was).pathname
+          ) {
+            keepOpener({ at: place, from: was, to: from });
+          }
+          return went;
+        },
+      },
+    [moves, from, now],
+  );
+  const opener = openerHere();
+  const wayBack: WayBack | null =
+    opener?.at === at
+      ? { to: opener.to, onBack: () => closeTo(opener.from) }
+      : null;
+  // A page inside one draws its own arrow (`LevelBack`), the only one then.
+  const pageBack = view ? null : wayBack;
+  const [levelArrow, setLevelArrow] = useState<HTMLElement | null>(null);
+  const [levelWaiting, setLevelWaiting] = useState<HTMLElement | null>(null);
+  const reportSearch = useSettingsSearchReport({
+    typed,
+    found,
+    surface: "window",
+    send: useContext(AnalyticsContext),
+  });
+  // The focus the window's arrow was given on arriving goes on to the level's,
+  // which takes its place.
+  const takeArrow = useCallback(
+    (taken: HTMLButtonElement | null) => {
+      if (taken && arrow.current?.matches(":focus")) taken.focus();
+      setLevelArrow(taken);
+    },
+    [arrow],
+  );
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (coming ?? settingsPageBySlug(area, slug))?.title;
 
+  /** From the list or a search, which leaves no results up over the page. */
+  const openPage = (href: string) => {
+    setTyped("");
+    if (placeOf(href) === at) setOpening((count) => count + 1);
+    router.push(href);
+  };
   const closeButton = (
     <IconButton
       symbol="close"
@@ -291,16 +374,20 @@ export function SettingsWindow(props: {
       onClick={close}
     />
   );
+  // The recording under way, at the foot of the list as it is of the sidebar,
+  // which this window covers. A page with no list beside it has its own foot.
+  const recording = (
+    <div className="fr:shrink-0 fr:px-3 fr:pt-2 fr:pb-3 fr:empty:hidden">
+      <RecordingRow form="full" onOpen={router.push} />
+    </div>
+  );
   const results = found ? (
     <SearchResults
       found={found}
       words={matchWords(typed)}
       onOpen={(href, opened) => {
         reportSearch(opened);
-        // A match on the page already open would otherwise leave its
-        // results up: the address doesn't change.
-        setTyped("");
-        open(href);
+        openPage(href);
       }}
     />
   ) : null;
@@ -310,13 +397,26 @@ export function SettingsWindow(props: {
     gateOpen && failed !== undefined && (loading || !showsPage) ? (
       <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
     ) : null;
+  // While a level is on its way its arrow is too. One that came without (it
+  // isn't the viewer's, or broke) leaves the window's to go by.
+  const levelComing =
+    view !== undefined && ((loading && !failure) || levelWaiting !== null);
+  const drawsArrow = !levelArrow && !levelComing && (oneColumn || pageBack);
 
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay className={SCRIM_CLASS} />
+        <RadixDialog.Overlay ref={dim} className={SCRIM_CLASS} />
         <RadixDialog.Content
+          ref={takeFrame}
           aria-describedby={undefined}
+          {...escape}
+          // What the shell draws over the window (a member's card) isn't part
+          // of it, so a press there reads as one outside. Only the dim around
+          // the window is.
+          onPointerDownOutside={(event) => {
+            if (event.target !== dim.current) event.preventDefault();
+          }}
           // Arriving at a page alone, the window takes the focus: on the arrow
           // it would open with its ring and its word showing.
           onOpenAutoFocus={(event) => {
@@ -357,7 +457,6 @@ export function SettingsWindow(props: {
                 </div>
                 <div
                   ref={listColumn}
-                  onScroll={keepListPlace}
                   data-settings-list-scroll=""
                   className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
                 >
@@ -377,71 +476,73 @@ export function SettingsWindow(props: {
                       userName={userName}
                       chapterName={chapterName}
                       onIntent={warmFor}
-                      onOpen={(next) => {
-                        setTyped("");
-                        setOpening((count) => count + 1);
-                        open(settingsPagePath(next));
-                      }}
+                      onOpen={(next) => openPage(settingsPagePath(next))}
                     />
                   )}
                   {oneColumn && !results ? failure : null}
                 </div>
+                {recording}
                 <VersionLine />
               </nav>
             ) : null}
             {showsPage ? (
-              <section
-                ref={column}
-                onScroll={(event) => {
-                  const place = places.current.at(-1);
-                  // Search results scroll in the page's place.
-                  if (place && !found)
-                    place.top = event.currentTarget.scrollTop;
-                }}
-                data-scroll-gutter
-                className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
-              >
-                <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
-                  {oneColumn ? (
-                    <IconButton
-                      symbol="back"
-                      ref={arrow}
-                      label={backLabel(SHELL_WORDS.settings)}
-                      word={CONTROL_WORDS.back}
-                      onClick={backToList}
-                    />
-                  ) : null}
-                  <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
-                    {title}
-                  </h1>
-                  {closeButton}
-                </div>
-                {/* All the room under the title, so a page can fill it. */}
-                <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
-                  {results ??
-                    failure ??
-                    (loading ? (
-                      <PageLoading />
-                    ) : page ? (
-                      <PageBoundary
-                        key={page.id}
-                        pathname={pathname}
-                        inPage
-                        waiting={<PageLoading />}
-                      >
-                        <OpenPage
-                          key={opening}
-                          page={page}
-                          context={context}
-                          view={view}
-                          item={item}
-                        />
-                      </PageBoundary>
-                    ) : (
-                      <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
-                    ))}
-                </div>
-              </section>
+              <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+                <section
+                  ref={column}
+                  data-scroll-gutter
+                  className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
+                >
+                  <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
+                    {drawsArrow ? (
+                      <IconButton
+                        symbol="back"
+                        ref={arrow}
+                        label={backLabel(pageBack?.to ?? SHELL_WORDS.settings)}
+                        word={CONTROL_WORDS.back}
+                        onClick={pageBack?.onBack ?? backToList}
+                      />
+                    ) : null}
+                    <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
+                      {title}
+                    </h1>
+                    {closeButton}
+                  </div>
+                  {/* All the room under the title, so a page can fill it. */}
+                  <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
+                    {results ??
+                      failure ??
+                      (loading ? (
+                        <PageLoading />
+                      ) : page ? (
+                        <PageBoundary
+                          key={page.id}
+                          pathname={pathname}
+                          inPage
+                          waiting={<PageLoading />}
+                        >
+                          <PageMovesContext value={pageMoves}>
+                            <OpenedFromContext value={view ? wayBack : null}>
+                              <LevelArrowContext value={takeArrow}>
+                                <LevelComingContext value={setLevelWaiting}>
+                                  <OpenPage
+                                    key={opening}
+                                    page={page}
+                                    context={context}
+                                    view={view}
+                                    item={item}
+                                  />
+                                </LevelComingContext>
+                              </LevelArrowContext>
+                            </OpenedFromContext>
+                          </PageMovesContext>
+                        </PageBoundary>
+                      ) : (
+                        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
+                      ))}
+                  </div>
+                </section>
+                {showsList ? null : recording}
+              </div>
             ) : null}
           </LayerHost>
         </RadixDialog.Content>

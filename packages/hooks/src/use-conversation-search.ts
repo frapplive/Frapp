@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -20,6 +20,7 @@ import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
 } from "./display-names";
+import { useKeptView } from "./kept-view";
 import { matchWords } from "./lit-words";
 import { useSearchHeld } from "./search-pace";
 import { useAllChannels } from "./shared-conversations";
@@ -34,6 +35,20 @@ import {
 
 /** "From anyone": the From filter with nothing picked. */
 const ANYONE = "";
+
+/** What a search is asked: what was typed, and the filters. */
+type Asked = {
+  query: string;
+  here: boolean;
+  from: string;
+  date: SearchDateFilter;
+};
+const NOTHING_ASKED: Asked = {
+  query: "",
+  here: true,
+  from: ANYONE,
+  date: { preset: "any" },
+};
 
 /** How long what is typed waits before it is asked for. */
 const TYPING_SETTLES_MS = 200;
@@ -81,13 +96,18 @@ export type ConversationSearchHit = {
  * read, so narrowing here would lose a sender or a week that ranks below the
  * cut (`useSearch`). What is typed waits a moment before it is asked for; a
  * pick is asked for at once.
+ *
+ * `comingBack` is for a search gone back to, which has what it was asked
+ * again. Left out, or for one just opened, it starts with nothing.
  */
 export function useConversationSearch({
   channelId,
   viewerId,
+  comingBack = false,
 }: {
   channelId: string;
   viewerId: string | null;
+  comingBack?: boolean;
 }) {
   // Who is in this conversation, which between chapters is not who is in the
   // chapter: a hit from another conversation is named by the chapter's roster.
@@ -96,10 +116,15 @@ export function useConversationSearch({
   const { byId } = inside;
   const channels = useAllChannels();
 
-  const [query, setQuery] = useState("");
-  const [here, setHere] = useState(true);
-  const [from, setFrom] = useState(ANYONE);
-  const [date, setDate] = useState<SearchDateFilter>({ preset: "any" });
+  const [{ query, here, from, date }, setAsked] = useKeptView<Asked>(
+    `conversation-search:${channelId}`,
+    NOTHING_ASKED,
+    comingBack ? undefined : NOTHING_ASKED,
+  );
+  const ask = (next: Partial<Asked>) =>
+    setAsked((was) => ({ ...was, ...next }));
+  const setDate = (next: (was: SearchDateFilter) => SearchDateFilter) =>
+    setAsked((was) => ({ ...was, date: next(was.date) }));
 
   const typed = query.trim();
   const debounced = useDebouncedValue(typed, TYPING_SETTLES_MS);
@@ -175,13 +200,13 @@ export function useConversationSearch({
 
   return {
     query,
-    setQuery,
+    setQuery: (next: string) => ask({ query: next }),
     here,
-    toggleHere: () => setHere(!here),
+    toggleHere: () => ask({ here: !here }),
     from: {
       value: from,
       options: people,
-      onChange: setFrom,
+      onChange: (next: string) => ask({ from: next }),
       says: (option: Option<string>) =>
         option.value === ANYONE
           ? SIDE_PANE_WORDS.from

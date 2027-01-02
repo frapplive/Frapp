@@ -47,7 +47,7 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
 const panes = {
   toggle: vi.fn(),
   showMembers: vi.fn(),
-  closeMembers: vi.fn(),
+  closeSide: vi.fn(),
 };
 
 function draw(
@@ -218,7 +218,7 @@ describe("ConversationHeader", () => {
   it("closes Members when they are the pane that is open", () => {
     draw({ type: "PUBLIC" }, { side: "members" });
     fireEvent.click(screen.getByRole("button", { name: "Members" }));
-    expect(panes.closeMembers).toHaveBeenCalledTimes(1);
+    expect(panes.closeSide).toHaveBeenCalledTimes(1);
     expect(panes.showMembers).not.toHaveBeenCalled();
   });
 });

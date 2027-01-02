@@ -9,8 +9,6 @@ import {
   CHAPTER_PROFILE_WORDS,
   channelDisplayPicker,
   memberLabel,
-  settingsPageById,
-  settingsPagePath,
   useChannelMembers,
   useMemberDisplayNames,
   useSetChannelBackground,
@@ -44,7 +42,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Menu } from "@repo/ui/web/menu";
 import { Picker } from "@repo/ui/web/picker";
@@ -64,7 +62,9 @@ import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, dismissToast, toast } from "@repo/ui/web/toast";
 import { useBackgroundPick } from "./background-photo-pick";
+import { channelReportsAddress } from "../shell/pages";
 import { RolePills } from "./role-pills";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { notificationEntries } from "./notification-entries";
 
@@ -83,7 +83,7 @@ const SETTING_ROW_CLASS =
 
 /**
  * A channel's details (R15Messages), from the three dots in its header, a
- * right click on it in the sidebar, or Settings › Chat › Channels (#7899):
+ * or a right click on it in the sidebar (#7899):
  * what it is for, then where to go from it (its Links, and its Reports for
  * whoever reviews them), then yours (how it notifies you, a mute for a
  * while, and whether it is pinned to the top of your list), then the
@@ -111,16 +111,25 @@ const SETTING_ROW_CLASS =
  * replacing "role names are an officer's to read"). There's no "Made" row
  * (Paul, 12-13: not needed).
  */
-export function DetailsPane({
-  channel,
-  canManage,
-  canLockDisplay = false,
-  canSetBackground = false,
-  onSeeMembers,
-  onSeeList,
-  onClose,
-  back,
-}: {
+export function DetailsPane({ channel, ...details }: ChannelDetailsProps) {
+  const edgeClass = useSidePaneEdge();
+  return (
+    <Pane aria-label={SIDE_PANE_WORDS.details}>
+      <PaneHeader compact title={`# ${channel.name}`} />
+      <div
+        data-scroll-gutter
+        className={cn(
+          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
+          edgeClass,
+        )}
+      >
+        <ChannelDetails channel={channel} {...details} />
+      </div>
+    </Pane>
+  );
+}
+
+type ChannelDetailsProps = {
   channel: ChatChannel;
   /** `channels:manage`: may change the channel here. */
   canManage: boolean;
@@ -131,13 +140,22 @@ export function DetailsPane({
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
   /** Opens this channel's Links in its place (#7590). */
-  onSeeList?: (list: "links") => void;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
-}) {
+  onSeeLinks?: () => void;
+  /** Settings' own page of this channel's reports, where that is drawn. */
+  onSeeReports?: () => void;
+};
+
+/** What the pane holds, which a channel's page in Settings holds too. */
+export function ChannelDetails({
+  channel,
+  canManage,
+  canLockDisplay = false,
+  canSetBackground = false,
+  onSeeMembers,
+  onSeeLinks,
+  onSeeReports,
+}: ChannelDetailsProps) {
   const channelId = channel.id;
-  const title = `# ${channel.name}`;
   const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const details = useChannelDetails(channel, { canManage, ...SAY });
   const { editing, edit, notify, pin, reviews, reports, category } = details;
@@ -170,243 +188,214 @@ export function DetailsPane({
       )}
     </ChannelFact>
   );
-  const links = onSeeList ? () => onSeeList("links") : null;
 
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.details}>
-      <PaneHeader
-        compact
-        title={title}
-        back={back}
-        onClose={back ? undefined : onClose}
-      />
-      <div
-        data-scroll-gutter
-        className={cn(
-          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",
-          edgeClass,
-        )}
-      >
-        <div className="fr:flex fr:flex-col fr:gap-3">
-          {editing ? (
-            <div className="fr:flex fr:flex-col fr:gap-2">
-              <SavedField
-                label={CHANNEL_SETTINGS_COPY.name}
-                value={details.name}
-                required
-                maxLength={CHANNEL_NAME_MAX}
-                onSave={details.saveName}
-              />
-              <SavedField
-                label={CHANNEL_SETTINGS_COPY.description}
-                value={details.description ?? ""}
-                maxLength={CHANNEL_DESCRIPTION_MAX}
-                placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
-                onSave={details.saveDescription}
-              />
-            </div>
-          ) : details.description ? (
-            <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
-              <EmojiText text={details.description} />
-            </p>
-          ) : null}
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      {editing ? (
+        <div className="fr:flex fr:flex-col fr:gap-2">
+          <SavedField
+            label={CHANNEL_SETTINGS_COPY.name}
+            value={details.name}
+            required
+            maxLength={CHANNEL_NAME_MAX}
+            onSave={details.saveName}
+          />
+          <SavedField
+            label={CHANNEL_SETTINGS_COPY.description}
+            value={details.description ?? ""}
+            maxLength={CHANNEL_DESCRIPTION_MAX}
+            placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
+            onSave={details.saveDescription}
+          />
+        </div>
+      ) : details.description ? (
+        <p className="fr:m-0 fr:text-label fr:break-words fr:text-text">
+          <EmojiText text={details.description} />
+        </p>
+      ) : null}
 
-          {links || reviews ? (
-            <Group>
-              {links ? (
-                <Row
-                  size="compact"
-                  lead={
-                    <Symbol
-                      name="link"
-                      size="small"
-                      className="fr:text-text-muted"
-                    />
-                  }
-                  title={LINKS_PANE_WORDS.links}
-                  trailing={<RowArrow />}
-                  onOpen={links}
+      {onSeeLinks || reviews ? (
+        <Group>
+          {onSeeLinks ? (
+            <Row
+              size="compact"
+              lead={
+                <Symbol
+                  name="link"
+                  size="small"
+                  className="fr:text-text-muted"
                 />
-              ) : null}
-              {reviews ? (
-                <Row
-                  size="compact"
-                  lead={
-                    <Symbol
-                      name="report"
-                      size="small"
-                      className="fr:text-text-muted"
-                    />
-                  }
-                  title={CHANNEL_EDIT_WORDS.reports}
-                  meta={
-                    reports.count !== undefined ? (
-                      CHAPTER_CHAT_WORDS.openReports(reports.count)
-                    ) : reports.coming ? (
-                      <SkeletonWords size="meta" width="short" />
-                    ) : undefined
-                  }
-                  trailing={<RowArrow />}
-                  href={channelReportsAddress(channelId)}
-                />
-              ) : null}
-            </Group>
+              }
+              title={LINKS_PANE_WORDS.links}
+              trailing={<RowArrow />}
+              onOpen={onSeeLinks}
+            />
           ) : null}
+          {reviews ? (
+            <Row
+              size="compact"
+              lead={
+                <Symbol
+                  name="report"
+                  size="small"
+                  className="fr:text-text-muted"
+                />
+              }
+              title={CHANNEL_EDIT_WORDS.reports}
+              meta={
+                reports.count !== undefined ? (
+                  CHAPTER_CHAT_WORDS.openReports(reports.count)
+                ) : reports.coming ? (
+                  <SkeletonWords size="meta" width="short" />
+                ) : undefined
+              }
+              trailing={<RowArrow />}
+              href={onSeeReports ? undefined : channelReportsAddress(channelId)}
+              onOpen={onSeeReports}
+            />
+          ) : null}
+        </Group>
+      ) : null}
 
-          <Group>
-            <div role="listitem" className={SETTING_ROW_CLASS}>
-              <span className="fr:text-label fr:font-medium">
-                {SIDE_PANE_WORDS.notifications}
-              </span>
-              {/* The sidebar row's own Notifications menu: one control. */}
-              <Menu
+      <Group>
+        <div role="listitem" className={SETTING_ROW_CLASS}>
+          <span className="fr:text-label fr:font-medium">
+            {SIDE_PANE_WORDS.notifications}
+          </span>
+          {/* The sidebar row's own Notifications menu: one control. */}
+          <Menu
+            label={SIDE_PANE_WORDS.notifications}
+            disabled={!notify.known}
+            entries={notificationEntries(notify, notify)}
+            trigger={
+              <PickerPill
+                size="chip"
                 label={SIDE_PANE_WORDS.notifications}
                 disabled={!notify.known}
-                entries={notificationEntries(notify, notify)}
-                trigger={
-                  <PickerPill
-                    size="chip"
-                    label={SIDE_PANE_WORDS.notifications}
-                    disabled={!notify.known}
-                    shown={notify.shownLabel}
-                    placeholder={SIDE_PANE_WORDS.notifications}
-                  />
-                }
+                shown={notify.shownLabel}
+                placeholder={SIDE_PANE_WORDS.notifications}
               />
-            </div>
-            <div role="listitem" className={SETTING_ROW_CLASS}>
-              <span className="fr:text-label fr:font-medium">
-                {SIDE_PANE_WORDS.pinToTop}
-              </span>
-              <Switch
-                label={SIDE_PANE_WORDS.pinToTop}
-                checked={pin.pinned}
-                disabled={!pin.known}
-                onCheckedChange={pin.set}
-              />
-            </div>
-            <DisplayRows channelId={channelId} canLock={canLockDisplay} />
-            {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
-          </Group>
-
-          <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
-          <Group role="group" aria-label={CHANNEL_SETTINGS_COPY.permissions}>
-            <dl className="fr:m-0">
-              {access(details.see)}
-              {access(details.post)}
-              <ChannelFact label={SIDE_PANE_WORDS.category}>
-                {category.coming ? (
-                  <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
-                    {editing ? (
-                      <SkeletonControl size="chip" width="pill" />
-                    ) : (
-                      <SkeletonWords size="label" width="medium" />
-                    )}
-                  </Skeleton>
-                ) : editing ? (
-                  <Picker<string>
-                    size="chip"
-                    label={SIDE_PANE_WORDS.category}
-                    disabled={edit.busy}
-                    value={category.value}
-                    options={category.options}
-                    onChange={category.onChange}
-                  />
-                ) : (
-                  <span className="fr:text-label">{category.name}</span>
-                )}
-              </ChannelFact>
-              {matching?.coming ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
-                  <SkeletonWords size="label" width="medium" />
-                </ChannelFact>
-              ) : matching ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
-                  <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-                    <StatusSymbol {...matching.status} />
-                    {matching.match ? (
-                      <LinkButton
-                        label={matching.match.label}
-                        track="details-pane: match category label"
-                        size="meta"
-                        disabled={edit.busy}
-                        onClick={matching.match.onMatch}
-                      />
-                    ) : null}
-                  </span>
-                </ChannelFact>
-              ) : null}
-            </dl>
-          </Group>
-
-          {editing ? (
-            <ChannelSettingsGroup channel={channel} edit={edit} />
-          ) : null}
-
-          {onFirstTry(members) ? (
-            <Skeleton
-              label={SIDE_PANE_WORDS.membersLoading}
-              className="fr:flex fr:flex-col fr:gap-3"
-            >
-              <SkeletonHeading />
-              <span aria-hidden="true">
-                <FaceStack>
-                  {Array.from({ length: FACES_SHOWN }, (_, at) => (
-                    <SkeletonFace key={at} size="small" />
-                  ))}
-                </FaceStack>
-              </span>
-            </Skeleton>
-          ) : members.data ? (
-            <>
-              <SectionHeader
-                title={SIDE_PANE_WORDS.members}
-                count={people.length}
-              />
-              <div className="fr:flex fr:items-center fr:gap-3">
-                <span aria-hidden="true">
-                  <FaceStack>
-                    {people.slice(0, FACES_SHOWN).map((member) => (
-                      <Face
-                        key={member.user_id}
-                        name={memberLabel(byId[member.user_id], member.user_id)}
-                        src={avatarFor(member.user_id)}
-                        tint={avatarTintFor(member.user_id)}
-                        size="small"
-                      />
-                    ))}
-                  </FaceStack>
-                </span>
-                {people.length > FACES_SHOWN ? (
-                  <span className="fr:text-meta fr:text-text-muted">
-                    {SIDE_PANE_WORDS.andMore(people.length - FACES_SHOWN)}
-                  </span>
-                ) : null}
-                <div className="fr:flex fr:ml-auto">
-                  <LinkButton
-                    label={SIDE_PANE_WORDS.seeAll}
-                    size="meta"
-                    onClick={onSeeMembers}
-                  />
-                </div>
-              </div>
-            </>
-          ) : null}
+            }
+          />
         </div>
-      </div>
-    </Pane>
-  );
-}
+        <div role="listitem" className={SETTING_ROW_CLASS}>
+          <span className="fr:text-label fr:font-medium">
+            {SIDE_PANE_WORDS.pinToTop}
+          </span>
+          <Switch
+            label={SIDE_PANE_WORDS.pinToTop}
+            checked={pin.pinned}
+            disabled={!pin.known}
+            onCheckedChange={pin.set}
+          />
+        </div>
+        <DisplayRows channelId={channelId} canLock={canLockDisplay} />
+        {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
+      </Group>
 
-/**
- * Where a channel's Reports row goes: Settings › Chapter › Chat's report
- * queue, showing only this channel's (`?item=`, #7899 row 14).
- */
-function channelReportsAddress(channelId: string): string {
-  const page = settingsPagePath(settingsPageById("chapter-chat"));
-  return `${page}?view=reports&item=${encodeURIComponent(channelId)}`;
+      <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
+      <Group role="group" aria-label={CHANNEL_SETTINGS_COPY.permissions}>
+        <dl className="fr:m-0">
+          {access(details.see)}
+          {access(details.post)}
+          <ChannelFact label={SIDE_PANE_WORDS.category}>
+            {category.coming ? (
+              <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
+                {editing ? (
+                  <SkeletonControl size="chip" width="pill" />
+                ) : (
+                  <SkeletonWords size="label" width="medium" />
+                )}
+              </Skeleton>
+            ) : editing ? (
+              <Picker<string>
+                size="chip"
+                label={SIDE_PANE_WORDS.category}
+                disabled={edit.busy}
+                value={category.value}
+                options={category.options}
+                onChange={category.onChange}
+              />
+            ) : (
+              <span className="fr:text-label">{category.name}</span>
+            )}
+          </ChannelFact>
+          {matching?.coming ? (
+            <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
+              <SkeletonWords size="label" width="medium" />
+            </ChannelFact>
+          ) : matching ? (
+            <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
+              <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+                <StatusSymbol {...matching.status} />
+                {matching.match ? (
+                  <LinkButton
+                    label={matching.match.label}
+                    track="details-pane: match category label"
+                    size="meta"
+                    disabled={edit.busy}
+                    onClick={matching.match.onMatch}
+                  />
+                ) : null}
+              </span>
+            </ChannelFact>
+          ) : null}
+        </dl>
+      </Group>
+
+      {editing ? <ChannelSettingsGroup channel={channel} edit={edit} /> : null}
+
+      {onFirstTry(members) ? (
+        <Skeleton
+          label={SIDE_PANE_WORDS.membersLoading}
+          className="fr:flex fr:flex-col fr:gap-3"
+        >
+          <SkeletonHeading />
+          <span aria-hidden="true">
+            <FaceStack>
+              {Array.from({ length: FACES_SHOWN }, (_, at) => (
+                <SkeletonFace key={at} size="small" />
+              ))}
+            </FaceStack>
+          </span>
+        </Skeleton>
+      ) : members.data ? (
+        <>
+          <SectionHeader
+            title={SIDE_PANE_WORDS.members}
+            count={people.length}
+          />
+          <div className="fr:flex fr:items-center fr:gap-3">
+            <span aria-hidden="true">
+              <FaceStack>
+                {people.slice(0, FACES_SHOWN).map((member) => (
+                  <Face
+                    key={member.user_id}
+                    name={memberLabel(byId[member.user_id], member.user_id)}
+                    src={avatarFor(member.user_id)}
+                    tint={avatarTintFor(member.user_id)}
+                    size="small"
+                  />
+                ))}
+              </FaceStack>
+            </span>
+            {people.length > FACES_SHOWN ? (
+              <span className="fr:text-meta fr:text-text-muted">
+                {SIDE_PANE_WORDS.andMore(people.length - FACES_SHOWN)}
+              </span>
+            ) : null}
+            <div className="fr:flex fr:ml-auto">
+              <LinkButton
+                label={SIDE_PANE_WORDS.seeAll}
+                size="meta"
+                onClick={onSeeMembers}
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 /**

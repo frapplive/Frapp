@@ -91,10 +91,12 @@ export function DeleteBackworkDialog({
   row,
   hold,
   onClose,
+  onDeleted,
 }: {
   row: LibraryRow | null;
   hold: string | null;
   onClose: () => void;
+  onDeleted: (resourceId: string) => void;
 }) {
   const remove = useDeleteBackworkResource();
   return (
@@ -119,10 +121,12 @@ export function DeleteBackworkDialog({
             unmet={hold}
             onClick={() => {
               if (!row || hold) return;
-              remove.mutate(row.resource.id, {
+              const { id } = row.resource;
+              remove.mutate(id, {
                 onSuccess: () => {
                   toast({ line: BACKWORK_WORDS.deleted });
                   onClose();
+                  onDeleted(id);
                 },
                 onError: (error) =>
                   errorToast({

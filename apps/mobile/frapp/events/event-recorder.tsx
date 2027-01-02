@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { useRecorderPage } from "@repo/hooks/recorder-page";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -10,7 +9,6 @@ import { useMeetGate } from "../ask/meet-sheet";
 import { RecordingNotes } from "../minutes/notes";
 import { NoteComposer, recorderBar } from "../minutes/recorder-bar";
 import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
-import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { Button } from "@repo/ui/phone/button";
@@ -117,7 +115,6 @@ export function useEventRecorder({
   /** Shows them: where a note saved from another tab leads. */
   onViewNotes: () => void;
 }): EventRecorder {
-  const router = useRouter();
   const { screenReader } = useUi();
   const { isOffline } = useConnection();
   const ai = useAiSurfaces();
@@ -134,10 +131,6 @@ export function useEventRecorder({
     isOffline,
     gate: { ensureConsent, asking },
     place: recorderPlace,
-    openOther: (other) =>
-      router.push(
-        other.eventId ? eventPath(other.eventId) : minutesPath(other.meetingId),
-      ),
     toasts,
     undoMillis: actionToastMillis,
   });

@@ -14,6 +14,7 @@ import {
   statusOf,
   throwUnlessOk,
 } from "@repo/api-sdk";
+import { useServesChapterFeatures } from "./tenant-kind";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -72,12 +73,14 @@ export function useMyPoints(
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...myPointsQuery(client, chapterId, window, semesterArchiveId),
     // Matches every other read in this file: without an active chapter the
     // request cannot resolve a scope, and an ungated fetch would surface as a
     // page-level error rather than the "no chapter selected" empty state.
-    enabled: (options?.enabled ?? true) && !!chapterId,
+    // A council has no points, and the API refuses it.
+    enabled: (options?.enabled ?? true) && !!chapterId && servesChapter,
   });
 }
 

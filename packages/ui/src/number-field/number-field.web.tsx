@@ -72,7 +72,8 @@ export function NumberField(all: NumberFieldProps) {
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
-    if (event.defaultPrevented) return;
+    // A window marks an Escape used as it holds it for the field in it.
+    if (event.defaultPrevented && event.key !== "Escape") return;
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       step(event.key === "ArrowUp" ? 1 : -1);

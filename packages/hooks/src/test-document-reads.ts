@@ -71,5 +71,11 @@ export function documentReadMocks(source: {
     }),
     useHeldDocument: () => undefined,
     useRereadFolders: () => async () => ({ data: undefined }),
+    useFolderNameNow: () => async (id: string | null) =>
+      id === null
+        ? null
+        : (source.data as ResourcesData).folderRows?.find(
+            (folder) => folder.id === id,
+          )?.name,
   };
 }

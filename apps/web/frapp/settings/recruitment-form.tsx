@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FocusEvent } from "react";
 import {
   withQuestionType,
   isChoiceQuestion,
@@ -42,7 +42,6 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -54,12 +53,13 @@ import { Footnote } from "./footnote";
 import { SavedField } from "./saved-field";
 import { SkeletonSection } from "./skeleton-section";
 import { CopyButton } from "@repo/ui/web/copy-button";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 
 /**
- * Settings › Chapter › Recruitment › Sign-up form on web (3F9, #7451):
- * today's form settings moved over. Taking interest, its link with a copy
+ * The chapter's sign-up form on web (3F9, #7451), in Settings › Chapter ›
+ * Recruitment and over Recruitment's Sign-ups: taking interest, its link with a copy
  * and a QR code, the referrer question, the blurb, the chapter's own
- * questions (each a step of its own: `&item=<questionId>`, or `new`), a QR
+ * questions (each a level under it, at an address of the page's own), a QR
  * code per place it's shared, and Replace form. Every setting saves on its
  * own; `rush:manage` changes them. The phone's is
  * `apps/mobile/frapp/settings/recruitment-form.tsx`.
@@ -126,11 +126,14 @@ function LinkTools({
 
 const VIEW_CLASS = "fr:flex fr:flex-col fr:gap-5";
 
-export function InterestFormView({ item }: { item?: string }) {
+export function InterestFormView({
+  onOpenQuestion: openQuestion,
+}: {
+  /** Opens one of its questions, or `NEW_QUESTION`, as a level under it. */
+  onOpenQuestion: (item: string) => void;
+}) {
   const editor = useInterestFormEditor({ tell });
   const { isOffline } = useNetwork();
-  // The question open as a step of its own: its id, or `new`.
-  const [step, setStep] = useState<string | null>(item ?? null);
   const [replacing, setReplacing] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
     null,
@@ -161,20 +164,11 @@ export function InterestFormView({ item }: { item?: string }) {
   ) : null;
   if (!editor.settings) return failed;
   const form = editor.form;
-  if (!form || step) {
+  if (!form) {
     return (
       <div className={VIEW_CLASS}>
         {failed}
-        {form && step ? (
-          <QuestionStep
-            key={step}
-            item={step}
-            editor={editor}
-            onBack={() => setStep(null)}
-          />
-        ) : (
-          <EmptyLine line={WORDS.form.nphc} />
-        )}
+        <EmptyLine line={WORDS.form.nphc} />
       </div>
     );
   }
@@ -249,7 +243,9 @@ export function InterestFormView({ item }: { item?: string }) {
                 <Group>
                   <EmptyPlace
                     place="questions"
-                    onAdd={manage ? () => setStep(NEW_QUESTION) : undefined}
+                    onAdd={
+                      manage ? () => openQuestion(NEW_QUESTION) : undefined
+                    }
                     unmet={addQuestionUnmet(editor, isOffline)}
                   />
                 </Group>
@@ -260,7 +256,7 @@ export function InterestFormView({ item }: { item?: string }) {
                       key={question.id}
                       title={question.title}
                       meta={questionSummary(question)}
-                      onOpen={() => setStep(question.id)}
+                      onOpen={() => openQuestion(question.id)}
                       trailing={<RowArrow />}
                     />
                   ))}
@@ -272,7 +268,7 @@ export function InterestFormView({ item }: { item?: string }) {
                   <Button
                     label={WORDS.form.addQuestion}
                     symbol="plus"
-                    onClick={() => setStep(NEW_QUESTION)}
+                    onClick={() => openQuestion(NEW_QUESTION)}
                     unmet={addQuestionUnmet(editor, isOffline)}
                   />
                 </div>
@@ -378,18 +374,48 @@ export function InterestFormView({ item }: { item?: string }) {
 type Editor = ReturnType<typeof useInterestFormEditor>;
 
 /**
- * One question, a step inside the form's view: its words, its kind, its
- * options, whether it's required. Each change saves the whole list once
- * the question is ready; until then the reason shows under it.
+ * One question of the form, or `NEW_QUESTION`. The page it is a level of draws
+ * the arrow back to the form.
  */
-function QuestionStep({
+export function QuestionView({
+  item,
+  onGone,
+}: {
+  item: string;
+  /** It was deleted. */
+  onGone: () => void;
+}) {
+  const editor = useInterestFormEditor({ tell });
+  const loading = editor.shows === "loading";
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}
+      {loading ? (
+        <Skeleton label={WORDS.form.loading}>
+          <SkeletonSection rows={2} row={{}} />
+        </Skeleton>
+      ) : editor.form ? (
+        <Question item={item} editor={editor} onGone={onGone} />
+      ) : editor.settings ? (
+        <EmptyLine line={WORDS.form.nphc} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Its words, its kind, its options, whether it's required. Each change saves
+ * the whole list once the question is ready; until then the reason shows
+ * under it.
+ */
+function Question({
   item,
   editor,
-  onBack,
+  onGone,
 }: {
   item: string;
   editor: Editor;
-  onBack: () => void;
+  onGone: () => void;
 }) {
   const { isOffline } = useNetwork();
   const locked = !editor.access.manage || isOffline;
@@ -398,26 +424,24 @@ function QuestionStep({
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
-  const back = (
-    <div className="fr:mb-2">
-      <LinkButton label={WORDS.form.title} symbol="back" onClick={onBack} />
-    </div>
-  );
-  if (!draft) {
-    return (
-      <div>
-        {back}
-        <EmptyLine line={WORDS.questionGone} />
-      </div>
-    );
-  }
+  const restored = useRef<HTMLDivElement>(null);
+  const leaveField = (event: FocusEvent) =>
+    question.leaveField(restored.current?.contains(event.relatedTarget));
+  if (!draft) return <EmptyLine line={WORDS.questionGone} />;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
-      {back}
+    <>
       <SectionHeader
         title={question.onForm ? WORDS.question : WORDS.newQuestion}
         action={role ? <ViewOnly why={role} /> : undefined}
       />
+      {question.restored ? (
+        <div ref={restored}>
+          <DraftRestored
+            onDiscard={question.discard}
+            disabled={editor.pending}
+          />
+        </div>
+      ) : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
           <LockedValue why={role} tone="body">
@@ -429,9 +453,11 @@ function QuestionStep({
             maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
             placeholder={WORDS.questionPlaceholder}
             disabled={locked}
-            autoFocus={!question.onForm}
+            // Leaving the field saves it, so a restored one waits to be
+            // pressed: looking at it sends nothing.
+            autoFocus={!question.onForm && !question.restored}
             onChange={(event) => question.setTitle(event.target.value)}
-            onBlur={() => question.commit(draft)}
+            onBlur={leaveField}
           />
         )}
       </Field>
@@ -496,7 +522,7 @@ function QuestionStep({
                 onChange={(event) =>
                   question.setOption(option.id, event.target.value)
                 }
-                onBlur={() => question.commit(draft)}
+                onBlur={leaveField}
               />
               <IconButton
                 symbol="close"
@@ -543,10 +569,12 @@ function QuestionStep({
         onOpenChange={setDeleting}
         onConfirm={() =>
           void editor.deleteQuestion(draft.id).then((gone) => {
-            if (gone) onBack();
+            if (!gone) return;
+            question.forget();
+            onGone();
           })
         }
       />
-    </div>
+    </>
   );
 }

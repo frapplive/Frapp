@@ -1,13 +1,6 @@
 "use client";
 
 import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import {
   DIRECTORY_WORDS as WORDS,
   useMemberByUserId,
   useMemberDisplayNames,
@@ -41,7 +34,6 @@ import {
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { ADJUST_WORDS } from "@repo/hooks/points-tools";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
@@ -50,19 +42,16 @@ import {
   MuteDialog,
   TimeOutDialog,
 } from "../chat/moderation-dialogs";
-import { PointLines } from "../profile/point-lines";
 import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
+import { memberPointsAddress } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
-import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Group } from "@repo/ui/web/group";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonNameCard, SkeletonRow } from "@repo/ui/web/skeleton";
-import { SectionHeader } from "@repo/ui/web/section-header";
+import { Skeleton, SkeletonNameCard } from "@repo/ui/web/skeleton";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
@@ -74,21 +63,18 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { copyText } from "@repo/ui/web/copy";
 import { FactRow } from "@repo/ui/web/fact";
-import { useRouter } from "@repo/ui/web/page-move";
-
-/** The way back from a step inside the card, for whoever holds its Escape. */
-export type MemberCardStepBack = RefObject<(() => void) | null>;
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 /**
- * A member's card: the one place another member is read on web. A name in
- * chat, a row of a channel's members and a row of the Directory all float it
- * beside what was pressed (`chat/member-popout.tsx`), as Discord's member
- * card. Who they are is the name card the phone's member page and your
+ * A member's card: the one place another member is read on web. Whatever
+ * names them floats it beside what was pressed (`member-popout.tsx`), as
+ * Discord's member card. Who they are is the name card the phone's member page and your
  * own Profile lead with (#9146), with Close in its corner; then Message, and
  * "..." beside it; then what they share as one short list (each email and
  * number with Copy), Points last with their place as its hover word. For an
- * officer who reads the ledger, Points opens their history in the card, with
- * Back.
+ * officer who reads the ledger, Points opens their history at the side
+ * (`member-points.tsx`), where a semester of it is readable; Message opens the
+ * conversation there.
  *
  * There is no Call or Text: a phone link has nowhere to go on a computer
  * (Paul, 2026-12-17: "why do we have call and text options when you can't
@@ -102,15 +88,12 @@ export function MemberCard({
   userId,
   dir,
   onClose,
-  stepBackRef,
 }: {
   userId: string;
   dir: Directory;
   onClose: () => void;
-  /** Filled while the card shows a step inside it: what Escape does there. */
-  stepBackRef?: MemberCardStepBack;
 }) {
-  const router = useRouter();
+  const open = useOpen();
   const modules = useChapterModules();
   // Read here as well as in the page's hook (one cached read), so the plain
   // "..." can offer Copy for what the card shows.
@@ -121,7 +104,10 @@ export function MemberCard({
     userId,
     viewerId: dir.viewerId,
     name: shownName,
-    openChannel: (channelId) => router.push(chatAddress(channelId, "direct")),
+    openChannel: (channelId) => {
+      onClose();
+      open(chatAddress(channelId, "direct"), "side");
+    },
     say: SAY,
   });
   const contact = memberContactCopy({ ...known, ...read });
@@ -205,7 +191,6 @@ export function MemberCard({
         onAddRole={
           givable.length > 0 && profile ? () => setAsking("role") : undefined
         }
-        stepBackRef={stepBackRef}
         onClose={onClose}
       />
       {profile ? (
@@ -306,7 +291,6 @@ function MemberBody({
   dir,
   messaging,
   onAddRole,
-  stepBackRef,
   onClose,
 }: {
   member: MemberPageMember;
@@ -315,7 +299,6 @@ function MemberBody({
   messaging: Messaging;
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
-  stepBackRef?: MemberCardStepBack;
   onClose: () => void;
 }) {
   const words = usePointWords();
@@ -324,58 +307,14 @@ function MemberBody({
   const userId = member.user_id;
   const { name } = page;
   const body = useMemberBody(member, dir, onAddRole);
-  // An officer who reads the ledger opens their points history in the card.
+  // Theirs to open, for an officer who reads the ledger.
   const history = useMemberPointsHistory(
     userId,
     memberHistoryAsked(member, dir),
   );
-  const [showsHistory, setShowsHistory] = useState(false);
-  // Swapping the card's view takes the focused control away, so focus
-  // moves to the control that swaps back (Back, then Points), keeping it
-  // inside the card, where the next Tab would otherwise close it.
-  const swapped = useRef(false);
-  const backRef = useRef<HTMLButtonElement>(null);
-  const pointsRef = useRef<HTMLButtonElement>(null);
-  const swapTo = (history: boolean) => {
-    swapped.current = true;
-    setShowsHistory(history);
-  };
-  useEffect(() => {
-    if (!swapped.current) return;
-    swapped.current = false;
-    (showsHistory ? backRef : pointsRef).current?.focus();
-  }, [showsHistory]);
-  // Escape in the history steps back to the card, as Back does (#8216).
-  const inHistory = showsHistory && history.shown;
-  useEffect(() => {
-    if (!stepBackRef || !inHistory) return;
-    stepBackRef.current = () => swapTo(false);
-    return () => {
-      stepBackRef.current = null;
-    };
-  }, [stepBackRef, inHistory]);
+  const router = useRouter();
   const points = memberCardPoints(body.points, history.shown);
   const { state: messageState, pending: messagePending, message } = messaging;
-
-  if (inHistory) {
-    return (
-      <>
-        <CardTop onClose={onClose}>
-          <IconButton
-            symbol="back"
-            ref={backRef}
-            label={CONTROL_WORDS.back}
-            size="small"
-            onClick={() => swapTo(false)}
-          />
-          <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-label fr:font-semibold fr:text-text">
-            {name}
-          </h2>
-        </CardTop>
-        <PointsHistory history={history} />
-      </>
-    );
-  }
 
   return (
     <>
@@ -475,14 +414,20 @@ function MemberBody({
           ))}
           {points ? (
             <FactRow
-              ref={pointsRef}
               plain
               label={WORDS.points(words)}
               value={points.total}
               word={points.place}
               opens
               track="Points"
-              onPress={history.shown ? () => swapTo(true) : undefined}
+              onPress={
+                history.shown
+                  ? () => {
+                      onClose();
+                      router.push(memberPointsAddress(userId));
+                    }
+                  : undefined
+              }
             />
           ) : null}
         </div>
@@ -510,61 +455,11 @@ function CloseCard({
 }
 
 /** The card's top where there is no name card to hold Close. */
-function CardTop({
-  onClose,
-  children,
-}: {
-  onClose: () => void;
-  children?: ReactNode;
-}) {
+function CardTop({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fr:flex fr:items-center fr:gap-2">
-      {children}
-      <span className="fr:ml-auto fr:flex">
-        <CloseCard onClose={onClose} />
-      </span>
+    <div className="fr:flex fr:justify-end">
+      <CloseCard onClose={onClose} />
     </div>
-  );
-}
-
-/**
- * Another member's points (R15Profile; 3D7, #7439), opened from Points in
- * their card: for an officer who reads the ledger, every line behind their
- * number this semester, as your own Points tab draws yours
- * (`useMemberPointsHistory`). Adjust is in the card's "..." (#7898 row 6).
- */
-function PointsHistory({
-  history,
-}: {
-  history: ReturnType<typeof useMemberPointsHistory>;
-}) {
-  const words = usePointWords();
-  const { read, lines } = history;
-  return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader
-        title={PROFILE_RECORDS_WORDS.history}
-        count={lines.length > 0 ? lines.length : undefined}
-      />
-      {read.isError && read.data === undefined ? (
-        <ErrorCard
-          title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
-          error={read.error}
-          onRetry={() => void read.refetch()}
-          retrying={read.isFetching}
-        />
-      ) : read.data === undefined ? (
-        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading(words)}>
-          <SkeletonRow lead="thing" />
-        </Skeleton>
-      ) : lines.length === 0 ? (
-        <Group>
-          <EmptyPlace place="pointsHistory" />
-        </Group>
-      ) : (
-        <PointLines lines={lines} />
-      )}
-    </section>
   );
 }
 

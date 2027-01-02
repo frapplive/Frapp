@@ -8,6 +8,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
 import {
+  eventMinutesRead,
   useEventMinutes,
   useEventMinutesComing,
   useMeetingMinutes,
@@ -22,6 +23,9 @@ const state = vi.hoisted(() => ({
   meetingError: null as unknown,
   marks: [] as unknown[],
   tracking: [] as unknown[],
+  /** The list is what the chapter's whole one held, its own still read. */
+  fromList: false,
+  viewer: "me" as string | null,
   on: true,
   chapterRead: true,
   /** The reads still out are on their first try. */
@@ -50,7 +54,7 @@ const query = (data: unknown, error: unknown = null) => ({
 vi.mock("./use-now", () => ({
   useNow: () => Date.parse("2026-12-01T12:00:00Z"),
 }));
-vi.mock("./use-user", () => ({ useViewerUserId: () => "me" }));
+vi.mock("./use-user", () => ({ useViewerUserId: () => state.viewer }));
 vi.mock("./use-members", () => ({
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => (id === "poster" ? "Elias Brandt" : null),
@@ -82,7 +86,11 @@ vi.mock("./use-meetings", () => ({
     state.enabled.push(options.enabled !== false);
     return options.enabled === false
       ? query(undefined)
-      : query(state.list, state.listError);
+      : {
+          ...query(state.list, state.listError),
+          isPlaceholderData: state.fromList,
+          isFetching: state.fromList,
+        };
   },
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
@@ -177,6 +185,8 @@ beforeEach(() => {
     },
     { event: null, tasks: [] },
   ];
+  state.fromList = false;
+  state.viewer = "me";
   state.on = true;
   state.chapterRead = true;
   state.firstTry = false;
@@ -189,10 +199,9 @@ beforeEach(() => {
 describe("useEventMinutes", () => {
   it("is none for an event with no minutes, or only a draft", () => {
     state.list = [];
-    expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
-      status: "none",
-      reading: false,
-    });
+    expect(
+      renderHook(() => useEventMinutes("e1")).result.current,
+    ).toMatchObject({ status: "none", reading: false });
     // Someone else's draft is theirs until it posts.
     state.list = [{ id: "m1", status: "draft", created_by: "poster" }];
     state.meeting = meeting({ status: "draft", can_edit: true });
@@ -432,10 +441,32 @@ describe("useEventMinutes", () => {
 
   it("is none, reading nothing, while the chapter has meetings off", () => {
     state.on = false;
-    expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
-      status: "none",
-    });
+    const none = renderHook(() => useEventMinutes("e1")).result.current;
+    expect(none).toMatchObject({ status: "none" });
+    expect(eventMinutesRead(none)).toBe(true);
     expect(state.enabled).not.toContain(true);
+  });
+
+  it("isn't known to have none until the chapter, the viewer and its own list are read", () => {
+    const known = () => {
+      const minutes = renderHook(() => useEventMinutes("e1")).result.current;
+      expect(minutes.status).toBe("none");
+      return eventMinutesRead(minutes);
+    };
+    state.list = [];
+    expect(known()).toBe(true);
+    // Whether the chapter has meetings on isn't read yet.
+    Object.assign(state, { on: false, chapterRead: false, firstTry: true });
+    expect(known()).toBe(false);
+    Object.assign(state, { on: true, chapterRead: true, firstTry: false });
+    // A draft, and not yet whose page this is.
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.viewer = null;
+    expect(known()).toBe(false);
+    state.viewer = "me";
+    state.list = [];
+    state.fromList = true;
+    expect(known()).toBe(false);
   });
 
   it("counts no topics for notes with no topic headings", () => {
@@ -638,5 +669,18 @@ describe("useMeetingMinutes (#7809)", () => {
       .result.current;
     expect(moved.page.status).toBe("loading");
     expect(moved.elsewhere?.event_id).toBe("e1");
+  });
+
+  it("says they have no agenda and no people only once they are read", () => {
+    const status = () =>
+      renderHook(() => useMeetingMinutesPart("m1", "people")).result.current
+        .page.status;
+    state.meeting = undefined;
+    expect(status()).toBe("loading");
+    state.meetingError = { status: 500 };
+    expect(status()).toBe("error");
+    state.meetingError = null;
+    state.meeting = meeting({ event_id: null });
+    expect(status()).toBe("gone");
   });
 });

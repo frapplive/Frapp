@@ -1,56 +1,39 @@
 import {
-  minutesOpening,
-  minutesOpeningWebHref,
-  type MeetingSummary,
-} from "@repo/hooks";
-import {
   askSourceOpenTarget,
+  backworkFileWebHref,
   frappLinkWebHref,
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
+import type { OpensAt } from "@repo/ui/web/page-move";
 import { chatDeepLink } from "@/lib/chat/chat-links";
-import {
-  POINTS_STANDINGS_HREF,
-  standingHref,
-} from "@/lib/standing/standing-doors";
-import { PLACE_PATHS } from "../shell/pages";
+import { POINTS_STANDINGS_HREF } from "@/lib/standing/standing-doors";
+import { PLACE_PATHS, profilePath } from "../shell/pages";
+import { CALENDAR_TASKS_PATH } from "../tasks/task-paths";
 
 /**
- * Where each live-data source opens in the new app. Dues has no page: its
- * front end is gone until dues is built (Paul, 2026-12-14, #7928), so a dues
- * source is plain text (`askSourceOpenTarget` says so for both apps). A member's
- * tasks are Calendar's Tasks.
+ * Where each live-data source opens. Dues has no page: its front end is gone
+ * until dues is built (Paul, 2026-12-14, #7928), so a dues source is plain
+ * text (`askSourceOpenTarget` says so for both apps).
  */
 const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
   members: PLACE_PATHS.directory,
   events: PLACE_PATHS.calendar,
-  // Your own points panel, an address today's page opens
-  // (`LEGACY_ADDRESS_PARAMS`) until the new one learns it, and the Directory
-  // ranked by points, which the new Directory reads (`?sort=points`, 3D2).
-  points: standingHref("points"),
+  // Your own, and the Directory ranked by points.
+  points: profilePath("points"),
   standings: POINTS_STANDINGS_HREF,
   dues: null,
-  tasks: PLACE_PATHS.calendar,
+  tasks: CALENDAR_TASKS_PATH,
 };
 
 /**
- * Where a source opens in the new app, or null when it opens no page: the
- * document in Resources, the meeting's minutes, the message in its channel
- * or its thread, or the page its live data came from. Which sources open at all is
- * `askSourceOpenTarget`, shared with the phone and today's web; the
- * document's address is the app's one link shape (`frappLinkWebHref`), and a
- * message's is chat's (`chatDeepLink`). Minutes open where a press on them opens anywhere
- * in the new look (3B12, #7290; `minutesOpening`): posted on their
- * meeting's page, a draft in the editor, found in `minutes` (the list
- * `useMinutesMeetings` reads); minutes not in it yet keep their own
- * `/meetings/<id>`, which the new look hands on the same way
- * (`events/meeting-address.tsx`). A backwork file downloads instead.
+ * The address of what a source is, or null when it opens nothing: the file,
+ * the minutes, the message in its channel or its thread, or the page its live
+ * data came from. Which sources open at all is `askSourceOpenTarget`, shared
+ * with the phone. `opens-as.ts` says where each opens, and `askSourceAt`
+ * where a message does.
  */
-export function askSourceHref(
-  source: AskSource,
-  minutes?: ReadonlyMap<string, Pick<MeetingSummary, "event_id" | "status">>,
-): string | null {
+export function askSourceHref(source: AskSource): string | null {
   const target = askSourceOpenTarget(source);
   if (!target) return null;
   switch (target.type) {
@@ -60,18 +43,12 @@ export function askSourceHref(
         kind: "document",
         document_id: target.document_id,
       });
-    case "meeting": {
-      const meeting = minutes?.get(target.meeting_id);
-      if (meeting) {
-        const opening = minutesOpening(target.meeting_id, meeting);
-        if (opening.kind !== "today") return minutesOpeningWebHref(opening);
-      }
+    case "meeting":
       return frappLinkWebHref({
         id: source.id,
         kind: "minutes",
         meeting_id: target.meeting_id,
       });
-    }
     case "message":
       return chatDeepLink({
         channelId: target.channel_id,
@@ -81,6 +58,13 @@ export function askSourceHref(
     case "page":
       return PAGE_PATHS_BY_SOURCE[target.page];
     case "backwork":
-      return null;
+      return backworkFileWebHref(target.backwork_id);
   }
 }
+
+/**
+ * Where a source opens, for the one its address leaves open: a message's
+ * conversation is read in the middle, where one picked by name is gone to.
+ */
+export const askSourceAt = (source: AskSource): OpensAt | undefined =>
+  askSourceOpenTarget(source)?.type === "message" ? "middle" : undefined;

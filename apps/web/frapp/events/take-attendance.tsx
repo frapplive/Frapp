@@ -32,7 +32,6 @@ import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "@repo/ui/web/segments";
@@ -46,6 +45,7 @@ import {
 } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
 import { useRouter } from "@repo/ui/web/page-move";
+import { PersonRow } from "./person-press";
 
 const tell = tellAs("take-attendance: line");
 
@@ -141,12 +141,14 @@ function RollCall({ page }: { page: Ready }) {
         <EmptyLine line={TAKE_ATTENDANCE_WORDS.nobody} />
       ) : (
         <>
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder={TAKE_ATTENDANCE_WORDS.find}
-            label={TAKE_ATTENDANCE_WORDS.find}
-          />
+          <div className="fr:shrink-0">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder={TAKE_ATTENDANCE_WORDS.find}
+              label={TAKE_ATTENDANCE_WORDS.find}
+            />
+          </div>
           {found ? (
             <section className="fr:flex fr:flex-col fr:gap-2">
               <SectionHeader
@@ -279,7 +281,8 @@ function MarkRow({
     />
   );
   return (
-    <Row
+    <PersonRow
+      userId={person.userId}
       // A narrow pane puts the three choices under the name.
       trailingFolds
       // "8 of 10 hours by Saturday, January 9" is two lines in the side pane.

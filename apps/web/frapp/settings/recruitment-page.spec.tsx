@@ -1,6 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
+import { goBack } from "@/tests/in-shell";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { RUSH_SETTINGS_COPY } from "@repo/validation";
 
@@ -28,7 +31,6 @@ const state = vi.hoisted(() => ({
   form: null as unknown,
   voting: {} as Record<string, unknown>,
   search: "",
-  consumed: vi.fn(),
   seen: vi.fn(),
   scrollWithin: vi.fn(),
 }));
@@ -45,10 +47,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/settings/chapter/recruitment",
   useSearchParams: () => new URLSearchParams(state.search),
-}));
-vi.mock("@/lib/address/address", async (original) => ({
-  ...(await original<typeof import("@/lib/address/address")>()),
-  consumeAddressParam: state.consumed,
 }));
 vi.mock("@repo/ui/web/scroll-within", () => ({
   scrollWithin: state.scrollWithin,
@@ -194,7 +192,16 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useInterestFormSettings: () => query(state.form, state.formFailed),
-  useUpdateInterestForm: () => mutation(state.formUpdate),
+  // No save is ever still out here: the model's own spec holds those.
+  useInterestFormQuestions: (settings?: { form?: { questions: unknown[] } }) =>
+    settings?.form?.questions ?? [],
+  // A change to the questions is told the list as it is when it is sent.
+  useUpdateInterestForm: () =>
+    mutation((change) =>
+      state.formUpdate(
+        typeof change === "function" ? change(QUESTIONS) : change,
+      ),
+    ),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(state.removeLabel),
   useReplaceInterestForm: () => ({
@@ -228,6 +235,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 
 import { RecruitmentPage } from "./recruitment-page";
 
+const QUESTIONS = [
+  { id: "q1", type: "short_answer", title: "Major", required: false },
+];
 const FORM = {
   offered: true,
   labels: [
@@ -241,14 +251,13 @@ const FORM = {
     blurb: null,
     ask_referrer: false,
     updated_at: "",
-    questions: [
-      { id: "q1", type: "short_answer", title: "Major", required: false },
-    ],
+    questions: QUESTIONS,
   },
 };
 
 describe("Settings › Chapter › Recruitment", () => {
   beforeEach(() => {
+    dropAllKeptDrafts();
     state.permissions = MANAGE;
     state.on = true;
     state.offline = false;
@@ -275,13 +284,14 @@ describe("Settings › Chapter › Recruitment", () => {
     state.stagesSave.mockResolvedValue(STAGES);
     toast.mockReset();
     state.search = "";
-    state.consumed.mockReset();
     state.scrollWithin.mockReset();
   });
 
   it("opens at the card channel a notice named, and reads that notice (#8526)", () => {
-    state.search = "setting=card-channel";
-    const { container } = render(<RecruitmentPage />);
+    const { container } = inSettings(
+      "/settings/chapter/recruitment?setting=card-channel",
+      (level) => <RecruitmentPage {...level} />,
+    );
     expect(state.scrollWithin.mock.calls).toEqual([
       [
         container.querySelector('[data-setting="card-channel"]'),
@@ -290,7 +300,7 @@ describe("Settings › Chapter › Recruitment", () => {
     ]);
     expect(state.scrollWithin.mock.calls[0]![0]).not.toBeNull();
     // The row leaves the address, so Back from a tool doesn't scroll again.
-    expect(state.consumed.mock.calls).toEqual([["setting", "card-channel"]]);
+    expect(window.location.search).toBe("");
     expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
       enabled: true,
     });
@@ -299,7 +309,6 @@ describe("Settings › Chapter › Recruitment", () => {
   it("stays at its top when the address names no row", () => {
     render(<RecruitmentPage />);
     expect(state.scrollWithin).not.toHaveBeenCalled();
-    expect(state.consumed).not.toHaveBeenCalled();
   });
 
   it("draws nothing under the rules until they are in (#9265)", () => {
@@ -587,6 +596,23 @@ describe("Settings › Chapter › Recruitment", () => {
     });
   });
 
+  it("opens a question as a page under the form, with one way back (#7897)", async () => {
+    inSettings("/settings/chapter/recruitment?view=interest-form", (level) => (
+      <RecruitmentPage {...level} />
+    ));
+    const row = () => screen.findByRole("button", { name: /^Major/ });
+    await userEvent.click(await row());
+    expect(screen.getByLabelText("Question")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recruitment" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Sign-up form" }));
+    expect(await row()).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=interest-form");
+    // The browser's Back goes up one page too.
+    await userEvent.click(await row());
+    await goBack();
+    expect(await row()).toBeInTheDocument();
+  });
+
   it("holds a question back until it has words", async () => {
     render(<RecruitmentPage view="interest-form" item="new" />);
     await userEvent.click(screen.getByRole("switch", { name: "Required" }));
@@ -594,6 +620,90 @@ describe("Settings › Chapter › Recruitment", () => {
       screen.getByText("Write the question to save it."),
     ).toBeInTheDocument();
     expect(state.formUpdate).not.toHaveBeenCalled();
+  });
+
+  describe("a question that couldn't be saved", () => {
+    const press = async (name: RegExp | string) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+    const openForm = () =>
+      inSettings(
+        "/settings/chapter/recruitment?view=interest-form",
+        (level) => <RecruitmentPage {...level} />,
+      );
+
+    it("is there when a new one is opened again, until it is discarded", async () => {
+      state.formUpdate.mockRejectedValue(new Error("boom"));
+      openForm();
+      await press("Add a question");
+      await userEvent.type(screen.getByLabelText("Question"), "Hometown");
+      await press("Sign-up form");
+      expect(state.formUpdate).toHaveBeenCalled();
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("Hometown");
+      expect(screen.getByText("Draft restored")).toBeInTheDocument();
+      await press("Discard");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+      await press("Sign-up form");
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+      expect(screen.queryByText("Draft restored")).toBeNull();
+    });
+
+    it("keeps a change to one on the form, until it saves", async () => {
+      state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+      openForm();
+      await press(/^Major/);
+      await userEvent.type(screen.getByLabelText("Question"), " and year");
+      await press("Sign-up form");
+      await press(/^Major/);
+      expect(screen.getByLabelText("Question")).toHaveValue("Major and year");
+      await userEvent.click(screen.getByLabelText("Question"));
+      await userEvent.tab();
+      expect(state.formUpdate).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(screen.queryByText("Draft restored")).toBeNull(),
+      );
+    });
+
+    it.each([
+      [
+        "a click",
+        async () => {
+          await press("Discard");
+          expect(screen.getByLabelText("Question")).toHaveFocus();
+        },
+      ],
+      [
+        "the keyboard",
+        () => userEvent.keyboard("{Shift>}{Tab}{/Shift}{Enter}"),
+      ],
+    ])(
+      "is discarded with %s, from the field too, and not saved",
+      async (_, discard) => {
+        state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+        openForm();
+        await press(/^Major/);
+        await userEvent.type(screen.getByLabelText("Question"), " and year");
+        await press("Sign-up form");
+        await press(/^Major/);
+        await userEvent.type(screen.getByLabelText("Question"), " of study");
+        await discard();
+        expect(screen.getByLabelText("Question")).toHaveValue("Major");
+        expect(screen.queryByText("Draft restored")).toBeNull();
+        // Nor as the field is left after it.
+        await press("Sign-up form");
+        expect(state.formUpdate).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("isn't offered again once it saved", async () => {
+      openForm();
+      await press("Add a question");
+      await userEvent.type(screen.getByLabelText("Question"), "Hometown");
+      await press("Sign-up form");
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+    });
   });
 
   it("says a question that's gone", () => {

@@ -36,10 +36,8 @@ import { SkeletonSection } from "./skeleton-section";
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): New channel, the
  * chapter's categories (add, rename, delete, drag to arrange), then every
- * channel under its category, each opening its details in Chat, where an
- * officer changes it (#7899; R12 rule 3: a setting about one thing stays on
- * that thing). It
- * replaces Chat admin's Channels group (`chat-admin-page.tsx`).
+ * channel under its category, each opening its settings
+ * (`chapter-channel.tsx`).
  *
  * The phone's view is `apps/mobile/frapp/settings/chapter-channels.tsx`:
  * the same sections, words and order; the model is `@repo/hooks`'
@@ -48,7 +46,7 @@ import { SkeletonSection } from "./skeleton-section";
 export function ChannelsView({
   onOpenChannel,
 }: {
-  /** Opens a channel's details in Chat. */
+  /** Opens a channel's settings. */
   onOpenChannel: (channelId: string) => void;
 }) {
   const tree = useChannelTree();

@@ -72,6 +72,8 @@ export function EventExcuses({
               lead={<Face name={row.name} />}
               title={row.name}
               meta={row.meta}
+              // The reason is read whole before it is decided, and nowhere else.
+              wrap="whole"
               trailing={
                 row.mark ? (
                   <StatusSymbol

@@ -26,6 +26,7 @@ const { state, mutation } = vi.hoisted(() => {
     contactsRead: "ready" as "ready" | "loading" | "failed",
     tryAgain: vi.fn(),
     names: null as unknown,
+    opensVote: null as string | null,
     namesOf: null as string | null,
     form: null as unknown,
     formError: null as Error | null,
@@ -162,7 +163,12 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-bid-vote")>()),
   useRushBidVoteNames: (nameId: string | null) => {
     state.namesOf = nameId;
-    return { tabs: state.names, failed: false, tryAgain: vi.fn() };
+    return {
+      tabs: state.names,
+      voteId: state.opensVote,
+      failed: false,
+      tryAgain: vi.fn(),
+    };
   },
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
@@ -206,6 +212,7 @@ import {
 import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
 import { ProspectScreen } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { pressByLabel } from "@/test/press-by-label";
@@ -290,6 +297,7 @@ beforeEach(() => {
   state.notesLoading = false;
   state.contactsRead = "ready";
   state.names = null;
+  state.opensVote = null;
   state.namesOf = null;
   state.form = null;
   state.formError = null;
@@ -827,6 +835,28 @@ describe("how the chapter voted on a prospect (#7674)", () => {
         .filter((sheet) => sheet.props.open)
         .map(({ props }) => [props.title, props.meta]),
     ).toEqual([[BID_VOTE.whoVoted, "Owen Bradley"]]);
+  });
+
+  it("goes on to the vote from there, for whoever the API says may open it", async () => {
+    const link = () =>
+      tree!.root
+        .findAllByType(LinkButton)
+        .filter(({ props }) => props.label === BID_VOTE.openVote);
+    state.names = [{ answer: "yes", label: "Yes 0", people: [] }];
+    await show({ ...vote, viewer_sees_names: true, names_seen_by: "everyone" });
+    await act(async () => doors()[0]!.props.onPress());
+    expect(link()).toHaveLength(0);
+
+    state.opensVote = "v1";
+    await show({ ...vote, viewer_sees_names: true, names_seen_by: "everyone" });
+    await act(async () => doors()[0]!.props.onPress());
+    await act(async () => link()[0]!.props.onPress());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/bid-vote?vote=v1",
+    );
+    expect(
+      tree!.root.findAllByType(Sheet).filter((sheet) => sheet.props.open),
+    ).toEqual([]);
   });
 
   it("shows a count with no names behind it as nothing to open", async () => {

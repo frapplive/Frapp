@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { usePostingMoves } from "@repo/hooks/posting-moves";
@@ -29,50 +28,35 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { ConfirmDialog } from "./task-dialogs";
-import { useCalendarMoves } from "../calendar/calendar-moves";
-import {
-  PANEL_MARK,
-  panelAddress,
-  postingPanelAddress,
-  usePanelBack,
-} from "../calendar/calendar-panel";
+import { useAddress } from "../shell/use-address";
+import { postingEditPath, taskPagePath } from "./task-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
 /**
- * A task up for grabs opened from Calendar's Tasks (#7840), beside the list
- * (`/events?view=tasks&posting=<id>`) as a task opens there (#8003); in a
- * narrow window it takes the list's place. It is a task's card, opened.
- * Whoever may claim it gets Claim; a manager (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
+ * A task up for grabs (#7840), at `/events?view=tasks&posting=<id>`, which
+ * opens as a task does. It is a task's card, opened. Whoever may claim it gets Claim; a manager (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
  * beside it, Edit (the one task form, `posting` mode), and Take it down
  * under the ⋯, asked first. What it says is `usePostingPage` and what it
  * does `usePostingMoves` (`@repo/hooks`), which the phone's screen reads too.
  */
-export function PostingPage({
-  postingId,
-  narrow = false,
-}: {
-  postingId: string;
-  narrow?: boolean;
-}) {
-  const params = useSearchParams();
+export function PostingPage({ postingId }: { postingId: string }) {
+  const router = useRouter();
+  const { finish } = useAddress();
   const read = usePostingPage(postingId);
-  const panelBack = usePanelBack();
-  const go = useCalendarMoves();
-  const back = panelBack.onBack;
   const hold = usePaidWriteHold();
-  const docked = !narrow;
   // A posting that became a task opens that task in the posting's place,
-  // beside the same list: Back skips the posting, which is gone.
+  // in the same pane: Back skips the posting, which is gone.
   const moves = usePostingMoves({
     read,
     say: tellAs("posting-page: line"),
     openTask: (taskId) => {
-      if (taskId) go.step(panelAddress(params, { kind: "task", id: taskId }));
-      else back();
+      if (taskId) router.replace(taskPagePath(taskId));
+      else finish();
     },
-    leave: back,
+    leave: () => finish(),
   });
   const { page } = moves;
   const ready = page.status === "ready" ? page : null;
@@ -89,39 +73,28 @@ export function PostingPage({
       ]
     : [];
 
+  const title = ready?.posting.title ?? POSTING_PAGE_WORDS.title;
   return (
-    <Pane
-      width={docked ? "side" : "fill"}
-      aria-label={ready?.posting.title ?? POSTING_PAGE_WORDS.title}
-      {...{ [PANEL_MARK]: "" }}
-    >
+    <Pane aria-label={title}>
       <PaneHeader
-        compact={docked}
-        titleHidden={docked}
-        title={ready ? ready.posting.title : POSTING_PAGE_WORDS.title}
-        back={docked ? undefined : panelBack}
+        title={title}
+        // Its card says the title large, once there is one.
+        titleHidden={page.status !== "gone" && page.status !== "error"}
         action={
           ready?.canManage ? (
             <Button
               label={POSTING_PAGE_WORDS.edit}
               unmet={hold.hold}
-              onClick={() =>
-                go.open(
-                  postingPanelAddress(params, ready.posting.id, {
-                    edit: true,
-                  }),
-                )
-              }
+              onClick={() => router.push(postingEditPath(ready.posting.id))}
             />
           ) : undefined
         }
         more={more}
-        onClose={docked ? back : undefined}
       />
       <PaneBody>
         <PostingPageBody
           page={page}
-          onBack={() => go.close(panelAddress(params, null))}
+          onBack={() => finish()}
           busy={moves.busy}
           hold={hold.hold}
           claiming={moves.claiming}

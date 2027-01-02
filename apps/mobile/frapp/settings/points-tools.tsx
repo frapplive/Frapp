@@ -348,7 +348,10 @@ export function ServiceHistoryRow() {
 }
 
 export function ServiceHistoryScreen() {
-  const history = useServiceHistory({ openUrl: openOutside, tell });
+  const history = useServiceHistory({
+    openProof: ({ url }) => openOutside(url),
+    tell,
+  });
   const { query, words } = history;
 
   let body: ReactNode;
@@ -453,7 +456,10 @@ export function ServiceHistoryScreen() {
  */
 export function ServiceReviewRow() {
   const openView = useOpenView();
-  const queue = useServiceReviewQueue({ openUrl: openOutside, tell });
+  const queue = useServiceReviewQueue({
+    openProof: ({ url }) => openOutside(url),
+    tell,
+  });
   if (!queue.canReview) return null;
   return (
     <Row
@@ -478,7 +484,10 @@ export function ServiceReviewRow() {
  * comment for the member.
  */
 export function ServiceReviewScreen() {
-  const queue = useServiceReviewQueue({ openUrl: openOutside, tell });
+  const queue = useServiceReviewQueue({
+    openProof: ({ url }) => openOutside(url),
+    tell,
+  });
   const [rejecting, setRejecting] = useState<PendingEntry | null>(null);
   const [approving, setApproving] = useState<string | null>(null);
   const { query } = queue;
@@ -536,6 +545,9 @@ export function ServiceReviewScreen() {
                   key={entry.id}
                   title={queue.nameOf(entry.userId)}
                   meta={pendingEntryMeta(entry)}
+                  // What was done is read whole before it is approved, and
+                  // nowhere else.
+                  wrap="whole"
                   menu={menu}
                   more={menu.length > 0}
                   trailing={

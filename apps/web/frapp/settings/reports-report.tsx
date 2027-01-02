@@ -27,11 +27,11 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
+import { LevelBack } from "./level-back";
 import { Footnote } from "./footnote";
 import {
   downloadLink,
@@ -62,7 +62,7 @@ export function ReportView({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton label={WORDS.title} symbol="back" onClick={onBack} />
+        <LevelBack to={WORDS.title} onBack={onBack} />
       </div>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.kinds[kind]} />

@@ -227,6 +227,32 @@ describe("a suggestion's form", () => {
     expect(onCreated).toHaveBeenCalledOnce();
   });
 
+  it("leaves the window alone once it has gone, however the accept ends", async () => {
+    let answer: () => void = () => undefined;
+    const accept = vi.fn(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const onCreated = vi.fn();
+    const hook = renderHook(() =>
+      useSuggestionTaskForm(kit(), {
+        seed: {
+          title: "Wash the rags",
+          description: null,
+          assigneeIds: ["sam"],
+          due: "2099-12-06",
+        },
+        accept,
+        onClose: vi.fn(),
+        onCreated,
+      }),
+    );
+    act(() => hook.result.current.onAction());
+    hook.unmount();
+    await act(async () => answer());
+    expect(accept).toHaveBeenCalledOnce();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
   it("keeps what was typed where the seed says so, until it is made or discarded", async () => {
     const accept = vi.fn().mockResolvedValue({});
     const open = (keptAs?: string) =>
@@ -276,12 +302,43 @@ describe("a suggestion's form", () => {
     made.unmount();
     expect(open("ask:s-1").result.current.restored).toBe(false);
 
-    // A meeting's form keeps nothing, so leaving it asks first.
-    const meeting = open();
-    type(meeting, "Wash the van");
-    expect(meeting.result.current.changed).toBe(true);
-    meeting.unmount();
+    // With nowhere to keep it, leaving loses it.
+    const unkept = open();
+    type(unkept, "Wash the van");
+    unkept.unmount();
     expect(open().result.current.draft.title).toBe("Wash the rags");
+  });
+
+  it("keeps a meeting's, and still asks before its X throws it away", () => {
+    const open = () =>
+      renderHook(() =>
+        useSuggestionTaskForm(kit(), {
+          seed: {
+            title: "Wash the rags",
+            description: null,
+            assigneeIds: ["sam"],
+            due: "2099-12-06",
+            keptAs: "suggestion:s-1",
+          },
+          accept: vi.fn(),
+          onClose: vi.fn(),
+          onCreated: vi.fn(),
+        }),
+      );
+    const first = open();
+    expect(first.result.current).toMatchObject({
+      heading: "New task",
+      changed: false,
+    });
+    act(() =>
+      first.result.current.update({
+        ...first.result.current.draft,
+        title: "Wash the van",
+      }),
+    );
+    expect(first.result.current.changed).toBe(true);
+    first.unmount();
+    expect(open().result.current.draft.title).toBe("Wash the van");
   });
 
   it("keeps Ask's task up for grabs in its role, or from its group", async () => {

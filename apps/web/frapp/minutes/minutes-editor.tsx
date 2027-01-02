@@ -8,17 +8,14 @@ import {
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { minutesOpeningWebHref } from "@repo/hooks/resources-minutes";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import {
   MEETING_COPY,
+  MINUTES_PAGE_COPY,
   MINUTES_PAGE_EDITOR_COPY,
-  WEB_ADDRESS_PARAMS,
-  eventWebHref,
-  meetingMinutesWebHref,
 } from "@repo/validation";
-import { closeToAddress } from "@/lib/address/address";
 import { loneEntry } from "../events/event-menu";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useOpenedFrom } from "../shell/place-address";
+import { useAddress } from "../shell/use-address";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneHeader } from "../ui/pane-header";
@@ -26,7 +23,11 @@ import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast, toast } from "@repo/ui/web/toast";
-import { useLeaveWarning, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import {
+  DraftRestored,
+  useLeaveWarning,
+  useUnsavedGuard,
+} from "@repo/ui/web/unsaved-guard";
 import { LinkMeeting } from "./link-meeting";
 import { MinutesBars } from "./minutes-bars";
 import { useMinutesMenu } from "./minutes-menu";
@@ -40,53 +41,31 @@ const COPY = MINUTES_PAGE_EDITOR_COPY;
 
 /**
  * Minutes on a page of their own, to write (#7288), at
- * `/events?minutes=<id>` in Calendar's place: their meeting's ticket, then
- * the minutes, typed where they are read (`MinutesWriting`). The phone's
- * `apps/mobile/frapp/minutes/minutes-editor.tsx` is the same page.
+ * `/events?minutes=<id>` over whatever page they were opened from: their
+ * meeting's ticket, then the minutes, typed where they are read
+ * (`MinutesWriting`). The phone's `apps/mobile/frapp/minutes/minutes-editor.tsx`
+ * is the same page.
  *
  * What it holds and does is `useMinutesEditor` (`@repo/hooks/minutes-editor`):
  * a draft saves itself once typing rests and says when; posted minutes keep
- * Cancel and Save, since an edit changes what members already read; a save
+ * Cancel and Save, since an edit changes what members already read, and what
+ * was typed is kept until one of them, as a form's is (`FormPane`); a save
  * someone else's save beat keeps every word typed and offers Load their
- * version. The back arrow goes to the meeting's event, or to Calendar for
- * minutes with no meeting, which can't be posted until one is linked; opened
- * from another page, it goes back there.
+ * version. Minutes with no meeting can't be posted until one is linked.
+ * Every way out goes back to where they were opened from.
  */
 export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const router = useRouter();
   const editor = useMinutesEditor(meetingId);
-  const calendar = shellPage(PLACE_PATHS.calendar);
+  const { finish } = useAddress();
   const ready = editor.status === "ready" ? editor : null;
-  const eventId = ready?.meeting.event_id ?? null;
-  // Opened from another page (Resources' Minutes, a chat), it goes back
-  // there (#8644), and so does a draft's file or minutes link, which only
-  // led here. From an event's or posted minutes' own page, it goes back to
-  // that.
-  const from = useOpenedFrom();
-  const ledHere =
-    from?.through === null ||
-    from?.through === WEB_ADDRESS_PARAMS.documents.document ||
-    (from?.through === WEB_ADDRESS_PARAMS.events.meeting && ready?.isDraft);
-  const elsewhere =
-    from && ledHere && from.path !== PLACE_PATHS.calendar ? from : null;
-  // A chat only chapter's draft reads on its event's page, or its own.
+  // A chat only chapter's draft is only read.
   const opens = editor.status === "readOnly" ? editor.opens : null;
   const readsAt = opens ? minutesOpeningWebHref(opens) : null;
   useEffect(() => {
     if (readsAt) router.replace(readsAt);
   }, [router, readsAt]);
-  const parent = eventId
-    ? eventWebHref(eventId)
-    : ready && !ready.isDraft
-      ? meetingMinutesWebHref(meetingId)
-      : PLACE_PATHS.calendar;
-  const back = () => (elsewhere ? elsewhere.goBack() : closeToAddress(parent));
-
-  // Posted minutes lose an edit on leaving; a draft saves itself as it goes
-  // (`useMinutesEditor` sends what waits as the page closes), unless someone
-  // else's save refused it.
-  const atRisk = !!ready && ready.dirty && (!ready.isDraft || ready.stale);
-  const guard = useUnsavedGuard({ changed: atRisk });
+  const guard = useUnsavedGuard({ changed: !!ready?.unsent });
   useLeaveWarning(!!ready?.dirty);
 
   useMinutesFailureToast(errorToast, ready);
@@ -95,9 +74,9 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   // link, Open event, then Delete minutes. Edit minutes is this page.
   const minutesMenu = useMinutesMenu({
     view: "editor",
-    onDeleted: back,
+    // Opened from the posted minutes, there is nothing left to go back to.
+    onDeleted: () => finish({ opener: "minutes" }),
     saveType: ready?.saveType,
-    leave: (go) => guard.attempt(go),
     dropTyping: ready?.revert,
   });
   const more = ready
@@ -111,12 +90,16 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   return (
     <Pane>
       <PaneHeader
-        title={ready ? ready.meeting.event_name : calendar.title}
-        back={{
-          to:
-            elsewhere?.title ??
-            (eventId && ready ? ready.meeting.event_name : calendar.title),
-          onBack: () => guard.attempt(back),
+        title={ready ? ready.meeting.event_name : MINUTES_PAGE_COPY.title}
+        titleHidden
+        onLeave={(go, way) => {
+          // What is being saved goes on, and says so if it doesn't land.
+          if (way === "back" || !ready?.unsent || ready.saving) go();
+          else
+            guard.attempt(() => {
+              ready.revert();
+              go();
+            });
         }}
         action={
           ready ? (
@@ -131,24 +114,19 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
               ) : null}
               <HeaderActions
                 editor={ready}
-                onPosted={back}
+                onPosted={() => finish()}
                 onCancel={() =>
                   guard.attempt(() => {
                     ready.revert();
-                    back();
+                    finish();
                   })
                 }
-                onSaved={back}
+                onSaved={() => finish()}
               />
             </div>
           ) : undefined
         }
         more={lone ? undefined : more}
-        onClose={
-          calendar.closes
-            ? () => guard.attempt(() => router.push(CHAT_PATH))
-            : undefined
-        }
       />
       <PaneBody>
         {editor.status === "loading" ? (
@@ -165,7 +143,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
             onRetry={editor.retry}
           />
         ) : (
-          <EditorBody editor={editor} leave={(go) => guard.attempt(go)} />
+          <EditorBody editor={editor} />
         )}
       </PaneBody>
       {guard.dialog}
@@ -201,8 +179,9 @@ function HeaderActions({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const movePage = useMovePage(useStillHere());
   if (editor.isDraft) {
-    return <PostMinutes editor={editor} onPosted={onPosted} />;
+    return <PostMinutes editor={editor} onPosted={() => movePage(onPosted)} />;
   }
   return (
     <div className="fr:flex fr:items-center fr:gap-2">
@@ -216,30 +195,24 @@ function HeaderActions({
           const saved = await editor.save();
           if (!saved) return;
           toast({ line: COPY.savedToast });
-          onSaved();
+          movePage(onSaved);
         }}
       />
     </div>
   );
 }
 
-function EditorBody({
-  editor,
-  leave,
-}: {
-  editor: MinutesEditor;
-  leave: (go: () => void) => void;
-}) {
+function EditorBody({ editor }: { editor: MinutesEditor }) {
   const { meeting, isDraft, saveReaders } = editor;
   return (
     <>
+      {editor.restored ? <DraftRestored onDiscard={editor.revert} /> : null}
       <MinutesTicket meeting={meeting}>
         {/* Who reads them and their folder follow from the meeting. */}
         {meeting.event_id ? (
           <MinutesProperties
             meeting={meeting}
             saveReaders={isDraft ? saveReaders : undefined}
-            leave={leave}
           />
         ) : (
           <LinkMeeting meeting={meeting} editor={editor} />

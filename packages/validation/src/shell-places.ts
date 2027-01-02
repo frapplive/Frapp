@@ -69,6 +69,10 @@ export const SHELL_WORDS = {
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
   ask: ASK_COPY.name,
+  /** The service hours an approver has to look at. */
+  serviceReview: "Waiting for review",
+  /** Reported messages, a channel's or every one. */
+  reports: "Reports",
   /** Backwork's bulk upload (3C13, #7305; board P3HBackworkUpload). */
   uploadBackwork: "Upload backwork",
 } as const;

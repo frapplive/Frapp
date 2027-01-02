@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import {
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
@@ -16,7 +15,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ReleaseLine } from "@repo/ui/web/release-line";
 import { PAGE_PATHS } from "./pages";
-import { Link } from "@repo/ui/web/page-move";
+import { Link, usePathname } from "@repo/ui/web/page-move";
 
 /** The notes themselves: never opened over. */
 const SUPPRESSED_PREFIXES = [PAGE_PATHS.whatsNew] as const;

@@ -96,6 +96,7 @@ import {
   type OpenTask,
 } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
+import { useSaveFailure } from "./use-failure-line";
 import { useTaskPage } from "./use-task-page";
 import { useCreateTask, useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -144,6 +145,8 @@ export interface TaskFormModel {
   repeatEditable: boolean;
   /** The task's From by its read's name, when the viewer isn't in it. */
   fromName: string | null;
+  /** Edit: how many others a task given to several people is also on. */
+  others?: number;
 }
 
 /** Where a new task's card goes, when New task opens from a conversation. */
@@ -234,7 +237,7 @@ export function useNewTaskForm(
       viewerId,
       channelId: duplicate
         ? `duplicate:${duplicate.taskId}`
-        : (chat?.channelId ?? calendarFormKey(chapterId)),
+        : (chat?.channelId ?? calendarFormKey(chapterId, prefill?.due)),
       onDone: onClose,
       editing: chat?.editing,
     },
@@ -362,7 +365,7 @@ export function useNewTaskForm(
  * New task's form opened on what another place handed it, whose Create
  * task is that place's own save: a suggestion's accept, or an action
  * item's task. What is typed is kept while the app runs where the seed says
- * so (`seed.keptAs`), and otherwise asked about before it is left.
+ * so (`seed.keptAs`), and lost when it is left where it doesn't.
  */
 function useSeededTaskForm(
   { toast, track, paid }: TaskFormKit,
@@ -398,7 +401,10 @@ function useSeededTaskForm(
   };
   const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "task-form: not created",
+    keptAs,
+  );
 
   const submit = async (sent: TaskFormDraft = draft) => {
     const checked = checkSeededTaskForm(
@@ -411,7 +417,7 @@ function useSeededTaskForm(
       return;
     }
     setProblem(null);
-    setFailure(null);
+    clear();
     setPending(true);
     try {
       const refused = await submitSeededTaskForm(checked.body, sent, {
@@ -421,11 +427,11 @@ function useSeededTaskForm(
         track,
       });
       if (refused !== null) {
-        setFailure(refused);
+        say(refused, () => void submit(sent));
         return;
       }
       keep(undefined);
-      onCreated();
+      movePage(onCreated);
     } finally {
       setPending(false);
     }
@@ -453,7 +459,8 @@ function useSeededTaskForm(
       setDraft(start);
     },
     failure,
-    changed: !keptAs && draft !== start,
+    // Cancel on Ask's own card leaves and keeps it, so it has nothing to ask.
+    changed: mode !== "ask" && draft !== start,
     repeatEditable: true,
     fromName: null,
   };
@@ -487,7 +494,7 @@ export function useSuggestionTaskForm(
   return useSeededTaskForm(kit, {
     seed,
     mode,
-    heading: mode === "ask" ? ACT_COPY.editing : AI_SUGGESTION_COPY.change,
+    heading: mode === "ask" ? ACT_COPY.editing : TASK_FORM_LABELS.newTitle,
     save: async (body, draft) => {
       const { assigneeIds, upForGrabs } = draft;
       const audience =
@@ -518,17 +525,20 @@ export function useActionItemTaskForm(
   {
     meetingId,
     row,
+    keptAs,
     onClose,
     onCreated,
   }: {
     meetingId: string;
     row: Pick<MinutesTaskRow, "index" | "item">;
+    /** Keeps what is typed under this name (`TaskFormSeed`). */
+    keptAs?: string;
     onClose: () => void;
     onCreated: () => void;
   },
 ): TaskFormModel {
   const make = useMinutesItemTask(meetingId);
-  const [seed] = useState(() => actionItemFormSeed(row.item));
+  const [seed] = useState(() => ({ ...actionItemFormSeed(row.item), keptAs }));
   return useSeededTaskForm(kit, {
     seed,
     mode: "action-item",
@@ -689,6 +699,7 @@ export function useEditTaskForm(
       heading: TASK_FORM_LABELS.editTitle,
       repeatEditable: stored.recurrence_rule !== null,
       fromName: task.followedByName,
+      others: (task.group?.total ?? 1) - 1,
     },
     question: {
       open: asking !== null,
@@ -763,9 +774,10 @@ export function useTaskFormFields({
   problem,
   hold,
   repeatEditable,
+  others = 0,
 }: Pick<
   TaskFormModel,
-  "mode" | "draft" | "problem" | "hold" | "repeatEditable"
+  "mode" | "draft" | "problem" | "hold" | "repeatEditable" | "others"
 >) {
   const words = usePointWords();
   const viewerId = useViewerUserId();
@@ -796,9 +808,13 @@ export function useTaskFormFields({
     setRemovable: taskFormSetRemovable(draft),
     /** Whom Everyone leaves out, and whom the officer added (#8816). */
     leftOut: rows.leftOut ? taskFormLeftOut(draft, who.directory) : null,
-    /** How many get a copy, or may claim it, once the chapter is read. */
-    reach:
-      set && !who.loading
+    /**
+     * How many get a copy, or may claim it, once the chapter is read. On
+     * Edit, who else has it: all but who is on everyone's copy.
+     */
+    reach: others
+      ? TASK_FORM_LABELS.othersHaveIt(others)
+      : set && !who.loading
         ? taskWhoSetHint(set, who.directory, rows.grabs)
         : null,
     followers: useWhoDirectory().followers,

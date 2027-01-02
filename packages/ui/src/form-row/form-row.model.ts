@@ -20,8 +20,8 @@ export type TypeRowProps = RowProblemProps & {
   /** What it says while it is blank. */
   placeholder?: string;
   maxLength?: number;
-  /** A number, or a phone's: the keyboard that comes up. */
-  kind?: "number" | "phone";
+  /** A number, one with a point in it, or a phone's: the keyboard that comes up. */
+  kind?: "number" | "decimal" | "phone";
   /** The field the form was opened to change. */
   autoFocus?: boolean;
   /** Leaving it: a phone number is written out. */

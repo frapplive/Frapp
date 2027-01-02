@@ -26,6 +26,7 @@ import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import { useOpenId } from "../shell/use-address";
 import { placePath } from "./resource-paths";
 import { Link } from "@repo/ui/web/page-move";
 
@@ -180,14 +181,14 @@ export function ResourceFolderRow({
   );
 }
 
-/** A file's row: a press opens it. */
+/** A file's row: a press opens it, and it stays lit while the file is open. */
 export function ResourceFileRow({
   doc,
   where = null,
   pinned = false,
   showDrive = false,
   entries,
-  onOpen,
+  href,
 }: {
   doc: ResourceDocumentRow;
   /** The folder it is in, where its row stands away from it. */
@@ -196,8 +197,10 @@ export function ResourceFileRow({
   /** In a folder of both, which files are Drive's. */
   showDrive?: boolean;
   entries: readonly MenuEntry[];
-  onOpen: () => void;
+  /** Its viewer, or the minutes it is (`useResourceMenu`). */
+  href: string;
 }) {
+  const open = useOpenId("file");
   const { title, meta, label } = fileRowWords(doc, {
     where,
     now: useNowDate(),
@@ -222,7 +225,8 @@ export function ResourceFileRow({
       label={pinned ? `${label}, ${RESOURCES_WORDS.pinnedMark}` : label}
       meta={meta}
       trailing={pinned ? <PinMark /> : null}
-      onOpen={onOpen}
+      href={href}
+      current={open === doc.id}
       entries={entries}
     />
   );

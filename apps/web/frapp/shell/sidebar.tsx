@@ -1,6 +1,12 @@
 "use client";
 
-import { memo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  memo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
@@ -30,6 +36,7 @@ import { NewMenu } from "./new-menu";
 import { UnreadCount } from "@repo/ui/web/unread";
 import { RecordingRow } from "./recording-row";
 import { RestartToUpdate } from "./restart-to-update";
+import { useScreen } from "./screen-panes";
 import { useShellPanelView } from "./shell-panel";
 import { useShellAccess } from "./use-shell-access";
 import { useSidebarRows } from "./use-sidebar-rows";
@@ -43,7 +50,7 @@ import {
   SIDEBAR_HEAD_CLASS,
 } from "./sidebar-look";
 import { PLACE_PATHS, type ShellRowId } from "./pages";
-import { useGoToPlace, usePlaceLink } from "./place-address";
+import { usePlaceLink } from "./kept-places";
 import { Link, usePrefetchPages } from "@repo/ui/web/page-move";
 
 /**
@@ -54,7 +61,7 @@ function PlaceLink({
   href,
   current,
   ...props
-}: Omit<ComponentProps<typeof Link>, "href" | "onClick"> & {
+}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & {
   href: string;
   /** The place is the one open: the row is lit, and leads to its top. */
   current: boolean;
@@ -78,7 +85,7 @@ function PlaceLink({
  * A place the member doesn't have is not drawn (`shellPlaces` in
  * `@repo/validation`, the rule the phone's chapter page reads too), and
  * More is not drawn when it would hold nothing. A row opens its place as it
- * was left, its folder, record or tab with it (#8644).
+ * was left, its folder or tab with it (#8644).
  *
  * In a window too narrow for it the sidebar folds to a rail of symbols
  * (`form="rail"`): the same controls in the same order, each named on
@@ -89,7 +96,9 @@ export const Sidebar = memo(function Sidebar({
   currentRow,
   onOpenChannel,
   onNavigate,
+  onOpenPlace,
   onSearch,
+  searchButton,
   bell,
 }: {
   form: "full" | "rail";
@@ -98,7 +107,11 @@ export const Sidebar = memo(function Sidebar({
   onOpenChannel: (channelId: string) => void;
   /** Opens a page by its address. */
   onNavigate: (path: string) => void;
+  /** Opens a place as it was left. */
+  onOpenPlace: (path: string) => void;
   onSearch: () => void;
+  /** Search's button, which the focus goes back to as Search closes. */
+  searchButton?: Ref<HTMLButtonElement>;
   /** The bell, with its panel. */
   bell: ReactNode;
 }) {
@@ -106,20 +119,12 @@ export const Sidebar = memo(function Sidebar({
   // overdue or due today: the phone's Messages and Calendar tabs' counts
   // (#8300).
   const { places } = useShellAccess();
-  // As this browser last saw them until the live answers land (#8691).
-  const { access } = useShellLook();
   const messagesCount = useChatTabCounts().conversations;
   const dueCount = useDueTaskCount({ enabled: places.has("calendar") });
   const { rows, more } = useSidebarRows();
   const rail = form === "rail";
-  // The rail keeps the list behind its #, so that wears Now's green dot.
-  const eventOn =
-    useNowOrNext({ enabled: rail && channelsHomeReads(access).events })
-      ?.kind === "now";
-  const channelsPopover = useClosesForPanel();
   const moreState = currentRow === "more" ? "current" : "rest";
 
-  const goToPlace = useGoToPlace();
   const prefetch = usePrefetchPages();
   const moreEntries = more.map((place) => {
     const icon = PLACES[place].icon;
@@ -127,7 +132,7 @@ export const Sidebar = memo(function Sidebar({
       label: SHELL_PLACE_NAMES[place],
       icon,
       warms: PLACES[place].href,
-      onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
+      onSelect: () => onOpenPlace(PLACES[place].href),
     };
   });
 
@@ -152,6 +157,7 @@ export const Sidebar = memo(function Sidebar({
           {bell}
           <NewMenu form="rail" onNavigate={onNavigate} />
           <IconButton
+            ref={searchButton}
             symbol="search"
             label={SHELL_WORDS.search}
             onClick={onSearch}
@@ -175,6 +181,7 @@ export const Sidebar = memo(function Sidebar({
               <NewMenu form="full" onNavigate={onNavigate} />
             </div>
             <IconButton
+              ref={searchButton}
               symbol="search"
               label={SHELL_WORDS.search}
               onClick={onSearch}
@@ -287,36 +294,7 @@ export const Sidebar = memo(function Sidebar({
 
       {rail ? (
         <>
-          {/* The channel list, one press away (R15Shell, "Narrower still"):
-              a list under its button, never a card over the page. */}
-          <Popover
-            {...channelsPopover}
-            side="right"
-            align="start"
-            width="content"
-            padded={false}
-            // While you were away starts with its close mark.
-            focusPanel
-            label={CHANNEL_LIST_WORDS.list}
-            className="fr:max-h-dvh fr:w-sidebar fr:overflow-hidden"
-            trigger={
-              <IconButton
-                label={
-                  eventOn
-                    ? `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`
-                    : CHANNEL_LIST_WORDS.list
-                }
-                word={CHANNEL_LIST_WORDS.list}
-                symbol="channel"
-              >
-                {eventOn ? <OnDot /> : null}
-              </IconButton>
-            }
-          >
-            <div className="fr:flex fr:max-h-notifications-tall fr:min-h-0 fr:flex-col fr:p-2">
-              <OpenChannelList onOpen={onOpenChannel} />
-            </div>
-          </Popover>
+          <RailChannels onOpen={onOpenChannel} />
           <span className="fr:flex-1" />
         </>
       ) : (
@@ -335,20 +313,62 @@ export const Sidebar = memo(function Sidebar({
 });
 
 /**
- * The rail's channel list closes as one of its Frapp Intelligence rows opens
- * the panel beside the page, and leaves the focus with the thread's field.
+ * The channel list, one press away (R15Shell, "Narrower still"): a list under
+ * its button, never a card over the page. It closes on any move made from it
+ * (a channel, an album or a channel's details from a row's own menu, one of
+ * its Frapp Intelligence rows), and leaves the focus with what that opened.
  */
-function useClosesForPanel() {
+function RailChannels({ onOpen }: { onOpen: (channelId: string) => void }) {
+  // The list is behind its #, so that wears Now's green dot.
+  const { access } = useShellLook();
+  const eventOn =
+    useNowOrNext({ enabled: channelsHomeReads(access).events })?.kind === "now";
   const view = useShellPanelView();
-  const [held, setHeld] = useState({ view, open: false });
-  if (held.view !== view) setHeld({ view, open: false });
-  return {
-    open: held.open && held.view === view,
-    onOpenChange: (open: boolean) => setHeld({ view, open }),
-    onCloseAutoFocus: (event: Event) => {
-      if (document.activeElement !== document.body) event.preventDefault();
-    },
-  };
+  const { address } = useScreen();
+  const [held, setHeld] = useState({ view, address, open: false });
+  const moved = held.view !== view || held.address !== address;
+  if (moved) setHeld({ view, address, open: false });
+  const setOpen = (open: boolean) => setHeld({ view, address, open });
+  return (
+    <Popover
+      open={held.open && !moved}
+      onOpenChange={setOpen}
+      onCloseAutoFocus={(event) => {
+        if (document.activeElement !== document.body) event.preventDefault();
+      }}
+      side="right"
+      align="start"
+      width="content"
+      padded={false}
+      // While you were away starts with its close mark.
+      focusPanel
+      label={CHANNEL_LIST_WORDS.list}
+      className="fr:max-h-dvh fr:w-sidebar fr:overflow-hidden"
+      trigger={
+        <IconButton
+          label={
+            eventOn
+              ? `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`
+              : CHANNEL_LIST_WORDS.list
+          }
+          word={CHANNEL_LIST_WORDS.list}
+          symbol="channel"
+        >
+          {eventOn ? <OnDot /> : null}
+        </IconButton>
+      }
+    >
+      <div className="fr:flex fr:max-h-notifications-tall fr:min-h-0 fr:flex-col fr:p-2">
+        <OpenChannelList
+          // The channel already open moves nothing, and is picked all the same.
+          onOpen={(channelId) => {
+            setOpen(false);
+            onOpen(channelId);
+          }}
+        />
+      </div>
+    </Popover>
+  );
 }
 
 /** The channel list, lit where the chat page says: it alone draws again when that changes. */

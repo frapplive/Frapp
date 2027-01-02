@@ -3,8 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_MIN_QUERY_LENGTH, type SearchFilters } from "@repo/hooks";
 import { SEARCH_WORDS, SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { goBack, inShell } from "@/tests/in-shell";
 import { SearchPane } from "./search-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * Search inside a conversation (#6450's third slice, R15Messages). The
@@ -70,6 +73,7 @@ vi.mock("@repo/hooks/shared-conversations", async (importOriginal) => {
 vi.mock("@repo/hooks/use-debounced-value", () => ({
   useDebouncedValue: <T,>(value: T) => value,
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "u1" }));
 
 function hit(id: string, channelId: string, sender: string, content: string) {
@@ -98,13 +102,14 @@ function answer(messages: unknown[], timedOut = false): Answer {
 
 function pane(onOpen = vi.fn(), onClose = vi.fn()) {
   render(
-    <SearchPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      onOpen={onOpen}
-      onClose={onClose}
-    />,
+    <InSidePane onClose={onClose}>
+      <SearchPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        onOpen={onOpen}
+      />
+    </InSidePane>,
   );
   return { onOpen, onClose };
 }
@@ -276,6 +281,48 @@ describe("the search pane", () => {
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+});
+
+it("has its words and filters again when it is gone back to, and starts again when it is pressed for", async () => {
+  /** The conversation, which has its search where its address says so. */
+  const Chat = () =>
+    useSearchParams().has("pane") ? (
+      <SearchPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        onOpen={vi.fn()}
+      />
+    ) : null;
+  inShell({
+    at: "/chat?channel=c1",
+    draw: ({ address }) => (address.startsWith("/chat") ? <Chat /> : null),
+    sidebar: (go) => (
+      <>
+        <button onClick={() => go("/chat?channel=c1&pane=search")}>
+          open search
+        </button>
+        <button onClick={() => go("/documents")}>elsewhere</button>
+      </>
+    ),
+  });
+  const field = () =>
+    screen.getByPlaceholderText(SIDE_PANE_WORDS.searchPlaceholder);
+  const chip = () =>
+    screen.getByRole("button", {
+      name: SIDE_PANE_WORDS.searchIn("Brothers", false),
+    });
+  await userEvent.click(screen.getByText("open search"));
+  await userEvent.type(field(), "formal");
+  await userEvent.click(chip());
+  await userEvent.click(screen.getByText("elsewhere"));
+  await goBack();
+  expect(field()).toHaveValue("formal");
+  expect(chip()).toHaveAttribute("aria-pressed", "false");
+  await goBack();
+  await userEvent.click(screen.getByText("open search"));
+  expect(field()).toHaveValue("");
+  expect(chip()).toHaveAttribute("aria-pressed", "true");
 });
 
 describe("emoji in people's names (#6796)", () => {

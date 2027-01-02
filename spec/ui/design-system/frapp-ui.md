@@ -38,7 +38,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
    A state no board draws is designed from the tokens and named in the PR that adds it.
 7. **Everything is reachable.**
    Every control can be reached by keyboard and shows its focus.
-   A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one.
+   A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one. A hover word is not one of them: it goes on the same Escape as what it is over.
    Holding focus means Tab and Shift+Tab go round its controls and never leave it; where it has none, Tab does nothing (#6673).
    A click outside a popover is the one close that leaves focus where the click put it.
 
@@ -157,9 +157,11 @@ One per window, and no other component draws it.
 A page's header, in one order: back or the title, the views, search, filter, the one main action, the "..." menu, close.
 _Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round._
 A page's actions live here and never on a row of their own under it.
-In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
+At the side, 364 wide, the expand and the X always show and the page's name comes before everything else: while any of it is cut, the quiet words beside it go, then the panes' symbols and the views move behind the "...", then the main action drops to its glyph, and last Filter and the search move behind the "..." too. Its controls sit as close as a phone's ([#9526](https://github.com/frapplive/Frapp/issues/9526)).
+In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way. A wider header folds the same way once its views leave the search less room than about six letters.
+At any width a page's name is never cut while something beside it can still fold. One thing folds at a time, and only as many as it takes: the quiet line goes, a wide header is drawn as a narrow one, the views become one picker, the main action drops to its glyph, then the side panes' symbols, the views, Filter and last the search move behind one "..." with the page's own "..." last among them. Where the name is the page's own first line and the header says only where its arrow goes, the controls fold for that only in a phone's width, or when they run past the edge. The words where the arrow goes are left out before a button's own words are cut.
 A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
-At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
+At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. The main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft, a Filter with filters on) stays, a lone Filter or search stays where no "..." is drawn, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
 
 ### SectionHeader
 
@@ -477,7 +479,7 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 ### PaperChip
 
-A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too, whose words go onto a second line before they are cut. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### ChapterTile
 
@@ -498,6 +500,7 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 - It shows a week, and the month once its foot is pulled or pressed. On web, where the days have room beside it, it is always the month (`small`).
 - A day has a dot for each event in its type's color, and one plain dot for its tasks and birthdays, three at most (`WallDay`). A screen reader hears what is on it.
 - Today's number is in peach, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
+- The month and the arrows that turn it share a line at any width. Where that is narrow, Today goes under the month.
 - The days are one Tab stop on web, which the arrows move about in.
 
 ### Box
@@ -675,7 +678,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
 - On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
 - Where what a pick looks like says more than words, they are pictures side by side: `pictures`, with a `RadioPicture` each, its name under it and a ring in the chapter's color on the picked one. Appearance's density is (`DensityPicture` in [`packages/ui/src/density-picture`](../../../packages/ui/src/density-picture)).
-- Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
+- Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`. On web, four answers in a form go on to a second line (`wraps`) where a phone's window can't hold their words in one.
 
 ### Menu
 
@@ -725,11 +728,12 @@ A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escap
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770), and a message's PDF (`chat/file-viewer.tsx`).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `PhotoViewer` (#8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770), a message's PDF (`chat/file-viewer.tsx`), and the proof on a service hours entry (`profile/proof-viewer.tsx`).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a click anywhere that isn't the thing shown or a control close it, the dark beside a photo and the empty bar included (Paul, 2026-12-19, #8280: "I don't like hunting for the x button"). A press that starts on the photo and ends off it, or that moved on the way (a swipe), doesn't. On closing the focus goes back to the thing it was showing.
+- The browser's Back closes it too, and leaves the page under it as it was ([History rules](../web-dashboard/README.md#history-rules)). One whose photos have addresses says so with `addressed`, and its address is the step.
 - Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
 - A PDF hands the focus on to its pages, so the arrows and Page Down read on. A press beside a page doesn't close it, and Fit stops at the page's own size, because a page as wide as the window shows only a few lines.
 

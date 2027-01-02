@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { draw, drawnAlike } from "../../testing/parts";
 import { conversationSkeletonLook } from "./conversation-skeleton.look";
@@ -17,6 +18,14 @@ describe.each(Object.entries(conversationSkeletonStates))("%s", (_, state) => {
       [...drawn].sort(([a], [b]) => String(a).localeCompare(String(b)));
     expect(byPart(onWeb)).toEqual(byPart(onPhone));
   });
+});
+
+it("keeps the edge of the pane it is in, on web", () => {
+  const area = (state: object) =>
+    renderToStaticMarkup(<WebSkeleton {...state} />);
+  expect(area({})).toContain("fr:px-pane-pad");
+  expect(area({ side: true })).toContain("fr:px-side-pane-pad");
+  expect(area({ side: true })).not.toContain("fr:px-pane-pad");
 });
 
 it("draws a face for each run, and in Compact its time instead", () => {

@@ -799,6 +799,11 @@ export const TASK_FORM_LABELS = {
   addLeftOutNamed: (name: string) => `${TASK_AUDIENCE_COPY.addLeftOut} ${name}`,
   /** One of them once added, on the phone's list. */
   leftOutAdded: "Added",
+  /** Under People on one person's copy: what is saved changes theirs too. */
+  othersHaveIt: (count: number) =>
+    count === 1
+      ? "1 other person has this task too"
+      : `${count} others have this task too`,
   /** People's chip for a suggested task's meeting invitees (#7533). */
   everyoneInvited: MINUTES_DRAFT_COPY.everyoneInvited,
   due: "Due",

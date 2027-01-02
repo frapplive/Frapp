@@ -5,10 +5,7 @@ import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { StaleMinutes } from "../minutes/minutes-editor";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
-import {
-  SuggestedTaskCard,
-  type SuggestionOpening,
-} from "./suggested-task-card";
+import { SuggestedTaskCard } from "./suggested-task-card";
 
 /**
  * The minutes' place under an event's ticket (#7280, agreed with #7281): the
@@ -20,15 +17,12 @@ import {
 export function EventMinutes({
   minutes,
   event,
-  onChangeSuggestion,
   startElsewhere = false,
   recordingComing = false,
   onRecord,
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
-  /** A suggested task's Change before creating or Create event: the page opens the form. */
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   /** The head's Start minutes starts them while it is on: no start card. */
   startElsewhere?: boolean;
   /** A recording is on its way to these minutes (`RecorderPage.coming`). */
@@ -47,12 +41,7 @@ export function EventMinutes({
         />
       );
     case "posted":
-      return (
-        <SuggestedTaskCard
-          meeting={minutes.meeting}
-          onOpen={onChangeSuggestion}
-        />
-      );
+      return <SuggestedTaskCard meeting={minutes.meeting} />;
     case "draft":
       return <StaleMinutes editor={minutes.editor} />;
     default:

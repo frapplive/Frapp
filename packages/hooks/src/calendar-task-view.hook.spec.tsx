@@ -17,12 +17,22 @@ const state = vi.hoisted(() => ({
   meetingsCalls: [] as unknown[],
   chatOnly: false,
 }));
+/** A read on its first try, or not out. */
+const reading = vi.hoisted(() => (out: boolean) => ({
+  errorUpdateCount: 0,
+  failureCount: 0,
+  fetchStatus: out ? "fetching" : "idle",
+}));
 
 vi.mock("./chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./chapter-gates")>()),
   useChatOnly: () => state.chatOnly,
 }));
 
+vi.mock("./tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./tenant-kind")>()),
+  useServesChapterFeatures: () => true,
+}));
 vi.mock("./use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),
 }));
@@ -32,7 +42,7 @@ vi.mock("./use-ai-suggestions", async (importOriginal) => ({
     state.suggestionsCalls.push(options);
     return {
       data: state.suggestions,
-      isLoading: state.suggestionsLoading,
+      ...reading(state.suggestionsLoading),
       refetch: vi.fn(),
     };
   },
@@ -44,7 +54,7 @@ vi.mock("./use-meetings", async (importOriginal) => ({
     return {
       data: state.meetings,
       isError: false,
-      isLoading: state.meetingsLoading,
+      ...reading(state.meetingsLoading),
       refetch: vi.fn(),
     };
   },
@@ -53,6 +63,13 @@ vi.mock("./use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-tasks")>()),
   useTasks: () => ({ data: [], isError: false, isFetching: false }),
 }));
+vi.mock("./use-frapp-client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./use-frapp-client")>();
+  return {
+    ...real,
+    useActiveChapterId: () => real.useClientScopeIfAny().chapterId,
+  };
+});
 vi.mock("./use-open-tasks", () => ({
   useOpenTasks: () => ({ data: [], refetch: vi.fn() }),
 }));
@@ -67,7 +84,10 @@ vi.mock("./shell-look", () => ({
   useShellLook: () => ({ access: { permissions: state.permissions } }),
 }));
 vi.mock("./use-user", () => ({
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useMyPermissions: () => ({
+    data: { permissions: state.permissions },
+    ...reading(false),
+  }),
   useViewerUserId: () => "me",
 }));
 
@@ -143,6 +163,24 @@ describe("useCalendarTaskView's Suggested (#7460)", () => {
       .current;
     expect(waiting.loading).toBe(true);
     expect(waiting.sections).toEqual([]);
+  });
+
+  it("never goes back to loading once it is drawn, whoever reads the minutes or the suggestions again", () => {
+    state.suggestions = { items: [], has_more: false };
+    state.meetings = undefined;
+    const view = renderHook(() => useCalendarTaskView("mine"));
+    expect(view.result.current.loading).toBe(false);
+    // The app reads every minutes ahead: a read this view never asked for.
+    state.meetingsLoading = true;
+    view.rerender();
+    expect(view.result.current.loading).toBe(false);
+    expect(
+      renderHook(() => useCalendarTaskView("mine")).result.current.loading,
+    ).toBe(false);
+    state.suggestions = undefined;
+    state.suggestionsLoading = true;
+    view.rerender();
+    expect(view.result.current.loading).toBe(false);
   });
 });
 

@@ -3,6 +3,7 @@
 import {
   memo,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -13,18 +14,22 @@ import {
   DOCUMENT_TYPES_WORDS,
   NO_DOCUMENT_TYPE,
   RESOURCES_WORDS,
+  TOP_FOLDER_VALUE,
   UPLOAD_WORDS,
   documentTypeRows,
+  mayUploadDocuments,
   putSignedUpload,
   useConfirmDocumentUploads,
   useDocumentTypes,
   useDocuments,
+  useFolderNameNow,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
+  useResourcesData,
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
+import { MAX_UPLOAD_LABEL, acceptAttribute, toastLine } from "@repo/validation";
 import { liveAccountGuard } from "@/lib/auth/live-account";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import {
@@ -36,12 +41,17 @@ import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
 import { documentTypeOptions } from "@/lib/documents/upload-defaults";
 import {
   FolderImport,
+  IMPORT_FOLDER_GONE,
+  IMPORT_TOP,
   duplicateReasons,
   folderImportFor,
+  importFolderNow,
+  unsentFiles,
   isIncluded,
   setFolderImport,
   subscribeFolderImport,
   type ImportContext,
+  type ImportFolder,
   type ImportRow,
   type ImportView,
 } from "@/lib/documents/folder-import-session";
@@ -49,6 +59,10 @@ import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import { useAddress } from "../shell/use-address";
+import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
@@ -63,6 +77,7 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -120,9 +135,6 @@ const FOLDER_IMPORT_WORDS = {
 
 const W = FOLDER_IMPORT_WORDS;
 
-/** A cleared folder pick: no folder is named it. */
-const NO_FOLDER = "\u0000none";
-
 /**
  * Import a folder in the new look (#7900 row 6; `chapter-docs.md` § Folder
  * import): today's `components/documents/folder-import-panel.tsx` as a pane
@@ -134,23 +146,44 @@ const NO_FOLDER = "\u0000none";
  * again for any that fail.
  *
  * The behaviour is today's, shared through `lib/documents/folder-import*`:
- * the import outlives the pane (`setFolderImport`), so leaving Resources
- * mid-import keeps its uploads and its review. Web only: the phone has no
+ * the import outlives the pane (`setFolderImport`), so a page that takes its
+ * place, or leaving Resources mid-import, keeps its uploads and its review.
+ * Only its X drops a review, and asks first. Web only: the phone has no
  * folder picker. Comparable apps: Google Drive's and Dropbox's folder
  * upload, and Box's and M-Files' review of suggested metadata in sets.
  */
-export function FolderImportPane({
+export function ImportRecord() {
+  return useDocumentsOpen() ? (
+    <OpenImport />
+  ) : (
+    <OpeningForm heading={W.title} />
+  );
+}
+
+function OpenImport() {
+  const { finish } = useAddress();
+  const data = useResourcesData();
+  const opens = mayUploadDocuments(data.viewer);
+  useLeaveUnopened(!opens);
+  return data.index && opens ? (
+    <FolderImportPane data={data} onDone={() => finish()} />
+  ) : (
+    <WaitingForLibrary heading={W.title} data={data} />
+  );
+}
+
+function FolderImportPane({
   data,
-  onBack,
+  onDone,
 }: {
   data: ResourcesData;
-  onBack: () => void;
+  onDone: () => void;
 }) {
   // It looks for copies among every file, so it opens once they are all here.
   const every = useDocuments({ minutes: true });
   if (every.data) {
     return (
-      <FolderImportForm data={data} library={every.data} onBack={onBack} />
+      <FolderImportForm data={data} library={every.data} onDone={onDone} />
     );
   }
   return (
@@ -160,11 +193,7 @@ export function FolderImportPane({
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => event.preventDefault()}
     >
-      <PaneHeader
-        title={W.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
-        compact
-      />
+      <PaneHeader title={W.title} compact />
       <PaneBody>
         {every.isError ? (
           <ErrorCard
@@ -195,7 +224,7 @@ function DropArea({
     <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
       <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
       <p className="fr:m-0 fr:text-label fr:text-text-muted">{W.dropLine}</p>
-      <div className="fr:flex fr:gap-2">
+      <div className="fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
         <Button
           label={W.chooseFolder}
           symbol="upFolder"
@@ -209,19 +238,49 @@ function DropArea({
   );
 }
 
+/** Files that didn't import, taken down as they are sent again. */
+const NOT_IMPORTED = "folder-import: not imported";
+
+/** What an import came to, said as it ends: the member may have left it. */
+function sayImported(run: FolderImport) {
+  const { items } = run.getSnapshot().queue;
+  // Let go of with its chapter or its account.
+  if (items.length === 0) return;
+  const done = items.filter((item) => item.status === "done").length;
+  const line = W.imported(done, items.length);
+  if (done === items.length) {
+    toast({ line, track: "folder-import: imported" });
+    return;
+  }
+  const gone = items.some((item) => item.error === IMPORT_FOLDER_GONE);
+  errorToast({
+    line: gone ? toastLine(line, IMPORT_FOLDER_GONE) : line,
+    track: NOT_IMPORTED,
+    retry: () => importAgain(run),
+  });
+}
+
+/** Tries the file `id` again, or every one that didn't import. */
+function importAgain(run: FolderImport, id?: string) {
+  clearFailure(NOT_IMPORTED);
+  if (id === undefined) run.retryFailed();
+  else run.retry(id);
+}
+
 function FolderImportForm({
   data,
   library,
-  onBack,
+  onDone,
 }: {
   data: ResourcesData;
   /** Every file, to find the likely copies by. */
   library: readonly ResourceDocumentRow[];
-  onBack: () => void;
+  onDone: () => void;
 }) {
   const { hold } = usePaidWriteHold();
   const requestUrls = useRequestDocumentUploadUrls();
   const confirmUploads = useConfirmDocumentUploads();
+  const folderNameNow = useFolderNameNow();
   const invalidate = useInvalidateDocuments();
   const chapterId = useChapterStore((s) => s.activeChapterId);
   const userId = useAuthUserId();
@@ -229,9 +288,14 @@ function FolderImportForm({
 
   // The latest mutations, read when a batch goes out rather than when the
   // import was made.
-  const live = useRef({ requestUrls, confirmUploads, chapterId });
+  const live = useRef({
+    requestUrls,
+    confirmUploads,
+    folderNameNow,
+    chapterId,
+  });
   useLayoutEffect(() => {
-    live.current = { requestUrls, confirmUploads, chapterId };
+    live.current = { requestUrls, confirmUploads, folderNameNow, chapterId };
   });
 
   const context = useMemo<ImportContext>(
@@ -242,7 +306,7 @@ function FolderImportForm({
       typeOptions: typesQuery.isSuccess
         ? documentTypeRows(typesQuery.data).map((type) => type.name)
         : documentTypeOptions(library.map((doc) => doc.document_type)),
-      folders: (data.folderRows ?? []).map((row) => row.name),
+      folders: data.folderRows ?? [],
       documents: library.flatMap((doc) =>
         typeof doc.storage_path === "string"
           ? [
@@ -277,7 +341,7 @@ function FolderImportForm({
     const startedBy = userId;
     // Read now, not from this render: two drops in quick succession join
     // one import rather than the second replacing the first.
-    const next =
+    const next: FolderImport =
       folderImportFor(startedIn) ??
       new FolderImport({
         mint: async (files) =>
@@ -295,6 +359,7 @@ function FolderImportForm({
         confirm: async (documents) =>
           (await live.current.confirmUploads.mutateAsync({ documents }))
             .results,
+        folderNameNow: (id) => live.current.folderNameNow(id),
         // Nothing files once the chapter or the signed-in account has
         // changed since the import began.
         assertChapter: liveAccountGuard({
@@ -303,7 +368,10 @@ function FolderImportForm({
           message: W.switched,
         }),
         onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
-        onSettled: invalidate,
+        onSettled: () => {
+          invalidate();
+          sayImported(next);
+        },
       });
     next.add(collected.files, context, collected.unreadable.length);
     setFolderImport(startedIn, next);
@@ -313,15 +381,24 @@ function FolderImportForm({
     (it) => it.status === "waiting" || it.status === "finishing",
   ).length;
   const empty = view.rows.length === 0 && view.leftOut.length === 0;
+  const unsent = pending === 0 && unsentFiles(view) > 0;
+  const drop = () => {
+    if (!run || pending > 0) return;
+    clearFailure(NOT_IMPORTED);
+    setFolderImport(chapterId, null);
+  };
 
-  /** Done, or Back from a finished import: it goes; one uploading stays. */
-  const leave = () => {
-    if (run && view.applied && pending === 0) setFolderImport(chapterId, null);
-    onBack();
-  };
-  const startOver = () => {
-    if (run && pending === 0) setFolderImport(chapterId, null);
-  };
+  // Left once every file is in, however it is left: it goes. One uploading
+  // stays, and so does one with files to try again.
+  const onLeft = useEffectEvent(() => {
+    if (view.applied && !unsent) drop();
+  });
+  useEffect(() => () => onLeft(), []);
+  const leaving = useLeaveFiles({
+    unsent,
+    sending: pending > 0,
+    onDrop: drop,
+  });
 
   const pickFolder = useRef<HTMLInputElement>(null);
   const pickFiles = useRef<HTMLInputElement>(null);
@@ -341,11 +418,19 @@ function FolderImportForm({
     if (list) start(collectFromList(list));
   };
 
-  const review = useReview(view);
+  const review = useReview(view, context.folders);
   let action = null;
   if (view.applied) {
     action = (
-      <Button label={W.done} variant="main" size="small" onClick={leave} />
+      <Button
+        label={W.done}
+        variant="main"
+        size="small"
+        onClick={() => {
+          drop();
+          onDone();
+        }}
+      />
     );
   } else if (!empty && run) {
     action = (
@@ -362,7 +447,7 @@ function FolderImportForm({
               ? W.nothingToImport
               : null)
         }
-        onClick={() => run.apply()}
+        onClick={() => run.apply(context.folders)}
       />
     );
   }
@@ -375,8 +460,8 @@ function FolderImportForm({
     >
       <PaneHeader
         title={W.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack: leave }}
         compact
+        onLeave={leaving.onLeave}
         action={action}
       />
       <PaneBody className="fr:gap-4">
@@ -396,7 +481,7 @@ function FolderImportForm({
             folders={context.folders}
             typeNames={context.typeOptions}
             onAddMore={() => pickFiles.current?.click()}
-            onStartOver={startOver}
+            onStartOver={drop}
             hold={hold}
           />
         ) : null}
@@ -424,6 +509,7 @@ function FolderImportForm({
           }}
         />
       </PaneBody>
+      {leaving.dialog}
     </Pane>
   );
 }
@@ -439,7 +525,7 @@ const EMPTY_VIEW: ImportView = {
 const emptyView = () => EMPTY_VIEW;
 
 /** The review's counts and groups, worked out once per view. */
-function useReview(view: ImportView) {
+function useReview(view: ImportView, folders: ImportContext["folders"]) {
   return useMemo(() => {
     const duplicates = duplicateReasons(view.rows, view.queue);
     const status = new Map(view.queue.items.map((it) => [it.id, it]));
@@ -457,15 +543,20 @@ function useReview(view: ImportView) {
         status.get(row.id)?.status === "ready" &&
         isIncluded(row, duplicates.get(row.id)),
     ).length;
-    const byFolder = new Map<string, ImportRow[]>();
+    const byFolder = new Map<string, ReviewGroup>();
     for (const row of rest) {
-      const list = byFolder.get(row.folder) ?? [];
-      list.push(row);
-      byFolder.set(row.folder, list);
+      const { into, gone } = importFolderNow(row.folder, folders);
+      // Files whose folder has gone stay a group of their own under its name,
+      // so they can be moved together.
+      const name = gone ? row.folder.name : into.name;
+      const key = gone ? `gone:${row.folder.id}` : pickOf(into);
+      const group = byFolder.get(key) ?? { key, name, into, gone, rows: [] };
+      group.rows.push(row);
+      byFolder.set(key, group);
     }
     // Named folders A to Z, then the files with none.
-    const groups = [...byFolder.entries()].sort(([a], [b]) =>
-      a === "" ? 1 : b === "" ? -1 : a.localeCompare(b),
+    const groups = [...byFolder.values()].sort((a, b) =>
+      a.name === "" ? 1 : b.name === "" ? -1 : a.name.localeCompare(b.name),
     );
     return {
       duplicates,
@@ -476,8 +567,22 @@ function useReview(view: ImportView) {
       groups,
       toImport,
     };
-  }, [view]);
+  }, [view, folders]);
 }
+
+/** Files that go to one folder, under its name. */
+type ReviewGroup = {
+  key: string;
+  /** `""` for the files with none. */
+  name: string;
+  /** Where they go now: the top, once the folder has `gone`. */
+  into: ImportFolder;
+  gone: boolean;
+  rows: ImportRow[];
+};
+
+/** A folder as its picker's value. */
+const pickOf = ({ id, name }: ImportFolder) => id ?? (name || TOP_FOLDER_VALUE);
 
 type Review = ReturnType<typeof useReview>;
 
@@ -494,16 +599,20 @@ function ImportReview({
   view: ImportView;
   run: FolderImport;
   review: Review;
-  folders: readonly string[];
+  folders: ImportContext["folders"];
   typeNames: readonly string[];
   onAddMore: () => void;
   onStartOver: () => void;
   hold: string | null;
 }) {
   const allFolders = useMemo(() => {
-    const names = new Set(folders);
-    for (const row of view.rows) if (row.folder) names.add(row.folder);
-    return [...names].sort((a, b) => a.localeCompare(b));
+    const all = new Map<string, ImportFolder>();
+    for (const folder of folders) all.set(pickOf(folder), folder);
+    for (const row of view.rows) {
+      const { into } = importFolderNow(row.folder, folders);
+      if (into.name) all.set(pickOf(into), into);
+    }
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [folders, view.rows]);
   const parts = [
     review.checking > 0
@@ -579,39 +688,51 @@ function ImportReview({
         </section>
       ) : null}
 
-      {review.groups.map(([folder, rows]) => {
+      {review.groups.map(({ key, name: folder, into, gone, rows }) => {
         const name = folder || RESOURCES_WORDS.top;
         return (
           <section
-            key={folder || NO_FOLDER}
+            key={key}
             className="fr:flex fr:flex-col fr:gap-1"
             aria-label={name}
           >
             <SectionHeader
               title={name}
               count={
-                folder && !folders.includes(folder)
+                into.name && into.id === null
                   ? `${rows.length} · ${W.newFolder}`
                   : rows.length
               }
               action={
                 <Picker
                   label={W.moveTo(folder || W.unfiled)}
-                  value={folder || NO_FOLDER}
+                  value={pickOf(into)}
                   align="end"
                   options={[
-                    { value: NO_FOLDER, label: RESOURCES_WORDS.top },
+                    { value: TOP_FOLDER_VALUE, label: RESOURCES_WORDS.top },
                     ...allFolders.map((option) => ({
-                      value: option,
-                      label: option,
+                      value: pickOf(option),
+                      label: option.name,
                     })),
                   ]}
                   onChange={(value) =>
-                    run.moveGroup(folder, value === NO_FOLDER ? "" : value)
+                    run.moveGroup(
+                      rows.map(({ id }) => id),
+                      allFolders.find((to) => pickOf(to) === value) ??
+                        IMPORT_TOP,
+                    )
                   }
                 />
               }
             />
+            {gone ? (
+              <p
+                role="status"
+                className="fr:m-0 fr:text-label fr:text-text-muted"
+              >
+                {IMPORT_FOLDER_GONE}
+              </p>
+            ) : null}
             <Group>
               {rows.map((importRow) =>
                 row(
@@ -657,7 +778,7 @@ const ImportFileRow = memo(function ImportFileRow({
       ? [...typeNames, row.documentType]
       : typeNames;
   return (
-    <div className="fr:flex fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0">
+    <div className="fr:@container fr:flex fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0">
       <div className="fr:pt-2">
         <Checkbox
           checked={included}
@@ -676,8 +797,9 @@ const ImportFileRow = memo(function ImportFileRow({
             : "fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1 fr:opacity-disabled"
         }
       >
-        <div className="fr:flex fr:min-w-0 fr:gap-2">
-          <div className="fr:min-w-0 fr:flex-1">
+        {/* The type under the title where beside it the title was cut. */}
+        <div className="fr:flex fr:min-w-0 fr:gap-2 fr:@max-property-fold:flex-col fr:@max-property-fold:items-start">
+          <div className="fr:w-full fr:min-w-0 fr:flex-1">
             <TextField
               size="base"
               aria-label={W.titleFor(row.path)}
@@ -755,7 +877,7 @@ function ImportProgress({
               failed.length > 1 ? (
                 <LinkButton
                   label={W.tryAllAgain}
-                  onClick={() => run.retryFailed()}
+                  onClick={() => importAgain(run)}
                 />
               ) : undefined
             }
@@ -772,7 +894,7 @@ function ImportProgress({
                     size="small"
                     label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
                     word={W.tryAgain}
-                    onClick={() => run.retry(item.id)}
+                    onClick={() => importAgain(run, item.id)}
                   />
                 }
               />

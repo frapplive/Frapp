@@ -544,10 +544,12 @@ describe("useEventPage", () => {
     expect(page.peopleFailed).not.toBeNull();
   });
 
-  it("calls a 404 gone", () => {
-    state.event = undefined;
+  it("calls a 404 gone, whether or not it was read before", () => {
     state.eventError = Object.assign(new Error("nope"), { status: 404 });
-    const { result } = renderHook(() => useEventPage("e1"));
+    const { result, rerender } = renderHook(() => useEventPage("e1"));
+    expect(result.current.status).toBe("gone");
+    state.event = undefined;
+    rerender();
     expect(result.current.status).toBe("gone");
   });
 });

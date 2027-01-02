@@ -8,6 +8,7 @@ import {
   memberCardStatus,
   nameCardColour,
   nameCardLine,
+  ownCardChips,
   ownCardRoles,
   ownCardStatus,
 } from "./name-card";
@@ -168,6 +169,26 @@ describe("ownCardRoles", () => {
   it("offers a role to an officer who holds none", () => {
     expect(ownCardRoles([], true).more).toBe(OWN_PROFILE_WORDS.addRole);
     expect(ownCardRoles([], false).more).toBeNull();
+  });
+});
+
+describe("ownCardChips", () => {
+  it("shows the rest in place, and folds them in again", () => {
+    const folded = ownCardChips({ held: roles(6), open: false, canAdd: false });
+    expect(folded.roles).toHaveLength(3);
+    expect(folded.more).toMatchObject({ label: "3 more", does: "open" });
+    const open = ownCardChips({ held: roles(6), open: true, canAdd: false });
+    expect(open.roles).toHaveLength(6);
+    expect(open.more?.does).toBe("fold");
+  });
+
+  it("ends on Add role for an officer, once every role shows", () => {
+    const more = (held: number, open: boolean) =>
+      ownCardChips({ held: roles(held), open, canAdd: true }).more?.does;
+    expect(more(0, false)).toBe("add");
+    expect(more(2, false)).toBe("add");
+    expect(more(6, false)).toBe("open");
+    expect(more(6, true)).toBe("add");
   });
 });
 

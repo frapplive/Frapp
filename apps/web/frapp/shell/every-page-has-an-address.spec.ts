@@ -131,30 +131,8 @@ const SYSTEM: Readonly<Record<string, string>> = {
     "/billing (#7918): no page, it sends a viewer to Plan and billing or chat by role.",
 };
 
-/**
- * A member's pages at an address the old app had no page at, so the table
- * (written from the old app's routes) has no row for them yet. Each is
- * owed its row in `WEB_ADDRESSES` (`packages/validation`) and the spec's
- * § Addresses (#6460): once a row lands, its line here fails and goes.
- */
-const OWED_A_ROW: Readonly<Record<string, string>> = {
-  "/settings/appearance":
-    "Appearance (#6720): a member's own density, a page of the Settings " +
-    "window under User since 3F10 (#7452).",
-  "/settings/[page]":
-    "One of User's pages in the Settings window (3F, #6456). The old app " +
-    "kept them at /preferences, which goes to /settings.",
-  "/settings/chapter":
-    "The Settings window at Chapter (3F, #6456), as the chapter's name opens it.",
-  "/settings/chapter/[page]":
-    "One of Chapter's pages in the Settings window (3F, #6456). The old " +
-    "app's were tabs of /settings.",
-};
-
 const NAMED = { ...WORKBENCH, ...PUBLIC, ...OUTSIDE_THE_APP, ...SYSTEM };
-const PAGES = ROUTES.filter(
-  (route) => !(route in NAMED) && !(route in OWED_A_ROW),
-);
+const PAGES = ROUTES.filter((route) => !(route in NAMED));
 
 describe("every page has an address", () => {
   it.each(PAGES)("%s has a row in the address table", (route) => {
@@ -173,14 +151,6 @@ describe("every page has an address", () => {
         .sort(),
     );
   });
-
-  it.each(Object.keys(OWED_A_ROW))(
-    "%s is a page still owed its row",
-    (route) => {
-      expect(ROUTES).toContain(route);
-      expect(webAddressRow(route)).toBeNull();
-    },
-  );
 
   it.each(Object.keys(WORKBENCH))(
     "%s is a workbench, kept out of the product's address table",

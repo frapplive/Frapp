@@ -49,7 +49,8 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 - A meeting name that says no type is guessed as Other, never Chapter (Paul, 2026-11-19).
 - The event made for unscheduled minutes requires nobody, earns no points and sends no push. That is why `meetings:record` alone may make it, without a permission to create events.
-- A save carries the version it was typed on. A stale one is refused and the typing kept, so no save overwrites another officer's.
+- A save carries the version it was typed on. A stale one is refused and the typing kept, so no save overwrites another officer's. An editor whose words someone else has changed since says so as soon as it has read theirs.
+- Leaving posted minutes keeps what was typed in them, as leaving any form does. It comes back on the version it was typed on, so the line above still holds.
 - Post asks nothing first (Paul, 2026-11-16). Only the first post tells anyone.
 
 ## Deleting minutes
@@ -176,7 +177,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Recording notice
 
-- The recording indicator stays visible the whole time, because App Review guideline 2.5.14 requires it.
+- The recording indicator stays visible the whole time, because App Review guideline 2.5.14 requires it. On the web that is the meeting's own controls while its page can be seen, and the row for the recording in the sidebar, or in Settings, while it can't.
 - The notice's wording and what each state's law needs are for counsel (#3297). Don't reword it as copy polish.
 
 ## Voices

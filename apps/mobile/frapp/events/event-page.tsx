@@ -4,13 +4,14 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
 import {
+  eventMinutesRead,
   useEventMinutes,
   useEventMinutesComing,
   useMinutesPeople,
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
 } from "@repo/hooks/event-minutes";
-import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
+import { eventOver, peopleOpenFrom } from "@repo/hooks/event-over";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
@@ -200,8 +201,7 @@ export function EventScreen({
   };
   // A link to People goes on to its page where there are minutes here
   // already, never for some that land under someone reading.
-  const minutesRead =
-    minutes.status === "none" ? !minutes.reading : minutes.status !== "loading";
+  const minutesRead = eventMinutesRead(minutes);
   const peopleAsked = useRef(openOnPeople);
   useEffect(() => {
     if (!minutesRead || !peopleAsked.current) return;
@@ -215,11 +215,7 @@ export function EventScreen({
   useMinutesFailureToast(errorToast, draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
-  // A draft saves itself as it is typed, unless someone else's save refused
-  // it: then leaving would lose what came after.
-  const guard = useUnsavedGuard({
-    changed: notesUnsaved || (!!draft?.editor.stale && draft.editor.dirty),
-  });
+  const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
   const menu = useEventMenu({ onDeleted: () => router.back() });
   // The link's ask waits until the page knows whether one can be asked, then
@@ -580,8 +576,8 @@ function ReadyBody({
   const over = eventOver(page, minutesPeople, new Date(useNow()));
   const minuted =
     minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
-  // How many came opens who did, where People is a page of its own.
-  const countOpens = minuted !== null && countOpensPeople(over);
+  // Under minutes, People is a page of its own.
+  const peopleFrom = minuted ? peopleOpenFrom(over) : null;
   const attachments = <EventAttachments page={page} agenda={agenda} />;
   return (
     <>
@@ -590,7 +586,9 @@ function ReadyBody({
         over={over}
         more={more}
         recording={recorder.recording}
-        onPeople={countOpens ? () => onOpenPart("people") : undefined}
+        onPeople={
+          peopleFrom === "count" ? () => onOpenPart("people") : undefined
+        }
       >
         {minutes.status === "draft" ? (
           <MinutesProperties
@@ -638,7 +636,7 @@ function ReadyBody({
             <MinutesRows
               rows={minutesPageRows(minuted.parts, {
                 agenda: agenda.visible,
-                people: !countOpens,
+                people: peopleFrom === "row",
               })}
               onOpen={onOpenPart}
             />

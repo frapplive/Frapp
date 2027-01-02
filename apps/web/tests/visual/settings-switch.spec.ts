@@ -8,14 +8,14 @@ import { signInToNewLook } from "./moves";
  * routes are dynamic, so a `router.push` between two of its pages waited on
  * a `?_rsc` request first: 190 to 265 ms on staging before anything changed.
  * The window now moves between its pages with the History API
- * (`goWithinPage` in `lib/address/address.ts`) and reads its page from the
+ * (`moveTo` in `frapp/shell/screen-history.ts`) and reads its page from the
  * address, so a switch makes no document and no `_rsc` request. This walks
  * the nine pages #7605 measured and fails on the first switch that asks the
  * server, then checks Back, Forward, a reload, a pasted deep link and an
  * unknown page.
  *
  * **Signed in only, in the new look.** CI's harness has no session, so it
- * skips this; `settings-window.spec.tsx` and `address.spec.ts` pin the move
+ * skips this; `settings-window.spec.tsx` and `screen-panes.spec.tsx` pin the move
  * there. Against the demo seed (`scripts/demo/setup-demo.sh`) with the demo
  * president allowlisted in `new_frapp_preview` with the switch on, from
  * `apps/web` after a production build (`npm run build && npm run start`):

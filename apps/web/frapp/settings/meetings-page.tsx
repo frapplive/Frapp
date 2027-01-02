@@ -4,69 +4,51 @@ import {
   FEATURE_PAGE_WORDS,
   MEETING_SECTIONS_WORDS as WORDS,
   useMeetingSectionsSettings,
-  type FeatureTab,
-  type SettingsPageView,
 } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
+import { MEETING_SECTIONS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { SkeletonRow } from "@repo/ui/web/skeleton";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
-import { FeaturePage, type OpenFeatureView } from "./feature-page";
+import { FeaturePage } from "./feature-page";
 import { Footnote } from "./footnote";
 
 /**
  * Settings › Chapter › Meetings (3F8, #7450; R12Chapter): one page, no
- * tabs. Its switch, then Rules: the sections every meeting's minutes show,
- * a row that opens them as switches. While Meetings is off only the switch
- * shows, since its routes refuse every read (#7167's rule).
+ * tabs. Its switch, then the sections every meeting's minutes show, each a
+ * switch of its own. While Meetings is off only its switch shows, since its
+ * routes refuse every read (#7167's rule).
  *
  * The phone's page is `apps/mobile/frapp/settings/meetings-screen.tsx`.
  */
-export function MeetingsPage({ view }: { view?: SettingsPageView }) {
-  const opened =
-    view === "sections"
-      ? { key: "sections", title: WORDS.title, body: <SectionsView /> }
-      : undefined;
-  return <FeaturePage id="meetings" parts={meetingsParts} opened={opened} />;
+export function MeetingsPage() {
+  return <FeaturePage id="meetings" parts={meetingsParts} />;
 }
 
 const tell = tellAs("meetings-page: line");
 
-function meetingsParts(_tab: FeatureTab, open: OpenFeatureView) {
-  return { rules: <SectionsRow open={open} /> };
-}
-
-function SectionsRow({ open }: { open: OpenFeatureView }) {
-  const sections = useMeetingSectionsSettings({ tell });
-  if (!sections.access.reads) return null;
-  return (
-    <Group>
-      <Row
-        setting="minutes-sections"
-        title={WORDS.title}
-        onOpen={() =>
-          open({ key: "sections", title: WORDS.title, body: <SectionsView /> })
-        }
-        value={sections.count}
-      />
-    </Group>
-  );
-}
+const meetingsParts = () => ({ more: <Sections /> });
 
 /** The sections, each a switch that saves when it flips. */
-function SectionsView() {
+function Sections() {
   const { isOffline } = useNetwork();
   const sections = useMeetingSectionsSettings({ tell });
+  if (!sections.access.reads) return null;
   if (sections.query.isPending) {
     return (
-      <Group>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Group>
+      <div className="fr:flex fr:flex-col fr:gap-1">
+        <SkeletonHeading />
+        <Group>
+          {MEETING_SECTIONS.map(({ key }) => (
+            <SkeletonRow key={key} lead="none" meta={false} />
+          ))}
+        </Group>
+      </div>
     );
   }
   if (sections.query.isError || !sections.query.data) {
@@ -80,7 +62,11 @@ function SectionsView() {
     );
   }
   return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
+    <section
+      {...settingMark("minutes-sections")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader title={WORDS.title} />
       <Group>
         {sections.rows.map((row) => (
           <Row
@@ -104,6 +90,6 @@ function SectionsView() {
         ))}
       </Group>
       <Footnote>{WORDS.footnote}</Footnote>
-    </div>
+    </section>
   );
 }

@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -13,14 +14,14 @@ const state = vi.hoisted(() => ({
   suggestion: { status: "loading" } as unknown,
   permissions: ["events:create", "members:view"] as string[],
   made: vi.fn(),
-  push: vi.fn(),
   toasts: [] as { line: string }[],
   eventPane: vi.fn(),
   taskPane: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: vi.fn(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
@@ -55,11 +56,27 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ),
 }));
 
-import {
-  LastYearEventPlace,
-  LastYearCard,
-  LastYearTaskPlace,
-} from "./last-year";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { LastYearCard, LastYearEventForm, LastYearTaskForm } from "./last-year";
+
+/** The card in Tasks, and the form its press opens over it. */
+const drawn = (card: ReactElement, form: ReactElement | null = null) =>
+  inShell({
+    at: "/events?view=tasks",
+    draw: ({ address }) => (address === "/events?view=tasks" ? card : form),
+  });
+const pressed = async (card: ReactElement, form: ReactElement) => {
+  drawn(card, form);
+  await userEvent.click(screen.getByRole("link"));
+};
+/** A form that leaves does it by the browser's Back. */
+const left = () =>
+  waitFor(() =>
+    expect(shown()).toMatchObject({
+      address: "/events?view=tasks",
+      over: null,
+    }),
+  );
 
 beforeEach(() => {
   state.form = { status: "loading" };
@@ -67,7 +84,6 @@ beforeEach(() => {
   state.permissions = ["events:create", "members:view"];
   state.toasts = [];
   state.made.mockClear();
-  state.push.mockClear();
   state.eventPane.mockClear();
   state.taskPane.mockClear();
 });
@@ -85,7 +101,7 @@ const eventRow = {
 
 describe("This time last year on the web (#7811)", () => {
   it("opens Add to calendar from the card, for who may create events", async () => {
-    render(<LastYearCard row={eventRow} />);
+    drawn(<LastYearCard row={eventRow} />);
     expect(
       screen.getByRole("link", { name: /^Winter Formal/ }),
     ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
@@ -99,7 +115,7 @@ describe("This time last year on the web (#7811)", () => {
 
   it("offers an officer who can't create events only the answers that dismiss it", async () => {
     state.permissions = ["events:update"];
-    render(<LastYearCard row={eventRow} />);
+    drawn(<LastYearCard row={eventRow} />);
     expect(screen.queryByRole("link")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Winter Formal" }),
@@ -112,44 +128,59 @@ describe("This time last year on the web (#7811)", () => {
     ).toBeTruthy();
   });
 
-  it("holds its own frame while it reads, then New event on last year's event", () => {
-    const onLeave = vi.fn();
-    const { rerender } = render(
-      <LastYearEventPlace suggestionId="ly-event" onLeave={onLeave} />,
+  it("holds its own frame in the middle while it reads, then New event on last year's event", async () => {
+    const made = vi.fn();
+    const form = <LastYearEventForm suggestionId="ly-event" onCreated={made} />;
+    await pressed(<LastYearCard row={eventRow} />, form);
+    expect(shown().address).toBe("/events?new=1&suggestion=ly-event");
+    expect(spotOf(screen.getByText("New event"))).toBe("middle");
+    expect(spotOf(screen.getByRole("link", { name: /^Winter Formal/ }))).toBe(
+      "side",
     );
-    expect(
-      screen.getByRole("status", { name: "Loading last year’s suggestion" }),
-    ).toBeTruthy();
+    expect(state.eventPane).not.toHaveBeenCalled();
+    cleanup();
+
     state.form = {
       status: "ready",
       template: { draft: { name: "Winter Formal 2026" } },
       made: state.made,
     };
-    rerender(<LastYearEventPlace suggestionId="ly-event" onLeave={onLeave} />);
-    expect(screen.getByText("New event")).toBeTruthy();
+    await pressed(<LastYearCard row={eventRow} />, form);
     const props = state.eventPane.mock.calls.at(-1)![0] as {
       onCreated: (id: string | null) => void;
+      settle: (id: string | null) => void;
     };
+    // Settling the suggestion moves nothing: the form may have gone.
+    props.settle("ev-new");
+    expect(made).not.toHaveBeenCalled();
     props.onCreated("ev-new");
     expect(state.made).toHaveBeenCalledWith("ev-new");
     expect(state.toasts).toContainEqual({ line: "Added to the calendar" });
-    expect(onLeave).toHaveBeenCalledWith("ev-new");
+    expect(made).toHaveBeenCalledWith("ev-new");
   });
 
-  it("says why the form can't open, once, and leaves", () => {
-    const onLeave = vi.fn();
+  it("says why the form can't open, once, and leaves", async () => {
     state.form = {
       status: "failed",
       line: "That suggestion was already decided.",
     };
-    render(<LastYearEventPlace suggestionId="ly-event" onLeave={onLeave} />);
+    await pressed(
+      <LastYearCard row={eventRow} />,
+      <LastYearEventForm suggestionId="ly-event" onCreated={vi.fn()} />,
+    );
+    await left();
     expect(state.toasts).toEqual([
       expect.objectContaining({ line: "That suggestion was already decided." }),
     ]);
-    expect(onLeave).toHaveBeenCalledWith(null);
   });
 
-  it("opens New task's form on last year's task, and says a failed read apart from gone", () => {
+  it("opens New task beside Tasks on last year's task, and says a failed read apart from gone", async () => {
+    const card = (
+      <LastYearCard
+        row={{ ...eventRow, what: "task", suggestionId: "ly-task" }}
+      />
+    );
+    const form = <LastYearTaskForm suggestionId="ly-task" />;
     state.suggestion = {
       status: "ready",
       item: {
@@ -164,16 +195,15 @@ describe("This time last year on the web (#7811)", () => {
         },
       },
     };
-    render(<LastYearTaskPlace suggestionId="ly-task" onLeave={vi.fn()} />);
-    expect(screen.getByText("New task")).toBeTruthy();
+    await pressed(card, form);
+    expect(spotOf(screen.getByText("New task"))).toBe("side");
     expect(state.taskPane.mock.calls[0]![0]).toMatchObject({
       seed: { suggestionId: "ly-task", due: "2026-12-20" },
     });
     cleanup();
-    const onLeave = vi.fn();
     state.suggestion = { status: "error" };
-    render(<LastYearTaskPlace suggestionId="ly-task" onLeave={onLeave} />);
+    await pressed(card, form);
+    await left();
     expect(state.toasts.at(-1)?.line).toMatch(/Couldn’t load last year’s/);
-    expect(onLeave).toHaveBeenCalled();
   });
 });

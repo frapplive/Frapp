@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { inSettings } from "@/tests/in-settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { BETWEEN_WORDS, EMPTY_PLACES } from "@repo/validation";
@@ -348,7 +349,7 @@ describe("Chat", () => {
   });
 
   it("lists blocked members by name inside the window, and unblocks after asking", async () => {
-    render(<ChatPage />);
+    inSettings("/settings/chat", (level) => <ChatPage {...level} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Blocked members" }),
     );
@@ -394,7 +395,7 @@ describe("Chat", () => {
 
   it("says so with nobody blocked", async () => {
     state.blocked = new Set();
-    render(<ChatPage />);
+    inSettings("/settings/chat", (level) => <ChatPage {...level} />);
     expect(screen.getByText("None")).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Blocked members" }),
@@ -405,7 +406,7 @@ describe("Chat", () => {
   it("offers Try again when the list didn't load", async () => {
     state.blocked = new Set();
     state.status = "unavailable";
-    render(<ChatPage />);
+    inSettings("/settings/chat", (level) => <ChatPage {...level} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Blocked members" }),
     );

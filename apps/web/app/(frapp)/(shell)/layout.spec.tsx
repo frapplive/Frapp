@@ -12,8 +12,8 @@ const wrap = vi.hoisted(
 vi.mock("@/frapp/root/frapp-root", () => ({ FrappRoot: wrap("root") }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: wrap("app-gate") }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: wrap("shell") }));
-vi.mock("@/frapp/shell/page-views", () => ({
-  PageMovesProvider: wrap("page-moves"),
+vi.mock("@/frapp/shell/screen-panes", () => ({
+  ScreenProvider: wrap("page-moves"),
 }));
 const runtime = vi.hoisted(() => ({ openRow: undefined as unknown }));
 vi.mock("@/lib/desktop/desktop-runtime", () => ({

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -276,15 +277,19 @@ describe("Settings › Chapter › Points and hours", () => {
   });
 
   it("opens Study hours whole, with its own way back to Hours", async () => {
-    state.tab = "hours";
-    render(<PointsPage view="study-hours" />);
+    inSettings(
+      "/settings/chapter/points?tab=hours&view=study-hours",
+      (level) => <PointsPage {...level} />,
+    );
     expect(screen.queryByRole("tab")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", {
         name: "study hours of everyone, back to Hours",
       }),
     );
-    expect(screen.getByRole("tab", { name: "Hours" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("tab", { name: "Hours" }),
+    ).toBeInTheDocument();
   });
 
   it("opens straight to one person's study hours from the address", () => {

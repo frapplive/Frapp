@@ -6,14 +6,13 @@ import type { RecorderPlace, RecorderQuestion } from "@repo/hooks/recorder-row";
 import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import {
-  eventWebHref,
-  minutesEditorWebHref,
   MINUTES_NOT_YET_COPY,
   WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useShowsRecorder } from "@/frapp/recorder/recorder-on-page";
 import { useMeetGate } from "../ask/meet-dialog";
+import { useInSight } from "../ui/use-in-sight";
 import { RecordingNotes } from "../minutes/notes";
 import {
   RecordAsk,
@@ -25,7 +24,6 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
-import { useRouter } from "@repo/ui/web/page-move";
 
 const toasts = { toast, errorToast, dismissToast };
 
@@ -102,7 +100,6 @@ export function useEventRecorder({
   /** Shows them: where a note saved from another tab leads. */
   onViewNotes: () => void;
 }): EventRecorder {
-  const router = useRouter();
   const { isOffline } = useNetwork();
   const ai = useAiSurfaces({
     council: useShellAccess().access.kind === "council",
@@ -126,15 +123,10 @@ export function useEventRecorder({
     isOffline,
     gate: { ensureConsent, asking },
     place,
-    openOther: (other) =>
-      router.push(
-        other.eventId
-          ? eventWebHref(other.eventId)
-          : minutesEditorWebHref(other.meetingId),
-      ),
     toasts,
   });
   const { view, status } = page;
+  const inSight = useInSight();
   // The microphone's own refusal is a toast here (`useRecorderPage`).
   const shown = view && view.kind !== "mic_off" ? view : null;
 
@@ -202,7 +194,7 @@ export function useEventRecorder({
     ) : undefined,
     dialogs: (
       <>
-        {page.here ? <OnThisPage /> : null}
+        {page.here && inSight ? <OnThisPage /> : null}
         <RecordAsk
           open={page.notice.open}
           onClose={page.notice.close}
@@ -218,7 +210,8 @@ export function useEventRecorder({
 
 /**
  * While it is drawn, the sidebar's row for the recording steps aside: this
- * page has all of it, the seconds End meeting's Undo is up included.
+ * page has all of it, the seconds End meeting's Undo is up included. Only
+ * while the page can be seen, as one of the two always has to be.
  */
 function OnThisPage() {
   useShowsRecorder();

@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   offline: false,
   permissions: [] as string[],
   reported: [] as unknown[],
+  /** Whether the thread was told it is on screen when it was last drawn. */
+  seen: null as unknown,
   toasts: [] as string[],
   writes: {} as Record<string, unknown>,
   viewerId: "u2" as string | null,
@@ -340,7 +342,10 @@ vi.mock("@repo/ui/phone/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
-  useMessageThread: () => state.thread,
+  useMessageThread: (...[, , , seen]: unknown[]) => {
+    state.seen = seen;
+    return state.thread;
+  },
   useHeldChannelMessage: () => state.held,
 }));
 vi.mock("@/lib/chat/use-thread-row-writes", () => ({
@@ -412,7 +417,7 @@ import {
 } from "@repo/validation";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
-import { takeStagedForward } from "@repo/chat-core/staged-forward";
+import { receiveStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
@@ -958,7 +963,9 @@ describe("a thread on the phone", () => {
       );
       expect(router().push).toHaveBeenCalledWith(channelPath("ch2"));
       // The conversation picked takes it as it opens.
-      expect(takeStagedForward("ch2")).toMatchObject({ messageId: "m3" });
+      const box = vi.fn();
+      receiveStagedForward("ch2", box)();
+      expect(box.mock.calls).toMatchObject([[{ messageId: "m3" }]]);
     });
 
     it("forwards to its own channel by going down to it, which takes the message", async () => {
@@ -977,7 +984,9 @@ describe("a thread on the phone", () => {
       expect(router().dismissTo).toHaveBeenCalledWith(channelPath("ch1"));
       expect(router().back).not.toHaveBeenCalled();
       expect(router().push).not.toHaveBeenCalled();
-      expect(takeStagedForward("ch1")).toMatchObject({ messageId: "m3" });
+      const box = vi.fn();
+      receiveStagedForward("ch1", box)();
+      expect(box.mock.calls).toMatchObject([[{ messageId: "m3" }]]);
     });
 
     it("flags a reply through the thread's writes, and says when that was refused", async () => {
@@ -1479,13 +1488,16 @@ describe("a thread on the phone", () => {
     await type("");
   });
 
-  it("reports its connection only while it is the screen in front", async () => {
+  it("is on screen, and reports its connection, only while it is the screen in front", async () => {
     await draw();
     expect(state.reported.at(-1)).toBe("live");
+    expect(state.seen).toBe(true);
     act(() => blur());
     expect(state.reported.at(-1)).toBeNull();
+    expect(state.seen).toBe(false);
     act(() => refocus());
     expect(state.reported.at(-1)).toBe("live");
+    expect(state.seen).toBe(true);
   });
 
   it("keeps an unsent reply for the member who typed it, never the next one on the phone", async () => {

@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFrappClient } from "@repo/hooks";
@@ -19,12 +18,16 @@ import {
   prefetchConversationMessages,
 } from "../chat/prefetch-conversation";
 import { useKeepPagesReady } from "./page-views";
+import { isLevel, recordAt, type OpenRecord } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS, SHELL_PAGES } from "./pages";
+import { usePlacePathname } from "./use-address";
 import { usePrefetchPages } from "@repo/ui/web/page-move";
 
 /** What an address opens, as far as starting its reads goes. */
 export type WarmTarget = {
   path: string;
+  /** It opens over the page, whose place is then not drawn. */
+  over: boolean;
   /** What the press goes to, the query included. */
   address: string;
   /** Whose reads the page opens on, `null` for one with none of its own. */
@@ -38,6 +41,10 @@ function readsAt(path: string): PageWithReads | null {
   const reads = SHELL_PAGES.find((page) => page.path === path)?.reads;
   return typeof reads === "string" ? reads : null;
 }
+
+/** Whether what an address opens stands over the page, and not as a place. */
+const isOver = (record: OpenRecord | null): boolean =>
+  record !== null && !isLevel(record.kind);
 
 /** Reads an address of one of the shell's places, or `null` for any other. */
 export function warmTargetOf(address: string): WarmTarget | null {
@@ -68,6 +75,7 @@ export function warmTargetOf(address: string): WarmTarget | null {
   const tasks = place === "calendar" && id(events.view) === "tasks";
   return {
     path: url.pathname,
+    over: isOver(recordAt(url.pathname + url.search)),
     address: url.pathname + url.search,
     place: tasks ? "tasks" : place,
     record,
@@ -92,7 +100,7 @@ export function warmTargetOf(address: string): WarmTarget | null {
  * (`useWarmSettingsPages`), which has no address per row to read.
  */
 export function WarmAhead() {
-  const pathname = usePathname();
+  const pathname = usePlacePathname();
   const queryClient = useQueryClient();
   const client = useFrappClient();
   const viewerId = useViewerUserId();
@@ -109,7 +117,7 @@ export function WarmAhead() {
       if (!target) return;
       if (target.path !== pathname) {
         prefetch([target.address]);
-        if (target.place) warmPlace(target.place);
+        if (target.place && !target.over) warmPlace(target.place);
       }
       if (target.record) warmRecord(target.record);
       if (viewerId && isCandidateChannelId(target.channelId)) {

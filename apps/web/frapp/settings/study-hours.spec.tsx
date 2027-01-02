@@ -9,7 +9,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { hoursTabAddress, studyHoursAddress } from "@repo/hooks/points-tools";
+import { studyHoursAddress } from "@repo/hooks/points-tools";
 import type {
   StudyCandidate,
   StudyOwed,
@@ -19,6 +19,7 @@ import type {
   StudyWeekRead,
 } from "@repo/hooks/study-hours";
 import { eventWebHref, EMPTY_PLACES } from "@repo/validation";
+import { goBack, inShell, spotOf } from "@/tests/in-shell";
 
 /**
  * Settings › Points and hours › Study hours (#8758), for whoever holds
@@ -46,6 +47,7 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, prefetch: vi.fn(), replace: vi.fn() }),
   // As Next does: the address, whoever moved it.
@@ -318,10 +320,18 @@ const choose = (name: string | RegExp) =>
 const menuItems = () =>
   screen.getAllByRole("menuitem").map((item) => item.textContent);
 const address = () => window.location.pathname + window.location.search;
-/** The Settings window, which reads what to draw from the address. */
-const settings = () => (
-  <SettingsWindow area="chapter" slug="points-and-hours" view="study-hours" />
-);
+const HOURS_TAB = "/settings/chapter/points?tab=hours";
+/** The Settings window at an address, and what it opens beside Settings' page. */
+const inWindow = (at = studyHoursAddress()) =>
+  inShell({
+    at,
+    draw: ({ address }) =>
+      address.startsWith("/settings") ? (
+        <SettingsWindow area="chapter" slug="points" />
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
 /** A list's rows by what each says to a screen reader. */
 const rowsOf = (list: string) =>
   within(screen.getByRole("list", { name: list }))
@@ -433,6 +443,17 @@ describe("who owes hours", () => {
     expect(headed("Done")).toHaveTextContent(/^Done1$/);
   });
 
+  it("puts the hours under a name they would cut in a narrow window", () => {
+    inWindow();
+    // jsdom lays nothing out: that the name has its room first is what is
+    // checked.
+    for (const name of ["Dylan Frost", "Priya Shah"]) {
+      const words = screen.getByText(name).closest(".fr\\:basis-row-reads");
+      expect(words).not.toBeNull();
+      expect(words).not.toHaveTextContent(/of \d/);
+    }
+  });
+
   it("steps back a week and forward again, never past this one", async () => {
     state.weeks[LAST_WEEK] = {
       week_start: LAST_WEEK,
@@ -475,50 +496,50 @@ describe("who owes hours", () => {
     state.dm.mockImplementation((_: unknown, on: Heard) =>
       on.onSuccess?.({ id: "dm-1" }),
     );
-    render(<StudyHoursView />);
+    inWindow();
     await press("More for Owen Park");
     await choose("Message");
     expect(state.dm).toHaveBeenCalledWith(
       { member_id: "u-owen" },
       expect.anything(),
     );
-    expect(state.push).toHaveBeenCalledWith(expect.stringContaining("dm-1"));
+    const conversation = await screen.findByText(/^At .*dm-1$/);
+    expect(spotOf(conversation)).toBe("side");
+    // The list is where it was left, one Back from the conversation.
+    await goBack();
+    expect(address()).toBe(studyHoursAddress());
+    expect(rowsOf("Short")).toHaveLength(2);
   });
 
   it("opens a person from their row, and the address goes with them", async () => {
-    render(<StudyHoursView />);
+    inWindow();
     await press(/^Dylan Frost, /);
     expect(
       screen.getByRole("heading", { name: "Dylan Frost" }),
     ).toBeInTheDocument();
     expect(address()).toBe(studyHoursAddress("u-dylan"));
     await press("Study hours");
-    expect(rowsOf("Short")).toHaveLength(2);
     await waitFor(() => expect(address()).toBe(studyHoursAddress()));
+    await waitFor(() => expect(rowsOf("Short")).toHaveLength(2));
   });
 
   it("opens each step as one the browser's Back undoes", async () => {
-    window.history.replaceState(null, "", hoursTabAddress());
-    const { rerender } = render(settings());
+    inWindow(HOURS_TAB);
     await press("Study hours");
     expect(address()).toBe(studyHoursAddress());
-    rerender(settings());
     await press("Previous week");
     await user().click(button("Next week"));
     await press(/^Dylan Frost, /);
-    rerender(settings());
     expect(
       screen.getByRole("heading", { name: "Dylan Frost" }),
     ).toBeInTheDocument();
 
     // The browser's own Back, to the list and then to the Hours tab.
-    window.history.back();
-    await waitFor(() => expect(address()).toBe(studyHoursAddress()));
-    rerender(settings());
+    await goBack();
+    expect(address()).toBe(studyHoursAddress());
     expect(rowsOf("Short")).toHaveLength(2);
-    window.history.back();
-    await waitFor(() => expect(address()).toBe(hoursTabAddress()));
-    rerender(settings());
+    await goBack();
+    expect(address()).toBe(HOURS_TAB);
     expect(screen.getByRole("tab", { name: "Hours" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -526,10 +547,9 @@ describe("who owes hours", () => {
   });
 
   it("goes back to the Hours tab from its own arrow", async () => {
-    const { rerender } = render(settings());
+    inWindow();
     await press("Hours");
-    await waitFor(() => expect(address()).toBe(hoursTabAddress()));
-    rerender(settings());
+    await waitFor(() => expect(address()).toBe(HOURS_TAB));
     expect(screen.queryByRole("tab", { name: /^Assigned/ })).toBeNull();
     expect(screen.getByRole("tab", { name: "Hours" })).toBeInTheDocument();
   });
@@ -539,16 +559,14 @@ describe("who owes hours", () => {
       week_start: LAST_WEEK,
       members: [owes("u-dylan", "Dylan Frost", weekly(180))],
     };
-    const { rerender } = render(settings());
+    inWindow();
     await press("Previous week");
     await press(/^Dylan Frost, /);
-    rerender(settings());
     expect(
       screen.getByRole("heading", { name: "Dylan Frost" }),
     ).toBeInTheDocument();
     await press("Study hours");
     await waitFor(() => expect(address()).toBe(studyHoursAddress()));
-    rerender(settings());
     expect(screen.getByText("January 10 to 16")).toBeInTheDocument();
   });
 
@@ -620,7 +638,7 @@ describe("who owes hours", () => {
 
 describe("everyone's semester", () => {
   const open = async () => {
-    render(<StudyHoursView />);
+    inWindow();
     await user().click(screen.getByRole("tab", { name: /^Everyone/ }));
   };
 
@@ -681,19 +699,14 @@ describe("everyone's semester", () => {
     // They can owe nothing, so there is nothing to change.
     expect(screen.queryByRole("button", { name: "Change hours" })).toBeNull();
     await press("Study hours");
-    expect(screen.getByText("Fall 2026")).toBeInTheDocument();
+    expect(await screen.findByText("Fall 2026")).toBeInTheDocument();
   });
 
   it("opens from a link that names someone in a past semester", async () => {
-    window.history.replaceState(
-      null,
-      "",
-      studyHoursAddress("u-dylan", "sem-fall"),
-    );
-    render(<StudyHoursView item="u-dylan" />);
+    inWindow(studyHoursAddress("u-dylan", "sem-fall"));
     expect(state.askedPerson).toHaveBeenLastCalledWith("u-dylan", "sem-fall");
     await press("Study hours");
-    expect(address()).toBe(studyHoursAddress());
+    await waitFor(() => expect(address()).toBe(studyHoursAddress()));
     expect(screen.getByText("Fall 2026")).toBeInTheDocument();
   });
 });

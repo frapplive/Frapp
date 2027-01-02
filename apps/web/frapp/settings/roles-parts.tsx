@@ -26,6 +26,7 @@ import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
 import { SkeletonSection } from "./skeleton-section";
+import { LevelBack, useLevelBackName } from "./level-back";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -131,12 +132,7 @@ export function ViewHead({
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div>
-        <LinkButton
-          label={backTo}
-          symbol="back"
-          track="roles-parts: back to"
-          onClick={onBack}
-        />
+        <LevelBack to={backTo} track="roles-parts: back to" onBack={onBack} />
       </div>
       {title ? (
         <div className="fr:flex fr:min-h-control fr:items-center fr:gap-2.5">
@@ -194,12 +190,13 @@ function GoneLine({
   backTo: string;
   onBack: () => void;
 }) {
+  const label = useLevelBackName(backTo);
   return (
     <EmptyLine
       line={`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
       action={
         <LinkButton
-          label={backTo}
+          label={label}
           track="roles-parts: back to"
           onClick={onBack}
         />
@@ -210,30 +207,31 @@ function GoneLine({
 
 /**
  * A tier's or a role's view that can't draw its thing yet (`rolesViewState`):
- * its head, then the skeleton, what failed, or that it's gone.
+ * its arrow, then the skeleton, what failed, or that it's gone, with the same
+ * way back.
  */
 export function ViewFallback({
   state,
   data,
-  head,
   what,
+  backTo,
   onBack,
 }: {
   state: "loading" | "failed" | "gone" | "ready";
   data: RolesPageData;
-  head: ReactNode;
   what: string;
+  backTo: string;
   onBack: () => void;
 }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
-      {head}
+      <ViewHead backTo={backTo} onBack={onBack} />
       {state === "loading" ? (
         <ViewSkeleton />
       ) : state === "failed" ? (
         <RolesLoadFailed data={data} />
       ) : (
-        <GoneLine what={what} backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />
+        <GoneLine what={what} backTo={backTo} onBack={onBack} />
       )}
     </div>
   );

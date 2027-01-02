@@ -9,6 +9,8 @@ import type {
   TypeRowProps,
 } from "./form-row.model";
 
+export type { TypeRowProps } from "./form-row.model";
+
 const uiClass = webLook<FormRowLook>("form-row");
 
 /** The group draws no rule: each row but the first carries its own. */
@@ -20,6 +22,7 @@ const ENTRY_CLASS =
 /** What each kind of row asks a browser for. */
 const KINDS = {
   number: { inputMode: "numeric" },
+  decimal: { inputMode: "decimal" },
   phone: { type: "tel", autoComplete: "tel" },
 } as const satisfies Record<
   NonNullable<TypeRowProps["kind"]>,

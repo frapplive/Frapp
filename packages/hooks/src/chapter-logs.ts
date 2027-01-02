@@ -6,6 +6,7 @@ import type { components } from "@repo/api-sdk";
 import { formatDayHeading, formatTimeOfDay } from "@repo/formatting";
 import {
   CHAPTER_LOG_KINDS,
+  CHAPTER_LOG_SELF_ACTIONS,
   CHAPTER_LOG_WINDOWS,
   chapterLogChanges,
   chapterLogChangeText,
@@ -17,6 +18,7 @@ import {
 } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { actorLabel, type NameResolver } from "./display-names";
+import type { SettingHome } from "./settings-search";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -118,6 +120,53 @@ export function useChapterLogs(
   });
 }
 
+/**
+ * What a line is about, where there is still somewhere to read it: a member,
+ * or the page of Settings that holds it.
+ */
+type ChapterLogAbout =
+  | { to: "member"; userId: string }
+  | { to: "page"; home: SettingHome; item?: string };
+
+/** What a log of one of these is about: a thing by its id, or a page. */
+const LOG_PAGES: Readonly<Record<string, SettingHome>> = {
+  chapter_profile_updated: { page: "chapter-profile" },
+  chapter_logo_updated: { page: "chapter-profile", view: "mark" },
+  chapter_logo_removed: { page: "chapter-profile", view: "mark" },
+  chapter_goals_updated: { page: "points-and-hours" },
+  ai_settings_updated: { page: "chapter-intelligence" },
+  roles_reordered: { page: "roles" },
+  role_tiers_reordered: { page: "roles" },
+};
+const LOG_TARGETS: Readonly<Record<string, SettingHome>> = {
+  role: { page: "roles", view: "role" },
+  role_tier: { page: "roles", view: "tier" },
+  chapter_custom_field: { page: "members", view: "fields" },
+};
+
+/** What is gone has nowhere to open. A role whose email was removed isn't. */
+const isGone = (action: string) =>
+  /_(deleted|removed)$/.test(action) && action !== "role_email_removed";
+
+function chapterLogAbout(
+  entry: ChapterLogEntry,
+  targetUser: string | null,
+): ChapterLogAbout | null {
+  const page = LOG_PAGES[entry.action];
+  if (page) return { to: "page", home: page };
+  if (isGone(entry.action)) return null;
+  const home = LOG_TARGETS[entry.target_type];
+  if (home) {
+    return entry.target_id ? { to: "page", home, item: entry.target_id } : null;
+  }
+  // Whoever the line names: the new President too, whose line is about the
+  // chapter.
+  const userId = CHAPTER_LOG_SELF_ACTIONS.includes(entry.action)
+    ? entry.actor_user_id
+    : targetUser;
+  return userId ? { to: "member", userId } : null;
+}
+
 /** One entry as both apps draw it. */
 export type ChapterLogRow = {
   id: string;
@@ -127,6 +176,8 @@ export type ChapterLogRow = {
   phrase: string;
   /** What it was done to, when the row names it: "On Campus", a member's name. */
   subject: string | null;
+  /** What it opens, or `null` for a line there is nothing to open for. */
+  about: ChapterLogAbout | null;
   /** The fields it changed, as lines: "name: Old → New". */
   changes: string[];
   /** The time of day it happened: "2:32 PM". */
@@ -151,6 +202,7 @@ export function chapterLogRow(
     actor: actorLabel(entry.actor_user_id, nameFor),
     phrase: chapterLogPhrase(entry.action, { beforeAName: subject !== null }),
     subject,
+    about: chapterLogAbout(entry, targetUser),
     changes: chapterLogChanges(diff).map(chapterLogChangeText),
     time: formatTimeOfDay(entry.created_at),
     createdAt: entry.created_at,

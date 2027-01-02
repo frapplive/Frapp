@@ -2,6 +2,10 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
   useRef,
   type KeyboardEvent,
   type ReactNode,
@@ -9,6 +13,7 @@ import {
 } from "react";
 import { gesture } from "@repo/theme/tokens";
 import { FloatsOverDialog, useLayerHost } from "../layer/layer.web";
+import { PageMovesContext } from "../page-move/page-move.web";
 
 /**
  * What a press may land on and still not close a viewer: the thing it holds
@@ -22,6 +27,30 @@ const HOLDS_A_PRESS =
 
 const isOff = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(HOLDS_A_PRESS) === null;
+
+/**
+ * Keeps a step of the browser's Back for as long as `open`. Returns what to
+ * call once it has closed and everything that waited for that has run: a
+ * press that goes on somewhere else from there has used the step up.
+ */
+function useStepOfBack(open: boolean, onBack: () => void): () => void {
+  const { openLarge, closeLarge } = useContext(PageMovesContext) ?? {};
+  const id = useId();
+  const up = useRef(false);
+  const gone = useEffectEvent(onBack);
+  useEffect(() => {
+    if (!open || !openLarge) return;
+    up.current = true;
+    const stop = openLarge(id, () => gone());
+    return () => {
+      up.current = false;
+      stop();
+    };
+  }, [open, openLarge, id]);
+  return () => {
+    if (!up.current) closeLarge?.(id);
+  };
+}
 
 /**
  * A viewer: something opened large over the whole window (a photo, a QR
@@ -40,6 +69,8 @@ const isOff = (target: EventTarget | null): boolean =>
  *   let go off it (a drag) doesn't, nor one that moved on the way (a
  *   swipe). `onEscapeKeyDown` may hold an Escape for something of its own
  *   first (a zoomed photo fits before it closes).
+ * - So does the browser's Back, which leaves the page under it alone
+ *   (`PageMoves.openLarge`).
  * - On closing, the focus goes to what `returnFocus` answers, given what
  *   had it when the viewer opened, or back to that. `onClosed` runs right
  *   after, for what must start from there (a row that moves the focus on).
@@ -57,6 +88,7 @@ export function Viewer({
   onEscapeKeyDown,
   returnFocus,
   onClosed,
+  addressed = false,
   children,
 }: {
   open: boolean;
@@ -70,6 +102,8 @@ export function Viewer({
   returnFocus?: (opener: HTMLElement | null) => HTMLElement | null;
   /** Once it has closed and given the focus back. */
   onClosed?: () => void;
+  /** The address names what is open, so it is a step of Back already. */
+  addressed?: boolean;
   children: ReactNode;
 }) {
   const host = useLayerHost();
@@ -77,6 +111,7 @@ export function Viewer({
   const content = useRef<HTMLDivElement | null>(null);
   const pressOff = useRef<{ x: number; y: number } | null>(null);
   const stop = (event: SyntheticEvent) => event.stopPropagation();
+  const leaveStep = useStepOfBack(open && !addressed, onClose);
   return (
     <RadixDialog.Root
       open={open}
@@ -103,6 +138,7 @@ export function Viewer({
             const target = returnFocus?.(opener.current) ?? opener.current;
             if (target) target.focus();
             onClosed?.();
+            leaveStep();
           }}
           onKeyDown={(event) => {
             onKeyDown?.(event);

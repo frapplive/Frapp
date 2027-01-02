@@ -4,13 +4,16 @@ import {
   createContext,
   useContext,
   useImperativeHandle,
+  useMemo,
   useRef,
   type ComponentPropsWithRef,
 } from "react";
 import { MainActionPlace } from "@repo/hooks/main-action";
+import { PageAddressContext } from "@repo/ui/web/page-move";
 import { cn } from "./cn";
-import { useFocusBack } from "./use-focus-back";
-import { useKeptScroll } from "./use-kept-scroll";
+import { PaneFrameContext, usePaneFrame } from "./pane-frame";
+import { focused, useFocusBack, useFocusOnReturn } from "./use-focus-back";
+import { useKeptScroll, useScrollOnReturn } from "./use-kept-scroll";
 
 const PANE_WIDTH_CLASSES = {
   fill: "fr:flex-1",
@@ -73,8 +76,14 @@ export function usePaneEdge(): string {
   return PANE_EDGE_CLASSES[usePaneWidth()];
 }
 
+/**
+ * `width` is left out for a page's own pane: it takes the room of the pane of
+ * the shell it is in, a side pane's where it stands at the side. A pane given
+ * one is a page's own list, or what it opened beside itself (a thread), and
+ * that one's header draws its own ways out, not the page's.
+ */
 export function Pane({
-  width = "fill",
+  width: own,
   hidden = false,
   className,
   ref,
@@ -84,26 +93,53 @@ export function Pane({
 }) {
   const box = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
-  useFocusBack(box);
+  const frame = usePaneFrame();
+  const width = own ?? (frame?.spot === "side" ? "side" : "fill");
+  const apart = own !== undefined && own !== "fill";
+  const at = useContext(PageAddressContext);
+  // A pane the page opened itself has the page's address too.
+  const shows =
+    frame && at && `${at.pathname}?${at.search} ${props["aria-label"] ?? ""}`;
+  useFocusBack(box, { name: shows, cameBack: frame?.cameBack });
+  // A form, or a part of the page, takes the page's place, and what it was
+  // pressed on is drawn afresh after it. Only the page opened last asks for the
+  // focus, and only where nothing else has it.
+  useFocusOnReturn(box, apart ? null : shows, () =>
+    Boolean(frame?.top && frame.cameBack() && !focused()),
+  );
+  // Under a pane the page drew over it, it leaves Escape to that one.
+  const inside = useMemo(
+    () =>
+      apart || !frame
+        ? null
+        : hidden && frame.top
+          ? { ...frame, top: false }
+          : frame,
+    [apart, frame, hidden],
+  );
   return (
-    <PaneWidthContext value={width}>
-      <MainActionPlace>
-        <section
-          ref={box}
-          hidden={hidden}
-          className={cn(
-            // A hidden pane stays mounted (a conversation under its thread in a
-            // narrow window), so its class must not draw it back as a flex box.
-            hidden
-              ? "fr:hidden"
-              : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-            !hidden && PANE_WIDTH_CLASSES[width],
-            className,
-          )}
-          {...props}
-        />
-      </MainActionPlace>
-    </PaneWidthContext>
+    // Always, so a pane that goes from beside the page to over it stays the
+    // same pane.
+    <PaneFrameContext value={inside}>
+      <PaneWidthContext value={width}>
+        <MainActionPlace>
+          <section
+            ref={box}
+            hidden={hidden}
+            className={cn(
+              // A hidden pane stays mounted (a conversation under its thread in a
+              // narrow window), so its class must not draw it back as a flex box.
+              hidden
+                ? "fr:hidden"
+                : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+              !hidden && PANE_WIDTH_CLASSES[width],
+              className,
+            )}
+            {...props}
+          />
+        </MainActionPlace>
+      </PaneWidthContext>
+    </PaneFrameContext>
   );
 }
 
@@ -113,7 +149,8 @@ export function Pane({
  *
  * `keep` names the list it holds (`calendar:month`, a folder), so going back
  * to it finds it scrolled where it was (`useKeptScroll`). A place's list
- * always has one; a form or a record leaves it out. `fresh` opens it at its
+ * always has one; a form or a record leaves it out, and is where it was left
+ * only when it is gone back to (`useScrollOnReturn`). `fresh` opens it at its
  * top instead, for a link to what is there.
  */
 export function PaneBody({
@@ -137,6 +174,7 @@ export function PaneBody({
   const box = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
   useKeptScroll(box, keep, "down", fresh);
+  useScrollOnReturn(box, keep === undefined);
   return (
     <div
       ref={box}

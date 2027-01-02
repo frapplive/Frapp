@@ -49,7 +49,7 @@ export function serviceEntriesFixture() {
 
 /**
  * The reads both Profile specs give `vi.mock("@repo/hooks")`: who you are,
- * Luke's name, your status, 164 points with two lines behind them, three
+ * Luke's name, your status, 164 points with three lines behind them, three
  * hours approved of a five-hour goal, six and a half studied this semester
  * with none owed, and the service entries and writes from `source`, read when
  * they are called. Import it inside the mock's factory (`await import(...)`),
@@ -63,12 +63,26 @@ export function profileRecordsMocks(
     entries: Record<string, unknown>[];
     /** The numbers at the top are still on their way. */
     standingComing?: boolean;
+    /** The numbers didn't load; this asks for one of them again. */
+    numbersRetry?: () => void;
     create: (...args: never[]) => unknown;
     remove: (...args: never[]) => unknown;
     proofUrl: (...args: never[]) => unknown;
   },
   viewerId: () => string,
 ) {
+  const error = { statusCode: 500 };
+  const failed = () =>
+    source.numbersRetry && {
+      data: undefined,
+      error,
+      isError: true,
+      errorUpdateCount: 1,
+      failureCount: 1,
+      fetchStatus: "idle",
+      isFetching: false,
+      refetch: source.numbersRetry,
+    };
   return {
     useMemberByUserId: () => ({ data: undefined }),
     useMemberDisplayNames: () => ({
@@ -87,30 +101,41 @@ export function profileRecordsMocks(
     useOrgConfig: () => ({
       data: source.workflows ? { workflows: source.workflows } : undefined,
     }),
-    useMyPoints: () => ({
-      data: {
-        balance: 164,
-        transactions: [
-          {
-            id: "t1",
-            amount: 10,
-            category: "ATTENDANCE",
-            description: "Chapter meeting",
-            created_at: "2026-11-29T20:00:00",
-          },
-          {
-            id: "t2",
-            amount: -5,
-            category: "FINE",
-            description: "Missed house cleanup",
-            created_at: "2026-11-21T15:00:00",
-          },
-        ],
+    useMyPoints: () =>
+      failed() ?? {
+        data: {
+          balance: 164,
+          transactions: [
+            {
+              id: "t1",
+              amount: 10,
+              category: "ATTENDANCE",
+              description: "Chapter meeting",
+              metadata: { event_id: "ev-1" },
+              created_at: "2026-11-29T20:00:00",
+            },
+            {
+              id: "t2",
+              amount: -5,
+              category: "FINE",
+              description: "Missed house cleanup",
+              created_at: "2026-11-21T15:00:00",
+            },
+            {
+              id: "t3",
+              amount: 2,
+              category: "SERVICE",
+              description: "Food bank shift",
+              metadata: { service_entry_id: "ok" },
+              created_at: "2026-11-15T10:00:00",
+            },
+          ],
+        },
+        isError: false,
       },
-      isError: false,
-    }),
     useActivityStanding: () =>
-      source.standingComing
+      failed() ??
+      (source.standingComing
         ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
         : {
             data: {
@@ -130,10 +155,14 @@ export function profileRecordsMocks(
               },
               unavailable: [],
             },
-          },
+          }),
     useServiceEntries: () => ({ data: source.entries, isError: false }),
     useCreateServiceEntry: () => ({ mutateAsync: source.create }),
     useDeleteServiceEntry: () => ({ mutate: source.remove, isPending: false }),
-    useGetServiceProofUrl: () => ({ mutate: source.proofUrl }),
+    useGetServiceProofUrl: () => ({
+      mutate: source.proofUrl,
+      mutateAsync: source.proofUrl,
+      isPending: false,
+    }),
   };
 }

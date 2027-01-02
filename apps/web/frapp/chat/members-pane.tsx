@@ -21,12 +21,13 @@ import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
+import { useSidePaneEdge } from "./side-pane-frame";
 
 /**
  * Who can read the conversation (R6Chat): a group per tier, the chapter's
@@ -40,22 +41,17 @@ import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
  *
  * Each title wears the colour of the role that paints the member's name in
  * the conversation (`roleColorFor`), and a row opens the member's card to
- * the list's left (`MemberPopout`; Paul, 2026-12-17).
+ * the list's left (`directory/member-popout.tsx`).
  */
 export function MembersPane({
   channelId,
   title = SIDE_PANE_WORDS.members,
-  onClose,
-  back,
   onOpenMember,
   openId = null,
 }: {
   channelId: string;
   /** What the pane is called: a group conversation's menu calls them People. */
   title?: string;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
   /** A row's press: their card, floating from the row. */
   onOpenMember?: (userId: string, anchor: HTMLElement) => void;
   /** Whose card is open from this list, so their row stays lit. */
@@ -77,8 +73,6 @@ export function MembersPane({
       searchable={searchable}
       query={query}
       onQuery={setQuery}
-      onClose={onClose}
-      back={back}
     >
       {groups.map((group) => (
         <MemberGroup
@@ -115,8 +109,6 @@ export function MembersPane({
  */
 export function SharedMembersPane({
   channel,
-  onClose,
-  back,
   onOpenMember,
   openId = null,
 }: {
@@ -142,8 +134,6 @@ export function SharedMembersPane({
       searchable={searchable}
       query={query}
       onQuery={setQuery}
-      onClose={onClose}
-      back={back}
     >
       {groups.map((group) => (
         <MemberGroup
@@ -181,8 +171,6 @@ function MembersFrame({
   searchable,
   query,
   onQuery,
-  onClose,
-  back,
   children,
 }: {
   title: string;
@@ -198,21 +186,16 @@ function MembersFrame({
   searchable: boolean;
   query: string;
   onQuery: (query: string) => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
   /** The groups the search leaves. */
   children: ReactNode[];
 }) {
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={title}>
+    <Pane aria-label={title}>
       <PaneHeader
         compact
         title={title}
         meta={read.data ? String(count) : undefined}
-        back={back}
-        onClose={back ? undefined : onClose}
       />
       {read.isError && !read.data ? (
         <div

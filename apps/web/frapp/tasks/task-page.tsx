@@ -40,10 +40,10 @@ import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
 import { OpenedTask } from "@repo/ui/web/task-card";
 import { moreLabel, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useAskAboutRow } from "../ask/ask-from";
-import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { PersonPress } from "../events/person-press";
+import { useAddress } from "../shell/use-address";
 import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
@@ -59,7 +59,8 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { useReadFailure } from "../ui/use-read-failure";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import {
   AskMoreTimeDialog,
@@ -70,14 +71,7 @@ import {
 import { useTaskMenu } from "./task-menu";
 import { TaskSteps } from "./task-steps";
 import { HandedIn, OpenableTaskPhoto, ProofFields } from "./task-proof";
-import {
-  CALENDAR_TASKS_PATH,
-  taskEditPath,
-  taskFullEditPath,
-  taskFullPagePath,
-  taskPagePath,
-} from "./task-paths";
-import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
+import { taskEditPath, taskPagePath } from "./task-paths";
 import { BoxPress } from "@repo/ui/web/box";
 import { memberFace } from "@repo/hooks/member-face";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
@@ -90,8 +84,7 @@ const failed = (error: unknown) =>
 
 /**
  * A task's page in the new look (cutover 3A8, #7007; R3Task, R3Phones,
- * R15Calendar's "off a task"), at `/events?task=<id>` with the preview on:
- * Calendar holds tasks, as it holds events. Everything about the task is
+ * R15Calendar's "off a task"), at `/events?task=<id>`. Everything about the task is
  * here, for whoever may do it: its head, the proof Mark done waits for,
  * what was handed in, More time, the people with Send back and Confirm or
  * Decline and Approve side by side, Take off this task in a person's menu,
@@ -101,41 +94,19 @@ const failed = (error: unknown) =>
  * Edit, for whoever may change it, opens the task's form (`&edit=1`, 3A9,
  * #7008).
  */
-export function TaskPage({
-  taskId,
-  side = false,
-  narrow = false,
-}: {
-  taskId: string;
-  /**
-   * Beside Calendar's list (#8003): the side pane, with X and an expand to
-   * its own page; in a narrow window it takes the list's place, with a back
-   * arrow to it. Without it, the task's own page (`&full=1`).
-   */
-  side?: boolean;
-  narrow?: boolean;
-}) {
+export function TaskPage({ taskId }: { taskId: string }) {
   const router = useRouter();
-  const go = useCalendarMoves();
+  const { finish } = useAddress();
   const page = useTaskPage(taskId, { fromList: true });
   // Drawn from the list's row and its own read failed: the page stays, and
   // the toast says it isn't up to date.
   const unread = page.status === "ready" ? page.unread : null;
-  useFailureToast(
-    unread ? actionFailure(unread.error, TASK_PAGE_WORDS.cantLoad) : null,
-    { track: "task-page: read failed", retry: unread?.retry },
-  );
+  useReadFailure(unread, {
+    line: TASK_PAGE_WORDS.cantLoad,
+    track: "task-page: read failed",
+  });
   const nowMs = useNow();
-  const calendar = shellPage(PLACE_PATHS.calendar);
   const [open, setOpen] = useState<TaskPageOpen>(null);
-  const docked = side && !narrow;
-  // Beside the list, leaving closes the panel over the list as it was;
-  // the task's own page goes back to the list it was opened over, or Tasks.
-  // Opened from another page, either goes back there.
-  const panelBack = usePanelBack(side ? undefined : CALENDAR_TASKS_PATH);
-  const back = panelBack.onBack;
-  const pathOf = side ? taskPagePath : taskFullPagePath;
-  const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
   const takeOff = useTakeOffTask({
     taskId,
@@ -144,7 +115,7 @@ export function TaskPage({
     failed,
     onOff: (wasThisPart) => {
       setOpen(null);
-      if (wasThisPart) back();
+      if (wasThisPart) finish();
     },
   });
 
@@ -152,7 +123,7 @@ export function TaskPage({
   // The ⋯ (#7897): `taskPageMenuKeys`' rows, in its order and words, which
   // the phone's task screen draws too. What each row does is the task's one
   // menu (#8003), the same a Calendar row's right click runs.
-  const menu = useTaskMenu({ onGone: back });
+  const menu = useTaskMenu();
   // Ask with this task attached (#8548) ends the first part.
   const askRow = useAskAboutRow("task", ready?.task.id ?? null);
   const more: MenuEntry[] = ready
@@ -166,37 +137,16 @@ export function TaskPage({
   // A ⋯ of one row (a member's Copy link) is that row's own icon button.
   const lone = loneMenuRow(more);
 
+  const title = ready?.task.title ?? TASK_PAGE_WORDS.title;
   return (
-    <Pane
-      width={docked ? "side" : "fill"}
-      aria-label={
-        side ? (ready?.task.title ?? TASK_PAGE_WORDS.title) : undefined
-      }
-      {...(side ? { [PANEL_MARK]: "" } : {})}
-    >
+    <Pane aria-label={title}>
       <PaneHeader
-        compact={docked}
-        // Docked, the head under it says the title large (the side pane's
-        // own way, as a member's pane in Directory); its X names it.
-        titleHidden={docked}
-        title={
-          ready
-            ? ready.task.title
-            : side
-              ? TASK_PAGE_WORDS.title
-              : calendar.title
-        }
-        back={docked ? undefined : panelBack}
+        title={title}
+        // Its card says the title large, once there is one.
+        titleHidden={page.status !== "gone" && page.status !== "error"}
         action={
-          lone || ready?.controls.edit || docked ? (
+          lone || ready?.controls.edit ? (
             <>
-              {docked ? (
-                <IconButton
-                  symbol="expandPane"
-                  label={TASK_PAGE_WORDS.fullPage}
-                  onClick={() => go.open(taskFullPagePath(taskId))}
-                />
-              ) : null}
               {lone ? (
                 <IconButton
                   symbol={lone.icon}
@@ -210,26 +160,19 @@ export function TaskPage({
                 <Button
                   label={TASK_PAGE_WORDS.edit}
                   unmet={hold.hold}
-                  onClick={() => go.open(editOf(ready.task.id))}
+                  onClick={() => router.push(taskEditPath(ready.task.id))}
                 />
               ) : null}
             </>
           ) : undefined
         }
         more={lone ? undefined : more}
-        onClose={
-          docked
-            ? back
-            : !side && calendar.closes
-              ? () => router.push(CHAT_PATH)
-              : undefined
-        }
       />
       <PaneBody>
         <TaskPageBody
           page={page}
           onOpen={setOpen}
-          onPerson={(person) => go.open(pathOf(person.taskId))}
+          onPerson={(person) => router.push(taskPagePath(person.taskId))}
         />
       </PaneBody>
       {menu.dialogs}
@@ -393,7 +336,12 @@ function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
         task.groupId || !task.assigneeId ? (
           <Symbol name="people" size="regular" />
         ) : (
-          <Face size="medium" {...memberFace(names, task.assigneeId)} />
+          <PersonPress
+            userId={task.assigneeId}
+            name={names.nameFor(task.assigneeId)}
+          >
+            <Face size="medium" {...memberFace(names, task.assigneeId)} />
+          </PersonPress>
         )
       }
       over={tick ? <BoxPress over="corner" box={tick} /> : null}

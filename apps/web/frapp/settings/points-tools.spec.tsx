@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES } from "@repo/validation";
@@ -49,6 +49,10 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 }));
 const downloadBlob = vi.hoisted(() => vi.fn());
 vi.mock("../download", () => ({ downloadBlob }));
+// Its pages are drawn by their own spec.
+vi.mock("../resources/file-view", () => ({
+  PdfFile: ({ url }: { url: string }) => <p>{url}</p>,
+}));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -450,18 +454,91 @@ describe("Service history", () => {
     expect(screen.getByText("2 entries")).toBeInTheDocument();
   });
 
-  it("opens proof in a new tab through a fresh link", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
-    state.proof.mockResolvedValue({ url: "https://storage.example/proof" });
+  it("opens proof large over the page through a fresh link", async () => {
+    state.proof.mockResolvedValue({
+      url: "https://storage.example/proof.jpg?token=1",
+    });
     render(<ServiceHistoryView />);
     await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
     expect(state.proof).toHaveBeenCalledWith("e1");
-    expect(open).toHaveBeenCalledWith(
-      "https://storage.example/proof",
-      "_blank",
-      "noopener,noreferrer",
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).getByRole("img")).toHaveAttribute(
+      "src",
+      "https://storage.example/proof.jpg?token=1",
     );
-    open.mockRestore();
+    await userEvent.click(
+      within(viewer).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("opens a PDF's pages the same way", async () => {
+    state.proof.mockResolvedValue({
+      url: "https://storage.example/proof.pdf?token=1",
+    });
+    render(<ServiceHistoryView />);
+    await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
+    const viewer = await screen.findByRole("dialog");
+    expect(
+      within(viewer).getByText("https://storage.example/proof.pdf?token=1"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(viewer).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  const downloadOpenProof = async (url: string) => {
+    state.proof.mockResolvedValueOnce({ url });
+    render(<ServiceHistoryView />);
+    await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Download",
+      }),
+    );
+  };
+
+  it.each([
+    ["jpg", "image/jpeg"],
+    ["pdf", "application/pdf"],
+  ])(
+    "downloads a %s proof by a link signed as Download is pressed",
+    async (extension, type) => {
+      const link = `https://storage.example/proof.${extension}`;
+      const fetched = vi.fn(async (url: string) =>
+        url === `${link}?token=2`
+          ? { ok: true, blob: async () => new Blob(["x"], { type }) }
+          : { ok: false, status: 400 },
+      );
+      vi.stubGlobal("fetch", fetched);
+      downloadBlob.mockClear();
+      toast.mockClear();
+      state.proof.mockResolvedValue({ url: `${link}?token=2` });
+      await downloadOpenProof(`${link}?token=1`);
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+      expect(downloadBlob.mock.calls[0]![1]).toMatch(/^proof\.(jpe?g|pdf)$/);
+      expect(toast).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it("says so when the proof can't be downloaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 400 })),
+    );
+    downloadBlob.mockClear();
+    toast.mockClear();
+    state.proof.mockRejectedValue(new Error("down"));
+    await downloadOpenProof("https://storage.example/proof.jpg?token=1");
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Couldn't download the file" }),
+      ),
+    );
+    expect(downloadBlob).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("says when proof doesn't open", async () => {

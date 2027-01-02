@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
   LOCKED_WORDS,
@@ -399,6 +399,14 @@ export function useRoleColorPicker(
     setDraft(null);
     setOpenState(next);
   };
+  // The page going away (Back) closes the chooser, which nothing else says.
+  const gone = useRef(() => {});
+  useEffect(() => {
+    gone.current = () => {
+      if (open) setOpen(false);
+    };
+  });
+  useEffect(() => () => gone.current(), []);
 
   /** Custom's colour as the square or the bar set it. */
   const move = (next: Hsv) => {

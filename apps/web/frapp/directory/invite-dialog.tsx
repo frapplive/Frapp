@@ -17,7 +17,7 @@ import { Button } from "@repo/ui/web/button";
 import { Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { ToField } from "@repo/ui/web/to-field";
-import { Dialog } from "@repo/ui/web/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { RoleToggleList } from "./member-roles";
@@ -37,12 +37,11 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
  * - Joins as: a dropdown drawn as a button, which opens the roles in the
  *   dialog's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
- * - At the foot, Send, the dialog's one commit, and across from it the
- *   chapter's link that grants those same
- *   roles: Copy the link with when it stops working, or Make a link when no
- *   link grants them, which copies the link it makes. The button itself says
- *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
- *   (rulebook § 4).
+ * - At the foot, Cancel and Send, the dialog's one commit, and across from
+ *   them the chapter's link that grants those same roles: Copy the link with
+ *   when it stops working, or Make a link when no link grants them, which
+ *   copies the link it makes. The button itself says Copied or Couldn't copy
+ *   (#8554). Nobody is ever handed a token (rulebook § 4).
  *
  * Opened from a prospect (`prospect`), it starts with the address they signed
  * up with and the chapter's new-member role, and goes to that one address.
@@ -84,9 +83,10 @@ export function InviteDialog({
       }
     }
   };
-  // From the roles view, Escape and a click away step back to the invite.
-  // Closing it asks "Discard your changes?" first when addresses are typed
-  // (the Dialog's own guard, `changed`), and empties it only then.
+  // From the roles view, Escape and a click away step back to the invite,
+  // which loses nothing, so the Dialog's guard (`changed`) is off there.
+  // Closing the invite asks "Discard your changes?" first when addresses are
+  // typed, and empties it only then.
   const close = (next: boolean) => {
     if (!next && pickingRoles) {
       setPickingRoles(false);
@@ -111,7 +111,7 @@ export function InviteDialog({
       track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
-      changed={draft.changed}
+      changed={draft.changed && !pickingRoles}
       busy={draft.sending}
       size="wide"
       title={pickingRoles ? WORDS.joinsAs : title}
@@ -140,6 +140,7 @@ export function InviteDialog({
                 </span>
               ) : null}
             </div>
+            <DialogCancel />
             <Button
               label={WORDS.send}
               track="invite-dialog: send"

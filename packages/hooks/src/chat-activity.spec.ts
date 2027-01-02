@@ -21,7 +21,7 @@ import {
   CHAT_JOIN_CHECK_MS,
   CHAT_READ_STAMP_INTERVAL_MS,
   claimViewedChannel,
-  readingChannelId,
+  readingChannelIds,
   settleViewedChannel,
   createChatActivityHandler,
   viewedChannelId,
@@ -86,7 +86,7 @@ describe("createChatActivityHandler (#3698)", () => {
     createChatActivityHandler({
       queryClient,
       viewerId: () => VIEWER,
-      viewing: () => viewing,
+      viewing: () => (viewing ? [viewing] : []),
       markRead,
     });
 
@@ -473,7 +473,7 @@ describe("createChatActivityHandler: the inbox's first join (#4961)", () => {
     createChatActivityHandler({
       queryClient,
       viewerId: () => VIEWER,
-      viewing: () => viewing,
+      viewing: () => (viewing ? [viewing] : []),
       markRead,
     });
 
@@ -728,14 +728,14 @@ describe("claimViewedChannel (#3698)", () => {
   test("one passed through is on screen, and not read until it settles (#8804)", () => {
     const release = claimViewedChannel("c1", { settled: false });
     expect(viewedChannelId()).toBe("c1");
-    expect(readingChannelId()).toBeNull();
+    expect(readingChannelIds()).toEqual([]);
     // Another thread's settling, come too late, isn't this one's.
     settleViewedChannel("c0");
-    expect(readingChannelId()).toBeNull();
+    expect(readingChannelIds()).toEqual([]);
     settleViewedChannel("c1");
-    expect(readingChannelId()).toBe("c1");
+    expect(readingChannelIds()).toEqual(["c1"]);
     release();
-    expect(readingChannelId()).toBeNull();
+    expect(readingChannelIds()).toEqual([]);
   });
 
   test("a claim names the channel until its own release", () => {
@@ -752,6 +752,15 @@ describe("claimViewedChannel (#3698)", () => {
     expect(viewedChannelId()).toBe("b");
     releaseB();
     expect(viewedChannelId()).toBeNull();
+  });
+
+  test("two on screen at once are both read, each until it leaves", () => {
+    const releaseA = claimViewedChannel("a");
+    const releaseB = claimViewedChannel("b");
+    expect(readingChannelIds()).toEqual(["a", "b"]);
+    releaseB();
+    expect(readingChannelIds()).toEqual(["a"]);
+    releaseA();
   });
 });
 
@@ -789,8 +798,8 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     createChatActivityHandler({
       queryClient,
       viewerId: () => VIEWER,
-      viewing: () => viewing,
-      claimed: () => claimed,
+      viewing: () => (viewing ? [viewing] : []),
+      claimed: () => (claimed ? [claimed] : []),
       markRead,
     });
 
@@ -878,8 +887,8 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     const { handle, flushStamps } = createChatActivityHandler({
       queryClient,
       viewerId: () => VIEWER,
-      viewing: () => viewing,
-      claimed: () => claimed,
+      viewing: () => (viewing ? [viewing] : []),
+      claimed: () => (claimed ? [claimed] : []),
       closed: () => closed,
       markRead,
     });
@@ -910,7 +919,7 @@ describe("createChatActivityHandler: the read-stamp throttle (#5937)", () => {
     const { handle } = createChatActivityHandler({
       queryClient,
       viewerId: () => VIEWER,
-      viewing: () => null,
+      viewing: () => [],
       closed: () => true,
       markRead,
     });

@@ -308,17 +308,6 @@ describe("a part of the minutes on the phone", () => {
     expect(screenText(tree!)).toContain("Marking attendance");
   });
 
-  it("has no agenda or people for minutes with no event", async () => {
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <MinutesPartScreen meetingId="m1" part="people" />
-        </FrappUi>,
-      );
-    });
-    expect(screenText(tree!)).toContain(MINUTES_PAGE_COPY.partGone);
-  });
-
   it("says when the part isn't there", async () => {
     state.page = { status: "gone" };
     await draw();

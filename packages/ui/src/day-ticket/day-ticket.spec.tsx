@@ -132,6 +132,17 @@ describe("an opened one", () => {
       ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
+  // jsdom lays nothing out, so what is checked is the rule the stub carries.
+  it("gives its words the stub's width where it is very thin", () => {
+    const classes = draw(WebOpenedDay, props)
+      .findAll(({ type }) => typeof type === "string")
+      .map(({ props: { className } }) => `${className}`.split(" "));
+    const on = (part: string) =>
+      classes.find((names) => names.includes(`ui-day-ticket-${part}`));
+    expect(on("sheet")).toContain("fr:@container/day");
+    expect(on("side")).toContain("fr:@max-ticket-thin/day:w-ticket-stub-small");
+  });
+
   it("holds the room its count takes, so nothing under it moves", () => {
     expect(at({ count: "coming" }, "count").minHeight).toBeGreaterThanOrEqual(
       at({}, "countWords").lineHeight as number,

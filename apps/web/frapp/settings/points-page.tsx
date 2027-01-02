@@ -39,7 +39,6 @@ import {
   FeaturePage,
   type FeatureTabParts,
   type FeatureView,
-  type OpenFeatureView,
 } from "./feature-page";
 import { Footnote } from "./footnote";
 import { GoalView } from "./goal-view";
@@ -53,6 +52,7 @@ import {
 } from "./points-tools";
 import { SavedNumberRow } from "./saved-field";
 import { StudyHoursRow, StudyHoursView } from "./study-hours";
+import type { OpenLevel } from "./use-levels";
 
 /**
  * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): two
@@ -76,17 +76,8 @@ export function PointsPage({
   /** Whose hours the Study hours view opens on (#8758). */
   item?: string;
 }) {
-  const metric = goalOfView(view);
-  const words = usePointWords();
   const rulesComing = usePointsRulesComing();
-  const tool = pointsTool(view, words, item);
-  const opened = metric
-    ? {
-        key: goalView(metric),
-        title: WORDS.goalLabel(metric, words),
-        body: <GoalView metric={metric} />,
-      }
-    : tool;
+  const opened = usePointsView(view, item);
   return (
     <FeaturePage
       id="points-and-hours"
@@ -96,7 +87,7 @@ export function PointsPage({
   );
 }
 
-function pointsParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
+function pointsParts(tab: FeatureTab, open: OpenLevel): FeatureTabParts {
   const metric = tab.id ? TAB_GOAL[tab.id] : undefined;
   const goal = metric ? <GoalRow metric={metric} open={open} /> : undefined;
   if (tab.id === "points") {
@@ -113,76 +104,69 @@ function pointsParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
   };
 }
 
-/** A tool's view inside the window: the ledger, service or study hours. */
-function pointsTool(
+/** What the address opens inside the window: a goal, or a tool. */
+function usePointsView(
   view: SettingsPageView | undefined,
-  words: ReturnType<typeof usePointWords>,
   item?: string,
 ): FeatureView | undefined {
-  if (view === "ledger") {
-    return { key: view, title: ledgerTitle(words), body: <PointsLedgerView /> };
-  }
-  if (view === "service-history") {
+  const words = usePointWords();
+  const metric = goalOfView(view);
+  if (metric) {
     return {
-      key: view,
-      title: SERVICE_HISTORY_WORDS.title,
-      body: <ServiceHistoryView />,
+      title: WORDS.goalLabel(metric, words),
+      body: <GoalView metric={metric} />,
     };
   }
-  if (view === "service-review") {
-    return {
-      key: view,
-      title: SERVICE_REVIEW_WORDS.title,
-      body: <ServiceReviewView />,
-    };
+  switch (view) {
+    case "ledger":
+      return { title: ledgerTitle(words), body: <PointsLedgerView /> };
+    case "service-history":
+      return {
+        title: SERVICE_HISTORY_WORDS.title,
+        body: <ServiceHistoryView />,
+      };
+    case "service-review":
+      return {
+        title: SERVICE_REVIEW_WORDS.title,
+        body: <ServiceReviewView />,
+      };
+    case "study-hours":
+      return {
+        title: STUDY_HOURS_WORDS.title,
+        body: <StudyHoursView item={item} />,
+        whole: true,
+      };
+    default:
+      return undefined;
   }
-  if (view === "study-hours") {
-    return {
-      key: view,
-      title: STUDY_HOURS_WORDS.title,
-      body: <StudyHoursView item={item} />,
-      whole: true,
-    };
-  }
-  return undefined;
 }
 
 /** Points' Tools: the ledger, for a viewer who can read it. */
-function PointsTools({ open }: { open: OpenFeatureView }) {
-  const openTool = useOpenTool(open);
+function PointsTools({ open }: { open: OpenLevel }) {
   if (!usePointsToolShown("ledger")) return null;
   return (
     <ToolsSection>
-      <PointsLedgerRow onOpen={() => openTool("ledger")} />
+      <PointsLedgerRow onOpen={() => open("ledger")} />
     </ToolsSection>
   );
 }
 
 /** Hours' Tools: study hours, then service hours to review and reviewed. */
-function HoursTools({ open }: { open: OpenFeatureView }) {
-  const openTool = useOpenTool(open);
+function HoursTools({ open }: { open: OpenLevel }) {
   const study = usePointsToolShown("study-hours");
   const service = usePointsToolShown("service-history");
   if (!study && !service) return null;
   return (
     <ToolsSection>
-      <StudyHoursRow />
+      <StudyHoursRow onOpen={() => open("study-hours")} />
       {service ? (
         <>
-          <ServiceReviewRow onOpen={() => openTool("service-review")} />
-          <ServiceHistoryRow onOpen={() => openTool("service-history")} />
+          <ServiceReviewRow onOpen={() => open("service-review")} />
+          <ServiceHistoryRow onOpen={() => open("service-history")} />
         </>
       ) : null}
     </ToolsSection>
   );
-}
-
-function useOpenTool(open: OpenFeatureView) {
-  const words = usePointWords();
-  return (view: SettingsPageView) => {
-    const tool = pointsTool(view, words);
-    if (tool) open(tool);
-  };
 }
 
 /**
@@ -361,26 +345,14 @@ const GOAL_MARK: Readonly<Record<GoalMetric, { "data-setting": string }>> = {
 };
 
 /** A tab's Goal: one row with everyone's goal, opening the goal's view. */
-function GoalRow({
-  metric,
-  open,
-}: {
-  metric: GoalMetric;
-  open: OpenFeatureView;
-}) {
+function GoalRow({ metric, open }: { metric: GoalMetric; open: OpenLevel }) {
   const goal = useGoalRow(metric);
   if (!goal.access.reads) return null;
   return (
     <Group {...GOAL_MARK[metric]}>
       <Row
         title={goal.label}
-        onOpen={() =>
-          open({
-            key: goalView(metric),
-            title: goal.label,
-            body: <GoalView metric={metric} />,
-          })
-        }
+        onOpen={() => open(goalView(metric))}
         value={goal.value}
       />
     </Group>

@@ -25,8 +25,6 @@ import { LinksPane } from "./links-pane";
 
 /** A channel's Links (#7590 part 5), built from the answer its API gives. */
 
-const frame = { onClose: vi.fn() };
-
 beforeEach(() => {
   state.links = undefined;
   state.markDone = vi.fn();
@@ -56,14 +54,14 @@ describe("LinksPane", () => {
 
   it("says when the channel holds no sign-up link", () => {
     state.links = [];
-    render(<LinksPane channelId="c1" {...frame} />);
+    render(<LinksPane channelId="c1" />);
     expect(screen.getByText(EMPTY_PLACES.links.line)).toBeInTheDocument();
   });
 
   it("opens a link outside Frapp, titled by its page or else its host", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     state.links = [link(), link({ id: "l2", title: null })];
-    render(<LinksPane channelId="c1" {...frame} />);
+    render(<LinksPane channelId="c1" />);
     expect(
       screen.getByRole("button", { name: "docs.google.com" }),
     ).toBeInTheDocument();
@@ -80,7 +78,7 @@ describe("LinksPane", () => {
 
   it("marks a link done for the member, and takes the mark back", async () => {
     state.links = [link(), link({ id: "l2", state: "done" })];
-    render(<LinksPane channelId="c1" {...frame} />);
+    render(<LinksPane channelId="c1" />);
     const [first, second] = screen.getAllByRole("button", {
       name: LINKS_PANE_WORDS.markDone,
     });

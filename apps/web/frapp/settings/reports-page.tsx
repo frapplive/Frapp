@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { SettingsPagesContext, SettingsPageView } from "@repo/hooks";
 import {
   REPORT_KINDS,
@@ -9,7 +8,6 @@ import {
   reportsAccess,
   useChapterAnalyticsSetting,
 } from "@repo/hooks/reports-settings";
-import type { ReportKindKey } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
@@ -24,6 +22,7 @@ import { Footnote } from "./footnote";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
+import { useAddress } from "../shell/use-address";
 import { TwoColumns } from "../ui/two-columns";
 
 /** Reports' own switch, which no feature page draws (#7900). */
@@ -42,7 +41,7 @@ const tell = tellAs("reports-page: line");
  * The report rows are for `reports:export` while the chapter has Reports on
  * (today's gate); Chapter analytics is for whoever reads the chapter's
  * config, and changes for `chapter-config:manage`, as today's Privacy page.
- * A link opens a report by `?item=` (the report's key). The model is
+ * `?item=` (the report's key) is the one open. The model is
  * `@repo/hooks/reports-settings`, which the phone's screens
  * (`apps/mobile/frapp/settings/reports-screen.tsx`) draw too.
  */
@@ -55,11 +54,10 @@ export function ReportsPage({
   item?: string;
 }) {
   const access = reportsAccess(context?.permissions, context?.isModuleEnabled);
-  const [open, setOpen] = useState<ReportKindKey | undefined>(() =>
-    reportKindFrom(item),
-  );
+  const { push, close } = useAddress();
+  const open = reportKindFrom(item);
   if (open && access.exports) {
-    return <ReportView kind={open} onBack={() => setOpen(undefined)} />;
+    return <ReportView kind={open} onBack={() => close(["item"])} />;
   }
   if (!access.exports && !access.analytics.reads) {
     return <EmptyLine line={WORDS.cantExport} />;
@@ -87,7 +85,7 @@ export function ReportsPage({
                     title={WORDS.kinds[kind]}
                     meta={WORDS.holds[kind]}
                     wrap="whole"
-                    onOpen={() => setOpen(kind)}
+                    onOpen={() => push({ item: kind })}
                     trailing={<RowArrow />}
                   />
                 ))}

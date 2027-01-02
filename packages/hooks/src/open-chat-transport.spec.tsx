@@ -33,4 +33,16 @@ describe("open chat transport", () => {
     chat.unmount();
     expect(result.current).toBeNull();
   });
+
+  it("says the worse of two, and keeps the one still open when the other goes", () => {
+    const { result } = renderHook(() => useOpenChatTransport());
+    const one = render(<Reporter status="reconnecting" />);
+    const two = render(<Reporter status="live" />);
+    expect(result.current).toBe("reconnecting");
+
+    one.unmount();
+    expect(result.current).toBe("live");
+    two.unmount();
+    expect(result.current).toBeNull();
+  });
 });

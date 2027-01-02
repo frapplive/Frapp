@@ -36,17 +36,20 @@ import {
   useAcceptAiSuggestion,
   useAiSuggestions,
   useDismissAiSuggestion,
+  useSuggestionDecided,
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
   type AiSuggestionDismissReason,
   type AiSuggestionGuess,
   type TaskSuggestionEdits,
   type WaitingTaskSuggestion,
+  type SuggestionDecided,
 } from "./use-ai-suggestions";
 import { readComingUpEvents } from "./coming-up-tracking";
 import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { useEvents } from "./use-events";
+import { useMeeting } from "./use-meetings";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import type { TaskPickedWho } from "./task-who-finder";
 import { useMyPermissions } from "./use-user";
@@ -179,8 +182,8 @@ function suggestedEventValues(
  * time the card picked or none (so its Create stays grey until one is set),
  * and the description: the minutes' context and, when the app has one, a
  * link back to them. Kept under the suggestion's key with its day and time,
- * so Cancel and coming back keeps what was typed, and a new pick on the card
- * opens on that pick rather than on the kept draft.
+ * so going back to the minutes keeps what was typed, and a new pick on the
+ * card opens on that pick rather than on the kept draft.
  */
 function suggestedEventSeed(
   suggestionId: string,
@@ -486,10 +489,12 @@ export interface SuggestedTaskCard {
 /**
  * The card for one meeting's waiting suggestions, or null with nothing
  * waiting (the server lists them only for someone who could create them,
- * so nobody else gets a card).
+ * so nobody else gets a card). `only` is the id of the one to show, for the
+ * form it is changed in: null once it waits no more.
  */
 export function useSuggestedTaskCard(
   given: { id: string; event_start_time: string } | null,
+  only?: string,
 ): SuggestedTaskCard | null {
   // Nothing to decide while the chapter is chat only (#8877).
   const meeting = useChatOnly() ? null : given;
@@ -498,8 +503,11 @@ export function useSuggestedTaskCard(
     enabled: !!meeting,
   });
   const items = useMemo(
-    () => (meeting ? (list.data?.items ?? []).filter(isWaitingTask) : []),
-    [list.data, meeting],
+    () =>
+      (meeting ? (list.data?.items ?? []) : [])
+        .filter(isWaitingTask)
+        .filter((item) => only === undefined || item.id === only),
+    [list.data, meeting, only],
   );
   const membersQuery = useMembers({ enabled: items.length > 0 });
   const members = useMemo(
@@ -522,8 +530,9 @@ export function useSuggestedTaskCard(
       EVENT_CREATE_PERMISSIONS,
       permissions as readonly string[] | undefined,
     );
-  // Kept for the meeting across the card leaving the page (web draws a
-  // form in the page's place), so Back finds it where it was.
+  // Kept for the meeting across the card leaving the page (its minutes go
+  // once two more things are opened over them, or another page is), so coming
+  // back finds it where it was.
   const scope = meeting?.id ?? null;
   const [kinds, setKinds] = useKept<Record<string, SuggestionKind>>(
     scope,
@@ -807,10 +816,50 @@ export function useSuggestedTaskCard(
   };
 }
 
+/** What a form filled in from one of a meeting's suggestions waits for. */
+export type MeetingSuggestion =
+  | { status: "loading" }
+  /** It waits no more, or never did. */
+  | { status: "gone" }
+  | { status: "error" }
+  | {
+      status: "ready";
+      card: SuggestedTaskCard;
+      /** It was decided since, by the form's own Create too. */
+      decided: SuggestionDecided;
+    };
+
 /**
- * What the card holds for one meeting, kept beyond its own mount: web draws
- * a form in the page's place, and Back should find the card as it was (on
- * the suggestion, the side and the picks). In memory only.
+ * One of a meeting's waiting suggestions by its id, as its card stands on
+ * the minutes, for the form an address opens on it. It is kept as the form
+ * opened on it, with whether it was `decided` since: the form's own Create
+ * takes it off the list, and only the form knows that was its own.
+ */
+export function useMeetingSuggestion(
+  meetingId: string,
+  suggestionId: string,
+): MeetingSuggestion {
+  const meeting = useMeeting(meetingId);
+  const list = useAiSuggestions({
+    source: { type: "meeting", id: meetingId },
+  });
+  const card = useSuggestedTaskCard(meeting.data ?? null, suggestionId);
+  // Who Frapp guesses it is for is read from the members.
+  const guesses = !useMembers().isPending;
+  const [found, setFound] = useState<SuggestedTaskCard | null>(null);
+  const decided = useSuggestionDecided(suggestionId, !list.data || !!card);
+  if (card && guesses && !found) setFound(card);
+  if (found) return { status: "ready", card: found, decided };
+  if (card) return { status: "loading" };
+  if (meeting.data && list.data) return { status: "gone" };
+  return { status: meeting.isError || list.isError ? "error" : "loading" };
+}
+
+/**
+ * What the card holds for one meeting, kept beyond its own mount: its
+ * minutes leave the page once two more things are opened over them, or
+ * another page is, and coming back should find the card as it was (on the
+ * suggestion, the side and the picks). In memory only.
  */
 const KEPT = new Map<string, Record<string, unknown>>();
 carriesOver("suggested-task-cards", {

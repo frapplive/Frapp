@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import {
   rushBoardColumns,
   rushCandidatesByColumn,
@@ -22,6 +28,8 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { CardPress } from "@repo/ui/web/card-press";
+import { useRouter } from "@repo/ui/web/page-move";
+import { prospectAddress } from "../shell/pages";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 import { CircleButton } from "@repo/ui/web/choice-mark";
 
@@ -38,7 +46,6 @@ export type BoardProps = {
   today: string;
   /** The one open beside the board. */
   openId: string | null;
-  onOpen: (candidate: RushPipelineCandidate) => void;
   /** Move into one of `stages` (`useRushMoveRequest().request`). */
   onMove: (
     candidate: RushPipelineCandidate,
@@ -76,13 +83,13 @@ export function Board({
   staleDays,
   today,
   openId,
-  onOpen,
   onMove,
   canMarkJoined,
   onMarkJoined,
   bidReadyAction,
   empty,
 }: BoardProps) {
+  const router = useRouter();
   // Grouped with every column, so a joined or closed prospect is in one that
   // isn't drawn rather than in the first.
   const everyColumn = rushBoardColumns(stages, all);
@@ -97,9 +104,35 @@ export function Board({
   const [over, setOver] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
-  // Scrolled across to the same columns when it is gone back to (#8644).
+  // Scrolled to the same columns, and as far down them, when it is gone back
+  // to (#8644). The page's body keeps its own place as `recruitment:board`.
   const box = useRef<HTMLDivElement>(null);
-  useKeptScroll(box, "recruitment:board", "across");
+  useKeptScroll(box, "recruitment:columns", "across");
+  useKeptScroll(box, "recruitment:columns");
+  // The one opened takes room beside the board, so each time the board gets
+  // narrower it scrolls just far enough to keep their card in view.
+  useEffect(() => {
+    const board = box.current;
+    if (!board || openId === null) return;
+    let width = Infinity;
+    const size = new ResizeObserver(() => {
+      const narrower = board.clientWidth < width;
+      width = board.clientWidth;
+      const card = board.querySelector(`[data-card="${CSS.escape(openId)}"]`);
+      // Their whole column, whose name stands over them and whose edges hold
+      // the ring around an open card.
+      const column = card?.closest("[data-column]");
+      if (!narrower || !column) return;
+      const room = board.getBoundingClientRect();
+      const at = column.getBoundingClientRect();
+      if (at.left < room.left) board.scrollLeft -= room.left - at.left;
+      else if (at.right > room.right) {
+        board.scrollLeft += at.right - room.right;
+      }
+    });
+    size.observe(board);
+    return () => size.disconnect();
+  }, [openId]);
 
   const endDrag = () => {
     held.current = null;
@@ -115,7 +148,7 @@ export function Board({
     if (from?.matches(":focus-visible")) {
       const card = from.closest("[data-card]");
       (card?.nextElementSibling ?? card?.previousElementSibling)
-        ?.querySelector<HTMLElement>("button")
+        ?.querySelector<HTMLElement>("a")
         ?.focus();
     }
     onMarkJoined(candidate);
@@ -138,7 +171,9 @@ export function Board({
     <div
       ref={box}
       className={cn(
-        "fr:flex fr:gap-2.5 fr:overflow-x-auto fr:pb-2",
+        // A column's own edges are room for the ring around a card, which the
+        // board would clip, so the board reaches as far past the page's.
+        "fr:-mx-1 fr:flex fr:gap-0.5 fr:overflow-x-auto fr:pb-2",
         empty ? "fr:shrink-0" : "fr:min-h-0 fr:flex-1",
       )}
     >
@@ -152,7 +187,8 @@ export function Board({
             aria-labelledby={labelId}
             data-column={column.id}
             className={cn(
-              "fr:flex fr:min-w-board-column fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2 fr:rounded-group fr:transition-colors",
+              // Never narrower than its name: the board scrolls instead.
+              "fr:flex fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2 fr:rounded-group fr:px-1 fr:transition-colors",
               over === column.id && "fr:bg-fill-hover",
             )}
             onDragOver={(event: DragEvent) => {
@@ -176,28 +212,28 @@ export function Board({
               onMove(candidate, landingsOf(column.id));
             }}
           >
-            <div className="fr:flex fr:items-baseline fr:justify-between fr:gap-2 fr:px-1">
+            <div className="fr:flex fr:min-w-board-column fr:items-baseline fr:justify-between fr:gap-2 fr:px-1 fr:whitespace-nowrap">
               <h2
                 id={labelId}
-                className="fr:m-0 fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-body"
+                className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-body"
               >
                 <StageDot color={colour} />
-                <span className="fr:truncate fr:font-semibold">
-                  {column.label}
-                </span>
+                <span className="fr:font-semibold">{column.label}</span>
                 <span className="fr:text-text-muted fr:tabular-nums">
                   {cards.length}
                 </span>
               </h2>
               {column.id === bidReadyId ? bidReadyAction : null}
             </div>
-            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
+            {/* As wide as the column its name made, and never what widens it:
+                a card's words wrap. */}
+            <ul className="fr:m-0 fr:flex fr:w-0 fr:min-w-full fr:list-none fr:flex-col fr:gap-2 fr:p-0">
               {cards.map((candidate) => {
                 const entries: MenuEntry[] = [
                   {
                     label: RUSH_BOARD_WORDS.open,
                     icon: "opens",
-                    onSelect: () => onOpen(candidate),
+                    onSelect: () => router.push(prospectAddress(candidate.id)),
                   },
                   ...(canMove
                     ? rushCardMoves(candidate, stages).map(
@@ -244,7 +280,6 @@ export function Board({
                         staleDays={staleDays}
                         today={today}
                         current={candidate.id === openId}
-                        onOpen={() => onOpen(candidate)}
                       />
                       <div
                         className={cn(
@@ -319,7 +354,6 @@ function Card({
   staleDays,
   today,
   current,
-  onOpen,
 }: {
   candidate: RushPipelineCandidate;
   colour: TicketColour;
@@ -328,7 +362,6 @@ function Card({
   staleDays: number;
   today: string;
   current: boolean;
-  onOpen: () => void;
 }) {
   const name = candidate.display_name;
   const { line, late } = rushBoardLine(candidate, staleDays, today);
@@ -341,7 +374,9 @@ function Card({
         .join(", ")}
       corners="control"
       ring={current ? "current" : undefined}
-      onClick={onOpen}
+      href={prospectAddress(candidate.id)}
+      // The card drags, and not its address.
+      draggable={false}
     >
       <ProspectCard
         small

@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render as draw,
   screen,
@@ -96,6 +97,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
+import { goBack, goForward } from "@/tests/in-shell";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import {
@@ -104,7 +106,7 @@ import {
   EMPTY_PLACES,
   EVERYONE_ROLE_SYSTEM_KEY,
 } from "@repo/validation";
-import { act, type ReactNode } from "react";
+import { act, useEffect, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import {
@@ -112,6 +114,7 @@ import {
   useAddressSearchParams,
 } from "@/tests/address-search-params";
 import { roleEmailKeys } from "@repo/hooks/use-role-emails";
+import { followHistory } from "../shell/screen-history";
 import { RolesPage } from "./roles-page";
 
 const client = {
@@ -144,6 +147,7 @@ const render = (ui: ReactNode) => {
 /** The page as the Settings window draws it: whatever the address names. */
 function PageAtAddress() {
   const params = useAddressSearchParams();
+  useEffect(() => followHistory(), []);
   return (
     <RolesPage
       key={params.toString()}
@@ -409,8 +413,9 @@ describe("Roles and permissions", () => {
   describe("A tier, opened", () => {
     it("opens from its heading and from the address", async () => {
       renderAt();
-      const chairs = screen.getByRole("heading", { name: "Chairs" })
-        .parentElement!.parentElement!;
+      const chairs = screen
+        .getByRole("heading", { name: "Chairs" })
+        .closest<HTMLElement>(".ui-section-header-frame")!;
       await userEvent.click(
         within(chairs).getByRole("button", { name: "1 permission" }),
       );
@@ -964,9 +969,7 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Recruitment Chair" }),
       );
       expect(window.location.search).toBe("?view=role&item=r-rec");
-      await userEvent.click(
-        screen.getByRole("button", { name: "Roles and permissions" }),
-      );
+      await userEvent.click(screen.getByRole("button", { name: "Chairs" }));
       // As it was left: its roles still open.
       expect(
         await screen.findByRole("button", { name: "Recruitment Chair" }),
@@ -977,9 +980,30 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Roles and permissions" }),
       );
       expect(
-        screen.getByRole("heading", { name: "Exec board" }),
+        await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
       expect(window.location.search).toBe("");
+    });
+
+    it("once it is gone, has one way back, to the tier it was opened from", async () => {
+      renderAt("?view=tier&item=t-chairs");
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Roles in this tier/ }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Recruitment Chair" }),
+      );
+      await goBack();
+      state.roles = state.roles.filter((role) => role.id !== "r-rec");
+      await goForward();
+      expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Roles and permissions" }),
+      ).toBeNull();
+      const backs = screen.getAllByRole("button", { name: "Chairs" });
+      expect(backs).toHaveLength(2);
+      await userEvent.click(backs[1]!);
+      expect(window.location.search).toBe("?view=tier&item=t-chairs");
     });
 
     it("leaves a member who has gone elsewhere where they are when the delete ends", async () => {
@@ -1062,7 +1086,10 @@ describe("Roles and permissions", () => {
       ).toBeInTheDocument();
     });
 
-    it("saves a hex still in the field when the chooser closes", async () => {
+    it.each([
+      ["the chooser closes", () => userEvent.keyboard("{Escape}")],
+      ["Back takes the page away", async () => cleanup()],
+    ])("saves a hex still in the field when %s", async (_, leave) => {
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
       await userEvent.click(
@@ -1070,9 +1097,9 @@ describe("Roles and permissions", () => {
       );
       const hex = screen.getByRole("textbox", { name: "Hex" });
       await userEvent.clear(hex);
-      // Pasted, never Enter or Tab: Escape closes the chooser straight away.
+      // Pasted, never Enter or Tab.
       await userEvent.type(hex, "#4A90E2");
-      await userEvent.keyboard("{Escape}");
+      await leave();
       expect(state.updateRole).toHaveBeenCalledTimes(1);
       const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
         body: { color: string };
