@@ -443,6 +443,17 @@ describe("who owes hours", () => {
     expect(headed("Done")).toHaveTextContent(/^Done1$/);
   });
 
+  it("puts the hours under a name they would cut in a narrow window", () => {
+    inWindow();
+    // jsdom lays nothing out: that the name has its room first is what is
+    // checked.
+    for (const name of ["Dylan Frost", "Priya Shah"]) {
+      const words = screen.getByText(name).closest(".fr\\:basis-row-reads");
+      expect(words).not.toBeNull();
+      expect(words).not.toHaveTextContent(/of \d/);
+    }
+  });
+
   it("steps back a week and forward again, never past this one", async () => {
     state.weeks[LAST_WEEK] = {
       week_start: LAST_WEEK,
