@@ -141,6 +141,7 @@ function Chat({
       kit={kit}
       mark={null}
       onMarkRead={vi.fn()}
+      inFront
       hasOlder={false}
       olderFillsIn={false}
       olderMayHoldCursor={false}

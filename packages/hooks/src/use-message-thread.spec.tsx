@@ -57,6 +57,8 @@ const mocks = vi.hoisted(() => {
     setThreadFollow: vi.fn(),
     getTypingUsers: vi.fn(),
     emitTyping: vi.fn(),
+    hideChannel: vi.fn(),
+    showChannel: vi.fn<(channelId: string) => () => void>(),
   };
 });
 
@@ -82,6 +84,7 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
     onThreadReply: mocks.onThreadReply,
     getTypingUsers: mocks.getTypingUsers,
     emitTyping: mocks.emitTyping,
+    showChannel: mocks.showChannel,
   },
 }));
 
@@ -124,9 +127,10 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 function open(viewerId: string | null = "me") {
-  return renderHook(() => useMessageThread("c1", "root", viewerId, SUPABASE), {
-    wrapper,
-  });
+  return renderHook(
+    () => useMessageThread("c1", "root", viewerId, SUPABASE, true),
+    { wrapper },
+  );
 }
 
 const REPLIES = chatThreadRepliesKey("c1", "root");
@@ -643,6 +647,21 @@ describe("useMessageThread clears the thread card's new count (#4297)", () => {
     expect(mocks.markThreadRead).not.toHaveBeenCalled();
     rerender({ seen: true });
     await waitFor(() => expect(mocks.markThreadRead).toHaveBeenCalledTimes(1));
+  });
+
+  it("holds its channel's pushes back only while it is on screen", () => {
+    mocks.showChannel.mockReturnValue(mocks.hideChannel);
+    const { rerender } = renderHook(
+      ({ seen }) => useMessageThread("c1", "root", "me", SUPABASE, seen),
+      { wrapper, initialProps: { seen: false } },
+    );
+    expect(mocks.showChannel).not.toHaveBeenCalled();
+    rerender({ seen: true });
+    expect(mocks.showChannel).toHaveBeenCalledExactlyOnceWith("c1");
+    expect(mocks.hideChannel).not.toHaveBeenCalled();
+    // Kept under something opened over it.
+    rerender({ seen: false });
+    expect(mocks.hideChannel).toHaveBeenCalledTimes(1);
   });
 
   it("re-reads the followed threads once the thread is marked read", async () => {

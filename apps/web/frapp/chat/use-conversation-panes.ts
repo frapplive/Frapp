@@ -234,8 +234,18 @@ export function useConversationPanes({
     address.close(PANES_PARAMS);
   };
   // Gives the pane back: one function, so a pane that leaves by itself (a
-  // form deleted while it is open) calls it once.
-  const close = useCallback(() => address.close(PANE_PARAMS), [address]);
+  // form deleted while it is open) calls it once. It closes the pane that is
+  // open as it is made, so one that is done late, when another has taken its
+  // place, closes nothing.
+  const paneNamed = params.get(PANE_PARAM);
+  const itemNamed = params.get(ITEM_PARAM);
+  const close = useCallback(() => {
+    const { query } = partsOf(address.now());
+    const stands =
+      query.get(PANE_PARAM) === paneNamed &&
+      query.get(ITEM_PARAM) === itemNamed;
+    if (stands) address.close(PANE_PARAMS);
+  }, [address, paneNamed, itemNamed]);
 
   /**
    * The one way out of the open pane, for its arrow, its X, Escape and its

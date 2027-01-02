@@ -35,6 +35,7 @@ import {
 } from "@repo/chat-core/types";
 import { cacheFromPage, selectMessages } from "@repo/chat-core/cache";
 import { announceTyping } from "./announce-typing";
+import { useChannelOnScreen } from "./channel-on-screen";
 import { memberThreadKeys } from "./member-threads";
 import {
   readThreadPage,
@@ -74,9 +75,13 @@ export function useMessageThread(
    * the ones it already has (#4297).
    */
   supabase: ThreadActionsClient,
-  /** False while nobody has seen the page it opened on, so it isn't read. */
-  seen = true,
+  /**
+   * Whether the thread is on screen. Kept mounted under something else, or on
+   * a page nobody has looked at, it isn't read and its pushes go out.
+   */
+  seen: boolean,
 ) {
+  useChannelOnScreen(channelId, seen);
   const queryClient = useQueryClient();
   const api = useFrappClient();
   const repliesKey = useMemo(

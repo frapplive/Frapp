@@ -335,6 +335,15 @@ describe("a pane from a card", () => {
     expect(channel.after((panes) => panes.close())).toBe("members");
   });
 
+  it("stays open when the one it took the place of is done late", () => {
+    const channel = open();
+    channel.after((panes) => panes.openForm(MESSAGE, "fill"));
+    const formDone = channel.now().close;
+    expect(channel.after((panes) => panes.openPane("search"))).toBe("search");
+    expect(channel.after(formDone)).toBe("search");
+    expect(page.closed).toEqual([]);
+  });
+
   it("opens everyone's answers over the conversation, naming the form", () => {
     page.params = new URLSearchParams("channel=c1&message=m9");
     const channel = open();

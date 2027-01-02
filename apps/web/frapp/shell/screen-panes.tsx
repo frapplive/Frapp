@@ -26,7 +26,11 @@ import {
 import { HoldContent } from "@repo/ui/web/hold-content";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { heldPage, keepOwnPagesOnBack } from "@/lib/address/address";
-import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
+import {
+  PaneFrameContext,
+  PanesCoveredContext,
+  type PaneFrame,
+} from "../ui/pane-frame";
 import { useTakesFocus } from "../ui/use-focus-back";
 import { landsAt } from "./moved-addresses";
 import { landOn, openAddressed } from "./box";
@@ -230,28 +234,30 @@ export function ScreenPanes({
     ownPane === middle.key || panes.some((pane) => pane.spot === "side");
   return (
     <>
-      <PanelBesideContext value={two || panel === "beside"}>
-        {panes.map((pane) => (
-          <PaneHost
-            key={pane.key}
-            paneKey={pane.key}
-            screen={pane.screen}
-            spot={pane.spot}
-            front={pane.screen === front}
-            taken={
-              pane === middle &&
-              panes.some(
-                (other) => other.spot === "side" && other.screen === front,
-              )
-            }
-            room={!single}
-            setOwnPane={setOwnPane}
-            escapes={pane.screen === screen && panel !== "over"}
-            // Full width folds the sidebar, which a narrower window has already.
-            fills={form !== "rail"}
-          />
-        ))}
-      </PanelBesideContext>
+      <PanesCoveredContext value={panel === "over" || front !== screen}>
+        <PanelBesideContext value={two || panel === "beside"}>
+          {panes.map((pane) => (
+            <PaneHost
+              key={pane.key}
+              paneKey={pane.key}
+              screen={pane.screen}
+              spot={pane.spot}
+              front={pane.screen === front}
+              taken={
+                pane === middle &&
+                panes.some(
+                  (other) => other.spot === "side" && other.screen === front,
+                )
+              }
+              room={!single}
+              setOwnPane={setOwnPane}
+              escapes={pane.screen === screen && panel !== "over"}
+              // Full width folds the sidebar, which a narrower window has already.
+              fills={form !== "rail"}
+            />
+          ))}
+        </PanelBesideContext>
+      </PanesCoveredContext>
       {front === screen ? null : <WindowHost screen={screen} />}
       <BoxHost movesFrom={movesFrom} overWindow={front !== screen} />
     </>

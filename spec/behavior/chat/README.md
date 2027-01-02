@@ -270,6 +270,8 @@ Conversations with people in other chapters have their own page: [Messages betwe
 ## Read receipts
 - Unread counts skip own, deleted, imported and blocked messages. Never-opened channels count everything. Clients never re-derive counts.
 - A conversation counts as read after half a second in front, so one passed through stays unread (#8804). Leaving marks it again unless the live feed was up the whole time, nothing arrived, and the bell holds no unread row for it (a reaction's, a reminder's).
+- Mark unread holds until the conversation is opened again. Something opened over it and closed is not opening it.
+- A conversation come back to after something was over it puts the New line where the messages that arrived meanwhile start, as opening it would. With none, the line stays where it was.
 - A group DM shows read only once every member has read it. Never show who read what.
 - *(untested)* The receipts switch works both ways: when it is off, the member's reads are never reported and they see no one's.
 - *(untested)* A member who blocked the sender never counts as having read the message.

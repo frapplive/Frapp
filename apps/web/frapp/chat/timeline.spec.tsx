@@ -161,6 +161,7 @@ function draw(
       kit={KIT}
       mark={MARK}
       onMarkRead={vi.fn()}
+      inFront
       hasOlder={false}
       olderFillsIn={false}
       olderMayHoldCursor={false}
@@ -963,6 +964,7 @@ describe("reply quotes", () => {
         kit={{ ...KIT, authorOf, quotes }}
         mark={null}
         onMarkRead={vi.fn()}
+        inFront
         hasOlder={false}
         olderFillsIn={false}
         olderMayHoldCursor={false}

@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   offline: false,
   permissions: [] as string[],
   reported: [] as unknown[],
+  /** Whether the thread was told it is on screen when it was last drawn. */
+  seen: null as unknown,
   toasts: [] as string[],
   writes: {} as Record<string, unknown>,
   viewerId: "u2" as string | null,
@@ -338,7 +340,10 @@ vi.mock("@repo/ui/phone/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
-  useMessageThread: () => state.thread,
+  useMessageThread: (...[, , , seen]: unknown[]) => {
+    state.seen = seen;
+    return state.thread;
+  },
   useHeldChannelMessage: () => state.held,
 }));
 vi.mock("@/lib/chat/use-thread-row-writes", () => ({
@@ -1477,13 +1482,16 @@ describe("a thread on the phone", () => {
     await type("");
   });
 
-  it("reports its connection only while it is the screen in front", async () => {
+  it("is on screen, and reports its connection, only while it is the screen in front", async () => {
     await draw();
     expect(state.reported.at(-1)).toBe("live");
+    expect(state.seen).toBe(true);
     act(() => blur());
     expect(state.reported.at(-1)).toBeNull();
+    expect(state.seen).toBe(false);
     act(() => refocus());
     expect(state.reported.at(-1)).toBe("live");
+    expect(state.seen).toBe(true);
   });
 
   it("keeps an unsent reply for the member who typed it, never the next one on the phone", async () => {

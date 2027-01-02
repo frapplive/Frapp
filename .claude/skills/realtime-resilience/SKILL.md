@@ -79,7 +79,8 @@ known timestamp, merge, and dedupe by ID; polling reuses that fetch. Constants:
 One indicator per screen: a chat never draws its own transport pill. It reports its transport to the
 app-wide connection pill, which says the app's state when that isn't ONLINE and the transport's only
 when it is ([`connection-state.md` § One indicator](../../../spec/ui/resilience/connection-state.md#one-indicator)).
-On mobile the thread reports only while focused, since the tab screen stays mounted.
+A conversation reports only while it is on screen, since both apps keep it mounted under what is
+opened over it.
 
 ## 6. Never lose a message; never fake success
 
