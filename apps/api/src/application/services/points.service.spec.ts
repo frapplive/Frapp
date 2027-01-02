@@ -89,7 +89,7 @@ describe('PointsService', () => {
   let mockPointTxnRepo: jest.Mocked<IPointTransactionRepository>;
   let mockSemesterArchiveRepo: jest.Mocked<ISemesterArchiveRepository>;
   let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter'>
+    Pick<NotificationService, 'notifyUser'>
   >;
   let mockUserRepo: jest.Mocked<IUserRepository>;
   let mockMemberRepo: jest.Mocked<
@@ -188,7 +188,6 @@ describe('PointsService', () => {
 
     mockNotificationService = {
       notifyUser: jest.fn().mockResolvedValue(undefined),
-      notifyChapter: jest.fn().mockResolvedValue(undefined),
     };
 
     mockUserRepo = {

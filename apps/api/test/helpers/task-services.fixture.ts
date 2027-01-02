@@ -264,11 +264,10 @@ export async function taskServices() {
   const mockNotificationService: jest.Mocked<
     Pick<
       NotificationService,
-      'notifyUser' | 'notifyChapter' | 'retractTaskCompletion' | 'timeZonesFor'
+      'notifyUser' | 'retractTaskCompletion' | 'timeZonesFor'
     >
   > = {
     notifyUser: jest.fn().mockResolvedValue(undefined),
-    notifyChapter: jest.fn().mockResolvedValue(undefined),
     retractTaskCompletion: jest.fn().mockResolvedValue(undefined),
     timeZonesFor: jest.fn().mockResolvedValue(new Map()),
   };

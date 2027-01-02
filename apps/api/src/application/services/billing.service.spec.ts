@@ -300,9 +300,6 @@ describe('BillingService', () => {
       moveCardToCustomer: jest.fn((subscription) =>
         Promise.resolve(subscription),
       ),
-      createPaymentIntent: jest.fn(),
-      getPaymentIntent: jest.fn(),
-      cancelPaymentIntent: jest.fn(),
       constructWebhookEvent: jest.fn(),
     };
 

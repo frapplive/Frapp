@@ -91,7 +91,6 @@ describe('Invoice payment webhook (e2e)', () => {
     })
       .overrideProvider('SUPABASE_CLIENT')
       .useValue(supabaseMock)
-      // Replaces the token in both the billing and financial-invoice modules.
       .overrideProvider(BILLING_PROVIDER)
       .useValue({ constructWebhookEvent })
       .compile();

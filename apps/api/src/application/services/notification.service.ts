@@ -680,33 +680,12 @@ export class NotificationService {
   }
 
   /**
-   * Notify every member of a chapter.
-   *
-   * There is no audience filter. Its one caller, chat's announcement
-   * fan-out, dropped blockers through one; that path was deleted when the chat
-   * push worker became the only chat push path (#2771), and the worker applies
-   * `ChatBlockService.filterOutBlockers` itself. A caller whose audience
-   * depends on a block, or on anything else this service does not own, belongs
-   * on a per-recipient `notifyUser` loop, not here.
-   */
-  async notifyChapter(
-    chapterId: string,
-    payload: NotifyPayload,
-  ): Promise<void> {
-    const members = await this.memberRepo.findByChapter(chapterId);
-    await this.notifyMembers(
-      chapterId,
-      members.map((member) => member.user_id),
-      payload,
-    );
-  }
-
-  /**
-   * Notify a chosen set of a chapter's members, with the batched reads
-   * `notifyChapter` uses (a few chunked queries, not ~4 per member). For a
-   * caller that picks its own audience, such as an event announcement that
-   * leaves out its creator and members its roles do not invite. The caller owns
-   * that the ids are members of `chapterId`.
+   * Notify a chosen set of a chapter's members, with batched reads (a few
+   * chunked queries, not ~4 per member). The caller picks the audience, such as
+   * an event announcement that leaves out its creator and members its roles do
+   * not invite, and owns that the ids are members of `chapterId`. Blocks are
+   * the caller's too: this reads none, so the chat push worker drops blockers
+   * with `ChatBlockService.filterOutBlockersIn` first.
    */
   async notifyMembers(
     chapterId: string,
@@ -1023,12 +1002,13 @@ export class NotificationService {
   }
 
   /**
-   * Expo send plus invalid-token prune. Shared by `notifyUser` and the
-   * chapter-wide path so the payload shape (including `notificationId` and
-   * the row's `chapterId`) cannot drift. Every push carries its row's chapter
-   * because push tokens are per user, not per chapter: a tap from a chapter
-   * that isn't the phone's active one switches to it first (#3805). Callers own the "push is best-effort" boundary: `notifyUser`
-   * catches, `notifyChapter` counts rejections.
+   * Expo send plus invalid-token prune for `notifyUser`. `buildPushPayload` is
+   * shared with `notifyMembers` so the payload shape (including
+   * `notificationId` and the row's `chapterId`) cannot drift. Every push
+   * carries its row's chapter because push tokens are per user, not per
+   * chapter: a tap from a chapter that isn't the phone's active one switches
+   * to it first (#3805). `notifyUser` owns the "push is best-effort" boundary
+   * and catches.
    *
    * Pruning stays in the application layer — the provider only classifies
    * Expo's response, it never touches `push_tokens` itself. Best-effort:
@@ -1193,10 +1173,8 @@ export class NotificationService {
   }
 
   /**
-   * One chunked `in (...)` lookup that isolates a failed 100-id page so the
-   * rest of a chapter-wide send still runs. A rejection used to be per member
-   * (and `notifyChapter` swallowed it); failing the whole roster because one
-   * page 414'd or timed out would be a step backwards.
+   * One chunked `in (...)` lookup that isolates a failed 100-id page, so one
+   * page that 414'd or timed out costs its own members and not the whole send.
    */
   private async loadInChunks<T>(
     ids: string[],

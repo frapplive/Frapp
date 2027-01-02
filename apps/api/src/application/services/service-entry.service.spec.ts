@@ -61,7 +61,7 @@ describe('ServiceEntryService', () => {
   let mockServiceEntryRepo: jest.Mocked<IServiceEntryRepository>;
   let mockStorageProvider: jest.Mocked<IStorageProvider>;
   let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter' | 'notifyMembers'>
+    Pick<NotificationService, 'notifyUser' | 'notifyMembers'>
   >;
   let mockRbac: jest.Mocked<Pick<RbacService, 'findUserIdsWithPermissions'>>;
   let mockChapterWorkflows: jest.Mocked<
@@ -130,7 +130,6 @@ describe('ServiceEntryService', () => {
 
     mockNotificationService = {
       notifyUser: jest.fn().mockResolvedValue(undefined),
-      notifyChapter: jest.fn().mockResolvedValue(undefined),
       notifyMembers: jest.fn().mockResolvedValue(undefined),
     };
 
