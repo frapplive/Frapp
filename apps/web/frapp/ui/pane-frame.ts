@@ -59,6 +59,13 @@ export function usePaneFrame(): PaneFrame | null {
 }
 
 /**
+ * Whether something of the shell's stands over every pane: Settings' window,
+ * or Frapp Intelligence where there is no room beside the page. The panes
+ * keep their places under it, and nobody sees what is in them.
+ */
+export const PanesCoveredContext = createContext(false);
+
+/**
  * Where a page's own pane goes: `beside` it with an X, `over` it with an
  * arrow back where there is no room, or `hidden` while something opened from
  * the page stands there.

@@ -7,9 +7,10 @@ export function useMessageThread(
   channelId: string,
   rootId: string,
   viewerId: string | null,
+  seen: boolean,
 ) {
   const supabase = useMemo(() => getSupabaseClient(), []);
-  return useSharedMessageThread(channelId, rootId, viewerId, supabase);
+  return useSharedMessageThread(channelId, rootId, viewerId, supabase, seen);
 }
 
 /**

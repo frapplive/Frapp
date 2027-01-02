@@ -105,10 +105,21 @@ describe("the open's stamp (#6081)", () => {
   it("takes the stamp's answer only when the counts held mark nothing", () => {
     const marking = { unread: 1, lastReadAt: READ_AT };
     const read = { unread: 0, lastReadAt: READ_AT };
-    expect(adoptStampArrival(null, stamped)).toBe(stamped);
-    expect(adoptStampArrival(read, stamped)).toBe(stamped);
-    expect(adoptStampArrival(marking, stamped)).toBe(marking);
-    expect(adoptStampArrival(read, null)).toBe(read);
+    const opening = { arrival: stamped, back: false };
+    expect(adoptStampArrival(null, opening)).toBe(stamped);
+    expect(adoptStampArrival(read, opening)).toBe(stamped);
+    expect(adoptStampArrival(marking, opening)).toBe(marking);
+  });
+
+  it("takes it over what is held when the channel is come back to, if it marks something", () => {
+    const marking = { unread: 1, lastReadAt: READ_AT };
+    const read = { unread: 0, lastReadAt: READ_AT };
+    expect(adoptStampArrival(marking, { arrival: stamped, back: true })).toBe(
+      stamped,
+    );
+    expect(adoptStampArrival(marking, { arrival: read, back: true })).toBe(
+      marking,
+    );
   });
 });
 

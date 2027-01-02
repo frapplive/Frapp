@@ -114,7 +114,11 @@ import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { TaskBesideContext, type SuggestedTaskForm } from "../ask/task-beside";
 import { taskPagePath } from "../tasks/task-paths";
 import { closeBox, readBox } from "../shell/box";
-import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
+import {
+  PaneFrameContext,
+  PanesCoveredContext,
+  usePaneFrame,
+} from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { ConversationFrame } from "./conversation-frame";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
@@ -730,8 +734,17 @@ vi.mock("./album-offer", () => ({
     return null;
   },
 }));
+/** What the conversation said of itself when it was last drawn. */
+const sight = vi.hoisted(() => ({
+  reads: true,
+  inFront: true,
+  connection: null as unknown,
+}));
+const saw = (seen: Partial<typeof sight>) => void Object.assign(sight, seen);
 vi.mock("@repo/hooks/open-chat-transport", () => ({
-  useReportOpenChatTransport: () => undefined,
+  useReportOpenChatTransport: (connection: unknown) => {
+    saw({ connection });
+  },
 }));
 vi.mock("@/lib/providers/chapter-presence-provider", () => ({
   useChapterPresenceContext: () => ({
@@ -838,7 +851,10 @@ vi.mock("../shell/shell-panel", () => ({
   useShellPanelView: () => null,
 }));
 vi.mock("./read-cursor", () => ({
-  useReadCursor: () => ({ markRead: vi.fn(), markUnread: vi.fn() }),
+  useReadCursor: (_channelId: string, inSight: boolean) => {
+    saw({ reads: inSight });
+    return { markRead: vi.fn(), markUnread: vi.fn() };
+  },
   useOpenMark: () => page.mark,
   useReceipt: () => null,
 }));
@@ -916,6 +932,7 @@ vi.mock("./timeline", async (importOriginal) => {
   const real = await importOriginal<typeof import("./timeline")>();
   type Props = ComponentProps<typeof real.Timeline>;
   const StandIn = (props: Props) => {
+    saw({ inFront: props.inFront });
     drew({
       openSuggestedTask: useContext(TaskBesideContext),
       kit: props.kit,
@@ -1083,6 +1100,22 @@ function message(id: string): ChatMessage {
     created_at: "2026-11-28T19:02:00Z",
   } as Parameters<typeof normalizeRow>[0]);
 }
+
+/** A form, whose card opens it. Any other message's pane closes by itself. */
+const FORM: ChatMessage = {
+  ...message("m1"),
+  kind: "form",
+  payload: {
+    title: "Formal RSVP",
+    questions: [{ id: "q1", type: "short_answer", title: "Your date" }],
+  },
+};
+/** What `FORM`'s pane reads: that the member hasn't answered it. */
+const unanswered = () =>
+  withRoster(
+    vi.fn(async () => ({ data: { response: null } })),
+    "chapter",
+  );
 
 /** The header's pane symbols, in the order they are drawn. */
 function symbols(): string[] {
@@ -2493,23 +2526,10 @@ describe.each(Object.keys(WAYS_OUT) as (keyof typeof WAYS_OUT)[])(
     });
 
     it("goes from a card's form to the thread it was opened in", async () => {
-      const form: ChatMessage = {
-        ...message("m1"),
-        kind: "form",
-        payload: {
-          title: "Formal RSVP",
-          questions: [{ id: "q1", type: "short_answer", title: "Your date" }],
-        },
-      };
-      page.messages = [form];
-      render(<Conversation channel={CHANNEL} />, {
-        wrapper: withRoster(
-          vi.fn(async () => ({ data: { response: null } })),
-          "chapter",
-        ),
-      });
-      act(() => (page.kit as RowKit).openThread!(form));
-      act(() => (page.threadTools as ThreadTools).openForm!(form, "fill"));
+      page.messages = [FORM];
+      render(<Conversation channel={CHANNEL} />, { wrapper: unanswered() });
+      act(() => (page.kit as RowKit).openThread!(FORM));
+      act(() => (page.threadTools as ThreadTools).openForm!(FORM, "fill"));
       expect(
         await screen.findByRole("heading", { name: "Formal RSVP" }),
       ).toBeVisible();
@@ -2549,11 +2569,9 @@ describe.each([
   });
 
   it("goes from one pressed for over a thread's form to the conversation", async () => {
-    render(<Conversation channel={CHANNEL} />);
-    act(() => (page.kit as RowKit).openThread!(message("m1")));
-    act(() =>
-      (page.threadTools as ThreadTools).openForm!(message("m1"), "fill"),
-    );
+    render(<Conversation channel={CHANNEL} />, { wrapper: unanswered() });
+    act(() => (page.kit as RowKit).openThread!(FORM));
+    act(() => (page.threadTools as ThreadTools).openForm!(FORM, "fill"));
     await press(SIDE_PANE_WORDS.search);
     await waitFor(() => expect(pane()).toContain("search"));
     await leave();
@@ -2640,6 +2658,38 @@ describe("Escape in a conversation opened over a page", () => {
       await waitFor(() => expect(address()).toBe("/documents"));
     },
   );
+});
+
+describe("out of sight", () => {
+  const seen = () => ({
+    reads: sight.reads,
+    inFront: sight.inFront,
+    reports: sight.connection !== null,
+  });
+  const ALL = { reads: true, inFront: true, reports: true };
+  const NONE = { reads: false, inFront: false, reports: false };
+
+  it("reads nothing under what the shell puts over it, and says nothing of its connection", () => {
+    const at = (covered: boolean) => (
+      <PanesCoveredContext value={covered}>
+        <Conversation channel={{ ...CHANNEL }} />
+      </PanesCoveredContext>
+    );
+    const view = render(at(false));
+    expect(seen()).toEqual(ALL);
+    view.rerender(at(true));
+    expect(seen()).toEqual(NONE);
+    view.rerender(at(false));
+    expect(seen()).toEqual(ALL);
+  });
+
+  it("reads nothing under a pane of its own in a narrow window, whose connection it still says", async () => {
+    page.form = "narrow";
+    render(<Conversation channel={CHANNEL} />);
+    await press(SIDE_PANE_WORDS.search);
+    expect(pane()).toContain("search");
+    expect(seen()).toEqual({ reads: false, inFront: false, reports: true });
+  });
 });
 
 describe("what a card opens", () => {
@@ -2903,7 +2953,7 @@ describe("beside the shell's panel (#8548)", () => {
     page.panel.close.mockReset();
     page.panel.close.mockImplementation(() => show(false));
     asked = "";
-    render(<Shell />);
+    render(<Shell />, { wrapper: unanswered() });
   });
   afterEach(() => {
     page.panel.close.mockReset();
@@ -2943,7 +2993,7 @@ describe("beside the shell's panel (#8548)", () => {
     act(() => kit.openThread?.(message("m1")));
     expect(page.panel.close).toHaveBeenCalledTimes(1);
     show(true);
-    act(() => kit.openForm?.(message("m1"), "fill" as never));
+    act(() => kit.openForm?.(FORM, "fill"));
     expect(page.panel.close).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(address()).toContain("pane=form"));
     show(true);

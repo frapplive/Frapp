@@ -67,6 +67,7 @@ export function Timeline({
   addingAgendaId = null,
   mark,
   onMarkRead,
+  inFront,
   hasOlder,
   olderFillsIn,
   olderMayHoldCursor,
@@ -100,6 +101,11 @@ export function Timeline({
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
+  /**
+   * The timeline is on screen, and not kept under something opened over it:
+   * a new mark as it is come back to opens it on its line.
+   */
+  inFront: boolean;
   /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
   /**
@@ -247,6 +253,7 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
+    inFront,
     // Come back to, it is where it was left, line or no line.
     holdLanding: jumping || newest.returned,
   });

@@ -1884,6 +1884,8 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
   let queryClient: QueryClient;
   let channels: Map<string, FakeChannel>;
   let supabase: SupabaseClient;
+  /** What each test shows, put away again after it. */
+  const hide: (() => void)[] = [];
 
   beforeEach(() => {
     backfill = vi.fn(async (): Promise<RawChatMessage[]> => []) as ReturnType<
@@ -1898,6 +1900,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
   });
 
   afterEach(() => {
+    for (const away of hide.splice(0)) away();
     chatRealtime.destroy();
     queryClient.clear();
   });
@@ -1910,6 +1913,12 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     viewerId,
   });
 
+  /** A conversation opens on screen: its thread joins, and it is shown. */
+  function open(channelId: string): void {
+    chatRealtime.subscribe(channelId);
+    hide.push(chatRealtime.showChannel(channelId));
+  }
+
   function current(channelId: string): FakeChannel | undefined {
     return channels.get(`chat:channel:${channelId}`);
   }
@@ -1918,7 +1927,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     // A child's effects run before its parent's: the thread subscribes, then
     // the provider configures. Before #3002 the subscribe found no ctx and the
     // channel sat in `joining` for good.
-    chatRealtime.subscribe("c1");
+    open("c1");
     expect(current("c1")).toBeUndefined();
 
     chatRealtime.configure(ctx(VIEWER));
@@ -1936,7 +1945,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     // Web's cold load: the thread joins before GET /v1/users/me answers. The
     // session is the same one, so only presence needs telling who it is.
     chatRealtime.configure(ctx(null));
-    chatRealtime.subscribe("c1");
+    open("c1");
     const first = current("c1")!;
     first.trigger("SUBSCRIBED");
     expect(first.track).not.toHaveBeenCalled();
@@ -1957,7 +1966,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     // A hidden tab, or the desktop app closed to its tray, stays subscribed.
     // Left in presence, the push worker would hold every push for that channel.
     chatRealtime.configure(ctx(VIEWER));
-    chatRealtime.subscribe("c1");
+    open("c1");
     const ch = current("c1")!;
     ch.trigger("SUBSCRIBED");
     expect(ch.track).toHaveBeenCalledTimes(1);
@@ -1968,7 +1977,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     expect(ch.untrack).toHaveBeenCalledTimes(1);
 
     // A channel that joins while away tracks nobody.
-    chatRealtime.subscribe("c2");
+    open("c2");
     const second = current("c2")!;
     second.trigger("SUBSCRIBED");
     expect(second.track).not.toHaveBeenCalled();
@@ -1980,9 +1989,48 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     );
   });
 
+  test("a conversation kept under something else leaves its presence, and stays joined", () => {
+    // A file with the whole window over it, or a screen pushed over it. Left
+    // in presence, the push worker would hold every push for that channel.
+    chatRealtime.configure(ctx(VIEWER));
+    chatRealtime.subscribe("c1");
+    const ch = current("c1")!;
+    ch.trigger("SUBSCRIBED");
+    expect(ch.track).not.toHaveBeenCalled();
+
+    // Its timeline, then a thread of it beside the timeline.
+    const timeline = chatRealtime.showChannel("c1");
+    const thread = chatRealtime.showChannel("c1");
+    expect(ch.track).toHaveBeenCalledTimes(1);
+    timeline();
+    expect(ch.untrack).not.toHaveBeenCalled();
+    thread();
+    expect(ch.untrack).toHaveBeenCalledTimes(1);
+    expect(ch.unsubscribe).not.toHaveBeenCalled();
+
+    // Kept out of sight, it stays out of presence as the page is come back to.
+    chatRealtime.setViewerAway(true);
+    chatRealtime.setViewerAway(false);
+    expect(ch.track).toHaveBeenCalledTimes(1);
+    expect(ch.untrack).toHaveBeenCalledTimes(1);
+  });
+
+  test("a closed phone app leaves the open conversation's presence, and returns to it", () => {
+    chatRealtime.configure(ctx(VIEWER));
+    open("c1");
+    const ch = current("c1")!;
+    ch.trigger("SUBSCRIBED");
+
+    chatRealtime.pause();
+    expect(ch.untrack).toHaveBeenCalledTimes(1);
+
+    chatRealtime.resume();
+    expect(ch.track).toHaveBeenCalledTimes(2);
+  });
+
   test("a viewer that resolves while the join is in flight is tracked when it lands", () => {
     chatRealtime.configure(ctx(null));
-    chatRealtime.subscribe("c1");
+    open("c1");
     const ch = current("c1")!;
 
     chatRealtime.configure(ctx(VIEWER));
@@ -1999,8 +2047,8 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     // A private channel's join was authorised for the session that made it,
     // so another member's identity must not be tracked on it: it rejoins.
     chatRealtime.configure(ctx(VIEWER));
-    chatRealtime.subscribe("c1");
-    chatRealtime.subscribe("c2");
+    open("c1");
+    open("c2");
     const first1 = current("c1")!;
     const first2 = current("c2")!;
     first1.trigger("SUBSCRIBED");
@@ -2028,7 +2076,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
 
   test("a viewer going away rejoins every channel, tracking nobody", async () => {
     chatRealtime.configure(ctx(VIEWER));
-    chatRealtime.subscribe("c1");
+    open("c1");
     const first = current("c1")!;
     first.trigger("SUBSCRIBED");
 
@@ -2042,7 +2090,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
 
   test("re-configuring for the same viewer leaves live channels alone", async () => {
     chatRealtime.configure(ctx(VIEWER));
-    chatRealtime.subscribe("c1");
+    open("c1");
     const first = current("c1")!;
     first.trigger("SUBSCRIBED");
     const channelFn = supabase.channel as unknown as ReturnType<typeof vi.fn>;
@@ -2059,7 +2107,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
 
   test("a subscribe after destroy() attaches on the next configure (a remount)", async () => {
     chatRealtime.configure(ctx(VIEWER));
-    chatRealtime.subscribe("c1");
+    open("c1");
     current("c1")!.trigger("SUBSCRIBED");
 
     // Unmount: the thread releases, then the provider destroys. Remount: the
@@ -2068,7 +2116,7 @@ describe("ChatRealtimeManager — configure attaches waiting channels and follow
     chatRealtime.destroy();
     const channelFn = supabase.channel as unknown as ReturnType<typeof vi.fn>;
     const calls = channelFn.mock.calls.length;
-    chatRealtime.subscribe("c1");
+    open("c1");
     expect(channelFn.mock.calls.length).toBe(calls);
 
     // The unmount's removal may still be leaving, so the attach waits for the

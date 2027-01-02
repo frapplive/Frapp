@@ -164,7 +164,7 @@ import { useOpen, useRouter } from "@repo/ui/web/page-move";
  * Two conversations can be on screen at once, one opened over another page or
  * over the other, so nothing in one may assume it is the only one: its draft,
  * its scroll, its jump and its thread are its own, and one out of sight reads
- * nothing (`useInSight`).
+ * nothing and holds back no push (`useInSight`).
  *
  * The three dots are a real menu on every conversation (#7899), the same
  * rows as its right click in the sidebar (`useChannelRowMenus`): its
@@ -248,8 +248,10 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // read: the same server word the Messages list shows.
   const receipt = useReceipt(channel, viewerId);
 
-  // The connection mark in the sidebar says how this conversation's link is.
-  useReportOpenChatTransport(chat.connection);
+  // The connection mark in the sidebar says how this conversation's link is,
+  // while it is on screen.
+  const onScreen = useInSight();
+  useReportOpenChatTransport(onScreen ? chat.connection : null);
 
   // What the member may do here.
   const permissionsRead = useMyPermissions();
@@ -472,7 +474,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // conversation waits hidden under it, so going back finds the timeline
   // where it was.
   const covered = panes.covers && !meetingOver;
-  const inSight = useInSight() && !covered;
+  const inSight = onScreen && !covered;
   const { markRead, markUnread, stamped } = useReadCursor(channelId, inSight);
   const mark = useOpenMark(channelId, stamped);
   // Going to one message: the one the address names as the conversation
@@ -988,6 +990,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
                       addingAgendaId={addingFrom}
                       mark={mark}
                       onMarkRead={markRead}
+                      inFront={inSight}
                       hasOlder={chat.hasOlder}
                       olderFillsIn={olderFillsIn(
                         chat.hasOlder,

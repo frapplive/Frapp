@@ -1,6 +1,6 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
 import {
@@ -13,7 +13,11 @@ import {
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
+import {
+  PanesCoveredContext,
+  usePaneFrame,
+  useOwnPane,
+} from "../ui/pane-frame";
 import { SidePaneFrame } from "../chat/side-pane-frame";
 import { closeBox, type PersonBox } from "./box";
 import { useListSteps } from "./list-steps";
@@ -86,6 +90,9 @@ function Page({
           <p>{`${name} body`}</p>
           <p data-testid={`${name} spot`}>
             {frame?.taken ? "taken" : frame?.spot}
+          </p>
+          <p data-testid={`${name} covered`}>
+            {String(useContext(PanesCoveredContext))}
           </p>
           <p data-testid={`${name} lit`}>{useOpenId("event", "task")}</p>
           <p data-testid={`${name} came back`}>{String(useCameBack())}</p>
@@ -210,6 +217,28 @@ describe("what opens where", () => {
     expect(shown()).toEqual({ address: "/chat", size: "middle", over: null });
     expect(where("/documents")).toBe("gone");
     expect(outs("/chat")).toEqual([]);
+  });
+
+  it("tells its pages when nobody sees them: under Settings, or under Frapp Intelligence", async () => {
+    const covered = (name: string) =>
+      screen.getByTestId(`${name} covered`).textContent;
+    const page = open("/documents");
+    await press(`/documents to ${EVENT}`);
+    expect(covered("/documents")).toBe("false");
+    await press("/documents to /settings");
+    expect(covered("/documents")).toBe("true");
+    expect(covered("event e1")).toBe("true");
+    expect(covered("settings")).toBe("false");
+    await press("settings done");
+    await settled();
+    expect(covered("/documents")).toBe("false");
+    page.unmount();
+
+    open("/documents", { panel: "beside" });
+    expect(covered("/documents")).toBe("false");
+    cleanup();
+    open("/documents", { form: "narrow", panel: "over" });
+    expect(covered("/documents")).toBe("true");
   });
 
   it("opens Settings in a window over both", async () => {

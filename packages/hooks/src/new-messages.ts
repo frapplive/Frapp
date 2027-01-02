@@ -30,6 +30,10 @@
  * So the stamp that opens the channel answers with the cursor and counts it
  * replaced (`previous`, #6081), and a visit whose counts mark nothing takes
  * that answer instead ({@link adoptStampArrival}).
+ *
+ * A conversation can also stay mounted under something opened over it. Each
+ * time it is come back to is another visit, and the stamp that reads it then
+ * says what arrived meanwhile, so the divider goes there.
  */
 
 /** What the counts said for one channel as it opened. */
@@ -90,22 +94,34 @@ export function readStampArrival(
   return previous ? readArrival([previous], channelId) : null;
 }
 
+/** What a visit's first stamp answered (`useConversationReadCursor`). */
+export interface StampArrival {
+  /** What the server counted before the stamp. */
+  arrival: UnreadArrival;
+  /**
+   * The conversation was come back to after something was over it, and not
+   * opened.
+   */
+  back: boolean;
+}
+
 /**
- * Which arrival a visit keeps once its opening stamp answers (#6081). The
- * counts the thread took as it opened win when they mark something: they are
- * what the member saw on the channel list, and a visit already on its way
+ * Which arrival a visit keeps once its first stamp answers (#6081). As the
+ * channel opens, the counts the thread took win when they mark something: they
+ * are what the member saw on the channel list, and a visit already on its way
  * must not restart. The stamp's answer wins when they mark nothing, which is
  * when they were missing or stale: a phone launched or resumed from a push,
  * or a web reload whose first counts answered after the stamp and already
- * count the channel read. Returns `held` itself when it stands, so it can be
- * stored without a render loop.
+ * count the channel read. Come back to, `held` is from the visit before, so
+ * the answer wins when it marks something. Returns `held` itself when it
+ * stands, so it can be stored without a render loop.
  */
 export function adoptStampArrival(
   held: UnreadArrival | null,
-  stamped: UnreadArrival | null,
+  { arrival, back }: StampArrival,
 ): UnreadArrival | null {
-  if (stamped === null || newMessagesMark(held) !== null) return held;
-  return stamped;
+  if (back) return newMessagesMark(arrival) ? arrival : held;
+  return newMessagesMark(held) ? held : arrival;
 }
 
 /** What an open keeps for its visit: where reading stopped, and how much is new. */
