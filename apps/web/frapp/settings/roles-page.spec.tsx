@@ -95,13 +95,14 @@ import {
   pickRoleColor,
   EMPTY_PLACES,
 } from "@repo/validation";
-import { act, type ReactNode } from "react";
+import { act, useEffect, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import {
   setAddress,
   useAddressSearchParams,
 } from "@/tests/address-search-params";
+import { followHistory } from "../shell/screen-history";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
@@ -119,6 +120,7 @@ const render = (ui: ReactNode) =>
 /** The page as the Settings window draws it: whatever the address names. */
 function PageAtAddress() {
   const params = useAddressSearchParams();
+  useEffect(() => followHistory(), []);
   return (
     <RolesPage
       key={params.toString()}
@@ -380,8 +382,9 @@ describe("Roles and permissions", () => {
   describe("A tier, opened", () => {
     it("opens from its heading and from the address", async () => {
       renderAt();
-      const chairs = screen.getByRole("heading", { name: "Chairs" })
-        .parentElement!.parentElement!;
+      const chairs = screen
+        .getByRole("heading", { name: "Chairs" })
+        .closest<HTMLElement>(".ui-section-header-frame")!;
       await userEvent.click(
         within(chairs).getByRole("button", { name: "1 permission" }),
       );
@@ -694,7 +697,7 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Roles and permissions" }),
       );
       expect(
-        screen.getByRole("heading", { name: "Exec board" }),
+        await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
       expect(window.location.search).toBe("");
     });

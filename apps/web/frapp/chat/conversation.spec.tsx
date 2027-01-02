@@ -2932,6 +2932,7 @@ describe("beside the shell's panel (#8548)", () => {
     show(true);
     act(() => kit.openForm?.(message("m1"), "fill" as never));
     expect(page.panel.close).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(address()).toContain("pane=form"));
     show(true);
     act(() => (page.composer!.create as ComposerCreate).onOpen("poll"));
     expect(page.panel.close).toHaveBeenCalledTimes(3);

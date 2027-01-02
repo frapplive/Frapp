@@ -66,7 +66,11 @@ function draw(server: ReturnType<typeof fakeSuggestionServer>) {
     at,
     form: state.form,
     draw: ({ address }) =>
-      recordAt(address) ? <SuggestionRecord /> : <SuggestionsPage />,
+      recordAt(address)?.kind === "suggestions" ? (
+        <SuggestionsPage />
+      ) : (
+        <SuggestionRecord />
+      ),
     wrapper: ({ children }) => (
       <FrappClientProvider
         client={server.client as never}
@@ -168,10 +172,10 @@ describe("the board on the web (#8869)", () => {
       ).not.toBeInTheDocument(),
     );
     expect(param("suggestion")).toBeNull();
-    // The board is a place, with nothing to close.
-    expect(
-      screen.queryByRole("button", { name: /^(Close|Back to)/ }),
-    ).not.toBeInTheDocument();
+    // The board has no row in the sidebar, so a link to it goes back to Chat.
+    expect(screen.getAllByRole("button", { name: /^(Close|Back to)/ })).toEqual(
+      [screen.getByRole("button", { name: "Back to Chat" })],
+    );
   });
 
   it("takes the list's place in a narrow window", async () => {
