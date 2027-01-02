@@ -129,6 +129,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## Error Tracking
 - A catch that drops work or serves less than was asked for calls `reportCaughtFailure`, because Sentry sees neither console output nor a swallowed error.
 - Its level is `error` when work, or what the member asked for, is lost. It is `warning` when the request survives on a default, or one row of many failed. Decoration, such as a preview or a signed photo, is only logged.
+- A try of an AI run that threw is only logged while the run has tries left, because nothing is lost yet, and a new issue in Sentry can roll a deploy back. An error no retry fixes is reported at once.
 - The site's own log message is never sent, because it can hold ids or a member's words.
 - Never pass on Postgres's `details`, even to a log, because it quotes the row's values. Wrap a cause with `toReportableError`.
 - Every mutation has a `mutationKey`, because failures without one are reported together as `unkeyed`.

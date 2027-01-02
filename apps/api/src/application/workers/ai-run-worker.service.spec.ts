@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AiRunWorkerService, withoutMessage } from './ai-run-worker.service';
 import {
   AiRunFailure,
@@ -346,6 +347,55 @@ describe('AiRunWorkerService', () => {
     expect(runs.row(queued.id)).toEqual(
       expect.objectContaining({ status: 'succeeded', attempt_count: 2 }),
     );
+  });
+
+  it('tells Sentry of an unexpected error only when no try is left, with the status it came with', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    registry.register(
+      handler({
+        run: jest
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('<html>Bad gateway'), { status: 502 }),
+          ),
+      }),
+    );
+    const queued = await enqueue();
+
+    let now = T0;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const w = worker(now);
+      await w.drain(now);
+      await w.idle();
+      if (attempt < 3) {
+        expect(report).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenLastCalledWith(
+          expect.stringMatching(
+            new RegExp(
+              `threw on try ${attempt} of 3: AI run handler threw Error \\(502\\)$`,
+            ),
+          ),
+        );
+        now = new Date(runs.row(queued.id).lease_expires_at!);
+      }
+    }
+
+    expect(report.mock.calls.map(([, failure]) => failure)).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        site: 'ai-run-handler-threw',
+        error: expect.objectContaining({
+          message: 'AI run handler threw Error (502)',
+          code: '502',
+        }),
+      }),
+      expect.objectContaining({ level: 'error', site: 'ai-run-failed' }),
+    ]);
+    report.mockRestore();
+    warn.mockRestore();
   });
 
   it('ends a run at once when the provider says the request is wrong, and reports it as an error (2026-12-07)', async () => {
