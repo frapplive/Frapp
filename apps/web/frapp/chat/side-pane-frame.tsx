@@ -57,8 +57,9 @@ export function SidePaneFrame({
               ? { to: "larger", onResize: around.onClearSide }
               : around.resize,
             top,
-            // The conversation under it keeps its name for what opens next.
-            onNamed: nothing,
+            // With room for one it is what an arrow back to here shows. Else
+            // that is the conversation, which keeps its own name.
+            onNamed: around.room ? nothing : around.onCovered,
           }
         : {
             spot: place === "hidden" ? "hidden" : "side",
@@ -71,6 +72,7 @@ export function SidePaneFrame({
             top,
             cameBack: () => false,
             onNamed: nothing,
+            onCovered: () => nothing,
             onOwnPane: nothing,
             onClearSide: nothing,
           },

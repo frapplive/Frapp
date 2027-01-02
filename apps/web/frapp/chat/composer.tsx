@@ -40,6 +40,7 @@ import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
 import { usePaneEdge } from "../ui/pane";
+import { KEEPS_CURSOR } from "../ui/pane-frame";
 import { growField } from "@repo/ui/web/grow-field";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -757,6 +758,7 @@ export function Composer({
           <textarea
             ref={field}
             data-grows
+            {...KEEPS_CURSOR}
             rows={1}
             value={text}
             readOnly={model.fieldLocked}

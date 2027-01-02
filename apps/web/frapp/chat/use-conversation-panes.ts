@@ -168,9 +168,7 @@ export function useConversationPanes({
   // Frapp Intelligence beside it, the one column left is the conversation's:
   // what it had open waits out of sight, as a member reads it beside the
   // other. What they open after that takes its place, back arrow and all.
-  const squeezed = frame
-    ? frame.aside || (!frame.room && wide && frame.spot === "middle")
-    : false;
+  const squeezed = frame ? frame.aside || (!frame.room && wide) : false;
   const [waits, setWaits] = useState({
     squeezed,
     key: frame?.aside ? openKey : null,

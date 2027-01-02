@@ -14,6 +14,7 @@ const PAGE: PaneFrame = {
   top: false,
   cameBack: () => false,
   onNamed: nothing,
+  onCovered: () => nothing,
   onOwnPane: nothing,
   onClearSide: nothing,
 };

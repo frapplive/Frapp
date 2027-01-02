@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  useCallback,
   useEffectEvent,
   useLayoutEffect,
+  useRef,
   useState,
+  type RefCallback,
   type RefObject,
 } from "react";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
@@ -18,16 +21,29 @@ function focused(): HTMLElement | null {
     : null;
 }
 
-/** What had the focus before each pane that took it (`useTakesFocus`). */
+/** What had the focus before each pane or layer that took it. */
 const before = new WeakMap<Element, HTMLElement>();
 
-/** What is being pressed: a menu's row goes with its menu, so its button. */
-function pressed(): HTMLElement | null {
+/**
+ * What is being pressed, for the focus to go back to. A row of a menu, of
+ * Search or of the bell's list goes with it, so it is what opened that.
+ */
+function pressedNow(): HTMLElement | null {
   const at = focused();
-  const had = at && before.get(at);
+  const layer = at?.closest('[role="menu"], [role="dialog"]');
+  const had = (at && before.get(at)) ?? (layer && before.get(layer));
   if (had) return had;
-  const trigger = at?.closest('[role="menu"]')?.getAttribute("aria-labelledby");
-  return trigger ? document.getElementById(trigger) : at;
+  if (!layer) return at;
+  // Its button: a menu is named for it, and a panel is what it controls.
+  const menuFor =
+    layer.role === "menu" && layer.getAttribute("aria-labelledby");
+  return (
+    document.querySelector<HTMLElement>(
+      menuFor
+        ? `#${CSS.escape(menuFor)}`
+        : `[aria-controls="${CSS.escape(layer.id)}"]`,
+    ) ?? at
+  );
 }
 
 /** Focuses `opener`, first showing the row whose hover controls it is in. */
@@ -67,6 +83,20 @@ function drawnNow(opener: HTMLElement): HTMLElement | null {
   );
 }
 
+/**
+ * What opened what is being drawn: what is being pressed, or where that went
+ * with the window it was in (a result of Search) a moment before, what opened
+ * that window.
+ */
+export const openedFrom = (): HTMLElement | null =>
+  pressedNow() ?? gone?.opener ?? null;
+
+/** Gives the focus back to `opener`, where it is still drawn. */
+export function giveFocusTo(opener: HTMLElement): void {
+  const control = drawnNow(opener);
+  if (control) focusOn(control);
+}
+
 /** A pane, and what opened it. */
 type Opened = { label: string | null; opener: HTMLElement | null };
 
@@ -84,9 +114,12 @@ let gone: (Opened & { over: Opened | null }) | null = null;
  * Edit, the next page) has taken its place: the focus goes back to no one, and
  * the new pane keeps what opened the first, for its own close.
  */
-export function useFocusBack(pane: RefObject<HTMLElement | null>): void {
+export function useFocusBack(
+  pane: RefObject<HTMLElement | null>,
+  orElse?: () => HTMLElement | null,
+): HTMLElement | null {
   // As the pane is first drawn, before a field in it takes the focus.
-  const [first] = useState(pressed);
+  const [first] = useState(() => pressedNow() ?? orElse?.() ?? null);
   useLayoutEffect(() => {
     const drawn = pane.current;
     const label = () => drawn?.getAttribute("aria-label") ?? null;
@@ -108,11 +141,30 @@ export function useFocusBack(pane: RefObject<HTMLElement | null>): void {
       queueMicrotask(() => {
         if (gone !== closed) return;
         gone = null;
-        const control = back && drawnNow(back);
-        if (!focused() && control) focusOn(control);
+        if (!focused() && back) giveFocusTo(back);
       });
     };
   }, [pane, first]);
+  return first;
+}
+
+/**
+ * The same for a window over the page (Search, Settings), as the ref of what it
+ * draws. What is opened from a row of it goes back where the window itself
+ * does; `orElse` is that when nothing had the focus, as a key opened it.
+ */
+export function useLayerFocusBack(
+  orElse?: () => HTMLElement | null,
+): RefCallback<HTMLElement> {
+  const box = useRef<HTMLElement>(null);
+  const opener = useFocusBack(box, orElse);
+  return useCallback(
+    (layer) => {
+      box.current = layer;
+      if (layer && opener) before.set(layer, opener);
+    },
+    [opener],
+  );
 }
 
 /**
@@ -128,7 +180,7 @@ export function useTakesFocus(
   keeps: (pressed: HTMLElement) => boolean,
 ): void {
   // As the pane is first drawn, before what was pressed can go.
-  const [first] = useState(() => (opened ? pressed() : null));
+  const [first] = useState(() => (opened ? openedFrom() : null));
   const take = useEffectEvent(() => {
     const drawn = pane.current;
     if (!drawn || !first || lastInputWasPointer() || keeps(first)) return;

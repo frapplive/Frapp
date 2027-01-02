@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
@@ -74,4 +75,47 @@ it("keeps the focus on the panel where its first control is a close mark", async
   );
   await user.tab();
   expect(document.activeElement?.textContent).toBe("Close While you were away");
+});
+
+it("leaves the focus with what a press in it opened", async () => {
+  function Notices() {
+    const [open, setOpen] = useState(false);
+    const card = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <Popover
+          label="Notices"
+          open={open}
+          onOpenChange={setOpen}
+          trigger={<button type="button">Bell</button>}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              card.current?.focus();
+              setOpen(false);
+            }}
+          >
+            Someone joined
+          </button>
+          <button type="button" onClick={() => setOpen(false)}>
+            Done
+          </button>
+        </Popover>
+        <button ref={card} type="button">
+          Their card
+        </button>
+      </>
+    );
+  }
+  const user = userEvent.setup();
+  render(<Notices />);
+  const closesWith = async (name: string) => {
+    await user.click(screen.getByRole("button", { name: "Bell" }));
+    await user.click(await screen.findByRole("button", { name }));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    return document.activeElement?.textContent;
+  };
+  expect(await closesWith("Someone joined")).toBe("Their card");
+  expect(await closesWith("Done")).toBe("Bell");
 });

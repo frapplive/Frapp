@@ -1,10 +1,11 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
 import { Link } from "@repo/ui/web/page-move";
+import { Popover } from "@repo/ui/web/popover";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { useOpenPerson, type CardSide } from "../shell/box";
 import { boxCode } from "../shell/box-views";
@@ -209,6 +210,37 @@ describe("a member's card", () => {
     await userEvent.keyboard("{Escape}");
     await noCard();
     await waitFor(() => expect(name).toHaveFocus());
+  });
+
+  it("keeps the focus as the list it was opened from closes, and gives it back to that list's button", async () => {
+    function Notices() {
+      const [listed, setListed] = useState(false);
+      return (
+        <Popover
+          label="Notices"
+          open={listed}
+          onOpenChange={setListed}
+          trigger={<button type="button">Bell</button>}
+        >
+          <div onClickCapture={() => setListed(false)}>
+            <Name />
+          </div>
+        </Popover>
+      );
+    }
+    open(<Notices />);
+    const bell = screen.getByRole("button", { name: "Bell" });
+    bell.focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByRole("button", { name: "Cole" })).focus();
+    await userEvent.keyboard("{Enter}");
+    const cole = await card("Cole Hartman");
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.queryByRole("dialog", { name: "Notices" })).toBeNull();
+    expect(cole).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard("{Escape}");
+    await noCard();
+    await waitFor(() => expect(bell).toHaveFocus());
   });
 
   it("leaves focus where a press outside put it", async () => {

@@ -2,7 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 import { timing } from "@repo/theme/tokens";
 import {
   RESOURCES_WORDS,
@@ -28,6 +28,7 @@ import {
 } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
+import { useLayerFocusBack } from "../ui/use-focus-back";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { useLayerHost } from "@repo/ui/web/layer";
 import { menuRowClass } from "@repo/ui/web/menu-row";
@@ -109,22 +110,29 @@ function ResultRow({
  * else opens over the page Search was opened on, a message's conversation in
  * the middle to be read. Without an id, a result goes to its page.
  *
+ * As it closes the focus goes back to what had it, or to Search's button, and
+ * what was opened from there takes it from that and gives it back.
+ *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question
  * as the last row, so a search always leads somewhere.
  */
 export function FindDialog({
   open,
+  button,
   onOpenChange,
   onNavigate,
   onOpenChannel,
 }: {
   open: boolean;
+  /** Search's button, for the focus when a key opened it from nowhere. */
+  button?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   onNavigate: (path: string) => void;
   onOpenChannel: (channelId: string, messageId?: string) => void;
 }) {
   const host = useLayerHost();
+  const layer = useLayerFocusBack(() => button?.current ?? null);
   const chapterId = useActiveChapterId();
   const chapter = useCurrentChapter().data as { name?: string } | undefined;
   const { access } = useShellAccess();
@@ -196,6 +204,7 @@ export function FindDialog({
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
+          ref={layer}
           aria-describedby={undefined}
           className={cn(FIND_SURFACE_CLASS, FLOAT_ENTER_CLASS)}
         >

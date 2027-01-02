@@ -93,9 +93,10 @@ const POPOVER_WIDTH_CLASSES = {
  * go round its controls and never leave it, and where it has none to Tab to
  * (a short picker's list, a sentence) Tab does nothing. Escape or a click
  * outside closes it. Escape gives focus back to its button, as does a
- * close its owner makes (a `Picker`'s pick); a click outside leaves focus
- * where the click put it, and an anchored popover says where focus goes
- * (`onCloseAutoFocus`). It carries no title and no Cancel.
+ * close its owner makes (a `Picker`'s pick), unless what it opened has taken
+ * it; a click outside leaves focus where the click put it, and an anchored
+ * popover says where focus goes (`onCloseAutoFocus`). It carries no title and
+ * no Cancel.
  * It is not a side card and not a dialog: a record or a form opens its own
  * page or pane.
  */
@@ -208,7 +209,13 @@ export function Popover({
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            // What a press in it opened (someone's card) has the focus already.
+            if (document.activeElement !== document.body) {
+              event.preventDefault();
+            }
+            onCloseAutoFocus?.(event);
+          }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);
             if (!event.defaultPrevented) closeHowRef.current = "back";

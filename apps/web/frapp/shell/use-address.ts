@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { usePathname } from "@repo/ui/web/page-move";
 import { addressWith, type AddressChanges } from "@/lib/address/address";
 import {
@@ -18,6 +24,7 @@ import {
   lastAt,
   leave,
   moveTo,
+  nameOpener,
   openInPlaceOf,
   takeMiddle,
   wasCameBackTo,
@@ -155,6 +162,18 @@ export function useOpenedOver(): string | null {
 export function useShowsResult(): boolean {
   const screen = useContext(ScreenContext);
   return screen !== null && underWindow(screen).result === true;
+}
+
+/**
+ * Says what the record a form changes is called, once it is read, for the
+ * form's arrow back to it.
+ */
+export function useNamesOpener(name: string | undefined): void {
+  const key = useContext(PaneKeyContext);
+  useLayoutEffect(
+    () => (name === undefined ? undefined : nameOpener(key, name)),
+    [key, name],
+  );
 }
 
 /** The record a form changes, where that is what is open. */

@@ -14,6 +14,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
+import { SidePaneFrame } from "../chat/side-pane-frame";
 import { closeBox, type PersonBox } from "./box";
 import { useListSteps } from "./list-steps";
 import { isLevel, recordAt } from "./opens-as";
@@ -23,6 +24,7 @@ import { useScreen } from "./screen-panes";
 import {
   useAddress,
   useCameBack,
+  useNamesOpener,
   useOpenId,
   useShowsResult,
 } from "./use-address";
@@ -335,13 +337,13 @@ describe("the ways out", () => {
     expect(where("/documents")).toBe("middle");
   });
 
-  it("leaves with Escape, but not from a field being typed in", async () => {
+  it("leaves with Escape, after the one that leaves a field typed in", async () => {
     open("/documents");
     await press(`/documents to ${EVENT}`);
     await userEvent.type(screen.getByLabelText("event e1 field"), "Hi");
     await userEvent.keyboard("{Escape}");
+    await settled();
     expect(where("event e1")).toBe("side");
-    act(() => (document.activeElement as HTMLElement).blur());
     await userEvent.keyboard("{Escape}");
     await act(() => new Promise((done) => setTimeout(done, 20)));
     expect(where("event e1")).toBe("gone");
@@ -437,8 +439,9 @@ describe("a part of the page at the side", () => {
     );
   }
 
-  const openPeople = async () => {
+  const openPeople = async (options = {}) => {
     open("/documents", {
+      ...options,
       draw: ({ address }) =>
         address === EVENT ? (
           <Event />
@@ -450,9 +453,8 @@ describe("a part of the page at the side", () => {
     });
     await press(`/documents to ${EVENT}`);
     await press(`event e1 to ${EDITOR}`);
+    await userEvent.type(screen.getByLabelText("editor field"), "Hi");
     await press(`editor to ${PEOPLE}`);
-    expect(where("People")).toBe("side");
-    expect(where("editor")).toBe("middle");
   };
   const both = () => {
     expect(where("editor")).toBe("middle");
@@ -461,6 +463,8 @@ describe("a part of the page at the side", () => {
 
   it("leaves the page in the middle its way back, by that page's name", async () => {
     await openPeople();
+    expect(where("People")).toBe("side");
+    expect(where("editor")).toBe("middle");
     expect(outs("editor")[0]).toBe("Back to event e1");
     await leave("editor", /^Back to/);
     expect(where("event e1")).toBe("side");
@@ -480,6 +484,30 @@ describe("a part of the page at the side", () => {
     await goBack();
     both();
   });
+
+  it.each([{ form: "narrow" }, { form: "rail" }, { panel: "beside" }] as const)(
+    "opens over the page being written in, which every way back goes to (%o)",
+    async (options) => {
+      await openPeople(options);
+      const ways = [
+        () => leave("People", /^Back to event e1/),
+        () => userEvent.keyboard("{Escape}"),
+        goBack,
+      ];
+      for (const [at, back] of ways.entries()) {
+        if (at > 0) await press(`editor to ${PEOPLE}`);
+        expect(where("People")).toBe("middle");
+        expect(where("editor")).toBe("hidden");
+        act(() => (document.activeElement as HTMLElement).blur());
+        await back();
+        await settled();
+        expect(where("editor")).toBe("middle");
+        expect(screen.getByLabelText("editor field")).toHaveValue("Hi");
+      }
+      await leave("editor", /^Back to event e1/);
+      expect(where("event e1")).toBe("middle");
+    },
+  );
 });
 
 describe("opened by the keyboard", () => {
@@ -650,6 +678,122 @@ describe("with room for one", () => {
       expect(where("/documents")).toBe("middle");
     });
   }
+});
+
+describe("what an arrow is named for", () => {
+  const TASKS = "/events?view=tasks";
+
+  it.each([
+    [{}, "/documents"],
+    [{ form: "narrow" }, "event e1"],
+    [{ panel: "beside" }, "event e1"],
+  ] as const)(
+    "is the page that shows again, pressed in no pane (%o)",
+    async (options, name) => {
+      open("/documents", {
+        sidebar: (go) => <button onClick={() => go(TASKS)}>Tasks</button>,
+        ...options,
+      });
+      await press(`/documents to ${EVENT}`);
+      await press("Tasks");
+      expect(outs("/events")[0]).toBe(`Back to ${name}`);
+      await leave("/events", /^Back to/);
+      expect(where(name)).toBe("middle");
+    },
+  );
+
+  it("is the record a form opened by a link changes, once that is read", async () => {
+    function Form({ of }: { of?: string }) {
+      useNamesOpener(of);
+      return <Page name="form" links={[]} />;
+    }
+    const edit = (of?: string) => {
+      cleanup();
+      open(`${TASK}&edit=1`, {
+        draw: ({ address }) =>
+          address === `${TASK}&edit=1` ? (
+            <Form of={of} />
+          ) : (
+            <Drawn address={address} />
+          ),
+      });
+      return outs("form")[0];
+    };
+    expect(edit()).toBe("Back to Task");
+    expect(edit("Bring the tables")).toBe("Back to Bring the tables");
+    await leave("form", /^Back to/);
+    expect(where("task t1")).not.toBe("gone");
+  });
+
+  it("is the place at the bottom by what it says it is, under two pages a link opened", async () => {
+    /** Chat, which says which conversation it is once it is drawn. */
+    function Chat() {
+      const { replace } = useAddress();
+      const channel = useSearchParams().get("channel");
+      useEffect(() => {
+        if (!channel) replace({ channel: "c1" });
+      }, [channel, replace]);
+      return channel ? <Page name="# general" links={[]} /> : null;
+    }
+    open("/suggestions?panel=new", {
+      draw: ({ address }) =>
+        address.startsWith("/chat") ? (
+          <Chat />
+        ) : address === "/suggestions" ? (
+          <Page name="board" links={[]} />
+        ) : (
+          <Page name="new" links={[]} />
+        ),
+    });
+    await settled();
+    expect(where("new")).toBe("side");
+    expect(outs("board")[0]).toBe("Back to # general");
+    await leave("board", /^Back to/);
+    expect(shown().address).toBe("/chat?channel=c1");
+  });
+
+  it("is the page's own pane where that covers it, and the page where it is beside", async () => {
+    function Talk() {
+      const [pinned, setPinned] = useState(false);
+      const place = useOwnPane(pinned ? "pinned" : null);
+      return (
+        <>
+          <Pane hidden={pinned && place === "over"}>
+            <PaneHeader title="talk" />
+            <p>talk body</p>
+            <button onClick={() => setPinned(true)}>talk pins</button>
+          </Pane>
+          {pinned ? (
+            <SidePaneFrame
+              place={place}
+              heading="talk"
+              onClose={() => setPinned(false)}
+            >
+              <Pane>
+                <PaneHeader title="Pinned" />
+                <p>Pinned body</p>
+              </Pane>
+            </SidePaneFrame>
+          ) : null}
+        </>
+      );
+    }
+    const tasksArrow = async (options: { form?: "narrow" }, pins = true) => {
+      cleanup();
+      open("/documents", {
+        draw: ({ address }) =>
+          address === "/documents" ? <Talk /> : <Drawn address={address} />,
+        sidebar: (go) => <button onClick={() => go(TASKS)}>Tasks</button>,
+        ...options,
+      });
+      if (pins) await press("talk pins");
+      await press("Tasks");
+      return outs("/events")[0];
+    };
+    expect(await tasksArrow({ form: "narrow" })).toBe("Back to Pinned");
+    expect(await tasksArrow({ form: "narrow" }, false)).toBe("Back to talk");
+    expect(await tasksArrow({})).toBe("Back to talk");
+  });
 });
 
 describe("a pane of the page's own", () => {

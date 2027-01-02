@@ -162,6 +162,7 @@ function ShellBody({ children }: { children: ReactNode }) {
     },
     [go, open, uncover],
   );
+  const searchButton = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => setFinding(true), [setFinding]);
   const bell = useMemo(() => <Bell onNavigate={openPage} />, [openPage]);
 
@@ -190,6 +191,7 @@ function ShellBody({ children }: { children: ReactNode }) {
         onNavigate={openPage}
         onOpenPlace={openPlace}
         onSearch={openSearch}
+        searchButton={searchButton}
         bell={bell}
       />
       {/* The shell's notices (Get the desktop app, Role preview, Get the
@@ -225,6 +227,7 @@ function ShellBody({ children }: { children: ReactNode }) {
       {finding ? (
         <FindDialog
           open
+          button={searchButton}
           onOpenChange={setFinding}
           onNavigate={openPage}
           onOpenChannel={openFound}

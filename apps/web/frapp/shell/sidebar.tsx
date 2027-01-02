@@ -1,6 +1,12 @@
 "use client";
 
-import { memo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  memo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
@@ -92,6 +98,7 @@ export const Sidebar = memo(function Sidebar({
   onNavigate,
   onOpenPlace,
   onSearch,
+  searchButton,
   bell,
 }: {
   form: "full" | "rail";
@@ -103,6 +110,8 @@ export const Sidebar = memo(function Sidebar({
   /** Opens a place as it was left. */
   onOpenPlace: (path: string) => void;
   onSearch: () => void;
+  /** Search's button, which the focus goes back to as Search closes. */
+  searchButton?: Ref<HTMLButtonElement>;
   /** The bell, with its panel. */
   bell: ReactNode;
 }) {
@@ -148,6 +157,7 @@ export const Sidebar = memo(function Sidebar({
           {bell}
           <NewMenu form="rail" onNavigate={onNavigate} />
           <IconButton
+            ref={searchButton}
             symbol="search"
             label={SHELL_WORDS.search}
             onClick={onSearch}
@@ -171,6 +181,7 @@ export const Sidebar = memo(function Sidebar({
               <NewMenu form="full" onNavigate={onNavigate} />
             </div>
             <IconButton
+              ref={searchButton}
               symbol="search"
               label={SHELL_WORDS.search}
               onClick={onSearch}

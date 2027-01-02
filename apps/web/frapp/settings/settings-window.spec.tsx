@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, useOpen } from "@repo/ui/web/page-move";
+import { Popover } from "@repo/ui/web/popover";
 import { goBack, inShell } from "@/tests/in-shell";
 import { boxCode } from "../shell/box-views";
 import { memberAddress } from "../shell/pages";
@@ -247,6 +248,8 @@ import { SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
 const CHAIR = ["members:view", "channels:manage"];
+
+const focused = () => document.activeElement as HTMLElement;
 
 function list() {
   return within(screen.getByRole("navigation", { name: "Settings" }));
@@ -1018,6 +1021,34 @@ describe("the Settings window", () => {
       const user = await over();
       await user.keyboard("{Escape}");
       await closed();
+    });
+
+    it("gives the focus back to the button of the list it was opened from", async () => {
+      // The list closes as the window takes the focus from it.
+      const you = (
+        <Popover label="You" trigger={<button type="button">You</button>}>
+          <Link href="/settings/chat">Settings</Link>
+        </Popover>
+      );
+      inShell({
+        at: "/documents",
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="personal" />
+          ) : (
+            you
+          ),
+      });
+      screen.getByRole("button", { name: "You" }).focus();
+      await userEvent.keyboard("{Enter}");
+      (await screen.findByRole("link", { name: "Settings" })).focus();
+      await userEvent.keyboard("{Enter}");
+      const window = await screen.findByRole("dialog", { name: "Settings" });
+      await waitFor(() => expect(window).toContainElement(focused()));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "You" })).toHaveFocus(),
+      );
     });
   });
 

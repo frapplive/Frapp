@@ -56,6 +56,7 @@ import { keepOpener, openerHere } from "../shell/screen-history";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
+import { useLayerFocusBack } from "../ui/use-focus-back";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -338,6 +339,7 @@ export function SettingsWindow(props: {
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (coming ?? settingsPageBySlug(area, slug))?.title;
 
+  const layer = useLayerFocusBack();
   const closeButton = (
     <IconButton
       symbol="close"
@@ -370,6 +372,7 @@ export function SettingsWindow(props: {
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay ref={dim} className={SCRIM_CLASS} />
         <RadixDialog.Content
+          ref={layer}
           aria-describedby={undefined}
           // What the shell draws over the window (a member's card) isn't part
           // of it, so a press there reads as one outside. Only the dim around

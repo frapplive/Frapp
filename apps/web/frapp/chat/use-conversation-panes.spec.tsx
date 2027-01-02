@@ -116,6 +116,7 @@ const MIDDLE: PaneFrame = {
   top: false,
   cameBack: () => false,
   onNamed: nothing,
+  onCovered: () => nothing,
   onOwnPane: nothing,
   onClearSide: () => {
     page.cleared += 1;
@@ -371,6 +372,17 @@ describe("the shell's panel opening beside", () => {
     expect(channel.after(() => undefined)).toBeNull();
     panelBeside(false);
     expect(channel.after(() => undefined)).toBe("search");
+  });
+
+  it("leaves it there while something else covers the conversation", () => {
+    const channel = open();
+    channel.after((panes) => panes.toggle("search"));
+    panelBeside(true);
+    channel.after(() => undefined);
+    page.frame = { room: false, spot: "hidden" };
+    expect(channel.after(() => undefined)).toBeNull();
+    page.frame = { room: false };
+    expect(channel.after(() => undefined)).toBeNull();
   });
 
   it("shows a pane opened after it", () => {

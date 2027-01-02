@@ -98,6 +98,7 @@ describe("a pane header's ways", () => {
     top: true,
     cameBack: () => false,
     onNamed: nothing,
+    onCovered: () => nothing,
     onOwnPane: nothing,
     onClearSide: nothing,
   };
