@@ -335,6 +335,7 @@ export class EditBackworkDraftDto {
       'False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.',
   })
   @IsOptional()
+  @IsStrictBoolean()
   @IsIn([false])
   pages_checked?: false;
 }
