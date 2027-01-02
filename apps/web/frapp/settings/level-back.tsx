@@ -21,6 +21,14 @@ export const LevelArrowContext = createContext<
 >(undefined);
 
 /**
+ * Takes what stands in for a level while its code is on its way: the window
+ * draws no arrow of its own then either, since the level's is coming.
+ */
+export const LevelComingContext = createContext<
+  ((waiting: HTMLElement | null) => void) | undefined
+>(undefined);
+
+/**
  * The arrow of a page opened inside one of Settings' pages: back to where it
  * was opened from, else up one, to `to`.
  */

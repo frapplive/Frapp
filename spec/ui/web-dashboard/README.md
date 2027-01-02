@@ -168,6 +168,7 @@ The parameter names live in [`@repo/validation` `web-addresses.ts`](../../../pac
 Going back to a page finds it as it was left: its view, month, filters, search, what is unfolded, and where it was scrolled (Paul, 2026-12-22, [#8644](https://github.com/frapplive/Frapp/issues/8644)).
 
 - **The page under what is open is never left,** so closing shows it exactly as it was, typing included. One under several that were opened on top of it is drawn again from what it kept.
+- **Settings goes off the screen while a page opened out of it shows,** and comes back as it was left: its page and its list where they were scrolled, and the focus on what was pressed.
 - **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the place, never what was read over it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
 - **Files that were picked are kept too,** for the folder or album they were picked for, until they are sent or discarded. Once sent they go on uploading wherever the member goes, and a toast there says what didn't go up, with Try again.

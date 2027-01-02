@@ -52,10 +52,12 @@ import { LitWords } from "@repo/ui/web/lit";
 import { partsOf } from "../shell/opens-as";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
-import { keepOpener, openerHere } from "../shell/screen-history";
+import { keepOpener, openerHere, wasCameBackTo } from "../shell/screen-history";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
+import { useFocusBack, useFocusOnReturn } from "../ui/use-focus-back";
+import { useKeptScroll, useLeftScroll } from "../ui/use-kept-scroll";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -74,6 +76,7 @@ import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
 import {
   LevelArrowContext,
+  LevelComingContext,
   OpenedFromContext,
   type WayBack,
 } from "./level-back";
@@ -240,28 +243,51 @@ export function SettingsWindow(props: {
         : settingsPagesToWarm(inArea(next.area), next.id),
     );
   };
-  // A move inside the window keeps its page column mounted, so each page
-  // opens at its top here, as a fresh route did (#7605); `opening` sends
-  // the open page back to its top when the list opens it again. A layout
-  // effect, so a page drawn at once can still scroll to the row its address
-  // names (`ScrollToSetting`) after it.
-  const column = useRef<HTMLElement>(null);
-  const shown = page?.id;
-  // What a page opens (a role, a person's hours, what a line of Logs is
-  // about) starts at its top too, and going back finds what it was opened
-  // over where it was left: the places from the page the list opened down to
-  // the one shown.
+  const found = useMemo(
+    () => (typed ? searchSettingsPages(typed, list.context) : null),
+    [typed, list.context],
+  );
   const at = placeKey({ area, slug, view, item });
-  const places = useRef<{ at: string; top: number }[]>([]);
+  // A phone's window shows the list or the page, a wider one both.
+  const {
+    oneColumn,
+    showsPage,
+    showsList,
+    lastPage,
+    list: listColumn,
+    arrow,
+    backToList,
+  } = useOneColumn({
+    area,
+    picked: slug !== undefined,
+    searching: found !== null,
+    page: coming,
+    ready: list.context.permissions !== undefined,
+  });
+  // A page, and each thing it opens (a role, a person's hours), opens at its
+  // top, and where it was left once it is gone back to, in the window or from
+  // a page outside it, which takes the window off the screen (#7605).
+  // `opening` sends the open page back to its top when the list opens it
+  // again. A layout effect, so a page drawn at once can still scroll to the
+  // row its address names (`ScrollToSetting`) after it.
+  const column = useRef<HTMLElement>(null);
+  const place = `settings:${at}`;
+  const { forget } = useLeftScroll();
+  const opened = useRef(opening);
   useLayoutEffect(() => {
-    places.current = [];
-  }, [opening]);
-  useLayoutEffect(() => {
-    const under = places.current.findIndex((place) => place.at === at);
-    if (under === -1) places.current.push({ at, top: 0 });
-    else places.current.length = under + 1;
-    column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
-  }, [shown, opening, at]);
+    const again = opened.current !== opening;
+    opened.current = opening;
+    if (!again && wasCameBackTo()) return;
+    forget(place);
+    if (column.current) column.current.scrollTop = 0;
+  }, [place, opening, forget]);
+  // Search results scroll in the page's place.
+  useKeptScroll(column, showsPage && !found ? place : undefined);
+  // The same for the focus: back on what was pressed, and, once the window
+  // closes, on what opened it.
+  const frame = useRef<HTMLDivElement>(null);
+  useFocusBack(frame);
+  useFocusOnReturn(frame, place, wasCameBackTo);
   const { leave: close, now, closeTo } = useAddress();
   // A page opened from inside another one has an arrow back to that one. The
   // list and a search open pages of their own, and take no one back.
@@ -298,32 +324,12 @@ export function SettingsWindow(props: {
   // A page inside one draws its own arrow (`LevelBack`), the only one then.
   const pageBack = view ? null : wayBack;
   const [levelArrow, setLevelArrow] = useState<HTMLElement | null>(null);
-  const found = useMemo(
-    () => (typed ? searchSettingsPages(typed, list.context) : null),
-    [typed, list.context],
-  );
+  const [levelWaiting, setLevelWaiting] = useState<HTMLElement | null>(null);
   const reportSearch = useSettingsSearchReport({
     typed,
     found,
     surface: "window",
     send: useContext(AnalyticsContext),
-  });
-  // A phone's window shows the list or the page, a wider one both.
-  const {
-    oneColumn,
-    showsPage,
-    showsList,
-    lastPage,
-    list: listColumn,
-    arrow,
-    keepListPlace,
-    backToList,
-  } = useOneColumn({
-    area,
-    picked: slug !== undefined,
-    searching: found !== null,
-    page: coming,
-    ready: list.context.permissions !== undefined,
   });
   // The focus the window's arrow was given on arriving goes on to the level's,
   // which takes its place.
@@ -364,12 +370,18 @@ export function SettingsWindow(props: {
     gateOpen && failed !== undefined && (loading || !showsPage) ? (
       <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
     ) : null;
+  // While a level is on its way its arrow is too. One that came without (it
+  // isn't the viewer's, or broke) leaves the window's to go by.
+  const levelComing =
+    view !== undefined && ((loading && !failure) || levelWaiting !== null);
+  const drawsArrow = !levelArrow && !levelComing && (oneColumn || pageBack);
 
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal container={host}>
         <RadixDialog.Overlay ref={dim} className={SCRIM_CLASS} />
         <RadixDialog.Content
+          ref={frame}
           aria-describedby={undefined}
           // What the shell draws over the window (a member's card) isn't part
           // of it, so a press there reads as one outside. Only the dim around
@@ -417,7 +429,6 @@ export function SettingsWindow(props: {
                 </div>
                 <div
                   ref={listColumn}
-                  onScroll={keepListPlace}
                   data-settings-list-scroll=""
                   className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
                 >
@@ -452,17 +463,11 @@ export function SettingsWindow(props: {
             {showsPage ? (
               <section
                 ref={column}
-                onScroll={(event) => {
-                  const place = places.current.at(-1);
-                  // Search results scroll in the page's place.
-                  if (place && !found)
-                    place.top = event.currentTarget.scrollTop;
-                }}
                 data-scroll-gutter
                 className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
               >
                 <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
-                  {!levelArrow && (oneColumn || pageBack) ? (
+                  {drawsArrow ? (
                     <IconButton
                       symbol="back"
                       ref={arrow}
@@ -492,13 +497,15 @@ export function SettingsWindow(props: {
                         <PageMovesContext value={pageMoves}>
                           <OpenedFromContext value={view ? wayBack : null}>
                             <LevelArrowContext value={takeArrow}>
-                              <OpenPage
-                                key={opening}
-                                page={page}
-                                context={context}
-                                view={view}
-                                item={item}
-                              />
+                              <LevelComingContext value={setLevelWaiting}>
+                                <OpenPage
+                                  key={opening}
+                                  page={page}
+                                  context={context}
+                                  view={view}
+                                  item={item}
+                                />
+                              </LevelComingContext>
                             </LevelArrowContext>
                           </OpenedFromContext>
                         </PageMovesContext>
