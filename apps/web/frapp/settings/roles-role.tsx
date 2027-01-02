@@ -109,8 +109,8 @@ export function RoleView({
       <ViewFallback
         state={state}
         data={data}
-        head={<ViewHead backTo={back.to} onBack={back.onBack} />}
         what="role"
+        backTo={back.to}
         onBack={back.onBack}
       />
     );

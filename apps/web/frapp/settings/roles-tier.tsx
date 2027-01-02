@@ -12,7 +12,6 @@ import { rolesViewState } from "@repo/hooks/roles-view-model";
 import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
@@ -60,22 +59,14 @@ export function TierView({
   onOpenRole: (roleId: string) => void;
 }) {
   const tier = data.tiers.find((candidate) => candidate.id === tierId) ?? null;
-  const head = (title?: string, menu?: readonly MenuEntry[]) => (
-    <ViewHead
-      backTo={ROLES_PAGE_WORDS.title}
-      onBack={onBack}
-      title={title}
-      menu={menu}
-    />
-  );
   const state = rolesViewState(data, "tiers", tier !== null);
   if (state !== "ready" || !tier) {
     return (
       <ViewFallback
         state={state}
         data={data}
-        head={head()}
         what={data.words.singular}
+        backTo={ROLES_PAGE_WORDS.title}
         onBack={onBack}
       />
     );
@@ -87,7 +78,6 @@ export function TierView({
       tier={tier}
       onBack={onBack}
       onOpenRole={onOpenRole}
-      head={head}
     />
   );
 }
@@ -97,13 +87,11 @@ function TierBody({
   tier,
   onBack,
   onOpenRole,
-  head,
 }: {
   data: RolesPageData;
   tier: TierRow;
   onBack: () => void;
   onOpenRole: (roleId: string) => void;
-  head: (title?: string, menu?: readonly MenuEntry[]) => React.ReactNode;
 }) {
   const { words } = data;
   const { isOffline } = useNetwork();
@@ -118,7 +106,12 @@ function TierBody({
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      {head(tier.name, menuEntries(view.menu))}
+      <ViewHead
+        backTo={ROLES_PAGE_WORDS.title}
+        onBack={onBack}
+        title={tier.name}
+        menu={menuEntries(view.menu)}
+      />
       <PermissionColumns
         aboutRows={ABOUT_ROWS}
         groups={permissionGroups(view.switches.extra, isHidden)}

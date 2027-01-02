@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, useOpen } from "@repo/ui/web/page-move";
 import { Popover } from "@repo/ui/web/popover";
-import { goBack, inShell } from "@/tests/in-shell";
+import { goBack, goForward, inShell } from "@/tests/in-shell";
 import { boxCode } from "../shell/box-views";
 import { memberAddress } from "../shell/pages";
 
@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   kept: undefined as string[] | undefined,
   meKnown: true,
   logsBroken: false,
+  roleGone: false,
   failed: undefined as unknown,
   retry: vi.fn(),
   warm: vi.fn(),
@@ -175,10 +176,20 @@ vi.mock("../directory/use-chapter-directory", () => ({
   useChapterDirectory: () => ({}),
 }));
 vi.mock("./roles-page", async () => {
-  const { ViewHead } = await import("./roles-parts");
+  const { ViewFallback, ViewHead } = await import("./roles-parts");
   const { useLevels } = await import("./use-levels");
   function RolesPage({ view, item }: { view?: string; item?: string }) {
     const levels = useLevels();
+    if (view && state.roleGone)
+      return (
+        <ViewFallback
+          state="gone"
+          data={{} as never}
+          what="role"
+          backTo="Roles and permissions"
+          onBack={() => levels.back()}
+        />
+      );
     return view ? (
       <>
         <ViewHead
@@ -188,6 +199,15 @@ vi.mock("./roles-page", async () => {
         />
         <button type="button" onClick={() => levels.open("tier", "t-1")}>
           Its tier
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            state.roleGone = true;
+            levels.back();
+          }}
+        >
+          Delete it
         </button>
       </>
     ) : (
@@ -271,6 +291,7 @@ describe("the Settings window", () => {
     state.kept = undefined;
     state.meKnown = true;
     state.logsBroken = false;
+    state.roleGone = false;
     state.failed = undefined;
     state.ring = undefined;
     state.chatOnly = false;
@@ -1137,6 +1158,56 @@ describe("the Settings window", () => {
       scroll(120);
       await userEvent.click(logs);
       expect(column().scrollTop).toBe(0);
+      // And one Search finds, the open one too.
+      scroll(120);
+      await userEvent.type(
+        screen.getByPlaceholderText("Search settings"),
+        "logs",
+      );
+      await userEvent.click(
+        within(column()).getAllByRole("button", { name: /^Logs/ })[0]!,
+      );
+      expect(screen.getByText("logs page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(0);
+    });
+
+    it("keeps its place when the list or Search opens another page", async () => {
+      await openLogs();
+      scroll(250);
+      await userEvent.click(
+        list().getByRole("button", { name: "Plan and billing" }),
+      );
+      expect(column().scrollTop).toBe(0);
+      await goBack();
+      expect(column().scrollTop).toBe(250);
+      await userEvent.type(
+        screen.getByPlaceholderText("Search settings"),
+        "billing",
+      );
+      await userEvent.click(
+        within(column()).getAllByRole("button", {
+          name: /^Plan and billing/,
+        })[0]!,
+      );
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(0);
+      await goBack();
+      expect(column().scrollTop).toBe(250);
+    });
+
+    it("is where every way out of a deleted one goes, by its name", async () => {
+      await openLogs();
+      await line("A line about a role");
+      await userEvent.click(screen.getByRole("button", { name: "Delete it" }));
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      // Forward comes to what is gone: its arrow, and the button under the line.
+      await goForward();
+      expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+      expect(arrows()).toEqual(["Logs", "Logs"]);
+      await userEvent.click(
+        within(column()).getAllByRole("button", { name: "Logs" })[1]!,
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
     });
 
     it("is where it was once a search over it is cleared", async () => {

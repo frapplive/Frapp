@@ -81,7 +81,7 @@ const FeatureViewBack = createContext<{ to: string; onBack: () => void }>({
   onBack: () => undefined,
 });
 
-/** Where a `whole` view goes back to: the tab it opened from. */
+/** Where a `whole` view goes back to: the level it is `under`, else its tab. */
 export const useFeatureViewBack = () => useContext(FeatureViewBack);
 
 export function FeaturePage({

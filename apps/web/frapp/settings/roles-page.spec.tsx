@@ -96,6 +96,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
+import { goBack, goForward } from "@/tests/in-shell";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import {
@@ -981,6 +982,27 @@ describe("Roles and permissions", () => {
         await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
       expect(window.location.search).toBe("");
+    });
+
+    it("once it is gone, has one way back, to the tier it was opened from", async () => {
+      renderAt("?view=tier&item=t-chairs");
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Roles in this tier/ }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Recruitment Chair" }),
+      );
+      await goBack();
+      state.roles = state.roles.filter((role) => role.id !== "r-rec");
+      await goForward();
+      expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Roles and permissions" }),
+      ).toBeNull();
+      const backs = screen.getAllByRole("button", { name: "Chairs" });
+      expect(backs).toHaveLength(2);
+      await userEvent.click(backs[1]!);
+      expect(window.location.search).toBe("?view=tier&item=t-chairs");
     });
 
     it("leaves a member who has gone elsewhere where they are when the delete ends", async () => {
