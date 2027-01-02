@@ -4,7 +4,6 @@ import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { startRecorder } from "@/lib/observability/recorder";
 import { initWebPostHog } from "@/lib/posthog/client";
-import { noteOpening } from "@/frapp/shell/opening";
 import { servedReleaseRing } from "@/lib/ring-cookie";
 
 /**
@@ -70,11 +69,5 @@ startRecorder();
  * The URL becomes a breadcrumb message, so it goes through the free-text sweep
  * with everything else — query strings on a navigation are exactly the place a
  * token or an email turns up.
- *
- * The page being left hears of it too (`frapp/shell/opening.ts`).
  */
-export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart =
-  (href, navigationType) => {
-    noteOpening(href);
-    Sentry.captureRouterTransitionStart(href, navigationType);
-  };
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

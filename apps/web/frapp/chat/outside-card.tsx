@@ -28,13 +28,13 @@ import {
   SkeletonNameCard,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 import { tellAs } from "@repo/ui/web/toast";
 import { MEMBER_CARD_CLASS } from "../directory/member-card";
 import {
   chatAddress,
   NEW_MESSAGE_ADDRESS,
   requestAddress,
-  useGoToConversation,
 } from "../shell/open-channel";
 import { AskFirst, BlockDialog } from "./moderation-dialogs";
 import { OutsideFailed } from "./other-chapters";
@@ -42,7 +42,7 @@ import { ReportOutsideDialog } from "./report-dialog";
 
 /**
  * Someone at another chapter, in the popup a member's card floats in
- * (`member-popout.tsx`): who they are, their chapter and what they do there.
+ * (`directory/member-popout.tsx`): who they are, their chapter and what they do there.
  * Nothing about how to reach them outside Frapp, or whether they are online.
  */
 export function OutsideCard({
@@ -105,11 +105,13 @@ function Person({
 >) {
   const [asking, setAsking] = useState<OutsideAction | null>(null);
   const { src, tint } = useOutsideFace()(card);
-  const go = useGoToConversation();
+  const open = useOpen();
+  const router = useRouter();
   const write = useWriteToOutside(useChatViewerId(), {
-    openConversation: (channelId) => go(chatAddress(channelId, "direct")),
-    openRequest: (requestId) => go(requestAddress(requestId)),
-    openNewMessage: () => go(NEW_MESSAGE_ADDRESS),
+    openConversation: (channelId) =>
+      open(chatAddress(channelId, "direct"), "side"),
+    openRequest: (requestId) => router.push(requestAddress(requestId)),
+    openNewMessage: () => router.push(NEW_MESSAGE_ADDRESS),
     tell: tellAs("outside-card: already asked"),
   });
   const { user_id: userId, name, chapter } = card;

@@ -1,11 +1,4 @@
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   onlineManager,
@@ -38,6 +31,7 @@ import {
   MESSAGES_PAGE_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
+import { inShell } from "@/tests/in-shell";
 import { RequestPane } from "./request-pane";
 
 /** One request open, over an API that answers at the wire. */
@@ -95,13 +89,19 @@ function draw(id = "q-1", back?: typeof TO_LIST) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={queries}>
-      <FrappClientProvider client={client} chapterId="chapter">
-        <RequestPane id={id} back={back} onAnswered={page.onAnswered} />
-      </FrappClientProvider>
-    </QueryClientProvider>,
-  );
+  return inShell({
+    at: `/messages?request=${id}`,
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider client={client} chapterId="chapter">
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+    draw: () => (
+      <RequestPane id={id} back={back} onAnswered={page.onAnswered} />
+    ),
+  });
 }
 const pane = () => screen.findByRole("region", { name: "Kai Reyes" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });

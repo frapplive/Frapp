@@ -163,13 +163,31 @@ export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.membe
 export const JOIN_REQUESTS_PATH = `${PLACE_PATHS.directory}?${ONE_SHOT_ADDRESS_PARAMS.asks}=actives`;
 
 /**
- * A member's page beside the Directory, `/members?member=<userId>` (3D3,
- * #7435): a row, Find, the bell. Your own opens your Profile there, as the
- * Directory draws it (`directory-page.tsx`).
+ * Someone's card, `/members?member=<userId>` (3D3, #7435): a row, Find, the
+ * bell. It hangs from what was pressed, over whatever page that is, and a link
+ * from outside opens it over the Directory (`boxAt`). Your own opens your
+ * Profile.
  */
 export function memberAddress(userId: string): string {
   return memberWebHref(userId);
 }
+
+/** Their points, at the side, for an officer who reads them. */
+export function memberPointsAddress(userId: string): string {
+  return `${memberAddress(userId)}&${WEB_ADDRESS_PARAMS.members.points}=1`;
+}
+
+/** One of your own service entries, over the page of your Profile it is on. */
+export function serviceEntryAddress(
+  entryId: string,
+  door: ProfileDoor = "service",
+): string {
+  return `${profilePath(door)}&${WEB_ADDRESS_PARAMS.profile.entry}=${encodeURIComponent(entryId)}`;
+}
+
+/** Invite and Log hours, each a box over whatever page it is asked for on. */
+export const INVITE_PATH = newIntentPath(PLACE_PATHS.directory);
+export const LOG_HOURS_PATH = newIntentPath(profilePath("service"));
 
 /** An album on Photos, `/photos?album=<id>`: a channel's menu, chat's offer. */
 export function albumAddress(albumId: string): string {

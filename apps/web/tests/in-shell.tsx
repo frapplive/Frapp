@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { onTestFinished, vi } from "vitest";
+import { closeBox } from "@/frapp/shell/box";
 import * as pageViews from "@/frapp/shell/page-views";
 import type { Screen } from "@/frapp/shell/screen";
 import { ScreenPanes, ScreenProvider } from "@/frapp/shell/screen-panes";
@@ -66,6 +67,7 @@ export function inShell({
     drawn.mockRestore();
     act(() => {
       resize(width);
+      closeBox();
       setAddress("/");
     });
   });

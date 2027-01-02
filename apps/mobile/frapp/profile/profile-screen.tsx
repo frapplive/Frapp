@@ -68,7 +68,7 @@ import { FactBars, FactRow } from "@repo/ui/phone/fact";
 
 /**
  * The Profile tab is your page (#9149), as web's
- * `frapp/profile/profile-pane.tsx` is: who you are on a name card, your
+ * `frapp/profile/profile-page.tsx` is: who you are on a name card, your
  * points and hours, your notifications, your settings, then the facts about you. Edit is the
  * bar's own button. On the card your photo opens its menu, your status its
  * sheet, and your roles the whole list. A number opens its page.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordAt } from "./opens-as";
+import { boxAt, recordAt } from "./opens-as";
 
 /** What each address opens, where, and the place a link to it opens it over. */
 const OPENS: readonly [address: string, opens: string, home: string][] = [
@@ -53,6 +53,12 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   ["/photos?album=a1", "album  middle", "/photos"],
   ["/messages?channel=c1", "conversation c1 null", "/messages"],
   ["/profile?open=points", "profile  side", "/members"],
+  ["/profile?open=service&entry=e1", "profile  side", "/members"],
+  [
+    "/members?tab=alumni&member=u1&points=1",
+    "member-points u1 side",
+    "/members?tab=alumni",
+  ],
   ["/rush?view=signups&prospect=p1", "prospect p1 side", "/rush?view=signups"],
   ["/rush?vote=v1", "bid-vote v1 alone", "/rush"],
   [
@@ -76,6 +82,36 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   ["/whats-new", "whats-new  alone", "/chat"],
   ["/settings/roles", "settings  window", "/chat"],
 ];
+
+/** What opens over any page and leaves its address alone. */
+const BOXES: readonly [address: string, box: object, home: string][] = [
+  [
+    "/members?tab=alumni&member=u1",
+    { kind: "person", userId: "u1" },
+    "/members?tab=alumni",
+  ],
+  ["/members?new=1", { kind: "invite" }, "/members"],
+  [
+    "/profile?open=service&new=1",
+    { kind: "log-hours" },
+    "/profile?open=service",
+  ],
+];
+
+describe("what opens over a page", () => {
+  it.each(BOXES)("%s", (address, box, home) => {
+    expect(boxAt(address)).toEqual({ box, home });
+    expect(boxAt(home)).toBeNull();
+  });
+
+  it.each([
+    "/members",
+    "/members?member=",
+    "/members?member=u1&points=1",
+    "/profile?open=service",
+    "/events?new=event",
+  ])("%s opens a page", (address) => expect(boxAt(address)).toBeNull());
+});
 
 describe("what each address opens", () => {
   it.each(OPENS)("%s", (address, opens, home) => {

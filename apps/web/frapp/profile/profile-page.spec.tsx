@@ -7,7 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
@@ -19,7 +20,8 @@ import {
   PHONE_INVALID_MESSAGE,
 } from "@repo/validation";
 import { Toaster } from "@repo/ui/web/toast";
-import { ProfilePane } from "./profile-pane";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { ProfilePage } from "./profile-page";
 
 /**
  * Your own Profile (#6454, 3D5; R9bBeside, R9bStatus, R9bEdit, R9bLeave,
@@ -29,6 +31,7 @@ import { ProfilePane } from "./profile-pane";
  */
 
 const state = vi.hoisted(() => ({
+  dir: undefined as unknown,
   me: undefined as Record<string, unknown> | undefined,
   member: undefined as Record<string, unknown> | undefined,
   save: vi.fn(),
@@ -59,9 +62,8 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => "/chat",
+vi.mock("../directory/use-chapter-directory", () => ({
+  useChapterDirectory: () => state.dir,
 }));
 // Points and Hours are off here: their tabs have their own spec
 // (`profile-records.spec.tsx`).
@@ -172,15 +174,21 @@ function dir(overrides: Record<string, unknown> = {}) {
   } as never;
 }
 
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <FrappClientProvider client={{} as never}>{children}</FrappClientProvider>
+  </QueryClientProvider>
+);
+
+/** Your Profile, as a link opens it: at the side of the Directory. */
 function open(overrides: Record<string, unknown> = {}) {
-  // The Roles list's writes need the client (`useMemberRoles`).
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <FrappClientProvider client={{} as never}>
-        <ProfilePane dir={dir(overrides)} onClose={vi.fn()} />
-      </FrappClientProvider>
-    </QueryClientProvider>,
-  );
+  state.dir = dir(overrides);
+  return inShell({
+    at: "/profile",
+    wrapper: Providers,
+    draw: ({ address }) =>
+      address.startsWith("/profile") ? <ProfilePage /> : <p>At {address}</p>,
+  });
 }
 
 beforeEach(() => {
@@ -218,9 +226,20 @@ beforeEach(() => {
   state.setRoles.mockReset().mockResolvedValue({});
   dropAllKeptDrafts();
 });
-afterEach(cleanup);
 
 describe("your page", () => {
+  it("stands at the side of the page it is over, and its X leaves that page", async () => {
+    open();
+    expect(spotOf(screen.getByRole("heading", { name: "Maya Kim" }))).toBe(
+      "side",
+    );
+    expect(spotOf(screen.getByText("At /members"))).toBe("middle");
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await waitFor(() =>
+      expect(shown()).toMatchObject({ address: "/members", over: null }),
+    );
+  });
+
   it("leads with your card, cut from the color behind your letters", () => {
     const { container } = open();
     expect(container.querySelector(".ui-name-card-frame")).toHaveClass(
@@ -251,6 +270,17 @@ describe("your page", () => {
     expect(screen.queryByText(/Only you/)).toBeNull();
     expect(screen.getByRole("button", { name: "Only you" })).toBeTruthy();
     expect(screen.getByText("(518) 555-0117")).toBeTruthy();
+  });
+
+  it("opens the rest of your roles on the card, and folds them again (#9149)", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "2 more" }));
+    expect(screen.getByText("Role b")).toBeTruthy();
+    expect(screen.getByText("Role c")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /fewer/i }));
+    expect(screen.queryByText("Role b")).toBeNull();
   });
 
   it("has no Edit button on the page: Edit and status are behind the gear (Paul, 2026-12-14)", async () => {
@@ -858,7 +888,7 @@ describe("Edit profile", () => {
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRoles: [{ id: "x", name: "Social" }],
     });
-    await user.click(screen.getByRole("button", { name: /^Roles: / }));
+    await user.click(screen.getByRole("button", { name: "2 more" }));
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
   });
 
@@ -920,8 +950,8 @@ describe("Add role on yourself (#7898 row 2)", () => {
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRoles: [{ id: "x", name: "Social" }],
     });
-    await user.click(screen.getByRole("button", { name: "Roles: Add role" }));
-    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add role" }));
+    expect(screen.getByRole("dialog", { name: "Roles" })).toBeTruthy();
   });
 
   it("opens the Roles list on your own member", async () => {
@@ -934,8 +964,7 @@ describe("Add role on yourself (#7898 row 2)", () => {
       })),
       givableRoles: [{ id: "x", name: "Social" }],
     });
-    // The Roles row opens every role, then Add role the list to give from.
-    await user.click(screen.getByRole("button", { name: /^Roles: / }));
+    await user.click(screen.getByRole("button", { name: "2 more" }));
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const dialog = screen.getByRole("dialog", { name: "Roles" });
     state.give.mockResolvedValue([
@@ -977,7 +1006,7 @@ describe("your More details (#7898 row 3)", () => {
     },
   ];
 
-  it("saves a pick on the pick, and a typed field from its short dialog", async () => {
+  it("saves a pick on the pick, and a typed field from the form Edit profile has", async () => {
     const user = userEvent.setup();
     state.fields = FIELDS;
     open();
@@ -997,11 +1026,14 @@ describe("your More details (#7898 row 3)", () => {
     await user.click(
       within(details).getByRole("button", { name: "Allergies: Add" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Allergies" });
-    const allergies = within(dialog).getByLabelText("Allergies");
+    // In the Profile's own pane, not over the page.
+    const heading = screen.getByRole("heading", { name: "Allergies" });
+    expect(spotOf(heading)).toBe("side");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const allergies = screen.getByRole("textbox", { name: "Allergies" });
     expect(document.activeElement).toBe(allergies);
     await user.type(allergies, "Peanuts");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.saveFields).toHaveBeenLastCalledWith([
       { field_id: "f-allergy", value: "Peanuts" },
     ]);
@@ -1048,20 +1080,18 @@ describe("your More details (#7898 row 3)", () => {
     );
     open();
     await user.click(screen.getByRole("button", { name: "Allergies: Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Allergies" });
-    await user.type(within(dialog).getByLabelText("Allergies"), "Peanuts");
-    await user.keyboard("{Escape}");
+    await user.type(
+      screen.getByRole("textbox", { name: "Allergies" }),
+      "Peanuts",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
     await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Allergies" })).toBeTruthy();
-    expect(
-      screen.queryByRole("dialog", { name: "Discard your changes?" }),
-    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     finish();
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Allergies" })).toBeNull(),
+      expect(screen.queryByRole("heading", { name: "Allergies" })).toBeNull(),
     );
   });
 
@@ -1074,13 +1104,15 @@ describe("your More details (#7898 row 3)", () => {
     });
     open();
     await user.click(screen.getByRole("button", { name: "Allergies: Add" }));
-    const dialog = screen.getByRole("dialog", { name: "Allergies" });
-    await user.type(within(dialog).getByLabelText("Allergies"), "Peanuts");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(
-      within(dialog).getByText("Keep it under 20 characters"),
-    ).toBeTruthy();
-    expect(within(dialog).getByLabelText("Allergies")).toHaveValue("Peanuts");
+    await user.type(
+      screen.getByRole("textbox", { name: "Allergies" }),
+      "Peanuts",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Keep it under 20 characters")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Allergies" })).toHaveValue(
+      "Peanuts",
+    );
   });
 
   it("sets your nickname from its row, while the chapter shows them (#8231)", async () => {
@@ -1092,22 +1124,23 @@ describe("your More details (#7898 row 3)", () => {
     await user.click(
       within(details).getByRole("button", { name: "Nickname: Add" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Nickname" });
-    await user.type(within(dialog).getByLabelText("Nickname"), "Mayk");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(spotOf(screen.getByRole("heading", { name: "Nickname" }))).toBe(
+      "side",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Nickname" }), "Mayk");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.saveNickname).toHaveBeenCalledWith("Mayk");
-    expect(screen.queryByRole("dialog", { name: "Nickname" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Nickname" })).toBeNull();
   });
 
-  it("keeps the dialog open with the line a refused nickname gets", async () => {
+  it("keeps the form open with the line a refused nickname gets", async () => {
     const user = userEvent.setup();
     state.nickname = { shown: true, value: "Mayk" };
     state.saveNickname.mockResolvedValue({ problem: "No links", saved: false });
     open();
     await user.click(screen.getByRole("button", { name: "Nickname: Mayk" }));
-    const dialog = screen.getByRole("dialog", { name: "Nickname" });
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByText("No links")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("No links")).toBeTruthy();
   });
 
   it("has no nickname row while the chapter shows none", () => {

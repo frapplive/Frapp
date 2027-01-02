@@ -77,7 +77,7 @@ export function useConversationPanes({
   const [membersHere, setMembersHere] = useState(false);
   // The pane asked for: one state, so anything that asks for a pane, or
   // gives the middle back, replaces another. A member's card is no pane: it
-  // floats beside the name that opened it (`MemberPopout`).
+  // floats beside the name that opened it (`directory/member-popout.tsx`).
   // A form a card opened (#7590 part 3b) is one of them too.
   // So is New event from a Find a time card (#7590).
   const [asking, setAsking] = useState<

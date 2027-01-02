@@ -24,16 +24,14 @@ import {
   type PageMoves,
 } from "@repo/ui/web/page-move";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
-import {
-  currentAddress,
-  heldPage,
-  keepOwnPagesOnBack,
-} from "@/lib/address/address";
+import { heldPage, keepOwnPagesOnBack } from "@/lib/address/address";
 import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
 import { landsAt } from "./moved-addresses";
-import { noteMoved } from "./opening";
+import { landOn, openAddressed } from "./box";
+import { BoxHost } from "./box-host";
+import { boxCode } from "./box-views";
 import { ReadsNotices } from "./reads-notices";
-import { partsOf } from "./opens-as";
+import { boxAt, partsOf } from "./opens-as";
 import { PageBoundary } from "./page-boundary";
 import { warmQuietly } from "./page-code";
 import { drawnAt, isOwnPage, type Drawn } from "./page-views";
@@ -97,16 +95,26 @@ function movesFrom(key: string | null): PageMoves {
       const to = ownAddress(href);
       // From a page Next drew (a dead address), only Next can leave it.
       if (!to || !isOwnPage(window.location.pathname)) return false;
+      // Over whatever page that is, and its address stays.
+      const box = boxAt(to.address);
+      if (box) {
+        warmQuietly(boxCode(box.box.kind));
+        if (!openAddressed(box.box, key)) {
+          movesFrom(key).go(box.home, mode, at);
+          landOn(box.box);
+        }
+        return true;
+      }
       warmQuietly(to.page.warm);
-      const from = currentAddress();
       if (at === "place") showPlace(to.address);
       else moveTo(to.address, { key, mode, at });
-      if (currentAddress() !== from) noteMoved();
       return true;
     },
     warm: (href) => {
       const to = ownAddress(href);
-      if (to) warmQuietly(to.page.warm);
+      if (!to) return;
+      const box = boxAt(to.address);
+      warmQuietly(box ? boxCode(box.box.kind) : to.page.warm);
     },
   };
 }
@@ -178,6 +186,7 @@ export function ScreenPanes({
   /** The pane whose page has a pane of its own open beside it. */
   const [ownPane, setOwnPane] = useState<string | null>(null);
   const arriving = useOldAddressArrival();
+  useBoxArrival(screen.address, arriving);
   useTitleFollowsAddress(screen);
   if (arriving) return <FrappLoading />;
   if (!drawnAt(screen.address)) return children;
@@ -217,6 +226,7 @@ export function ScreenPanes({
         ))}
       </PanelBesideContext>
       {front === screen ? null : <WindowHost screen={screen} />}
+      <BoxHost movesFrom={movesFrom} overWindow={front !== screen} />
     </>
   );
 }
@@ -418,6 +428,19 @@ function useOldAddressArrival(): boolean {
     setTo(null);
   }, [to]);
   return to !== null;
+}
+
+/**
+ * A link from outside to someone's card, to Invite or to Log hours lands on
+ * the page it belongs to, with it open once: a reload or Back is the page.
+ */
+function useBoxArrival(address: string, waits: boolean): void {
+  useEffect(() => {
+    const at = waits ? null : boxAt(address);
+    if (!at) return;
+    arriveAt(at.home);
+    landOn(at.box);
+  }, [address, waits]);
 }
 
 /**

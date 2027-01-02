@@ -96,6 +96,7 @@ export function profileRecordsMocks(
             amount: 10,
             category: "ATTENDANCE",
             description: "Chapter meeting",
+            metadata: { event_id: "ev-1" },
             created_at: "2026-11-29T20:00:00",
           },
           {
@@ -134,6 +135,10 @@ export function profileRecordsMocks(
     useServiceEntries: () => ({ data: source.entries, isError: false }),
     useCreateServiceEntry: () => ({ mutateAsync: source.create }),
     useDeleteServiceEntry: () => ({ mutate: source.remove, isPending: false }),
-    useGetServiceProofUrl: () => ({ mutate: source.proofUrl }),
+    useGetServiceProofUrl: () => ({
+      mutate: source.proofUrl,
+      mutateAsync: source.proofUrl,
+      isPending: false,
+    }),
   };
 }

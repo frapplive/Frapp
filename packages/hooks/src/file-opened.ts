@@ -8,6 +8,7 @@ const FILE_FROM = [
   "event",
   "chat",
   "find",
+  "hours",
   "ask",
   "link",
 ] as const;

@@ -103,9 +103,10 @@ vi.mock("../events/meeting-address", () => ({
   }) => <h1>{`${meetingId} ${part}`}</h1>,
 }));
 vi.mock("../directory/directory-page", () => ({
-  DirectoryPage: ({ own }: { own?: boolean }) => (
-    <h1>{own ? "Your profile" : "Directory page"}</h1>
-  ),
+  DirectoryPage: () => <h1>Directory page</h1>,
+}));
+vi.mock("../profile/profile-page", () => ({
+  ProfilePage: () => <h1>Your profile</h1>,
 }));
 vi.mock("../settings/settings-window", () => ({
   SettingsWindow: function Settings() {
@@ -157,7 +158,6 @@ vi.mock("./system-pages", () => ({ FrappLoading: () => <p>Loading</p> }));
 
 import { Link, useRouter } from "@repo/ui/web/page-move";
 import { noteTriedVersion, takeReloadNote } from "../new-version/reload-note";
-import { isOpeningPage } from "./opening";
 import {
   PageAtAddress,
   PageMovesProvider,
@@ -278,16 +278,6 @@ describe("the pages the shell draws", () => {
     expect(
       await screen.findByText("Settings opened at /settings/chapter/billing"),
     ).toBeInTheDocument();
-  });
-
-  it("says so to what closes itself on a press elsewhere (#8669)", async () => {
-    await open("/members?member=u1");
-    let during = false;
-    await act(async () => {
-      push("/events");
-      during = isOpeningPage();
-    });
-    expect(during).toBe(true);
   });
 
   it("draws what Next did at an address it has no page for", async () => {

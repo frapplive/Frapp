@@ -40,7 +40,7 @@ import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
  *
  * Each title wears the colour of the role that paints the member's name in
  * the conversation (`roleColorFor`), and a row opens the member's card to
- * the list's left (`MemberPopout`; Paul, 2026-12-17).
+ * the list's left (`directory/member-popout.tsx`).
  */
 export function MembersPane({
   channelId,

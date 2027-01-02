@@ -138,8 +138,8 @@ const DIALOG_CLASS =
 const DIALOG_SIZE_CLASSES = {
   base: "fr:w-dialog",
   wide: "fr:w-dialog-wide",
-  /** Two columns: a form, and what it makes beside it. */
-  split: "fr:w-dialog-split",
+  /** A form, and the page it makes drawn whole beside it. */
+  preview: "fr:w-dialog-preview",
 } as const;
 
 type DialogFrameProps = {

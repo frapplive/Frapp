@@ -102,6 +102,7 @@ import { JUMP_SEEKING_COPY } from "@repo/chat-core/jump";
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
+import { closeBox, readBox } from "../shell/box";
 import { PanelBesideContext } from "../shell/use-window-form";
 import { ConversationFrame } from "./conversation-frame";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
@@ -826,14 +827,6 @@ vi.mock("./report-dialog", () => ({
   ReportOutsideDialog: ({ of }: { of: { channelId: string } | null }) =>
     of ? <div role="dialog" aria-label={`report ${of.channelId}`} /> : null,
 }));
-// What the card of someone at another chapter holds is its own spec's.
-vi.mock("./outside-card", () => ({
-  OutsideCard: ({ of }: { of: { userId: string; chapterId: string } }) => (
-    <p>
-      card of {of.userId} from {of.chapterId}
-    </p>
-  ),
-}));
 vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
 }));
@@ -1509,7 +1502,11 @@ describe("a channel between chapters", () => {
 
 describe("a conversation with someone at another chapter", () => {
   const KAI = outsideRow("d-kai") as ChatChannel;
-  const card = "card of kai from delta";
+  const card = () => {
+    const box = readBox();
+    return box?.kind === "person" && `${box.userId} of ${box.chapterId}`;
+  };
+  afterEach(closeBox);
 
   it("says who they are and their chapter, never whether they are online", () => {
     render(<Conversation channel={KAI} />);
@@ -1525,7 +1522,7 @@ describe("a conversation with someone at another chapter", () => {
   it("opens their card from their name over it, and nothing once it has closed", async () => {
     const { unmount } = render(<Conversation channel={KAI} />);
     await press("Kai Reyes");
-    expect(screen.getByText(card)).toBeInTheDocument();
+    expect(card()).toBe("kai of delta");
     unmount();
     page.composer = null;
     render(
@@ -1554,7 +1551,7 @@ describe("a conversation with someone at another chapter", () => {
     render(<Conversation channel={KAI} />);
     const name = screen.getByRole("button", { name: "Kai Reyes" });
     act(() => (page.kit as RowKit).openProfile!("kai", name));
-    expect(screen.getByText(card)).toBeInTheDocument();
+    expect(card()).toBe("kai of delta");
   });
 
   it("takes text alone until they write back, then what any conversation between chapters does", () => {

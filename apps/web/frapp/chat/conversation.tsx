@@ -120,7 +120,7 @@ import { useMessageExtras } from "./message-extras";
 import type { RowKit } from "./message-row";
 import { useOpenMark, useReadCursor } from "./read-cursor";
 import { useReceipt } from "@repo/hooks/conversation-receipt";
-import { MemberPopout, useMemberPopout } from "./member-popout";
+import { useOpenCard, useOpenPerson } from "../shell/box";
 import { useRowPeople } from "./row-people";
 import type { ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "@repo/hooks/composer-mentions";
@@ -272,7 +272,8 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const readerIds = useConversationReaders(channel);
   const panes = useConversationPanes({ channel, readerIds, direct, threads });
   const { side, named, openThread, openForm, scheduleFindTime } = panes;
-  const popout = useMemberPopout();
+  const openPopout = useOpenPerson();
+  const openCardOn = useOpenCard();
 
   const { thread, blockState, blockList } = useThreadBlockList(
     chat.messages,
@@ -618,7 +619,6 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const mentionTargets = useMentionTargets();
   // A name, face or chip in the conversation (or a thread beside it) opens
   // the member's card to its right; the pane beside stays as it was.
-  const { open: openPopout } = popout;
   const pageOf = usePageOf();
   const openCard = useCallback(
     (userId: string, anchor: HTMLElement, side: "left" | "right") => {
@@ -859,9 +859,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
       stageCard={setWaitingCard}
       onGo={goTo}
       onOpenMember={openMember}
-      openMemberId={
-        popout.target?.side === "left" ? popout.target.userId : null
-      }
+      openMemberId={openCardOn?.side === "left" ? openCardOn.userId : null}
     />
   ) : null;
   // Narrow, the pane beside takes the middle and the conversation waits
@@ -1122,7 +1120,6 @@ function OpenConversation({ channel, back }: ConversationProps) {
         ) : null}
       </Pane>
       {sidePane}
-      <MemberPopout target={popout.target} onClose={popout.close} />
       {menu.node}
       {waiting.invite ? <EventInviteDialog {...waiting.invite} /> : null}
       {extras.node}

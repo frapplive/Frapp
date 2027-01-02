@@ -1,17 +1,17 @@
 import {
+  act,
   cleanup,
   fireEvent,
-  render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES } from "@repo/validation";
-import { noteOpening } from "../shell/opening";
-import { openedFrom } from "@/tests/opened-from";
+import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, useReducer, type ReactNode } from "react";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import {
   directoryFixture,
@@ -24,6 +24,9 @@ import {
 } from "@repo/hooks/directory-scale-fixtures";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { Toaster } from "@repo/ui/web/toast";
+import { closeBox, type PersonBox } from "../shell/box";
+import { ALL_BOXES } from "../shell/box-views";
+import { showPlace } from "../shell/screen-history";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -41,16 +44,9 @@ const state = vi.hoisted(() => ({
   /** Whether the list was asked for whole, with no search left over. */
   whole: false,
   copy: vi.fn(),
-  params: new URLSearchParams(),
-  path: "/members",
-  pushAddress: vi.fn(),
-  replaceAddress: vi.fn(),
-  closeAddress: vi.fn(),
-  push: vi.fn(),
-  replace: vi.fn(),
-  windowForm: "wide" as "wide" | "narrow",
   dir: {} as Record<string, unknown>,
-  showRole: vi.fn(),
+  /** What draws again when `dir` or `width` changes (`change`). */
+  drawn: new Set<() => void>(),
   setQuery: vi.fn(),
   blocked: new Set<string>(),
   dm: vi.fn(),
@@ -60,27 +56,8 @@ const state = vi.hoisted(() => ({
   width: null as number | null,
 }));
 
-vi.mock("@/lib/address/address", () => ({
-  pushAddress: (changes: unknown) => state.pushAddress(changes),
-  replaceAddress: (changes: unknown) => state.replaceAddress(changes),
-  closeAddress: (names: unknown) => state.closeAddress(names),
-  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
-  backToPage: () => false,
-}));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => state.path,
-  useSearchParams: () => state.params,
-}));
 vi.mock("../ui/element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: state.width }),
-}));
-vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
-  useWholeWindowForm: () => state.windowForm,
-}));
-vi.mock("../shell/use-window-form", () => ({
-  useWindowForm: () => state.windowForm,
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
@@ -89,33 +66,20 @@ vi.mock("../chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
-vi.mock("../chat/member-popout", () => ({
-  MemberPopout: (props: {
-    target: { userId: string; anchor: HTMLElement; side: string };
-    onClose: () => void;
-    onLeave: () => void;
-  }) => (
-    <div role="dialog" aria-label={`Card ${props.target.userId}`}>
-      {props.target.anchor.textContent?.trim().slice(0, 40)}
-      <button type="button" onClick={props.onClose}>
-        Close card
-      </button>
-      <button type="button" onClick={props.onLeave}>
-        Press outside card
-      </button>
-    </div>
-  ),
+vi.mock("./member-popout", () => ({
+  MemberPopout: ({ box }: { box: PersonBox }) =>
+    box.anchor ? (
+      <div role="dialog" aria-label={`Card ${box.userId}`}>
+        {box.anchor.element.textContent?.trim().slice(0, 40)}
+        <button type="button" onClick={closeBox}>
+          Close card
+        </button>
+      </div>
+    ) : null,
 }));
-vi.mock("../profile/profile-pane", () => ({
-  ProfilePane: (props: { onClose: () => void }) => (
-    <button type="button" onClick={props.onClose}>
-      Close Profile
-    </button>
-  ),
-}));
-vi.mock("./invite-dialog", () => ({
-  InviteDialog: (props: { open: boolean }) =>
-    props.open ? <div role="dialog" aria-label="Invite stand-in" /> : null,
+vi.mock("./invite-box", () => ({
+  InviteBox: (props: { box: object | null }) =>
+    props.box ? <div role="dialog" aria-label="Invite stand-in" /> : null,
 }));
 vi.mock("./order-view", () => ({
   OrderView: () => <p>Order view stand-in</p>,
@@ -131,7 +95,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
   useDirectory: (input: { list: string; whole: boolean }) => {
-    state.whole = input.whole;
+    const [, again] = useReducer((count: number) => count + 1, 0);
+    useEffect(() => {
+      state.drawn.add(again);
+      return () => void state.drawn.delete(again);
+    }, []);
+    state.whole ||= input.whole;
     return { list: input.list, ...state.dir };
   },
   useMemberDisplayNames: () => ({
@@ -151,9 +120,6 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     mutateAsync: state.setRoles,
     isPending: false,
   }),
-}));
-vi.mock("@repo/hooks/gone-after-recheck", () => ({
-  useGoneAfterRecheck: () => false,
 }));
 // A row's right-click menu (#7898 row 7): who is blocked, Message's
 // conversation, Unblock's ask and the Roles list's write.
@@ -187,23 +153,49 @@ vi.mock("@repo/hooks/ask-first", async (importOriginal) => ({
 const row = directoryRowFixture;
 
 function directory(overrides: Record<string, unknown> = {}) {
-  return directoryFixture(
-    { fn: vi.fn, showRole: state.showRole, setQuery: state.setQuery },
-    overrides,
-  );
+  return directoryFixture({ fn: vi.fn, setQuery: state.setQuery }, overrides);
 }
 
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <FrappClientProvider client={{} as never}>{children}</FrappClientProvider>
+    <Toaster />
+  </QueryClientProvider>
+);
+
+/** The Directory in the shell, with a stand-in for what opens over it. */
+function open(at = "/members", form: "wide" | "narrow" = "wide") {
+  return inShell({
+    at,
+    form,
+    wrapper: Providers,
+    draw: ({ address }) =>
+      address.startsWith("/members") && !address.includes("points=") ? (
+        <DirectoryPage />
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
+}
+
+/** What the page reads changes while it is open. */
+const change = (next: Partial<Pick<typeof state, "dir" | "width">>) =>
+  act(() => {
+    Object.assign(state, next);
+    state.drawn.forEach((again) => again());
+  });
+
+beforeAll(async () => {
+  await Promise.all(ALL_BOXES.map((warm) => warm()));
+});
 beforeEach(() => {
-  state.params = new URLSearchParams();
-  state.path = "/members";
-  state.windowForm = "wide";
   state.dir = directory();
+  state.whole = false;
   state.myLink = null;
   state.blocked = new Set();
   state.width = null;
   vi.clearAllMocks();
 });
-afterEach(cleanup);
 
 describe("DirectoryPage", () => {
   it.each([
@@ -215,29 +207,27 @@ describe("DirectoryPage", () => {
   ])(
     "a link's list or order (%s) is shown whole: %s (#8644)",
     (params, whole) => {
-      state.params = new URLSearchParams(params);
-      render(<DirectoryPage />);
+      open(`/members?${params}`);
       expect(state.whole).toBe(whole);
     },
   );
 
   it("says nobody is here for an empty list, naming no role (#8818)", () => {
     state.dir = directory({ rows: [], shown: 0, total: 0 });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByText(EMPTY_PLACES.directory.line)).toBeInTheDocument();
   });
 
   it("has who asked to join a council over its members, which are named under them", () => {
     state.dir = directory({ asked: 1 });
-    const { rerender } = render(<DirectoryPage />);
+    open();
     const asked = screen.getByText("Asked stand-in");
     const members = screen.getByRole("heading", { name: /^Members/ });
     expect(asked.compareDocumentPosition(members)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     // Nobody asks now: the members are the only list, and need no name.
-    state.dir = directory({ asked: 0 });
-    rerender(<DirectoryPage />);
+    change({ dir: directory({ asked: 0 }) });
     expect(screen.queryByRole("heading", { name: /^Members/ })).toBeNull();
   });
 
@@ -246,16 +236,14 @@ describe("DirectoryPage", () => {
     ["while the members load", { asked: 0, status: "loading" }],
   ])("has nobody asking to join %s", (_who, dir) => {
     state.dir = directory(dir);
-    render(<DirectoryPage />);
+    open();
     expect(screen.queryByText("Asked stand-in")).toBeNull();
   });
 
   it("goes to who asked to join from its notice, over a search or another list (#9332)", () => {
-    state.params = new URLSearchParams("tab=alumni");
-    const { rerender } = render(<DirectoryPage />);
+    open("/members?tab=alumni");
     expect(state.setQuery).not.toHaveBeenCalled();
-    state.params = new URLSearchParams("tab=invited&asks=actives");
-    rerender(<DirectoryPage />);
+    act(() => showPlace("/members?tab=invited&asks=actives"));
     expect(screen.getByRole("tab", { name: /Members/ })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -263,14 +251,11 @@ describe("DirectoryPage", () => {
     expect(state.setQuery).toHaveBeenCalledWith("");
     expect(state.dir.clearFilters).toHaveBeenCalled();
     // Taken off, so the next notice is heard too.
-    expect(state.replaceAddress).toHaveBeenCalledWith({
-      asks: null,
-      tab: null,
-    });
+    expect(shown().address).toBe("/members");
   });
 
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
-    render(<DirectoryPage />);
+    open();
     expect(
       screen.getByRole("heading", { name: "Directory" }),
     ).toBeInTheDocument();
@@ -287,7 +272,7 @@ describe("DirectoryPage", () => {
 
   it("lets a member who can't invite copy their own link, as one icon button (#6560, #7898 row 13)", async () => {
     state.myLink = { token: "tok-mine" };
-    render(<DirectoryPage />);
+    open();
     // One item is its own button, never a "..." of one.
     expect(
       screen.queryByRole("button", { name: "More for Directory" }),
@@ -318,12 +303,7 @@ describe("DirectoryPage", () => {
 
   it("copies the emails of everyone shown on Alumni, and says who was left out (#8922)", async () => {
     state.dir = directory(EXEC);
-    render(
-      <>
-        <DirectoryPage />
-        <Toaster />
-      </>,
-    );
+    open();
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText");
     await user.click(screen.getByRole("button", { name: "Copy emails" }));
@@ -338,14 +318,14 @@ describe("DirectoryPage", () => {
       ...EXEC,
       emails: { ...EXEC.emails, text: "", count: 0 },
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByRole("button", { name: "Copy emails" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
     cleanup();
     state.dir = directory({ ...EXEC, can: { invite: false, giveRole: false } });
-    render(<DirectoryPage />);
+    open();
     expect(screen.queryByRole("button", { name: "Copy emails" })).toBeNull();
   });
 
@@ -373,7 +353,7 @@ describe("DirectoryPage", () => {
         alumnus("u3", "Cam Cedar", { email: "x@users.invalid" }),
       ],
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByTestId("directory-columns")).toHaveTextContent(
       "NameGraduatedCityCompanyEmail",
     );
@@ -389,7 +369,7 @@ describe("DirectoryPage", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
       givableRolesFor: () => [],
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByRole("button", { name: "Invite" })).toBeInTheDocument();
     // Give a role to several is then the one rare item: its icon button.
     expect(
@@ -399,8 +379,7 @@ describe("DirectoryPage", () => {
       screen.queryByRole("button", { name: "More for Directory" }),
     ).toBeNull();
     cleanup();
-    state.params = new URLSearchParams("tab=alumni");
-    render(<DirectoryPage />);
+    open("/members?tab=alumni");
     expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Directory" }),
@@ -422,16 +401,7 @@ describe("DirectoryPage", () => {
       (_body: unknown, { onSuccess }: { onSuccess: (d: unknown) => void }) =>
         onSuccess({ id: "dm-1" }),
     );
-    // The Roles list's writes need the client (`useMemberRoles`).
-    render(<DirectoryPage />, {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={new QueryClient()}>
-          <FrappClientProvider client={{} as never}>
-            {children}
-          </FrappClientProvider>
-        </QueryClientProvider>
-      ),
-    });
+    open();
     const row = () =>
       within(screen.getByRole("list", { name: "Directory" })).getAllByRole(
         "listitem",
@@ -448,7 +418,9 @@ describe("DirectoryPage", () => {
       { member_id: "u1" },
       expect.anything(),
     );
-    expect(state.push).toHaveBeenCalledWith(expect.stringContaining("dm-1"));
+    // At the side, with the list where it was.
+    expect(spotOf(screen.getByText(/^At .*dm-1/))).toBe("side");
+    expect(spotOf(row())).toBe("middle");
     await menu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Roles" }));
     const dialog = screen.getByRole("dialog", { name: "Roles" });
@@ -460,7 +432,7 @@ describe("DirectoryPage", () => {
 
   it("offers Unblock for someone you blocked, and no Message", async () => {
     state.blocked = new Set(["u1"]);
-    render(<DirectoryPage />);
+    open();
     fireEvent.contextMenu(
       within(screen.getByRole("list", { name: "Directory" })).getAllByRole(
         "listitem",
@@ -482,7 +454,7 @@ describe("DirectoryPage", () => {
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRolesFor: () => [],
     });
-    render(<DirectoryPage />);
+    open();
     // Its only header item: an icon button of its own.
     const enter = async () => {
       await userEvent.click(
@@ -501,61 +473,28 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens Invite from an address that asks for it, once (#6563)", () => {
+  it("opens Invite over the page, whose address stays", async () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },
     });
-    state.params = new URLSearchParams("new=1");
-    render(<DirectoryPage />);
-    expect(
-      screen.getByRole("dialog", { name: "Invite stand-in" }),
-    ).toBeInTheDocument();
-    expect(state.replaceAddress).toHaveBeenCalledWith({ new: null });
-  });
-
-  it("opens Invite once the member's permissions have loaded", () => {
-    state.dir = directory({
-      can: { invite: false, giveRole: false, seesPhoneReach: false },
-    });
-    state.params = new URLSearchParams("new=1");
-    const { rerender } = render(<DirectoryPage />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(state.replaceAddress).not.toHaveBeenCalled();
-    state.dir = directory({
-      can: { invite: true, giveRole: false, seesPhoneReach: false },
-    });
-    rerender(<DirectoryPage />);
-    expect(
-      screen.getByRole("dialog", { name: "Invite stand-in" }),
-    ).toBeInTheDocument();
-  });
-
-  it("leaves the mark to Log hours on your own Profile", () => {
-    state.dir = directory({
-      can: { invite: true, giveRole: false, seesPhoneReach: false },
-    });
-    state.params = new URLSearchParams("open=service&new=1");
-    render(<DirectoryPage own />);
-    expect(
-      screen.queryByRole("dialog", { name: "Invite stand-in" }),
-    ).not.toBeInTheDocument();
-    expect(state.replaceAddress).not.toHaveBeenCalled();
-  });
-
-  it("gives someone who can invite the Invited list and Invite", async () => {
-    state.dir = directory({
-      can: { invite: true, giveRole: false, seesPhoneReach: false },
-    });
-    render(<DirectoryPage />);
-    expect(screen.getByRole("tab", { name: /Invited/ })).toBeInTheDocument();
+    open("/members?sort=office");
     await userEvent.click(screen.getByRole("button", { name: "Invite" }));
     expect(
-      screen.getByRole("dialog", { name: "Invite stand-in" }),
+      await screen.findByRole("dialog", { name: "Invite stand-in" }),
     ).toBeInTheDocument();
+    expect(shown().address).toBe("/members?sort=office");
+  });
+
+  it("gives someone who can invite the Invited list", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    open();
+    expect(screen.getByRole("tab", { name: /Invited/ })).toBeInTheDocument();
   });
 
   it("draws a row as a name and one line, a pending member's waiting symbol, and a skeleton line until the roles are read", () => {
-    render(<DirectoryPage />);
+    open();
     const list = screen.getByRole("list", { name: "Directory" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Aaron Blake");
@@ -571,12 +510,10 @@ describe("DirectoryPage", () => {
   // Drawn again under the headings, they left a member's card opened from Find
   // on a row that was gone, in the window's corner over the sidebar.
   it("keeps its rows as the columns' headings arrive (#8669)", () => {
-    state.params = new URLSearchParams("member=u1");
-    const { rerender } = render(<DirectoryPage />);
+    open("/members?member=u1");
     const rows = screen.getAllByRole("listitem");
     expect(screen.queryByTestId("directory-columns")).toBeNull();
-    state.width = 986;
-    rerender(<DirectoryPage />);
+    change({ width: 986 });
     expect(screen.getByTestId("directory-columns")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toEqual(rows);
     for (const row of rows) expect(row).toBeInTheDocument();
@@ -595,7 +532,7 @@ describe("DirectoryPage", () => {
         }),
       ],
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByTestId("directory-columns")).toHaveTextContent(
       ["Name", "Office", "Pledge class", "Graduates"].join(""),
     );
@@ -621,7 +558,7 @@ describe("DirectoryPage", () => {
       rows: [eli, sam],
       led: { title: "Brothers", officers: [eli], members: [sam] },
     });
-    render(<DirectoryPage />);
+    open();
     const officers = screen.getByRole("list", { name: "Officers" });
     expect(within(officers).getAllByRole("listitem")).toHaveLength(1);
     // Someone under them may hold an office of a lower tier.
@@ -637,16 +574,15 @@ describe("DirectoryPage", () => {
         name: `Eli Foster, Treasurer, ${WORDS.needsBaseRole}`,
       }),
     );
-    expect(state.pushAddress).toHaveBeenCalledWith(
-      expect.objectContaining({ member: "u1" }),
-    );
+    expect(
+      await screen.findByRole("dialog", { name: "Card u1" }),
+    ).toBeInTheDocument();
   });
 
   it("calls the second column Role on All", () => {
     state.width = 900;
-    state.params = new URLSearchParams("tab=all");
     state.dir = directory({ list: "all", split: true });
-    render(<DirectoryPage />);
+    open("/members?tab=all");
     expect(screen.getByTestId("directory-columns")).toHaveTextContent("Role");
   });
 
@@ -660,7 +596,7 @@ describe("DirectoryPage", () => {
         }),
       ],
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.queryByTestId("directory-columns")).toBeNull();
     const first = within(
       screen.getByRole("list", { name: "Directory" }),
@@ -672,7 +608,7 @@ describe("DirectoryPage", () => {
     state.dir = directory({
       rows: [row("u1", "Aaron Blake", { missingBase: true, pending: true })],
     });
-    render(<DirectoryPage />);
+    open();
     expect(
       screen.getByRole("button", { name: WORDS.needsBaseRole }),
     ).toBeInTheDocument();
@@ -681,7 +617,7 @@ describe("DirectoryPage", () => {
 
   it("offers Message on a row, which starts the conversation", async () => {
     state.width = 900;
-    render(<DirectoryPage />);
+    open();
     await userEvent.click(
       screen.getByRole("button", { name: WORDS.messageMember("Aaron Blake") }),
     );
@@ -691,120 +627,99 @@ describe("DirectoryPage", () => {
     );
   });
 
-  it("opens a member as a card in the address, and replaces one already open", async () => {
-    render(<DirectoryPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ member: "u1" });
-
-    cleanup();
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    // A link has no pressed row, so the card hangs from the member's own.
-    expect(screen.getByRole("dialog", { name: "Card u1" })).toHaveTextContent(
-      "Aaron Blake",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
-    expect(state.replaceAddress).toHaveBeenCalledWith({ member: "u3" });
-  });
-
-  it("closes the card from the open member's own row, and from the card", async () => {
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
-    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
-    state.closeAddress.mockClear();
-    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
-    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
-  });
-
-  it("closes a card another page opened to that page, until the list is used (#8669)", async () => {
-    openedFrom("member=u1", "/chat?channel=c1");
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
-    expect(state.closeAddress).not.toHaveBeenCalled();
-
-    state.replace.mockClear();
-    await userEvent.click(screen.getByRole("heading", { name: "Directory" }));
-    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
-    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
-    expect(state.replace).not.toHaveBeenCalled();
-  });
-
-  it("closes your own Profile to the page that opened it, or to the Directory (#8669)", async () => {
-    state.path = "/profile";
-    state.dir = directory({ viewerId: "u1" });
-    const { unmount } = render(<DirectoryPage own />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close Profile" }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/members");
-    unmount();
-    openedFrom("/profile", "/chat?channel=c1");
-    render(<DirectoryPage own />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close Profile" }),
-    );
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
-  });
-
-  it("opens your own Profile beside the list before the list is in (#7607)", () => {
-    state.path = "/profile";
-    state.dir = directory({ status: "loading", viewerId: null });
-    render(<DirectoryPage own />);
+  it("opens a member's card from their row, one at a time, and the row again closes it", async () => {
+    open("/members?sort=points");
+    const aaron = screen.getByRole("button", { name: "Aaron Blake" });
+    await userEvent.click(aaron);
     expect(
-      screen.getByRole("button", { name: "Close Profile" }),
-    ).toBeInTheDocument();
+      await screen.findByRole("dialog", { name: "Card u1" }),
+    ).toHaveTextContent("Aaron Blake");
+    await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
+    expect(screen.queryByRole("dialog", { name: "Card u1" })).toBeNull();
+    const ben = await screen.findByRole("dialog", { name: "Card u3" });
+    expect(ben).toHaveTextContent("Ben Castillo");
+    // No step of Back, and nothing a reload would open again.
+    expect(shown()).toMatchObject({
+      address: "/members?sort=points",
+      over: null,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("leaves the address alone when the press outside its card is opening another page (#8669)", async () => {
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    const outside = screen.getByRole("button", { name: "Press outside card" });
-    noteOpening("/events");
-    // `fireEvent.click` is the same press; a new one starts with its pointer.
-    fireEvent.click(outside);
-    expect(state.closeAddress).not.toHaveBeenCalled();
-    await userEvent.click(outside);
-    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+  it("lands a link on the list with that member's card under their row, once", async () => {
+    open("/members?tab=actives&member=u1");
+    expect(
+      await screen.findByRole("dialog", { name: "Card u1" }),
+    ).toHaveTextContent("Aaron Blake");
+    expect(shown().address).toBe("/members?tab=actives");
+    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
+    expect(shown().address).toBe("/members?tab=actives");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("a press outside such a card goes where it goes, not to the page that opened it (#8669)", async () => {
-    openedFrom("member=u1", "/chat?channel=c1");
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Press outside card" }),
+  it("opens your own row as your Profile, at the list's side", async () => {
+    state.dir = directory({ viewerId: "u1" });
+    open("/members?sort=points");
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    expect(spotOf(screen.getByText("At /profile"))).toBe("side");
+    const list = screen.getByRole("list", { name: "Directory" });
+    expect(spotOf(list)).toBe("middle");
+    expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute(
+      "aria-current",
+      "true",
     );
-    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
-    expect(state.replace).not.toHaveBeenCalled();
-    expect(state.push).not.toHaveBeenCalled();
+    await goBack();
+    expect(screen.queryByText("At /profile")).toBeNull();
+    expect(shown()).toMatchObject({
+      address: "/members?sort=points",
+      over: null,
+    });
   });
 
-  it("keeps the list whole under a member's card, at any width (no full profile pane)", () => {
-    state.windowForm = "narrow";
-    state.params = new URLSearchParams("member=u1");
-    render(<DirectoryPage />);
-    expect(screen.getByRole("dialog", { name: "Card u1" })).toBeInTheDocument();
+  it("opens another member's card beside your Profile, which stays with the list", async () => {
+    state.dir = directory({ viewerId: "u1" });
+    open("/members?sort=points");
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Card u3" }),
+    ).toHaveTextContent("Ben Castillo");
+    expect(spotOf(screen.getByText("At /profile"))).toBe("side");
+    expect(shown()).toMatchObject({
+      address: "/profile",
+      over: { address: "/members?sort=points" },
+    });
+  });
+
+  it("has no X: a place is left by the sidebar", () => {
+    open();
+    expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+  });
+
+  it("keeps the list whole under a member's card in a narrow window", async () => {
+    open("/members", "narrow");
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Card u1" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Directory" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /Member/ })).toBeNull();
   });
 
   it("keeps the list and the sort in the address", async () => {
-    render(<DirectoryPage />);
+    open();
     await userEvent.click(screen.getByRole("tab", { name: /Alumni/ }));
-    expect(state.replaceAddress).toHaveBeenCalledWith({
-      tab: "alumni",
-      sort: null,
-    });
+    expect(shown().address).toBe("/members?tab=alumni");
     await userEvent.click(
       screen.getByRole("button", { name: /Sorted by name/ }),
     );
     await userEvent.click(
       await screen.findByRole("option", { name: "Office" }),
     );
-    expect(state.replaceAddress).toHaveBeenCalledWith({ sort: "office" });
+    expect(shown()).toMatchObject({
+      address: "/members?tab=alumni&sort=office",
+      over: null,
+    });
   });
 
   it("keeps search on its own line at a phone's width, with sort and Filter under it (#8088)", () => {
@@ -821,7 +736,7 @@ describe("DirectoryPage", () => {
       ],
     });
     state.width = 358;
-    render(<DirectoryPage />);
+    open();
     const under = screen.getByTestId("directory-sort-filter");
     expect(
       within(under).getByRole("button", { name: /Sorted by name/ }),
@@ -832,12 +747,12 @@ describe("DirectoryPage", () => {
     cleanup();
     // Wide, the three share one row.
     state.width = 900;
-    render(<DirectoryPage />);
+    open();
     expect(screen.queryByTestId("directory-sort-filter")).toBeNull();
     expect(screen.getByRole("button", { name: /Sorted by name/ })).toBeTruthy();
   });
 
-  it("sorted by office, opens a lone holder and narrows to a role several hold", async () => {
+  it("sorted by office, opens a lone holder and lists several under their office", async () => {
     state.dir = directory({
       sort: "office",
       offices: [
@@ -859,16 +774,36 @@ describe("DirectoryPage", () => {
         },
       ],
     });
-    render(<DirectoryPage />);
+    open("/members?sort=office");
     expect(screen.getByText("2 people")).toBeInTheDocument();
     expect(screen.getByText("Vacant")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "President" }));
-    expect(state.pushAddress).toHaveBeenCalledWith({ member: "u9" });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Recruitment Committee" }),
+    expect(
+      await screen.findByRole("dialog", { name: "Card u9" }),
+    ).toBeInTheDocument();
+    const committee = () =>
+      screen.getByRole("button", { name: "Recruitment Committee" });
+    expect(committee()).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(committee());
+    expect(committee()).toHaveAttribute("aria-expanded", "true");
+    // The offices around it stay in sight.
+    expect(screen.getByText("Scholarship Chair")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Card u1" }),
+    ).toHaveTextContent("Aaron Blake");
+    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
+
+    await goBack();
+    expect(screen.queryByRole("button", { name: "Aaron Blake" })).toBeNull();
+    expect(shown().address).toBe("/members?sort=office");
+    await goForward();
+    await screen.findByRole("button", { name: "Aaron Blake" });
+    await userEvent.click(committee());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Aaron Blake" })).toBeNull(),
     );
-    expect(state.showRole).toHaveBeenCalledWith("rc");
-    expect(state.replaceAddress).toHaveBeenCalledWith({ sort: null });
+    expect(shown().address).toBe("/members?sort=office");
   });
 
   it("cuts an office section after four, with Show all", async () => {
@@ -880,7 +815,7 @@ describe("DirectoryPage", () => {
       sort: "office",
       offices: [{ key: "t2", title: "Committee chairs", cut: true, rows }],
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.queryByText("Chair e")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show all 5" }));
     expect(screen.getByText("Chair e")).toBeInTheDocument();
@@ -896,7 +831,7 @@ describe("DirectoryPage", () => {
         words: ["zach"],
       },
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByText("Nobody named zach")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Invite someone" }),
@@ -914,7 +849,7 @@ describe("DirectoryPage", () => {
         alumni: [row("u4", "Colin Baird")],
       },
     });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getAllByText("Members")).toHaveLength(2);
     expect(screen.getAllByText("Alumni")).toHaveLength(2);
     expect(
@@ -937,7 +872,7 @@ describe("DirectoryPage", () => {
         row("u3", "Adrian Soto", { rank: 3, tied: 1, figure: "164 points" }),
       ],
     });
-    render(<DirectoryPage />);
+    open();
     const rows = within(
       screen.getByRole("list", { name: "Directory" }),
     ).getAllByRole("listitem");
@@ -948,8 +883,7 @@ describe("DirectoryPage", () => {
     expect(rows[2]).toHaveTextContent(/^3/);
   });
 
-  it("hangs a linked card from that member's row, not your own ranked one", () => {
-    state.params = new URLSearchParams("member=u3");
+  it("hangs a linked card from that member's row, not your own ranked one", async () => {
     state.dir = directory({
       sort: "points:desc",
       standing: { isLoading: false, isError: false, retry: vi.fn() },
@@ -963,8 +897,8 @@ describe("DirectoryPage", () => {
         row("u3", "Adrian Soto", { rank: 2, tied: 1, figure: "164 points" }),
       ],
     });
-    render(<DirectoryPage />);
-    const card = screen.getByRole("dialog", { name: "Card u3" });
+    open("/members?member=u3");
+    const card = await screen.findByRole("dialog", { name: "Card u3" });
     expect(card).toHaveTextContent("Adrian Soto");
     expect(card).not.toHaveTextContent("Finn Gallagher");
   });
@@ -974,19 +908,18 @@ describe("DirectoryPage", () => {
   // stay plain sections.
   it("draws the order view for the Actives sorted in fraternal order", () => {
     state.dir = directory({ sort: "order:asc" });
-    render(<DirectoryPage />);
+    open();
     expect(screen.getByText("Order view stand-in")).toBeInTheDocument();
   });
 
   it("keeps the Alumni's class years as plain sections", () => {
-    state.params = new URLSearchParams("tab=alumni");
     state.dir = directory({
       sort: "year",
       classSections: [
         { key: "2024", title: "Class of 2024", rows: [row("u9", "Eli Moss")] },
       ],
     });
-    render(<DirectoryPage />);
+    open("/members?tab=alumni");
     expect(screen.queryByText("Order view stand-in")).toBeNull();
     expect(screen.getByText("Class of 2024")).toBeInTheDocument();
   });
@@ -1011,7 +944,7 @@ describe("DirectoryPage", () => {
           name: `Role ${i}`,
         })),
       });
-      render(<DirectoryPage />);
+      open();
       const drawn = within(
         screen.getByRole("list", { name: "Directory" }),
       ).getAllByRole("listitem");

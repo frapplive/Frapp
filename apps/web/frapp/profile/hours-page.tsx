@@ -13,6 +13,7 @@ import {
 } from "@repo/hooks";
 import { onFirstTry } from "@repo/hooks/first-try";
 import { failureLine } from "@repo/hooks/error-copy";
+import { proofUrlOf } from "@repo/hooks/points-tools";
 import {
   durationWords,
   hoursHeadlines,
@@ -28,8 +29,6 @@ import {
   type HoursView,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
-import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { formatDayStub, formatWeekdayDay } from "@repo/formatting";
 import { ticket } from "@repo/theme/paper";
@@ -50,7 +49,10 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
 import { ViewWord } from "@repo/ui/web/view-word";
-import { useLogHours } from "./log-hours-dialog";
+import { useRouter } from "@repo/ui/web/page-move";
+import { openBox } from "../shell/box";
+import { LOG_HOURS_PATH, serviceEntryAddress } from "../shell/pages";
+import { ProofViewer, type Proof } from "./proof-viewer";
 import { StudyList } from "./study-list";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -64,40 +66,27 @@ const tell = tellAs("hours-page: study line");
  *
  * An entry says how long it was and where it stands, and opens to its own
  * page in this pane (`ServiceEntryPane`). Study is the solo timer and your
- * sessions (`study-list.tsx`, #8758).
- *
- * The list's place is the pane's, so an address opens Hours on Service
- * or Study (`?open=service|study`, 3D7 #7439), and New's Log hours
- * (`logRequested`) opens the form once the member may file one.
+ * sessions (`study-list.tsx`, #8758). Log hours is a box over whatever page
+ * is open (`log-hours-dialog.tsx`), so its button asks for it by address.
  *
  * The phone's `frapp/profile/hours-page.tsx` draws the same, in this order.
  */
 export function HoursPage({
-  onOpenEntry,
   view,
   onView,
-  logRequested = false,
-  onLogOpened,
 }: {
-  onOpenEntry: (entry: ServiceEntryModel) => void;
   view: HoursView;
   onView: (view: HoursView) => void;
-  /** New's Log hours named in the address: open the form, once. */
-  logRequested?: boolean;
-  /** Called once the asked-for form is open, to drop the mark. */
-  onLogOpened?: () => void;
 }) {
+  const router = useRouter();
   const standing = useActivityStanding();
   const viewerId = useViewerUserId();
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
     enabled: Boolean(viewerId),
   });
   const study = useMyStudyPage({ tell });
-  const log = useLogHours();
-  // Filing an entry is `service:log`, as the legacy log screens gate it.
-  const chatOnly = useChatOnly();
-  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
-  useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
+  const logHours = () => router.push(LOG_HOURS_PATH);
+  const mayLog = useMayLogHours();
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
   // Nothing logged yet: the empty place's own button logs the first.
@@ -163,8 +152,7 @@ export function HoursPage({
                   label={WORDS.logHours}
                   variant="main"
                   size="small"
-
-                  onClick={() => log.open()}
+                  onClick={logHours}
                 />
               </div>
             ) : null}
@@ -183,16 +171,12 @@ export function HoursPage({
             ) : entries.length === 0 ? (
               <EmptyPlace
                 place="serviceHours"
-                onAdd={mayLog ? () => log.open() : undefined}
+                onAdd={mayLog ? logHours : undefined}
               />
             ) : (
               <Group aria-label={WORDS.service}>
                 {entries.map((entry) => (
-                  <ServiceRow
-                    key={entry.id}
-                    entry={entry}
-                    onOpen={onOpenEntry}
-                  />
+                  <ServiceRow key={entry.id} entry={entry} />
                 ))}
               </Group>
             )
@@ -201,9 +185,14 @@ export function HoursPage({
           )}
         </>
       )}
-      {log.dialog}
     </div>
   );
+}
+
+/** Filing an entry is `service:log`, and not for an alumnus kept to chat. */
+export function useMayLogHours(): boolean {
+  const chatOnly = useChatOnly();
+  return can("service:log", usePermissionList()) && !chatOnly;
 }
 
 function Loading() {
@@ -216,13 +205,7 @@ function Loading() {
 }
 
 /** What you did, how long and where it stands, by its day. */
-function ServiceRow({
-  entry,
-  onOpen,
-}: {
-  entry: ServiceEntryModel;
-  onOpen: (entry: ServiceEntryModel) => void;
-}) {
+function ServiceRow({ entry }: { entry: ServiceEntryModel }) {
   const actions = useEntryActions(entry);
   const title = serviceEntryTitle(entry);
   return (
@@ -240,11 +223,12 @@ function ServiceRow({
         title={title}
         meta={serviceEntryMeta(entry)}
         label={serviceEntrySpoken(entry)}
-        onOpen={() => onOpen(entry)}
+        track="Service entry"
+        href={serviceEntryAddress(entry.id)}
         menu={actions.entries.length > 0 ? actions.entries : undefined}
         menuLabel={moreLabel(title)}
       />
-      {actions.dialog}
+      {actions.over}
     </>
   );
 }
@@ -257,7 +241,12 @@ function ServiceRow({
 function useEntryActions(
   entry: ServiceEntryModel,
   onWithdrawn?: () => void,
-): { entries: MenuEntry[]; viewProof: () => void; dialog: ReactNode } {
+): {
+  entries: MenuEntry[];
+  viewProof: () => void;
+  /** What they open over the page: the question, and the proof. */
+  over: ReactNode;
+} {
   const proofUrl = useGetServiceProofUrl();
   const remove = useDeleteServiceEntry();
   const permissions = usePermissionList();
@@ -266,32 +255,29 @@ function useEntryActions(
   const mayWithdraw =
     can("service:log", permissions) || can("service:approve", permissions);
   const [asking, setAsking] = useState(false);
-  const viewProof = () => {
-    proofUrl.mutate(entry.id, {
-      onSuccess: (data) => {
-        const url =
-          data && typeof data === "object" && "url" in data
-            ? (data as { url?: unknown }).url
-            : null;
-        if (typeof url === "string" && url) {
-          window.open(url, "_blank", "noopener,noreferrer");
-        } else {
-          errorToast({ line: WORDS.proofFailed });
-        }
-      },
-      onError: (error) =>
-        errorToast({
-          line: failureLine(error, WORDS.proofFailed),
-          track: "hours-page: proof failed",
-        }),
-    });
+  const [proof, setProof] = useState<Proof | null>(null);
+  /** A newly signed link, as one lasts only so long. */
+  const freshUrl = async () => proofUrlOf(await proofUrl.mutateAsync(entry.id));
+  const viewProof = async () => {
+    const path = entry.proofPath;
+    if (!path || proofUrl.isPending) return;
+    try {
+      const url = await freshUrl();
+      if (url) setProof({ path, url, title: serviceEntryTitle(entry) });
+      else errorToast({ line: WORDS.proofFailed });
+    } catch (error) {
+      errorToast({
+        line: failureLine(error, WORDS.proofFailed),
+        track: "hours-page: proof failed",
+      });
+    }
   };
   const entries: MenuEntry[] = [];
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
       icon: "document",
-      onSelect: viewProof,
+      onSelect: () => void viewProof(),
     });
   }
   if (entry.status === "PENDING" && mayWithdraw) {
@@ -303,48 +289,59 @@ function useEntryActions(
       onSelect: () => setAsking(true),
     });
   }
-  const dialog = (
-    <Dialog
-      open={asking}
-      onOpenChange={(open) => {
-        if (!remove.isPending) setAsking(open);
-      }}
-      title={WORDS.withdrawTitle}
-      line={WORDS.withdrawLine}
-      actions={
-        <>
-          <Button
-            label={WORDS.cancel}
-            size="small"
-            disabled={remove.isPending}
-            onClick={() => setAsking(false)}
-          />
-          <Button
-            label={WORDS.withdraw}
-            size="small"
-            variant="danger"
-            pending={remove.isPending}
-            onClick={() =>
-              remove.mutate(entry.id, {
-                onSuccess: () => {
-                  setAsking(false);
-                  toast({ line: WORDS.withdrawn });
-                  onWithdrawn?.();
-                },
-                onError: (error) => {
-                  setAsking(false);
-                  errorToast({
-                    line: failureLine(error, WORDS.withdrawFailed),
-                  });
-                },
-              })
-            }
-          />
-        </>
-      }
-    />
+  const over = (
+    <>
+      <ProofViewer
+        proof={proof}
+        freshUrl={async () => {
+          const url = await freshUrl().catch(() => null);
+          if (url) setProof((shown) => shown && { ...shown, url });
+          return url;
+        }}
+        onClose={() => setProof(null)}
+      />
+      <Dialog
+        open={asking}
+        onOpenChange={(open) => {
+          if (!remove.isPending) setAsking(open);
+        }}
+        title={WORDS.withdrawTitle}
+        line={WORDS.withdrawLine}
+        actions={
+          <>
+            <Button
+              label={WORDS.cancel}
+              size="small"
+              disabled={remove.isPending}
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={WORDS.withdraw}
+              size="small"
+              variant="danger"
+              pending={remove.isPending}
+              onClick={() =>
+                remove.mutate(entry.id, {
+                  onSuccess: () => {
+                    setAsking(false);
+                    toast({ line: WORDS.withdrawn });
+                    onWithdrawn?.();
+                  },
+                  onError: (error) => {
+                    setAsking(false);
+                    errorToast({
+                      line: failureLine(error, WORDS.withdrawFailed),
+                    });
+                  },
+                })
+              }
+            />
+          </>
+        }
+      />
+    </>
   );
-  return { entries, viewProof, dialog };
+  return { entries, viewProof: () => void viewProof(), over };
 }
 
 /**
@@ -356,25 +353,22 @@ function useEntryActions(
  */
 export function ServiceEntryPane({
   entry,
-  width,
-  onBack,
+  back,
 }: {
   entry: ServiceEntryModel;
-  width: "side" | "fill";
-  onBack: () => void;
+  /** To the page of your Profile it was opened from. */
+  back: { to: string; onBack: () => void };
 }) {
   const faces = useMemberDisplayNames();
-  const actions = useEntryActions(entry, onBack);
-  const log = useLogHours();
-  const chatOnly = useChatOnly();
-  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
+  const actions = useEntryActions(entry, back.onBack);
+  const mayLog = useMayLogHours();
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
-    <Pane width={width}>
+    <Pane>
       <PaneHeader
         title={WORDS.entryTitle}
         compact
-        back={{ to: OWN_PROFILE_WORDS.hours, onBack }}
+        back={back}
         more={actions.entries}
       />
       <PaneBody>
@@ -434,14 +428,19 @@ export function ServiceEntryPane({
               <Button
                 label={WORDS.logAgain}
                 size="small"
-                onClick={() => log.open(logAgainDraft(entry))}
+                onClick={() =>
+                  openBox({
+                    kind: "log-hours",
+                    draft: logAgainDraft(entry),
+                    from: null,
+                  })
+                }
               />
             </div>
           ) : null}
         </div>
       </PaneBody>
-      {actions.dialog}
-      {log.dialog}
+      {actions.over}
     </Pane>
   );
 }

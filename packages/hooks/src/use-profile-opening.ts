@@ -19,9 +19,8 @@ function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
 }
 
 /**
- * Your Profile's tab and Hours view, opened from an address (3D7, #7439):
- * web's `profile-pane.tsx` and the phone's `profile-screen.tsx` both keep
- * them here, so an address opens the same tab on both.
+ * The phone's Profile tab and Hours view, opened from an address (3D7,
+ * #7439). Web reads both off its own address (`profile-page.tsx`).
  *
  * It starts on the tab `opening` names (`profileOpening`), and a new
  * address while Profile is open (a notice tapped) moves it there. Every

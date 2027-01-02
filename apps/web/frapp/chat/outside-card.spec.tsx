@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -24,20 +24,16 @@ import {
   SHARED_NOT_FOUND_REFUSAL,
 } from "@repo/validation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
 import { OutsideCard } from "./outside-card";
 
 /** What is asked of the API is mocked at the wire, so the rules are the real ones. */
 const page = vi.hoisted(() => ({
-  go: vi.fn(),
   onClose: vi.fn(),
   answer: (() => null) as () => Response | null,
   /** What the member has between chapters. */
   list: {} as object,
   asked: [] as string[],
-}));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useGoToConversation: () => page.go,
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 
@@ -66,22 +62,30 @@ function draw(request?: ComponentProps<typeof OutsideCard>["request"]) {
     getAuthToken: () => "token",
     getChapterId: () => "chapter",
   });
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <FrappClientProvider client={client} chapterId="chapter">
-        <Shell />
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return inShell({
+    at: "/events",
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider client={client} chapterId="chapter">
+          <Shell />
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+    draw: ({ address }) =>
+      address === "/events" ? (
         <OutsideCard
           of={{ userId: "kai", chapterId: "delta" }}
           onClose={page.onClose}
           request={request}
         />
-      </FrappClientProvider>
-    </QueryClientProvider>,
-  );
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
 }
 const theirs = () => screen.findByRole("heading", { name: "Kai Reyes" });
 const open = () => {
@@ -96,7 +100,6 @@ const more = () =>
   });
 
 beforeEach(() => {
-  page.go.mockReset();
   page.onClose.mockReset();
   page.asked = [];
   page.list = {};
@@ -140,7 +143,7 @@ describe("the card of someone at another chapter", () => {
     await open();
     await userEvent.click(message()!);
     expect(page.onClose).toHaveBeenCalledOnce();
-    expect(page.go).toHaveBeenCalledWith("/messages?new=1");
+    expect(shown().address).toBe("/messages?new=1");
     expect(readNewMessageDraft("me", "chapter").to[0]).toMatchObject({
       user_id: "kai",
       chapter: { id: "delta" },
@@ -152,7 +155,9 @@ describe("the card of someone at another chapter", () => {
     answers({ channel_id: "d-kai" });
     await open();
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?channel=d-kai");
+    // At the side of the page the card was opened on.
+    expect(spotOf(screen.getByText("At /messages?channel=d-kai"))).toBe("side");
+    expect(shown().over?.address).toBe("/events");
 
     await userEvent.click(more()!);
     await userEvent.click(
@@ -172,15 +177,22 @@ describe("the card of someone at another chapter", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens the request they sent, which it can report and block over", async () => {
+  it("opens the request they sent", async () => {
     page.list = {
       requests: { received: [receivedRequestFixture("q-1")], sent: [] },
     };
     await open();
     await vi.waitFor(() => expect(more()).not.toBeNull());
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?request=q-1");
+    expect(shown().address).toBe("/messages?request=q-1");
+  });
 
+  it("reports and blocks over a request they sent", async () => {
+    page.list = {
+      requests: { received: [receivedRequestFixture("q-1")], sent: [] },
+    };
+    await open();
+    await vi.waitFor(() => expect(more()).not.toBeNull());
     await userEvent.click(more()!);
     expect(
       screen.getByRole("menuitem", { name: blockActionLabel("Kai Reyes") }),
@@ -225,7 +237,7 @@ describe("the card of someone at another chapter", () => {
     await open();
     await vi.waitFor(() => expect(message()).not.toBeNull());
     await userEvent.click(message()!);
-    expect(page.go).toHaveBeenCalledWith("/messages?request=q-2");
+    expect(shown().address).toBe("/messages?request=q-2");
   });
 
   it("offers someone blocked no message, and to unblock them", async () => {
