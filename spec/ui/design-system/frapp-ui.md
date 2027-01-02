@@ -38,7 +38,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
    A state no board draws is designed from the tokens and named in the PR that adds it.
 7. **Everything is reachable.**
    Every control can be reached by keyboard and shows its focus.
-   A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one.
+   A floating layer holds focus while it is open and gives it back when it closes, and Escape closes the top one. A hover word is not one of them: it goes on the same Escape as what it is over.
    Holding focus means Tab and Shift+Tab go round its controls and never leave it; where it has none, Tab does nothing (#6673).
    A click outside a popover is the one close that leaves focus where the click put it.
 
@@ -158,9 +158,9 @@ A page's header, in one order: back or the title, the views, search, filter, the
 _Corrected 2026-12-05 ([#6681](https://github.com/frapplive/Frapp/issues/6681)): the "..." menu comes after the main action, as the boards draw it and both apps build it (the [#6445](https://github.com/frapplive/Frapp/issues/6445) contract); this line had them the other way round._
 A page's actions live here and never on a row of their own under it.
 At the side, 364 wide, the expand and the X always show and the page's name comes before everything else: while any of it is cut, the quiet words beside it go, then the panes' symbols and the views move behind the "...", then the main action drops to its glyph. Its controls sit as close as a phone's ([#9526](https://github.com/frapplive/Frapp/issues/9526)).
-In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
+In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way. A wider header folds the same way once its views leave the search less room than about six letters.
 A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
-At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
+At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or any of the title is cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
 
 ### SectionHeader
 

@@ -25,16 +25,17 @@ export function useElementWidth<T extends HTMLElement>(
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    // No width is an element that isn't laid out, not a narrow one.
-    if (node.clientWidth > 0) {
-      const { paddingLeft, paddingRight } = getComputedStyle(node);
-      setWidth(
-        node.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
-      );
-    }
+    // No width is an element that isn't laid out, not a narrow one. A page out
+    // of sight keeps the width it had, so it is drawn as it was from the first
+    // frame it is back.
+    const keep = (now: number) => {
+      if (now > 0) setWidth(now);
+    };
+    const { paddingLeft, paddingRight } = getComputedStyle(node);
+    keep(node.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
-      setWidth(
+      keep(
         (box === "border" && entry.borderBoxSize?.[0]?.inlineSize) ||
           entry.contentRect.width,
       );

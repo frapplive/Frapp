@@ -13,7 +13,7 @@ import {
   type SetupLineKey,
 } from "@repo/validation";
 import { DoneMark } from "@repo/ui/web/done-mark";
-import { EmojiText } from "@repo/ui/web/emoji";
+import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressSteps } from "@repo/ui/web/progress";
@@ -61,13 +61,7 @@ export function SetupPage() {
       <PaneBody>
         <div className="fr:mx-auto fr:flex fr:w-full fr:max-w-pane-narrow fr:flex-col fr:gap-4">
           <div className="fr:flex fr:flex-col fr:gap-1">
-            {/* The header names the page to a screen reader. */}
-            <p
-              aria-hidden="true"
-              className="fr:m-0 fr:text-display fr:text-text"
-            >
-              <EmojiText text={setup.title} />
-            </p>
+            <PageName title={setup.title} />
             {setup.list ? (
               <>
                 <p className="fr:m-0 fr:mb-2 fr:text-meta fr:text-text-muted">

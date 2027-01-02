@@ -26,11 +26,13 @@ import {
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { heldPage, keepOwnPagesOnBack } from "@/lib/address/address";
 import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
+import { useTakesFocus } from "../ui/use-focus-back";
 import { landsAt } from "./moved-addresses";
 import { landOn, openAddressed } from "./box";
 import { BoxHost } from "./box-host";
 import { boxCode } from "./box-views";
 import { ReadsNotices } from "./reads-notices";
+import { inStepList } from "./list-steps";
 import { boxAt, partsOf } from "./opens-as";
 import { PageBoundary } from "./page-boundary";
 import { warmQuietly } from "./page-code";
@@ -248,8 +250,9 @@ export function ScreenPanes({
 
 /** Both stand before what has no order of its own: Frapp Intelligence. */
 const SPOT_CLASSES = {
-  middle: "fr:-order-2 fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap",
-  side: "fr:-order-1 fr:flex fr:w-side-pane fr:shrink-0",
+  middle:
+    "fr:-order-2 fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:rounded-pane",
+  side: "fr:-order-1 fr:flex fr:w-side-pane fr:shrink-0 fr:rounded-pane",
   hidden: "fr:hidden",
 } as const;
 
@@ -273,16 +276,32 @@ type Standing = {
 /**
  * One pane. It stays the same element wherever it stands: the two trade
  * places by `order`, never by moving in the document, so a page keeps where
- * it was scrolled, and a file isn't loaded again.
+ * it was scrolled, and a file isn't loaded again. It is also what a record
+ * opened by the keyboard puts the focus on, here from before its page's code
+ * has come until it closes.
  */
 const PaneHost = memo(
   function PaneHost(standing: Standing) {
+    const host = useRef<HTMLDivElement>(null);
+    const { screen, spot, front } = standing;
+    useTakesFocus(
+      host,
+      front && screen.over !== null && !wasCameBackTo(),
+      // Up and Down go on through the list it is beside.
+      (pressed) => spot === "side" && inStepList(pressed),
+    );
     return (
-      <div className={SPOT_CLASSES[standing.spot]}>
+      <div
+        ref={host}
+        role="group"
+        aria-label={useNameOf(screen)}
+        tabIndex={-1}
+        className={SPOT_CLASSES[spot]}
+      >
         <PageHost
           paneKey={standing.paneKey}
-          screen={standing.screen}
-          shown={standing.spot !== "hidden"}
+          screen={screen}
+          shown={spot !== "hidden"}
         >
           <Framed {...standing} />
         </PageHost>

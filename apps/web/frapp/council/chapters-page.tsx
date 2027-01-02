@@ -343,6 +343,7 @@ export function ChaptersPage() {
                   <Button
                     label={COPY.invite}
                     variant="main"
+                    foldsTo="invite"
                     pending={steps.inviting}
                   />
                 }

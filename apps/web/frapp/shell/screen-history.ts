@@ -144,7 +144,12 @@ const named = () =>
 let cameBack = false;
 export const wasCameBackTo = (): boolean => cameBack;
 
-/** What to do on the entry a `history.go` is on its way to. */
+/**
+ * What to do on the entry a `history.go` is on its way to. Until it lands the
+ * address is still the one being left, so a second press of a way out (a
+ * double click, Escape held down) would count again from there: it does
+ * nothing.
+ */
 let arriving: (() => void) | null = null;
 
 /** Follows Back and Forward. Returns how to stop. */
@@ -157,7 +162,10 @@ export function followHistory(): () => void {
     changed();
   };
   window.addEventListener("popstate", onPop);
-  return () => window.removeEventListener("popstate", onPop);
+  return () => {
+    arriving = null;
+    window.removeEventListener("popstate", onPop);
+  };
 }
 
 /** Next moved the address itself: to a page that isn't the shell's. */
@@ -208,6 +216,7 @@ function goBack(steps: number, to: Screen): void {
  * entry to go back to, and it takes this one's place.
  */
 function closeTo(to: Screen): void {
+  if (arriving) return;
   const entries = under();
   const shows = lastUnder(entries, (entry) => sameEntry(entry, entryOf(to)));
   if (shows !== -1) {
@@ -240,6 +249,7 @@ function closeTo(to: Screen): void {
  * and it takes this one's place.
  */
 function openInstead(base: Screen, to: Screen): void {
+  if (arriving) return;
   const entries = under();
   const at = lastUnder(entries, (entry) => sameEntry(entry, entryOf(base)));
   if (at === -1 || at === entries.length - 1) {

@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "@repo/ui/web/button";
@@ -312,6 +312,10 @@ describe("the pane header beside chat", () => {
 
   it("at the window's width it draws every control in the boards' order", () => {
     panesAre(1100);
+    // Room for the search's words, which jsdom gives none.
+    const room = vi.spyOn(Element.prototype, "clientWidth", "get");
+    room.mockReturnValue(200);
+    onTestFinished(() => room.mockRestore());
     render(<Page />);
     const header = screen.getByRole("banner");
     const order = [

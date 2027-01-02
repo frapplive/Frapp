@@ -43,6 +43,7 @@ const open = (at = "/events", form?: "narrow") =>
   inShell({
     at,
     form,
+    sidebar: (go) => <button onClick={() => go(E2)}>Up next</button>,
     draw: ({ address }) =>
       address === "/events" ? (
         <List />
@@ -83,6 +84,16 @@ it("leaves the list where it is when the record beside it opens another", async 
   await goBack();
   expect(shown().address).toBe(E1);
   expect(scrolled).toEqual(["First"]);
+});
+
+it("leaves the list where it is for a row's event opened from the sidebar", async () => {
+  open();
+  await press("Up next");
+  expect(shown()).toMatchObject({ address: E2, size: "side" });
+  await keys("{Escape}");
+  await waitFor(() => expect(shown().over).toBeNull());
+  expect(scrolled).toEqual([]);
+  expect(screen.getByText("Up next")).toHaveFocus();
 });
 
 it("stops at either end", async () => {
