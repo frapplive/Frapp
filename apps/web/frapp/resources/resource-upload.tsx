@@ -10,7 +10,6 @@ import {
   documentTypeRows,
   UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
-  folderChoice,
   mayUploadDocuments,
   placeFromAddress,
   placeNamer,
@@ -50,7 +49,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { toast } from "@repo/ui/web/toast";
+import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
@@ -62,6 +61,9 @@ import { useLeaveFiles } from "../ui/use-leave-files";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.documents;
+
+/** Files that didn't go up, taken down as they are sent again. */
+const NOT_UPLOADED = "resource-upload: not uploaded";
 
 /**
  * Upload at its address (`uploadPath`), for whoever may add a file anywhere:
@@ -204,8 +206,9 @@ function ResourceUploadPane({
     }
   }, place);
   const unsent = !queue.sending && (queue.unsent || link.trim() !== "");
-  const [restored] = useState(unsent);
+  const [restored, setRestored] = useState(unsent);
   const drop = () => {
+    setRestored(false);
     queue.clear();
     setKept(null);
   };
@@ -215,11 +218,6 @@ function ResourceUploadPane({
     onDrop: drop,
   });
   const input = useRef<HTMLInputElement>(null);
-  const where = folderChoice(folder, RESOURCES_WORDS.top, named);
-  const title = folder
-    ? UPLOAD_WORDS.uploadHere(where.label)
-    : UPLOAD_WORDS.title;
-
   const add = (files: FileList | null) => {
     if (!files) return;
     queue.add(
@@ -234,22 +232,33 @@ function ResourceUploadPane({
     );
   };
 
-  // Once every row has been tried, the main button is Done; the run's line
-  // is said once, when it ends.
+  // Once every row has been tried, the main button is Done. What came of a
+  // run is said as it ends, as the member may have left this pane by then.
   const send = async (retry = false) => {
     if (queue.summary.finished && !retry) {
       drop();
       onDone();
       return;
     }
-    const line = await queue.start(folder, { retry });
-    if (line) toast({ line, track: "resource-upload: line" });
+    setRestored(false);
+    clearFailure(NOT_UPLOADED);
+    const run = await queue.start(folder, { retry });
+    if (run?.failed) {
+      errorToast({
+        line: run.line,
+        track: NOT_UPLOADED,
+        retry: () => void send(true),
+      });
+    } else if (run) {
+      toast({ line: run.line, track: "resource-upload: line" });
+    }
   };
 
   return (
-    <Pane aria-label={title}>
+    <Pane aria-label={UPLOAD_WORDS.title}>
       <PaneHeader
-        title={title}
+        // Not the folder too: its own row says it, and the two are cut here.
+        title={UPLOAD_WORDS.title}
         compact
         onLeave={leaving.onLeave}
         action={

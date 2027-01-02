@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const live = vi.hoisted(() => ({
@@ -51,6 +51,7 @@ vi.mock("./recorder-host", () => ({ RecorderHost: live.recorder }));
 vi.mock("../chat/not-sent-notice", () => ({ NotSentNotice: live.notSent }));
 
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
+import { countsPickedFiles } from "@repo/hooks/picked-files";
 import { ShellLive } from "./shell-live";
 
 /** Nothing new loads until the access check passes (Paul, 2026-12-22, #8691). */
@@ -80,6 +81,25 @@ describe("the shell's live bindings", () => {
     // A message that wasn't sent says so on every page (#9543).
     expect(live.notSent).toHaveBeenCalled();
     expect(screen.getByText("the app")).toBe(app);
+  });
+
+  it("asks before the tab goes while a picked file isn't up, whichever page is open", () => {
+    let held = 1;
+    const moved = countsPickedFiles(() => held);
+    render(
+      <GateOpenProvider value={true}>
+        <ShellLive>{null}</ShellLive>
+      </GateOpenProvider>,
+    );
+    const asks = () => {
+      const leaving = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    expect(asks()).toBe(true);
+    held = 0;
+    act(moved);
+    expect(asks()).toBe(false);
   });
 
   /** #7674: a council votes on no bids, and nor does a chapter without it. */

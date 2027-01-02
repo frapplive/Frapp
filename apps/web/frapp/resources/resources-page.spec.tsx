@@ -203,6 +203,11 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
   mutateAsync: vi.fn(async () => ({})),
   isPending: false,
 });
+/** One whose caller waits for its answer: what `send` returns, or throws. */
+const asked = (send: (body: unknown) => unknown) => ({
+  ...mutation(vi.fn()),
+  mutateAsync: async (body: unknown) => send(body) ?? {},
+});
 
 vi.mock("@repo/hooks/document-file-upload", async (importOriginal) => ({
   ...(await importOriginal<
@@ -251,8 +256,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useDocumentTypes: () => ({ data: state.docTypes }),
     useMoveDocuments: () => mutation(state.move),
     useCreateDocumentFolder: () => mutation(state.createFolder),
-    useSetFolderLevels: () => mutation(state.setLevels),
-    useSetDocumentAccess: () => mutation(state.setFileAccess),
+    useSetFolderLevels: () => asked(state.setLevels),
+    useSetDocumentAccess: () => asked(state.setFileAccess),
     useDocumentAccessOptions: () => ({
       data: state.accessOptions,
       isSuccess: state.accessOptions !== undefined,
@@ -1428,9 +1433,7 @@ describe("Upload (3C6)", () => {
     state.data = resources({ ...library, manages: false, uploads: false });
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<UploadRecord />);
-    expect(
-      screen.getByRole("heading", { name: "Upload to House" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Upload" })).toBeInTheDocument();
   });
 
   it("puts a new version in the file's place", async () => {
@@ -1457,9 +1460,7 @@ describe("Upload (3C6)", () => {
     state.data = resources(officerLibrary());
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<UploadRecord />);
-    expect(
-      screen.getByRole("heading", { name: "Upload to House" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Upload" })).toBeInTheDocument();
     // It counts no file before one is added (#9014).
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     const input = document.querySelector(
@@ -1601,7 +1602,6 @@ describe("Permissions (3C9)", () => {
         can_edit: ["role:treasurer"],
         can_manage: [],
       }),
-      expect.anything(),
     );
   });
 
@@ -1669,9 +1669,7 @@ describe("Permissions (3C9)", () => {
       kept_tiers: [],
       outranking: [],
     };
-    state.setLevels.mockImplementation((_body, { onError }) =>
-      onError({ statusCode: 409 }),
-    );
+    state.setLevels.mockRejectedValue({ statusCode: 409 });
     state.params = new URLSearchParams(`folder=House&access=${house.id}`);
     const view = render(<PermissionsRecord />);
     await userEvent.click(
@@ -1776,10 +1774,10 @@ describe("Permissions (3C9)", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Only these/ }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Treasurer" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(state.setFileAccess).toHaveBeenCalledWith(
-      { id: budget.id, who_can_see: ["tier:officers", "role:treasurer"] },
-      expect.anything(),
-    );
+    expect(state.setFileAccess).toHaveBeenCalledWith({
+      id: budget.id,
+      who_can_see: ["tier:officers", "role:treasurer"],
+    });
   });
 });
 

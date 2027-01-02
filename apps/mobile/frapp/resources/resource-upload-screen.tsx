@@ -44,8 +44,11 @@ import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
-import { toast } from "@repo/ui/phone/toast";
+import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
 import { FileLead } from "./resource-rows";
+
+/** Files that didn't go up, taken down as they are sent again. */
+const NOT_UPLOADED = "resource-upload-screen: not uploaded";
 
 /**
  * Upload on the phone (3C6, #7298): web's `resources/resource-upload.tsx`
@@ -147,8 +150,17 @@ function UploadForm({
   });
   const where = folderChoice(folder, RESOURCES_WORDS.top, named);
   const send = async (retry = false) => {
-    const line = await queue.start(folder, { retry });
-    if (line) toast({ line, track: "resource-upload-screen: line" });
+    clearFailure(NOT_UPLOADED);
+    const run = await queue.start(folder, { retry });
+    if (run?.failed) {
+      errorToast({
+        line: run.line,
+        track: NOT_UPLOADED,
+        retry: () => void send(true),
+      });
+    } else if (run) {
+      toast({ line: run.line, track: "resource-upload-screen: line" });
+    }
   };
 
   const pick = async (from: "files" | "photos") => {

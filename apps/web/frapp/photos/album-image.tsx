@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, Ref } from "react";
+import type { ComponentProps, CSSProperties, Ref } from "react";
 import type { CoverFocus } from "@repo/hooks";
 import { coverPosition } from "@repo/hooks/album-look";
 import { blurStyle, smallCopyStyle, usePhotoSource } from "@/lib/photo-image";
@@ -88,19 +88,16 @@ export function AlbumImage({
 export function AddPhotoSquare({
   label,
   onClick,
-  disabled = false,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
       className={cn(
-        "fr:flex fr:aspect-square fr:w-full fr:cursor-pointer fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:border fr:border-dashed fr:border-control-edge fr:bg-transparent fr:text-label fr:font-semibold fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:disabled:cursor-default",
+        "fr:flex fr:aspect-square fr:w-full fr:cursor-pointer fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:border fr:border-dashed fr:border-control-edge fr:bg-transparent fr:text-label fr:font-semibold fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
         PHOTO_CORNER_CLASS,
         FOCUS_CLASS,
       )}
@@ -111,6 +108,18 @@ export function AddPhotoSquare({
   );
 }
 
-/** Photos to pick from, close together. */
-export const PHOTO_GRID_CLASS =
-  "fr:m-0 fr:grid fr:list-none fr:grid-cols-6 fr:gap-1.5 fr:p-0";
+/**
+ * Photos to pick from, close together: six to a line and three in a narrow
+ * pane, as an album's own are (`album-grid.tsx`).
+ */
+export function PhotoGrid(props: Omit<ComponentProps<"ul">, "className">) {
+  return (
+    <div className="fr:@container">
+      <ul
+        role="list"
+        className="fr:m-0 fr:grid fr:list-none fr:grid-cols-6 fr:gap-1.5 fr:p-0 fr:@max-photos-wide:grid-cols-3"
+        {...props}
+      />
+    </div>
+  );
+}
