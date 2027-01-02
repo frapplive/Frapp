@@ -23,6 +23,10 @@ vi.mock("./chapter-gates", async (importOriginal) => ({
   useChatOnly: () => state.chatOnly,
 }));
 
+vi.mock("./tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./tenant-kind")>()),
+  useServesChapterFeatures: () => true,
+}));
 vi.mock("./use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),
 }));

@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { Row } from "@repo/ui/web/row";
-import { useOpenPerson } from "../shell/box";
+import { useOpenPerson, type PersonToOpen } from "../shell/box";
 
 /**
  * Someone on an event, a task, minutes or a council's officers, in their own
@@ -14,11 +14,14 @@ import { useOpenPerson } from "../shell/box";
 export function PersonRow({
   userId,
   chapterId,
+  known,
   ...row
 }: {
   userId: string;
   /** Their chapter, where that isn't the one that is open. */
   chapterId?: string;
+  /** What the list says of them already, for a card that may say no more. */
+  known?: PersonToOpen["known"];
 } & Omit<
   ComponentProps<typeof Row>,
   "href" | "at" | "newTab" | "onOpen" | "track"
@@ -32,6 +35,7 @@ export function PersonRow({
         openPerson({
           userId,
           chapterId,
+          known,
           anchor:
             currentTarget.closest<HTMLElement>('[role="listitem"]') ??
             currentTarget,

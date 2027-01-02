@@ -88,6 +88,8 @@ export const OWN_PROFILE_WORDS = {
   company: PROFILE_FIELD_COPY.company.label,
   saved: "Profile saved",
   saveFailed: "Your profile didn't save",
+  /** Why Save is greyed on a form nothing was typed in. */
+  nothingChanged: "Nothing changed",
   // Set status (R9bStatus, R15Profile's status with an end).
   status: "Status",
   customStatus: "Set a custom status",

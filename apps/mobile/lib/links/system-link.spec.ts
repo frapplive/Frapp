@@ -95,6 +95,12 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
     ["/documents?folder=+&panel=upload", "/resources?folder=%20", "nearest"],
     ["/rush?prospect=p1&view=board", "/prospect?prospect=p1", "nearest"],
     ["/recruitment?season=s1", "/council-recruitment", "nearest"],
+    [
+      "/recruitment?view=chapters",
+      "/council-recruitment?view=chapters",
+      "asked",
+    ],
+    ["/chapters?view=officers", "/council-chapters?view=officers", "asked"],
     // An empty id names nothing.
     ["/suggestions?suggestion=%20&edit=1", "/suggestions", "nearest"],
   ])("%s opens %s", (address, opened, reading) => {

@@ -109,6 +109,8 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { viewWord } from "@/test/view-word";
+import { useLocalSearchParams } from "expo-router";
+import RecruitmentRoute from "@/app/(app)/council-recruitment";
 
 const DAY = 24 * 60 * 60 * 1000;
 // Read once: people made a millisecond apart would sort by it.
@@ -201,6 +203,14 @@ describe("a council's Recruitment on the phone", () => {
     expect(said).toContain("signed up");
     await viewWord(() => tree!).pick("Chapters");
     expect(screenText(tree!)).toContain("signed up");
+  });
+
+  it("opens on the view a link names", async () => {
+    vi.mocked(useLocalSearchParams).mockReturnValueOnce({ view: "chapters" });
+    await draw(<RecruitmentRoute />);
+    expect(viewWord(() => tree!).shown()).toEqual(
+      expect.arrayContaining([expect.stringContaining("Chapters")]),
+    );
   });
 
   it("lists everyone under the day they signed up", async () => {

@@ -40,15 +40,11 @@ import {
 import type { ChaptersById } from "./recruitment-tables";
 
 type InSeason = {
-  /** The season it is read in, which its header says. */
+  /** The season it is read in, which it says while its card gives way. */
   season: string | undefined;
   /** That season where it was asked for by name, which its links keep. */
   asked: string | null;
 };
-
-/** "Candidate, Spring 2027". */
-const seasoned = (what: string, season: string | undefined) =>
-  [what, season].filter(Boolean).join(", ");
 
 /**
  * One candidate on the council's list: their card, the chapters they picked
@@ -72,7 +68,7 @@ export function CandidatePane({
   return (
     <Pane aria-label={head.name}>
       <PaneHeader
-        title={seasoned(WORDS.candidate, season)}
+        title={WORDS.candidate}
         action={
           <ButtonLink
             label={WORDS.email}
@@ -101,6 +97,7 @@ export function CandidatePane({
           candidate={candidate}
           chapters={chapters}
           canReveal={canReveal}
+          season={season}
         />
       </PaneBody>
     </Pane>
@@ -160,16 +157,19 @@ function Contact({
   candidate,
   chapters,
   canReveal,
+  season,
 }: {
   candidate: CouncilCandidate;
   chapters: ChaptersById;
   canReveal: boolean;
+  season: InSeason["season"];
 }) {
   const legal = councilLegalName(candidate);
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={WORDS.contact} />
       <Facts label={WORDS.contact}>
+        {season ? <FactRow label={WORDS.seasonLabel} value={season} /> : null}
         {candidate.forms.length === 0 ? (
           <FactRow label={WORDS.form} value={WORDS.noForm} />
         ) : (
@@ -252,7 +252,7 @@ export function ChapterPane({
   const paint = useMemberAvatarPaint();
   return (
     <Pane aria-label={chapter.name}>
-      <PaneHeader title={seasoned(WORDS.chapter, season)} />
+      <PaneHeader title={WORDS.chapter} />
       <PaneBody className="fr:gap-6">
         <Plate
           color={chapter.color}
@@ -261,6 +261,9 @@ export function ChapterPane({
             <ChapterMark {...markOf(chapter)} size="bare" on={chapter.color} />
           }
         >
+          {season ? (
+            <PlateRow label={WORDS.seasonLabel} value={season} />
+          ) : null}
           {councilChapterFacts(chapter, ended).map((fact) => (
             <PlateRow key={fact.label} {...fact} />
           ))}

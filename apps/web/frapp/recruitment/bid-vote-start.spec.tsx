@@ -1,5 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   rushBidVoteFixture,
@@ -8,7 +9,7 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import type { RushBidVote } from "@repo/hooks/rush-bid-vote";
-import { inShell, shown } from "@/tests/in-shell";
+import { goBack, inShell, shown } from "@/tests/in-shell";
 import { bidVoteAddress, PLACE_PATHS } from "../shell/pages";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 
@@ -113,6 +114,52 @@ describe("Start a vote", () => {
     await press("Start");
     expect(state.start).toHaveBeenCalledWith({ mode: "room" });
     expect(shown().address).toBe(bidVoteAddress("v1"));
+  });
+
+  it("leaves the board without its question once a vote has started", async () => {
+    draw();
+    await press("Start a vote");
+    await press("Start");
+    expect(shown().address).toBe(bidVoteAddress("v1"));
+    await goBack();
+    expect(shown().address).toBe(PLACE_PATHS.recruitment);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks nothing again once a vote somebody else ran is over", async () => {
+    const vote = rushBidVoteFixture();
+    let running: RushBidVote | null = null;
+    const Board = () => {
+      const [, again] = useState(0);
+      return (
+        <>
+          <button
+            onClick={() => {
+              running = running ? null : vote;
+              again((count) => count + 1);
+            }}
+          >
+            The vote moves on
+          </button>
+          <BidVoteLink
+            runs
+            running={running}
+            fetched
+            candidates={READY}
+            stages={STAGES}
+            hold={null}
+          />
+        </>
+      );
+    };
+    inShell({ at: PLACE_PATHS.recruitment, draw: () => <Board /> });
+    await press("Start a vote");
+    const turn = screen.getByText("The vote moves on");
+    fireEvent.click(turn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(turn);
+    expect(screen.getByRole("button", { name: "Start a vote" })).toBeEnabled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("offers one open until tomorrow at 8:00 PM", async () => {

@@ -117,9 +117,12 @@ export function Board({
       const narrower = board.clientWidth < width;
       width = board.clientWidth;
       const card = board.querySelector(`[data-card="${CSS.escape(openId)}"]`);
-      if (!narrower || !card) return;
+      // Their whole column, whose name stands over them and whose edges hold
+      // the ring around an open card.
+      const column = card?.closest("[data-column]");
+      if (!narrower || !column) return;
       const room = board.getBoundingClientRect();
-      const at = card.getBoundingClientRect();
+      const at = column.getBoundingClientRect();
       if (at.left < room.left) board.scrollLeft -= room.left - at.left;
       else if (at.right > room.right) {
         board.scrollLeft += at.right - room.right;
@@ -166,7 +169,9 @@ export function Board({
     <div
       ref={box}
       className={cn(
-        "fr:flex fr:gap-2.5 fr:overflow-x-auto fr:pb-2",
+        // A column's own edges are room for the ring around a card, which the
+        // board would clip, so the board reaches as far past the page's.
+        "fr:-mx-1 fr:flex fr:gap-0.5 fr:overflow-x-auto fr:pb-2",
         empty ? "fr:shrink-0" : "fr:min-h-0 fr:flex-1",
       )}
     >
@@ -180,7 +185,8 @@ export function Board({
             aria-labelledby={labelId}
             data-column={column.id}
             className={cn(
-              "fr:flex fr:min-w-board-column fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2 fr:rounded-group fr:transition-colors",
+              // Never narrower than its name: the board scrolls instead.
+              "fr:flex fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2 fr:rounded-group fr:px-1 fr:transition-colors",
               over === column.id && "fr:bg-fill-hover",
             )}
             onDragOver={(event: DragEvent) => {
@@ -204,22 +210,22 @@ export function Board({
               onMove(candidate, landingsOf(column.id));
             }}
           >
-            <div className="fr:flex fr:items-baseline fr:justify-between fr:gap-2 fr:px-1">
+            <div className="fr:flex fr:min-w-board-column fr:items-baseline fr:justify-between fr:gap-2 fr:px-1 fr:whitespace-nowrap">
               <h2
                 id={labelId}
-                className="fr:m-0 fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-body"
+                className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-body"
               >
                 <StageDot color={colour} />
-                <span className="fr:truncate fr:font-semibold">
-                  {column.label}
-                </span>
+                <span className="fr:font-semibold">{column.label}</span>
                 <span className="fr:text-text-muted fr:tabular-nums">
                   {cards.length}
                 </span>
               </h2>
               {column.id === bidReadyId ? bidReadyAction : null}
             </div>
-            <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
+            {/* As wide as the column its name made, and never what widens it:
+                a card's words wrap. */}
+            <ul className="fr:m-0 fr:flex fr:w-0 fr:min-w-full fr:list-none fr:flex-col fr:gap-2 fr:p-0">
               {cards.map((candidate) => {
                 const entries: MenuEntry[] = [
                   {

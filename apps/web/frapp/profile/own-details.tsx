@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import {
   ownCustomFieldOptions,
   type OwnCustomField,
@@ -13,10 +13,7 @@ import {
 } from "@repo/hooks/use-own-details";
 import type { useOwnNicknameRow } from "@repo/hooks/use-nickname";
 import { formatCustomFieldValue } from "@repo/formatting";
-import {
-  useFailureToast,
-  type ActionFailure,
-} from "@repo/ui/web/failure-toast";
+import type { ActionFailure } from "@repo/ui/web/failure-toast";
 import { TypeRow, type TypeRowProps } from "@repo/ui/web/form-row";
 import { Group } from "@repo/ui/web/group";
 import { Picker } from "@repo/ui/web/picker";
@@ -24,9 +21,12 @@ import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 import { FactRow, type FactRowProps } from "@repo/ui/web/fact";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
-import { EditFrame } from "./edit-frame";
+import { EditFrame, type ProfileLevel } from "./edit-frame";
 
 const TOASTS = { toast, errorToast, clearFailure };
+
+/** Your nickname's row, where a field's has its id. */
+const NICKNAME = "nickname";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */
 const NOT_SET = "__not_set__";
@@ -43,20 +43,31 @@ const NOT_SET = "__not_set__";
  * What a change sends is `useOwnDetails`', the phone's too.
  *
  * `rows` are the card's rows and `form` what one of them opened, which the
- * page shows in its own place. Nothing draws for a chapter with no fields, or before you
+ * page shows in its own place. A row opens its form at the address that names
+ * it (`open`), and `at` is the one it is at. Nothing draws for a chapter with no fields, or before you
  * can read the directory (`members:view`, the route's gate).
  */
-export function useOwnDetailRows(): {
+export function useOwnDetailRows({
+  at,
+  open,
+  level,
+}: {
+  at: string | null;
+  open: (row: string) => void;
+  level: ProfileLevel;
+}): {
   rows: ReactElement[];
   form: ReactElement | null;
   /** The rows are still being read. */
   coming: boolean;
 } {
   const details = useOwnDetails(TOASTS);
-  const { editing, nickname, coming } = details;
-  const [naming, setNaming] = useState(false);
+  const { nickname, coming } = details;
+  const typed = details.fields.find(
+    ({ field }) => field.field_id === at && !savesInItsRow(field),
+  )?.field;
   const rows = details.fields.map(({ field, mark }) =>
-    field.type === "select" || field.type === "boolean" ? (
+    savesInItsRow(field) ? (
       <InlineFact
         key={field.field_id}
         field={field}
@@ -71,7 +82,7 @@ export function useOwnDetailRows(): {
         value={formatCustomFieldValue(field.type, field.value)}
         mark={mark}
         track="Profile fact"
-        onPress={() => details.edit(field)}
+        onPress={() => open(field.field_id)}
       />
     ),
   );
@@ -83,7 +94,7 @@ export function useOwnDetailRows(): {
         label={nickname.label}
         value={nickname.value}
         track="Profile fact"
-        onPress={() => setNaming(true)}
+        onPress={() => open(NICKNAME)}
       />,
     );
   }
@@ -91,34 +102,39 @@ export function useOwnDetailRows(): {
     rows,
     coming,
     form:
-      nickname && naming ? (
-        <NicknameForm row={nickname} onClose={() => setNaming(false)} />
-      ) : editing ? (
-        <TypedForm
-          key={editing.field_id}
-          field={editing}
-          onClose={details.stopEditing}
-        />
+      nickname && at === NICKNAME ? (
+        <NicknameForm row={nickname} level={level} />
+      ) : typed ? (
+        <TypedForm key={typed.field_id} field={typed} level={level} />
       ) : null,
   };
 }
 
+/** A pick and a yes-or-no have no form. */
+const savesInItsRow = ({ type }: OwnCustomField) =>
+  type === "select" || type === "boolean";
+
 /** Your nickname's form. Blank clears it. */
 function NicknameForm({
   row,
-  onClose,
+  level,
 }: {
   row: ReturnType<typeof useOwnNicknameRow>;
-  onClose: () => void;
+  level: ProfileLevel;
 }) {
-  const form = useNicknameForm({ row, onClose, toast, errorToast });
+  const form = useNicknameForm({
+    row,
+    onClose: level.done,
+    toast,
+    errorToast,
+    keeps: true,
+  });
   return (
     <DetailForm
       {...form}
       title={row.label}
-      track="own-details: nickname not saved"
-      changed={form.value !== (row.value ?? "")}
-      onClose={onClose}
+      track="own-details: save nickname"
+      back={level.back}
     />
   );
 }
@@ -126,20 +142,26 @@ function NicknameForm({
 /** A typed field's form. */
 function TypedForm({
   field,
-  onClose,
+  level,
 }: {
   field: OwnCustomField;
-  onClose: () => void;
+  level: ProfileLevel;
 }) {
-  const form = useOwnDetailForm({ field, onClose, toast, errorToast });
+  const form = useOwnDetailForm({
+    field,
+    onClose: level.done,
+    toast,
+    errorToast,
+    keeps: true,
+  });
   return (
     <DetailForm
       {...form}
       title={field.label}
-      track="own-details: not saved"
+      track="own-details: save"
       kind={KINDS[field.type]}
       onBlur={form.tidy}
-      onClose={onClose}
+      back={level.back}
     />
   );
 }
@@ -160,11 +182,13 @@ function DetailForm({
   onBlur,
   error,
   changed,
+  restored,
+  startOver,
   pending,
   failure,
   track,
   save,
-  onClose,
+  back,
 }: {
   title: string;
   value: string;
@@ -173,24 +197,28 @@ function DetailForm({
   kind?: TypeRowProps["kind"];
   onBlur?: () => void;
   error: string | null;
-  /** Cancel would lose what was typed. */
+  /** Its X would lose what was typed. */
   changed: boolean;
+  restored: boolean;
+  startOver: () => void;
   pending: boolean;
   failure: ActionFailure | null;
-  /** The name a save that failed is recorded under. */
   track: string;
   save: () => void;
-  onClose: () => void;
+  back: ProfileLevel["back"];
 }) {
   const guard = useUnsavedGuard({ changed });
-  useFailureToast(failure, { track, retry: save });
   return (
     <EditFrame
       title={title}
+      track={track}
       saving={pending}
-      onCancel={() => guard.attempt(onClose)}
+      back={back}
+      guard={guard}
+      restored={restored}
+      onDiscard={startOver}
+      failure={failure}
       onSave={save}
-      after={guard.dialog}
     >
       <Group>
         <TypeRow

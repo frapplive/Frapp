@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useActivityStanding,
   useCurrentUser,
@@ -40,10 +40,11 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { placeBefore } from "../shell/screen-history";
-import { useAddress } from "../shell/use-address";
+import { useAddress, useCameBack } from "../shell/use-address";
 import { useChapterDirectory } from "../directory/use-chapter-directory";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
+import type { LevelBack, ProfileLevel } from "./edit-frame";
 import { EditProfile } from "./edit-profile";
 import { HoursPage, ServiceEntryPane } from "./hours-page";
 import { useOwnDetailRows } from "./own-details";
@@ -60,8 +61,8 @@ import { FactBars, FactRow, Facts } from "@repo/ui/web/fact";
 
 const P = WEB_ADDRESS_PARAMS.profile;
 
-/** The arrow of a level of the Profile, to the one it was opened from. */
-type LevelBack = { to: string; onBack: () => void };
+/** `open=edit`: Edit profile. */
+const EDIT = "edit";
 
 /**
  * Your own Profile (#9149), at the side of whatever page is open.
@@ -72,15 +73,16 @@ type LevelBack = { to: string; onBack: () => void };
  * them there, with Add role for an officer who may give roles. Under it your
  * points, service hours and study hours, each only where the chapter uses its
  * module; then the facts you have and your chapter's own fields. Each you can
- * change opens its form here (`edit-frame.tsx`). Edit profile, Set a status
+ * change opens its form here (`edit-frame.tsx`), a level of its own as the
+ * numbers' pages are. Edit profile, Set a status
  * and Pick your roles (while your chapter offers any) sit behind the gear
  * (a settings symbol, not "...").
  *
  * A number opens its page in this same pane with an arrow back (3D6, #7438;
  * 3D7, #7439), and one of your service entries opens over the page it was
  * pressed on. Opened from another page (a notice, a source), a page or an
- * entry goes back to that page. The address names both (`?open=`, `&entry=`), so Back, a reload
- * and the bell's notices land on them. A page the chapter turned off shows
+ * entry goes back to that page. The address names each (`?open=`, `&entry=`, `?field=`), so Back, a
+ * reload and the bell's notices land on them. A page the chapter turned off shows
  * your Profile.
  */
 export function ProfilePage() {
@@ -92,17 +94,50 @@ export function ProfilePage() {
   const profile = ownProfileOf(me.data);
   const memberRead = useMemberByUserId(profile?.id ?? "");
   const member = memberRead.data;
-  // A draft kept from an earlier visit opens Edit again (R9bDraft).
+  const asked = params.get(P.open);
+  // The fact that was pressed, whose field Edit profile opens on.
+  const [focus, setFocus] = useState<string | null>(null);
+  const edit = (on: string | null) => {
+    setFocus(on);
+    address.push({ [P.open]: EDIT });
+  };
+  // A draft kept from an earlier visit opens Edit again (R9bDraft), over your
+  // Profile. Whoever goes back to your Profile wants that instead.
+  const cameBack = useCameBack();
   const draftWaiting = useHasOwnProfileDraft();
-  const [editing, setEditing] = useState<{ focus: string | null } | null>(() =>
-    draftWaiting ? { focus: null } : null,
-  );
+  const atItself = asked === null && params.get(P.field) === null;
+  const resumes = useRef(draftWaiting && !cameBack && atItself);
+  useEffect(() => {
+    if (!resumes.current) return;
+    resumes.current = false;
+    address.push({ [P.open]: EDIT });
+  }, [address]);
   const [asking, setAsking] = useState<"status" | "role" | "pick" | null>(null);
   const pickable = usePickableRoles();
-  const { tab, hoursView } = profileOpening(params.get(P.open));
+  const { tab, hoursView } = profileOpening(asked);
   const open = (door: ProfileDoor) => address.push({ [P.open]: door });
   const photo = usePhotoChange();
-  const details = useOwnDetailRows();
+  // Points and Hours are pages of their own, opened from the numbers,
+  // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
+  // So is an entry of them, from its list, and each form. One opened straight
+  // from another page has the shell's arrow, back to that page; a link from
+  // outside was pressed on no page, and goes up.
+  const levelBack = (to: string, part: string): LevelBack | undefined => {
+    const above = addressWith(address.now(), { [part]: null });
+    return address.lastAt((was) => was === above) !== undefined ||
+      placeBefore() === undefined
+      ? { to, onBack: () => address.close([part]) }
+      : undefined;
+  };
+  const formLevel = (part: string): ProfileLevel => {
+    const back = levelBack(WORDS.title, part);
+    return { back, done: back?.onBack ?? (() => address.finish()) };
+  };
+  const details = useOwnDetailRows({
+    at: params.get(P.field),
+    open: (row) => address.push({ [P.field]: row }),
+    level: formLevel(P.field),
+  });
   const modules = useChapterModules();
   const ready = modules.status === "ready";
   const pointsOn = ready && modules.isEnabled("points");
@@ -147,30 +182,18 @@ export function ProfilePage() {
   const canAddRole = dir.can.giveRole && givable.length > 0;
   const addRole = canAddRole && member ? () => setAsking("role") : undefined;
 
-  if (editing) {
+  if (asked === EDIT) {
     return (
       <EditProfile
         profile={profile}
-        focus={editing.focus}
+        focus={focus}
         photo={photo}
-        onClose={() => setEditing(null)}
+        level={formLevel(P.open)}
       />
     );
   }
   if (details.form) return details.form;
 
-  // Points and Hours are pages of their own, opened from the numbers,
-  // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
-  // So is an entry of them, from its list. One opened straight from another
-  // page has the shell's arrow, back to that page; a link from outside was
-  // pressed on no page, and goes up.
-  const levelBack = (to: string, part: string): LevelBack | undefined => {
-    const above = addressWith(address.now(), { [part]: null });
-    return address.lastAt((was) => was === above) !== undefined ||
-      placeBefore() === undefined
-      ? { to, onBack: () => address.close([part]) }
-      : undefined;
-  };
   if (shownTab !== "about") {
     const title = shownTab === "points" ? pointsTitle(words) : WORDS.hours;
     const entryId = hoursOn ? params.get(P.entry) : null;
@@ -210,7 +233,7 @@ export function ProfilePage() {
     {
       label: WORDS.editProfile,
       icon: "edit",
-      onSelect: () => setEditing({ focus: null }),
+      onSelect: () => edit(null),
     },
     {
       label: WORDS.setStatus,
@@ -316,9 +339,7 @@ export function ProfilePage() {
                           : { symbol: "hidden", word: fact.note }
                       }
                       track="Profile fact"
-                      onPress={
-                        focus === null ? undefined : () => setEditing({ focus })
-                      }
+                      onPress={focus === null ? undefined : () => edit(focus)}
                     />
                   );
                 })}

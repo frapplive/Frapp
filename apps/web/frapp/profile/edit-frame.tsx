@@ -2,66 +2,82 @@
 
 import type { ReactNode } from "react";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { Button } from "@repo/ui/web/button";
-import { Pane, PaneBody } from "../ui/pane";
+import type { ActionFailure } from "@repo/ui/web/failure-toast";
+import type { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import { FormPane } from "../ui/form-pane";
+
+/** The arrow of a level of the Profile, to the one it was opened from. */
+export type LevelBack = { to: string; onBack: () => void };
+
+/** A form of the Profile's, at a level of its own. */
+export type ProfileLevel = {
+  /** Left out where the shell's own arrow goes back to another page. */
+  back: LevelBack | undefined;
+  /** It is done with: the level it was opened from shows again. */
+  done: () => void;
+};
 
 /**
  * The form something on your Profile is changed in, in the Profile's own pane:
- * Cancel and Save in the header, then its rows. Cancel is the one way out, as
- * it asks before it drops a change.
+ * the frame every form has (`FormPane`), over rows that Enter saves. Its
+ * arrow, Back and Escape go to your Profile and keep what was typed.
  */
 export function EditFrame({
   title,
+  track,
   saving,
-  savable = true,
-  onCancel,
+  unmet = null,
+  back,
+  guard,
+  restored,
+  onDiscard,
+  failure,
   onSave,
   children,
   after,
 }: {
   title: string;
+  /** What its Save is recorded as. */
+  track: string;
   saving: boolean;
-  savable?: boolean;
-  onCancel: () => void;
+  /** Why it can't be saved yet, or `null`. */
+  unmet?: string | null;
+  back: LevelBack | undefined;
+  guard: ReturnType<typeof useUnsavedGuard>;
+  restored: boolean;
+  onDiscard: () => void;
+  failure: ActionFailure | null;
   onSave: () => void;
   children: ReactNode;
-  /** What the form opens over itself: its question, a file picker. */
+  /** What the form opens over itself: a file picker. */
   after?: ReactNode;
 }) {
   return (
-    <Pane aria-label={title}>
-      <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-4">
-        <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-title">
-          {title}
-        </h1>
-        <Button
-          label={WORDS.cancel}
-          size="small"
-          disabled={saving}
-          onClick={onCancel}
-        />
-        <Button
-          label={WORDS.save}
-          size="small"
-          variant="main"
-          pending={saving}
-          onClick={onSave}
-          disabled={!savable}
-        />
-      </header>
-      <PaneBody>
+    <FormPane
+      heading={title}
+      actionLabel={WORDS.save}
+      track={track}
+      unmet={unmet}
+      pending={saving}
+      onAction={onSave}
+      back={back}
+      guard={guard}
+      restored={restored}
+      onDiscard={onDiscard}
+      failure={failure}
+      title={
         <form
           noValidate
           className="fr:flex fr:flex-col fr:gap-5"
           onSubmit={(event) => {
             event.preventDefault();
-            onSave();
+            if (!unmet && !saving) onSave();
           }}
         >
           {children}
         </form>
-      </PaneBody>
-      {after}
-    </Pane>
+      }
+      after={after}
+    />
   );
 }

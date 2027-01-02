@@ -9,7 +9,20 @@
   .ui-section-header-frame {
     min-height: var(--fr-spacing-control-small);
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-section-header-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-section-header-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
     gap: var(--fr-spacing-2);
   }
   .ui-section-header-name {

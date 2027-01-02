@@ -236,6 +236,24 @@ describe("a council's Recruitment", () => {
     expect(said()).toContain("signed up");
   });
 
+  it("is on Chapters by its address, which Back takes off", async () => {
+    draw("season=Fall 2026");
+    const on = () => screen.getByRole("tab", { selected: true }).textContent;
+    expect(on()).toBe("Candidates");
+    await userEvent.click(screen.getByText("Chapters"));
+    expect(shown().address).toBe("/recruitment?season=Fall+2026&view=chapters");
+    expect(on()).toBe("Chapters");
+    await goBack();
+    expect(shown().address).toBe("/recruitment?season=Fall+2026");
+    expect(on()).toBe("Candidates");
+  });
+
+  it("opens on Chapters from a link, and keeps it under a chapter", async () => {
+    draw("view=chapters");
+    await userEvent.click(screen.getByText("Delta Rho"));
+    expect(shown().over?.address).toBe("/recruitment?view=chapters");
+  });
+
   it("draws a chapter that left the council as a former one, in no color", () => {
     state.list.data = {
       ...LIST,
@@ -444,11 +462,12 @@ describe("a council's Recruitment", () => {
   it("names the season on a record while its card gives way to it", () => {
     state.list.data = { ...LIST, season: LAST };
     draw("season=Fall 2026&candidate=owen");
-    expect(
-      within(screen.getByRole("region", { name: "Owen Example" })).getByText(
-        "Candidate, Fall 2026",
-      ),
-    ).toBeInTheDocument();
+    const owen = within(record("Owen Example"));
+    expect(owen.getByText("Season").parentElement).toHaveTextContent(
+      "Fall 2026",
+    );
+    // Not in the header, where it would leave "Candidate" no room.
+    expect(owen.getByText("Candidate").textContent).toBe("Candidate");
     expect(screen.queryByText("this week")).toBeNull();
   });
 
@@ -463,9 +482,8 @@ describe("a council's Recruitment", () => {
     const wide = draw();
     await userEvent.click(screen.getByText(WORDS.chapters));
     wide.unmount();
-    // The view is kept, so it opens on Chapters.
     state.tableWidth = 270;
-    draw();
+    draw("view=chapters");
     expect(heads()).toEqual([WORDS.chapter]);
     const row = screen.getByText("Delta Rho").closest("tr")!;
     expect(row).toHaveTextContent("2 interested · 0 bids out · ");

@@ -76,65 +76,67 @@ export function SectionHeader({
   const drawn = emojiText(title, size);
   return (
     <View {...frame} style={[frame.style, { paddingHorizontal: inset }]}>
-      {lead}
-      {onFoldedChange ? (
-        // One press for a finger, two things for a screen reader, so a section
-        // that folds keeps its heading.
-        <Pressable
-          {...pressTag(track)}
-          {...name}
-          accessible={false}
-          hitSlop={REACH[size]}
-          onPress={fold}
-          onLongPress={menu?.onLongPress}
-        >
-          <Text
-            {...words}
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            numberOfLines={1}
-          >
-            {drawn}
-          </Text>
+      <View {...ui("head")}>
+        {lead}
+        {onFoldedChange ? (
+          // One press for a finger, two things for a screen reader, so a section
+          // that folds keeps its heading.
           <Pressable
             {...pressTag(track)}
-            accessibilityRole="button"
-            accessibilityLabel={title}
-            accessibilityState={{ expanded: !folded }}
-            hitSlop={SMALL_SYMBOL_REACH}
+            {...name}
+            accessible={false}
+            hitSlop={REACH[size]}
             onPress={fold}
             onLongPress={menu?.onLongPress}
-            {...menu?.actions}
           >
-            <Symbol
-              name={folded ? "open" : "expand"}
-              size="small"
-              tint={colorsOf(name).color}
-            />
+            <Text
+              {...words}
+              accessibilityRole="header"
+              accessibilityLabel={title}
+              numberOfLines={1}
+            >
+              {drawn}
+            </Text>
+            <Pressable
+              {...pressTag(track)}
+              accessibilityRole="button"
+              accessibilityLabel={title}
+              accessibilityState={{ expanded: !folded }}
+              hitSlop={SMALL_SYMBOL_REACH}
+              onPress={fold}
+              onLongPress={menu?.onLongPress}
+              {...menu?.actions}
+            >
+              <Symbol
+                name={folded ? "open" : "expand"}
+                size="small"
+                tint={colorsOf(name).color}
+              />
+            </Pressable>
           </Pressable>
-        </Pressable>
-      ) : (
-        // One element to a screen reader, named with the title's characters:
-        // an emoji in it is an image that names nothing.
-        <View
-          {...name}
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={title}
-        >
-          <Text {...words} numberOfLines={1}>
-            {drawn}
+        ) : (
+          // One element to a screen reader, named with the title's characters:
+          // an emoji in it is an image that names nothing.
+          <View
+            {...name}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={title}
+          >
+            <Text {...words} numberOfLines={1}>
+              {drawn}
+            </Text>
+          </View>
+        )}
+        {count === undefined ? null : countTone === "unread" ? (
+          <UnreadCount count={Number(count)} />
+        ) : (
+          <Text {...ui("count", { tone: countTone })} numberOfLines={1}>
+            {count}
           </Text>
-        </View>
-      )}
-      {count === undefined ? null : countTone === "unread" ? (
-        <UnreadCount count={Number(count)} />
-      ) : (
-        <Text {...ui("count", { tone: countTone })} numberOfLines={1}>
-          {count}
-        </Text>
-      )}
-      {add}
+        )}
+        {add}
+      </View>
       {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );

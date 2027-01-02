@@ -32,38 +32,40 @@ export function SectionHeader({
   const label = size === "label" ? size : undefined;
   return (
     <div className={uiClass("frame")}>
-      {onFoldedChange ? (
-        <h2 className="fr:group/fold fr:m-0">
-          <button
-            {...pressAttributes(track)}
-            type="button"
-            aria-expanded={!folded}
-            onClick={() => onFoldedChange(!folded)}
-            className={uiClass("name", {}, FOLD_CLASS)}
-          >
-            <span
-              className={uiClass(
-                "title",
-                { size: label },
-                "fr:text-left fr:group-hover/fold:text-text",
-              )}
+      <div className={uiClass("head")}>
+        {onFoldedChange ? (
+          <h2 className="fr:group/fold fr:m-0">
+            <button
+              {...pressAttributes(track)}
+              type="button"
+              aria-expanded={!folded}
+              onClick={() => onFoldedChange(!folded)}
+              className={uiClass("name", {}, FOLD_CLASS)}
             >
-              {title}
-            </span>
-            <Symbol name={folded ? "open" : "expand"} size="small" />
-          </button>
-        </h2>
-      ) : (
-        <div className={uiClass("name", {}, NAME_CLASS)}>
-          <h2 className={uiClass("title", { size: label })}>{title}</h2>
-        </div>
-      )}
-      {count === undefined ? null : countTone === "unread" ? (
-        <UnreadCount count={Number(count)} />
-      ) : (
-        <span className={uiClass("count", { tone: countTone })}>{count}</span>
-      )}
-      {add}
+              <span
+                className={uiClass(
+                  "title",
+                  { size: label },
+                  "fr:text-left fr:group-hover/fold:text-text",
+                )}
+              >
+                {title}
+              </span>
+              <Symbol name={folded ? "open" : "expand"} size="small" />
+            </button>
+          </h2>
+        ) : (
+          <div className={uiClass("name", {}, NAME_CLASS)}>
+            <h2 className={uiClass("title", { size: label })}>{title}</h2>
+          </div>
+        )}
+        {count === undefined ? null : countTone === "unread" ? (
+          <UnreadCount count={Number(count)} />
+        ) : (
+          <span className={uiClass("count", { tone: countTone })}>{count}</span>
+        )}
+        {add}
+      </div>
       {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
     </div>
   );

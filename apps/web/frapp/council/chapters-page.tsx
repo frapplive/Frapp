@@ -64,12 +64,12 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { CouncilOfficers } from "./council-officers";
 import { useChapterSteps } from "./use-chapter-steps";
+import { useCouncilView } from "./use-council-view";
 import { useRouter } from "@repo/ui/web/page-move";
 
+const PARAMS = WEB_ADDRESS_PARAMS.councilChapters;
 const chapterAddress = (id: string) =>
-  addressWith(PAGE_PATHS.chapters, {
-    [WEB_ADDRESS_PARAMS.councilChapters.chapter]: id,
-  });
+  addressWith(PAGE_PATHS.chapters, { [PARAMS.chapter]: id });
 /** What its rows open, for Up and Down through them. */
 const ROWS_OPEN = ["council-chapter"] as const;
 
@@ -110,7 +110,10 @@ export function ChaptersPage() {
   const listed = useCouncilChapterList(who);
   const { query: chaptersQuery, officers } = listed;
   const invitesQuery = useCouncilChapterInvites({ enabled: view.invited });
-  const [list, setList] = useState<CouncilChaptersList>("chapters");
+  const [list, setList] = useCouncilView<CouncilChaptersList>(
+    PARAMS.view,
+    COUNCIL_CHAPTERS_LISTS,
+  );
   const onOfficers = view.officers && list === "officers";
   const openId = useOpenId("council-chapter");
   const openNow = useRef(openId);
