@@ -13,6 +13,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { goBack, goForward, inShell } from "@/tests/in-shell";
 import { boxCode } from "../shell/box-views";
 import { memberAddress } from "../shell/pages";
+import { Pane } from "../ui/pane";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
@@ -165,6 +166,7 @@ vi.mock("./logs-page", () => ({
         </Link>
         <Link href={memberAddress("u1")}>A line about a member</Link>
         <Link href={memberAddress("u1")}>A line about a member</Link>
+        <Link href="/rush">A line about a place</Link>
       </>
     );
   },
@@ -1373,6 +1375,39 @@ describe("the Settings window", () => {
       expect(arrows()).toEqual(["Back to Settings"]);
     });
 
+    it("gives the focus to what opened it after a place was opened out of it", async () => {
+      state.permissions = ["*"];
+      inShell({
+        at: "/documents",
+        sidebar: (go) => (
+          <button onClick={() => go("/settings/chapter/logs")}>You</button>
+        ),
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="chapter" />
+          ) : (
+            <Pane key={address}>{address}</Pane>
+          ),
+      });
+      screen.getByRole("button", { name: "You" }).focus();
+      await userEvent.keyboard("{Enter}");
+      (
+        await screen.findByRole("link", { name: "A line about a place" })
+      ).focus();
+      await userEvent.keyboard("{Enter}");
+      expect(await screen.findByText("/rush")).toBeVisible();
+      await goBack();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("link", { name: "A line about a place" }),
+        ).toHaveFocus(),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "You" })).toHaveFocus(),
+      );
+    });
+
     describe("a member's card, over the window", () => {
       beforeAll(async () => {
         await boxCode("person")();
@@ -1434,11 +1469,11 @@ describe("the Settings window", () => {
         expect(column().scrollTop).toBe(540);
         expect(scroller().scrollTop).toBe(70);
         await waitFor(() => expect(same()).toHaveFocus());
-        // Left and opened again, it starts over.
+        // Left, the focus goes to what opened it; opened again, it starts over.
         await userEvent.keyboard("{Escape}");
-        await userEvent.click(
-          await screen.findByRole("link", { name: "Settings" }),
-        );
+        const opener = await screen.findByRole("link", { name: "Settings" });
+        await waitFor(() => expect(opener).toHaveFocus());
+        await userEvent.click(opener);
         await userEvent.click(list().getByRole("button", { name: "Logs" }));
         expect(column().scrollTop).toBe(0);
         expect(scroller().scrollTop).toBe(0);

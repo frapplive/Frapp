@@ -41,12 +41,10 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useSearchParams } from "@repo/ui/web/page-move";
-import { wasCameBackTo } from "../shell/screen-history";
 import { useAddress, useCameBack } from "../shell/use-address";
 import { useChapterDirectory } from "../directory/use-chapter-directory";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
-import { useFocusOnReturn } from "../ui/use-focus-back";
 import type { LevelBack, ProfileLevel } from "./edit-frame";
 import { EditProfile } from "./edit-profile";
 import { HoursPage, ServiceEntryPane } from "./hours-page";
@@ -117,10 +115,6 @@ export function ProfilePage() {
   }, [address]);
   const [asking, setAsking] = useState<"status" | "role" | "pick" | null>(null);
   const pickable = usePickableRoles();
-  // A form or a number's page takes the place of what it was pressed on, which
-  // has the focus back there.
-  const [pane, setPane] = useState<HTMLElement | null>(null);
-  useFocusOnReturn(pane, `profile:${asked}`, wasCameBackTo);
   const { tab, hoursView } = profileOpening(asked);
   const open = (door: ProfileDoor) => address.push({ [P.open]: door });
   const photo = usePhotoChange();
@@ -220,7 +214,7 @@ export function ProfilePage() {
       );
     }
     return (
-      <Pane ref={setPane}>
+      <Pane>
         <PaneHeader
           title={title}
           compact
@@ -286,7 +280,7 @@ export function ProfilePage() {
   const roles = dir.heldRolesOf(roleIds);
 
   return (
-    <Pane ref={setPane}>
+    <Pane>
       <PaneHeader
         title={WORDS.title}
         compact

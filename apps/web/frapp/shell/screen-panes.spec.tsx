@@ -10,6 +10,7 @@ import {
   useRouter,
   useSearchParams,
 } from "@repo/ui/web/page-move";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -701,6 +702,118 @@ describe("opened by the keyboard", () => {
     await userEvent.keyboard("{Escape}");
     await settled();
     expect(edit()).toHaveFocus();
+  });
+
+  describe("where something took the page's place", () => {
+    const VOTE = "/rush?vote=v1";
+    const PROSPECT = "/rush?prospect=p1";
+    /** Its part is a level of its pane, its form and the vote another page. */
+    function Record() {
+      const { push, close } = useAddress();
+      const part = useSearchParams().get("part");
+      return (
+        <Pane>
+          <PaneHeader
+            title="The record"
+            back={
+              part
+                ? { to: "the record", onBack: () => close(["part"]) }
+                : undefined
+            }
+          />
+          {part ? null : (
+            <>
+              <button onClick={() => push({ part: "tasks" })}>Tasks</button>
+              <button onClick={() => push({ edit: "1" })}>Edit</button>
+              <Popover trigger={<button>The chapter voted</button>}>
+                <Link href={VOTE}>Open vote</Link>
+              </Popover>
+            </>
+          )}
+        </Pane>
+      );
+    }
+    /** Drawn a moment after its pane, as a page is whose code is on its way. */
+    function Other({ field }: { field: boolean }) {
+      const [came, setCame] = useState(false);
+      useEffect(() => {
+        void Promise.resolve().then(() => setCame(true));
+      }, []);
+      return came ? (
+        <Pane>
+          <PaneHeader title="What took its place" />
+          {field ? <input aria-label="Its name" autoFocus /> : null}
+        </Pane>
+      ) : null;
+    }
+    const draw = ({ address }: { address: string }) =>
+      address === VOTE || address.endsWith("&edit=1") ? (
+        <Other key={address} field={address !== VOTE} />
+      ) : address.includes("=") ? (
+        <Record />
+      ) : (
+        <Drawn address={address} />
+      );
+    const WAYS = {
+      Escape: () => userEvent.keyboard("{Escape}"),
+      "the arrow": async () => {
+        screen
+          .getAllByRole("button", { name: /^Back to/ })
+          .at(-1)!
+          .focus();
+        await userEvent.keyboard("{Enter}");
+      },
+      Back: goBack,
+    };
+    const by = async (name: string) => {
+      screen.getByText(name).focus();
+      await userEvent.keyboard("{Enter}");
+      await settled();
+    };
+
+    it.each([
+      ["a part of it", TASK, ["Tasks"], "Tasks"],
+      ["its form", TASK, ["Edit"], "Edit"],
+      [
+        "a page a panel of it opens",
+        PROSPECT,
+        ["The chapter voted", "Open vote"],
+        "The chapter voted",
+      ],
+    ])(
+      "gives it back to what opened %s, and then to what opened the page",
+      async (_what, at, presses, pressed) => {
+        for (const leaveIt of Object.values(WAYS)) {
+          open("/documents", {
+            sidebar: (go) => <button onClick={() => go(at)}>Up next</button>,
+            draw,
+          });
+          await by("Up next");
+          for (const name of presses) await by(name);
+          expect(shown().address).not.toBe(at);
+          await leaveIt();
+          await settled();
+          expect(screen.getByText(pressed)).toHaveFocus();
+          await userEvent.keyboard("{Escape}");
+          await settled();
+          expect(shown().address).toBe("/documents");
+          expect(screen.getByText("Up next")).toHaveFocus();
+          cleanup();
+        }
+      },
+    );
+
+    it("leaves it on a row of the sidebar that goes back to a place", async () => {
+      open("/documents", {
+        sidebar: (go) => (
+          <button onClick={() => go("/documents")}>Files</button>
+        ),
+      });
+      await by("/documents to /chat");
+      await by("Files");
+      expect(where("/documents")).toBe("middle");
+      expect(screen.getByText("Files")).toHaveFocus();
+    });
   });
 
   it("leaves it in a field the page opens with", async () => {

@@ -845,6 +845,7 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     await press("Back to Sign-up form");
     await waitFor(() => expect(asked("Hometown")).toBeVisible());
     expect(shown().address).toBe(SIGNUP_FORM_ADDRESS);
+    expect(asked("Major")).toHaveFocus();
 
     await userEvent.click(asked("Hometown"));
     expect(field()).toHaveValue("Hometown");
@@ -857,6 +858,9 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     await press("Back to Sign-up form");
     await waitFor(() => expect(asked("Major")).toBeVisible());
     expect(state.saveForm).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Add a question" }),
+    ).toHaveFocus();
   });
 
   it("stays on the question its address names, whose arrow is the form's", async () => {
