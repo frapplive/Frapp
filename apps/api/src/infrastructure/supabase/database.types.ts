@@ -1086,7 +1086,7 @@ export interface Database {
         Returns: ChapterDriveLink[];
       };
       /**
-       * `20270101233024`: Google Drive folders to sync or clean up next, each
+       * `20270102002850`: Google Drive folders to sync or clean up next, each
        * leased under a token of its own; `returns setof
        * chapter_drive_connections`.
        */
@@ -1406,7 +1406,7 @@ export interface Database {
         Returns: ChapterDocumentFolderInsideResult;
       };
       /**
-       * `20270101233024`: the folder a Google Drive folder is mirrored by, made
+       * `20270102002850`: the folder a Google Drive folder is mirrored by, made
        * inside another with its three lists, under the parent's lock;
        * `returns setof chapter_document_folders`, none when the parent is gone.
        */
