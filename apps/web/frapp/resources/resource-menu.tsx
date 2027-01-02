@@ -271,13 +271,17 @@ export function useResourceMenu(
       <DeleteResourceDialog
         target={menu.shown.delete}
         onClose={menu.close}
-        onDeletedFile={({ id }) => finishRecord("file", id)}
+        onDeletedFile={({ id }) => {
+          finishRecord("file", id);
+          finishRecord("permissions", id);
+        }}
         onDeletedPlace={(place) => {
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {
             const { parent } = place;
             closeTo(parent ? placePath(parent) : folderPath(null));
           }
+          if (place.folder) finishRecord("permissions", place.folder.id);
         }}
       />
       {sending ? (

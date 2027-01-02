@@ -152,7 +152,7 @@ What an address opens, and where, is one table, [`opens-as.ts`](../../../apps/we
 - **A level of a place** (a folder, a class, an album) opens in the place's own pane. From another page it opens over that page.
 - **A link from outside** opens the thing over its own place: an event beside Calendar, minutes alone with an arrow to Meetings.
 
-A page that is out of sight is still mounted, so nothing in it may act as though it is being looked at: a conversation under a file marks nothing read and its pushes go out, and a recording's controls give way to the sidebar's row for it. Settings and, with room for one, Frapp Intelligence put every page out of sight. A dialog or a card does not. Settings covers the recording's row too, so it shows the same row at the foot of its own list, or of the page where there is no list beside it.
+A page that is out of sight is still mounted, so nothing in it may act as though it is being looked at: a conversation under a file marks nothing read and its pushes go out, a list under what was opened from it says nothing of its own read failing, and a recording's controls give way to the sidebar's row for it. Settings and, with room for one, Frapp Intelligence put every page out of sight. A dialog or a card does not. Settings covers the recording's row too, so it shows the same row at the foot of its own list, or of the page where there is no list beside it.
 
 ## Addresses
 

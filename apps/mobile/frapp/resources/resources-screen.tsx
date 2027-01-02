@@ -207,7 +207,9 @@ function LibraryScreen({
         ) : null}
       </>
     );
-  } else if (!index) {
+  } else if (!index || (place === null && data.retrying)) {
+    // A folder just made isn't in the list until it is read again: wait for
+    // it rather than say it isn't here.
     body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (

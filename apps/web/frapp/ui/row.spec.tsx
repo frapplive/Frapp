@@ -120,6 +120,25 @@ describe("Row", () => {
     expect(words).toHaveTextContent("2h");
     expect(size.rowReads).toBeGreaterThan(size.paneTitleFloor);
   });
+
+  it("drops a value the same way, which then has the row's whole width", () => {
+    render(
+      <Group aria-label="Loses access">
+        <Row title="Sam" meta="sam@school.edu" value="Budget and 2 more" />
+        <Row
+          title="Alex"
+          meta="alex@school.edu"
+          value="Budget and 2 more"
+          trailingFolds
+        />
+      </Group>,
+    );
+    const [beside, folds] = screen.getAllByRole("listitem");
+    const half = '[class*="max-w-1/2"]';
+    expect(beside!.querySelector(half)).not.toBeNull();
+    expect(folds!.className).toContain("fr:flex-wrap");
+    expect(folds!.querySelector(half)).toBeNull();
+  });
 });
 
 describe("Row's under", () => {

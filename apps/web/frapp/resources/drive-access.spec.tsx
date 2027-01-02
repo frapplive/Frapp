@@ -401,6 +401,13 @@ describe("Review access in Drive", () => {
       screen.getByRole("heading", { name: "Losing access" }).closest("section"),
     ).toHaveTextContent(/^Losing access3/);
     const getting = await list("Getting access");
+    // jsdom lays nothing out: what is checked is that a row's folders drop
+    // under its name where the pane is narrow.
+    expect(
+      within(getting)
+        .getAllByRole("listitem")
+        .find((row) => row.textContent?.includes("2 folders"))?.className,
+    ).toContain("fr:flex-wrap");
     expect(getting).toHaveTextContent("2 members");
     expect(getting).toHaveTextContent("2 folders");
     expect(await list("No Google account")).toHaveTextContent(

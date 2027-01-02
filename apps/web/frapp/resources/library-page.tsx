@@ -35,8 +35,8 @@ import { Button } from "@repo/ui/web/button";
 import { SearchField } from "@repo/ui/web/field";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
+import { useReadFailure } from "../ui/use-read-failure";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useBackworkMenu } from "./backwork/backwork-menu";
@@ -105,10 +105,10 @@ export function LibraryPage({
   // Until the library is here, its own page draws the names this device kept.
   const index = data.index ?? (atTop ? data.still : null);
   const unread = atTop ? data.unread : null;
-  useFailureToast(
-    unread ? actionFailure(unread.error, RESOURCES_WORDS.cantLoad) : null,
-    { track: "resources: read failed", retry: unread?.retry },
-  );
+  useReadFailure(unread, {
+    line: RESOURCES_WORDS.cantLoad,
+    track: "resources: read failed",
+  });
   const backwork = useBackworkLibrary(viewer !== null && atTop);
   const backworkMenu = useBackworkMenu(
     backwork,
@@ -196,7 +196,9 @@ export function LibraryPage({
         ) : null}
       </>
     );
-  } else if (!index) {
+  } else if (!index || (place === null && data.retrying)) {
+    // A folder just made isn't in the list until it is read again: wait for
+    // it rather than say it isn't here.
     body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (

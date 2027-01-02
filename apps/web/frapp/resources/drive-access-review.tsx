@@ -227,6 +227,8 @@ function AccessRow({ row, faces }: { row: DriveAccessRow; faces: Faces }) {
         meta={row.line}
         wrap="whole"
         value={row.value ?? (folders ? null : undefined)}
+        // Beside its folders a name was left a few letters wide.
+        trailingFolds={Boolean(row.value)}
         track="drive-access-review: folders"
         onOpen={folders ? () => setOpen(!open) : undefined}
       />

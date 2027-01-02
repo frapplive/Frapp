@@ -3,7 +3,7 @@
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useCopyImage } from "../ui/copy-image";
-import { useSavePhoto } from "../ui/save-photo";
+import { useSaveFile } from "../ui/save-file";
 import { PhotoViewer } from "@repo/ui/web/photo-viewer";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
@@ -35,7 +35,10 @@ export function TaskPhotoViewer({
   const total = photos.length;
   const { data: link, isError } = useTaskPhotoUrl(taskId, photo);
   const copy = useCopyImage(link ?? null);
-  const save = useSavePhoto(link ?? null, "task-photo");
+  const save = useSaveFile({
+    link: link ?? null,
+    name: "task-photo",
+  });
 
   return (
     <PhotoViewer

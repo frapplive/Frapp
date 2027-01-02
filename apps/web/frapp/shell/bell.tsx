@@ -342,7 +342,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       padded={false}
       width="content"
       label={NOTIFICATIONS_WORDS.title}
-      className="fr:max-h-dvh fr:w-notifications fr:max-w-float-room-across fr:overflow-hidden"
+      className="fr:max-h-dvh fr:w-notifications fr:overflow-hidden"
       trigger={
         <IconButton
           track="bell: bell name"

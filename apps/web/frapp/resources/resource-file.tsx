@@ -118,7 +118,7 @@ function ResourceFile({ id }: { id: string }) {
   const listFailed = data.failed ? (
     <div className="fr:px-pane-pad fr:pt-4">
       <ErrorCard
-        title={RESOURCES_WORDS.cantLoad}
+        title={doc ? RESOURCES_WORDS.cantLoad : RESOURCES_WORDS.cantShowFile}
         error={data.error}
         retrying={data.retrying}
         onRetry={data.retry}

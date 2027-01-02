@@ -401,6 +401,16 @@ describe("the phone's Resources", () => {
     await type("");
   });
 
+  it("waits for a folder just made, and says one isn't here once the list is read", async () => {
+    state.data = resources(library(), true, { retrying: true });
+    await draw("folder-made");
+    expect(screenText(tree!)).not.toContain(RESOURCES_WORDS.noSuchFolder);
+    act(() => tree?.unmount());
+    state.data = resources(library(), true);
+    await draw("folder-made");
+    expect(screenText(tree!)).toContain(RESOURCES_WORDS.noSuchFolder);
+  });
+
   it("draws its first page from the names this phone kept, and an open folder's bars", async () => {
     state.data = keptLibrary();
     await draw();
