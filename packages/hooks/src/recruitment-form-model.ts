@@ -99,10 +99,13 @@ export function useInterestQuestionDraft(
       here.current = false;
     };
   }, []);
+  // Typed in since its field was last left.
+  const typed = useRef(false);
   const options = draft?.options ?? [];
 
   /** The question as changed: shown at once, saved once it's ready. */
   const commit = (next: InterestFormQuestion) => {
+    typed.current = false;
     setDraft(next);
     setTouched(true);
     if (locked || questionProblem(next)) return;
@@ -122,8 +125,25 @@ export function useInterestQuestionDraft(
   };
   /** A typed change, saved as its field is left (`leaveField`). */
   const edit = (patch: Partial<InterestFormQuestion>) => {
-    if (draft) setDraft({ ...draft, ...patch });
+    if (!draft) return;
+    typed.current = true;
+    setDraft({ ...draft, ...patch });
   };
+  /** A field was left, which saves the question where the form hasn't it. */
+  const leaveField = () => {
+    if (!draft) return;
+    typed.current = false;
+    if (JSON.stringify(draft) !== JSON.stringify(onForm(id))) commit(draft);
+  };
+  // Back, and a window that closes, take the question away with the cursor
+  // still in a field, and no blur says so.
+  const gone = useRef(() => {});
+  useEffect(() => {
+    gone.current = () => {
+      if (typed.current) leaveField();
+    };
+  });
+  useEffect(() => () => gone.current(), []);
 
   return {
     draft,
@@ -135,19 +155,19 @@ export function useInterestQuestionDraft(
     restored: kept.restored,
     discard: () => {
       kept.discard();
+      typed.current = false;
       setDraft(fresh(id));
       setTouched(false);
     },
     /** It was deleted, so nothing of it is kept. */
-    forget: kept.drop,
+    forget: () => {
+      typed.current = false;
+      kept.drop();
+    },
     commit,
-    /**
-     * A field was left, which saves the question where it isn't what the form
-     * has. `forDiscard`: left to press Discard, which throws it away instead.
-     */
+    /** `forDiscard`: left to press Discard, which throws it away instead. */
     leaveField: (forDiscard = false) => {
-      if (!draft || forDiscard) return;
-      if (JSON.stringify(draft) !== JSON.stringify(onForm(id))) commit(draft);
+      if (!forDiscard) leaveField();
     },
     setTitle: (title: string) => edit({ title }),
     setOption: (id: string, label: string) =>

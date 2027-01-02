@@ -598,6 +598,45 @@ describe("Members and invites", () => {
       expect(state.deleteField).toHaveBeenCalledWith("f2");
     });
 
+    it("keeps what Add a field holds, whichever way it is left", async () => {
+      inSettings("/settings/chapter/members?view=fields", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
+      const add = () =>
+        userEvent.click(screen.getByRole("button", { name: "Add a field" }));
+      const name = () => screen.getByRole("textbox", { name: "Name" });
+      await add();
+      expect(screen.queryByText("Draft restored")).toBeNull();
+      await userEvent.type(name(), "Major");
+      await goBack();
+      await add();
+      expect(name()).toHaveValue("Major");
+      // The arrow asks nothing: it keeps it too.
+      await userEvent.click(
+        screen.getByRole("button", { name: "Member fields" }),
+      );
+      await screen.findByRole("list", { name: "Member fields" });
+      await add();
+      expect(name()).toHaveValue("Major");
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(name()).toHaveValue("");
+      expect(screen.queryByText("Draft restored")).toBeNull();
+      expect(state.createField).not.toHaveBeenCalled();
+    });
+
+    it("saves a name typed when Back leaves the field with the cursor in it", async () => {
+      inSettings("/settings/chapter/members?view=fields", (level) => (
+        <MembersPage context={context()} {...level} />
+      ));
+      await userEvent.click(screen.getByRole("button", { name: "Hometown" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "!");
+      await goBack();
+      expect(state.updateField).toHaveBeenCalledWith({
+        id: "f1",
+        body: { label: "Hometown!" },
+      });
+    });
+
     it("holds Add field until the field has a name, then makes it", async () => {
       state.createField.mockImplementation(async () => {
         state.fields = [

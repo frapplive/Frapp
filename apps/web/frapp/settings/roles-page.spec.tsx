@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render as draw,
   screen,
@@ -1085,7 +1086,10 @@ describe("Roles and permissions", () => {
       ).toBeInTheDocument();
     });
 
-    it("saves a hex still in the field when the chooser closes", async () => {
+    it.each([
+      ["the chooser closes", () => userEvent.keyboard("{Escape}")],
+      ["Back takes the page away", async () => cleanup()],
+    ])("saves a hex still in the field when %s", async (_, leave) => {
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
       await userEvent.click(
@@ -1093,9 +1097,9 @@ describe("Roles and permissions", () => {
       );
       const hex = screen.getByRole("textbox", { name: "Hex" });
       await userEvent.clear(hex);
-      // Pasted, never Enter or Tab: Escape closes the chooser straight away.
+      // Pasted, never Enter or Tab.
       await userEvent.type(hex, "#4A90E2");
-      await userEvent.keyboard("{Escape}");
+      await leave();
       expect(state.updateRole).toHaveBeenCalledTimes(1);
       const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
         body: { color: string };

@@ -5,6 +5,7 @@ import {
   type ChapterCustomField,
 } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "./kept-drafts";
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -311,7 +312,7 @@ describe("member fields", () => {
   describe("a new field", () => {
     const onCreated = vi.fn();
     const onUnnamed = vi.fn();
-    const draw = (refuseOffline = online) =>
+    const open = (refuseOffline = online) =>
       renderHook(() =>
         useNewMemberField({
           existing: [{ key: "hometown" }],
@@ -320,7 +321,64 @@ describe("member fields", () => {
           onCreated,
           onUnnamed,
         }),
-      ).result;
+      );
+    const draw = (refuseOffline = online) => open(refuseOffline).result;
+    beforeEach(dropAllKeptDrafts);
+
+    it("keeps what was put in when it is left, until it is discarded", () => {
+      const left = open();
+      expect(left.result.current.restored).toBe(false);
+      act(() => left.result.current.set({ label: "Shirt size" }));
+      left.unmount();
+      const again = open();
+      expect(again.result.current).toMatchObject({
+        draft: { label: "Shirt size" },
+        restored: true,
+      });
+      act(() => again.result.current.discard());
+      expect(again.result.current.draft.label).toBe("");
+      again.unmount();
+      expect(draw().current.restored).toBe(false);
+    });
+
+    it("leaves the next one alone when it is made after it was left", async () => {
+      let land: (made: unknown) => void = () => {};
+      state.create.mockReturnValue(
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+      );
+      const left = open();
+      act(() => left.result.current.set({ label: "Shirt size" }));
+      act(() => left.result.current.submit());
+      left.unmount();
+      const next = open();
+      expect(next.result.current).toMatchObject({
+        draft: { label: "" },
+        restored: false,
+      });
+      act(() => next.result.current.set({ label: "Major" }));
+      await act(async () => land({ id: "f9" }));
+      expect(onCreated).not.toHaveBeenCalled();
+      next.unmount();
+      expect(draw().current.draft.label).toBe("Major");
+    });
+
+    it("keeps one that couldn't be made after it was left", async () => {
+      let refuse: (why: unknown) => void = () => {};
+      state.create.mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+      );
+      const left = open();
+      act(() => left.result.current.set({ label: "Shirt size" }));
+      act(() => left.result.current.submit());
+      left.unmount();
+      await act(async () => refuse(nope));
+      expect(errorToast).toHaveBeenCalledTimes(1);
+      expect(draw().current.draft.label).toBe("Shirt size");
+    });
 
     it("sends nothing until it has a name", () => {
       const result = draw();

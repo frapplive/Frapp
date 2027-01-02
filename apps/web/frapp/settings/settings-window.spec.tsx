@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   retry: vi.fn(),
   warm: vi.fn(),
   scrollWithin: vi.fn(),
+  save: vi.fn(async () => true as const),
   ring: undefined as string | undefined,
   chatOnly: false,
   /** A meeting is being recorded in this window. */
@@ -97,9 +98,19 @@ vi.mock("@repo/hooks/shell-look", () => ({
 vi.mock("../shell/read-only-row", () => ({
   ReadOnlyRow: () => <p>read only row</p>,
 }));
-vi.mock("./notifications-page", () => ({
-  NotificationsPage: () => <p>notifications page</p>,
-}));
+// Two fields of its own: one that saves as it is left, and one that doesn't.
+vi.mock("./notifications-page", async () => {
+  const { SavedNumberRow } = await import("./saved-field");
+  return {
+    NotificationsPage: () => (
+      <>
+        <p>notifications page</p>
+        <input aria-label="A plain field" defaultValue="West" />
+        <SavedNumberRow title="Days" value="7" onSave={state.save} />
+      </>
+    ),
+  };
+});
 vi.mock("./chapter-chat-page", () => ({
   ChapterChatPage: ({ view }: { view?: string }) => (
     <p>{view ? `chapter chat page: ${view}` : "chapter chat page"}</p>
@@ -1080,6 +1091,38 @@ describe("the Settings window", () => {
       const user = await over();
       await user.keyboard("{Escape}");
       await closed();
+    });
+
+    it("takes the cursor from a field typed in by Escape, and closes by the next", async () => {
+      const user = await over();
+      const field = screen.getByLabelText("A plain field");
+      await user.type(field, "field");
+      await user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toHaveFocus();
+      expect(field).toHaveValue("Westfield");
+      await user.keyboard("{Escape}");
+      await closed();
+    });
+
+    it("puts a field that saves back by Escape, and closes by the next", async () => {
+      const user = await over();
+      const days = screen.getByRole("textbox", { name: "Days" });
+      await user.type(days, "5");
+      await user.keyboard("{Escape}");
+      expect(days).toHaveValue("7");
+      expect(days).toHaveFocus();
+      await user.keyboard("{Escape}");
+      await closed();
+      expect(state.save).not.toHaveBeenCalled();
+    });
+
+    it("saves a field left by Back with the cursor in it", async () => {
+      const user = await over();
+      await user.click(list().getByRole("button", { name: "Chat" }));
+      await user.click(list().getByRole("button", { name: "Notifications" }));
+      await user.type(screen.getByRole("textbox", { name: "Days" }), "5");
+      await goBack();
+      expect(state.save).toHaveBeenCalledWith("75", "7");
     });
 
     it("gives the focus back to the button of the list it was opened from", async () => {

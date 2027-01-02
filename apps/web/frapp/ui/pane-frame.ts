@@ -218,3 +218,29 @@ export function usePanelEscape(
     );
   };
 }
+
+/**
+ * That Escape for a Radix dialog that holds whole pages (Settings'), spread on
+ * its `Content`. Radix hears the key on its way down, before the field it was
+ * pressed in, so a field typed in holds the dialog open; then the field puts
+ * its saved words back, or has none and the dialog takes its cursor.
+ */
+export function useWindowEscape(): {
+  onEscapeKeyDown: (event: KeyboardEvent) => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
+} {
+  useEffect(followTyping, []);
+  const held = useRef<KeyboardEvent>(null);
+  return {
+    onEscapeKeyDown: (event) => {
+      if (!event.isComposing && !changedField(event.target)) return;
+      event.preventDefault();
+      if (!event.isComposing) held.current = event;
+    },
+    // Only the key it held: a dialog opened over this one has used its own.
+    onKeyDown: ({ nativeEvent, currentTarget }) => {
+      if (held.current !== nativeEvent) return;
+      currentTarget.focus({ preventScroll: true });
+    },
+  };
+}

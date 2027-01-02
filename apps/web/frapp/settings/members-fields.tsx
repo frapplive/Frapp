@@ -44,7 +44,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
-import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 import { Footnote } from "./footnote";
 import { BackLink, OpenName, useRefuseOffline } from "./members-parts";
 import { SavedField, SavedNumberRow } from "./saved-field";
@@ -479,8 +479,8 @@ function OptionsList({
 /**
  * "Add a field": the field's page, empty, held here until "Add field"
  * makes it. The button names what is missing while it can't be pressed; its key
- * comes from its name, so nobody types one. Back with something typed asks
- * first.
+ * comes from its name, so nobody types one. Every way out keeps what was put
+ * in, and it opens on that the next time.
  */
 function NewField({
   existing,
@@ -492,7 +492,7 @@ function NewField({
   onCreated: (id: string) => void;
 }) {
   const refuseOffline = useRefuseOffline();
-  const { draft, set, setType, missing, changed, pending, submit } =
+  const { draft, set, setType, missing, pending, restored, discard, submit } =
     useNewMemberField({
       existing,
       errorToast,
@@ -500,13 +500,9 @@ function NewField({
       onCreated,
       onUnnamed: onBack,
     });
-  const guard = useUnsavedGuard({ changed });
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
-      <BackLink
-        to={MEMBER_FIELDS_COPY.pageTitle}
-        onBack={() => guard.attempt(onBack)}
-      />
+      <BackLink to={MEMBER_FIELDS_COPY.pageTitle} onBack={onBack} />
       <div className="fr:flex fr:flex-col fr:gap-4">
         <SectionHeader
           title={MEMBER_FIELDS_COPY.addField}
@@ -521,6 +517,9 @@ function NewField({
             />
           }
         />
+        {restored ? (
+          <DraftRestored onDiscard={discard} disabled={pending} />
+        ) : null}
         <Field label={MEMBER_FIELDS_COPY.name}>
           <TextField
             autoFocus
@@ -594,7 +593,6 @@ function NewField({
           />
         ) : null}
       </div>
-      {guard.dialog}
     </section>
   );
 }
