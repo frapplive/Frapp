@@ -1,23 +1,18 @@
 "use client";
 
 import { composerAnatomy } from "@repo/theme/tokens";
-import { COMPOSER_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_WORDS } from "@repo/validation";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import {
-  FOCUS_CLASS,
-  FOCUS_INSIDE_CLASS,
-  REACH_CLASS,
-} from "../focus/focus.web";
+import { FOCUS_CLASS, REACH_CLASS } from "../focus/focus.web";
 import { HoverWord } from "../hover-word/hover-word.web";
 import { LandingRing, useLanding } from "../landing/landing.web";
 import { webLook } from "../look/web";
 import { PictureMark } from "../picture-mark/picture-mark.web";
 import { pressAttributes } from "../press-name/press-name.web";
-import { ProgressRing } from "../progress/progress.web";
 import { Symbol } from "../symbol/symbol.web";
+import { UploadCover } from "../upload-cover/upload-cover.web";
 import type { WaitingPictureLook } from "./waiting-picture.look";
 import {
-  RING,
   uploadDrawn,
   type UploadTilesProps,
   waitingGifDrawn,
@@ -28,11 +23,6 @@ import {
 const uiClass = webLook<WaitingPictureLook>("waiting-picture");
 
 const PICTURE_CLASS = "fr:block fr:size-full fr:object-cover";
-const COVER_CLASS =
-  "fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none";
-const COVERED_CLASS = `${COVER_CLASS} fr:opacity-shown`;
-const UNCOVERED_CLASS = `${COVER_CLASS} fr:pointer-events-none fr:opacity-hidden`;
-const RETRY_CLASS = `fr:grid fr:size-full fr:cursor-pointer fr:place-items-center fr:text-bad ${FOCUS_INSIDE_CLASS}`;
 // Answers a finger across 44 (#8085). Placed here as well as in the look: the
 // reach's `relative` would win over the look's.
 const REMOVE_CLASS = `fr:absolute fr:-top-1.5 fr:-right-1.5 fr:cursor-pointer fr:text-text fr:aria-disabled:cursor-default ${REACH_CLASS} ${FOCUS_CLASS}`;
@@ -40,17 +30,21 @@ const REMOVE_CLASS = `fr:absolute fr:-top-1.5 fr:-right-1.5 fr:cursor-pointer fr
 /**
  * The photos and files waiting for the next send, inside the message box over
  * the words (#8179; Paul, 2026-12-17, after ChatGPT's, Gemini's and X's
- * boxes). While one goes up it is grey, with a ring in its middle that fills
- * with what has gone up; once it is in, both fade. Send stays grey until
- * every one is in (the shared composer model).
+ * boxes), each covered while it goes up (`UploadCover`).
  */
-export function UploadTiles({ uploads, onRemove, onRetry }: UploadTilesProps) {
+export function UploadTiles({
+  uploads,
+  onRemove,
+  onRetry,
+  offline,
+}: UploadTilesProps) {
   return (
     <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:gap-2 fr:p-0">
       {uploads.map((upload) => (
         <UploadTile
           key={upload.key}
           upload={upload}
+          offline={offline}
           onRemove={() => onRemove(upload.key)}
           onRetry={onRetry && (() => onRetry(upload.key))}
         />
@@ -61,15 +55,17 @@ export function UploadTiles({ uploads, onRemove, onRetry }: UploadTilesProps) {
 
 function UploadTile({
   upload,
+  offline,
   onRemove,
   onRetry,
 }: {
   upload: WaitingUpload;
+  offline?: boolean;
   onRemove: () => void;
   onRetry?: () => void;
 }) {
-  const drawn = uploadDrawn(upload, onRetry !== undefined);
-  const coverClass = drawn.covered ? COVERED_CLASS : UNCOVERED_CLASS;
+  const retries = onRetry !== undefined;
+  const drawn = uploadDrawn(upload, { retries, offline });
   return (
     <li
       aria-busy={drawn.going || undefined}
@@ -94,32 +90,12 @@ function UploadTile({
             </span>
           </span>
         )}
-        <span
-          aria-hidden={(!drawn.going && !drawn.retry) || undefined}
-          className={uiClass("cover", {}, coverClass)}
-        >
-          {drawn.going ? (
-            <span
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={drawn.percent}
-              aria-label={COMPOSER_WORDS.uploadProgress}
-            >
-              <ProgressRing share={drawn.share} {...RING} />
-            </span>
-          ) : drawn.retry ? (
-            <button
-              type="button"
-              aria-label={drawn.retrySays}
-              onClick={onRetry}
-              className={RETRY_CLASS}
-            >
-              <Symbol name="retry" size="regular" />
-            </button>
-          ) : null}
-        </span>
-        {upload.length ? (
+        <UploadCover
+          {...drawn.cover}
+          retrySays={drawn.retrySays}
+          onRetry={onRetry}
+        />
+        {upload.length && !drawn.cover.shows ? (
           <PictureMark says="length" words={upload.length} />
         ) : null}
       </span>

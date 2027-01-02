@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useListChapters } from "@repo/hooks";
 import { SHELL_WORDS, SWITCH_CHAPTER_FAILED } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { tenantRowBody } from "@repo/hooks/tenant-kind";
 import { color } from "@repo/theme/phone";
@@ -23,7 +24,7 @@ export function useSwitchChapter() {
   const [opening, setOpening] = useState(false);
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   const to = async (id: string) => {
-    if (opening) return;
+    if (opening || !(await confirmDropUploads("switch"))) return;
     setOpening(true);
     const opened = await select(id);
     setOpening(false);

@@ -640,8 +640,9 @@ describe("a large PDF, open before all of it is here", () => {
   /** Each page under the last, as tall as it says, in a view one page high. */
   function layOut() {
     pages().forEach((page, at, all) => {
-      Object.defineProperty(page, "offsetHeight", { get: () => tall(page) });
-      Object.defineProperty(page, "offsetTop", {
+      const place = page.parentElement!;
+      Object.defineProperty(place, "offsetHeight", { get: () => tall(page) });
+      Object.defineProperty(place, "offsetTop", {
         get: () => all.slice(0, at).reduce((sum, one) => sum + tall(one), 0),
       });
     });
@@ -740,7 +741,10 @@ describe("a large PDF, open before all of it is here", () => {
       ...openedPdf({ 11: { width: 612, height: 396 } }),
       doc: large.doc,
     });
-    expect(pages()[11]!.offsetTop - stage.scrollTop).toBeCloseTo(letter / 2, 0);
+    expect(pages()[11]!.parentElement!.offsetTop - stage.scrollTop).toBeCloseTo(
+      letter / 2,
+      0,
+    );
   });
 
   it("counts only the pages a mended file turns out to have", async () => {
@@ -1128,8 +1132,9 @@ describe("drawing only what is near", () => {
     resize(1_000);
     const tall = () => parseFloat(pages[0]!.style.height);
     pages.forEach((page, at) => {
-      Object.defineProperty(page, "offsetHeight", { get: tall });
-      Object.defineProperty(page, "offsetTop", { get: () => at * tall() });
+      const place = page.parentElement!;
+      Object.defineProperty(place, "offsetHeight", { get: tall });
+      Object.defineProperty(place, "offsetTop", { get: () => at * tall() });
     });
     Object.defineProperty(stage, "clientHeight", { value: 700 });
     stage.scrollTo = vi.fn((to) => {
@@ -1151,7 +1156,7 @@ describe("following the reader", () => {
     await screen.findByText(`Page 1 of ${PAGES}`);
     const pages = screen.getAllByRole("img", { name: /^Bylaws, page / });
     pages.forEach((page, at) =>
-      Object.defineProperty(page, "offsetTop", {
+      Object.defineProperty(page.parentElement!, "offsetTop", {
         value: at * 1000,
         configurable: true,
       }),

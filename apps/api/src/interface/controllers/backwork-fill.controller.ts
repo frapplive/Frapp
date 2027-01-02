@@ -33,8 +33,10 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 
 /**
- * The upload-time AI fill for one backwork draft (#5233,
- * `spec/behavior/backwork.md` § AI fill).
+ * The upload-time AI fill for one backwork draft (#5233). Nothing here calls
+ * it any more: an upload is sorted before it is saved
+ * (`backwork-sort.controller.ts`). It stays for stable's web app, and goes
+ * with its service, prompt and module once stable has moved on (#9548).
  *
  * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available` and the web app hides the fill. Then the member, their
@@ -59,6 +61,7 @@ export class BackworkFillController {
   // few minutes (the table waits and retries on a 429).
   @ThrottleFanOutWrite()
   @ApiOperation({
+    deprecated: true,
     summary:
       "Propose fields for one of the caller's drafts from its redacted text",
     description:

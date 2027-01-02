@@ -4284,6 +4284,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/backwork/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get signed upload URLs for up to 25 files */
+        post: operations["BackworkController_requestUploadUrls_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm up to 25 uploads with their details; each succeeds or fails on its own */
+        post: operations["BackworkController_confirmUploads_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/backwork": {
         parameters: {
             query?: never;
@@ -4320,6 +4354,23 @@ export interface paths {
         patch: operations["BackworkController_updateDrafts_v1"];
         trace?: never;
     };
+    "/v1/backwork/drafts/each": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit several of the caller's drafts, each its own way */
+        patch: operations["BackworkController_editDrafts_v1"];
+        trace?: never;
+    };
     "/v1/backwork/drafts/publish": {
         parameters: {
             query?: never;
@@ -4354,6 +4405,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/backwork/drafts/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one of the caller's Word, Excel or PowerPoint drafts as a PDF to show in place */
+        get: operations["BackworkController_draftPreview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/backwork/drafts/{id}/check": {
         parameters: {
             query?: never;
@@ -4363,7 +4431,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one of the caller's drafts' pages checked, with its file flattened again when a box was added */
+        /** Mark one of the caller's drafts' pages checked, with its file made again when its boxes changed */
         post: operations["BackworkController_checkDraft_v1"];
         delete?: never;
         options?: never;
@@ -9689,9 +9757,50 @@ export interface paths {
         put?: never;
         /**
          * Propose fields for one of the caller's drafts from its redacted text
+         * @deprecated
          * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
          */
         post: operations["BackworkFillController_fill_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose every file's details from a folder's names and opening words
+         * @description Reads only what is sent: the file and folder names, and opening words the device has already taken names out of. Saves nothing. A detail the answer guessed at is named in `unsure`.
+         */
+        post: operations["BackworkSortController_sort_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/backwork/find-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the names on scanned pages, so the device can cover them
+         * @description For pages with no text of their own. The pictures are read once and never stored. Boxes are shares of the page.
+         */
+        post: operations["BackworkSortController_findNames_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16199,6 +16308,13 @@ export interface components {
             /** @description Server-allocated resource id embedded in storage_path. */
             resource_id: string;
         };
+        RequestBackworkUploadUrlsDto: {
+            files: components["schemas"]["RequestBackworkUploadUrlDto"][];
+        };
+        BackworkUploadUrlsResponseDto: {
+            /** @description One per file, in the order sent */
+            tickets: components["schemas"]["BackworkUploadUrlResponseDto"][];
+        };
         ConfirmBackworkUploadDto: {
             title?: string | null;
             /** @description Department code (e.g. "CS") */
@@ -16213,11 +16329,13 @@ export interface components {
             /** @enum {string|null} */
             semester?: "Spring" | "Summer" | "Fall" | "Winter" | null;
             /** @enum {string|null} */
-            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Study Guide" | "Notes" | "Other" | null;
+            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Activity" | "Study Guide" | "Notes" | "Slides" | "Other" | null;
             assignment_number?: number | null;
             /** @enum {string|null} */
             document_variant?: "Student Copy" | "Blank Copy" | "Answer Key" | null;
             tags?: string[] | null;
+            /** @description For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published. */
+            unsure?: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[] | null;
             /** @description Storage path returned from upload-url */
             storage_path: string;
             /** @description SHA-256 hash of the uploaded file, as 64 lowercase hex characters */
@@ -16226,8 +16344,25 @@ export interface components {
             is_redacted: boolean;
             /** @description Save as a draft: the fields are kept as sent, not filed, and only the uploader sees the file until it is published (POST /v1/backwork/drafts/publish). */
             draft?: boolean;
-            /** @description For a draft: false when it was saved without anyone looking at its pages (bulk upload's "Save the rest"). Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked. */
+            /** @description For a draft: false when one of its pages may still show a name. Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked. */
             pages_checked?: boolean;
+        };
+        ConfirmBackworkUploadsDto: {
+            files: components["schemas"]["ConfirmBackworkUploadDto"][];
+        };
+        BackworkConfirmResultDto: {
+            /** @description The storage path this result is for */
+            storage_path: string;
+            /** @description The saved resource or draft, when it was saved */
+            resource?: {
+                [key: string]: unknown;
+            };
+            /** @description Why it was not saved, in words to show, when it was not */
+            error?: string;
+        };
+        BackworkConfirmResultsDto: {
+            /** @description One result per file, in the order sent */
+            results: components["schemas"]["BackworkConfirmResultDto"][];
         };
         BackworkFieldsDto: {
             title?: string | null;
@@ -16243,17 +16378,33 @@ export interface components {
             /** @enum {string|null} */
             semester?: "Spring" | "Summer" | "Fall" | "Winter" | null;
             /** @enum {string|null} */
-            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Study Guide" | "Notes" | "Other" | null;
+            assignment_type?: "Exam" | "Midterm" | "Final Exam" | "Quiz" | "Homework" | "Lab" | "Project" | "Activity" | "Study Guide" | "Notes" | "Slides" | "Other" | null;
             assignment_number?: number | null;
             /** @enum {string|null} */
             document_variant?: "Student Copy" | "Blank Copy" | "Answer Key" | null;
             tags?: string[] | null;
+            /** @description For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published. */
+            unsure?: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[] | null;
         };
         UpdateBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */
             ids: string[];
             /** @description Fields to set on every listed draft. Fields left out keep their value; a field sent as null clears it. */
             fields: components["schemas"]["BackworkFieldsDto"];
+        };
+        EditBackworkDraftDto: {
+            id: string;
+            /** @description Fields to set on this draft. Fields left out keep their value; a field sent as null clears it. */
+            fields: components["schemas"]["BackworkFieldsDto"];
+            /**
+             * @description False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.
+             * @enum {boolean}
+             */
+            pages_checked?: false;
+        };
+        EditBackworkDraftsDto: {
+            /** @description The caller's drafts. Other ids are left out. */
+            drafts: components["schemas"]["EditBackworkDraftDto"][];
         };
         PublishBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */
@@ -16273,11 +16424,25 @@ export interface components {
             /** @description A link to the draft's stored file, good for five minutes, for the uploader's browser to show its pages. */
             url: string;
         };
+        DocumentPreviewDto: {
+            /**
+             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
+             * @enum {string}
+             */
+            state: "ready" | "converting" | "none" | "failed";
+            /** @description Signed link to the PDF copy; null unless `ready` */
+            url: string | null;
+        };
         CheckBackworkDraftDto: {
-            /** @description Storage path from upload-url of the file flattened again with the boxes added during the check. Leave out when no box was added. */
+            /** @description Storage path from upload-url of the file made again with the boxes as the uploader left them. Leave out when no box changed. */
             storage_path?: string;
             /** @description SHA-256 hash of that file. Required with storage_path. */
             file_hash?: string;
+            /**
+             * @description False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published.
+             * @default true
+             */
+            pages_checked: boolean;
         };
         BackworkDownloadUrlDto: {
             /** Format: uuid */
@@ -20119,15 +20284,6 @@ export interface components {
             /** @description Signed link that saves the file; null on a row that files minutes */
             forcedDownloadUrl: string | null;
         };
-        DocumentPreviewDto: {
-            /**
-             * @description `ready`: the PDF copy is at `url`. `converting`: ask again in a second. `none`: the file has no preview. `failed`: it went wrong, and asking again starts over.
-             * @enum {string}
-             */
-            state: "ready" | "converting" | "none" | "failed";
-            /** @description Signed link to the PDF copy; null unless `ready` */
-            url: string | null;
-        };
         SendDocumentDto: {
             /** @description The sender’s own note, posted as the message’s text with the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do. */
             content?: string;
@@ -22662,6 +22818,77 @@ export interface components {
                 [key: string]: unknown;
             };
             reason?: string;
+        };
+        BackworkSortFileDto: {
+            /** @description The caller's own name for the file, sent back with its answer */
+            ref: string;
+            /**
+             * @description Its folders and name, as they are on the device
+             * @example CHEM 1010/Exams/exam 2 key.pdf
+             */
+            path: string;
+            /** @description Its opening words. The device leaves out every word under a box. */
+            text?: string;
+        };
+        SortBackworkFilesDto: {
+            files: components["schemas"]["BackworkSortFileDto"][];
+            /** @description The class the upload was opened from, such as "CHEM 1010" */
+            course?: string;
+        };
+        BackworkSortedFileDto: {
+            ref: string;
+            fields: components["schemas"]["BackworkFieldsDto"];
+            /** @description The details among `fields` that are guesses */
+            unsure: ("department_code" | "professor_name" | "semester" | "assignment_type" | "document_variant")[];
+        };
+        SortBackworkFilesResponseDto: {
+            /**
+             * @description `ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again).
+             * @enum {string}
+             */
+            status: "ok" | "refused" | "unavailable" | "invalid_output";
+            /** @description A file that could not be sorted is left out */
+            files: components["schemas"]["BackworkSortedFileDto"][];
+        };
+        BackworkNamesPageDto: {
+            /** @description The caller's own name for the page, sent back with its answer */
+            ref: string;
+            /** @description The page as a JPEG, base64, without a data: prefix */
+            image: string;
+            /** @description The picture's width in pixels */
+            width: number;
+            /** @description The picture's height in pixels */
+            height: number;
+        };
+        FindBackworkNamesDto: {
+            pages: components["schemas"]["BackworkNamesPageDto"][];
+        };
+        BackworkNameBoxDto: {
+            /** @description Share of the page's width from its left */
+            x: number;
+            /** @description Share of the page's height from its top */
+            y: number;
+            width: number;
+            height: number;
+        };
+        BackworkNamesFoundDto: {
+            ref: string;
+            boxes: components["schemas"]["BackworkNameBoxDto"][];
+            /** @description False when something on the page may be a name and could not be read, so a person should look */
+            sure: boolean;
+            /** @description Someone wrote answers, working or a score on it */
+            filled_in: boolean;
+            /** @description What its printed top says it is, without anyone's name */
+            heading: string | null;
+        };
+        FindBackworkNamesResponseDto: {
+            /**
+             * @description `ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again).
+             * @enum {string}
+             */
+            status: "ok" | "refused" | "unavailable" | "invalid_output";
+            /** @description A page that could not be read is left out */
+            pages: components["schemas"]["BackworkNamesFoundDto"][];
         };
         AiReportPolicyDto: {
             /** @description Whether a report made now keeps the text (the server holds a sealing key). When false, only the reason and note are kept, and the sheet must say so. */
@@ -33869,6 +34096,70 @@ export interface operations {
             };
         };
     };
+    BackworkController_requestUploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestBackworkUploadUrlsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackworkUploadUrlsResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_confirmUploads_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBackworkUploadsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackworkConfirmResultsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     BackworkController_list_v1: {
         parameters: {
             query?: {
@@ -33990,6 +34281,36 @@ export interface operations {
             };
         };
     };
+    BackworkController_editDrafts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBackworkDraftsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     BackworkController_publishDrafts_v1: {
         parameters: {
             query?: never;
@@ -34039,6 +34360,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackworkDraftFileUrlDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_draftPreview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPreviewDto"];
                 };
             };
             /** @description Error */
@@ -45653,6 +46004,98 @@ export interface operations {
             };
             /** @description Another fill of this draft is still running. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkSortController_sort_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortBackworkFilesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortBackworkFilesResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkSortController_findNames_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindBackworkNamesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindBackworkNamesResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has turned off questions and requests (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -17,6 +17,8 @@ import { AskDictationOutputSchema } from './application/services/ask/ask-dictati
 import { TaskExtensionReasonOutputSchema } from './application/services/task-extension/task-extension-reason-prompt';
 import { AgendaSuggestOutputSchema } from '#domain/utils/agenda-suggestions';
 import { BackworkFillOutputSchema } from '#domain/utils/backwork-fill';
+import { BackworkNamesOutputSchema } from '#domain/utils/backwork-names';
+import { BackworkSortOutputSchema } from '#domain/utils/backwork-sort';
 import { CatchUpOutputSchema } from '#domain/utils/chat-catch-up';
 import { ReviewedMinutesSchema } from '#domain/utils/minutes-draft-review';
 import { MinutesNotesOutputSchema } from '#domain/utils/minutes-notes';
@@ -35,7 +37,7 @@ import { toProviderSchema } from './infrastructure/ai/anthropic-language-model';
  * or to the models structured tasks run on, is checked against the real
  * provider before it ships:
  *
- *   npm run infisical -- run --env=dev --path=/ -- npm run check:ai-schemas -w apps/api
+ *   npm run infisical -- run --env=dev -- npm run check:ai-schemas -w apps/api
  *
  * and `ai-structured-schemas.spec.ts` fails until the checked fingerprints
  * are committed. The spec also fails when a `generateObject` call passes a
@@ -47,6 +49,8 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   AgendaSuggestOutputSchema,
   AskDictationOutputSchema,
   BackworkFillOutputSchema,
+  BackworkNamesOutputSchema,
+  BackworkSortOutputSchema,
   CatchUpOutputSchema,
   MeetingDraftOutputSchema,
   MinutesNotesOutputSchema,

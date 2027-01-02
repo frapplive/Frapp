@@ -30,9 +30,7 @@ import { CHAPTER_DRIVE_ACCESS_REPOSITORY } from '#domain/repositories/chapter-dr
 import { ROLE_EMAIL_REPOSITORY } from '#domain/repositories/role-email.repository.interface';
 import { SupabaseChapterDriveAccessRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-drive-access.repository';
 import { SupabaseRoleEmailRepository } from '../../infrastructure/supabase/repositories/supabase-role-email.repository';
-import { OFFICE_CONVERTER } from '#domain/adapters/office-converter.interface';
-import { OfficeConverterClient } from '../../infrastructure/google/office-converter.client';
-import { officeConverterUrl } from '../../config/office-converter-config';
+import { OfficePreviewModule } from '../office-preview/office-preview.module';
 
 @Module({
   // Who can see (#3642 piece 1) checks lists as a chat channel's are:
@@ -55,6 +53,7 @@ import { officeConverterUrl } from '../../config/office-converter-config';
     EventModule,
     ChatModule,
     ChannelAccessModule,
+    OfficePreviewModule,
   ],
   controllers: [ChapterDocumentController],
   providers: [
@@ -68,13 +67,6 @@ import { officeConverterUrl } from '../../config/office-converter-config';
       useClass: SupabaseChapterDriveAccessRepository,
     },
     { provide: ROLE_EMAIL_REPOSITORY, useClass: SupabaseRoleEmailRepository },
-    {
-      provide: OFFICE_CONVERTER,
-      useFactory: () => {
-        const url = officeConverterUrl();
-        return url ? new OfficeConverterClient(url) : null;
-      },
-    },
     MinutesDocumentService,
     MinutesDocumentSweepService,
     {

@@ -24,8 +24,9 @@ export const TOOLBAR_HIDDEN_CLASS =
   "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex";
 
 /**
- * The short toolbar over a sent message on hover: quick reactions, React,
- * Reply, Reply in thread, and the "..." with the row's whole menu.
+ * The short toolbar over a message on hover: quick reactions, React, Reply,
+ * Reply in thread, and the "..." with the row's whole menu. One whose files
+ * are still going up has only the "...".
  */
 export function RowToolbar({
   message,
@@ -50,6 +51,8 @@ export function RowToolbar({
   menuEntries: (() => readonly MenuEntry[]) | null;
   onMenuOpenChange: (open: boolean) => void;
 }) {
+  const sent = message._status === "confirmed";
+  const canReact = sent && kit.canReact;
   return (
     <div
       className={cn(
@@ -58,8 +61,8 @@ export function RowToolbar({
         held ? TOOLBAR_SHOWN_CLASS : TOOLBAR_HIDDEN_CLASS,
       )}
     >
-      {kit.canReact ? <QuickReactions message={message} kit={kit} /> : null}
-      {kit.canReact ? (
+      {canReact ? <QuickReactions message={message} kit={kit} /> : null}
+      {canReact ? (
         <EmojiPicker
           open={picking}
           onOpenChange={onPickingChange}
@@ -75,7 +78,7 @@ export function RowToolbar({
           }
         />
       ) : null}
-      {kit.canReply ? (
+      {sent && kit.canReply ? (
         <IconButton
           symbol="reply"
           label={MESSAGE_MENU_WORDS.reply}

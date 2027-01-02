@@ -1,9 +1,14 @@
 /**
- * iOS/Android half of the viewer page's split (`viewer-html.ts`). Required
- * on first use, so the page's 2.4 MB string is read only when a PDF opens.
+ * iOS/Android half of the pdf.js pages' split (`viewer-html.ts`). Required
+ * on first use, so their 2.9 MB is read only when a file opens.
  */
-export function requireViewerHtml(): string | null {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const page = require("./viewer-html.generated") as { PDF_VIEWER_HTML?: string };
-  return page.PDF_VIEWER_HTML ?? null;
-}
+type Pages = typeof import("./viewer-html.generated");
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pages = () => require("./viewer-html.generated") as Partial<Pages>;
+
+export const requireViewerHtml = (): string | null =>
+  pages().PDF_VIEWER_HTML ?? null;
+
+export const requireReaderHtml = (): string | null =>
+  pages().BACKWORK_READER_HTML ?? null;

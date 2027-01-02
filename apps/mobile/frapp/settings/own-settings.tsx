@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { useAuthSession } from "@/lib/auth-session";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useSettingsPages, useWarmSettingsPages } from "@repo/hooks";
 import type { SettingsPage } from "@repo/hooks/settings-pages";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
@@ -96,7 +97,9 @@ export function ProfileFoot({
           title={SHELL_WORDS.signOut}
           track="own-settings: sign out"
           opens={false}
-          onOpen={() => void signOut()}
+          onOpen={async () => {
+            if (await confirmDropUploads("sign-out")) await signOut();
+          }}
         />
       </Group>
       <VersionLine />

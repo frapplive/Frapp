@@ -9,13 +9,14 @@ import {
   partsOnWeb,
   words,
 } from "../../testing/parts";
+import { IconButton as WebIconButton } from "../icon-button/icon-button.web";
 import { menuRowLook } from "../menu-row/menu-row.look";
 import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
-import { PickerList as PhoneList } from "./picker.phone";
+import { Picker as PhonePicker, PickerList as PhoneList } from "./picker.phone";
 import { pickerListStates } from "./picker.states";
-import { PickerList as WebList } from "./picker.web";
-import { matchingOptions, runsOf } from "./picker.model";
+import { Picker as WebPicker, PickerList as WebList } from "./picker.web";
+import { matchingOptions, pickerListOf, runsOf } from "./picker.model";
 
 vi.mock("../haptics/haptics.phone", () => ({ selectionHaptic: vi.fn() }));
 vi.mock("../popover/popover.phone", () => ({ Popover: () => null }));
@@ -170,4 +171,45 @@ it("keeps the order it is given when a heading comes round again", () => {
     [undefined, 1],
     ["Soon", 1],
   ]);
+});
+
+it("asks a guess, and a check beside it agrees", () => {
+  const onAgree = vi.fn();
+  const props = {
+    label: "Term",
+    value: "f26",
+    options: [{ value: "f26", label: "Fall 2026" }],
+    onChange: vi.fn(),
+    onAgree,
+  };
+  const onWeb = draw(WebPicker as never, props);
+  const onPhone = draw(PhonePicker as never, props);
+  const agrees = "That's right: Fall 2026";
+  expect(words(onWeb)).toContain("Fall 2026?");
+  expect(words(onPhone)).toContain("Fall 2026?");
+  act(() => onWeb.findByType(WebIconButton).props.onClick());
+  act(() =>
+    onPhone
+      .findAllByType(Pressable)
+      .find(({ props }) => props.accessibilityLabel === agrees)!
+      .props.onPress(),
+  );
+  expect(onAgree).toHaveBeenCalledTimes(2);
+});
+
+it("offers what was typed once nothing listed is it", () => {
+  const adds = (typed: string) => ({ value: typed, label: `Add ${typed}` });
+  const offered = (query: string) =>
+    pickerListOf(
+      {
+        value: null,
+        options: [{ value: "MATH 1020", label: "MATH 1020" }],
+        adds,
+      },
+      { query, asked: null },
+    ).runs.flatMap(({ options }) => options.map(({ label }) => label));
+  expect(offered("")).toEqual(["MATH 1020"]);
+  expect(offered("math")).toEqual(["MATH 1020", "Add math"]);
+  expect(offered("MATH 1020")).toEqual(["MATH 1020"]);
+  expect(offered(" PHYS 1100 ")).toEqual(["Add PHYS 1100"]);
 });

@@ -11,9 +11,8 @@ import {
 /**
  * Browser-only pdf.js glue, for both apps on web: loading a document,
  * tearing it down, and drawing one page into a canvas. The new look's file
- * viewer (3C7, #7299) reads it, and today's backwork bulk upload and file
- * viewer read it through `lib/backwork-bulk/pdf.ts`, so there is one copy
- * of the worker set-up and the teardown queue.
+ * viewer (3C7, #7299) and Backwork's upload (`lib/backwork-upload/device.ts`)
+ * read it, so there is one copy of the worker set-up and the teardown queue.
  *
  * pdf.js is imported on first use, so no page downloads it until a PDF is
  * opened; its worker ships from our own bundle, never a CDN, with two steps
@@ -122,7 +121,9 @@ export type PdfPageSize = { width: number; height: number };
  * file waits on one round of the worker, not one per page; each page is let
  * go once measured.
  */
-async function readPageSizes(doc: PDFDocumentProxy): Promise<PdfPageSize[]> {
+export async function readPageSizes(
+  doc: PDFDocumentProxy,
+): Promise<PdfPageSize[]> {
   const numbers = Array.from({ length: doc.numPages }, (_, at) => at + 1);
   return Promise.all(numbers.map((number) => readPageSize(doc, number)));
 }

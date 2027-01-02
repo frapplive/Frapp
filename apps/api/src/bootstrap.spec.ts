@@ -84,6 +84,20 @@ class ChannelsEchoController {
   }
 }
 
+/** Stands in for the backwork upload's sort and its page pictures (#9546). */
+@Controller('backwork')
+class BackworkEchoController {
+  @Post('sort')
+  sort(@Body() body: { text?: string }): { length: number } {
+    return { length: body.text?.length ?? 0 };
+  }
+
+  @Post('find-names')
+  findNames(@Body() body: { text?: string }): { length: number } {
+    return { length: body.text?.length ?? 0 };
+  }
+}
+
 /** Stands in for a list read and a stream (#6088). */
 @Controller('bodies')
 class BodiesController {
@@ -119,6 +133,7 @@ async function createConfiguredEchoApp(
       MeetingsEchoController,
       AiReportsEchoController,
       ChannelsEchoController,
+      BackworkEchoController,
       BodiesController,
     ],
   }).compile();
@@ -165,7 +180,20 @@ describe('configureApp', () => {
         '/v1/ai/reports',
         '/v1/channels/:id/messages',
         '/v1/channels/messages/:messageId/form-response',
+        '/v1/backwork/sort',
       ]);
+    });
+
+    it('takes page pictures past 1 MB on the one route that reads them', async () => {
+      const pictures = { text: 'x'.repeat(2_500_000) };
+      await request(app.getHttpServer())
+        .post('/v1/backwork/find-names')
+        .send(pictures)
+        .expect(201);
+      const other = await request(app.getHttpServer())
+        .post('/v1/backwork/sort')
+        .send(pictures);
+      expect(other.status).toBe(413);
     });
 
     // A full form card, or a member's answers to a long one (#3926), passes

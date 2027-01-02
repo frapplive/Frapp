@@ -141,6 +141,7 @@ Its narrow width is the page beside chat.
 Chrome only: the sidebar, headers, and the phone's bar in each of its shapes, the box to write in included.
 Never under something that is read, and never inside content: on web, what is read over the composer (a status line) sits on a solid card above its glass; on the phone it stands inside the bar's, in the text colour, with any red kept to its mark.
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does. That quote ([`packages/ui/src/composer-quote`](../../../packages/ui/src/composer-quote)), the photos, files and GIF waiting for Send ([`waiting-picture`](../../../packages/ui/src/waiting-picture)), the card waiting for it ([`waiting-card`](../../../packages/ui/src/waiting-card)) and why someone timed out, muted or stopped can't write ([`held-line`](../../../packages/ui/src/held-line)) are each drawn from one look on web and the phone.
+A photo or file still going up has the same cover in the box as in the message it was sent with ([`upload-cover`](../../../packages/ui/src/upload-cover)): dark with a ring while it goes, dark alone while it waits for a connection, and a retry mark if it didn't go. One that is in has none, so a message's pictures brighten one by one; its words stay dim until it has gone.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
@@ -294,6 +295,7 @@ The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/
 
 How far along something is, as one bar (`packages/ui/src/progress`). `ProgressSteps` is the same bar in parts, one for each thing to do, and `ProgressRing` a ring.
 `then` is a second share drawn after the first in its own colour: a Find a time's "if needed" after its yeses (#9181).
+The `frapp` tone is gold, for work Frapp Intelligence is doing (#9546).
 The bar is a drawing; the figure beside it says the progress in words.
 
 ### AboutMark
@@ -696,6 +698,8 @@ No Save and no title: the pick is the commit.
 `MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 Its pill is a button with a chevron (#8315): the height, grey fill and weight of words of the button beside it, its words at the button's inset ([§ Edges and heights](#edges-and-heights)); empty, it is a dashed edge with no fill.
+A value Frapp guessed is asked: the pill is dashed and reads "Fall 2026?", with a check beside it that agrees (`onAgree`; a Backwork file's term, #9546).
+A list can take what isn't on it, offered as its last row while it is typed (`adds`: a class the chapter has no files for yet).
 An option can carry a count after its name (how many hold a role a bid vote can go to). On the phone it can carry a line under its name as well, which a search matches too: the Directory's Lists picker shows each list's count.
 
 ### Popover

@@ -104,6 +104,8 @@ export type FoundCalls = {
    * gate opens it from here.
    */
   selectChapter: (chapterId: string) => Promise<boolean>;
+  /** Asked before the chapter they are in is left: may it be? */
+  mayLeave?: () => Promise<boolean>;
   /** A join link's address. Throws where this build can't make one. */
   joinUrl: (token: string) => string;
   /**
@@ -359,8 +361,11 @@ export function useFoundFlow({
     if (making.current) return;
     making.current = true;
     setFailed(null);
-    record({ step: "open-chapter", outcome: "reached" });
     try {
+      // Answered once: a try again goes on from there.
+      const asks = tried.current ? undefined : calls.mayLeave;
+      if (asks && !(await asks())) return;
+      record({ step: "open-chapter", outcome: "reached" });
       // Nothing can be sent, so they are told so where they are.
       if (!onlineManager.isOnline()) {
         record({ step: "open-chapter", outcome: "failed", reason: "offline" });

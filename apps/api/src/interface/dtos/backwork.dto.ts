@@ -18,11 +18,21 @@ import {
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
+  ASSIGNMENT_TYPES,
+  BACKWORK_UNSURE_KEYS,
+  DOCUMENT_VARIANTS,
   MAX_BACKWORK_DRAFT_BATCH,
+  MAX_BACKWORK_NAME_PAGES,
+  MAX_BACKWORK_NAME_PAGE_CHARS,
+  MAX_BACKWORK_SORT_FILES,
+  MAX_BACKWORK_SORT_PATH,
+  MAX_BACKWORK_SORT_TEXT,
+  MAX_BACKWORK_UPLOAD_BATCH,
   MAX_BACKWORK_ZIP_FILES,
   MAX_COURSE_NAME_LENGTH,
   MAX_COURSE_NICKNAMES,
   MAX_COURSE_NICKNAME_LENGTH,
+  SEMESTERS,
   YEAR_MAX,
 } from '@repo/validation';
 import { INT4_MAX } from '#domain/constants/field-limits';
@@ -30,21 +40,6 @@ import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { splitIdList } from './id-list-query';
 import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
-
-const SEMESTERS = ['Spring', 'Summer', 'Fall', 'Winter'] as const;
-const ASSIGNMENT_TYPES = [
-  'Exam',
-  'Midterm',
-  'Final Exam',
-  'Quiz',
-  'Homework',
-  'Lab',
-  'Project',
-  'Study Guide',
-  'Notes',
-  'Other',
-] as const;
-const DOCUMENT_VARIANTS = ['Student Copy', 'Blank Copy', 'Answer Key'] as const;
 
 export class RequestBackworkUploadUrlDto extends RequestPresignedUploadUrlDto {}
 
@@ -145,6 +140,19 @@ export class BackworkFieldsDto {
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: BACKWORK_UNSURE_KEYS,
+    isArray: true,
+    description:
+      'For a draft: the details that are guesses, each by the field that stands for it (`department_code` is the whole class, `semester` the whole term). An edit takes the fields it sets or clears off the list by itself. Not kept once the file is published.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(BACKWORK_UNSURE_KEYS.length)
+  @IsIn(BACKWORK_UNSURE_KEYS, { each: true })
+  unsure?: string[];
 }
 
 export class ConfirmBackworkUploadDto extends BackworkFieldsDto {
@@ -176,18 +184,77 @@ export class ConfirmBackworkUploadDto extends BackworkFieldsDto {
 
   @ApiPropertyOptional({
     description:
-      'For a draft: false when it was saved without anyone looking at its pages (bulk upload\'s "Save the rest"). Such a draft is not read by the AI fill and can\'t be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked.',
+      "For a draft: false when one of its pages may still show a name. Such a draft is not read by the AI fill and can't be published until POST /v1/backwork/drafts/{id}/check. Left out, the draft counts as checked.",
   })
   @IsOptional()
   @IsStrictBoolean()
   pages_checked?: boolean;
 }
 
-/** A draft whose pages the uploader has looked at, with the new file when they added boxes. */
+export class RequestBackworkUploadUrlsDto {
+  @ApiProperty({
+    type: [RequestBackworkUploadUrlDto],
+    maxItems: MAX_BACKWORK_UPLOAD_BATCH,
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_UPLOAD_BATCH)
+  @ValidateNested({ each: true })
+  @Type(() => RequestBackworkUploadUrlDto)
+  files: RequestBackworkUploadUrlDto[];
+}
+
+export class BackworkUploadUrlsResponseDto {
+  @ApiProperty({
+    type: [BackworkUploadUrlResponseDto],
+    description: 'One per file, in the order sent',
+  })
+  tickets: BackworkUploadUrlResponseDto[];
+}
+
+export class ConfirmBackworkUploadsDto {
+  @ApiProperty({
+    type: [ConfirmBackworkUploadDto],
+    maxItems: MAX_BACKWORK_UPLOAD_BATCH,
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_UPLOAD_BATCH)
+  @ValidateNested({ each: true })
+  @Type(() => ConfirmBackworkUploadDto)
+  files: ConfirmBackworkUploadDto[];
+}
+
+export class BackworkConfirmResultDto {
+  @ApiProperty({ description: 'The storage path this result is for' })
+  storage_path: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: 'The saved resource or draft, when it was saved',
+  })
+  resource?: object;
+
+  @ApiPropertyOptional({
+    description: 'Why it was not saved, in words to show, when it was not',
+  })
+  error?: string;
+}
+
+export class BackworkConfirmResultsDto {
+  @ApiProperty({
+    type: [BackworkConfirmResultDto],
+    description: 'One result per file, in the order sent',
+  })
+  results: BackworkConfirmResultDto[];
+}
+
+/** A draft whose pages the uploader has looked at, with the new file when they changed its boxes. */
 export class CheckBackworkDraftDto {
   @ApiPropertyOptional({
     description:
-      'Storage path from upload-url of the file flattened again with the boxes added during the check. Leave out when no box was added.',
+      'Storage path from upload-url of the file made again with the boxes as the uploader left them. Leave out when no box changed.',
   })
   @IsOptional()
   @IsString()
@@ -200,6 +267,15 @@ export class CheckBackworkDraftDto {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   file_hash?: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  pages_checked?: boolean;
 }
 
 export class BackworkDraftFileUrlDto {
@@ -235,6 +311,47 @@ export class UpdateBackworkDraftsDto extends BackworkDraftIdsDto {
   @ValidateNested()
   @Type(() => BackworkFieldsDto)
   fields: BackworkFieldsDto;
+}
+
+export class EditBackworkDraftDto {
+  @ApiProperty()
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({
+    type: BackworkFieldsDto,
+    description:
+      'Fields to set on this draft. Fields left out keep their value; a field sent as null clears it.',
+  })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => BackworkFieldsDto)
+  fields: BackworkFieldsDto;
+
+  @ApiPropertyOptional({
+    enum: [false],
+    description:
+      'False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  @IsIn([false])
+  pages_checked?: false;
+}
+
+export class EditBackworkDraftsDto {
+  @ApiProperty({
+    type: [EditBackworkDraftDto],
+    maxItems: MAX_BACKWORK_DRAFT_BATCH,
+    description: "The caller's drafts. Other ids are left out.",
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_DRAFT_BATCH)
+  @ValidateNested({ each: true })
+  @Type(() => EditBackworkDraftDto)
+  drafts: EditBackworkDraftDto[];
 }
 
 export class PublishBackworkDraftsDto extends BackworkDraftIdsDto {}
@@ -447,4 +564,197 @@ export class BackworkDraftFillResponseDto {
 
   @ApiPropertyOptional()
   reason?: string;
+}
+
+const BACKWORK_AI_STATUSES = [
+  'ok',
+  'refused',
+  'unavailable',
+  'invalid_output',
+] as const;
+
+const AI_STATUS_DESCRIPTION =
+  '`ok` when anything was answered. Otherwise the list is empty: `refused` (the provider declined), `unavailable` (a spend cap), `invalid_output` (try again).';
+
+/** A caller's own name for an item, sent back with its answer. */
+const MAX_REF_LENGTH = 64;
+
+export class BackworkSortFileDto {
+  @ApiProperty({
+    maxLength: MAX_REF_LENGTH,
+    description:
+      "The caller's own name for the file, sent back with its answer",
+  })
+  @IsString()
+  @MaxLength(MAX_REF_LENGTH)
+  ref: string;
+
+  @ApiProperty({
+    maxLength: MAX_BACKWORK_SORT_PATH,
+    description: 'Its folders and name, as they are on the device',
+    example: 'CHEM 1010/Exams/exam 2 key.pdf',
+  })
+  @IsString()
+  @MaxLength(MAX_BACKWORK_SORT_PATH)
+  path: string;
+
+  @ApiPropertyOptional({
+    maxLength: MAX_BACKWORK_SORT_TEXT,
+    description:
+      'Its opening words. The device leaves out every word under a box.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_BACKWORK_SORT_TEXT)
+  text?: string;
+}
+
+export class SortBackworkFilesDto {
+  @ApiProperty({
+    type: [BackworkSortFileDto],
+    maxItems: MAX_BACKWORK_SORT_FILES,
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_SORT_FILES)
+  @ValidateNested({ each: true })
+  @Type(() => BackworkSortFileDto)
+  files: BackworkSortFileDto[];
+
+  @ApiPropertyOptional({
+    maxLength: 60,
+    description: 'The class the upload was opened from, such as "CHEM 1010"',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  course?: string;
+}
+
+export class BackworkSortedFileDto {
+  @ApiProperty()
+  ref: string;
+
+  @ApiProperty({ type: BackworkFieldsDto })
+  fields: object;
+
+  @ApiProperty({
+    enum: BACKWORK_UNSURE_KEYS,
+    isArray: true,
+    description: 'The details among `fields` that are guesses',
+  })
+  unsure: string[];
+}
+
+export class SortBackworkFilesResponseDto {
+  @ApiProperty({
+    enum: BACKWORK_AI_STATUSES,
+    description: AI_STATUS_DESCRIPTION,
+  })
+  status: string;
+
+  @ApiProperty({
+    type: [BackworkSortedFileDto],
+    description: 'A file that could not be sorted is left out',
+  })
+  files: BackworkSortedFileDto[];
+}
+
+export class BackworkNamesPageDto {
+  @ApiProperty({
+    maxLength: MAX_REF_LENGTH,
+    description:
+      "The caller's own name for the page, sent back with its answer",
+  })
+  @IsString()
+  @MaxLength(MAX_REF_LENGTH)
+  ref: string;
+
+  @ApiProperty({
+    maxLength: MAX_BACKWORK_NAME_PAGE_CHARS,
+    description: 'The page as a JPEG, base64, without a data: prefix',
+  })
+  @IsString()
+  @MaxLength(MAX_BACKWORK_NAME_PAGE_CHARS)
+  @Matches(/^\/9j\//, { message: 'image must be a base64 JPEG' })
+  image: string;
+
+  @ApiProperty({ description: "The picture's width in pixels", maximum: 2000 })
+  @IsInt()
+  @Min(1)
+  @Max(2000)
+  width: number;
+
+  @ApiProperty({ description: "The picture's height in pixels", maximum: 2000 })
+  @IsInt()
+  @Min(1)
+  @Max(2000)
+  height: number;
+}
+
+export class FindBackworkNamesDto {
+  @ApiProperty({
+    type: [BackworkNamesPageDto],
+    maxItems: MAX_BACKWORK_NAME_PAGES,
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_NAME_PAGES)
+  @ValidateNested({ each: true })
+  @Type(() => BackworkNamesPageDto)
+  pages: BackworkNamesPageDto[];
+}
+
+export class BackworkNameBoxDto {
+  @ApiProperty({ description: "Share of the page's width from its left" })
+  x: number;
+
+  @ApiProperty({ description: "Share of the page's height from its top" })
+  y: number;
+
+  @ApiProperty()
+  width: number;
+
+  @ApiProperty()
+  height: number;
+}
+
+export class BackworkNamesFoundDto {
+  @ApiProperty()
+  ref: string;
+
+  @ApiProperty({ type: [BackworkNameBoxDto] })
+  boxes: BackworkNameBoxDto[];
+
+  @ApiProperty({
+    description:
+      'False when something on the page may be a name and could not be read, so a person should look',
+  })
+  sure: boolean;
+
+  @ApiProperty({
+    description: 'Someone wrote answers, working or a score on it',
+  })
+  filled_in: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "What its printed top says it is, without anyone's name",
+  })
+  heading: string | null;
+}
+
+export class FindBackworkNamesResponseDto {
+  @ApiProperty({
+    enum: BACKWORK_AI_STATUSES,
+    description: AI_STATUS_DESCRIPTION,
+  })
+  status: string;
+
+  @ApiProperty({
+    type: [BackworkNamesFoundDto],
+    description: 'A page that could not be read is left out',
+  })
+  pages: BackworkNamesFoundDto[];
 }

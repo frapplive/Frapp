@@ -888,6 +888,7 @@ export interface Database {
           p_id: string;
           p_storage_path: string;
           p_file_hash: string;
+          p_unseen?: boolean;
         };
         Returns: BackworkResource[];
       };

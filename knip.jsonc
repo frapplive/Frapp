@@ -76,6 +76,12 @@
       // Small suites tests/shared-worker.spec.ts runs in a vitest of their own.
       "entry": ["tests/shared-worker/**/*.{ts,tsx}"],
     },
+    "packages/redact": {
+      // The phone's page, which scripts/build-page.cjs bundles by path.
+      "entry": ["src/page.ts"],
+      "includeEntryExports": true,
+      "eslint": { "config": ["eslint.config.mjs"] },
+    },
     "packages/theme": {
       "includeEntryExports": true,
       "eslint": { "config": ["eslint.config.mjs"] },

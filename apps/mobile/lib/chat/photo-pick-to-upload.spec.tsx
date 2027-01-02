@@ -12,6 +12,8 @@ import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import { createTickBatcher } from "@repo/hooks/tick-batch";
 import { pickChatPhotos, uploadChatPick } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
+import { chatNetworkState } from "./chat-network-state";
 import { dropAllStagedPhotos } from "./staged-photos";
 import { useStagedPhotos } from "./use-staged-photos";
 
@@ -111,14 +113,16 @@ async function pickInto(
     "ch1",
     picked.photos,
     result.current.requestUrls,
-    { forThread, removed: removed.map(({ signal }) => signal) },
+    {
+      net: chatNetworkState,
+      forThread,
+      removed: removed.map(({ signal }) => signal),
+    },
   );
   act(() =>
     result.current.tray.addPhotos(
       picked.photos.map((photo, index) => ({
-        previewUri: photo.previewUri,
-        width: photo.width,
-        height: photo.height,
+        ...photo,
         upload: uploads[index]!,
         cancel: () => removed[index]!.abort(),
       })),
@@ -158,8 +162,8 @@ describe("a chat pick, from the picker to ready to send (#8708)", () => {
       error: { statusCode: 503, message: "Unavailable" },
     });
     const { result } = renderTray();
-    await pickInto(result);
-    await waitFor(() => expect(statuses(result)).toEqual(["failed", "failed"]));
+    await act(() => failingOnline(() => pickInto(result)));
+    expect(statuses(result)).toEqual(["failed", "failed"]);
 
     const [first] = result.current.tray.photos;
     act(() => result.current.tray.retryPhoto(first!.key));

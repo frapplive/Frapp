@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  collectFromDrop,
-  collectFromList,
-  isPdfFile,
-  relativePath,
-} from "./collect-files";
+import { collectFromDrop, relativePath } from "./collect-files";
 
 function file(name: string, type = "") {
   return new File(["x"], name, { type });
@@ -47,22 +42,6 @@ function dropItem(entry: unknown) {
 }
 
 describe("collect-files", () => {
-  it("recognises PDFs by type or extension", () => {
-    expect(isPdfFile(file("exam.PDF"))).toBe(true);
-    expect(isPdfFile(file("scan", "application/pdf"))).toBe(true);
-    expect(isPdfFile(file("notes.docx"))).toBe(false);
-  });
-
-  it("counts what it skips from a picker", () => {
-    const result = collectFromList([
-      file("a.pdf"),
-      file("b.png", "image/png"),
-      file("c.pdf"),
-    ]);
-    expect(result.files.map((f) => f.name)).toEqual(["a.pdf", "c.pdf"]);
-    expect(result.skipped).toBe(1);
-  });
-
   it("walks nested folders past the reader's batch size, in disk order", async () => {
     const folder = dirEntry("CSCI 1200", [
       fileEntry(file("Exam 10.pdf")),
@@ -78,28 +57,26 @@ describe("collect-files", () => {
       dropItem(fileEntry(file("loose.pdf"))),
     ]);
     expect(result.files.map((f) => f.name)).toEqual([
+      "cover.jpg",
       "Exam 2.pdf",
       "Exam 10.pdf",
       "Quiz 1.pdf",
       "loose.pdf",
     ]);
-    // The cover image is counted; Finder's .DS_Store is dropped unseen.
-    expect(result.skipped).toBe(1);
   });
 
-  it("keeps every type a `keep` allows, with each file's folder path (#2242)", async () => {
+  it("gives each file its folder path (#2242)", async () => {
     const folder = dirEntry("Exec", [
       fileEntry(file("Budget.xlsx")),
       dirEntry("2025", [fileEntry(file("Minutes 10-12.docx"))]),
       fileEntry(file("Thumbs.db")),
       fileEntry(file("._Budget.xlsx")),
     ]);
-    const result = await collectFromDrop([dropItem(folder)], () => true);
+    const result = await collectFromDrop([dropItem(folder)]);
     expect(result.files.map(relativePath)).toEqual([
       "Exec/2025/Minutes 10-12.docx",
       "Exec/Budget.xlsx",
     ]);
-    expect(result.skipped).toBe(0);
   });
 
   it("reads a picked folder's path from the browser, and a lone file's name", () => {
@@ -125,31 +102,39 @@ describe("collect-files", () => {
       Object.defineProperty(f, "webkitRelativePath", { value: "" });
       return { kind: "file", getAsFile: () => f };
     };
-    const result = await collectFromDrop([loose("exam 10.pdf"), loose("exam 2.pdf")]);
-    expect(result.files.map((f) => f.name)).toEqual(["exam 2.pdf", "exam 10.pdf"]);
+    const result = await collectFromDrop([
+      loose("exam 10.pdf"),
+      loose("exam 2.pdf"),
+    ]);
+    expect(result.files.map((f) => f.name)).toEqual([
+      "exam 2.pdf",
+      "exam 10.pdf",
+    ]);
   });
 
-  it("counts an unreadable file and keeps the rest of the folder", async () => {
+  it("names an unreadable file and keeps the rest of the folder", async () => {
     const broken = {
       isFile: true,
       isDirectory: false,
       name: "locked.pdf",
-      file: (_ok: unknown, fail: (err: unknown) => void) => fail(new Error("NotReadableError")),
+      file: (_ok: unknown, fail: (err: unknown) => void) =>
+        fail(new Error("NotReadableError")),
     };
     const result = await collectFromDrop([
       dropItem(dirEntry("Exams", [broken, fileEntry(file("Exam 1.pdf"))])),
     ]);
     expect(result.files.map((f) => f.name)).toEqual(["Exam 1.pdf"]);
-    expect(result.unreadable).toBe(1);
+    expect(result.unreadable).toEqual(["locked.pdf"]);
   });
 
-  it("counts a folder the browser won't list and keeps the rest of the drop", async () => {
+  it("names a folder the browser won't list and keeps the rest of the drop", async () => {
     const locked = {
       isFile: false,
       isDirectory: true,
       name: "Locked",
       createReader: () => ({
-        readEntries: (_ok: unknown, fail: (err: unknown) => void) => fail(new Error("NotReadableError")),
+        readEntries: (_ok: unknown, fail: (err: unknown) => void) =>
+          fail(new Error("NotReadableError")),
       }),
     };
     const result = await collectFromDrop([
@@ -157,6 +142,6 @@ describe("collect-files", () => {
       dropItem(fileEntry(file("Exam 1.pdf"))),
     ]);
     expect(result.files.map((f) => f.name)).toEqual(["Exam 1.pdf"]);
-    expect(result.unreadable).toBe(1);
+    expect(result.unreadable).toEqual(["Locked"]);
   });
 });

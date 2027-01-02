@@ -314,6 +314,19 @@ describe("the composer model", () => {
     ).toBe("ready");
   });
 
+  it("sends ahead of its uploads in a conversation, a failed one too, but never ahead of a pick (#9543)", () => {
+    const ahead = { text: "hi", files: 2, sendsAhead: true };
+    expect(at({ ...ahead, uploading: true }).send.state).toBe("ready");
+    expect(at({ ...ahead, failed: [{ photo: true }] }).send.state).toBe(
+      "ready",
+    );
+    const picking = at({ ...ahead, coming: true });
+    expect(picking.send.state).toBe("off");
+    expect(picking.send.why).toBe(COMPOSER_WORDS.stillUploading);
+    // And a pick under way is a photo before it is a file, so no card joins.
+    expect(at({ coming: true }).addsCards).toBe(false);
+  });
+
   it("names Send Save, with a check, while editing", () => {
     const model = at({ text: COMPOSER_STATE_WORDS.edited, target: "edit" });
     expect(model.send.glyph).toBe("save");

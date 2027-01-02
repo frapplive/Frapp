@@ -113,6 +113,7 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 | `house-scene` | The house on the sign-in and invite pages and the site's Chapters page, drawn on a canvas | The phone shows a page built from it, not its code |
 | `observability` | Event names, error codes, PostHog setup | `./next` is anonymous. `./identified-posthog` is for web and phone only |
 | `org-archetypes` | Module catalog, organization types and their vocabulary, and the config a new chapter starts from | |
+| `redact` | Reading a Backwork file on a member's own device, finding the names on it, covering them and making the new PDF | It needs a browser. Web runs it in the page and the phone in a WebView; only `./geometry` and `./page-asks` run in React Native |
 | `theme` | Design tokens | The old theme is still in it until the sweep. New UI uses `tokens.ts` and `frapp.css` |
 | `typescript-config` | Shared compiler settings | |
 | `ui` | The components both apps draw, one folder each | Import `@repo/ui/web/<name>` on web and `@repo/ui/phone/<name>` on the phone. Its `README.md` says how a component is laid out |

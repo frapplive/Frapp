@@ -281,7 +281,7 @@ describe("the new Frapp's gate on the phone", () => {
     act(() => onlineManager.setOnline(true));
   });
 
-  it("draws its own page for a member whose roles grant nothing", () => {
+  it("draws its own page for a member whose roles grant nothing", async () => {
     state.permissions = read({ permissions: [] });
     draw();
     expect(showsApp()).toBe(false);
@@ -294,7 +294,7 @@ describe("the new Frapp's gate on the phone", () => {
     expect((state.permissions as Read<unknown>).refetch).toHaveBeenCalledTimes(
       1,
     );
-    act(() => button("Sign out").props.onPress());
+    await act(async () => button("Sign out").props.onPress());
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });
 

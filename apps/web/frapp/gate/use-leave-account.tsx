@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
-import { bulkDropNotice } from "@/lib/backwork-bulk/session";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { SIGN_IN_PATH } from "../routes";
+import { uploadsDropNotice } from "../shell/confirm-drop-uploads";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 
@@ -23,8 +23,7 @@ export function useLeaveAccount({
 }) {
   const deleteAccount = useDeleteAccount();
   const [asking, setAsking] = useState(false);
-  // What Bulk upload would drop with the account, read as the question opens
-  // (#3499), as today's Delete account says it.
+  // What would be dropped with the account, read as the question opens (#3499).
   const [dropLine, setDropLine] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<"sign-out" | "delete" | null>(null);
 
@@ -98,7 +97,7 @@ export function useLeaveAccount({
   return {
     signOut,
     askToDelete: () => {
-      setDropLine(bulkDropNotice("delete-account"));
+      setDropLine(uploadsDropNotice("delete-account"));
       setAsking(true);
     },
     leaving,

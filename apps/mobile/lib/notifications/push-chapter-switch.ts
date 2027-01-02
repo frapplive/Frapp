@@ -1,7 +1,11 @@
+import { confirmDropUploads } from "../backwork/session";
 import type { SelectChapterOptions } from "../select-chapter";
 
-/** How a push tap's switch to its own chapter ended (#3805). */
-export type PushChapterSwitch = "switched" | "refused" | "failed";
+/**
+ * How a push tap's switch to its own chapter ended (#3805). `stayed` is their
+ * own choice: it would have dropped files that aren't uploaded yet.
+ */
+export type PushChapterSwitch = "switched" | "stayed" | "refused" | "failed";
 
 type SelectChapter = (
   chapterId: string,
@@ -24,6 +28,7 @@ export async function switchToPushChapter(
   selectChapter: SelectChapter,
   chapterId: string,
 ): Promise<PushChapterSwitch> {
+  if (!(await confirmDropUploads("switch"))) return "stayed";
   for (let attempt = 0; attempt < 2; attempt++) {
     const outcome = { refused: false };
     const switched = await selectChapter(chapterId, {

@@ -14,6 +14,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
@@ -103,6 +104,7 @@ function Founding({
   const calls = useMemo<FoundCalls>(
     () => ({
       selectChapter: (id) => selectChapter(id),
+      mayLeave: () => confirmDropUploads("switch"),
       joinUrl: (token) => webJoinUrl(token),
       // An iPhone says when its sheet was closed with nothing sent. Android
       // answers the moment the sheet opens, which is as much as it knows.

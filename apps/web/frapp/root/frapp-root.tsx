@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { holdFoundingChoice } from "@repo/hooks/founding";
+import { stagedFiles } from "@/lib/chat/staged-files";
 import { AnalyticsProvider } from "@/lib/providers/analytics-provider";
 import { FrappProvider } from "@/lib/providers/frapp-client-provider";
 import { NetworkProvider } from "@/lib/providers/network-provider";
@@ -63,11 +64,12 @@ export function FrappRoot({
 }
 
 /**
- * What this tree keeps outside React for one account: the chapter picked to
- * start, which the next would found under its own name, and the search it was
- * picked from.
+ * What this tree keeps outside React for one account: the files still going
+ * up, which would be sent as the next, the chapter picked to start, which the
+ * next would found under its own name, and the search it was picked from.
  */
 function forgetLastAccount() {
+  stagedFiles.dropAll();
   holdFoundingChoice(null);
   placeInThisTab.write(null);
 }

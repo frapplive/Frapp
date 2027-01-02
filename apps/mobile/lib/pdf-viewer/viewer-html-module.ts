@@ -1,7 +1,6 @@
 /**
- * Web / default half of the viewer page's split (`viewer-html.ts`): the web
- * export has no WebView to draw it in, so it never carries the 2.4 MB page.
+ * Web / default half of the pdf.js pages' split (`viewer-html.ts`): the web
+ * export has no WebView to draw them in, so it never carries their 2.9 MB.
  */
-export function requireViewerHtml(): string | null {
-  return null;
-}
+export const requireViewerHtml = (): string | null => null;
+export const requireReaderHtml = (): string | null => null;

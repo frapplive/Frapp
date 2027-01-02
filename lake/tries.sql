@@ -244,7 +244,7 @@ ruled AS (
       WHEN waited > 5000 AND (
         what = 'screen' AND NOT after_a_slow_save
         -- These get 90 seconds, because a model answers or a whole file is copied.
-        OR what = 'write' AND NOT REGEXP_CONTAINS(name, r'^\w+ /v1/(ai/|google-drive-links$)')
+        OR what = 'write' AND NOT REGEXP_CONTAINS(name, r'^\w+ /v1/(ai/|backwork/(sort|find-names)$|google-drive-links$)')
       ) THEN 'slow'
       WHEN what = 'notification' AND how = 'failed' THEN 'wrong-screen'
       WHEN what = 'check' THEN 'check'

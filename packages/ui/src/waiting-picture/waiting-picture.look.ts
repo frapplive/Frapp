@@ -54,19 +54,6 @@ export const waitingPictureLook = look({
         color: "textMuted",
       },
     },
-    /** Grey until it is in, with the ring or the retry symbol in its middle. */
-    cover: {
-      base: {
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: "scrim",
-      },
-    },
     remove: {
       base: {
         position: "absolute",

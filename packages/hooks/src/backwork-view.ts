@@ -64,14 +64,12 @@ export const BACKWORK_WORDS = {
     `Zipped ${added} of ${total} files. Download the rest one at a time.`,
   zipTooLarge: `These files add up to more than ${MAX_BACKWORK_ZIP_LABEL}. Narrow the list, or download them one at a time.`,
   cantZip: "Couldn't make the zip",
-  /** The drafts line (§ Drafts and the Review Table, "On /backwork"). */
+  /** The drafts line (§ Drafts). */
   drafts: (count: number) =>
     count === 1
       ? "1 of your uploads is a draft only you can see"
       : `${count.toLocaleString("en-US")} of your uploads are drafts only you can see`,
   reviewDrafts: "Review and publish",
-  /** The phone keeps no drafts of its own, so they are finished on the web. */
-  finishOnWeb: "Finish them on the web",
   upload: "Upload",
   /**
    * An admin's clean-up list (`?view=backwork&panel=cleanup`, #7713): every

@@ -138,16 +138,16 @@ export interface IBackworkResourceRepository {
    */
   countByStoragePath(chapterId: string, storagePath: string): Promise<number>;
   /**
-   * Points a draft at a new, redacted stored file and removes
-   * `pages_unchecked` and `ai_fill` from its fields as they stand in the
-   * database, leaving every other key (#5237), only while it is the
-   * uploader's draft. Null when it isn't.
+   * Points a draft at a new, redacted stored file, sets or removes
+   * `pages_unchecked` by whether it is `unseen`, and removes `ai_fill`, from
+   * its fields as they stand in the database, leaving every other key (#5237),
+   * only while it is the uploader's draft. Null when it isn't.
    */
   replaceDraftFile(
     id: string,
     chapterId: string,
     uploaderId: string,
-    file: { storage_path: string; file_hash: string },
+    file: { storage_path: string; file_hash: string; unseen: boolean },
   ): Promise<BackworkResource | null>;
   /**
    * Writes the resolved columns and clears `draft_fields`, only while the row

@@ -1,4 +1,4 @@
-import { scrollbar, size } from "@repo/theme/phone";
+import { scrollbar, size, space } from "@repo/theme/phone";
 import { CONTROL_WORDS } from "@repo/validation";
 import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -13,19 +13,23 @@ import {
   OptionBody,
   sheetRow,
 } from "../menu-row/menu-row.phone";
+import { IconButton } from "../icon-button/icon-button.phone";
 import { usePickerList } from "../picker-opens/picker-opens.phone";
 import { PickerPill, type PickerSize } from "../picker-pill/picker-pill.phone";
 import { pressTag } from "../press-name/press-name.phone";
 import { SheetSearch } from "../sheet/sheet.phone";
 import {
+  AGREE_WORD,
   matchingOptions,
   PICKER_SEARCH_PAST,
   pickedOption,
   type PickerListSaid,
   pickerListOf,
+  type PickerOneSaid,
   type PickerOption,
   type PickerSaid,
   pickOne,
+  pillSays,
 } from "./picker.model";
 
 export { matchingOptions, PICKER_SEARCH_PAST };
@@ -41,12 +45,17 @@ type Opens = {
 function PillAndList({
   label,
   options,
+  searches = false,
+  shown,
+  guess = false,
   list,
   ...pill
 }: Opens &
   Omit<PickerSaid<string>, "options"> & {
     options: { length: number };
+    searches?: boolean;
     shown: string | null;
+    guess?: boolean;
     lead?: ReactNode;
     list: (beside: boolean, close: () => void) => ReactNode;
   }) {
@@ -54,7 +63,7 @@ function PillAndList({
   const picker = usePickerList({
     label,
     anchor,
-    short: options.length <= PICKER_SEARCH_PAST,
+    short: !searches && options.length <= PICKER_SEARCH_PAST,
     list,
   });
   return (
@@ -62,6 +71,7 @@ function PillAndList({
       <View ref={anchor} collapsable={false} style={styles.anchor}>
         <PickerPill
           {...pill}
+          {...pillSays(shown, guess)}
           label={label}
           held={picker.isOpen}
           onPress={picker.open}
@@ -85,13 +95,14 @@ function PillAndList({
 export function Picker<T extends string>({
   value,
   onChange,
+  onAgree,
   says,
   lead,
+  search,
+  adds,
   ...opens
-}: PickerSaid<T> &
+}: PickerOneSaid<T> &
   Opens & {
-    value: T | null;
-    onChange: (value: T) => void;
     /**
      * What the pill says for the picked option, where it isn't the option's
      * own words: a search's From reads "From: Jordan" on the pill and "Jordan"
@@ -103,21 +114,40 @@ export function Picker<T extends string>({
   }) {
   const { options } = opens;
   const { current, shown } = pickedOption(options, value, says);
-  return (
+  const guess = !!shown && !!onAgree;
+  const picker = (
     <PillAndList
       {...opens}
+      searches={search !== undefined}
       shown={shown}
+      guess={guess}
       lead={lead ?? current?.lead}
       list={(beside, close) => (
         <PickOne
           value={value}
           options={options}
+          search={search}
+          adds={adds}
           onChange={onChange}
+          onAgree={onAgree}
           beside={beside}
           close={close}
         />
       )}
     />
+  );
+  if (!guess) return picker;
+  return (
+    <View style={styles.guess}>
+      {picker}
+      <IconButton
+        symbol="check"
+        size="small"
+        label={`${AGREE_WORD}: ${shown}`}
+        track={AGREE_WORD}
+        onPress={onAgree}
+      />
+    </View>
   );
 }
 
@@ -127,16 +157,18 @@ export function Picker<T extends string>({
  */
 export function PickOne<T extends string>({
   onChange,
+  onAgree,
   close,
   ...list
 }: Omit<ComponentProps<typeof PickerList<T>>, "onPick"> & {
   onChange: (value: T) => void;
+  onAgree?: () => void;
   close: () => void;
 }) {
   return (
     <PickerList
       {...list}
-      onPick={pickOne({ value: list.value, onChange, close })}
+      onPick={pickOne({ value: list.value, onChange, onAgree, close })}
     />
   );
 }
@@ -309,6 +341,12 @@ const styles = StyleSheet.create({
   // Never past what holds it: a long value is cut inside the pill.
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   beside: { flexShrink: 1 },
+  guess: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1],
+    maxWidth: "100%",
+  },
   // With a search line the list keeps one height, so the sheet holds still
   // while what is typed narrows it.
   searched: { height: size.pickerList },

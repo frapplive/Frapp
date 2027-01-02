@@ -1,346 +1,563 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { formatBytes } from "@repo/formatting";
+import { router } from "expo-router";
 import {
-  BACKWORK_COPY_LABELS,
-  BACKWORK_UPLOAD_WORDS as WORDS,
-  EMPTY_BACKWORK_FIELDS,
-  backworkCourseKey,
-  backworkFileUnmet,
-  backworkViewer,
-  backworkYears,
-  useActiveChapterId,
-  useConfirmBackworkUpload,
-  useRequestBackworkUploadUrl,
+  BACKWORK_UPLOAD_WORDS as W,
+  RESOURCES_WORDS,
   type BackworkCourseFields,
-  type BackworkFields,
+  type BackworkPill,
 } from "@repo/hooks";
-import { titleFromFilename } from "@repo/hooks/document-file-upload";
+import type { BackworkBatch } from "@repo/hooks/backwork-batch";
 import { fileKind } from "@repo/hooks/document-library";
-import {
-  readKeptDraft,
-  useKeptDraftKeys,
-  useKeptFormDraft,
-} from "@repo/hooks/kept-drafts";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, radius, size, space, text } from "@repo/theme/phone";
+import { AddButton } from "@repo/ui/phone/add-button";
 import { Button } from "@repo/ui/phone/button";
+import { Checkbox } from "@repo/ui/phone/checkbox";
+import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
-import { Field, TextField } from "@repo/ui/phone/field";
-import { TypeRow } from "@repo/ui/phone/form-row";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { FoldLine } from "@repo/ui/phone/fold-line";
 import { Group } from "@repo/ui/phone/group";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Picker } from "@repo/ui/phone/picker";
+import { MoreMenu } from "@repo/ui/phone/menu";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { Row } from "@repo/ui/phone/row";
-import { Choice } from "@repo/ui/phone/segments";
-import { errorToast, toast } from "@repo/ui/phone/toast";
-import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { errorToast } from "@repo/ui/phone/toast";
+import { CONTROL_WORDS } from "@repo/validation";
+import type { PhoneFile } from "@/lib/backwork/device";
 import {
-  ASSIGNMENT_TYPES,
-  DOCUMENT_VARIANTS,
-  SEMESTERS,
-  guardIntDraft,
-  isUnredactedStudentCopy,
-} from "@repo/validation";
-import type { PickedImage } from "@/lib/chat/attachment-upload";
-import {
-  PICKED_FOR_BACKWORK,
-  uploadBackworkFile,
-} from "@/lib/more/backwork-upload";
-import {
-  canPickFiles,
-  pickDocumentFile,
-  pickDocumentPhoto,
-} from "@/lib/more/document-upload";
+  pickBackworkFiles,
+  pickBackworkPhotos,
+  type BackworkPick,
+} from "@/lib/backwork/pick";
+import { asRoute } from "@/lib/href";
+import { canPickFiles } from "@/lib/more/document-upload";
+import { useMeetGate } from "../ask/meet-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { useShellAccess } from "../shell/use-shell-access";
+import { backworkUploadFilePath } from "../shell/places";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
+import {
+  BackworkUploadGate,
+  DetailPill,
+  UploadLoading,
+  removal,
+  rowPill,
+  useUpload,
+  type Upload,
+  type UploadRow,
+} from "./backwork-upload";
 import { FileLead } from "./resource-rows";
 
-/** A cleared pick: a list's value can't be blank. */
-const NONE = "\u0000none";
-
-/** Whether a copy is one only web can take, with its names covered. */
-const onWeb = (copy: string) => isUnredactedStudentCopy(copy, false);
-
-/** The copies as the concept orders them: the two the phone takes come first. */
-const COPIES = [...DOCUMENT_VARIANTS]
-  .sort((a, b) => Number(onWeb(a)) - Number(onWeb(b)))
-  .map((value) => ({ value, label: BACKWORK_COPY_LABELS[value] }));
-
-/** What the form holds, and keeps when it is swiped away. */
-type Held = { file: PickedImage | null; fields: BackworkFields };
+/** A section longer than this shows its first few. */
+const FOLDS_PAST = 8;
+const SHOWN_FOLDED = 4;
 
 /**
- * Upload backwork on the phone: one file and its details, filed for the
- * chapter as it is. Web's page does many at once, covers names and keeps
- * drafts; a Student copy needs its names covered, so it is pointed there.
+ * Add to Backwork on the phone (`spec/behavior/backwork.md` § Sorting an
+ * upload): what every file shares in one place, the files that need a person,
+ * and the rest by kind. Web's page, one column of it; a file opens over it.
  */
 export function BackworkUploadScreen({
   course,
-  onClose,
 }: {
-  /** The class it was opened from, filled in. */
+  /** The class it was opened from, filled in for what is added. */
   course: BackworkCourseFields | null;
-  onClose: () => void;
 }) {
-  const { access } = useShellAccess();
-  const { hold } = usePaidWriteHold();
-  const requestUploadUrl = useRequestBackworkUploadUrl();
-  const confirmUpload = useConfirmBackworkUpload();
-  const chapterId = useActiveChapterId();
-  const [start] = useState<Held>(() => ({
-    file: null,
-    fields: { ...EMPTY_BACKWORK_FIELDS, ...course },
-  }));
-  // Left for one class, it is found again from that class and not another.
-  const form = `backwork-upload:${backworkCourseKey(course) ?? ""}`;
-  const keys = useKeptDraftKeys();
-  const [opening] = useState(() => readKeptDraft<Held>(keys.draft(form)));
-  const [held, setHeld] = useState(opening ?? start);
-  const kept = useKeptFormDraft(form, true, held, {
-    restoredAtMount: opening !== undefined,
-  });
-  const { file, fields } = held;
-  const [sending, setSending] = useState(false);
-  const shown = useRef(true);
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
-  const changed = JSON.stringify(held) !== JSON.stringify(start);
-  const guard = useUnsavedGuard({ changed: changed && !sending });
-
-  if (access.permissions && !backworkViewer(access.permissions).uploads) {
-    return (
-      <Screen header={<Header title={WORDS.title} />}>
-        <EmptyLine line={WORDS.noRole} />
-      </Screen>
-    );
-  }
-
-  const set = (change: Partial<BackworkFields>) =>
-    setHeld((now) => ({ ...now, fields: { ...now.fields, ...change } }));
-
-  const pick = async (from: "file" | "photo") => {
-    const picked = await (from === "file"
-      ? pickDocumentFile(PICKED_FOR_BACKWORK)
-      : pickDocumentPhoto(PICKED_FOR_BACKWORK));
-    if (picked.status === "refused") {
-      errorToast({ line: picked.reason, track: "backwork-upload: file" });
-    }
-    if (picked.status !== "picked") return;
-    // The file's own name, until someone writes a better one.
-    setHeld((now) => ({
-      file: picked.image,
-      fields: {
-        ...now.fields,
-        title:
-          now.fields.title.trim() || titleFromFilename(picked.image.filename),
-      },
-    }));
-  };
-  // The name it gave goes with it, so the next file gives its own.
-  const removeFile = () =>
-    setHeld((now) => ({
-      file: null,
-      fields: {
-        ...now.fields,
-        title:
-          now.file && now.fields.title === titleFromFilename(now.file.filename)
-            ? ""
-            : now.fields.title,
-      },
-    }));
-
-  const send = async () => {
-    if (!file || sending) return;
-    setSending(true);
-    kept.hold();
-    const result = await uploadBackworkFile(file, fields, {
-      chapterId,
-      requestUploadUrl: requestUploadUrl.mutateAsync,
-      confirm: confirmUpload.mutateAsync,
-    });
-    if (result.status === "uploaded") {
-      kept.drop();
-      toast({
-        line: WORDS.uploaded(result.title),
-        track: "backwork-upload: uploaded",
-      });
-      if (shown.current) onClose();
-      return;
-    }
-    kept.release();
-    errorToast({ line: result.reason, track: "backwork-upload: failed" });
-    setSending(false);
-  };
-
-  const typed = (key: keyof BackworkFields, label: string) => (
-    <Field label={label}>
-      <TextField
-        value={fields[key]}
-        onChangeText={(value) => set({ [key]: value })}
-        disabled={sending}
-        returnKeyType="done"
-      />
-    </Field>
-  );
-  const picked = (
-    key: keyof BackworkFields,
-    label: string,
-    values: readonly string[],
-  ) => (
-    <Row
-      title={label}
-      trailing={
-        <Picker
-          size="small"
-          label={label}
-          placeholder={WORDS.pick}
-          value={fields[key] || null}
-          disabled={sending}
-          options={[
-            // Only once there is a pick to take back.
-            ...(fields[key] ? [{ value: NONE, label: WORDS.none }] : []),
-            ...values.map((value) => ({ value, label: value })),
-          ]}
-          onChange={(value) => set({ [key]: value === NONE ? "" : value })}
+  return (
+    <BackworkUploadGate>
+      {(whose) => (
+        // An upload never carries over to another chapter or account.
+        <Workspace
+          key={`${whose.userId}:${whose.chapterId}`}
+          whose={whose}
+          course={course}
         />
-      }
-    />
+      )}
+    </BackworkUploadGate>
   );
+}
 
+function Workspace({
+  whose,
+  course,
+}: {
+  whose: Parameters<typeof useUpload>[0];
+  course: BackworkCourseFields | null;
+}) {
+  const { batch, setOnScreen, upload } = useUpload(whose);
+  const { hold } = usePaidWriteHold();
+  useEffect(() => {
+    setOnScreen(true);
+    return () => setOnScreen(false);
+  }, [setOnScreen]);
+
+  const add = (pick: () => Promise<BackworkPick>) => async () => {
+    const { files, turnedAway, failed } = await pick();
+    if (failed) errorToast({ line: failed, track: "backwork-upload: pick" });
+    batch.add(files, course, turnedAway);
+  };
+  const ways = [
+    ...(canPickFiles()
+      ? [
+          {
+            label: W.addFiles,
+            track: "Add backwork files",
+            icon: "document" as const,
+            onSelect: add(pickBackworkFiles),
+          },
+        ]
+      : []),
+    {
+      label: W.addPhotos,
+      track: "Add backwork photos",
+      icon: "photo" as const,
+      onSelect: add(pickBackworkPhotos),
+    },
+  ];
+
+  const { view, drafts } = upload;
+  const empty = view.total === 0;
+  const [first, second] = ways;
   return (
     <Screen
-      bar={{
-        onCancel: sending
-          ? undefined
-          : () =>
-              guard.attempt(() => {
-                kept.drop();
-                onClose();
-              }),
-        main: {
-          label: WORDS.upload,
-          symbol: "upload",
-          unmet: hold ?? backworkFileUnmet(fields, { picked: file !== null }),
-          pending: sending,
-          onPress: () => void send(),
-        },
-      }}
-      header={<Header title={WORDS.title} />}
-    >
-      <View style={styles.form}>
-        {kept.restored ? (
-          <View style={styles.inset}>
-            <DraftRestored
-              disabled={sending}
-              onDiscard={() => {
-                kept.discard();
-                setHeld(start);
-              }}
-            />
-          </View>
-        ) : null}
-        {file ? (
-          <Group>
-            <Row
-              lead={
-                <FileLead kind={fileKind({ content_type: file.contentType })} />
-              }
-              title={file.filename}
-              meta={formatBytes(file.byteSize)}
-              trailing={
-                sending ? undefined : (
-                  <IconButton
-                    size="small"
-                    symbol="close"
-                    label={WORDS.removeFile}
-                    onPress={removeFile}
-                  />
-                )
-              }
-            />
-          </Group>
-        ) : (
-          <View style={styles.adds}>
-            {canPickFiles() ? (
-              <Button
-                symbol="plus"
-                label={WORDS.chooseFile}
-                onPress={() => void pick("file")}
+      bar={
+        empty
+          ? {
+              main: {
+                label: first!.label,
+                track: first!.track,
+                unmet: hold,
+                onPress: () => void first!.onSelect(),
+              },
+              options: second && [
+                {
+                  label: second.label,
+                  track: second.track,
+                  symbol: second.icon,
+                  unmet: hold,
+                  onPress: () => void second.onSelect(),
+                },
+              ],
+            }
+          : {
+              main: {
+                label: W.publish(view.ready.length),
+                track: "Publish backwork",
+                unmet: hold ?? upload.unmet,
+                pending: upload.publishing,
+                onPress: upload.publish,
+              },
+            }
+      }
+      header={
+        <Header
+          title={W.title}
+          aside={
+            empty || hold ? undefined : (
+              <AddButton
+                label={W.addFiles}
+                adds={ways}
+                surface="plain"
+                size="large"
               />
-            ) : null}
-            <Button
-              symbol="photo"
-              label={WORDS.choosePhoto}
-              onPress={() => void pick("photo")}
-            />
-          </View>
-        )}
-        <View style={styles.inset}>
-          {typed("title", WORDS.titleField)}
-          <View style={styles.pair}>
-            <View style={styles.half}>
-              {typed("department_code", WORDS.department)}
-            </View>
-            <View style={styles.half}>
-              {typed("course_number", WORDS.courseNumber)}
-            </View>
-          </View>
-          {typed("professor_name", WORDS.professor)}
-        </View>
-        <Group>
-          {picked("semester", WORDS.semester, SEMESTERS)}
-          {picked("year", WORDS.year, backworkYears(new Date()))}
-          {picked("assignment_type", WORDS.kind, ASSIGNMENT_TYPES)}
-          <TypeRow
-            title={WORDS.number}
-            kind="number"
-            placeholder={WORDS.none}
-            value={fields.assignment_number}
-            onChange={(value) => {
-              const number = guardIntDraft(value);
-              if (number !== undefined) set({ assignment_number: number });
-            }}
+            )
+          }
+        />
+      }
+    >
+      <View style={styles.page}>
+        {empty && drafts.isPending ? <UploadLoading /> : null}
+        {drafts.isError ? (
+          <ErrorCard
+            title={W.cantLoadDrafts}
+            error={drafts.error}
+            retrying={drafts.isFetching}
+            onRetry={() => void drafts.refetch()}
           />
-        </Group>
-        <View style={styles.inset}>
-          <Field label={WORDS.copy}>
-            <Choice
-              track="backwork-upload: copy"
-              label={WORDS.copy}
-              options={COPIES}
-              value={
-                (fields.document_variant || null) as
-                  (typeof COPIES)[number]["value"] | null
-              }
-              onChange={(value) => set({ document_variant: value })}
-            />
-          </Field>
-          {onWeb(fields.document_variant) ? (
-            <Text style={styles.line}>{WORDS.studentCopyOnWebLine}</Text>
-          ) : null}
-        </View>
+        ) : null}
+        {empty && drafts.data && view.notAdded.length === 0 ? (
+          <EmptyLine line={W.nothingYet} />
+        ) : null}
+        <UploadList upload={upload} batch={batch} />
       </View>
-      {guard.dialog}
     </Screen>
   );
 }
 
+function UploadList({
+  upload,
+  batch,
+}: {
+  upload: Upload;
+  batch: BackworkBatch<PhoneFile>;
+}) {
+  const { state, view, selected } = upload;
+  const { progress } = state;
+  const many = view.groups.length > 1;
+  const section = (
+    heading: string,
+    rows: readonly UploadRow[],
+    warn = false,
+  ) => (
+    <FileSection heading={heading} rows={rows} upload={upload} warn={warn} />
+  );
+  return (
+    <>
+      {progress ? (
+        <AtInset>
+          <View style={styles.progress} accessibilityLiveRegion="polite">
+            <View style={styles.fill}>
+              <ProgressBar
+                share={progress.done / progress.total}
+                tone="frapp"
+              />
+            </View>
+            <Text style={styles.quiet}>
+              {W.progress(progress.done, progress.total)}
+            </Text>
+          </View>
+        </AtInset>
+      ) : null}
+      {selected.length > 0 ? (
+        <SharedBlock
+          title={W.forSelected(selected.length)}
+          pills={upload.selectedPills()}
+          action={
+            <>
+              <MoreMenu
+                label={CONTROL_WORDS.more}
+                size="small"
+                entries={[
+                  removal(
+                    batch,
+                    selected.map(({ id }) => id),
+                    upload.clearPicked,
+                  ),
+                ]}
+              />
+              <IconButton
+                symbol="close"
+                size="small"
+                label={W.clearSelected}
+                onPress={upload.clearPicked}
+              />
+            </>
+          }
+        />
+      ) : null}
+      {/* The picked ones' own block stands in for the one over every file. */}
+      {many || selected.length > 0 || view.total === 0 ? null : (
+        <SharedBlock
+          title={W.forAll}
+          count={W.files(view.total)}
+          pills={upload.shared(view.order)}
+        />
+      )}
+      {upload.canSort ? <SortButton onSort={() => batch.sortAgain()} /> : null}
+      {view.check.length > 0 ? section(W.checkThese, view.check, true) : null}
+      {view.groups.map((group) => (
+        <Fragment key={group.key}>
+          {many && group.code ? (
+            <SharedBlock
+              title={W.forClass(group.code)}
+              count={W.files(group.items.length)}
+              pills={upload.shared(group.items)}
+            />
+          ) : null}
+          {group.sections.map(({ key, heading, rows }) => (
+            <Fragment key={key}>{section(heading, rows)}</Fragment>
+          ))}
+        </Fragment>
+      ))}
+      <NotAdded upload={upload} batch={batch} />
+    </>
+  );
+}
+
+function SharedBlock({
+  title,
+  count,
+  pills,
+  action,
+}: {
+  title: string;
+  count?: string;
+  pills: readonly BackworkPill[];
+  action?: ReactNode;
+}) {
+  return (
+    <AtInset>
+      <View style={styles.block}>
+        <View style={styles.blockTop}>
+          <Text style={styles.blockTitle} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={[styles.quiet, styles.fill]}>{count}</Text>
+          {action}
+        </View>
+        <View style={styles.pills}>
+          {pills.map((pill) => (
+            <DetailPill key={pill.detail} pill={pill} />
+          ))}
+        </View>
+      </View>
+    </AtInset>
+  );
+}
+
+/** Where Frapp Intelligence hasn't sorted them: it waits for a yes, or failed. */
+function SortButton({ onSort }: { onSort: () => void }) {
+  const { ensureConsent, consentSheet } = useMeetGate();
+  return (
+    <AtInset>
+      <Button
+        label={W.sort}
+        symbol="suggested"
+        onPress={async () => {
+          if (await ensureConsent()) onSort();
+        }}
+      />
+      {consentSheet}
+    </AtInset>
+  );
+}
+
+function FileSection({
+  heading,
+  rows,
+  upload,
+  warn,
+}: {
+  heading: string;
+  rows: readonly UploadRow[];
+  upload: Upload;
+  warn: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const ids = rows.map(({ item }) => item.id);
+  const long = rows.length > FOLDS_PAST;
+  const picking = upload.selected.length > 0;
+  return (
+    <View style={styles.section}>
+      <SectionHeader
+        title={heading}
+        count={rows.length}
+        countTone={warn ? "warn" : undefined}
+        action={
+          picking ? (
+            <View style={styles.selectAll}>
+              <Checkbox
+                track="Select all"
+                wordless
+                checked={ids.every((id) => upload.picked.has(id))}
+                onCheckedChange={(on) => upload.pick(ids, on)}
+              >
+                {W.selectAll(heading)}
+              </Checkbox>
+            </View>
+          ) : undefined
+        }
+      />
+      <Group>
+        {(long && !all ? rows.slice(0, SHOWN_FOLDED) : rows).map((row) => (
+          <FileRow
+            key={row.item.id}
+            row={row}
+            upload={upload}
+            picked={upload.picked.has(row.item.id)}
+            picking={picking}
+          />
+        ))}
+      </Group>
+      {long ? (
+        <FoldLine
+          label={all ? W.showFewer : W.showMore(rows.length - SHOWN_FOLDED)}
+          track="Show more files"
+          open={all}
+          onPress={() => setAll(!all)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const kindOf = (name: string, contentType: string | null = null) =>
+  fileKind({ content_type: contentType, storage_path: name });
+
+function FileRow({
+  row,
+  upload,
+  picked,
+  picking,
+}: {
+  row: UploadRow;
+  upload: Upload;
+  picked: boolean;
+  /** Some file is picked, so a press picks and every row shows its box. */
+  picking: boolean;
+}) {
+  const { item, title } = row;
+  const { id, file } = item;
+  const open = () => router.push(asRoute(backworkUploadFilePath(id)));
+  const pick = () => upload.pick([id], !picked);
+  return (
+    <Row
+      size="base"
+      track="Backwork upload file"
+      title={title}
+      meta={item.refusal ?? undefined}
+      lead={
+        picking ? undefined : (
+          <FileLead kind={kindOf(file.name, file.contentType)} />
+        )
+      }
+      leadControl={
+        picking ? (
+          <View style={styles.box}>
+            <Checkbox
+              track="Select file"
+              wordless
+              checked={picked}
+              onCheckedChange={pick}
+            >
+              {W.select(title)}
+            </Checkbox>
+          </View>
+        ) : undefined
+      }
+      onOpen={picking ? pick : open}
+      onHold={pick}
+      spokenActions={[{ label: RESOURCES_WORDS.select, onSelect: pick }]}
+      trailing={<RowEnd row={row} upload={upload} onOpen={open} />}
+    />
+  );
+}
+
+/** What the row asks, one thing at a time, or what it says apart. */
+function RowEnd({
+  row,
+  upload,
+  onOpen,
+}: {
+  row: UploadRow;
+  upload: Upload;
+  onOpen: () => void;
+}) {
+  const { item, doubts, page, notes, covered } = row;
+  const [doubt] = doubts;
+  if (doubt) {
+    return <DetailPill pill={rowPill(upload, row)(doubt.detail)} />;
+  }
+  if (page) {
+    return (
+      <Button
+        label={W.check(item.lookAt)}
+        track="Check page"
+        size="small"
+        onPress={onOpen}
+      />
+    );
+  }
+  return (
+    <View style={styles.end}>
+      {notes.length > 0 ? (
+        <Text style={styles.quiet} numberOfLines={1}>
+          {notes.join(" · ")}
+        </Text>
+      ) : null}
+      {covered === null ? null : (
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={item.covering ? W.covering : W.covered(covered)}
+        >
+          <Symbol name="hide" size="regular" tint={color.textMuted} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** What didn't go in, folded: each with why, and a way to try it again. */
+function NotAdded({
+  upload,
+  batch,
+}: {
+  upload: Upload;
+  batch: BackworkBatch<PhoneFile>;
+}) {
+  const [open, setOpen] = useState(false);
+  const { notAdded } = upload.view;
+  if (notAdded.length === 0) return null;
+  return (
+    <View style={styles.section}>
+      <FoldLine
+        label={W.notAdded(notAdded.length)}
+        track="Files not added"
+        open={open}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <Group>
+          {notAdded.map(({ id, name, reason, retryable }) => (
+            <Row
+              key={id}
+              size="base"
+              title={name}
+              meta={reason}
+              lead={<FileLead kind={kindOf(name)} />}
+              trailing={
+                <View style={styles.end}>
+                  {retryable ? (
+                    <IconButton
+                      symbol="retry"
+                      size="small"
+                      label={`${W.tryAgain}: ${name}`}
+                      track="Try file again"
+                      onPress={() => batch.retry(id)}
+                    />
+                  ) : null}
+                  <IconButton
+                    symbol="close"
+                    size="small"
+                    label={`${W.remove}: ${name}`}
+                    track="Remove file"
+                    onPress={() => batch.remove(id)}
+                  />
+                </View>
+              }
+            />
+          ))}
+        </Group>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  form: { gap: space[4], paddingTop: space[3] },
-  adds: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
+  page: { gap: space[5] },
+  section: { gap: space[1] },
+  fill: { flex: 1 },
+  quiet: { ...text("label"), color: color.textMuted },
+  progress: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  block: {
+    gap: space[3],
+    padding: space[4],
+    borderRadius: radius.group,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.raised,
   },
-  inset: { paddingHorizontal: size.screenInset, gap: space[3] },
-  pair: { flexDirection: "row", gap: space[3] },
-  half: { flex: 1 },
-  line: { ...text("meta"), color: color.textMuted },
+  blockTop: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  blockTitle: { ...text("bodyLarge", "semibold"), color: color.text },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  // Nothing moves as the boxes come: each is as big as the tile it stands
+  // for, with the row's own space over and under it, and a heading's takes
+  // no more height than the heading.
+  box: { width: size.fileTile, paddingVertical: space[1.5] },
+  selectAll: { marginVertical: -space[1.5] },
+  end: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });
