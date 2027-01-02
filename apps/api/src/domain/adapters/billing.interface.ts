@@ -359,26 +359,6 @@ export type WebhookEvent =
     >
   | BaseWebhookEvent<string, Record<string, unknown>>;
 
-export interface CreatePaymentIntentParams {
-  amount: number; // integer cents
-  currency: string;
-  metadata: {
-    invoice_id: string;
-    chapter_id: string;
-    user_id: string;
-  };
-  // Provider-side dedupe: concurrent create calls with the same key return
-  // the same intent instead of minting (and charging) twice.
-  idempotencyKey: string;
-}
-
-export interface PaymentIntentResult {
-  id: string;
-  status: string;
-  clientSecret: string | null;
-  latestChargeId: string | null;
-}
-
 export interface IBillingProvider {
   /** Asked twice for one chapter at once, it answers with the same customer. */
   createCustomer(params: CreateCustomerParams): Promise<string>;
@@ -474,16 +454,5 @@ export interface IBillingProvider {
   createCustomerPortalSession(
     params: CreateCustomerPortalParams,
   ): Promise<string>;
-  createPaymentIntent(
-    params: CreatePaymentIntentParams,
-  ): Promise<PaymentIntentResult>;
-  /** Null when the intent no longer exists at the provider (e.g. key/account
-   * migration) — callers treat that as "mint a fresh one", not an outage. */
-  getPaymentIntent(
-    paymentIntentId: string,
-  ): Promise<PaymentIntentResult | null>;
-  /** Best-effort cancel so an outstanding client secret can no longer be
-   * confirmed. Already-terminal intents are treated as success. */
-  cancelPaymentIntent(paymentIntentId: string): Promise<void>;
   constructWebhookEvent(payload: Buffer, signature: string): WebhookEvent;
 }

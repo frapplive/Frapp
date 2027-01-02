@@ -92,7 +92,7 @@ describe('InviteService', () => {
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
   let mockRoleRepo: jest.Mocked<IRoleRepository>;
   let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter' | 'notifyMembers'>
+    Pick<NotificationService, 'notifyUser' | 'notifyMembers'>
   >;
   let mockActivation: jest.Mocked<Pick<ActivationService, 'record'>>;
   let mockRbac: jest.Mocked<
@@ -198,7 +198,6 @@ describe('InviteService', () => {
 
     mockNotificationService = {
       notifyUser: jest.fn().mockResolvedValue(undefined),
-      notifyChapter: jest.fn().mockResolvedValue(undefined),
       notifyMembers: jest.fn().mockResolvedValue(undefined),
     };
 

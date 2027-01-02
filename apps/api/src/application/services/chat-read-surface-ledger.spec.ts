@@ -848,7 +848,7 @@ const MEMBER_TEXT: Entry = {
 
 /**
  * Every file under `apps/api/src` that makes a notify-named call
- * (`notifyUser`, `notifyChapter`, and every wrapper named for them, such as
+ * (`notifyUser`, `notifyMembers`, and every wrapper named for them, such as
  * `safeNotifyUser`, `claimAndNotify` or `notifyEligibleMembers`), with how many
  * such calls it makes and what the notifications carry. Counting calls to the
  * wrappers as well as the primitives is the point: a notification added through
@@ -1017,17 +1017,6 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
   'application/services/find-time-ending.service.ts': {
     calls: 2,
     entries: [MEMBER_TEXT],
-  },
-  // `notifyChapter` is `notifyMembers` over the whole roster: the one call is
-  // that hand-off, and it carries whatever its callers listed here pass it.
-  'application/services/notification.service.ts': {
-    calls: 1,
-    entries: [
-      {
-        status: 'no-foreign-content',
-        why: 'The chapter-wide primitive delegating to `notifyMembers`. Writes no text of its own; its callers are listed in this ledger.',
-      },
-    ],
   },
   // Scheduled messages (#4956): tells the author their own message did not
   // post. It names the channel only when the failure isn't lost access, so

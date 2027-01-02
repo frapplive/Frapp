@@ -506,7 +506,6 @@ describe('EventAnnouncementService', () => {
           others_invited: false,
         });
 
-        expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
         expect(recipients()).toEqual(['user-officer']);
         expect(copyFor('user-officer', 'America/New_York')).toEqual({
           title: 'Exec Meeting',

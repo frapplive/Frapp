@@ -90,13 +90,9 @@ export async function createEventServiceFixture() {
   };
 
   const mockNotificationService: jest.Mocked<
-    Pick<
-      NotificationService,
-      'notifyUser' | 'notifyChapter' | 'notifyMembers' | 'timeZoneFor'
-    >
+    Pick<NotificationService, 'notifyUser' | 'notifyMembers' | 'timeZoneFor'>
   > = {
     notifyUser: jest.fn().mockResolvedValue(undefined),
-    notifyChapter: jest.fn().mockResolvedValue(undefined),
     notifyMembers: jest.fn().mockResolvedValue(undefined),
     timeZoneFor: jest.fn().mockResolvedValue(null),
   };

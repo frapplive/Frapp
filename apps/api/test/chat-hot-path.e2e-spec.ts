@@ -235,7 +235,6 @@ describe('Chat hot path (e2e)', () => {
   };
   const notificationServiceMock = {
     notifyUser: jest.fn(),
-    notifyChapter: jest.fn(),
   };
   const memberRepoMock = {
     findByUserAndChapter: jest.fn(),
@@ -345,7 +344,6 @@ describe('Chat hot path (e2e)', () => {
     chatNotificationPrefsMock.findPreferencesForUser.mockResolvedValue([]);
     activationServiceMock.record.mockResolvedValue(true);
     notificationServiceMock.notifyUser.mockResolvedValue(undefined);
-    notificationServiceMock.notifyChapter.mockResolvedValue(undefined);
   });
 
   it('sends a message on the happy path', async () => {
