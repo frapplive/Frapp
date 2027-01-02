@@ -166,7 +166,6 @@ describe("a card's line (R14Board, #7360)", () => {
   it("says how the chapter voted on them, until somebody is in touch again", () => {
     const vote = (closed_at: string, result: "passed" | "not_passed") => ({
       name_id: closed_at,
-      vote_id: "v1",
       result,
       closed_at,
       viewer_sees_names: false,

@@ -310,11 +310,7 @@ function ProspectRecord({
               onRetry={history.retry}
             />
           ) : history.status === "ready" ? (
-            <ProspectHistory
-              items={history.items}
-              // Only somebody who votes or runs votes can open one.
-              opensVotes={access.rate || access.runVote}
-            />
+            <ProspectHistory items={history.items} />
           ) : (
             <Skeleton label={WORDS.loading}>
               <SkeletonRow lead="none" />

@@ -12,6 +12,8 @@ import { History } from "@repo/ui/phone/history";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { bidVotePath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import { KIND_SYMBOLS } from "./log-contact-sheet";
 
@@ -40,7 +42,8 @@ const symbolOf = (mark: RushHistoryMark): SymbolName => {
 /**
  * What has happened with them, the newest first. A vote's count has a lock
  * unless every member may read it, and where its names may be read too, the
- * line has people at its end and opens who gave each answer.
+ * line has people at its end and opens who gave each answer, with the way to
+ * the vote for whoever may open it.
  */
 export function ProspectHistory({
   items,
@@ -50,6 +53,7 @@ export function ProspectHistory({
   /** Whose votes they were, for the names' sheet. */
   name: string;
 }) {
+  const nav = useShellNav();
   const [voted, setVoted] = useState<string | null>(null);
   const shown = useRushNewest(items, "first");
   return (
@@ -96,6 +100,10 @@ export function ProspectHistory({
       <BidVoteNamesSheet
         of={voted ? { nameId: voted, name } : null}
         onClose={() => setVoted(null)}
+        onOpenVote={(voteId) => {
+          setVoted(null);
+          nav(bidVotePath(voteId));
+        }}
       />
     </>
   );

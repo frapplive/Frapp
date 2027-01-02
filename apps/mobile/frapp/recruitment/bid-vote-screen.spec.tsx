@@ -266,7 +266,7 @@ beforeEach(() => {
   state.modules = "ready";
   state.recruitment = true;
   state.onScreen = [];
-  state.names = { tabs: null, failed: false, tryAgain: vi.fn() };
+  state.names = { tabs: null, voteId: null, failed: false, tryAgain: vi.fn() };
   state.about = {
     notes: [],
     showAll: null,
@@ -796,7 +796,7 @@ describe("who voted", () => {
   });
 
   it("says when they couldn't be read, and tries again", async () => {
-    state.names = { tabs: null, failed: true, tryAgain: vi.fn() };
+    state.names = { tabs: null, voteId: null, failed: true, tryAgain: vi.fn() };
     await draw(seen());
     await press(/^Owen Bradley/);
     expect(text()).toContain(WORDS.namesFailed);

@@ -120,7 +120,6 @@ describe("rushBoardLine", () => {
         bid_votes: [
           {
             name_id: "n1",
-            vote_id: "v1",
             result: "passed",
             closed_at: `${TODAY}T12:00:00`,
             viewer_sees_names: false,
