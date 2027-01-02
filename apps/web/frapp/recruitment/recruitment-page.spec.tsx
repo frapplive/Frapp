@@ -1201,7 +1201,7 @@ describe("A prospect over Recruitment (3G3 and 3G4, #7474 and #7475)", () => {
     const rects = vi
       .spyOn(Element.prototype, "getBoundingClientRect")
       .mockImplementation(function (this: Element) {
-        return this.matches("[data-card]")
+        return this.matches("[data-column]")
           ? new DOMRect(900, 0, 220, 60)
           : new DOMRect(0, 0, 760, 600);
       });

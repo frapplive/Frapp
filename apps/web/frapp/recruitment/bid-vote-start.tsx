@@ -67,11 +67,7 @@ export function BidVoteLink({
   /** Why nothing can be changed in this chapter now, when it can't. */
   hold: string | null;
 }) {
-  const router = useRouter();
   const { isOffline } = useNetwork();
-  const rail = useWindowForm() === "rail";
-  const [starting, setStarting] = useState(false);
-  const [entering, setEntering] = useState(false);
   const ready = bidReadyCandidates(candidates, stages);
   const link = bidVoteLink({
     runs,
@@ -80,7 +76,27 @@ export function BidVoteLink({
     ready: ready.length,
     offline: isOffline,
   });
-  if (!link) return null;
+  return link && <StartLink link={link} ready={ready} hold={hold} />;
+}
+
+/**
+ * The link and what it opens. It is drawn only while there is a link, so a vote
+ * that starts takes an open popover with it, and the vote ending brings back
+ * the link alone.
+ */
+function StartLink({
+  link,
+  ready,
+  hold,
+}: {
+  link: NonNullable<ReturnType<typeof bidVoteLink>>;
+  ready: readonly RushPipelineCandidate[];
+  hold: string | null;
+}) {
+  const router = useRouter();
+  const rail = useWindowForm() === "rail";
+  const [starting, setStarting] = useState(false);
+  const [entering, setEntering] = useState(false);
   return (
     <>
       <Popover
@@ -104,7 +120,10 @@ export function BidVoteLink({
           tight={rail}
           ready={ready.length}
           hold={hold}
-          onStarted={(voteId) => router.push(bidVoteAddress(voteId))}
+          onStarted={(voteId) => {
+            setStarting(false);
+            router.push(bidVoteAddress(voteId));
+          }}
           onEnterResult={() => {
             setStarting(false);
             setEntering(true);

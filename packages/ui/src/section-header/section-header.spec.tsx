@@ -81,6 +81,21 @@ it("folds and opens its section, over 44 points of finger", () => {
   expect(Number(lineHeight) + top + bottom).toBeGreaterThanOrEqual(size.touch);
 });
 
+it("keeps its words in one piece, which an action goes under", () => {
+  // How wide each is can't be measured here: what wraps is the frame, and the
+  // action is all there is in it beside the words.
+  const web = draw(WebHeader, {
+    title: "Signed up today",
+    count: 4,
+    action: <WebLink label="Give to recruiters" />,
+  });
+  const [head, action] = web.findByProps({
+    className: "ui-section-header-frame",
+  }).children as (typeof web)[];
+  expect(words(head!).map(String)).toEqual(["Signed up today", "4"]);
+  expect(words(action!)).toEqual(["Give to recruiters"]);
+});
+
 it("adds the screen's inset, and none where a box has", () => {
   const inset = (taken: boolean) =>
     styleOnPhone(
