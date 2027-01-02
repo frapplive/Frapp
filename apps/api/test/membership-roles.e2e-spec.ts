@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { RbacService } from '../src/application/services/rbac.service';
+import { RoleEmailService } from '../src/application/services/role-email.service';
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { ChapterGuard } from '../src/interface/guards/chapter.guard';
 import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
@@ -46,8 +47,11 @@ describe('Membership + roles (e2e)', () => {
     }),
     update: jest.fn(),
     delete: jest.fn(),
-    transferPresidency: jest.fn().mockResolvedValue(undefined),
+    transferPresidency: jest
+      .fn()
+      .mockResolvedValue({ userId: 'user-2', roleId: 'role-president' }),
   };
+  const roleEmailsMock = { tellNewHolder: jest.fn() };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -57,6 +61,8 @@ describe('Membership + roles (e2e)', () => {
       .useValue(createSupabaseMock())
       .overrideProvider(RbacService)
       .useValue(rbacServiceMock)
+      .overrideProvider(RoleEmailService)
+      .useValue(roleEmailsMock)
       .overrideGuard(SupabaseAuthGuard)
       .useClass(AuthGuardStub)
       .overrideGuard(ChapterGuard)
@@ -101,6 +107,12 @@ describe('Membership + roles (e2e)', () => {
       'chapter-1',
       STUB_MEMBER_ID,
       TARGET_MEMBER_ID,
+    );
+    expect(roleEmailsMock.tellNewHolder).toHaveBeenCalledWith(
+      'chapter-1',
+      'user-2',
+      [],
+      ['role-president'],
     );
   });
 });

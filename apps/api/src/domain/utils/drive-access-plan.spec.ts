@@ -135,6 +135,7 @@ const on = (...entries: GoogleDriveAccessEntry[]): DriveFolderNow => ({
   entries,
 });
 const TOP = [user('owner', 'owner'), user('frapp', 'writer')];
+const BY_LINK = [user('owner', 'owner'), link('writer')];
 
 const words = (steps: readonly DriveAccessStep[]) =>
   steps.map((step) =>
@@ -264,6 +265,27 @@ describe('planDriveAccess', () => {
     expect(plan).toEqual({ steps: [], leaving: 0, foldersLeft: 0 });
   });
 
+  it('puts Frapp on the folder itself before taking off the link it came in by', () => {
+    const plan = planDriveAccess({
+      folders: [
+        { id: 'top', parentId: null, want: want({ ann: 'reader' }) },
+        { id: 'exec', parentId: 'top', want: want({}) },
+      ],
+      now: new Map([
+        ['top', on(...BY_LINK)],
+        ['exec', { limited: true, entries: BY_LINK }],
+      ]),
+      frappEmail: FRAPP,
+    });
+    expect(words(plan.steps)).toEqual([
+      `give mailbox:${FRAPP} top writer`,
+      `give mailbox:${FRAPP} exec writer`,
+      'give ann top reader',
+      'take anyoneWithLink top',
+      'take anyoneWithLink exec',
+    ]);
+  });
+
   it('limits the connected folder while someone reaches it from above', () => {
     const plan = planDriveAccess({
       folders: [{ id: 'top', parentId: null, want: want({ ann: 'reader' }) }],
@@ -354,7 +376,7 @@ function drawn(seed: number) {
     const limited = i > 0 && next() < 0.3;
     const entries =
       i === 0 || limited
-        ? [...TOP]
+        ? [...(next() < 0.1 ? BY_LINK : TOP)]
         : next() < 0.2
           ? [user('sam', 'owner')]
           : [];
@@ -369,7 +391,9 @@ function drawn(seed: number) {
         );
       }
     }
-    if (next() < 0.2) entries.push(link(pick(['reader', 'writer'] as const)));
+    if (!entries.some((entry) => entry.type === 'anyone') && next() < 0.2) {
+      entries.push(link(pick(['reader', 'writer'] as const)));
+    }
     now.set(`f${i}`, { limited, entries });
   }
   const stuck = new Set(
@@ -389,7 +413,7 @@ const EVERYONE = [
   'anyoneWithLink',
 ];
 
-/** Plays a plan, checking both promises after every change. */
+/** Plays a plan, checking every promise after every change. */
 function play(
   seed: number,
   input: { folders: DriveFolderPlan[]; now: Map<string, DriveFolderNow> },
@@ -397,13 +421,22 @@ function play(
 ): ModelDrive {
   const drive = new ModelDrive(input.folders, input.now);
   const view = () =>
-    input.folders.flatMap((folder) =>
-      EVERYONE.map((who) => ({
-        where: `${who} on ${folder.id} in case ${seed}`,
-        can: drive.can(folder.id, who),
-        should: RANK[folder.want.get(who)?.role as DriveRole] ?? 0,
-      })),
-    );
+    input.folders.flatMap((folder) => {
+      const byLink = drive.can(folder.id, 'anyoneWithLink');
+      if (Math.max(byLink, drive.can(folder.id, 'frapp')) < RANK.writer) {
+        throw new Error(`Frapp lost ${folder.id} in case ${seed}`);
+      }
+      return EVERYONE.map((who) => {
+        const can = drive.can(folder.id, who);
+        return {
+          where: `${who} on ${folder.id} in case ${seed}`,
+          can,
+          // What they can do with the link counted too.
+          opens: Math.max(can, byLink),
+          should: RANK[folder.want.get(who)?.role as DriveRole] ?? 0,
+        };
+      });
+    });
   let before = view();
   const plan = planDriveAccess({ ...input, frappEmail: FRAPP, stuck });
   for (const step of plan.steps) {
@@ -411,11 +444,11 @@ function play(
     drive.apply(step);
     const after = view();
     after.forEach((seat, i) => {
-      const was = before[i].can;
+      const { can: was, opens: opened } = before[i];
       if (seat.can > Math.max(seat.should, was)) {
         throw new Error(`Let in: ${seat.where}, by ${JSON.stringify(step)}`);
       }
-      if (stuck.size === 0 && seat.can < Math.min(seat.should, was)) {
+      if (stuck.size === 0 && seat.opens < Math.min(seat.should, opened)) {
         throw new Error(`Shut out: ${seat.where}, by ${JSON.stringify(step)}`);
       }
     });
