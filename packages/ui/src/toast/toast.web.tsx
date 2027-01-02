@@ -132,7 +132,10 @@ export function Toaster() {
             <span className="fr:flex fr:shrink-0">
               <RadixToast.Action
                 asChild
-                altText={toastSpokenLine(shown.line, shown.action.label)}
+                altText={toastSpokenLine(
+                  shown.spoken ?? shown.line,
+                  shown.action.label,
+                )}
                 onClick={shown.action.onAction}
               >
                 <LinkButton

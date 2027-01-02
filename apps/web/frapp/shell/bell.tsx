@@ -15,6 +15,8 @@ import {
 import {
   NOTIFICATIONS_WORDS,
   ONE_SHOT_ADDRESS_PARAMS,
+  RUSH_BOUNTIES_VIEW,
+  WEB_ADDRESS_PARAMS,
   eventWebHref,
   minutesWebHref,
   notificationsLabel,
@@ -73,6 +75,7 @@ const SCHOOL_AND_COUNCIL_PATH = oldSettingsWebPath({
   home: { page: "chapter-profile", view: "type" },
 });
 /** Recruitment in Settings, at the card channel (#8526). */
+const BOUNTIES_PATH = `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.view}=${RUSH_BOUNTIES_VIEW}`;
 const CARD_CHANNEL_PATH = `${settingsPagePath(settingsPageById("recruitment"))}?${ONE_SHOT_ADDRESS_PARAMS.setting}=card-channel`;
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
@@ -131,6 +134,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return bidVoteAddress(opens.voteId);
     case "prospect":
       return prospectAddress(opens.candidateId);
+    case "bounties":
+      return BOUNTIES_PATH;
     case "place":
       return PLACE_PAGE[opens.place];
   }
@@ -186,6 +191,8 @@ function screensOf(opens: NotificationDestination): readonly string[] {
       return ["rush/vote"];
     case "prospect":
       return ["rush/prospect"];
+    case "bounties":
+      return ["rush"];
     case "place":
       return [PLACE_SCREEN[opens.place]];
   }

@@ -313,7 +313,7 @@ function FieldEditor({
         />
         <Row
           size="compact"
-          title={MEMBER_FIELDS_COPY.visibleTo}
+          title={MEMBER_FIELDS_COPY.permissions}
           trailing={
             chatOnly ? (
               <LockedValue>
@@ -327,7 +327,7 @@ function FieldEditor({
               <Picker<CustomFieldVisibility>
                 size="chip"
                 align="end"
-                label={MEMBER_FIELDS_COPY.visibleTo}
+                label={MEMBER_FIELDS_COPY.permissions}
                 value={field.visibility}
                 options={MEMBER_FIELD_VISIBILITY_OPTIONS}
                 disabled={isOffline}
@@ -552,12 +552,12 @@ function NewField({
           />
           <Row
             size="compact"
-            title={MEMBER_FIELDS_COPY.visibleTo}
+            title={MEMBER_FIELDS_COPY.permissions}
             trailing={
               <Picker<CustomFieldVisibility>
                 size="chip"
                 align="end"
-                label={MEMBER_FIELDS_COPY.visibleTo}
+                label={MEMBER_FIELDS_COPY.permissions}
                 value={draft.visibility}
                 options={MEMBER_FIELD_VISIBILITY_OPTIONS}
                 onChange={(visibility) => set({ visibility })}

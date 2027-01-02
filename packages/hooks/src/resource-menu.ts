@@ -151,7 +151,7 @@ export const RESOURCE_MENU_SYMBOLS = {
   unstar: "unstar",
   pin: "pin",
   unpin: "unpin",
-  access: "people",
+  access: "permissions",
   delete: "delete",
 } as const satisfies Record<ResourceMenuAction, string>;
 

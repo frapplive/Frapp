@@ -10,14 +10,19 @@ import {
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useListLayout } from "@repo/hooks/list-layout";
 import { useSearchParams } from "@repo/ui/web/page-move";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { RUSH_BOUNTIES_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useAddress, useCameBack } from "../shell/use-address";
 
 const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
 /** The Follow-up filter, `/rush?view=follow-up` (#7713). */
 const FOLLOW_UP = "follow-up";
 
-export type RecruitmentView = "board" | "list" | "summary" | "signups";
+export type RecruitmentView =
+  | "board"
+  | "list"
+  | "summary"
+  | "signups"
+  | "bounties";
 
 /** People the page is asked to show, on top of how it was left. */
 export type RecruitmentAsk = "joined" | "closed" | "unowned";
@@ -37,6 +42,8 @@ const ASKED: Readonly<Record<string, Asked>> = {
   unowned: { view: "list", picks: { owner: RUSH_NO_OWNER }, alone: true },
   [FOLLOW_UP]: { picks: { followUp: true }, alone: true },
   signups: { view: "signups" },
+  // Where a push about a bounty claim leads (#9507).
+  [RUSH_BOUNTIES_VIEW]: { view: "bounties" },
 } satisfies Record<RecruitmentAsk, Asked> & Record<string, Asked>;
 
 /**
@@ -47,17 +54,19 @@ const ASKED: Readonly<Record<string, Asked>> = {
  * the address over that (`view=`), so Back takes them off and the page is as
  * it was. Changing what one of them set makes it the member's own.
  */
-export function useRecruitmentView() {
+export function useRecruitmentView(has: { bounties: boolean }) {
   const { push, replace } = useAddress();
   const at = useSearchParams().get(VIEW_PARAM);
-  const asked = at !== null && Object.hasOwn(ASKED, at) ? ASKED[at] : undefined;
+  const named = at !== null && Object.hasOwn(ASKED, at) ? ASKED[at] : undefined;
+  const asked =
+    named?.view === "bounties" && !has.bounties ? undefined : named;
   const cameBack = useCameBack();
   const [layout, setLayout] = useListLayout("rush");
   // Looks at the whole pipeline and not layouts, so no device keeps them.
-  const [look, setLook] = useKeptView<"summary" | "signups" | null>(
-    "recruitment:look",
-    null,
-  );
+  const [keptLook, setLook] = useKeptView<
+    "summary" | "signups" | "bounties" | null
+  >("recruitment:look", null);
+  const look = keptLook === "bounties" && !has.bounties ? null : keptLook;
   const [query, setQuery] = useKeptView(
     "recruitment:search",
     "",

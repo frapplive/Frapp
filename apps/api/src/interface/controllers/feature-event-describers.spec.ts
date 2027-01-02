@@ -476,6 +476,24 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'ChatOrderController.reorderChannels': {
+    'channels-arranged': [
+      [
+        'a section of two',
+        { body: { category_id: 'cat', channel_ids: ['a', 'b'] } },
+        { count: 2 },
+      ],
+    ],
+  },
+  'ChatOrderController.reorderCategories': {
+    'categories-arranged': [
+      [
+        'three categories',
+        { body: { category_ids: ['a', 'b', 'c'] } },
+        { count: 3 },
+      ],
+    ],
+  },
   'MeetingController.send': {
     'minutes-sent-to-channel': [
       [
@@ -934,6 +952,43 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
     ],
   },
   // Counts and the mode only: an answer, a result or a name is never sent.
+  'RushBountyController.post': {
+    'rush-bounty-posted': [
+      [
+        'a bounty with places and a last day',
+        {
+          result: {
+            points: 80,
+            seats: 3,
+            per_member: null,
+            needs_prospect: false,
+            ends_on: '2027-02-01',
+          },
+        },
+        {
+          points: 80,
+          has_seats: true,
+          has_limit: false,
+          needs_prospect: false,
+          has_end: true,
+        },
+      ],
+    ],
+  },
+  'RushBountyController.turnIn': {
+    'rush-bounty-turned-in': [
+      [
+        'naming a prospect',
+        { result: { candidate_id: 'c1' } },
+        { names_prospect: true },
+      ],
+    ],
+  },
+  'RushBountyController.confirm': {
+    'rush-bounty-confirmed': [
+      ['a paid claim', { result: { points_paid: 150 } }, { points: 150 }],
+    ],
+  },
   'RushBidVoteController.start': {
     'rush-bid-vote-started': [
       [

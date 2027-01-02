@@ -827,6 +827,14 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
+  /**
+   * The bounty board (#9507): the narrowest a pinned notice gets before the
+   * next one wraps under it, the wax seal its points are pressed in, and the
+   * nail it hangs from.
+   */
+  questNotice: 160,
+  questSeal: 52,
+  questNail: 12,
 } as const;
 
 export type SizeToken = keyof typeof size;
@@ -1599,6 +1607,15 @@ export const timing = {
    * box, and Send with it, once its screen has gone (#8182).
    */
   pickHeldAfterLeaving: 60_000,
+  /**
+   * The iPhone: how long after opening the library or the camera it covers the
+   * message box. Long enough for one slow to come up, and under the time a
+   * member takes to pick: of 60 picks over 90 days, the quickest had answered
+   * 1.6 s after the press and 19 in 20 took over 2 s (PostHog, 2027-01-01).
+   */
+  pickerCoversBox: 2_000,
+  /** Android: how long after the picker closes a cancel has been answered. */
+  pickerAnswers: 250,
   /**
    * How long a council's check-in code stays good for someone who scanned it
    * and went to sign in: a little short of the server's ten minutes (#8909).

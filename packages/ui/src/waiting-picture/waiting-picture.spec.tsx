@@ -110,7 +110,7 @@ describe.each(Object.entries(waitingUploadStates))(
   },
 );
 
-it("holds the photos' place while the phone's library is open", () => {
+it("holds the photos' place while the phone copies them in", () => {
   const phone = draw(PhoneTiles, {
     uploads: [],
     pending: true,

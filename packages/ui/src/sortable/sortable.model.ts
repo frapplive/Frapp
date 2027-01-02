@@ -35,21 +35,25 @@ export type SortableRowSaid = {
 export type SortableProps<Row extends SortableRowSaid> = {
   /** The list's name, for a screen reader: "Agenda items". */
   label: string;
+  /** What its drags are recorded under, when the label is the chapter's own word. */
+  track?: string;
   rows: readonly Row[];
   /** Draw the grips: the person may reorder this list. */
   movable: boolean;
   /** The grips and menus show but wait (a write is out). */
   waiting?: boolean;
   /**
-   * A drop: the row at `from` onto `to`'s place. A list that may put it
-   * elsewhere answers what to say; otherwise it says where `to` is.
+   * A drop: the row at `from` onto `to`'s place. Answers what a screen reader
+   * hears, for a list that may put it elsewhere (`""` when something else says
+   * it, as a toast does), or `false` when it doesn't go there. With no answer,
+   * it says where `to` is.
    */
-  onMove: (from: number, to: number) => string | void;
+  onMove: (from: number, to: number) => string | false | void;
   /**
    * One place up or down without a drag, for a list whose rows move in groups
-   * (a parent with its sub-items). Answers what to say.
+   * (a parent with its sub-items). Answers as `onMove` does.
    */
-  onStep?: (index: number, direction: "up" | "down") => string | null;
+  onStep?: (index: number, direction: "up" | "down") => string | false;
   /** After the rows, inside the group: its `AddLine`. */
   children?: ReactNode;
 };

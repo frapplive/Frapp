@@ -71,7 +71,7 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
     case "arrange":
       return "handle";
     case "category-access":
-      return "verified";
+      return "permissions";
     case "hide":
       return "hide";
     case "report":

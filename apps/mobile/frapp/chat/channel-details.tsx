@@ -341,17 +341,17 @@ function ChannelSettingsGroup({
         <Row
           size="base"
           title={CHANNEL_EDIT_WORDS.defaultNotifications}
-          trailing={
-            <WithAbout about={CHANNEL_SETTINGS_COPY.defaultsFootnote}>
-              <Picker<string>
-                size="small"
-                label={CHANNEL_EDIT_WORDS.defaultNotifications}
-                disabled={edit.busy}
-                value={level.value}
-                options={level.options}
-                onChange={level.onChange}
-              />
-            </WithAbout>
+          trailing={<AboutMark word={CHANNEL_SETTINGS_COPY.defaultsFootnote} />}
+          // Under the name: a level's whole words leave no room beside it.
+          under={
+            <Picker<string>
+              size="small"
+              label={CHANNEL_EDIT_WORDS.defaultNotifications}
+              disabled={edit.busy}
+              value={level.value}
+              options={level.options}
+              onChange={level.onChange}
+            />
           }
         />
         <Row

@@ -1,7 +1,11 @@
-import { newThingLabel } from "@repo/validation";
+import {
+  newThingLabel,
+  RUSH_BOUNTIES_VIEW,
+  RUSH_BOUNTY_WORDS,
+} from "@repo/validation";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
@@ -56,6 +60,7 @@ import {
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
 import { AddProspectSheet } from "./add-prospect-sheet";
+import { RecruitmentBounties } from "./bounties";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
 import { RUSH_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
@@ -64,12 +69,12 @@ import { ViewWord, ViewWordComing } from "@repo/ui/phone/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
 import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 
-type ListView = "yours" | "everyone";
+type ListView = "yours" | "everyone" | "bounties";
 
 /** Which view this phone last showed. */
 const VIEW_PREFERENCE = createStoredPreference<ListView>({
   key: "frapp.rush.view",
-  parse: (raw) => (raw === "everyone" ? raw : "yours"),
+  parse: (raw) => (raw === "everyone" || raw === "bounties" ? raw : "yours"),
   fallback: "yours",
 });
 
@@ -121,6 +126,14 @@ export function RecruitmentListScreen() {
   const mover = useRecruitmentMover();
   const today = localIsoDate(new Date());
 
+  // `?view=bounties`, where a push about a bounty claim leads (#9507).
+  const askedView = useLocalSearchParams<{ view?: string }>().view;
+  useEffect(() => {
+    if (askedView === RUSH_BOUNTIES_VIEW && access.bounties) {
+      VIEW_PREFERENCE.set("bounties");
+    }
+  }, [askedView, access.bounties]);
+
   const leave = entry.settled && !entry.show;
   useEffect(() => {
     if (!leave) return;
@@ -129,7 +142,15 @@ export function RecruitmentListScreen() {
   }, [leave, router]);
 
   // A stored view this viewer can't have falls back to one they can.
-  const view: ListView = access.add ? stored : "everyone";
+  const [posting, setPosting] = useState(false);
+  const view: ListView =
+    stored === "bounties"
+      ? access.bounties
+        ? "bounties"
+        : "everyone"
+      : access.add
+        ? stored
+        : "everyone";
   const [typed, setTyped] = useKeptView("recruitment:search", "");
   const query = typed.trim();
 
@@ -185,6 +206,10 @@ export function RecruitmentListScreen() {
       label: WORDS.everyone,
       count: data ? openOf(filtered) : undefined,
     },
+    // The bounty board (#9507), for whoever can earn on it or run it.
+    ...(access.bounties
+      ? [{ value: "bounties" as const, label: RUSH_BOUNTY_WORDS.view }]
+      : []),
   ];
 
   const now = useNowDate();
@@ -273,6 +298,18 @@ export function RecruitmentListScreen() {
     ) : (
       <ListSkeleton />
     );
+  } else if (view === "bounties") {
+    body = (
+      <RecruitmentBounties
+        term={term}
+        candidates={candidates}
+        today={today}
+        writable={canWrite}
+        hold={hold.hold}
+        posting={posting}
+        onPostingChange={setPosting}
+      />
+    );
   } else if (candidates.length === 0) {
     body = (
       <EmptyPlace
@@ -348,22 +385,36 @@ export function RecruitmentListScreen() {
       );
   }
 
-  const working = data !== undefined && entry.show && candidates.length > 0;
+  const working =
+    data !== undefined &&
+    entry.show &&
+    candidates.length > 0 &&
+    view !== "bounties";
   return (
     <Screen
       refreshable
       keep={`recruitment:${view}`}
       bar={{
         main:
-          access.add && entry.show && !hold.chatOnly
-            ? {
-                label: newThingLabel(RUSH_BOARD_WORDS.prospect),
-                track: "New prospect",
-                symbol: "invite",
-                unmet: hold.hold,
-                onPress: () => setAdding(true),
-              }
-            : null,
+          view === "bounties"
+            ? access.runBounties && entry.show && !hold.chatOnly
+              ? {
+                  label: newThingLabel(RUSH_BOUNTY_WORDS.bounty),
+                  track: "New bounty",
+                  symbol: "plus",
+                  unmet: hold.hold,
+                  onPress: () => setPosting(true),
+                }
+              : null
+            : access.add && entry.show && !hold.chatOnly
+              ? {
+                  label: newThingLabel(RUSH_BOARD_WORDS.prospect),
+                  track: "New prospect",
+                  symbol: "invite",
+                  unmet: hold.hold,
+                  onPress: () => setAdding(true),
+                }
+              : null,
         search: working
           ? {
               value: typed,
@@ -396,7 +447,7 @@ export function RecruitmentListScreen() {
     >
       <View style={styles.body}>
         <ReadOnlyRow />
-        {banner || filterCount > 0 ? (
+        {banner || (filterCount > 0 && view !== "bounties") ? (
           <View style={styles.top}>
             {banner ? (
               <TaskStack>
@@ -417,7 +468,9 @@ export function RecruitmentListScreen() {
                 />
               </TaskStack>
             ) : null}
-            <ActiveFilterChips filters={filters} />
+            {view === "bounties" ? null : (
+              <ActiveFilterChips filters={filters} />
+            )}
           </View>
         ) : null}
         {body}

@@ -553,11 +553,13 @@ type LibraryAsset = DatedAsset<ImagePicker.ImagePickerAsset>;
 
 /**
  * Ask for library access and open the picker. `limit` above 1 turns on
- * multi-select, in the order the member tapped.
+ * multi-select, in the order the member tapped. `opened` is called as the
+ * picker goes up, so not for a library that was refused.
  */
 async function launchLibrary(
   options: ImagePickOptions,
   limit: number,
+  opened?: () => void,
 ): Promise<
   | { status: "cancelled" }
   | { status: "refused"; reason: string }
@@ -572,6 +574,7 @@ async function launchLibrary(
     };
   }
 
+  opened?.();
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     // Read for the capture time alone, which the upload writes back into its
@@ -614,10 +617,12 @@ type CameraRefusal =
 /**
  * Ask for the camera and take one photo (#6464). The system camera ends on
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
- * comes back is a shot the member already chose to use.
+ * comes back is a shot the member already chose to use. `opened` is called as
+ * the camera goes up, as {@link launchLibrary}'s is.
  */
 async function launchCamera(
   cropSquare = false,
+  opened?: () => void,
 ): Promise<
   | { status: "cancelled" }
   | CameraRefusal
@@ -637,6 +642,7 @@ async function launchCamera(
   if (!permission.granted) {
     return { status: "refused", reason: CAMERA_COPY.askAccess };
   }
+  opened?.();
   const shot = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
     // No crop for chat, which draws the photo as taken (on Android a crop
@@ -1127,23 +1133,26 @@ export type ChatPhotoPickResult =
  */
 export function pickChatPhotos(
   limit: number = CHAT_PHOTO_LIMIT,
+  opened?: () => void,
 ): Promise<ChatPhotoPickResult> {
-  return pickPhotos({ kind: "document", copy: CHAT_COPY }, limit);
+  return pickPhotos({ kind: "document", copy: CHAT_COPY }, limit, opened);
 }
 
 /**
  * Open the library for up to `limit` photos and hand them back as the picker
  * left them, so a box can draw them the moment it closes; the transcode,
  * shrink and gate wait for {@link preparePickedPhoto}, run with the upload.
- * `options.copy` words a refused library. Never throws.
+ * `options.copy` words a refused library, and `opened` is called as the
+ * picker goes up. Never throws.
  */
 export async function pickPhotos(
   options: ImagePickOptions,
   limit: number,
+  opened?: () => void,
 ): Promise<ChatPhotoPickResult> {
   if (limit < 1) return { status: "cancelled" };
   try {
-    const launched = await launchLibrary(options, limit);
+    const launched = await launchLibrary(options, limit, opened);
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
@@ -1190,9 +1199,11 @@ function chatPhotoOf(asset: LibraryAsset): PickedChatPhoto {
  * Take one photo with the camera for the composer (#6464): the
  * camera's {@link pickChatPhotos}. Uploads nothing; never throws.
  */
-export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
+export async function takeChatPhoto(
+  opened?: () => void,
+): Promise<ChatPhotoTakeResult> {
   try {
-    const launched = await launchCamera();
+    const launched = await launchCamera(false, opened);
     if (launched.status !== "picked") return launched;
     return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
   } catch (error) {
@@ -1246,11 +1257,12 @@ async function clearCameraNote(storage: CameraNoteStorage): Promise<void> {
  */
 export async function takeChatPhotoFor(
   channelId: string,
+  opened?: () => void,
   storage: CameraNoteStorage = AsyncStorage,
 ): Promise<ChatPhotoTakeResult> {
   await noteCameraOpen(channelId, storage);
   try {
-    return await takeChatPhoto();
+    return await takeChatPhoto(opened);
   } finally {
     await clearCameraNote(storage);
   }

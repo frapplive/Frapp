@@ -41,7 +41,7 @@ import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
 import { waitOutRateLimit } from "./rate-limit-waits";
-import { CHANNEL_LIST_KEY } from "./channel-list-key";
+import { CATEGORY_LIST_KEY, CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
 import {
   invalidateSharedConversations,
@@ -1965,8 +1965,6 @@ interface OrderableCategoryRow {
   display_order?: number;
 }
 
-const CATEGORY_LIST_KEY = ["channels", "categories"] as const;
-
 /**
  * The channel list with `channelIds` filed under `categoryId` in that order.
  * Rows not listed are untouched. Exported for its spec.
@@ -2048,6 +2046,11 @@ export function useReorderChannels() {
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: CHANNEL_LIST_KEY,
+        exact: true,
+      });
+      // Read with it, so no channel names a category this list doesn't have.
+      void queryClient.invalidateQueries({
+        queryKey: CATEGORY_LIST_KEY,
         exact: true,
       });
       // A drag into another section changes the channel's category, so

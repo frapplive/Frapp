@@ -21,6 +21,7 @@ import {
   COUNCIL_NOTICE_SCREENS,
   isJoinRequestNotice,
   raised,
+  RUSH_BOUNTIES_VIEW,
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
@@ -756,6 +757,8 @@ export type NotificationDestination =
   | { to: "bid-vote"; voteId: string }
   /** A prospect's page in Recruitment. */
   | { to: "prospect"; candidateId: string }
+  /** Recruitment's bounty board, on a claim confirmed or sent back (#9507). */
+  | { to: "bounties" }
   | { to: "place"; place: NotificationPlace };
 
 /**
@@ -822,6 +825,7 @@ export function notificationDestination(
   if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
   const candidateId = noticeId(row, "rush", "candidateId");
   if (candidateId) return { to: "prospect", candidateId };
+  if (noticeId(row, "rush", "view") === RUSH_BOUNTIES_VIEW) return { to: "bounties" };
   const suggestions = suggestionsNoticeSource(row);
   if (suggestions) {
     return suggestions.meetingId
@@ -866,7 +870,7 @@ export const NOTIFICATION_PROMISES: Readonly<
   // No screen draws last week's figures.
   recap: null,
   reminder: ["chat", "event", "minutes"],
-  rush: ["prospect", "bid-vote", "card-channel"],
+  rush: ["prospect", "bid-vote", "card-channel", "bounties"],
   service: ["profile", "service-review"],
   suggestions: ["suggestion"],
   // Also a mention of one in chat, and several at once.

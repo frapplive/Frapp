@@ -423,7 +423,7 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
       `${newChannelHereLabel("Social")} · plus`,
       `${ARRANGE_CHANNELS_LABEL} · handle`,
       `${CATEGORY_MENU_WORDS.rename} · edit`,
-      `${CATEGORY_MENU_WORDS.access} · lock`,
+      `${CATEGORY_MENU_WORDS.access} · permissions`,
       "—",
       `${CATEGORY_MENU_WORDS.delete} · delete`,
     ]);

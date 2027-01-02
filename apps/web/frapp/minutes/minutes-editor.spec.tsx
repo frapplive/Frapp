@@ -628,7 +628,7 @@ describe("writing minutes by hand", () => {
     ).toBeGreaterThan(0);
     // Linking one is on the ticket; who can read them waits for it.
     expect(screen.getByText("Link button")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Readers/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Permissions/ })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /^Back to Calendar/ }),
     );

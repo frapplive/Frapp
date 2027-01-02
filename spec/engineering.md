@@ -95,7 +95,7 @@ Held by: CI, `routes.spec.ts`, `tenant-scope-coverage.spec.ts`. Commands: the [`
 ### 11. Background jobs
 
 - Scheduled API work is a `@ReportedCron` handler in `apps/api/src/application/workers/`, which reports a failure instead of losing it. It claims its rows in the database, so two instances never do the same work.
-- pg_cron only wakes the API. A scheduled GitHub workflow is for repository jobs, not product work.
+- pg_cron runs no product work. A scheduled GitHub workflow is for repository jobs, not product work either.
 
 Held by: `reported-cron.decorator.spec.ts`; the row claim, by review.
 

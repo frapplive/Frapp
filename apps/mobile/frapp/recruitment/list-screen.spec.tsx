@@ -27,6 +27,10 @@ const state = vi.hoisted(() => ({
   startVote: vi.fn(),
   enterResults: vi.fn(),
   online: true,
+  /** The bounty board's read (#9507). */
+  bounties: undefined as Record<string, unknown> | undefined,
+  take: vi.fn(),
+  turnIn: vi.fn(),
 }));
 
 // A picker's options are a FlatList's rows.
@@ -55,6 +59,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useQueryOnline: () => state.online,
+  useRushBountyBoard: () => ({ data: state.bounties, isError: false }),
+  useTakeRushBounty: () => ({ mutate: state.take, isPending: false }),
+  useGiveBackRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
+  useConfirmRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
+  useEndRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
+  usePostRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
+  useChangeRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
+  useTurnInRushBounty: () => ({ mutate: state.turnIn, isPending: false }),
+  useSendBackRushBounty: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 // Subpath imports escape a barrel mock: each read is mocked at its own path.
 vi.mock("@repo/hooks/rush-entry", async (importOriginal) => ({
@@ -106,6 +119,7 @@ import {
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { RUSH_NO_FILTERS } from "@repo/hooks/rush-filter-rows";
+import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
 import { RUSH_TO_DO_WORDS } from "@repo/hooks/rush-people";
 import {
   RUSH_BID_VOTE_START_WORDS,
@@ -124,6 +138,7 @@ import {
   STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
   EMPTY_PLACES,
+  RUSH_BOUNTY_WORDS,
 } from "@repo/validation";
 import {
   RecruitmentListScreen,
@@ -240,6 +255,7 @@ beforeEach(() => {
   state.voteRead = true;
   state.askedForVote = null;
   state.online = true;
+  state.bounties = undefined;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -263,7 +279,62 @@ describe("Recruitment's list on the phone", () => {
     expect(await views()).toEqual([
       `${WORDS.yours}. 2`,
       `${WORDS.everyone}. 4`,
+      RUSH_BOUNTY_WORDS.view,
     ]);
+  });
+
+  it("pins the season's bounties to the quest board, and takes a place (#9507)", async () => {
+    state.bounties = {
+      season_started_at: "2026-12-01T12:00:00.000Z",
+      can_run: false,
+      can_earn: true,
+      earned: 150,
+      bounties: [
+        {
+          id: "b-1",
+          title: "Work the tabling table",
+          details: null,
+          points: 80,
+          per_member: null,
+          seats: 3,
+          seats_left: 2,
+          needs_prospect: false,
+          ends_on: null,
+          open: true,
+          taken_down: false,
+          mine: 0,
+          can_start: true,
+          posted_by_name: "Jordan",
+        },
+      ],
+      mine: [],
+      to_check: [],
+      standings: [
+        {
+          place: 1,
+          member_id: "m-1",
+          display_name: "Owen Bradley",
+          earned: 150,
+        },
+      ],
+    };
+    await draw();
+    await pick(RUSH_BOUNTY_WORDS.view);
+    const shown = text();
+    expect(shown).toContain(RUSH_BOUNTY_WORDS.board);
+    expect(shown).toContain("Work the tabling table");
+    expect(shown).toContain("2 of 3 places left");
+    expect(shown).toContain("1. Owen Bradley");
+    // Nobody here runs bounties, so nothing offers to post one.
+    expect(shown).not.toContain(RUSH_BOUNTY_WORDS.toCheck);
+    await press(RUSH_BOUNTY_WORDS.take);
+    expect(state.take).toHaveBeenCalledWith("b-1", expect.anything());
+  });
+
+  it("never offers Bounties to a role that can neither earn nor run them", async () => {
+    state.entry = entry(["members:view", "rush:view"]);
+    await draw();
+    expect(await views()).not.toContain(RUSH_BOUNTY_WORDS.view);
   });
 
   it("puts who to reach out to over everyone by stage", async () => {
@@ -515,6 +586,116 @@ describe("marks and moves", () => {
     state.hold = "Read only";
     await draw();
     expect(find(/^Isaac Byrne/, "onLongPress")).toHaveLength(0);
+  });
+});
+
+describe("the bounty board (#9507)", () => {
+  const notice = (over = {}) => ({
+    id: "b-1",
+    title: "Bring a prospect to the cookout",
+    details: null,
+    points: 100,
+    per_member: null,
+    seats: null,
+    seats_left: null,
+    needs_prospect: false,
+    ends_on: null,
+    open: true,
+    taken_down: false,
+    mine: 0,
+    can_start: true,
+    posted_by_name: "Jordan",
+    ...over,
+  });
+  const board = (over = {}) => ({
+    season_started_at: "2026-12-01T12:00:00.000Z",
+    can_run: false,
+    can_earn: true,
+    earned: 0,
+    bounties: [notice()],
+    mine: [],
+    to_check: [],
+    standings: [],
+    ...over,
+  });
+
+  it("offers New bounty in the bar to whoever runs bounties, and to nobody else", async () => {
+    state.bounties = board();
+    await draw();
+    await pick(RUSH_BOUNTY_WORDS.view);
+    expect(find(/^New bounty/)).toHaveLength(0);
+    act(() => tree?.unmount());
+    state.entry = entry([...MEMBER, "rush:bounties"]);
+    state.bounties = board({ can_run: true });
+    await draw();
+    expect(find(/^New bounty/)).not.toHaveLength(0);
+  });
+
+  it("turns a bounty in from its sheet", async () => {
+    state.bounties = board();
+    await draw();
+    await pick(RUSH_BOUNTY_WORDS.view);
+    await press(RUSH_BOUNTY_WORDS.turnIn);
+    const field = tree!.root.find(
+      (node) =>
+        typeof node.props.onChangeText === "function" &&
+        node.props.maxLength === 500,
+    );
+    await act(async () => field.props.onChangeText("Brought Casey"));
+    const commits = find(RUSH_BOUNTY_WORDS.turnIn);
+    await act(async () =>
+      commits[commits.length - 1]!.props.onPress({
+        nativeEvent: { pageX: 0, pageY: 0 },
+      }),
+    );
+    expect(state.turnIn).toHaveBeenCalledWith(
+      { id: "b-1", body: { proof_note: "Brought Casey", candidate_id: null } },
+      expect.anything(),
+    );
+  });
+
+  it("groups the member's quests, and hides prospect filters over the board", async () => {
+    state.bounties = board({
+      mine: [
+        {
+          id: "c-1",
+          bounty_id: "b-9",
+          bounty_title: "Design the flyer",
+          points: 200,
+          status: "confirmed",
+          member_id: "me",
+          member_name: "Me",
+          proof_note: "done",
+          prospect_id: null,
+          prospect_name: null,
+          turned_in_at: null,
+          sent_back_reason: null,
+          confirmed_at: "2026-12-05T12:00:00.000Z",
+          can_decide: false,
+        },
+      ],
+    });
+    function Filtered() {
+      useKeptView("recruitment:filters", RUSH_NO_FILTERS, {
+        ...RUSH_NO_FILTERS,
+        owner: "u2",
+      });
+      return <RecruitmentListScreen />;
+    }
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Filtered />
+        </FrappUi>,
+      );
+    });
+    expect(tree!.root.findAllByType(ActiveFilterChips)).toHaveLength(1);
+    await pick(RUSH_BOUNTY_WORDS.view);
+    const shown = text();
+    expect(shown).toContain("Paid");
+    expect(shown).toContain("Design the flyer");
+    expect(tree!.root.findAllByType(ActiveFilterChips)).toHaveLength(0);
+    act(() => dropAllKeptDrafts());
   });
 });
 

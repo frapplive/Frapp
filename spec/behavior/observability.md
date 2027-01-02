@@ -347,6 +347,8 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `message-flagged`        | A member puts a flag on a message, or replaces one ([chat § Message flags](chat/README.md#message-flags)). Setting the flag a message already carries counts again; removing one sends nothing                                        | `flag` (which of the six flags)        |
 | `dm-opened`              | A member opens a 1-on-1 DM. Get-or-create, so reopening one counts again                                                                                                                                                              | —                                      |
 | `channel-created`        | An officer creates a channel                                                                                                                                                                                                          | `type`, `is_read_only`, `has_category` |
+| `channels-arranged`      | An officer moves a channel, or undoes it. `count` is how many channels its category has now                                                                                                                                           | `count`                                |
+| `categories-arranged`    | An officer moves a category, or undoes it. `count` is how many the chapter has                                                                                                                                                        | `count`                                |
 | `message-reported`       | A member reports a message. `reason` is the report-reason enum, never the details; a repeat while the report is open counts again. `to` is who reads it: the chapter's officers, or Frapp's team between chapters                     | `reason`, `to`                         |
 | `shared-person-blocked`  | A member blocks someone in a [conversation between chapters](chat/between-chapters.md). Who is never sent; a repeat counts again                                                                                                      | —                                      |
 | `shared-person-unblocked` | A member unblocks someone there, which ends every block they made on them. A repeat counts again                                                                                                                                      | —                                      |
@@ -390,6 +392,14 @@ Starting a conversation with another chapter is recorded by the service that dec
 | `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
 | `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
 | `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
+| `rush-bounty-posted` | A member posts a bounty. Its shape and points only, never what it says | `points`, `has_seats`, `has_limit`, `needs_prospect`, `has_end` |
+| `rush-bounty-changed` | A member changes a bounty | — |
+| `rush-bounty-ended` | A member takes a bounty down | — |
+| `rush-bounty-taken` | A member takes a place on a bounty | — |
+| `rush-bounty-turned-in` | A member turns in a bounty. The proof is never sent | `names_prospect` |
+| `rush-bounty-given-back` | A member gives back their claim on a bounty | — |
+| `rush-bounty-confirmed` | A member confirms a claim and its rush points are paid | `points` |
+| `rush-bounty-sent-back` | A member sends a claim back. The reason is never sent | — |
 
 **Reports (`reports`)**
 

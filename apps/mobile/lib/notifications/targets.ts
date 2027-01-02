@@ -53,6 +53,7 @@
 import type { Href } from "expo-router";
 import {
   COUNCIL_NOTICE_SCREENS,
+  RUSH_BOUNTIES_VIEW,
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
   WEB_ADDRESS_PARAMS,
   isJoinRequestNotice,
@@ -363,6 +364,10 @@ export function resolveNotificationTarget(
   const requestId = screen === "chat" ? str(target, "requestId") : null;
   if (requestId) {
     return { pathname: REQUEST.pathname, params: { [REQUEST.as]: requestId } };
+  }
+  // A bounty claim confirmed or sent back (#9507): Recruitment's board.
+  if (screen === "rush" && str(target, "view") === RUSH_BOUNTIES_VIEW) {
+    return { pathname: "/recruitment", params: { view: RUSH_BOUNTIES_VIEW } };
   }
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;

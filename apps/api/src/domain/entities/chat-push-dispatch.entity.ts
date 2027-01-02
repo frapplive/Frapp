@@ -15,22 +15,6 @@ export interface ChatPushDispatch {
 }
 
 /**
- * The one row of `api_wake` (`20261127184653_api_wake_chat_push_catch_up.sql`,
- * #6123): the API's public origin and when the database last poked it.
- * `wake_api()` reads it to wake a sleeping API when a chat message arrives.
- * Nothing writes the origin any more, and the API never sleeps: the row, its
- * trigger and its cron job go in a later migration (#8998).
- *
- * API-only (service role).
- */
-export interface ApiWake {
-  id: boolean;
-  url: string | null;
-  poked_at: string | null;
-  updated_at: string;
-}
-
-/**
  * The reaction-notification claim (`20261210153314_chat_reaction_pushes.sql`,
  * #7559): one row per message someone reacted to, naming when its author was
  * last pinged and the in-app row that ping wrote. Reactions within

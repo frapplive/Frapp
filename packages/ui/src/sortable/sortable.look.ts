@@ -77,6 +77,8 @@ export const sortableLook = look({
         weight: { strong: { textWeight: "semibold" } },
       },
     },
+    /** Beside a heading held: how many rows go with it. */
+    count: { base: { text: "label", color: "textFaint" } },
     meta: { base: { text: "meta", color: "textMuted" } },
     end: {
       base: {

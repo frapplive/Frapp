@@ -24,7 +24,7 @@ export const MEMBER_FIELD_TYPES: readonly CustomFieldType[] = [
   "decimal",
 ];
 
-/** Who can see a field, in the Visible to picker's order. */
+/** Who can see a field, in its Permissions picker's order. */
 export const MEMBER_FIELD_VISIBILITIES: readonly CustomFieldVisibility[] = [
   "chapter",
   "exec",

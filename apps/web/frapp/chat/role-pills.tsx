@@ -76,7 +76,7 @@ export function RolePills({
     <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1.5">
       <div className="fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
         {everyone ? (
-          <span className="fr:text-label fr:text-text">
+          <span className="fr:-mr-1.5 fr:text-label fr:text-text">
             {CHANNEL_ACCESS_EVERYONE[question]}
           </span>
         ) : coming ? (

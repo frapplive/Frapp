@@ -170,6 +170,24 @@ export function useChannelRowMenuModel({
     return (id: string | null | undefined) => (id ? names.get(id) : null);
   }, [categories]);
 
+  /**
+   * New channel in `categoryId`, or `null` while the categories don't have
+   * it: made without its category, the channel would be in none and open to
+   * everyone.
+   */
+  const newChannelRow = (
+    categoryId: string | null,
+  ): ChannelRowMenuRow | null => {
+    const name = categoryName(categoryId);
+    if (name === undefined) return null;
+    return {
+      key: "new-channel",
+      label: newChannelHereLabel(name),
+      track: "channel-row-menu: new channel here label",
+      onSelect: () => on.newChannel(categoryId),
+    };
+  };
+
   const notificationsOf = (channelId: string) =>
     channelNotificationState(
       levels.data?.find((each) => each.channel_id === channelId),
@@ -301,12 +319,7 @@ export function useChannelRowMenuModel({
         label: EDIT_CHANNEL_LABEL,
         onSelect: () => on.details(channel),
       }),
-      "new-channel": () => ({
-        key: "new-channel",
-        label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
-        track: "channel-row-menu: new channel here label",
-        onSelect: () => on.newChannel(channel.category_id ?? null),
-      }),
+      "new-channel": () => newChannelRow(channel.category_id ?? null),
       // Arranging is a heading's (#7899) and Settings', not a channel's.
       arrange: () => null,
       delete: () => ({
@@ -353,14 +366,10 @@ export function useChannelRowMenuModel({
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (categoryId === null && sectionKey !== "channels") return [];
     const rows: (ChannelRowMenuRow | "separator")[] = [];
-    if (canCreateChannel(permissions)) {
-      rows.push({
-        key: "new-channel",
-        label: newChannelHereLabel(categoryName(categoryId) ?? null),
-        track: "channel-row-menu: new channel here label",
-        onSelect: () => on.newChannel(categoryId),
-      });
-    }
+    const newChannel = newChannelRow(categoryId);
+    // Its heading is the kept copy's: nothing here would find the category.
+    if (!newChannel) return rows;
+    if (canCreateChannel(permissions)) rows.push(newChannel);
     if (categoryId === null || !can(MANAGE_CHANNELS_PERMISSION, permissions))
       return rows;
     const { renameCategory, categoryAccess, deleteCategory } = on;

@@ -24,6 +24,7 @@ import {
 import { useRushMarks } from "@repo/hooks/rush-marks";
 import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
 import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
+import { RUSH_BOUNTY_WORDS } from "@repo/validation";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
@@ -39,6 +40,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
+import { RecruitmentBounties } from "./bounties";
 import { Board } from "./board";
 import { AddProspectDialog } from "./dialogs";
 import { RUSH_SAYS } from "./failed";
@@ -58,6 +60,7 @@ const VIEWS = [
   { value: "list", label: RUSH_BOARD_WORDS.list },
   { value: "summary", label: RUSH_BOARD_WORDS.summary },
   { value: "signups", label: RUSH_BOARD_WORDS.signups },
+  { value: "bounties", label: RUSH_BOUNTY_WORDS.view },
 ] as const satisfies readonly { value: RecruitmentView; label: string }[];
 
 /** What its rows open, for Up and Down through them. */
@@ -66,8 +69,9 @@ const ROWS_OPEN = ["prospect", "signup-code"] as const;
 /**
  * Recruitment in the new look (#6457, step 3G1 #7360): under More on web,
  * named in the chapter's own word (Rush, Recruitment, Intake), with Board,
- * List, Summary and Sign-ups in the header (R14Board). Board (3G1), List
- * (3G2, #7473), Summary and Sign-ups (3G6, #7499). What opens from it, a
+ * List, Summary, Sign-ups and Bounties in the header (R14Board). Board
+ * (3G1), List (3G2, #7473), Summary and Sign-ups (3G6, #7499), Bounties
+ * (#9507). What opens from it, a
  * prospect, a code, the form, a vote, opens over it (`RecruitmentRecord`).
  *
  * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
@@ -94,7 +98,12 @@ export function RecruitmentPage() {
   const hold = usePaidWriteHold();
   const writable = hold.hold === null;
   const { view, setView, picks, pick, query, setQuery, show } =
-    useRecruitmentView();
+    useRecruitmentView({ bounties: access.bounties });
+  // The bounty board (#9507) is there for whoever can earn on it or run it.
+  const views = VIEWS.filter(
+    (option) => option.value !== "bounties" || access.bounties,
+  );
+  const [posting, setPosting] = useState(false);
   const [listSort, setListSort] = useKeptView<RushListSort>(
     "recruitment:sort",
     RUSH_LIST_DEFAULT_SORT,
@@ -204,6 +213,18 @@ export function RecruitmentPage() {
   let body;
   if (!data) {
     body = trouble ?? <RecruitmentBars list={view === "list"} />;
+  } else if (view === "bounties") {
+    body = (
+      <RecruitmentBounties
+        term={term}
+        candidates={candidates}
+        today={today}
+        writable={writable}
+        hold={hold.hold}
+        posting={posting}
+        onPostingChange={setPosting}
+      />
+    );
   } else if (view === "summary") {
     body = (
       <RecruitmentSummary
@@ -319,7 +340,7 @@ export function RecruitmentPage() {
             opens ? (
               <ViewSwitch
                 label={RUSH_BOARD_WORDS.views}
-                views={VIEWS}
+                views={views}
                 value={view}
                 onChange={setView}
               />
@@ -328,7 +349,15 @@ export function RecruitmentPage() {
           search={toolsInBody ? undefined : search}
           filter={toolsInBody ? undefined : filter}
           action={
-            access.add && opens && !hold.chatOnly ? (
+            view === "bounties" ? (
+              access.runBounties && opens && !hold.chatOnly ? (
+                <NewButton
+                  thing={RUSH_BOUNTY_WORDS.bounty}
+                  unmet={hold.hold}
+                  onClick={() => setPosting(true)}
+                />
+              ) : undefined
+            ) : access.add && opens && !hold.chatOnly ? (
               <NewButton
                 thing={RUSH_BOARD_WORDS.prospect}
                 unmet={hold.hold}

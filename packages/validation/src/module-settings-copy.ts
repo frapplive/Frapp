@@ -6,7 +6,7 @@ import type { RushBidVoteNamesSeenBy } from "./rush-bid-vote";
  * The words a module page of Chapter settings says (#6030), on web and the
  * phone alike, so the two can't drift. Each page's
  * layout lives in its app; what its rows, lines and footnotes say lives here.
- * The Who can and Goals footnotes sit beside the Chapter tab's in
+ * The Permissions and Goals footnotes sit beside the Chapter tab's in
  * `chapter-settings-copy.ts`.
  */
 

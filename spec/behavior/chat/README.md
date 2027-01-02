@@ -87,6 +87,12 @@ Conversations with people in other chapters have their own page: [Messages betwe
 - There is no per-member sort. Channels use the chapter's order.
 - Keep the stored `sort` field while phone builds 0.13 and 0.14 still send it.
 - A dropped row lands relative to the rows drawn around it, so rows the list hides keep their places. Rows an officer can't see also keep their places.
+- An officer with `channels:manage` moves a channel, or a category with everything in it, for the whole chapter: by its row or its heading in web's sidebar, by its handle in Arrange channels on the phone (Paul, 2027-01-01). Pinned and Channels always come first.
+- While a category is held only it folds, to its heading and how many channels go with it. The rest of the list stays as it was.
+- A move saves at once, and its Undo puts back that one channel or category, so a move someone else made since stays.
+- A held row goes back, and saves nothing, when the list changes under it.
+- Nothing in the list drags until the chapter's live categories are in, because an order saved without them takes every channel out of its category.
+- A channel whose category isn't in the list yet shows under Channels. A drag never saves it as in no category, and its menu offers no New channel.
 - Thread replies never count as their channel's unread, so the Unread only filter checks listed threads separately.
 - Filters hide nothing while their data is unknown, so missing data never looks like "nothing unread".
 - Until mute levels are first known, plain unread stays quiet, because a wrongly lit muted channel is worse than a short wait. This is the opposite default to Hide muted, on purpose.

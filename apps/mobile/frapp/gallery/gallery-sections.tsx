@@ -106,6 +106,7 @@ import {
   BETWEEN_WORDS,
   CONTROL_WORDS,
   moreLabel,
+  RUSH_BOUNTY_WORDS,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
@@ -123,6 +124,7 @@ import { DensityPicture } from "@repo/ui/phone/density-picture";
 import type { ShapeSetName } from "@repo/theme/tokens";
 import { KindBar, KindDay, KindTicket } from "@repo/ui/phone/kind-mark";
 import { Tally, TallyTile } from "@repo/ui/phone/tally";
+import { QuestBoard, QuestNotice } from "@repo/ui/phone/quest-board";
 import { History } from "@repo/ui/phone/history";
 import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
@@ -217,6 +219,7 @@ import {
 import { GifGrid, GifPlaces } from "@repo/ui/phone/gif-grid";
 import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
+import { questNoticeStates } from "@repo/ui/states/quest-board";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -1209,6 +1212,13 @@ export function Lists({ say }: { say: Say }) {
             </View>
           ))}
         </Stack>
+      </Section>
+      <Section title="Quest board">
+        <QuestBoard title={RUSH_BOUNTY_WORDS.board}>
+          {Object.entries(questNoticeStates).map(([state, { props }]) => (
+            <QuestNotice key={state} {...props} />
+          ))}
+        </QuestBoard>
       </Section>
       <Section title="Section header">
         {Object.entries(sectionHeaderStates).map(

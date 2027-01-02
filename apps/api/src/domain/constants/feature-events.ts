@@ -233,6 +233,9 @@ export const FEATURE_EVENTS = {
     feature: 'chat',
     properties: ['type', 'is_read_only', 'has_category'],
   },
+  // `count`: the channels in the section saved, and the chapter's categories.
+  'channels-arranged': { feature: 'chat', properties: ['count'] },
+  'categories-arranged': { feature: 'chat', properties: ['count'] },
   'message-reported': { feature: 'chat', properties: ['reason', 'to'] },
   // Between chapters. Who was blocked is never sent.
   'shared-person-blocked': { feature: 'chat', properties: [] },
@@ -321,6 +324,25 @@ export const FEATURE_EVENTS = {
     feature: 'rush',
     properties: ['mode', 'name_count', 'settled_count'],
   },
+  // The bounty board (#9507): a bounty's shape and points, never its words,
+  // the proof or a prospect.
+  'rush-bounty-posted': {
+    feature: 'rush',
+    properties: [
+      'points',
+      'has_seats',
+      'has_limit',
+      'needs_prospect',
+      'has_end',
+    ],
+  },
+  'rush-bounty-changed': { feature: 'rush', properties: [] },
+  'rush-bounty-ended': { feature: 'rush', properties: [] },
+  'rush-bounty-taken': { feature: 'rush', properties: [] },
+  'rush-bounty-turned-in': { feature: 'rush', properties: ['names_prospect'] },
+  'rush-bounty-given-back': { feature: 'rush', properties: [] },
+  'rush-bounty-confirmed': { feature: 'rush', properties: ['points'] },
+  'rush-bounty-sent-back': { feature: 'rush', properties: [] },
 
   // Reports
   'report-generated': {

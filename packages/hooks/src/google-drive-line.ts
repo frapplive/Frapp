@@ -38,17 +38,21 @@ export function driveFolderLine(
  * line on web and in the menu on the phone, only when a pass left any out
  * (the Drive panel said this before the line replaced it, 2026-11-25).
  */
-export function driveShortfallNote(connection: DriveConnection): string | null {
+export function driveShortfallNote(
+  connection: DriveConnection,
+  /** The address a folder is shared with so Frapp can open it. */
+  email: string | null,
+): string | null {
   if (connection.status === "no_access" || connection.syncing) return null;
   const notes: string[] = [];
   if (connection.skipped_count > 0) {
     notes.push(
-      "Left out: Forms and shortcuts, file types Documents doesn't take, files over 25 MB, and files past the first 5,000.",
+      "Left out: Forms and shortcuts, file types Documents doesn't take, files over 25 MB, and files Frapp can't download.",
     );
   }
   if (connection.folders_left_out > 0) {
     notes.push(
-      "Not read: folders past 10 levels or the first 1,000, and everything in them. Move them higher up in Drive, or connect a smaller folder.",
+      `Not read: folders Frapp can't open in Drive. Share them with ${email ?? "Frapp"} to bring them in.`,
     );
   }
   return notes.length > 0 ? notes.join(" ") : null;

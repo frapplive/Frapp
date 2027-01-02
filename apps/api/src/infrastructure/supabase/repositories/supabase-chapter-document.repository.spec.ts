@@ -278,6 +278,17 @@ describe('SupabaseChapterDocumentRepository — tenant scope', () => {
     ).toHaveLength(1);
   });
 
+  it('deleteMany deletes the caller chapter’s among the ids, never another’s', async () => {
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.deleteMany([DOC_A, DOC_B], CHAPTER_B),
+    );
+
+    expect(harness.rows('chapter_documents').map((d) => d.id)).toContain(DOC_A);
+    expect(harness.rows('chapter_documents').map((d) => d.id)).not.toContain(
+      DOC_B,
+    );
+  });
+
   it('setPinnedAt pins in the caller chapter and never reaches another (#3934)', async () => {
     const pinned = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.setPinnedAt(DOC_B, CHAPTER_B, '2026-11-11T00:00:00.000Z'),

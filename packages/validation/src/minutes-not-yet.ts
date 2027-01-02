@@ -185,9 +185,10 @@ export const MINUTES_READERS_COPY = {
   newFolderList: (names: string) => `A new Minutes folder: ${names}`,
   /** Under the heading: the meeting's invite caps every row. */
   headingLine:
-    "Only people the meeting invites can read them. Tick a group to add it to these minutes alone.",
+    "Only people the meeting invites can read these minutes. Tick a group to add it here.",
   /** Read-only for someone who can't change the list. */
-  headingLineReadOnly: "Only people the meeting invites can read them.",
+  headingLineReadOnly:
+    "Only people the meeting invites can read these minutes.",
   loading: "Loading permissions",
   cantLoad: "Permissions didn't load",
   cantSave: "Couldn't save permissions",

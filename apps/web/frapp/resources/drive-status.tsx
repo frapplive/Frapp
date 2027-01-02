@@ -64,7 +64,10 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data?.available || !connection) return null;
   const state = driveSyncState(connection, sync.isPending);
-  const shortfall = driveShortfallNote(connection);
+  const shortfall = driveShortfallNote(
+    connection,
+    status.data.service_account_email,
+  );
 
   const ask = () =>
     sync.mutate(undefined, {

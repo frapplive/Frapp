@@ -153,7 +153,7 @@ export function AskField({
                 />
               </View>
             ) : null}
-            <AskFieldPhotos photos={photos} pending={photoPick.pending} />
+            <AskFieldPhotos photos={photos} pending={photoPick.coming} />
             {attach.chips.length > 0 ? (
               <View style={[dropParts.card, styles.chips]}>
                 <AskAttachedChips
