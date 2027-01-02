@@ -600,8 +600,8 @@ export function withoutMessage(error: unknown): Error {
       : typeof error;
   // A provider error's kind and status are codes, never the provider's
   // words: keep them, so one kind of failure is told from another (an
-  // invalid request is not an overload) in the message and the grouping. So
-  // is the HTTP status another service answered with (file storage's, say).
+  // invalid request is not an overload) in the message and the grouping. The
+  // HTTP status any other service answered with is kept for the same reason.
   const code =
     error instanceof LanguageModelError
       ? [error.kind, error.details.status]
@@ -621,13 +621,21 @@ export function withoutMessage(error: unknown): Error {
   return safe;
 }
 
-/** The HTTP status an error carries as a number, such as storage's. */
+/**
+ * The HTTP status another service answered with, when the error carries one.
+ * Supabase Storage answers 400 to most of what goes wrong and says what it
+ * really was in `statusCode`, so that is read first.
+ */
 function httpStatusOf(error: unknown): string | undefined {
-  const status =
-    error instanceof Error
-      ? (error as Error & { status?: unknown }).status
-      : undefined;
-  return typeof status === 'number' ? String(status) : undefined;
+  if (!(error instanceof Error)) return undefined;
+  const { statusCode, status } = error as Error & {
+    statusCode?: unknown;
+    status?: unknown;
+  };
+  return [statusCode, status]
+    .filter((said) => typeof said === 'string' || typeof said === 'number')
+    .map(String)
+    .find((said) => /^[1-5]\d\d$/.test(said));
 }
 
 /** Provider errors that mean the request is wrong: no retry fixes them. */

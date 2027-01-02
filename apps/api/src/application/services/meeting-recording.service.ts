@@ -800,7 +800,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         if (error.kind === 'aborted' || signal.aborted) throw error;
         // The last try: the audio is not kept for a retry that won't come.
         if (run.attempt_count >= run.max_attempts) {
-          return fail('failed', 'handler_failed');
+          return fail('failed', 'attempts_exhausted');
         }
         throw new AiRunFailure(
           'handler_failed',

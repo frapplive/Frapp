@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { createClient } from '@supabase/supabase-js';
 import { AiRunWorkerService, withoutMessage } from './ai-run-worker.service';
 import {
   AiRunFailure,
@@ -484,6 +485,38 @@ describe('AiRunWorkerService', () => {
     report.mockRestore();
   });
 
+  it('reports a run its handler ended on the last try, after tries that were only logged', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    registry.register(
+      handler({
+        run: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('socket hang up'))
+          .mockRejectedValue(
+            new AiRunFailure('attempts_exhausted', 'provider overloaded'),
+          ),
+      }),
+    );
+    const queued = await enqueue();
+
+    const w = worker();
+    await w.drain(T0);
+    await w.idle();
+    expect(report).not.toHaveBeenCalled();
+    const resume = new Date(runs.row(queued.id).lease_expires_at!);
+    const w2 = worker(resume);
+    await w2.drain(resume);
+    await w2.idle();
+
+    expect(runs.row(queued.id).status).toBe('failed');
+    expect(report.mock.calls.map(([, failure]) => failure)).toEqual([
+      expect.objectContaining({ level: 'error', site: 'ai-run-failed' }),
+    ]);
+    report.mockRestore();
+  });
+
   it('stops a try that runs past its time limit and frees the slot', async () => {
     registry.register(
       handler({
@@ -946,4 +979,31 @@ describe('AiRunWorkerService', () => {
       'text',
     );
   });
+
+  // Both answers as Storage and a gateway in front of it send them, through
+  // the real client. Storage sends 400 whatever went wrong.
+  it.each([
+    [
+      "storage's own answer",
+      400,
+      '{"statusCode":"403","error":"Unauthorized","message":"no access"}',
+      '403',
+    ],
+    ['a gateway page', 502, '<html>Bad gateway</html>', '502'],
+  ])(
+    'keeps the status of a failed file read: %s',
+    async (_what, status, body, kept) => {
+      const client = createClient('http://storage.test', 'key', {
+        auth: { persistSession: false },
+        global: { fetch: async () => new Response(body, { status }) },
+      });
+      const { error } = await client.storage.from('documents').download('a');
+
+      const safe = withoutMessage(error);
+      expect(safe).toMatchObject({
+        message: `AI run handler threw StorageApiError (${kept})`,
+        code: kept,
+      });
+    },
+  );
 });
