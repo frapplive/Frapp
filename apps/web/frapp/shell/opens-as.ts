@@ -23,7 +23,13 @@ import {
   NEW_TASK_INTENT,
 } from "../tasks/task-paths";
 import { MINUTES_PATH, NEW_MINUTES_INTENT } from "../resources/resource-paths";
-import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
+import {
+  CHAT_PATH,
+  MEETING_PAGE_TITLES,
+  PAGE_PATHS,
+  PLACE_PATHS,
+  shellPageFor,
+} from "./pages";
 
 /**
  * What each address opens, and where it opens
@@ -483,7 +489,7 @@ const MEETING_PATH = /^\/meetings\/([^/]+)(?:\/(notes|transcript))?$/;
 
 export type MeetingAddress = {
   meetingId: string;
-  part: "minutes" | "notes" | "transcript";
+  part: keyof typeof MEETING_PAGE_TITLES;
 };
 
 /** The minutes an address names, `null` for any other. */
@@ -576,7 +582,16 @@ export function pageNameAt(address: string): string | undefined {
       return RESOURCES_WORDS.backwork;
     }
   }
-  return shellPageFor(pathname)?.title;
+  return pageTitleAt(address);
+}
+
+/** What the tab says at an address, `undefined` where its page has no name. */
+export function pageTitleAt(address: string): string | undefined {
+  const { pathname } = partsOf(address);
+  const meeting = meetingAt(pathname);
+  return meeting
+    ? MEETING_PAGE_TITLES[meeting.part]
+    : shellPageFor(pathname)?.title;
 }
 
 /** The record an address opens, `null` for a place. */

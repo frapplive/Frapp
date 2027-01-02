@@ -3,6 +3,9 @@ import type { PageWithReads } from "@repo/hooks/place-reads";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
 import {
   COUNCIL_CHAPTERS_COPY,
+  MEETING_COPY,
+  MEETING_NOTES_COPY,
+  MINUTES_PAGE_COPY,
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -217,6 +220,13 @@ export function channelReportsAddress(channelId: string): string {
 export function bidVoteAddress(voteId: string): string {
   return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.vote}=${encodeURIComponent(voteId)}`;
 }
+
+/** What a meeting's pages at `/meetings/<id>` are called, by which one it is. */
+export const MEETING_PAGE_TITLES = {
+  minutes: MINUTES_PAGE_COPY.title,
+  notes: MEETING_NOTES_COPY.heading,
+  transcript: MEETING_COPY.transcript,
+} as const;
 
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [

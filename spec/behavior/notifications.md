@@ -23,7 +23,7 @@ What someone changing a push, the notification list or a notification setting ha
 - A hidden page doesn't count as reading a channel, so the phone still gets the push (2026-11-24). A visible window partly behind another still counts.
 
 ### The in-app list
-- Opening a place reads the notices about what it shows, and only those. An ask to join a council is read by the list of who asked alone, once it has loaded over the Directory's members (#9332). The server holds that too, since an older build reads every `members` notice when the Directory opens, and lists who asked under Invited.
+- Opening a place reads the notices about what it lists, and opening one thing (an event, a task, a prospect, a set of minutes) reads the notices about that thing alone. A form reads none. An ask to join a council is read by the list of who asked alone, once it has loaded over the Directory's members (#9332). The server holds that too, since an older build reads every `members` notice when the Directory opens, and lists who asked under Invited.
 - Opening an entry reads every row it stands for, not only the newest. The channel's own read never clears a thread's rows, and can't run once the member has lost the channel.
 - Clearing an entry deletes its rows, and the server also deletes that conversation's older rows. Otherwise the entry would come back with rows the app hadn't loaded. Rows that mention the member stay, because each is its own entry.
 - The app icon's number differs from the list's unread count on purpose (see Badge Count).

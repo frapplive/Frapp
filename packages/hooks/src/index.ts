@@ -336,6 +336,7 @@ export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
 export * from "./use-who-can";
+export * from "./use-with-its-minutes";
 export * from "./wall-calendar";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";

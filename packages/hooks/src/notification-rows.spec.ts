@@ -11,6 +11,7 @@ import {
   notificationItemTarget,
   notificationSourceKey,
   notificationSymbol,
+  isNoticeAbout,
   isTileKind,
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
@@ -495,6 +496,51 @@ describe("notificationItemTarget (#8376)", () => {
     ).toBeNull();
     expect(notificationItemTarget({ data: {} })).toBeNull();
     expect(notificationItemTarget({})).toBeNull();
+  });
+});
+
+describe("isNoticeAbout", () => {
+  const notice = (screen: string, names: Record<string, string>) => ({
+    data: { target: { screen, ...names } },
+  });
+  const suggested = notice("ai_suggestions", {
+    sourceType: "meeting",
+    sourceId: "m1",
+  });
+
+  it.each([
+    ["event", notice("events", { eventId: "x" })],
+    ["event", notice("events", { eventId: "x", meetingId: "m1" })],
+    ["task", notice("tasks", { taskId: "x", view: "review" })],
+    ["posting", notice("tasks", { openTaskId: "x" })],
+    ["minutes", notice("events", { eventId: "e1", meetingId: "x" })],
+    ["minutes", notice("events", { meetingId: "x" })],
+    [
+      "minutes",
+      notice("ai_suggestions", { sourceType: "meeting", sourceId: "x" }),
+    ],
+    ["suggestion", notice("suggestions", { suggestionId: "x" })],
+    ["bid-vote", notice("bid_vote", { voteId: "x" })],
+    ["prospect", notice("rush", { candidateId: "x" })],
+  ] as const)("matches one %s by its id alone", (to, row) => {
+    expect(isNoticeAbout(row, { to, id: "x" })).toBe(true);
+    expect(isNoticeAbout(row, { to, id: "y" })).toBe(false);
+    const other = to === "task" ? "posting" : "task";
+    expect(isNoticeAbout(row, { to: other, id: "x" })).toBe(false);
+  });
+
+  it("takes the tasks suggested from an event's minutes for the event's own", () => {
+    const event = { to: "event", id: "e1" } as const;
+    expect(isNoticeAbout(suggested, event)).toBe(false);
+    expect(isNoticeAbout(suggested, { ...event, meetingIds: ["m1"] })).toBe(
+      true,
+    );
+  });
+
+  it("matches none that names nothing", () => {
+    for (const row of [notice("events", {}), { data: null }, {}]) {
+      expect(isNoticeAbout(row, { to: "event", id: "x" })).toBe(false);
+    }
   });
 });
 

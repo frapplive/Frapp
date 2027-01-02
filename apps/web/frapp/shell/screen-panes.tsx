@@ -34,11 +34,10 @@ import { BoxHost } from "./box-host";
 import { boxCode } from "./box-views";
 import { ReadsNotices } from "./reads-notices";
 import { inStepList } from "./list-steps";
-import { boxAt, partsOf } from "./opens-as";
+import { boxAt, pageTitleAt, partsOf } from "./opens-as";
 import { PageBoundary } from "./page-boundary";
 import { warmQuietly } from "./page-code";
 import { drawnAt, isOwnPage, type Drawn } from "./page-views";
-import { shellPageFor } from "./pages";
 import {
   backOf,
   namedFor,
@@ -356,7 +355,7 @@ function PageHost({
           <PageBoundary pathname={at.pathname} waiting={waiting}>
             {children}
           </PageBoundary>
-          {shown ? <ReadsNotices /> : null}
+          {shown ? <ReadsNotices address={address} /> : null}
         </PageMovesContext>
       </PageAddressContext>
     </PaneKeyContext>
@@ -512,9 +511,7 @@ function useBoxArrival(address: string, waits: boolean): void {
  */
 function useTitleFollowsAddress(screen: Screen) {
   const page = (at: Screen | null): string | undefined =>
-    at
-      ? (shellPageFor(partsOf(at.address).pathname)?.title ?? page(at.over))
-      : undefined;
+    at ? (pageTitleAt(at.address) ?? page(at.over)) : undefined;
   // A dead address keeps the title its own page has.
   const name = drawnAt(screen.address) ? page(screen) : undefined;
   useEffect(() => {
