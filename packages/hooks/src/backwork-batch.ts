@@ -1,6 +1,7 @@
 import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   countBoxes,
+  joinBoxes,
   type Box,
   type BoxesByPage,
   type FoundBox,
@@ -174,8 +175,7 @@ export type BackworkBatchDeps<F extends BackworkFile> = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-export type BackworkStage =
-  "reading" | "sorting" | "saving" | "saved" | "failed";
+type BackworkStage = "reading" | "sorting" | "saving" | "saved" | "failed";
 
 /** One file on the page. */
 export type BackworkItem<F extends BackworkFile = BackworkFile> = {
@@ -806,17 +806,18 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       why: "member",
     }));
     if (found.length === 0) return;
-    behind.read.found[number] = [
-      ...(behind.read.found[number] ?? []),
-      ...found,
-    ];
+    // A name the page's text already gave is found twice.
+    behind.read.found[number] = joinBoxes(
+      behind.read.found[number] ?? [],
+      found,
+    );
     // On a file whose boxes someone changed; `settle` does the rest.
     const now = this.item(id);
     if (now && behind.own.has("boxes")) {
       this.patch(id, {
         boxes: {
           ...now.boxes,
-          [number]: [...(now.boxes[number] ?? []), ...found.map(plainBox)],
+          [number]: joinBoxes(now.boxes[number] ?? [], found.map(plainBox)),
         },
       });
     }

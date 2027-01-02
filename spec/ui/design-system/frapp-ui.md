@@ -294,6 +294,7 @@ The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/
 
 How far along something is, as one bar (`packages/ui/src/progress`). `ProgressSteps` is the same bar in parts, one for each thing to do, and `ProgressRing` a ring.
 `then` is a second share drawn after the first in its own colour: a Find a time's "if needed" after its yeses (#9181).
+The `frapp` tone is gold, for work Frapp Intelligence is doing (#9546).
 The bar is a drawing; the figure beside it says the progress in words.
 
 ### AboutMark
@@ -696,6 +697,8 @@ No Save and no title: the pick is the commit.
 `MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
 Its pill is a button with a chevron (#8315): the height, grey fill and weight of words of the button beside it, its words at the button's inset ([§ Edges and heights](#edges-and-heights)); empty, it is a dashed edge with no fill.
+A value Frapp guessed is asked: the pill is dashed and reads "Fall 2026?", with a check beside it that agrees (`onAgree`; a Backwork file's term, #9546).
+A list can take what isn't on it, offered as its last row while it is typed (`adds`: a class the chapter has no files for yet).
 An option can carry a count after its name (how many hold a role a bid vote can go to). On the phone it can carry a line under its name as well, which a search matches too: the Directory's Lists picker shows each list's count.
 
 ### Popover

@@ -128,9 +128,9 @@ export const AI_FAMILY_SWITCH: Readonly<
   ask: 'ask',
   meetings: 'meeting_notes',
   corpus: 'ask',
-  // The upload-time draft fill (#5233) reads only a file's redacted text, a
-  // chapter document the sheet's `chapter_records` row already names, so it
-  // stands behind the same switch and the uploader's own Yes.
+  // The upload's sort and its search for names (#9546) read past coursework a
+  // member is adding, which the privacy policy names, so they stand behind the
+  // same switch and the uploader's own Yes.
   backwork: 'ask',
   // The member's own tasks: since the nudge cards went (#8258) only the reason
   // they give when asking for more time (#6096). Its own switch, on by default.

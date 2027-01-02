@@ -723,7 +723,7 @@ describe("Resources' own page", () => {
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     await userEvent.click(
       within(section("Backwork")).getByRole("button", {
-        name: "Upload backwork",
+        name: "Add to Backwork",
       }),
     );
     expect(state.push).toHaveBeenLastCalledWith("/backwork/upload");
@@ -793,7 +793,7 @@ describe("Resources' own page", () => {
     state.data = resources({ ...officerLibrary(), readOnly: true });
     render(<ResourcesPage />);
     expect(screen.getByText("Read only")).toBeInTheDocument();
-    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+    for (const name of ["Add files", "Add to Backwork", "New minutes"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

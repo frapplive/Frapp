@@ -294,26 +294,6 @@ export function usePublishBackworkDrafts() {
   });
 }
 
-/**
- * A five-minute link to one of the caller's drafts' stored file, for showing
- * its pages. Fetched on demand rather than cached: it expires, and the page
- * reads it once.
- */
-export function useFetchBackworkDraftFileUrl() {
-  const client = useFrappClient();
-  return useCallback(
-    async (id: string, signal?: AbortSignal) => {
-      const result = await client.GET("/v1/backwork/drafts/{id}/file", {
-        params: { path: { id } },
-        signal,
-      });
-      throwUnlessOk(result);
-      return (result.data as { url: string }).url;
-    },
-    [client],
-  );
-}
-
 /** The PDF copy an Office file among the caller's drafts is shown as. */
 export function useBackworkDraftPreview(
   id: string,

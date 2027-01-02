@@ -57,7 +57,7 @@ const CODE_ORDER = new Intl.Collator("en", {
 });
 
 /** One class however its files typed its number: "2010h" is "2010H". */
-export function backworkClassKey(row: LibraryRow): string {
+function backworkClassKey(row: LibraryRow): string {
   return row.course?.toUpperCase() ?? OTHER_CLASS_KEY;
 }
 

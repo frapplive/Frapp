@@ -20,7 +20,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@/lib/auth/session", () => ({
   signOutCurrentSession: state.signOut,
 }));
-vi.mock("@/lib/backwork-bulk/session", () => ({ bulkDropNotice: () => null }));
+vi.mock("@/lib/backwork-upload/session", () => ({
+  backworkDropNotice: () => null,
+}));
 
 const { useLeaveAccount } = await import("./use-leave-account");
 

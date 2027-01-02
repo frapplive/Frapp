@@ -244,8 +244,8 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     closes: true,
     reads: "resources",
   },
-  // Backwork's bulk upload (3C13, #7305), under the Resources row:
-  // `/backwork` itself is Resources' Backwork view.
+  // Adding to Backwork, under the Resources row: `/backwork` itself is
+  // Resources' Backwork view.
   {
     path: "/backwork/upload",
     title: SHELL_WORDS.uploadBackwork,

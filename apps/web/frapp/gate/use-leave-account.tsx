@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
-import { bulkDropNotice } from "@/lib/backwork-bulk/session";
+import { backworkDropNotice } from "@/lib/backwork-upload/session";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { SIGN_IN_PATH } from "../routes";
 import { Button } from "@repo/ui/web/button";
@@ -98,7 +98,7 @@ export function useLeaveAccount({
   return {
     signOut,
     askToDelete: () => {
-      setDropLine(bulkDropNotice("delete-account"));
+      setDropLine(backworkDropNotice("delete-account"));
       setAsking(true);
     },
     leaving,

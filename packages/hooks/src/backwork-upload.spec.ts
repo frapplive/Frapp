@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BackworkItem } from "./backwork-batch";
 import {
   backworkAgreed,
+  backworkApart,
   backworkDetail,
   backworkDetailFields,
   backworkDetailOptions,
@@ -303,6 +304,38 @@ describe("a detail", () => {
     expect(copies(true)).toContain("Student copy");
     expect(copies(false)).toEqual(["Blank", "Answer key"]);
   });
+});
+
+describe("what a file says apart from the rest", () => {
+  const apart = (...items: BackworkItem[]) =>
+    items.map((one) => backworkApart(view(items), one));
+
+  it("is nothing while it agrees with them", () => {
+    expect(apart(item(SLIDES), item(EXAM))).toEqual([[], []]);
+  });
+
+  it("is each shared detail that differs", () => {
+    expect(
+      apart(
+        item(SLIDES),
+        item(EXAM),
+        item({ ...SLIDES, semester: "Spring", professor_name: "Priya Raman" }),
+      ),
+    ).toEqual([[], [], ["term"]]);
+  });
+});
+
+it("offers a term only once it can have begun", () => {
+  const terms = (now: Date) =>
+    backworkDetailOptions("term", { items: [], now }).options.map(
+      ({ value }) => value,
+    );
+  const january = terms(new Date(2027, 0, 2));
+  expect(january).toContain("Spring 2027");
+  expect(january).toContain("Fall 2026");
+  expect(january).not.toContain("Summer 2027");
+  expect(january).not.toContain("Fall 2027");
+  expect(terms(new Date(2027, 8, 1))).toContain("Fall 2027");
 });
 
 it("says why nothing can be published yet", () => {

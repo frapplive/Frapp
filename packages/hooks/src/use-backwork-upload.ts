@@ -19,8 +19,10 @@ import type {
   BackworkItem,
 } from "./backwork-batch";
 import {
+  BACKWORK_SHARED_DETAILS,
   BACKWORK_UPLOAD_WORDS as W,
   backworkAgreed,
+  backworkApart,
   backworkDetail,
   backworkDetailFields,
   backworkDetailOptions,
@@ -49,8 +51,6 @@ export type BackworkPill = {
 /** Which copy it is only matters for a kind that gets handed in. */
 const mayHaveCopy = ({ fields }: Pick<BackworkItem, "fields">) =>
   !!fields.assignment_type && backworkAsksCopy(fields.assignment_type);
-
-const SHARED = ["class", "professor", "term"] as const;
 
 /**
  * Backwork's Upload page, as web and the phone both run it: the batch's files
@@ -114,12 +114,19 @@ export function useBackworkUpload<F extends BackworkFile>({
   const optionsFor = (
     detail: BackworkDetail,
     items: readonly BackworkItem<F>[],
-  ) =>
-    backworkDetailOptions(detail, {
+    value: string | null,
+  ) => {
+    const list = backworkDetailOptions(detail, {
       items,
       known: detail === "class" || detail === "professor" ? known[detail] : [],
       now: new Date(),
     });
+    // A pill shows only what it lists, and a row may ask for its run's class.
+    if (value && !list.options.some((option) => option.value === value)) {
+      list.options.unshift({ value, label: says(detail, value) });
+    }
+    return list;
+  };
   const idsOf = (items: readonly BackworkItem<F>[]) =>
     items.map((item) => item.id);
 
@@ -148,7 +155,7 @@ export function useBackworkUpload<F extends BackworkFile>({
     return {
       detail,
       value: shared.value,
-      ...optionsFor(detail, items),
+      ...optionsFor(detail, items, shared.value),
       onPick: set,
       onAgree:
         shared.value && shared.guess ? () => set(shared.value!) : undefined,
@@ -158,10 +165,11 @@ export function useBackworkUpload<F extends BackworkFile>({
   /** A pill over the picked files: it sets every one of them. */
   const selectedPill = (detail: BackworkDetail): BackworkPill => {
     const shared = backworkShared(selected, detail);
+    const value = shared.all ? shared.value : null;
     return {
       detail,
-      value: shared.all ? shared.value : null,
-      ...optionsFor(detail, selected),
+      value,
+      ...optionsFor(detail, selected, value),
       onPick: (value) => {
         const fields = backworkDetailFields(detail, value);
         const undo = batch.edit(idsOf(selected), () => fields);
@@ -187,7 +195,7 @@ export function useBackworkUpload<F extends BackworkFile>({
     return {
       detail,
       value,
-      ...optionsFor(detail, [item]),
+      ...optionsFor(detail, [item], value),
       onPick: set,
       onAgree: !asked
         ? undefined
@@ -251,13 +259,16 @@ export function useBackworkUpload<F extends BackworkFile>({
     /** The caller's earlier drafts, which join the page once they are read. */
     drafts,
     shared: (items: readonly BackworkItem<F>[]) =>
-      SHARED.map((detail) => groupPill(items, detail)),
+      BACKWORK_SHARED_DETAILS.map((detail) => groupPill(items, detail)),
     filePill,
-    /** What a file's own bar sets, each where it applies. */
+    /**
+     * What a file's own bar sets: its kind and copy, and what it says apart
+     * from the files it is with, whose block has the rest.
+     */
     fileDetails: (item: BackworkItem<F>): BackworkDetail[] => [
       "kind",
       ...(mayHaveCopy(item) ? (["copy"] as const) : []),
-      ...SHARED,
+      ...backworkApart(view, item),
     ],
     picked,
     pick,
@@ -265,10 +276,18 @@ export function useBackworkUpload<F extends BackworkFile>({
     selected,
     selectedPills: () =>
       [
-        ...SHARED,
+        ...BACKWORK_SHARED_DETAILS,
         "kind" as const,
         ...(selected.every(mayHaveCopy) ? (["copy"] as const) : []),
       ].map(selectedPill),
+    /**
+     * Frapp Intelligence didn't sort them: it waits for a yes, or it failed.
+     * Not while files are on their way, which a press would leave out.
+     */
+    canSort:
+      view.total > 0 &&
+      state.progress === null &&
+      (state.sorting === "ask" || state.sorting === "failed"),
     publish: () => void publish(),
     publishing,
     unmet: backworkPublishUnmet(view, state.progress !== null),

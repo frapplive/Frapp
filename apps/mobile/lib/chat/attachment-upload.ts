@@ -999,7 +999,7 @@ class UploadFileGoneError extends Error {
  * ring, #8179), and `signal` stops the request where it is, so a removed
  * photo leaves no file behind (#8543).
  */
-async function putFile(
+export async function putFile(
   signedUrl: string,
   uri: string,
   contentType: string,

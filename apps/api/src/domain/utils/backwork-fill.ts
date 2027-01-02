@@ -22,8 +22,8 @@ import { AI_A_CHAPTER } from './ai-chapter-words';
  * fill): one draft's redacted text in, proposed fields out.
  *
  * The model reads only the text layer of the stored, flattened file, which
- * holds the words outside every redaction box (`apps/web/lib/backwork-bulk/
- * text-layer.ts`). Not the file name, which can carry a student's name, and
+ * holds the words outside every redaction box
+ * (`packages/redact/src/text-layer.ts`). Not the file name, which can carry a student's name, and
  * never the original. Its answer is checked here before it touches a draft:
  * names are matched to the chapter's own, impossible values are dropped, and
  * a field the uploader already set is never replaced.

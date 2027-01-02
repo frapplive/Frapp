@@ -1,3 +1,4 @@
+import { MAX_BACKWORK_NAME_PAGE_CHARS } from "@repo/validation";
 import { PDFDocument } from "pdf-lib";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { assembleFlatPdf, type FlatPage } from "./assemble";
@@ -120,6 +121,37 @@ export async function pagePicture(
     height,
     page: { width: base.width, height: base.height },
   };
+}
+
+/** Sharp enough to read handwriting, and no larger than the AI looks at. */
+const NAME_PAGE_PIXELS = 1_568;
+const NAME_PAGE_QUALITIES = [0.75, 0.5, 0.3];
+
+/** A page to be read for names: a base64 JPEG no longer than the API takes. */
+export async function pageToRead(
+  doc: PdfDocument,
+  number: number,
+): Promise<{ image: string; width: number; height: number }> {
+  for (const quality of NAME_PAGE_QUALITIES) {
+    const { jpeg, width, height } = await pagePicture(doc, number, {
+      longest: NAME_PAGE_PIXELS,
+      quality,
+    });
+    // Three bytes are four characters.
+    if (jpeg.size * (4 / 3) + 4 <= MAX_BACKWORK_NAME_PAGE_CHARS) {
+      return { image: await base64Of(jpeg), width, height };
+    }
+  }
+  throw new Error("The page is too large to read");
+}
+
+async function base64Of(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const parts: string[] = [];
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    parts.push(String.fromCharCode(...bytes.subarray(at, at + 0x8000)));
+  }
+  return btoa(parts.join(""));
 }
 
 /** Longest side, in pixels, of any page in a covered copy. */

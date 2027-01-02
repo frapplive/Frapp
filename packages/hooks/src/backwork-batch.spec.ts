@@ -437,6 +437,35 @@ describe("names", () => {
     });
   });
 
+  it("covers a name once when the page's text and its picture both show it", async () => {
+    const { batch, calls, item } = setUp({
+      reads: {
+        "scan.pdf": {
+          pages: [SCAN],
+          found: {
+            1: [{ x: 50, y: 40, width: 100, height: 20, why: "member" }],
+          },
+        },
+      },
+      sorted: { "scan.pdf": answer(EXAM) },
+    });
+    calls.findNames.mockImplementation(async (pages) => ({
+      status: "ok",
+      pages: pages.map(({ ref }) => ({
+        ref,
+        boxes: [{ x: 0.1, y: 0.05, width: 0.5, height: 0.02 }],
+        sure: true,
+        filled_in: true,
+        heading: null,
+      })),
+    }));
+    batch.add([file("scan.pdf")], null);
+    await settle();
+    expect(item("scan.pdf").boxes).toEqual({
+      1: [{ x: 50, y: 40, width: 310, height: 20 }],
+    });
+  });
+
   it("asks for a look at a scan nobody could read", async () => {
     const { batch, calls, item, saved } = setUp({
       reads: { "scan.pdf": { pages: [TYPED, SCAN] } },

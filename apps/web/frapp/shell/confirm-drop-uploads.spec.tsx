@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 
 /**
- * The new shell asks before a chapter switch or a sign-out drops Bulk
- * upload documents that aren't uploaded yet, as today's does (#3499).
+ * The new shell asks before a chapter switch or a sign-out drops
+ * Backwork files that aren't uploaded yet (#3499).
  */
 
 const state = vi.hoisted(() => ({ notice: null as string | null }));
-vi.mock("@/lib/backwork-bulk/session", () => ({
-  bulkDropNotice: () => state.notice,
+vi.mock("@/lib/backwork-upload/session", () => ({
+  backworkDropNotice: () => state.notice,
 }));
 
 type Confirm = ReturnType<typeof useConfirmDropUploads>["confirmDrop"];
@@ -38,7 +38,7 @@ describe("dropping unsaved uploads", () => {
 
   it("asks, and goes on only on the member's yes", async () => {
     state.notice =
-      "2 backwork documents aren't uploaded yet. Signing out drops them.";
+      "2 backwork files aren't uploaded yet. Signing out drops them.";
     render(<Host />);
     let answer: Promise<boolean> | undefined;
     act(() => {
@@ -46,7 +46,7 @@ describe("dropping unsaved uploads", () => {
     });
     expect(
       screen.getByRole("dialog", {
-        name: "Drop documents that aren't uploaded?",
+        name: "Drop files that aren't uploaded?",
       }),
     ).toHaveTextContent("Signing out drops them.");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));

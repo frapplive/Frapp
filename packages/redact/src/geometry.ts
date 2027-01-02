@@ -54,6 +54,31 @@ export function boxesIntersect(a: Box, b: Box, margin = 0): boolean {
   );
 }
 
+/** The boxes with more added, one that lands on others taking them in. */
+export function joinBoxes<B extends Box>(
+  boxes: readonly B[],
+  more: readonly B[],
+): B[] {
+  return more.reduce<B[]>(
+    (all, box) => {
+      const under = all.filter((other) => boxesIntersect(other, box));
+      const joined = under.reduce<B>((one, other) => {
+        const x = Math.min(one.x, other.x);
+        const y = Math.min(one.y, other.y);
+        return {
+          ...one,
+          x,
+          y,
+          width: Math.max(one.x + one.width, other.x + other.width) - x,
+          height: Math.max(one.y + one.height, other.y + other.height) - y,
+        };
+      }, box);
+      return [...all.filter((other) => !under.includes(other)), joined];
+    },
+    [...boxes],
+  );
+}
+
 export function countBoxes(boxes: BoxesByPage): number {
   return Object.values(boxes).reduce((sum, list) => sum + list.length, 0);
 }

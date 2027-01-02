@@ -3,10 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "sideEffects": false,
-  "description": "What a member's own device does to a file before it is uploaded to Backwork: read its text, find the names on it, cover them and make the new PDF. Runs in web's page and in the phone's WebView, never in React Native's own runtime (`./geometry` alone is free of the DOM).",
+  "description": "What a member's own device does to a file before it is uploaded to Backwork: read its text, find the names on it, cover them and make the new PDF. Runs in web's page and in the phone's WebView, never in React Native's own runtime (`./geometry` and `./page-asks` alone are free of the DOM).",
   "exports": {
     ".": "./src/index.ts",
-    "./geometry": "./src/geometry.ts"
+    "./geometry": "./src/geometry.ts",
+    "./page-asks": "./src/page-asks.ts",
+    "./build-page": "./scripts/build-page.cjs"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
@@ -16,6 +18,7 @@
   "dependencies": {
     "@repo/theme": "*",
     "@repo/validation": "*",
+    "esbuild": "0.28.2",
     "fflate": "^0.8.4",
     "pdf-lib": "^1.17.1"
   },
@@ -23,6 +26,7 @@
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@types/node": "^26.6.12",
+    "globals": "^17.15.0",
     "pdfjs-dist": "6.5.438",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

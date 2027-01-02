@@ -63,16 +63,15 @@ export const BACKWORK_UPLOAD_WORDS = {
       ? "Names covered"
       : `${count(names)} ${names === 1 ? "name" : "names"} covered`,
   covering: "Covering names",
+  cover: "Cover a name",
   uncover: "Uncover",
+  uncovered: "Name uncovered",
   previousFile: "Previous file",
   nextFile: "Next file",
   next: "Next",
   place: (at: number, total: number) => `${count(at)} of ${count(total)}`,
-  zoomIn: "Zoom in",
-  fit: "Fit",
   titleField: "Title",
   cantShow: "No preview of this file",
-  preparing: "Preparing pages",
   setForAll: (says: string, n: number) => `${says} for all ${count(n)}`,
   setFor: (says: string, n: number) => `${says} for ${files(n)}`,
   changeLost: "Couldn't save that change",
@@ -84,13 +83,14 @@ export const BACKWORK_UPLOAD_WORDS = {
   nothingYet: "No files added",
   checkFirst: "Check these first",
   cantLoadDrafts: "Your files didn't load",
-  turnedAway: (reason: "type" | "size") =>
-    reason === "size"
-      ? `Over ${MAX_BACKWORK_UPLOAD_LABEL}`
-      : "This kind of file can't be added",
+  turnedAway: {
+    type: "This kind of file can't be added",
+    size: `Over ${MAX_BACKWORK_UPLOAD_LABEL}`,
+    unreadable: "It couldn't be read",
+  },
   offPage: "A backwork file didn't upload",
   /** Asked before a chapter switch or sign-out drops what isn't uploaded. */
-  dropTitle: "Drop documents that aren't uploaded?",
+  dropTitle: "Drop files that aren't uploaded?",
   dropSwitch: "Switch chapters",
   dropSignOut: "Sign out",
   cantCheckRole: "Couldn't check whether you can upload backwork",
@@ -100,6 +100,10 @@ export const BACKWORK_UPLOAD_WORDS = {
 
 /** What a file's pills set, a class and a term being one pick each. */
 export type BackworkDetail = "class" | "professor" | "term" | "kind" | "copy";
+
+/** What a run of files usually shares, set for all of them at once. */
+export const BACKWORK_SHARED_DETAILS = ["class", "professor", "term"] as const;
+export type BackworkSharedDetail = (typeof BACKWORK_SHARED_DETAILS)[number];
 
 const UNSURE_KEY: Record<BackworkDetail, BackworkUnsureKey> = {
   class: "department_code",
@@ -250,7 +254,7 @@ export function backworkShared(
 }
 
 /** Something on a file's row for a person to settle. */
-export type BackworkDoubt = { detail: BackworkDetail; value: string | null };
+type BackworkDoubt = { detail: BackworkDetail; value: string | null };
 
 export type BackworkUploadRow<F extends BackworkFile = BackworkFile> = {
   item: BackworkItem<F>;
@@ -264,13 +268,13 @@ export type BackworkUploadRow<F extends BackworkFile = BackworkFile> = {
   covered: number | null;
 };
 
-export type BackworkUploadSection<F extends BackworkFile = BackworkFile> = {
+type BackworkUploadSection<F extends BackworkFile = BackworkFile> = {
   key: string;
   heading: string;
   rows: BackworkUploadRow<F>[];
 };
 
-export type BackworkUploadGroup<F extends BackworkFile = BackworkFile> = {
+type BackworkUploadGroup<F extends BackworkFile = BackworkFile> = {
   key: string;
   /** Its class, where there is more than one. */
   code: string | null;
@@ -299,6 +303,22 @@ const BY_TITLE = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 });
+
+/** The shared details a file says something of its own about. */
+export function backworkApart<F extends BackworkFile>(
+  { groups }: Pick<BackworkUploadView<F>, "groups">,
+  item: BackworkItem<F>,
+): BackworkSharedDetail[] {
+  const group = groups.find(({ items }) => items.includes(item));
+  if (!group) return [];
+  return BACKWORK_SHARED_DETAILS.filter((detail) => {
+    const shared =
+      (detail === "class" && group.code) ||
+      backworkShared(group.items, detail).value;
+    const own = backworkDetail(item.fields, detail);
+    return own ? !same(own, shared) : detail === "class" && shared !== null;
+  });
+}
 
 /** Each class the files name for sure, the one with most files first. */
 function classesIn(items: readonly BackworkItem[]): string[] {
@@ -473,6 +493,8 @@ const option = (value: string): BackworkOption => ({ value, label: value });
 
 /** How many years back the list of terms goes; an older one can be typed. */
 const TERM_YEARS = 6;
+/** The month each can begin in: one that hasn't isn't offered yet. */
+const TERM_BEGINS = { Spring: 0, Summer: 4, Fall: 7, Winter: 0 } as const;
 
 /**
  * What a detail's list offers: what the chapter's library and these files
@@ -514,6 +536,9 @@ export function backworkDetailOptions(
       ? Array.from({ length: TERM_YEARS + 1 }, (_, back) =>
           [...SEMESTERS]
             .reverse()
+            .filter(
+              (semester) => back > 0 || TERM_BEGINS[semester] <= now.getMonth(),
+            )
             .map((semester) => `${semester} ${now.getFullYear() - back}`),
         ).flat()
       : known;

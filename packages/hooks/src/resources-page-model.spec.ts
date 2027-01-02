@@ -70,7 +70,7 @@ describe("Resources' page model", () => {
     });
 
     it("is one thing for backwork, and files with a folder for who manages them", () => {
-      expect(adds(["backwork:upload"]).backwork).toEqual(["Upload backwork"]);
+      expect(adds(["backwork:upload"]).backwork).toEqual(["Add to Backwork"]);
       expect(adds([], { uploads: true }).files).toEqual(["Upload files"]);
       expect(adds([], { manages: true }).files).toEqual([
         "Upload files",

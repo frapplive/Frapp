@@ -191,7 +191,6 @@ export class FolderImport {
     });
 
     this.queue = new BulkUploadQueue<Prepared, Submission>({
-      lookahead: Number.POSITIVE_INFINITY,
       maxPreparing: MAX_HASHING,
       maxFinishing: MAX_FINISHING,
       prepare: async (file) => ({
@@ -435,7 +434,8 @@ export class FolderImport {
       chunk.forEach(({ file }, index) => {
         const ticket = minted.then((tickets) => {
           const entry = tickets[index];
-          if (!entry) throw new Error("The server answered fewer links than asked.");
+          if (!entry)
+            throw new Error("The server answered fewer links than asked.");
           return entry;
         });
         // Each file's upload awaits its own ticket, so a failed batch fails it
@@ -454,7 +454,7 @@ export class FolderImport {
       rows: this.rows,
       leftOut: this.leftOut,
       unreadable: this.unreadable,
-      queue: this.queue?.getSnapshot() ?? { items: [], currentId: null },
+      queue: this.queue?.getSnapshot() ?? { items: [] },
       applied: this.applied,
     };
   }

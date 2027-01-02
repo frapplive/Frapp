@@ -32,8 +32,7 @@ import { BackworkService } from '../backwork.service';
  * that wasn't is left out of the list, and the device carries on without it
  * (the file keeps what its name says; the page waits for a person to look).
  */
-export type BackworkAiStatus =
-  'ok' | 'refused' | 'unavailable' | 'invalid_output';
+type BackworkAiStatus = 'ok' | 'refused' | 'unavailable' | 'invalid_output';
 
 export interface BackworkSortResult {
   status: BackworkAiStatus;

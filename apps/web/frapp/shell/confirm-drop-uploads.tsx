@@ -2,19 +2,18 @@
 
 import { useCallback, useRef, useState } from "react";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks/backwork-upload";
-import { bulkDropNotice } from "@/lib/backwork-bulk/session";
+import { CONTROL_WORDS } from "@repo/validation";
+import { backworkDropNotice } from "@/lib/backwork-upload/session";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 
 type DropAction = "switch" | "sign-out";
 
 /**
- * Asks before a chapter switch or a sign-out drops Bulk upload documents
- * that aren't uploaded yet (`spec/behavior/backwork.md` § PDF Redaction,
- * #3499), as today's chapter switcher and Sign out ask
- * (`useConfirmDropBulkUploads`). The batch (`lib/backwork-bulk/session.ts`)
- * ends itself when the chapter or the account moves, and counts on whoever
- * moved it having asked. `confirmDrop` resolves true when nothing would be
+ * Asks before a chapter switch or a sign-out drops Backwork files that
+ * aren't uploaded yet (`spec/behavior/backwork.md` § Sorting an upload). The
+ * upload (`lib/backwork-upload/session.ts`) ends itself when the chapter or
+ * the account moves, and counts on whoever moved it having asked. `confirmDrop` resolves true when nothing would be
  * lost or the member agrees; render `dialog` beside the control.
  */
 export function useConfirmDropUploads() {
@@ -25,7 +24,7 @@ export function useConfirmDropUploads() {
   const answer = useRef<((agreed: boolean) => void) | null>(null);
 
   const confirmDrop = useCallback((action: DropAction): Promise<boolean> => {
-    const line = bulkDropNotice(action);
+    const line = backworkDropNotice(action);
     if (!line) return Promise.resolve(true);
     return new Promise<boolean>((resolve) => {
       answer.current = resolve;
@@ -47,7 +46,11 @@ export function useConfirmDropUploads() {
       line={asking?.line}
       actions={
         <>
-          <Button label={W.cancel} size="small" onClick={() => settle(false)} />
+          <Button
+            label={CONTROL_WORDS.cancel}
+            size="small"
+            onClick={() => settle(false)}
+          />
           <Button
             label={asking?.action === "sign-out" ? W.dropSignOut : W.dropSwitch}
             size="small"

@@ -34,7 +34,7 @@ export interface BackworkNamesPage {
 }
 
 /** A box as shares of the page's width and height, from its top left. */
-export interface BackworkNameBox {
+interface BackworkNameBox {
   x: number;
   y: number;
   width: number;

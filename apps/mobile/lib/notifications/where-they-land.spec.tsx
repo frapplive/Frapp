@@ -15,7 +15,6 @@ import { DESTINATIONS, PUSHES } from "@/test/notifications-told";
 import { notificationHref, resolveNotificationTarget } from "./targets";
 
 // What the screens load that this suite can't run, and nothing here uses.
-vi.mock("expo-crypto", () => ({}));
 vi.mock("expo-keep-awake", () => ({}));
 vi.mock("expo-updates", () => ({}));
 vi.mock("@/lib/auth-session", () => ({}));
