@@ -101,14 +101,14 @@ export function SuggestedEventForm({
         new URL(minutesWebHref(meetingId), window.location.href).href,
       )}
       onClose={() => finish()}
-      onCreated={(eventId, name) => {
-        finish();
+      onCreated={() => finish()}
+      settle={(eventId, name) =>
         void card
           .madeEvent(eventId, name)
           .then((outcome) =>
             say(outcome, ({ id }) => open(eventWebHref(id), "side")),
-          );
-      }}
+          )
+      }
     />
   );
 }

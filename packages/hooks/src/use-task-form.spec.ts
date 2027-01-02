@@ -227,6 +227,32 @@ describe("a suggestion's form", () => {
     expect(onCreated).toHaveBeenCalledOnce();
   });
 
+  it("leaves the window alone once it has gone, however the accept ends", async () => {
+    let answer: () => void = () => undefined;
+    const accept = vi.fn(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const onCreated = vi.fn();
+    const hook = renderHook(() =>
+      useSuggestionTaskForm(kit(), {
+        seed: {
+          title: "Wash the rags",
+          description: null,
+          assigneeIds: ["sam"],
+          due: "2099-12-06",
+        },
+        accept,
+        onClose: vi.fn(),
+        onCreated,
+      }),
+    );
+    act(() => hook.result.current.onAction());
+    hook.unmount();
+    await act(async () => answer());
+    expect(accept).toHaveBeenCalledOnce();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
   it("keeps what was typed where the seed says so, until it is made or discarded", async () => {
     const accept = vi.fn().mockResolvedValue({});
     const open = (keptAs?: string) =>

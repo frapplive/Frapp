@@ -144,7 +144,7 @@ describe.each(["file", "folder"] as const)("a %s's save, left", (of) => {
   >(() => 1);
   beforeEach(() => {
     errorToast.mockClear();
-    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
   });
   afterEach(() => sayLateFailuresWith(null));
 

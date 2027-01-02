@@ -121,12 +121,11 @@ export function LastYearEventForm({
     <NewEventPane
       template={form.template}
       onClose={() => finish()}
-      onCreated={(id) => {
-        if (id) {
-          form.made(id);
-          toast({ line: LAST_YEAR_COPY.eventAdded });
-        }
-        onCreated(id);
+      onCreated={onCreated}
+      settle={(id) => {
+        if (!id) return;
+        form.made(id);
+        toast({ line: LAST_YEAR_COPY.eventAdded });
       }}
     />
   );

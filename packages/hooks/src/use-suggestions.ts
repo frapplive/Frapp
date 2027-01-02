@@ -357,7 +357,10 @@ export function useSuggestionForm({
     readKeptDraft<SuggestionDraft>(keys.draft(form)),
   );
   const [draft, setDraft] = useState(opening ?? start);
-  const { failure, here, clear, say } = useSaveFailure("suggestions: failed");
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "suggestions: failed",
+    keys.draft(form),
+  );
   const kept = useKeptFormDraft(form, true, draft, {
     restoredAtMount: opening !== undefined,
   });
@@ -395,7 +398,7 @@ export function useSuggestionForm({
         kept.drop();
         keep(saved);
         void reorder();
-        if (here.current) onSaved(saved.id);
+        movePage(() => onSaved(saved.id));
       },
       (error: unknown) => {
         kept.release();

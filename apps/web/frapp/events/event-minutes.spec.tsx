@@ -356,16 +356,21 @@ vi.mock("./event-form", async (importOriginal) => ({
   NewEventPane: ({
     seed,
     onCreated,
+    settle,
   }: {
     seed?: { key: string };
-    onCreated?: (id: string | null, name: string) => void;
+    onCreated?: (id: string | null) => void;
+    settle?: (id: string | null, name: string) => void;
   }) => (
     <div>
       <PaneHeader title="New event" />
       <p>New event on {seed?.key}</p>
       <button
         type="button"
-        onClick={() => onCreated?.("e9", "Rush postering night")}
+        onClick={() => {
+          onCreated?.("e9");
+          settle?.("e9", "Rush postering night");
+        }}
       >
         Make it
       </button>

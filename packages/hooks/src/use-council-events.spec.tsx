@@ -39,10 +39,17 @@ beforeEach(() => {
 });
 
 describe("New event", () => {
-  const make = (onSaved = vi.fn()) => ({
+  const make = (onSaved = vi.fn(), settle = vi.fn()) => ({
     onSaved,
+    settle,
     ...renderHook(
-      () => useCouncilEventForm({ editing: null, onClose: vi.fn(), onSaved }),
+      () =>
+        useCouncilEventForm({
+          editing: null,
+          onClose: vi.fn(),
+          onSaved,
+          settle,
+        }),
       {
         wrapper: wrapper(),
       },
@@ -57,6 +64,7 @@ describe("New event", () => {
           day: "2027-02-02",
           onClose: vi.fn(),
           onSaved: vi.fn(),
+          settle: vi.fn(),
         }),
       { wrapper: wrapper() },
     );
@@ -70,7 +78,13 @@ describe("New event", () => {
   it("keeps what was typed for one day out of another's form", () => {
     const openOn = (day: string) =>
       renderHook(
-        () => useCouncilEventForm({ editing: null, day, onSaved: vi.fn() }),
+        () =>
+          useCouncilEventForm({
+            editing: null,
+            day,
+            onSaved: vi.fn(),
+            settle: vi.fn(),
+          }),
         { wrapper: wrapper() },
       );
     const first = openOn("2027-02-02");
@@ -86,7 +100,7 @@ describe("New event", () => {
   it("sends once however often Create is pressed, and hands the event back", async () => {
     let answer: (value: unknown) => void = () => undefined;
     api.POST.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { result, onSaved } = make();
+    const { result, onSaved, settle } = make();
     expect(result.current.unmet).not.toBeNull();
     act(() => result.current.submit());
     expect(api.POST).not.toHaveBeenCalled();
@@ -96,7 +110,8 @@ describe("New event", () => {
     await waitFor(() => expect(result.current.pending).toBe(true));
     act(() => result.current.submit());
     await act(async () => answer({ data: DETAIL }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL, true));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL));
+    expect(settle).toHaveBeenCalledExactlyOnceWith(DETAIL);
     expect(api.POST).toHaveBeenCalledTimes(1);
   });
 
@@ -126,14 +141,14 @@ describe("New event", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("goes on once closed: kept and said if it failed, and nothing to leave", async () => {
+  it("goes on once closed: kept and said if it failed, and moves nothing", async () => {
     const errorToast = vi.fn<
       (said: { line: string; retry?: () => void }) => number
     >(() => 1);
-    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
     let fail: (why: unknown) => void = () => undefined;
     api.POST.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
-    const { result, onSaved, unmount } = make();
+    const { result, onSaved, settle, unmount } = make();
     act(() => result.current.set({ name: "Round table" }));
     act(() => result.current.submit());
     await waitFor(() => expect(result.current.pending).toBe(true));
@@ -145,7 +160,8 @@ describe("New event", () => {
     expect(make().result.current.draft.name).toBe("Round table");
     api.POST.mockResolvedValue({ data: DETAIL });
     act(() => errorToast.mock.calls[0]![0].retry!());
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL, false));
+    await waitFor(() => expect(settle).toHaveBeenCalledWith(DETAIL));
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it("opens again on what was typed, and lets it go", () => {

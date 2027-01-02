@@ -169,21 +169,26 @@ describe("ConversationSide", () => {
 
   it("links the event a Schedule made, and says when it stands alone", () => {
     const link = { messageId: "m1", optionId: "o1" };
-    const { onCreated } = draw({
+    const { onClose, settle } = draw({
       kind: "schedule",
       schedule: { template: { key: "k" }, link } as never,
-    }) as { onCreated: (id: string | null, name: string) => void };
-    onCreated("e1", "Formal");
+    }) as {
+      onClose: () => void;
+      settle: (id: string | null, name: string) => void;
+    };
+    settle("e1", "Formal");
+    expect(panes.close).not.toHaveBeenCalled();
+    onClose();
     expect(panes.close).toHaveBeenCalledTimes(1);
     expect(chat.scheduleFindTime).toHaveBeenCalledWith({
       ...link,
       eventId: "e1",
     });
     expect(seen.errorToast).not.toHaveBeenCalled();
-    onCreated(null, "Formal");
+    settle(null, "Formal");
     expect(seen.errorToast).toHaveBeenCalledTimes(1);
     // The create's own answer was lost: it has said so already.
-    onCreated(null, "");
+    settle(null, "");
     expect(seen.errorToast).toHaveBeenCalledTimes(1);
     expect(chat.scheduleFindTime).toHaveBeenCalledTimes(1);
   });

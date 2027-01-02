@@ -11,7 +11,9 @@ import {
   landsAs,
   opened,
   paneKeyOf,
+  panesOf,
   screenIn,
+  screenUnder,
   stepped,
   swapped,
   toPlace,
@@ -617,7 +619,7 @@ export function moveTo(
   const now = named();
   const address = addressWith(href, {});
   if (mode === "replace") {
-    const was = pageIn(key, now);
+    const was = pageUnder(key, now);
     const to = was && stepped(was, address, at);
     if (!to || sameScreen(was, to)) return;
     settle(was, to);
@@ -645,6 +647,26 @@ const samePage = (one: string | null, other: Screen | null) =>
  */
 function pageIn(key: string | null, now = readScreen()): Screen | null {
   return key === null ? now : screenIn(now, key);
+}
+
+/**
+ * The same, or the page an arrow goes back to that isn't drawn: a form whose
+ * save lands with something else open in its pane, a record deleted under it.
+ * It gives its place to what comes after it, and nothing open moves.
+ */
+const pageUnder = (key: string | null, now = readScreen()): Screen | null =>
+  key === null ? now : screenUnder(now, key);
+
+/**
+ * Whether the page in the pane `key` is still at `address`, under what is
+ * open, with something else drawn in its place.
+ */
+export function isCovered(key: string, address: string): boolean {
+  const now = readScreen();
+  return (
+    screenUnder(now, key)?.address === address &&
+    !panesOf(now, single).some((pane) => pane.key === key)
+  );
 }
 
 /** Whether the page in the pane `key` is still open, or under what is. */
@@ -750,7 +772,7 @@ export function finish(
   { opener }: { opener?: RecordKind } = {},
 ): void {
   const now = readScreen();
-  const pane = pageIn(key, now);
+  const pane = pageUnder(key, now);
   const from = pane && backOf(pane);
   if (!from) return;
   const done = opener && recordAt(from.address)?.kind === opener;

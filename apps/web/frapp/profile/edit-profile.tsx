@@ -86,7 +86,10 @@ export function EditProfile({
   useLeaveWarning(unsaved !== undefined);
 
   // Left while it saves, its answer moves nothing and is said all the same.
-  const { failure, here, clear, say } = useSaveFailure(`${TRACK}: failed`);
+  const { failure, movePage, clear, say } = useSaveFailure(
+    `${TRACK}: failed`,
+    TRACK,
+  );
   // The pane stays, waiting, until the save lands.
   const submit = () =>
     form.submit({
@@ -95,9 +98,7 @@ export function EditProfile({
         const send = () => {
           clear();
           form.save(patch, {
-            saved: () => {
-              if (here.current) level.done();
-            },
+            saved: () => movePage(level.done),
             failed: (error, line) => say(actionFailure(error, line), send),
           });
         };

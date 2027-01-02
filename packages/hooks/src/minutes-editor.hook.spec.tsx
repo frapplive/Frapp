@@ -422,7 +422,7 @@ describe("useMinutesEditor", () => {
     const errorToast = vi.fn<
       (said: { line: string; retry?: () => void }) => number
     >(() => 1);
-    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
     const fails = (error: unknown) =>
       vi.fn(async () => {
         throw error;

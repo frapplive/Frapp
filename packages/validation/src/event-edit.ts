@@ -685,6 +685,16 @@ export function saveRequestFor(
   return { id: parent.id, scope, body };
 }
 
+/** Whether a save makes the series' upcoming meetings again, with new ids. */
+export function rebuildsSeries({ scope, body }: EventSaveRequest): boolean {
+  return (
+    scope === "series" &&
+    (body.start_time !== undefined ||
+      body.end_time !== undefined ||
+      body.recurrence_rule !== undefined)
+  );
+}
+
 /**
  * Whether the screen should leave the event after a save, because the event
  * it shows may no longer be the one that changed.
@@ -701,10 +711,6 @@ export function leavesAfterSave(
   savedId: string | null,
 ): boolean {
   if (request.scope !== "series") return false;
-  const rebuilds =
-    request.body.start_time !== undefined ||
-    request.body.end_time !== undefined ||
-    request.body.recurrence_rule !== undefined;
-  if (target.event.parent_event_id) return rebuilds;
+  if (target.event.parent_event_id) return rebuildsSeries(request);
   return savedId !== null && savedId !== target.event.id;
 }

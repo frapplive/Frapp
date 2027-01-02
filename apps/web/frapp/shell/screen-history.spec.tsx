@@ -2,6 +2,7 @@ import { act, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { goBack, goForward, inShell, shown } from "@/tests/in-shell";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import { Link, useRouter } from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -32,6 +33,8 @@ const moves = new Map<
   {
     address: PageAddressMoves;
     replace: ReturnType<typeof useRouter>["replace"];
+    /** What a form here runs once its save has landed. */
+    landed: ReturnType<typeof useMovePage>;
   }
 >();
 const of = (address: string) => moves.get(address)!;
@@ -41,7 +44,8 @@ const LINKS = [CALENDAR, EVENT, EVENT_2, TASK, FORM, "/chat", "/documents"];
 function Page({ at }: { at: string }) {
   const address = useAddress();
   const { replace } = useRouter();
-  moves.set(at, { address, replace });
+  const landed = useMovePage(useStillHere());
+  moves.set(at, { address, replace, landed });
   return (
     <Pane>
       <PaneHeader title={at} />
@@ -183,6 +187,83 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
         await way();
         await settled();
         expect(chain()).toEqual([CALENDAR]);
+      }
+    });
+  });
+
+  describe("a record at the side that another has taken the place of since", () => {
+    const covered = async () => {
+      open(CALENDAR, room);
+      await press(`${CALENDAR} to ${EVENT}`);
+      await press(`Sidebar ${TASK}`);
+      expect(chain()).toEqual([TASK, CALENDAR]);
+    };
+
+    it("gives its place in the way back to what it made", async () => {
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        await covered();
+        await move(() => of(EVENT).replace(EVENT_2));
+        expect(chain()).toEqual([TASK, CALENDAR]);
+        await way();
+        await settled();
+        expect(chain()).toEqual([EVENT_2, CALENDAR]);
+      }
+    });
+
+    it("is out of the way back once it is finished with", async () => {
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        await covered();
+        await move(() => of(EVENT).address.finish());
+        expect(chain()).toEqual([TASK, CALENDAR]);
+        await way();
+        await settled();
+        expect(chain()).toEqual([CALENDAR]);
+      }
+    });
+  });
+
+  describe("a form whose save lands late", () => {
+    const opened = async () => {
+      open(CALENDAR, room);
+      await press(`${CALENDAR} to ${EVENT}`);
+      const { address, landed } = of(EVENT);
+      return () => landed(() => address.finish());
+    };
+
+    it("leaves while it is drawn, and under what was opened over it", async () => {
+      await move(await opened());
+      expect(chain()).toEqual([CALENDAR]);
+
+      cleanup();
+      const land = await opened();
+      await press(`Sidebar ${TASK}`);
+      await move(land);
+      expect(chain()).toEqual([TASK, CALENDAR]);
+      await arrow();
+      expect(chain()).toEqual([CALENDAR]);
+    });
+
+    it("moves nothing once it was closed, or is there again to type in", async () => {
+      for (const meanwhile of [
+        arrow,
+        () => press("Sidebar /chat"),
+        async () => {
+          await press(`Sidebar ${TASK}`);
+          await arrow();
+        },
+        async () => {
+          await arrow();
+          await press(`${CALENDAR} to ${EVENT}`);
+        },
+      ]) {
+        cleanup();
+        const land = await opened();
+        await meanwhile();
+        const before = shown();
+        await move(land);
+        expect(shown()).toEqual(before);
       }
     });
   });

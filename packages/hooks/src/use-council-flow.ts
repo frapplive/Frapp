@@ -45,6 +45,7 @@ import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { useEmailCodeForm } from "./email-code-form";
 import { errorCopy, failureLine } from "./error-copy";
 import { councilRoom } from "./start-house";
+import { useStillHere } from "./still-here";
 import { useChannels } from "./use-chat";
 import {
   councilStepErrorCopy,
@@ -215,13 +216,7 @@ export function useCouncilFlow({
   const making = useRef(false);
   const described = useRef(false);
   // A browser can leave a page that has nothing to press.
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useStillHere();
 
   const schoolId = proved?.school.id ?? null;
   const councils = useSchoolCouncils(schoolId);
