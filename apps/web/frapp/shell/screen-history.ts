@@ -303,6 +303,20 @@ export const wasStoodAt = (): boolean => stoodHere;
 let arriving: (() => void) | null = null;
 
 /**
+ * Whether a step is on its way, where `move` runs once it has landed: what
+ * the member opens meanwhile, or a save that answers, is a move from there.
+ */
+function afterLanding(move: () => void): boolean {
+  const then = arriving;
+  if (!then) return false;
+  arriving = () => {
+    then();
+    move();
+  };
+  return true;
+}
+
+/**
  * The state key of the step put up for what is opened large over a page (a
  * photo, a proof), which no address names. The entry under it shows the same
  * page, so Back takes away only what is large. It is always the last one:
@@ -579,7 +593,6 @@ function closeTo(to: Screen): void {
  * and it takes this one's place.
  */
 function openInstead(base: Screen, to: Screen): void {
-  if (arriving) return;
   const entries = under();
   const at = lastUnder(entries, (entry) => sameEntry(entry, entryOf(base)));
   if (at === -1 || at === entries.length - 1) {
@@ -615,8 +628,8 @@ export function openInPlaceOf(
   href: string,
   closed: AddressChanges,
 ): void {
-  if (arriving) return;
-  if (offLarge(() => openInPlaceOf(key, href, closed))) return;
+  const again = () => openInPlaceOf(key, href, closed);
+  if (afterLanding(again) || offLarge(again)) return;
   const now = named();
   const pane = pageIn(key, now);
   if (!pane) return;
@@ -690,7 +703,8 @@ export function placePageBy(key: string | null, press: PressName): void {
 
 /** Opens a place whole, whatever is open, as it was left. */
 export function showPlace(address: string): void {
-  if (offLarge(() => showPlace(address))) return;
+  const again = () => showPlace(address);
+  if (afterLanding(again) || offLarge(again)) return;
   const move = toPlace(readScreen(), addressWith(address, {}));
   if (!move) return;
   opens = true;
@@ -707,10 +721,17 @@ export function showPlace(address: string): void {
  */
 export function moveTo(
   href: string,
-  how: { key: string | null; mode: "push" | "replace"; at?: OpensAt },
+  {
+    mode,
+    at,
+    ...from
+  }: { key: string | null; mode: "push" | "replace"; at?: OpensAt },
 ): void {
-  const { key, mode, at } = how;
-  if (mode === "push" && offLarge(() => moveTo(href, how))) return;
+  // The page to move is the one that is open as it is asked.
+  const key =
+    mode === "replace" ? (from.key ?? paneKeyOf(readScreen())) : from.key;
+  const again = () => moveTo(href, { key, mode, at });
+  if (afterLanding(again) || (mode === "push" && offLarge(again))) return;
   const now = named();
   const address = addressWith(href, {});
   if (mode === "replace") {
@@ -889,6 +910,8 @@ export function finish(
   { opener, gone = [] }: { opener?: RecordKind; gone?: readonly string[] } = {},
 ): void {
   const now = readScreen();
+  const open = key ?? paneKeyOf(now);
+  if (afterLanding(() => finish(open, { opener, gone }))) return;
   const pane = pageUnder(key, now);
   const from = pane && backOf(pane);
   if (!from) return;
@@ -920,14 +943,7 @@ export function finishOwn(
   is: (address: string) => boolean,
   closed: AddressChanges,
 ): void {
-  if (arriving) {
-    const then = arriving;
-    arriving = () => {
-      then();
-      finishOwn(is, closed);
-    };
-    return;
-  }
+  if (afterLanding(() => finishOwn(is, closed))) return;
   const now = readScreen();
   for (let at: Screen | null = now; at; at = at.over) {
     if (is(at.address)) return;

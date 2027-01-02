@@ -130,6 +130,35 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
     });
   });
 
+  describe("while a step back is on its way", () => {
+    /** Leaves the event, and does `more` before the browser is there. */
+    const leavingAnd = async (more: () => void) => {
+      open(CALENDAR, room);
+      await press(`${CALENDAR} to ${EVENT}`);
+      await move(() => {
+        leave(null);
+        more();
+      });
+    };
+    it.each([
+      ["a link", () => screen.getByText(`Sidebar ${TASK}`).click(), TASK],
+      ["a place", () => screen.getByText("Sidebar /chat").click(), "/chat"],
+    ])("opens %s once it lands", async (_name, more, on) => {
+      await leavingAnd(more);
+      expect(chain()[0]).toBe(on);
+      await goBack();
+      expect(chain()).toEqual([CALENDAR]);
+    });
+
+    it("leaves once, pressed twice or finished with too", async () => {
+      await leavingAnd(() => {
+        leave(null);
+        of(EVENT).address.finish();
+      });
+      expect(chain()).toEqual([CALENDAR]);
+    });
+  });
+
   describe("a form still under what was opened since", () => {
     const covered = async () => {
       open("/documents", room);
