@@ -2000,6 +2000,24 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
     expect(at()).toBe("/events");
   });
 
+  it("says nothing of their people isn't here before they are read", async () => {
+    setAddress("/meetings/m1?part=people");
+    state.meeting = undefined;
+    state.meetingPart = { status: "loading" };
+    const { rerender } = render(<MeetingRecord />);
+    expect(screen.queryByText(MINUTES_PAGE_COPY.partGone)).toBeNull();
+    const retry = vi.fn();
+    state.meetingPart = {
+      status: "error",
+      error: { status: 500 },
+      retrying: false,
+      retry,
+    };
+    rerender(<MeetingRecord key="failed" />);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it("opens a Notes row's part on its own page by the minutes' id", async () => {
     state.meetingMinutes = noEvent();
     setAddress("/meetings/m1/transcript");

@@ -1762,15 +1762,17 @@ export function eventFormUnmet(draft: EventFormDraft): string | null {
 
 /**
  * Where a form opened from Calendar keeps its draft (`useCreateDraft`'s
- * conversation key): one per chapter, so switching chapters on the phone,
- * which keeps the app's memory, never opens one chapter's roles and people
- * in another's form. Add to Calendar's prefill for a day keeps its own, so a
- * kept blank New event never hides the day and name it hands over.
+ * conversation key): by chapter, so switching chapters on the phone, which
+ * keeps the app's memory, never opens one chapter's roles and people in
+ * another's form, and by the day it was opened for, so a form never opens on
+ * what was typed for another day. One Add to Calendar handed a name to
+ * (`named`) keeps its own, so a kept blank New event never hides the name.
  */
 export function calendarFormKey(
   chapterId: string | null | undefined,
-  addedFor?: string | null,
+  day?: string | null,
+  named = false,
 ): string {
   const base = `calendar:${chapterId ?? ""}`;
-  return addedFor ? `${base}:add:${addedFor}` : base;
+  return day ? `${base}:${named ? "add:" : ""}${day}` : base;
 }

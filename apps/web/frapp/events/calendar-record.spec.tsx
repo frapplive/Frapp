@@ -73,6 +73,7 @@ const stand = vi.hoisted(() => ({
         <Pane>
           <PaneHeader title={name} />
           <PaneBody>
+            <input aria-label="Typed" />
             {links.map((href) => (
               <To key={href} href={href}>
                 {href}
@@ -222,6 +223,7 @@ function List({ name }: { name: string }) {
           "/events?task=t1",
           "/events?posting=p1",
           "/events?new=1&day=2026-12-08",
+          "/events?new=1&day=2026-12-09",
           "/events?new=task",
           "/meetings/m1",
         ].map((href) => (
@@ -314,6 +316,22 @@ describe("what an address of Calendar's opens", () => {
     expect(where("Calendar")).toBe("middle");
     expect(state.toast).toHaveBeenCalledTimes(1);
   });
+});
+
+it("opens another day's New event afresh, in the place of the first", async () => {
+  open("/events");
+  await press("/events?new=1&day=2026-12-08");
+  const typed = (name: string) =>
+    within(
+      screen.getByRole("heading", { name }).closest("section")!,
+    ).getByLabelText("Typed");
+  await userEvent.type(typed("New event 2026-12-08"), "Dinner");
+  await pressAndSettle("/events?new=1&day=2026-12-09");
+  expect(typed("New event 2026-12-09")).toHaveValue("");
+  expect(where("New event 2026-12-09")).toBe("middle");
+  expect(where("Calendar")).toBe("side");
+  await goBack();
+  expect(where("Calendar")).toBe("middle");
 });
 
 describe("opened from a list", () => {

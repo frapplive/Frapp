@@ -28,7 +28,7 @@ import { Ticket } from "@repo/ui/web/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { useOpenId } from "../shell/use-address";
+import { finishRecord, useOpenId } from "../shell/use-address";
 import {
   CALENDAR_TASKS_PATH,
   calendarTasksPath,
@@ -245,7 +245,9 @@ export function CalendarDays({
   onClearFilters?: () => void;
 }) {
   const ticks = useDayTicks(schedule.days, taskRows, sayTicked);
-  const menu = useEventMenu();
+  const menu = useEventMenu({
+    onDeleted: (id) => finishRecord("event", id),
+  });
   const { earlier, overdue } = schedule;
   if (
     !waiting &&

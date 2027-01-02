@@ -204,9 +204,24 @@ const CHANGED_BY: Partial<Record<RecordKind, RecordKind>> = {
  */
 export function useOpenId(...kinds: readonly RecordKind[]): string | null {
   const open = useOpenRecord();
-  return open && kinds.includes(CHANGED_BY[open.kind] ?? open.kind)
-    ? open.id
-    : null;
+  return open && kinds.includes(shownIn(open)) ? open.id : null;
+}
+
+const shownIn = ({ kind }: OpenRecord): RecordKind => CHANGED_BY[kind] ?? kind;
+
+/**
+ * The record `id` is gone, deleted from wherever: its page, or the form that
+ * changes it, closes if it is open, and anything else that is open stays.
+ */
+export function finishRecord(kind: RecordKind, id: string): void {
+  for (let screen: Screen | null = readScreen(); screen; screen = screen.over) {
+    const open = recordAt(screen.address);
+    if (open?.id !== id || shownIn(open) !== kind) continue;
+    // A form was opened from the record, which is done with too.
+    const opener = open.kind === kind ? undefined : kind;
+    finish(paneKeyOf(screen), { opener });
+    return;
+  }
 }
 
 /** Shows `href` in place of the record that is open. */

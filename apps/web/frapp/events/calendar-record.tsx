@@ -245,13 +245,7 @@ function NewTask() {
   }
   const item = params.get(P.item);
   if (minutes && item) {
-    return (
-      <MinutesItemForm
-        key={`${minutes}:${item}`}
-        meetingId={minutes}
-        index={Number(item)}
-      />
-    );
+    return <MinutesItemForm meetingId={minutes} index={Number(item)} />;
   }
   const duplicateOf = params.get(P.duplicate);
   if (duplicateOf) return <DuplicateTask taskId={duplicateOf} />;

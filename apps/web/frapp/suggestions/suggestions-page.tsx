@@ -17,6 +17,7 @@ import { addressWith } from "@/lib/address/address";
 import { useListSteps } from "../shell/list-steps";
 import { PAGE_PATHS } from "../shell/pages";
 import {
+  finishRecord,
   isOpenNow,
   showInstead,
   useAddress,
@@ -30,7 +31,6 @@ import { SearchField } from "@repo/ui/web/field";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
-import { usePaneFrame } from "../ui/pane-frame";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { ViewSwitch } from "@repo/ui/web/segments";
@@ -61,7 +61,6 @@ const viewIn = (value: string | null): SuggestionView | null =>
  */
 export function SuggestionsPage() {
   const router = useRouter();
-  const frame = usePaneFrame();
   const { replace } = useAddress();
   const asked = viewIn(useSearchParams().get(PARAMS.view));
   const [typed, setTyped] = useState("");
@@ -74,9 +73,7 @@ export function SuggestionsPage() {
     team: board.team,
     onEdit: (id) =>
       router.push(addressWith(suggestionPath(id), { [PARAMS.edit]: "1" })),
-    onGone: (id) => {
-      if (isOpenNow(suggestionPath(id))) frame?.onClearSide();
-    },
+    onGone: (id) => finishRecord("suggestion", id),
     onMerged: (id, into) => {
       if (isOpenNow(suggestionPath(id))) showInstead(suggestionPath(into));
     },

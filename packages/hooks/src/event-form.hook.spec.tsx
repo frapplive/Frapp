@@ -251,10 +251,33 @@ describe("useNewEventForm", () => {
     expect(
       keptCreateDraft<EventFormDraft>(
         "u-1",
-        calendarFormKey("ch-1", "2030-12-20"),
+        calendarFormKey("ch-1", "2030-12-20", true),
         "event",
       )?.name,
     ).toBe("Calendar edit");
+  });
+
+  it("keeps what was typed for one day out of another's form", () => {
+    const openOn = (date: string) =>
+      renderHook(() =>
+        useNewEventForm({
+          prefill: { date },
+          fromCard: false,
+          viewerId: "u-1",
+          grants: ALLOW_ALL,
+          onClose: vi.fn(),
+          toast: vi.fn(),
+          report: vi.fn(),
+          lineTrack: "event-form: line",
+        }),
+      ).result;
+    const first = openOn("2030-12-20");
+    act(() => first.current.update({ ...first.current.draft, name: "Dinner" }));
+    expect(openOn("2030-12-21").current.draft).toMatchObject({
+      name: "",
+      date: "2030-12-21",
+    });
+    expect(openOn("2030-12-20").current.draft.name).toBe("Dinner");
   });
 
   it("sets problem when checkEventForm refuses and clears it on update", () => {

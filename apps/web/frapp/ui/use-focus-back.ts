@@ -107,7 +107,20 @@ export function giveFocusTo(opener: HTMLElement): void {
 type Opened = { label: string | null; opener: HTMLElement | null };
 
 /** The pane just gone and the one it had covered, until this change is drawn. */
-let gone: (Opened & { over: Opened | null }) | null = null;
+type Gone = Opened & { drawn: HTMLElement | null; over: Opened | null };
+
+let gone: Gone | null = null;
+
+/**
+ * Whether `opener` can't be gone back to from the pane that takes the place of
+ * `was`: it was in `was`, or is what opened that one too. One that went for
+ * another reason (the pane under a form at its side puts its buttons away)
+ * will be drawn again.
+ */
+const wentWith = (was: Gone, opener: HTMLElement | null): boolean =>
+  !opener ||
+  (!opener.isConnected &&
+    (opener === was.opener || Boolean(was.drawn?.contains(opener))));
 
 /**
  * Gives the focus back to what opened a pane when the pane closes with it, as
@@ -143,14 +156,13 @@ export function useFocusBack(
       // to what opened it.
       opener = null;
     } else if (gone) {
-      if (opener?.isConnected)
-        over = { label: gone.label, opener: gone.opener };
-      else ({ opener, over } = gone);
+      if (wentWith(gone, opener)) ({ opener, over } = gone);
+      else over = { label: gone.label, opener: gone.opener };
       gone = null;
     }
     return () => {
       const back = opener && !drawn?.contains(opener) ? opener : null;
-      const closed = { label: label(), opener: back, over };
+      const closed = { label: label(), opener: back, drawn, over };
       gone = closed;
       // Once the pane is gone and what it covered shows again.
       queueMicrotask(() => {

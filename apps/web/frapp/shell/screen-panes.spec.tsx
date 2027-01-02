@@ -23,9 +23,10 @@ import { closeBox, type PersonBox } from "./box";
 import { useListSteps } from "./list-steps";
 import { isLevel, recordAt } from "./opens-as";
 import { landsAs } from "./screen";
-import { nameOf } from "./screen-history";
+import { moveTo, nameOf } from "./screen-history";
 import { useScreen } from "./screen-panes";
 import {
+  finishRecord,
   useAddress,
   useCameBack,
   useNamesOpener,
@@ -555,6 +556,39 @@ describe("a part of the page at the side", () => {
   );
 });
 
+describe("a record deleted from somewhere else", () => {
+  it("closes under Settings, which stays", async () => {
+    open("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press("event e1 to /settings");
+    await act(async () => finishRecord("task", "e1"));
+    expect(where("event e1")).toBe("side");
+    await act(async () => finishRecord("event", "e1"));
+    expect(where("event e1")).toBe("gone");
+    expect(screen.getByText("settings body")).toBeInTheDocument();
+  });
+
+  it("goes back to the one it was opened from in the same pane", async () => {
+    open("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press("event e1 to /events?event=e2");
+    await act(async () => finishRecord("event", "e2"));
+    await settled();
+    expect(where("event e1")).toBe("side");
+  });
+
+  it("closes its form with it", async () => {
+    open("/events");
+    await press(`/events to ${EVENT}`);
+    await act(async () =>
+      moveTo(`${EVENT}&edit=1`, { key: "event:e1", mode: "push" }),
+    );
+    await act(async () => finishRecord("event", "e1"));
+    await settled();
+    expect(shown()).toMatchObject({ address: "/events", over: null });
+  });
+});
+
 describe("opened by the keyboard", () => {
   const TICKET = { name: "Up next" };
   /** The sidebar folds for a page with the whole window, and is drawn afresh. */
@@ -603,6 +637,57 @@ describe("opened by the keyboard", () => {
     await userEvent.keyboard("{Escape}");
     await settled();
     expect(screen.getByRole("button", TICKET)).toHaveFocus();
+  });
+
+  it("gives it back to a button its pane put away while the form was open", async () => {
+    const EDIT = `${EVENT}&edit=1`;
+    function Ticket() {
+      const { push } = useAddress();
+      // A pane with a form over it keeps only its name.
+      return (
+        <Pane>
+          <PaneHeader title="Formal" />
+          {usePaneFrame()?.aside ? null : (
+            <button
+              {...pressAttributes("Edit event")}
+              onClick={() => push({ edit: "1" })}
+            >
+              Edit event
+            </button>
+          )}
+        </Pane>
+      );
+    }
+    function Form() {
+      const [read, setRead] = useState(false);
+      useEffect(() => {
+        void Promise.resolve().then(() => setRead(true));
+      }, []);
+      return (
+        <Pane key={String(read)} aria-label="Edit event">
+          <PaneHeader title="Edit event" />
+          {read ? <input aria-label="Event name" autoFocus /> : null}
+        </Pane>
+      );
+    }
+    await openTicket({
+      draw: ({ address }: { address: string }) =>
+        address === EDIT ? (
+          <Form />
+        ) : address === EVENT ? (
+          <Ticket />
+        ) : (
+          <Drawn address={address} />
+        ),
+    });
+    const edit = () => screen.getByRole("button", { name: "Edit event" });
+    edit().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByLabelText("Event name")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Edit event" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    expect(edit()).toHaveFocus();
   });
 
   it("leaves it in a field the page opens with", async () => {

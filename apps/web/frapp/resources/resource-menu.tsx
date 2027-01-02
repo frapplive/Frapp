@@ -35,7 +35,7 @@ import {
 } from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref, toastLine } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
-import { useAddress } from "../shell/use-address";
+import { finishRecord, useAddress } from "../shell/use-address";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
@@ -92,12 +92,10 @@ export function useResourceMenu(
   data: ResourcesData,
   {
     standingKey,
-    onDeletedFile,
   }: {
     /** The place the page stands in: deleting it steps out of it. */
     standingKey?: string;
-    onDeletedFile?: (doc: ResourceDocumentRow) => void;
-  },
+  } = {},
 ) {
   const router = useRouter();
   const { closeTo } = useAddress();
@@ -272,7 +270,7 @@ export function useResourceMenu(
       <DeleteResourceDialog
         target={menu.shown.delete}
         onClose={menu.close}
-        onDeletedFile={(doc) => onDeletedFile?.(doc)}
+        onDeletedFile={({ id }) => finishRecord("file", id)}
         onDeletedPlace={(place) => {
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {

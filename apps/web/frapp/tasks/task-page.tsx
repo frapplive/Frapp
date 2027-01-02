@@ -122,7 +122,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
   // The ⋯ (#7897): `taskPageMenuKeys`' rows, in its order and words, which
   // the phone's task screen draws too. What each row does is the task's one
   // menu (#8003), the same a Calendar row's right click runs.
-  const menu = useTaskMenu({ onGone: () => finish() });
+  const menu = useTaskMenu();
   // Ask with this task attached (#8548) ends the first part.
   const askRow = useAskAboutRow("task", ready?.task.id ?? null);
   const more: MenuEntry[] = ready

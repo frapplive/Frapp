@@ -180,6 +180,6 @@ describe("Delete, asked first", () => {
     expect(onGone).not.toHaveBeenCalled();
     act(() => api.del.mock.lastCall![1].onSuccess());
     expect(hook.result.current.deleteQuestion.open).toBe(false);
-    expect(onGone).toHaveBeenCalledOnce();
+    expect(onGone).toHaveBeenCalledExactlyOnceWith("t-1");
   });
 });

@@ -80,6 +80,7 @@ vi.mock("../shell/use-shell-access", () => ({
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: false }),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../ask/meet-dialog", () => ({
   useMeetGate: () => ({
     ensureConsent: vi.fn(),
@@ -148,6 +149,9 @@ import {
   WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { useRecorderOnPage } from "@/frapp/recorder/recorder-on-page";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { paneKeyOf } from "../shell/screen";
+import { moveTo, resize } from "../shell/screen-history";
 import { type EventRecorder, useEventRecorder } from "./event-recorder";
 
 const subject = {
@@ -306,6 +310,55 @@ describe("recording a meeting from its page on the web", () => {
     });
     await userEvent.click(button(WORDS.pause)!);
     expect(state.run).toHaveBeenCalledWith("pause");
+  });
+
+  describe("whatever is open", () => {
+    const aside = () => screen.queryByText("The sidebar's row is aside");
+    const EVENT = "/events?event=e1";
+    /** Calendar, and each of these opened from the one before. */
+    const opened = async (
+      options: Partial<Parameters<typeof inShell>[0]>,
+      ...addresses: string[]
+    ) => {
+      state.recorder = recording;
+      inShell({
+        at: "/events",
+        draw: ({ address }) =>
+          address === EVENT ? <Page /> : <p>{address}</p>,
+        ...options,
+      });
+      for (const address of addresses) {
+        await act(async () =>
+          moveTo(address, { key: paneKeyOf(shown()), mode: "push" }),
+        );
+      }
+      return spotOf(screen.getByRole("timer", { hidden: true }));
+    };
+
+    it("has the sidebar's row aside only for a recorder on screen", async () => {
+      expect(await opened({}, EVENT)).toBe("side");
+      expect(aside()).toBeTruthy();
+      // Edit takes the middle, and the meeting keeps its place at the side.
+      cleanup();
+      expect(await opened({}, EVENT, `${EVENT}&edit=1`)).toBe("side");
+      expect(aside()).toBeTruthy();
+      // The whole window for the form, which leaves the meeting none.
+      await act(async () => resize({ size: "full" }));
+      expect(aside()).toBeNull();
+    });
+
+    it("shows the row under a form where there is room for one page", async () => {
+      expect(await opened({ form: "narrow" }, EVENT)).toBe("middle");
+      expect(aside()).toBeTruthy();
+      cleanup();
+      await opened({ form: "narrow" }, EVENT, `${EVENT}&edit=1`);
+      expect(aside()).toBeNull();
+    });
+
+    it("leaves the meeting to Settings' own row, over the page and the sidebar", async () => {
+      await opened({}, EVENT, "/settings");
+      expect(aside()).toBeNull();
+    });
   });
 
   it("ends the meeting with no question, and says so with an Undo", async () => {

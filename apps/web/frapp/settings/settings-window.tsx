@@ -52,6 +52,7 @@ import { LitWords } from "@repo/ui/web/lit";
 import { partsOf } from "../shell/opens-as";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
+import { RecordingRow } from "../shell/recording-row";
 import { keepOpener, openerHere, wasCameBackTo } from "../shell/screen-history";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
@@ -358,6 +359,13 @@ export function SettingsWindow(props: {
       onClick={close}
     />
   );
+  // The recording under way, at the foot of the list as it is of the sidebar,
+  // which this window covers. A page with no list beside it has its own foot.
+  const recording = (
+    <div className="fr:shrink-0 fr:px-3 fr:pt-2 fr:pb-3 fr:empty:hidden">
+      <RecordingRow form="full" onOpen={router.push} />
+    </div>
+  );
   const results = found ? (
     <SearchResults
       found={found}
@@ -464,64 +472,68 @@ export function SettingsWindow(props: {
                   )}
                   {oneColumn && !results ? failure : null}
                 </div>
+                {recording}
                 <VersionLine />
               </nav>
             ) : null}
             {showsPage ? (
-              <section
-                ref={column}
-                data-scroll-gutter
-                className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
-              >
-                <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
-                  {drawsArrow ? (
-                    <IconButton
-                      symbol="back"
-                      ref={arrow}
-                      label={backLabel(pageBack?.to ?? SHELL_WORDS.settings)}
-                      word={CONTROL_WORDS.back}
-                      onClick={pageBack?.onBack ?? backToList}
-                    />
-                  ) : null}
-                  <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
-                    {title}
-                  </h1>
-                  {closeButton}
-                </div>
-                {/* All the room under the title, so a page can fill it. */}
-                <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
-                  {results ??
-                    failure ??
-                    (loading ? (
-                      <PageLoading />
-                    ) : page ? (
-                      <PageBoundary
-                        key={page.id}
-                        pathname={pathname}
-                        inPage
-                        waiting={<PageLoading />}
-                      >
-                        <PageMovesContext value={pageMoves}>
-                          <OpenedFromContext value={view ? wayBack : null}>
-                            <LevelArrowContext value={takeArrow}>
-                              <LevelComingContext value={setLevelWaiting}>
-                                <OpenPage
-                                  key={opening}
-                                  page={page}
-                                  context={context}
-                                  view={view}
-                                  item={item}
-                                />
-                              </LevelComingContext>
-                            </LevelArrowContext>
-                          </OpenedFromContext>
-                        </PageMovesContext>
-                      </PageBoundary>
-                    ) : (
-                      <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
-                    ))}
-                </div>
-              </section>
+              <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
+                <section
+                  ref={column}
+                  data-scroll-gutter
+                  className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
+                >
+                  <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
+                    {drawsArrow ? (
+                      <IconButton
+                        symbol="back"
+                        ref={arrow}
+                        label={backLabel(pageBack?.to ?? SHELL_WORDS.settings)}
+                        word={CONTROL_WORDS.back}
+                        onClick={pageBack?.onBack ?? backToList}
+                      />
+                    ) : null}
+                    <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
+                      {title}
+                    </h1>
+                    {closeButton}
+                  </div>
+                  {/* All the room under the title, so a page can fill it. */}
+                  <div className="fr:@container fr:mt-4 fr:shrink-0 fr:grow">
+                    {results ??
+                      failure ??
+                      (loading ? (
+                        <PageLoading />
+                      ) : page ? (
+                        <PageBoundary
+                          key={page.id}
+                          pathname={pathname}
+                          inPage
+                          waiting={<PageLoading />}
+                        >
+                          <PageMovesContext value={pageMoves}>
+                            <OpenedFromContext value={view ? wayBack : null}>
+                              <LevelArrowContext value={takeArrow}>
+                                <LevelComingContext value={setLevelWaiting}>
+                                  <OpenPage
+                                    key={opening}
+                                    page={page}
+                                    context={context}
+                                    view={view}
+                                    item={item}
+                                  />
+                                </LevelComingContext>
+                              </LevelArrowContext>
+                            </OpenedFromContext>
+                          </PageMovesContext>
+                        </PageBoundary>
+                      ) : (
+                        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
+                      ))}
+                  </div>
+                </section>
+                {showsList ? null : recording}
+              </div>
             ) : null}
           </LayerHost>
         </RadixDialog.Content>

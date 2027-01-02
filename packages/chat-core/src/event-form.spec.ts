@@ -5,6 +5,7 @@ import {
   NO_BASE_ROLE_ENTRY,
   pickRepeatPreset,
   repeatEditSeriesOf,
+  SERIES_SCOPE_COPY,
   type EventEditStored,
   type EventEditTarget,
 } from "@repo/validation";
@@ -985,6 +986,16 @@ describe("eventFormSave", () => {
         scope: "instance",
         patch: { notes: "Bring pens.\nPark on Elm." },
       });
+      // The whole series' own changes can't take them along to every meeting.
+      for (const change of [
+        { repeat: pickRepeatPreset(draft.repeat, "NONE") },
+        withEventFormCalendarOnly(draft, true),
+      ]) {
+        expect(eventFormSave(t, { ...draft, ...change }, officer)).toEqual({
+          kind: "conflict",
+          problem: SERIES_SCOPE_COPY.notesWithSeries,
+        });
+      }
     });
 
     it("never sends notes nothing drafted", () => {

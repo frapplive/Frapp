@@ -174,6 +174,28 @@ describe("what each address opens", () => {
     "/photos",
   ])("%s is a place", (address) => expect(recordAt(address)).toBeNull());
 
+  it("gives a form that makes something a pane for each thing that fills it in", () => {
+    const forms = [
+      "/events?new=event",
+      "/events?new=event&day=2026-08-04",
+      "/events?new=event&day=2026-08-05",
+      "/events?new=event&duplicate=e1",
+      "/events?new=1&minutes=m1&suggestion=s1",
+      "/events?new=1&suggestion=s1",
+      "/events?new=task",
+      "/events?new=task&day=2026-08-04",
+      "/events?new=task&minutes=m1&item=0",
+      "/events?new=task&minutes=m1&item=1",
+      "/events?new=task&minutes=m2&item=0",
+      "/council-events?new=1",
+      "/council-events?new=1&day=2026-08-04",
+    ];
+    const keys = forms.map((address) => recordAt(address)?.key);
+    expect(new Set(keys).size).toBe(forms.length);
+    // Where Calendar was is no part of it.
+    expect(recordAt("/events?view=month&new=event")?.key).toBe(keys[0]);
+  });
+
   it("keeps an event in its pane through its parts, and a file in its own", () => {
     expect(recordAt("/events?event=e1&part=tasks")?.key).toBe(
       recordAt("/events?event=e1")?.key,

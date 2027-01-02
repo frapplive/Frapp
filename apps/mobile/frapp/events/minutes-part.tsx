@@ -32,7 +32,6 @@ import { Point } from "@repo/ui/phone/points";
 import { asRoute } from "@/lib/href";
 import { MinutesTasks } from "../minutes/minutes-tasks";
 import { minutesOpeningRoute } from "../resources/open-file";
-import { GoneScreen } from "../shell/gone-screen";
 import { minutesPartPath } from "../shell/places";
 import { Chip } from "@repo/ui/phone/chip";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -166,21 +165,6 @@ function MeetingPart({
 }: {
   meetingId: string;
   part: MinutesPart;
-}) {
-  // With no event there is no agenda and nobody marked.
-  return isMinutesOwnPart(part) ? (
-    <LoosePart meetingId={meetingId} part={part} />
-  ) : (
-    <GoneScreen line={MINUTES_PAGE_COPY.partGone} />
-  );
-}
-
-function LoosePart({
-  meetingId,
-  part,
-}: {
-  meetingId: string;
-  part: MinutesOwnPart;
 }) {
   const router = useRouter();
   const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);

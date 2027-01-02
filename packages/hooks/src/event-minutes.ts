@@ -1042,11 +1042,13 @@ export function useMinutesPart(
 
 /**
  * A part of posted minutes with no event (#7809), on its own page as an
- * event's is: read by the minutes' id, not their event's.
+ * event's is: read by the minutes' id, not their event's. Theirs have no
+ * agenda and nobody marked, which is only said once they are read: until
+ * then they may have an event, whose own those are.
  */
 export function useMeetingMinutesPart(
   meetingId: string,
-  part: MinutesOwnPart,
+  part: MinutesPart,
 ): {
   page: MinutesPartPage;
   /**
@@ -1071,7 +1073,7 @@ export function useMeetingMinutesPart(
 /** A part's page from the minutes as read, by their event or their id. */
 function useMinutesPartOf(
   minutes: EventMinutes | Exclude<MeetingMinutesView, { status: "elsewhere" }>,
-  part: MinutesOwnPart,
+  part: MinutesPart,
 ): MinutesPartPage {
   const { byId, avatarFor } = useMemberDisplayNames();
   const now = new Date(useNow());
@@ -1107,7 +1109,9 @@ function useMinutesPartOf(
     return { status: "loading" };
   }
   if (minutes.status === "error") return minutes;
-  if (minutes.status === "none") return { status: "gone" };
+  if (minutes.status === "none" || !isMinutesOwnPart(part)) {
+    return { status: "gone" };
+  }
   // A draft's part reads as it is stored; posted minutes', as posted.
   const row = minutes.parts.find((entry) => entry.part === part);
   if (!row) return { status: "gone" };

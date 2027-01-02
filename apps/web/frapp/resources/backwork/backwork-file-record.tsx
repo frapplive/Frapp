@@ -15,7 +15,6 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { usePaidWriteHold } from "../../chat/chapter-modules";
 import { useLeaveUnopened } from "../../shell/opening-form";
-import { useAddress } from "../../shell/use-address";
 import { useShellAccess } from "../../shell/use-shell-access";
 import { useFileFrom } from "../file-from";
 import { FilePreview } from "../file-preview";
@@ -44,7 +43,6 @@ export function BackworkFileRecord() {
 }
 
 function BackworkFile({ id }: { id: string }) {
-  const { finish } = useAddress();
   const { access } = useShellAccess();
   const { hold } = usePaidWriteHold();
   const library = useBackworkLibrary(true);
@@ -52,7 +50,6 @@ function BackworkFile({ id }: { id: string }) {
     library,
     backworkViewer(access.permissions),
     hold,
-    () => finish(),
   );
   const row = library.rows?.find(({ resource }) => resource.id === id);
 

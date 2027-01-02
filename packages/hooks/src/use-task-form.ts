@@ -237,7 +237,7 @@ export function useNewTaskForm(
       viewerId,
       channelId: duplicate
         ? `duplicate:${duplicate.taskId}`
-        : (chat?.channelId ?? calendarFormKey(chapterId)),
+        : (chat?.channelId ?? calendarFormKey(chapterId, prefill?.due)),
       onDone: onClose,
       editing: chat?.editing,
     },

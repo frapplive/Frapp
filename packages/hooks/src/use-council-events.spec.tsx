@@ -67,6 +67,22 @@ describe("New event", () => {
     expect(result.current.changed).toBe(false);
   });
 
+  it("keeps what was typed for one day out of another's form", () => {
+    const openOn = (day: string) =>
+      renderHook(
+        () => useCouncilEventForm({ editing: null, day, onSaved: vi.fn() }),
+        { wrapper: wrapper() },
+      );
+    const first = openOn("2027-02-02");
+    act(() => first.result.current.set({ name: "Round table" }));
+    first.unmount();
+    expect(openOn("2027-02-03").result.current.draft).toMatchObject({
+      name: "",
+      date: "2027-02-03",
+    });
+    expect(openOn("2027-02-02").result.current.draft.name).toBe("Round table");
+  });
+
   it("sends once however often Create is pressed, and hands the event back", async () => {
     let answer: (value: unknown) => void = () => undefined;
     api.POST.mockReturnValue(new Promise((resolve) => (answer = resolve)));

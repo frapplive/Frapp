@@ -153,28 +153,13 @@ function PeoplePart({ page }: { page: ReadyEvent }) {
   );
 }
 
-/** A part of minutes with no event (#7809). */
+/** A part of minutes with no event (#7809), or that aren't read yet. */
 function MeetingPart({
   meetingId,
   part,
 }: {
   meetingId: string;
   part: MinutesPart;
-}) {
-  // With no event there is no agenda and nobody marked.
-  return isMinutesOwnPart(part) ? (
-    <LoosePart meetingId={meetingId} part={part} />
-  ) : (
-    <MinutesPartPane page={{ status: "gone" }} />
-  );
-}
-
-function LoosePart({
-  meetingId,
-  part,
-}: {
-  meetingId: string;
-  part: MinutesOwnPart;
 }) {
   return <MinutesPartPane page={useMeetingMinutesPart(meetingId, part).page} />;
 }

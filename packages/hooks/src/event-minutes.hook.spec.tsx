@@ -670,4 +670,17 @@ describe("useMeetingMinutes (#7809)", () => {
     expect(moved.page.status).toBe("loading");
     expect(moved.elsewhere?.event_id).toBe("e1");
   });
+
+  it("says they have no agenda and no people only once they are read", () => {
+    const status = () =>
+      renderHook(() => useMeetingMinutesPart("m1", "people")).result.current
+        .page.status;
+    state.meeting = undefined;
+    expect(status()).toBe("loading");
+    state.meetingError = { status: 500 };
+    expect(status()).toBe("error");
+    state.meetingError = null;
+    state.meeting = meeting({ event_id: null });
+    expect(status()).toBe("gone");
+  });
 });
