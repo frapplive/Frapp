@@ -70,6 +70,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Turning off Tasks or Events stops their reminders too.",
       "Recruitment has a bounty board.",
       "Who can see or read a channel, file, folder or set of minutes is now called Permissions.",
+      "Folders deep in a connected Google Drive now show up in Resources.",
+      "Officers can drag a whole channel category to a new place, and undo any move.",
+      "Resources shows when Google Drive stops syncing.",
+      "Add backwork, files and minutes from a plus beside each heading and folder in Resources.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",
@@ -80,6 +84,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "If you leave the app while a chat photo is uploading, it finishes when you come back.",
       "If a custom status on your profile doesn't save, it stays open so you can try again.",
       "Opening your photos in chat no longer shows one uploading.",
+      "Upload backwork, one file at a time.",
     ],
   },
   {
