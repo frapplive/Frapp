@@ -17,6 +17,7 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
 } from "@repo/validation";
+import { inShell, shown } from "@/tests/in-shell";
 import { MinutesNotYet } from "./minutes-not-yet";
 
 /**
@@ -39,6 +40,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/events",
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
@@ -282,6 +284,24 @@ describe("the start card", () => {
       MINUTES_NOT_YET_COPY.notesPlaceholder,
     );
     expect(document.activeElement).toBe(box);
+  });
+
+  it("gives an event opened to check the middle, as it is written in from there", () => {
+    state.notYet = start;
+    inShell({
+      at: "/events?event=e1",
+      draw: ({ address }) =>
+        address.includes("event=") ? <MinutesNotYet event={EVENT} /> : null,
+    });
+    expect(shown().size).toBe("side");
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    expect(shown()).toMatchObject({
+      address: "/events?event=e1",
+      size: "middle",
+      over: { address: "/events" },
+    });
   });
 
   it("opens straight on the card for minutes already started, or a note-taker", () => {

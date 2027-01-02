@@ -210,9 +210,7 @@ const drawFrom = async (on: string) => {
       ) : (
         <>
           <p>{address}</p>
-          <Link href="/events?posting=open-1" at="side">
-            The posting
-          </Link>
+          <Link href="/events?posting=open-1">The posting</Link>
         </>
       ),
   });

@@ -16,7 +16,7 @@ import {
   minutesWebHref,
   readMeetingContent,
 } from "@repo/validation";
-import { useOpen } from "@repo/ui/web/page-move";
+import { useRouter } from "@repo/ui/web/page-move";
 import {
   OpeningForm,
   useLeaveUnopened,
@@ -85,7 +85,7 @@ export function SuggestedEventForm({
   suggestionId: string;
 }) {
   const { finish } = useAddress();
-  const open = useOpen();
+  const { push } = useRouter();
   const suggestion = useMeetingSuggestion(meetingId, suggestionId);
   useLeaveUnopened(cantOpen(suggestion));
   useSuggestionAnswered(
@@ -105,9 +105,7 @@ export function SuggestedEventForm({
       settle={(eventId, name) =>
         void card
           .madeEvent(eventId, name)
-          .then((outcome) =>
-            say(outcome, ({ id }) => open(eventWebHref(id), "side")),
-          )
+          .then((outcome) => say(outcome, ({ id }) => push(eventWebHref(id))))
       }
     />
   );

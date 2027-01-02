@@ -19,7 +19,7 @@
 import type { NoticesShown } from "@repo/hooks";
 import type { NoticeSubject } from "@repo/hooks/notification-rows";
 import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
-import { isUnderPlace, partsOf, recordAt, type RecordKind } from "./opens-as";
+import { isTasks, partsOf, recordAt, type RecordKind } from "./opens-as";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 const AT_PLACE: ReadonlyMap<string, readonly string[]> = new Map([
@@ -70,6 +70,6 @@ export function noticesShownAt(address: string): NoticesShown {
     const shown = OF_RECORD[record.kind] ?? NONE;
     return typeof shown === "string" ? { to: shown, id: record.id } : shown;
   }
-  if (isUnderPlace(address)) return ON_TASKS;
+  if (isTasks(address)) return ON_TASKS;
   return AT_PLACE.get(partsOf(address).pathname) ?? NONE;
 }

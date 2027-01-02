@@ -6,7 +6,7 @@ import { PageMovesContext, type PageMoves } from "@repo/ui/web/page-move";
 import { closeBox, followPresses, useBox, type OpenBox } from "./box";
 import { BOXES } from "./box-views";
 import { paneKeyOf } from "./screen";
-import { followScreen, readScreen } from "./screen-history";
+import { followScreen, onBack, readScreen } from "./screen-history";
 import { PaneKeyContext } from "./use-address";
 
 const { Draw: PersonCard } = BOXES.person;
@@ -86,10 +86,10 @@ function useClosesOnMove(box: OpenBox | null): void {
     const unfollow = followScreen(() => {
       if (paneKeyOf(readScreen()) !== over) closeBox();
     });
-    window.addEventListener("popstate", closeBox);
+    const stop = onBack(closeBox);
     return () => {
       unfollow();
-      window.removeEventListener("popstate", closeBox);
+      stop();
     };
   }, [open]);
 }

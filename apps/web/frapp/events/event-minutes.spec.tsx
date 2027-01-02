@@ -2135,33 +2135,30 @@ describe("where a press in the minutes opens", () => {
     ]);
   });
 
-  it("opens a task or an event made from the meeting beside its Tasks", async () => {
-    state.part = tasksPart({
-      ...TASKS,
-      done: [
-        ...TASKS.done,
-        {
-          ...task(10, "Rush postering", null, "Saturday"),
-          event: { id: "e7" },
-        },
-      ] as ReadyTasks["done"],
-    });
-    beside(TASKS_PART);
-    await userEvent.click(
-      screen.getByRole("link", { name: "Book the DJ, Ada" }),
-    );
-    expect(spots(screen.getByText("/events?task=t8"), head("Tasks"))).toEqual([
-      "side",
-      "middle",
-    ]);
-    await userEvent.click(
-      screen.getByRole("link", { name: /^Rush postering/ }),
-    );
-    expect(spots(screen.getByText("/events?event=e7"), head("Tasks"))).toEqual([
-      "side",
-      "middle",
-    ]);
-  });
+  it.each([
+    ["a task", "Book the DJ, Ada", "/events?task=t8"],
+    ["an event", /^Rush postering/, "/events?event=e7"],
+  ])(
+    "opens %s made from the meeting beside its Tasks",
+    async (_, name, opens) => {
+      state.part = tasksPart({
+        ...TASKS,
+        done: [
+          ...TASKS.done,
+          {
+            ...task(10, "Rush postering", null, "Saturday"),
+            event: { id: "e7" },
+          },
+        ] as ReadyTasks["done"],
+      });
+      beside(TASKS_PART);
+      await userEvent.click(screen.getByRole("link", { name }));
+      expect(spots(screen.getByText(opens), head("Tasks"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    },
+  );
 
   it("opens Make a task over the meeting's Tasks with no room beside them", async () => {
     state.part = makeable();
@@ -2362,5 +2359,76 @@ describe("where a press in the minutes opens", () => {
     expect(
       spots(screen.getByText("/events?task=t10"), head("Chapter")),
     ).toEqual(["side", "middle"]);
+  });
+
+  /** A suggestion that is an event, and the one the chapter has like it. */
+  const alikeEvent = () =>
+    card({
+      kind: "event",
+      eventName: "Rush postering night",
+      match: {
+        kind: "event",
+        event: {
+          id: "e8",
+          name: "Rush postering",
+          start_time: "2026-12-12T23:00:00Z",
+        },
+      } as SuggestedTaskCard["match"],
+      sameAsMatch: vi.fn(async () => ({
+        ok: true as const,
+        line: "Noted",
+        open: { kind: "event" as const, id: "e8" },
+      })),
+      madeEvent: vi.fn(async () => ({
+        ok: true as const,
+        line: "Created",
+        open: { kind: "event" as const, id: "e9" },
+      })),
+    });
+  const openFromToast = async () => {
+    await waitFor(() => expect(state.toast).toHaveBeenCalled());
+    act(() => state.toast.mock.lastCall![0].action.onAction());
+  };
+
+  it.each([
+    [
+      "the one it is like",
+      () =>
+        userEvent.click(screen.getByRole("link", { name: /^Rush postering/ })),
+      "/events?event=e8",
+    ],
+    [
+      "the one it turned out to be",
+      async () => {
+        await userEvent.click(row("Same event"));
+        await openFromToast();
+      },
+      "/events?event=e8",
+    ],
+  ])(
+    "opens %s, an event, beside the event whose minutes they are",
+    async (_, press, opens) => {
+      state.permissions = ["events:create", "members:view"];
+      state.card = alikeEvent();
+      beside();
+      await press();
+      expect(spots(screen.getByText(opens), head("Chapter"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    },
+  );
+
+  it("opens the event made from one at their side, and goes back to them", async () => {
+    state.permissions = ["events:create", "members:view"];
+    state.card = alikeEvent();
+    beside();
+    await userEvent.click(row("Create event"));
+    await userEvent.click(row("Make it"));
+    await settle();
+    await openFromToast();
+    expect(spotOf(screen.getByText("/events?event=e9"))).toBe("side");
+    await goBack();
+    await waitFor(() => expect(spotOf(head("Chapter"))).toBe("side"));
   });
 });

@@ -2727,9 +2727,7 @@ describe("a pane pressed for with something open beside the conversation", () =>
         address.startsWith("/chat") ? (
           <>
             <Conversation channel={CHANNEL} />
-            <Link href="/meetings/e1" at="side">
-              an event in it
-            </Link>
+            <Link href="/events?event=e1">an event in it</Link>
           </>
         ) : (
           <p>the event</p>

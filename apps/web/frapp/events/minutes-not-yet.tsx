@@ -89,7 +89,7 @@ export function MinutesNotYet({
   onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const state = useMinutesNotYet(event.id);
-  const { takeMiddle } = useAddress();
+  const { placeBy } = useAddress();
   // The card that started the minutes stays the same card while the page
   // catches up with them: re-keyed, or dropped for a loading pass, it would
   // lose the box's words and its focus.
@@ -164,8 +164,7 @@ export function MinutesNotYet({
           <TakeNotesLine
             onOpen={() => {
               setOpened(true);
-              // An event opened to check is now one to write in.
-              takeMiddle();
+              placeBy("take-notes");
             }}
           />
         );

@@ -41,6 +41,86 @@ const seen = (screen: Screen, single = false) => {
   return `${at("middle")} | ${at("side")}`;
 };
 
+/**
+ * What opens in the pane of the record it was pressed in, with the arrow back
+ * to that one, as a record over Chat. Two presses of each row of the table.
+ */
+describe("a record opened in its opener's own pane", () => {
+  const VISIT = "/events?council=v1";
+  const SUGGESTION = "/suggestions?suggestion=s1";
+  it.each([
+    [EVENT, EVENT_2],
+    [EVENT, VISIT],
+    [VISIT, EVENT],
+    [VISIT, "/events?council=v2"],
+    [TASK, "/events?task=t2"],
+    [TASK, `${TASK}&edit=1`],
+    ["/events?posting=p1", "/events?posting=p1&edit=1"],
+    [MINUTES, "/events?minutes=m1"],
+    ["/profile?open=service", EVENT],
+    ["/profile?open=points", TASK],
+    ["/members?member=u1&points=1", EVENT],
+    ["/members?member=u1&points=1", TASK],
+    [
+      "/recruitment?season=s1&candidate=c1",
+      "/recruitment?season=s1&chapter=h1",
+    ],
+    [
+      "/recruitment?season=s1&chapter=h1",
+      "/recruitment?season=s1&candidate=c1",
+    ],
+    ["/chapters?chapter=h1", "/council-events?council-event=v1"],
+    ["/council-events?council-event=v1", "/council-events?council-event=v2"],
+    ["/suggestions?panel=new", SUGGESTION],
+    [SUGGESTION, `${SUGGESTION}&edit=1`],
+  ])("%s, then %s", (opener, address) => {
+    const first = after(opener);
+    expect(first.over).toEqual(chat);
+    const { to, insteadOver } = opened(first, paneKeyOf(first), address)!;
+    expect(to).toMatchObject({ address, size: first.size, over: chat });
+    expect(backOf(to)).toEqual(first);
+    expect(insteadOver).toBeUndefined();
+  });
+});
+
+/** The presses that say which they are (`pressedTo`), and what none can say. */
+describe("a press that puts a record somewhere other than its kind opens", () => {
+  it.each([EVENT_2, TASK])(
+    "opens %s, named in an event's own minutes, beside them",
+    (address) => {
+      const minutes = after(EVENT);
+      const pressed = opened(minutes, paneKeyOf(minutes), address, {
+        at: "in-minutes",
+      })!;
+      expect(seen(pressed.to)).toBe(`${EVENT} | ${address}`);
+      expect(backOf(pressed.to)).toEqual(minutes);
+    },
+  );
+
+  it("opens an event from the meeting beside a conversation in the middle", () => {
+    const pressed = opened(chat, paneKeyOf(chat), EVENT, {
+      at: "open-in-calendar",
+    })!;
+    expect(seen(pressed.to)).toBe(`${EVENT} | ${chat.address}`);
+  });
+
+  it("is heard for nothing but a conversation where it only says a side", () => {
+    for (const address of [EVENT, TASK, MINUTES, "/documents?document=d1"]) {
+      for (const at of ["side", "middle", "result"] as const) {
+        expect(opened(chat, paneKeyOf(chat), address, { at })).toEqual(
+          opened(chat, paneKeyOf(chat), address),
+        );
+      }
+    }
+    const calendar = place("/events");
+    for (const at of ["side", "middle"] as const) {
+      expect(
+        opened(calendar, "/events", chat.address, { at })!.to,
+      ).toMatchObject({ size: at, over: calendar });
+    }
+  });
+});
+
 describe("a link from outside", () => {
   it("opens the suggestions board over chat, which has no row of its own", () => {
     expect(seen(landsAs("/suggestions"))).toBe("/suggestions | -");
@@ -171,6 +251,25 @@ describe("a press", () => {
     expect(seen(swapped(people, EDITOR, backOf(both)!))).toBe(
       `${chat.address} | ${PEOPLE}`,
     );
+  });
+
+  it("on adding to Backwork goes back to both pages that were open", () => {
+    const ADD = "/backwork/upload";
+    const resources = place("/documents");
+    const key = paneKeyOf(resources);
+    const two = opened(resources, key, "/documents?panel=upload")!.to;
+    expect(opened(two, key, ADD)!.to).toEqual({
+      ...place(ADD),
+      from: two,
+      beside: true,
+    });
+    // A page under another place's own is no part of it.
+    const tasks = place("/events?view=tasks");
+    expect(opened(tasks, paneKeyOf(tasks), ADD)!.to).toEqual({
+      ...place(ADD),
+      from: tasks,
+    });
+    expect(landsAs(ADD)).toEqual(place(ADD));
   });
 
   it("on a page under its place's own goes back to where it was pressed", () => {

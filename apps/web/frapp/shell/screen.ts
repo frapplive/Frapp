@@ -1,4 +1,4 @@
-import type { OpensAt } from "@repo/ui/web/page-move";
+import type { ConversationAt, OpensAt } from "@repo/ui/web/page-move";
 import {
   isChat,
   isLevel,
@@ -6,6 +6,7 @@ import {
   makesOne,
   opensInPlaceOf,
   partsOf,
+  pressedTo,
   recordAt,
   type OpenRecord,
 } from "./opens-as";
@@ -251,7 +252,7 @@ function trimmed(screen: Screen, left = DEEPEST): Screen {
 
 const sizeFor = (
   record: OpenRecord,
-  at: OpensAt | undefined,
+  at: ConversationAt | undefined,
 ): Pick<Screen, "size" | "alone" | "result" | "shrinksTo"> => {
   const where = at ?? record.at ?? "middle";
   const plain = { alone: undefined, result: undefined, shrinksTo: undefined };
@@ -295,8 +296,8 @@ export function toPlace(now: Screen, address: string): Move | null {
 /**
  * What pressing a link to `address` in the pane `key` shows; `null` for
  * nothing new. `key` is `null` in the sidebar, Find and the bell, which are in
- * no pane. `at` is the press's own word on where it goes, and `single` whether
- * there is room for one pane only.
+ * no pane. `at` is what the press says of where it goes (`pressedTo`), and
+ * `single` whether there is room for one pane only.
  *
  * The pane the press was in stays on screen. Another record of the page at
  * the side, or of the page a record is beside, takes the place of the one
@@ -314,11 +315,12 @@ export function opened(
   now: Screen,
   key: string | null,
   address: string,
-  { at, single = false }: { at?: OpensAt; single?: boolean } = {},
+  { at: press, single = false }: { at?: OpensAt; single?: boolean } = {},
 ): Move | null {
   const shown = underWindow(now);
   const settings = now === shown ? null : now;
   const record = recordAt(address);
+  const at = pressedTo(press, record);
   /** Whether `address` is the page `screen` has open, or a part of it. */
   const same = (screen: Screen) =>
     at && record && isLevel(record.kind)
@@ -343,7 +345,7 @@ export function opened(
     if (!fromWindow && !isUnderPlace(address)) return toPlace(now, address);
     const root = rootOf(now);
     // Open under what is over it: it shows alone, and goes back as it did.
-    if (!fromWindow && isUnderPlace(root.address)) {
+    if (!fromWindow && isUnderPlace(root.address) && same(root)) {
       return now === root && now.address === address
         ? null
         : { to: { ...root, address } };
@@ -444,12 +446,17 @@ export function opened(
  * draft, the next meeting of a series. What was under it stays under it, and
  * is what shows when it turns out to be that page itself.
  */
-export function stepped(screen: Screen, address: string, at?: OpensAt): Screen {
+export function stepped(
+  screen: Screen,
+  address: string,
+  press?: OpensAt,
+): Screen {
   if (keyAt(screen, address) === paneKeyOf(screen)) {
     return { ...screen, address };
   }
   const record = recordAt(address);
   if (!record) return placeAt(address);
+  const at = pressedTo(press, record);
   const under = [screen.from, screen.over].find(
     (each) => each && keyAt(each, address) === paneKeyOf(each),
   );

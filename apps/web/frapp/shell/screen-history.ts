@@ -5,7 +5,14 @@ import {
   ownState,
   type AddressChanges,
 } from "@/lib/address/address";
-import { pageNameAt, partsOf, recordAt, type RecordKind } from "./opens-as";
+import {
+  pageNameAt,
+  partsOf,
+  placeBy,
+  recordAt,
+  type PressName,
+  type RecordKind,
+} from "./opens-as";
 import {
   backOf,
   landsAs,
@@ -318,18 +325,31 @@ export function closeLarge(id: string): void {
   if (largeHere() === id) offLarge();
 }
 
+/** What is over the page, and is done with once the member goes Back. */
+const overPage = new Set<() => void>();
+
+/** `PageMoves.onBack`. */
+export function onBack(then: () => void): () => void {
+  overPage.add(then);
+  return () => {
+    overPage.delete(then);
+  };
+}
+
 /** Follows Back and Forward. Returns how to stop. */
 export function followHistory(): () => void {
   current = readEntry();
   offEmptyLarge();
   const onPop = () => {
-    leavingLarge = false;
     const then = arriving;
+    const ours = then !== null || leavingLarge;
+    leavingLarge = false;
     const left = current;
     current = readEntry();
     const back = left.depth > current.depth;
     if (back) catchUp(left.moved);
     arriving = then;
+    if (!ours) overPage.forEach((close) => close());
     if (offEmptyLarge()) return;
     arriving = null;
     cameBack = true;
@@ -588,10 +608,12 @@ export function resize(to: Pick<Screen, "size" | "alone" | "shrinksTo">): void {
   changed();
 }
 
-/** The page in the pane `key`, opened at the side, takes the middle. */
-export function takeMiddle(key: string | null): void {
+/** The page in the pane `key`, opened at the side, stands where `press` puts it. */
+export function placePageBy(key: string | null, press: PressName): void {
   const now = readScreen();
-  if (pageIn(key) === now && now.size === "side") resize({ size: "middle" });
+  if (pageIn(key) === now && now.size === "side") {
+    resize({ size: placeBy(press) });
+  }
 }
 
 /** Opens a place whole, whatever is open, as it was left. */
@@ -686,9 +708,16 @@ export function closeIn(key: string | null, changes: AddressChanges): void {
 }
 
 /**
- * The last address the page in the pane `key` was at before that `is` picks.
- * A record opened over another page was another visit to it.
+ * Whether an entry is this visit to the page `pane`. A record opened over
+ * another page was another visit to it.
  */
+const isVisitTo =
+  (pane: Screen) =>
+  ([address, over]: Entry): boolean =>
+    paneKeyOf({ ...pane, address }) === paneKeyOf(pane) &&
+    samePage(over, pane.over);
+
+/** The last address the page in the pane `key` was at before that `is` picks. */
 export function lastAt(
   key: string | null,
   is: (address: string) => boolean,
@@ -696,25 +725,15 @@ export function lastAt(
   const pane = pageIn(key);
   if (!pane) return undefined;
   const entries = under();
-  const at = lastUnder(
-    entries,
-    ([address, over]) =>
-      paneKeyOf({ ...pane, address }) === paneKeyOf(pane) &&
-      samePage(over, pane.over) &&
-      is(address),
-  );
+  const visit = isVisitTo(pane);
+  const at = lastUnder(entries, (entry) => visit(entry) && is(entry[0]));
   return entries[at]?.[0];
 }
 
-/** The address of the last place the window was at before this page. */
-export function placeBefore(): string | undefined {
-  const entries = under();
-  const here = readScreen().address;
-  const at = lastUnder(
-    entries,
-    ([address, over]) => over === null && address !== here,
-  );
-  return entries[at]?.[0];
+/** Whether a link opened the page in the pane `key`, and no press on another. */
+export function isFromOutside(key: string | null): boolean {
+  const pane = pageIn(key);
+  return pane !== null && under().every(isVisitTo(pane));
 }
 
 /**

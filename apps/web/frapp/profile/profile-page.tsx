@@ -39,7 +39,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useSearchParams } from "@repo/ui/web/page-move";
-import { placeBefore, wasCameBackTo } from "../shell/screen-history";
+import { wasCameBackTo } from "../shell/screen-history";
 import { useAddress, useCameBack } from "../shell/use-address";
 import { useChapterDirectory } from "../directory/use-chapter-directory";
 import { useOwnStatus } from "../shell/own-status";
@@ -130,7 +130,7 @@ export function ProfilePage() {
   const levelBack = (to: string, part: string): LevelBack | undefined => {
     const above = addressWith(address.now(), { [part]: null });
     return address.lastAt((was) => was === above) !== undefined ||
-      placeBefore() === undefined
+      address.fromOutside()
       ? { to, onBack: () => address.close([part]) }
       : undefined;
   };
