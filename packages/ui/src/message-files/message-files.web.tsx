@@ -7,7 +7,6 @@ import { webLook } from "../look/web";
 import { PictureMark } from "../picture-mark/picture-mark.web";
 import { PlayMark } from "../play-mark/play-mark.web";
 import { pressAttributes } from "../press-name/press-name.web";
-import { Symbol } from "../symbol/symbol.web";
 import { UploadCover, UploadMark } from "../upload-cover/upload-cover.web";
 import type { MessageFilesLook } from "./message-files.look";
 import {
