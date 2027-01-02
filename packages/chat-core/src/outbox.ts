@@ -10,6 +10,13 @@
  * the outbox tries to save it again. It is lost when the app closes, so
  * `enqueue` says when a message has no copy on the device at all, and
  * `sendMessage` never lets such a message wait without a word.
+ *
+ * ## When the files go with the page
+ *
+ * A browser can't save a picked file, so a tab closed on a message whose files
+ * were going up leaves its words alone ({@link OutboxDisk.filesHere}). Those
+ * come back as a message that failed for good, to copy out or discard. One
+ * another tab is still sending is that tab's, and isn't listed here.
  */
 import type {
   EnqueuedRow,
@@ -18,6 +25,10 @@ import type {
   OutboxRow,
   OutboxStore,
 } from "./adapters";
+
+/** What a message reads once the tab that had its files has closed. */
+export const OUTBOX_FILES_GONE_COPY =
+  "Not sent. Frapp closed before its files were up.";
 
 /**
  * What the device wouldn't save: a message it has no copy of, a change to one
@@ -44,6 +55,28 @@ export function createOutbox(
 ): OutboxStore {
   const held = new Map<string, Held>();
   let last: Promise<unknown> = Promise.resolve();
+  const { filesHere } = disk;
+  /** The messages whose files this page has. */
+  const ours = new Set<string>();
+  const holdFiles = (row: OutboxRow): void => {
+    if (!row.files || ours.has(row.clientId)) return;
+    ours.add(row.clientId);
+    filesHere?.hold(row.clientId);
+  };
+  const letFilesGo = (clientId: string): void => {
+    if (ours.delete(clientId)) filesHere?.letGo(clientId);
+  };
+  /** A saved message as this page can use it: see the file's header. */
+  const asFound = async (row: OutboxRow): Promise<OutboxRow | undefined> => {
+    if (!filesHere || !row.files || ours.has(row.clientId)) return row;
+    if (await filesHere.elsewhere(row.clientId)) return undefined;
+    return {
+      ...row,
+      status: "failed",
+      final: true,
+      lastError: OUTBOX_FILES_GONE_COPY,
+    };
+  };
 
   async function saveHeld(): Promise<void> {
     for (const [clientId, { row }] of held) {
@@ -106,8 +139,11 @@ export function createOutbox(
     wanted: (row: OutboxRow) => boolean,
   ): Promise<OutboxRow[]> {
     return inTurn(async () => {
-      const saved = (await read().catch(() => [])).filter(
+      const found = (await read().catch(() => [])).filter(
         (row) => !held.has(row.clientId),
+      );
+      const saved = (await Promise.all(found.map(asFound))).filter(
+        (row) => row !== undefined,
       );
       const unsaved = [...held.values()].flatMap(({ row }) =>
         row && wanted(row) ? [row] : [],
@@ -126,11 +162,14 @@ export function createOutbox(
           status: row.status ?? "queued",
           queuedAt: row.queuedAt ?? now(),
         };
+        if (full.files) holdFiles(full);
+        else letFilesGo(full.clientId);
         return { ...full, ...(await save(full)) };
       }),
 
     dequeue: (clientId) =>
       inTurn(async () => {
+        letFilesGo(clientId);
         const before = held.get(clientId);
         try {
           await disk.remove(clientId);
@@ -149,9 +188,17 @@ export function createOutbox(
     requeue: (clientId) =>
       change(clientId, (row) => ({
         ...row,
-        status: "queued",
+        status: row.files ? "waiting" : "queued",
         lastError: undefined,
         final: undefined,
+      })),
+
+    fileIn: (clientId, index, attachment) =>
+      change(clientId, (row) => ({
+        ...row,
+        files: row.files?.map((file, at) =>
+          at === index ? { ...file, attachment } : file,
+        ),
       })),
 
     markFailed: (clientId, error, options) =>
@@ -173,7 +220,9 @@ export function createOutbox(
     get: (clientId) =>
       inTurn(async () => {
         const kept = held.get(clientId);
-        return kept ? (kept.row ?? undefined) : disk.get(clientId);
+        if (kept) return kept.row ?? undefined;
+        const saved = await disk.get(clientId);
+        return saved && asFound(saved);
       }),
 
     listQueued: () =>
@@ -186,6 +235,14 @@ export function createOutbox(
       list(
         () => disk.listForChannel(channelId),
         (row) => row.channelId === channelId,
+      ),
+
+    letFilesGo: (clientId) => inTurn(async () => letFilesGo(clientId)),
+
+    listWithFiles: () =>
+      list(
+        () => disk.listWithFiles(),
+        (row) => !!row.files,
       ),
 
     clearDraft: (channelId) => disk.clearDraft(channelId),
@@ -202,11 +259,14 @@ export function outboxOfNobody(refusal: () => Error): OutboxStore {
     enqueue: () => Promise.reject(refusal()),
     dequeue: nothing,
     requeue: nothing,
+    fileIn: nothing,
+    letFilesGo: nothing,
     markFailed: nothing,
     bumpAttempt: nothing,
     get: () => Promise.resolve(undefined),
     listQueued: () => Promise.resolve([]),
     listForChannel: () => Promise.resolve([]),
+    listWithFiles: () => Promise.resolve([]),
     clearDraft: nothing,
   };
 }

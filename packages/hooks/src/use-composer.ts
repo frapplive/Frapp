@@ -635,7 +635,10 @@ export function useComposerSend<Taken>(
       sendLater !== null &&
       !onHeldPress &&
       model.send.state === "ready" &&
-      (target === null || target.kind === "reply"),
+      (target === null || target.kind === "reply") &&
+      // What is scheduled is kept whole, so its files are up first.
+      !files.uploading &&
+      !files.failedUpload,
     scheduleAt,
   };
 }

@@ -85,6 +85,8 @@ export function useStagedPhotos(
   const pickingNow = useCallback(() => isPickingPhotos(scope), [scope]);
 
   return {
+    /** Where they wait, for a send that takes them (`sending-photos.ts`). */
+    scope,
     photos,
     /** A pick is under way, from its press to its photos in the box. */
     picking,

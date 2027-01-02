@@ -18,6 +18,10 @@
 export const OUTBOX_ANALYTICS_EVENTS = {
   /** The outbox took a message — the first send attempt, or a retry. */
   queued: "outbox-queued",
+  /** A message sent while some of its files were still going up, and waits for them. */
+  waiting: "outbox-waiting",
+  /** One of a waiting message's files didn't go up, so the message reads as not sent. */
+  failedUpload: "outbox-failed-upload",
   /** The server accepted the message and it left the outbox. */
   confirmed: "outbox-confirmed",
   /** A 4xx response — terminal, the row moves to `failed` and stays for a manual retry/discard. */

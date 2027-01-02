@@ -135,9 +135,11 @@ export type ComposerCardControls = {
  *
  * The plus at the field's start (#6995, step 4g; R6Phones, "The plus,
  * pressed") opens a small menu over it, not a sheet: Photo, Take a photo
- * (#6503) and GIF, in web's order and words. Photos wait inside the box over the words (#8179;
- * Paul, 2026-12-17), each going up at once, grey with a ring that fills
- * as it goes, and Send waits for them, as on web; a GIF opens its own
+ * (#6503) and GIF, in web's order and words. Photos wait inside the box over
+ * the words (#8179; Paul, 2026-12-17), each going up at once, grey with a ring
+ * that fills as it goes. Send is ready as soon as they are in the box, and
+ * they follow the message in the chat (#9543); a thread's reply waits for
+ * them (`attach.sendsAhead`), as on web. A GIF opens its own
  * sheet and sends as its own message. The form rows follow (Poll, Event, Find
  * a time and Task), by the shared `plusMenuModel`: greyed with its reason, or
  * marked "Draft" while its form keeps one, and opening its form pushed over
@@ -174,7 +176,7 @@ export type ComposerCardControls = {
  * (`composer-box.tsx`, on `DropFoot`), the field (`DropWords`), the plus, mic
  * and Send (`composer-tools.tsx`), and what is read over the words
  * (`composer-strips.tsx`). A grey Send takes a press and says why over the
- * words (a photo still going up), as web's does.
+ * words (a reply's photo still going up), as web's does.
  *
  * It is one row whatever is written, growing up from its foot. The timeline
  * is inverted, so a taller box lifts it from the foot and the newest message
@@ -392,8 +394,8 @@ export function Composer({
   const staged = attach?.photos ?? [];
   // Said in an error toast by `usePhotoNotices`, whichever screen is open.
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  // Send waits for a pick from its press, as for a photo going up. One tile
-  // holds its photos' place once the library or camera has closed.
+  // Send waits for a pick from its press until its photos are in the box. One
+  // tile holds their place once the library or camera has closed.
   const picking = attach?.picking === true;
   const coming = attach?.coming === true;
   // The forms' rows, by the shared model, as web's composer builds them.
@@ -410,7 +412,9 @@ export function Composer({
   const model = composerModel({
     text,
     files: staged.length + (coming ? 1 : 0),
-    uploading: picking || staged.some((photo) => photo.status === "uploading"),
+    coming: picking,
+    uploading: staged.some((photo) => photo.status === "uploading"),
+    sendsAhead: attach?.sendsAhead === true,
     failed: failedPhotos.map(() => ({ photo: true })),
     target: target?.kind ?? null,
     // The phone's form is a screen over the conversation, so the box is
@@ -663,6 +667,7 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={coming && !model.wordsOnly}
+        offline={attach.offline}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />

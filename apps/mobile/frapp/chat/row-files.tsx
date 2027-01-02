@@ -59,7 +59,7 @@ export function useRowFiles({ message, quiet }: RowParts): RowFilesState {
 
 /** The photos and files, then the GIF: bare on the speaker's side in Bubbles. */
 export function RowFiles({
-  parts: { message, own, sending, menu },
+  parts: { message, kit, own, sending, menu },
   files,
 }: {
   parts: RowParts;
@@ -74,6 +74,7 @@ export function RowFiles({
           onRead={files.onRead}
           onOpenPhoto={files.view}
           onHoldFile={menu.holdFile}
+          onRetry={() => kit.retry(message)}
         />
       ) : null}
       {files.gif ? (

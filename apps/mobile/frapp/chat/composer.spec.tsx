@@ -298,6 +298,7 @@ import {
   stagePhotos,
 } from "@/lib/chat/staged-photos";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
+import { pickedPhoto } from "@/test/picked-photo";
 
 function photo(
   key: string,
@@ -305,9 +306,7 @@ function photo(
 ): StagedPhoto {
   return {
     key,
-    previewUri: `file:///${key}.jpg`,
-    width: 100,
-    height: 100,
+    ...pickedPhoto(`file:///${key}.jpg`),
     status,
     progress: status === "ready" ? 1 : 0.4,
     attachment: null,
@@ -701,7 +700,7 @@ describe("the composer's plus on the phone", () => {
     expect(attach.removePhoto).toHaveBeenCalledWith("p2");
   });
 
-  it("sends photos with no words, and waits while one is still going up", async () => {
+  it("sends photos with no words, and a thread's reply waits while one is still going up", async () => {
     await draw({ attach: attachOf({ photos: [photo("p1")] }) });
     expect(sendButton().props.disabled).toBeFalsy();
 
@@ -723,8 +722,37 @@ describe("the composer's plus on the phone", () => {
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.stillUploading);
   });
 
+  it("is ready to send as soon as photos are in the box, though one is going up or failed (#9543)", async () => {
+    const onSend = vi.fn();
+    await draw({
+      onSend,
+      attach: attachOf({
+        sendsAhead: true,
+        photos: [photo("p1", "uploading"), photo("p2", "failed")],
+      }),
+    });
+    expect(sendButton().props.accessibilityState?.disabled).toBeFalsy();
+    await press(COMPOSER_WORDS.send);
+    expect(onSend).toHaveBeenCalledOnce();
+  });
+
+  it("turns no ring on photos waiting for a signal", async () => {
+    await draw({
+      attach: attachOf({
+        sendsAhead: true,
+        offline: true,
+        photos: [photo("p1", "uploading")],
+      }),
+    });
+    const [waiting] = byLabel(COMPOSER_WORDS.uploading(uploadName(0)));
+    expect(waiting!.findAllByType(ProgressRing)).toHaveLength(0);
+  });
+
   it("draws nothing for a pick while its library is open, though Send waits for it", async () => {
-    await draw({ draft: "Rides at six?", attach: attachOf({ picking: true }) });
+    await draw({
+      draft: "Rides at six?",
+      attach: attachOf({ sendsAhead: true, picking: true }),
+    });
     expect(byLabel(COMPOSER_WORDS.photosComing)).toHaveLength(0);
     expect(tree!.root.findAllByProps({ testID: "composer-uploads" })).toEqual(
       [],
@@ -883,14 +911,6 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(state.toasts).toEqual(["settings:Turn the camera on."]);
   });
 
-  it("greys the camera offline, as Photo is, and opens nothing", async () => {
-    state.offline = true;
-    const attach = await mount(chatOf());
-    expect(attach.photoOff).not.toBeNull();
-    await act(async () => attach.takePhoto!());
-    expect(state.shots).toEqual([]);
-  });
-
   it("brings back a shot Android stranded behind the camera, unsent, when asked", async () => {
     const chat = chatOf();
     state.recovered = [{ previewUri: "file:///kept.jpg", width: 1, height: 1 }];
@@ -977,9 +997,10 @@ describe("what the plus adds (useComposerAttach)", () => {
 
   it("stages the picked photos in this channel, each uploading to it", async () => {
     const chat = chatOf({ photos: [photo("p0")] });
+    const { asset } = pickedPhoto();
     state.pick = {
       status: "picked",
-      photos: [{ previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} }],
+      photos: [{ previewUri: "file:///a.jpg", width: 1, height: 2, asset }],
     };
     const attach = await mount(chat);
     await act(async () => attach.pickPhotos!());
@@ -988,7 +1009,13 @@ describe("what the plus adds (useComposerAttach)", () => {
     const staged = vi.mocked(chat.addPhotos).mock.calls[0]![0];
     expect(staged).toHaveLength(1);
     expect(staged[0]).toMatchObject({ previewUri: "file:///a.jpg" });
-    await staged[0]!.upload(() => undefined, new AbortController().signal);
+    // With what a restart needs to send it up again (#9543).
+    expect(staged[0]!.asset).toBe(asset);
+    await staged[0]!.upload(
+      () => undefined,
+      new AbortController().signal,
+      () => undefined,
+    );
     expect(state.uploads).toEqual([{ channelId: "ch1", uri: "file:///a.jpg" }]);
   });
 
@@ -1155,10 +1182,8 @@ describe("what the plus adds (useComposerAttach)", () => {
     const attach = await mount(chat);
     stagePhotos(
       stagedPhotosScope("member-a", "ch1"),
-      ["x", "y"].map((previewUri) => ({
-        previewUri,
-        width: 1,
-        height: 1,
+      ["x", "y"].map((uri) => ({
+        ...pickedPhoto(uri),
         upload: () => new Promise<never>(() => undefined),
       })),
       stagedPhotosEra(),
@@ -1202,13 +1227,16 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(state.picks).toEqual([]);
   });
 
-  it("greys Photo and GIF offline, and opens no library", async () => {
+  it("picks and takes photos offline, to go up once the phone is back, and greys GIF (#9543)", async () => {
     state.offline = true;
     const attach = await mount(chatOf());
-    expect(attach.photoOff).toBe("Reconnect first");
+    expect(attach.photoOff).toBeNull();
+    expect(attach.offline).toBe(true);
     expect(attach.gif!.off).toBe("Reconnect first");
     await act(async () => attach.pickPhotos!());
-    expect(state.picks).toEqual([]);
+    expect(state.picks).toHaveLength(1);
+    await act(async () => attach.takePhoto!());
+    expect(state.shots).toEqual(["ch1"]);
   });
 
   it("sends a GIF as the reply staged above the field (#6990)", async () => {

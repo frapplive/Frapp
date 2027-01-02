@@ -3,18 +3,17 @@ import { COMPOSER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useUi } from "../around/around.phone";
 import { LandingRing, useLanding } from "../landing/landing.phone";
 import { phoneLook } from "../look/phone";
 import { PictureMark } from "../picture-mark/picture-mark.phone";
 import { pressTag } from "../press-name/press-name.phone";
-import { ProgressRing } from "../progress/progress.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { touchReach } from "../touch/touch.phone";
+import { UploadCover } from "../upload-cover/upload-cover.phone";
 import { waitingPictureLook } from "./waiting-picture.look";
 import {
-  RING,
   uploadDrawn,
   type UploadTilesProps,
   waitingGifDrawn,
@@ -30,9 +29,8 @@ const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
  * The photos and files waiting for the next send, inside the message box over
  * the words (#8179; Paul, 2026-12-17, after ChatGPT's, Gemini's and X's
  * boxes), in a row that scrolls sideways inside the glass, never past its
- * rounded edge (Paul, 2026-12-21). While one goes up it is grey, with a ring
- * in its middle that fills with what has gone up; once it is in, both fade.
- * Send stays grey until every one is in (the shared composer model).
+ * rounded edge (Paul, 2026-12-21), each covered while it goes up
+ * (`UploadCover`).
  *
  * While the phone copies picked photos out of the library after it closes, one
  * grey tile with its ring at its start holds their place at the end
@@ -44,6 +42,7 @@ export function UploadTiles({
   pending = false,
   onRemove,
   onRetry,
+  offline,
 }: UploadTilesProps & {
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
@@ -62,6 +61,7 @@ export function UploadTiles({
         <UploadTile
           key={upload.key}
           upload={upload}
+          offline={offline}
           onRemove={() => onRemove(upload.key)}
           onRetry={onRetry && (() => onRetry(upload.key))}
         />
@@ -76,9 +76,7 @@ export function UploadTiles({
           accessibilityState={{ busy: true }}
         >
           <View {...ui("frame", { of: "square" })}>
-            <View {...ui("cover")}>
-              <ProgressRing share={composerAnatomy.uploadRingLeast} {...RING} />
-            </View>
+            <UploadCover shows="ring" progress={0} />
           </View>
         </Animated.View>
       ) : null}
@@ -88,15 +86,17 @@ export function UploadTiles({
 
 function UploadTile({
   upload,
+  offline,
   onRemove,
   onRetry,
 }: {
   upload: WaitingUpload;
+  offline?: boolean;
   onRemove: () => void;
   onRetry?: () => void;
 }) {
-  const { reduceMotion } = useUi();
-  const drawn = uploadDrawn(upload, onRetry !== undefined);
+  const retries = onRetry !== undefined;
+  const drawn = uploadDrawn(upload, { retries, offline });
   const frame = ui("frame", { of: "square" });
   // One press however it stands, so its picture and a screen reader's place on
   // it stay as it goes from sending to failed and back.
@@ -129,18 +129,7 @@ function UploadTile({
             </Text>
           </View>
         )}
-        {drawn.covered ? (
-          <Animated.View
-            {...ui("cover")}
-            exiting={reduceMotion ? undefined : FadeOut.duration(FADE)}
-          >
-            {drawn.going ? (
-              <ProgressRing share={drawn.share} {...RING} />
-            ) : drawn.retry ? (
-              <Symbol name="retry" tint={color.bad} />
-            ) : null}
-          </Animated.View>
-        ) : null}
+        <UploadCover {...drawn.cover} />
         {upload.length ? (
           <PictureMark says="length" words={upload.length} />
         ) : null}

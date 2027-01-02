@@ -17,12 +17,16 @@ const state = vi.hoisted(() => ({
   copied: [] as unknown[],
   saveOutcome: { kind: "saved", saved: 1 } as { kind: string; saved?: number },
   drawsPdf: true,
+  offline: false,
 }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
+}));
 vi.mock("./open-link", () => ({
   openBodyLink: vi.fn(),
   openLinkedPath: vi.fn(),
@@ -81,15 +85,20 @@ vi.mock("@repo/hooks", async () => {
 
 import type { BlockState } from "@repo/chat-core/blocks";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
-import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import { COMPOSER_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import {
-  clearLocalPhotosForTest,
-  rememberLocalPhotos,
-} from "@/lib/chat/local-photos";
+  dropAllStagedPhotos,
+  type NewStagedPhoto,
+  stagedPhotosEra,
+  stagePhotos,
+} from "@/lib/chat/staged-photos";
 import { opacity, size } from "@repo/theme/phone";
+import { pickedPhoto } from "@/test/picked-photo";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
+import { uploadName } from "./composer-uploads";
 import { openLinkedPath } from "./open-link";
+import { ProgressRing } from "@repo/ui/phone/progress";
 import { OnBackground } from "@repo/ui/phone/message-words";
 import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
@@ -175,6 +184,36 @@ function kit(over: Partial<RowKit> = {}): RowKit {
   };
 }
 
+/** The photos message `c1` was sent with, each as its upload ends. */
+const sentWith = (
+  ...photos: (Partial<NewStagedPhoto> & { uri?: string })[]
+): Promise<void> =>
+  act(async () =>
+    stagePhotos(
+      "sent:c1",
+      photos.map(({ uri, ...photo }) => ({
+        ...pickedPhoto(uri, { width: 400, height: 300 }),
+        upload: () => new Promise(() => undefined),
+        ...photo,
+      })),
+      stagedPhotosEra(),
+    ),
+  );
+const landed = (filename: string): NewStagedPhoto["ended"] => ({
+  status: "attached",
+  attachment: {
+    storagePath: filename,
+    filename,
+    contentType: "image/jpeg",
+    byteSize: 2048,
+  },
+});
+const failedToGoUp: NewStagedPhoto["ended"] = {
+  status: "refused",
+  reason: "No answer.",
+  retryable: true,
+};
+
 let tree: ReactTestRenderer | undefined;
 
 function draw(row: ChatMessage, over: Partial<RowKit> = {}, tombstone = false) {
@@ -230,7 +269,8 @@ beforeEach(() => {
   state.saved = [];
   state.saveOutcome = { kind: "saved", saved: 1 };
   state.drawsPdf = true;
-  clearLocalPhotosForTest();
+  state.offline = false;
+  dropAllStagedPhotos();
   vi.mocked(WebBrowser.openBrowserAsync).mockClear();
   vi.mocked(openLinkedPath).mockClear();
 });
@@ -256,31 +296,59 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(byTestId(drawn, "message-files.photo")).toHaveLength(2);
   });
 
-  it("dims them while they send, and not once they couldn't be sent", () => {
-    const local = { uri: "file:///a.jpg", width: 4, height: 3, match: "a|1" };
+  it("dims their room while the message sends, and never the sender's own photos (#9543)", async () => {
     const dimmed = (_status: string) => {
       const drawn = draw(message({ attachment_count: 1, _status } as never));
       const [all] = byTestId(drawn, "message-files.all");
       return flatStyle(all!.props.style).opacity;
     };
     expect(dimmed("pending")).toBe(opacity.inFlight);
-    rememberLocalPhotos("c1", [local]);
-    expect(dimmed("pending")).toBe(opacity.inFlight);
     expect(dimmed("failed")).toBeUndefined();
+    await sentWith({});
+    expect(dimmed("pending")).toBeUndefined();
   });
 
-  it("draws the sender's own photos from the phone while the message sends", () => {
-    rememberLocalPhotos("c1", [
-      { uri: "file:///a.jpg", width: 400, height: 300, match: "a.jpg|1" },
-    ]);
+  it("draws the sender's own photos from the phone, each under its own ring until it is in (#9543)", async () => {
+    await sentWith({ uri: "file:///a.jpg", ended: landed("a.jpg") }, {});
     const drawn = draw(
-      message({ attachment_count: 1, _status: "pending" } as never),
+      message({ attachment_count: 2, _status: "pending" } as never),
     );
-    const image = drawn.root.findByType("ExpoImage" as never);
-    expect(image.props.source).toEqual({
+    const [first, second] = byTestId(drawn, "message-files.photo");
+    expect(first!.findByType("ExpoImage" as never).props.source).toEqual({
       uri: "file:///a.jpg",
       cacheKey: undefined,
     });
+    expect(first!.findAllByType(ProgressRing)).toHaveLength(0);
+    expect(second!.findAllByType(ProgressRing)).toHaveLength(1);
+    // The press and hold is the row's, for its Delete.
+    expect(second!.props.onLongPress).toBeUndefined();
+  });
+
+  it("turns no ring while the phone has no signal", async () => {
+    state.offline = true;
+    await sentWith({});
+    const drawn = draw(
+      message({ attachment_count: 1, _status: "pending" } as never),
+    );
+    expect(drawn.root.findAllByType(ProgressRing)).toHaveLength(0);
+  });
+
+  it("tries a photo that failed again from its own picture", async () => {
+    await sentWith({ ended: landed("a.jpg") }, { ended: failedToGoUp });
+    const retry = vi.fn();
+    const drawn = draw(
+      message({ attachment_count: 2, _status: "failed" } as never),
+      { retry },
+    );
+    const [first, second] = byTestId(drawn, "message-files.photo");
+    expect(first!.props.onPress).toBeUndefined();
+    expect(second!.props.accessibilityLabel).toBe(
+      COMPOSER_WORDS.uploadFailed(uploadName(1)),
+    );
+    act(() => second!.props.onPress());
+    expect(retry).toHaveBeenCalledWith(
+      expect.objectContaining({ client_message_id: "c1" }),
+    );
   });
 
   it("holds each photo's own box, with its blur, until the read lands", () => {
@@ -606,15 +674,8 @@ describe("what review asked of the phone's files (#7570)", () => {
     expect(photo!.props.onPress).toBeUndefined();
   });
 
-  it("keeps drawing the sender's own photo from the phone once it is sent, and falls back to the server's when that file is gone", () => {
-    rememberLocalPhotos("c1", [
-      {
-        uri: "file:///a.jpg",
-        width: 400,
-        height: 300,
-        match: "IMG_1.jpg|2048",
-      },
-    ]);
+  it("keeps drawing the sender's own photo from the phone once it is sent, and falls back to the server's when that file is gone", async () => {
+    await sentWith({ ended: landed("IMG_1.jpg") });
     state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
     const drawn = draw(message({ attachment_count: 1 }));
     const image = () =>

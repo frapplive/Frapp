@@ -1,6 +1,7 @@
-import type { OutboxAttachment } from "./adapters";
+import type { NetworkState, OutboxAttachment } from "./adapters";
 import { nextUploadProgress } from "./attachments";
 import { countsAsUnsaved } from "./unsaved-work";
+import { wentOffline, whenOnline } from "./when-online";
 import type {
   FailedUploadsNotice,
   RefusedUpload,
@@ -8,8 +9,8 @@ import type {
 
 /**
  * A photo, video or file waiting in the message box for the next send
- * (#8179). It goes up as soon as it is picked, so Send only waits for what is
- * still on its way: a message never leaves before what it carries.
+ * (#8179), or in a message already sent that waits for it (#9543). It goes up
+ * as soon as it is picked, and a message never leaves before what it carries.
  */
 export type StagedUpload = {
   key: string;
@@ -50,13 +51,23 @@ type Run<Own> = {
  * Something just picked: what the app itself keeps of it (its name, its
  * preview), with the upload that turns it into a claim.
  */
-export type NewStagedUpload<Own> = Own & Run<Own>;
+export type NewStagedUpload<Own> = Own &
+  Run<Own> & {
+    /**
+     * How it ended already, for a file brought back after a restart: it waits
+     * as that, and goes up only on a Try again.
+     */
+    ended?: StagedUploadResult;
+  };
 
 /** Hears which conversation's files changed; `null` when all were dropped. */
 type Listener = (scope: string | null) => void;
 
 type Job<Own> = Run<Own> & {
+  /** Where its row waits: its box, and then the message it was sent in. */
   scope: string;
+  /** The conversation it was picked in, whose slots it takes throughout. */
+  lane: string;
   /** Stops the running attempt and gives its slot back: set once it starts. */
   stop?: () => void;
 };
@@ -68,6 +79,25 @@ const FRESH = {
   reason: null,
   retryable: false,
 } as const;
+
+/** What an upload's end makes of its row. */
+function endedAs(result: StagedUploadResult): Omit<StagedUpload, "key"> {
+  if (result.status === "attached") {
+    return {
+      status: "ready",
+      progress: 1,
+      attachment: result.attachment,
+      reason: null,
+      retryable: false,
+    };
+  }
+  return {
+    ...FRESH,
+    status: "failed",
+    reason: result.status === "refused" ? result.reason : null,
+    retryable: result.status === "cancelled" || result.retryable,
+  };
+}
 
 export type StagedUploads<Own> = ReturnType<typeof stagedUploads<Own>>;
 
@@ -83,6 +113,7 @@ export type StagedUploads<Own> = ReturnType<typeof stagedUploads<Own>>;
  */
 export function stagedUploads<Own>({
   atOnce = Infinity,
+  net,
   release,
 }: {
   /**
@@ -90,6 +121,11 @@ export function stagedUploads<Own>({
    * stalled in one the member left can't hold up the one now open.
    */
   atOnce?: number;
+  /**
+   * With it, an upload waits for the connection, and one that lost it goes
+   * again by itself. Without, either one fails.
+   */
+  net?: NetworkState;
   /** Lets go of what the app holds for a file that won't be back. */
   release?: (row: StagedUpload & Own) => void;
 } = {}) {
@@ -128,35 +164,49 @@ export function stagedUploads<Own>({
       rows.map((row) => (row.key === key ? { ...row, ...now } : row)),
     );
 
-  const pump = (scope: string): void => {
-    const next = queue.get(scope) ?? [];
-    while ((running.get(scope) ?? 0) < atOnce && next.length > 0) {
+  let held = false;
+  /** Starts every conversation's uploads once the device is online again. */
+  const startWhenOnline = (from: NetworkState): void => {
+    if (held) return;
+    held = true;
+    void whenOnline(from).then(() => {
+      held = false;
+      for (const lane of [...queue.keys()]) pump(lane);
+    });
+  };
+  const pump = (lane: string): void => {
+    const next = queue.get(lane) ?? [];
+    if (next.length > 0 && net?.isOffline()) {
+      startWhenOnline(net);
+      return;
+    }
+    while ((running.get(lane) ?? 0) < atOnce && next.length > 0) {
       next.shift()!();
     }
-    if (next.length === 0) queue.delete(scope);
+    if (next.length === 0) queue.delete(lane);
   };
   /** Takes one of the conversation's slots; the answer gives it back, once. */
-  const takeSlot = (scope: string): (() => void) => {
-    let held = true;
-    running.set(scope, (running.get(scope) ?? 0) + 1);
+  const takeSlot = (lane: string): (() => void) => {
+    let taken = true;
+    running.set(lane, (running.get(lane) ?? 0) + 1);
     return () => {
-      if (!held) return;
-      held = false;
-      const left = (running.get(scope) ?? 1) - 1;
-      if (left > 0) running.set(scope, left);
-      else running.delete(scope);
-      pump(scope);
+      if (!taken) return;
+      taken = false;
+      const left = (running.get(lane) ?? 1) - 1;
+      if (left > 0) running.set(lane, left);
+      else running.delete(lane);
+      pump(lane);
     };
   };
 
   /** Queues one attempt. A job replaced or dropped meanwhile is skipped. */
   const start = (key: string, job: Job<Own>): void => {
     jobs.set(key, job);
-    const { scope } = job;
+    const { lane } = job;
     const current = () => jobs.get(key) === job;
     const attempt = () => {
       if (!current()) return;
-      const freeSlot = takeSlot(scope);
+      const freeSlot = takeSlot(lane);
       const controller = new AbortController();
       job.stop = () => {
         controller.abort();
@@ -170,36 +220,42 @@ export function stagedUploads<Own>({
             const now = nextUploadProgress(shown, sent);
             if (now === null) return;
             shown = now;
-            patch(scope, key, { progress: now });
+            patch(job.scope, key, { progress: now });
           },
           controller.signal,
           (now) => {
-            if (current()) patch(scope, key, now);
+            if (current()) patch(job.scope, key, now);
           },
         )
-        .then((result) => {
+        .then(async (result) => {
           if (!current()) return;
-          if (result.status === "attached") {
-            jobs.delete(key);
-            patch(scope, key, {
-              status: "ready",
-              progress: 1,
-              attachment: result.attachment,
-              reason: null,
-              retryable: false,
-            });
-          } else {
-            patch(scope, key, {
-              status: "failed",
-              reason: result.status === "refused" ? result.reason : null,
-              retryable: result.status === "cancelled" || result.retryable,
-            });
+          const row = endedAs(result);
+          if (row.retryable && net && (await wentOffline(net))) {
+            if (current()) again(key, job);
+            return;
           }
+          if (!current()) return;
+          if (row.attachment) jobs.delete(key);
+          patch(job.scope, key, row);
         })
         .finally(freeSlot);
     };
-    queue.set(scope, [...(queue.get(scope) ?? []), attempt]);
-    pump(scope);
+    queue.set(lane, [...(queue.get(lane) ?? []), attempt]);
+    pump(lane);
+  };
+  /** Starts one over, as a job of its own: what the last one answers is late. */
+  const again = (
+    key: string,
+    { scope, lane, upload, cancel }: Job<Own>,
+  ): void => {
+    patch(scope, key, FRESH);
+    start(key, { scope, lane, upload, cancel });
+  };
+  /** Tries one that didn't upload again, wherever the member now is. */
+  const retry = (key: string): void => {
+    const job = jobs.get(key);
+    const row = job && rowsIn(job.scope).find((one) => one.key === key);
+    if (job && row?.status === "failed") again(key, job);
   };
 
   /**
@@ -231,8 +287,9 @@ export function stagedUploads<Own>({
     },
     emit,
     rowsIn,
-    /** Everything waiting anywhere, of every conversation. */
-    all: (): Row[] => [...waiting.values()].flat(),
+    /** Everything waiting anywhere, of every scope, or of those `of` keeps. */
+    all: (of: (scope: string) => boolean = () => true): Row[] =>
+      [...waiting].flatMap(([scope, rows]) => (of(scope) ? rows : [])),
     era: (): number => era,
 
     /**
@@ -244,18 +301,27 @@ export function stagedUploads<Own>({
       scope: string | null,
       picked: readonly NewStagedUpload<Own>[],
       since: number = era,
+      /** The conversation it is in, when it waits in a message already sent. */
+      lane: string = scope ?? "",
     ): void => {
       if (!scope || since !== era) {
         for (const each of picked) each.cancel?.();
         return;
       }
       if (picked.length === 0) return;
-      const added = picked.map(({ upload, cancel, ...own }) => ({
-        row: { ...own, ...FRESH, key: `staged-${++keySeq}` } as unknown as Row,
-        run: { upload, cancel } as Run<Own>,
+      const added = picked.map(({ upload, cancel, ended, ...own }) => ({
+        row: {
+          ...own,
+          ...(ended ? endedAs(ended) : FRESH),
+          key: `staged-${++keySeq}`,
+        } as unknown as Row,
+        job: { upload, cancel, scope, lane } as Job<Own>,
       }));
       change(scope, (now) => [...now, ...added.map(({ row }) => row)]);
-      for (const { row, run } of added) start(row.key, { scope, ...run });
+      for (const { row, job } of added) {
+        if (row.status === "uploading") start(row.key, job);
+        else if (row.status === "failed") jobs.set(row.key, job);
+      }
     },
 
     /** Takes files out of the message, wherever they wait, and stops them. */
@@ -268,15 +334,26 @@ export function stagedUploads<Own>({
       }
     },
 
-    /** Tries one that didn't upload again, wherever the member now is. */
-    retry: (key: string): void => {
-      const job = jobs.get(key);
-      if (!job) return;
-      const { scope, upload, cancel } = job;
-      const row = rowsIn(scope).find((one) => one.key === key);
-      if (row?.status !== "failed") return;
-      patch(scope, key, FRESH);
-      start(key, { scope, upload, cancel });
+    retry,
+
+    /**
+     * Moves everything waiting in one place to another, ahead of what is
+     * there, its uploads still going (#9543): a send takes its files along,
+     * and a send that couldn't be kept gives them back. One that failed and
+     * may go up on another try starts over.
+     */
+    move: (from: string, to: string): void => {
+      const rows = rowsIn(from);
+      if (rows.length === 0) return;
+      for (const { key } of rows) {
+        const job = jobs.get(key);
+        if (job) job.scope = to;
+      }
+      waiting.set(to, [...rows, ...rowsIn(to)]);
+      waiting.delete(from);
+      emit(from);
+      emit(to);
+      for (const { key, retryable } of rows) if (retryable) retry(key);
     },
 
     /**

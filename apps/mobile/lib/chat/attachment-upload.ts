@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { codeOf } from "@repo/api-sdk";
 import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
-import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import type { NetworkState, OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
+import { onceOnline } from "@repo/chat-core/when-online";
 import { canRetryUpload, errorCopy } from "@repo/hooks/error-copy";
 import {
   SignedUploadError,
@@ -61,12 +62,12 @@ import {
  * That keeps this module a plain async function: testable without a renderer,
  * and callable from a handler rather than only from a component body.
  *
- * ## The bytes land before the message is queued
+ * ## The bytes land before the message is posted
  *
  * The object is in the bucket the moment an upload resolves, which is why the
- * return value is a *claim* and not a file. Send waits for every photo's claim
- * (#8179, `use-chat-channel.ts`), so nothing reaches the outbox or the server
- * without them. Removing an
+ * return value is a *claim* and not a file. A message is posted once every
+ * photo of it has its claim (`sending-photos.ts`), so it never reaches the
+ * server without them. Removing an
  * uploaded photo from the composer drops the claim, not the object, and an
  * abandoned composer leaves the object unreferenced. Nothing collects an upload that no message ever claimed, so it
  * stays there as an orphan until #2197's sweep exists. Web took this trade
@@ -1411,12 +1412,16 @@ export async function uploadChatPhoto(
  * request; one at a time also keeps a ten-photo pick to one full-size photo
  * in memory. A photo's second run (a retry) asks for a link of its own, since
  * the pick's may have been spent on the try that failed. Never rejects.
+ *
+ * With no signal the request waits for it (`net`), as the uploads do in
+ * `staged-photos.ts`, so photos picked then go up by themselves.
  */
 export function uploadChatPick(
   channelId: string,
   picked: readonly PickedChatPhoto[],
   requestUploadUrls: RequestUploadUrls,
-  options?: {
+  options: {
+    net: NetworkState;
     forThread?: boolean;
     /**
      * One per photo, aborted when that photo is removed: a photo removed
@@ -1431,15 +1436,17 @@ export function uploadChatPick(
     signal: AbortSignal,
   ) => Promise<AttachmentPickResult>
 > {
-  const forThread = options?.forThread === true;
+  const forThread = options.forThread === true;
   // One request for every photo, so cut off it would fail them all, the ones
   // still waiting for a slot included.
-  const pick = chatPickLinks(picked.length, channelId, forThread, (request) =>
-    againOnReturn(() => requestUploadUrls(request), {
-      worthAnother: canRetryUpload,
-      signal: request.signal,
-    }),
-  );
+  const pick = chatPickLinks(picked.length, channelId, forThread, (request) => {
+    const retries = { worthAnother: canRetryUpload, signal: request.signal };
+    return onceOnline(
+      options.net,
+      () => againOnReturn(() => requestUploadUrls(request), retries),
+      retries,
+    );
+  });
   let before: Promise<unknown> = Promise.resolve();
   return picked.map((photo, index) => {
     const prepared = before.then(() => prepareChatPhoto(photo));
@@ -1449,7 +1456,7 @@ export function uploadChatPick(
         return pick.mint(
           index,
           chatPhotoUploadBody(ready),
-          options?.removed?.[index],
+          options.removed?.[index],
         );
       }
       pick.drop(index);
@@ -1458,7 +1465,7 @@ export function uploadChatPick(
     const link = batchLink(ticket, (body) =>
       chatUploadLink(requestUploadUrls, channelId, body, {
         forThread,
-        signal: options?.removed?.[index],
+        signal: options.removed?.[index],
       }),
     );
     let first = true;

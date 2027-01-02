@@ -1,13 +1,14 @@
 "use client";
 
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { COMPOSER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { PictureMark } from "../picture-mark/picture-mark.web";
 import { PlayMark } from "../play-mark/play-mark.web";
 import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
+import { UploadCover, UploadMark } from "../upload-cover/upload-cover.web";
 import type { MessageFilesLook } from "./message-files.look";
 import {
   MESSAGE_FILE_PRESS,
@@ -18,10 +19,11 @@ import {
   type MessagePhotoProps,
   type OwnSide,
   photoSays,
+  retryOf,
   wholeShape,
 } from "./message-files.model";
 
-export { wholeBox } from "./message-files.model";
+export { type FileUpload, fileUpload, wholeBox } from "./message-files.model";
 
 const uiClass = webLook<MessageFilesLook>("message-files");
 /** What lies over a photo (its play mark, its length) is placed by it. */
@@ -61,20 +63,35 @@ export function MessagePhoto({
   whole,
   video = false,
   length,
-  name,
+  name = "",
+  upload,
   marks,
   onOpen,
   children,
 }: MessagePhotoProps & {
   name?: string;
   marks?: Marks;
-  /** Without it, it only holds its place. */
+  /** Without it, it can't be opened yet. */
   onOpen?: () => void;
 }) {
   const of = whole ? "whole" : "square";
   const style = whole ? wholeShape(whole) : undefined;
+  const lengthMark = length ? (
+    <PictureMark says="length" words={length} />
+  ) : null;
   if (!onOpen) {
-    return <span className={uiClass("photo", { of })} style={style} />;
+    return (
+      <span className={uiClass("photo", { of }, "fr:relative")} style={style}>
+        {children}
+        {upload ? (
+          <UploadCover
+            {...upload}
+            retrySays={COMPOSER_WORDS.uploadFailed(name)}
+          />
+        ) : null}
+        {lengthMark}
+      </span>
+    );
   }
   return (
     <button
@@ -82,13 +99,13 @@ export function MessagePhoto({
       type="button"
       onClick={onOpen}
       {...marks}
-      aria-label={photoSays(name ?? "", { video, length })}
+      aria-label={photoSays(name, { video, length })}
       className={uiClass("photo", { of }, PRESS_CLASS)}
       style={style}
     >
       {children}
       {video ? <PlayMark /> : null}
-      {length ? <PictureMark says="length" words={length} /> : null}
+      {lengthMark}
     </button>
   );
 }
@@ -143,11 +160,13 @@ export function MessageGif({
 
 /**
  * A file: its name and size. A press opens it (`onOpen`), or downloads it
- * from `href`.
+ * from `href`. While it goes up its symbol is a ring, and one that didn't
+ * upload is pressed to try it again.
  */
 export function MessageFile({
   name,
   size,
+  upload,
   own = false,
   marks,
   href,
@@ -160,27 +179,36 @@ export function MessageFile({
       <div className={uiClass("file", { side }, "fr:max-w-pane-narrow")} />
     );
   }
-  const className = uiClass(
-    "file",
-    { side, hover: "fill", press: "fill" },
-    `fr:max-w-pane-narrow fr:cursor-pointer fr:text-left fr:no-underline ${FOCUS_CLASS}`,
-  );
   const says = (
     <>
-      <Symbol name="attachment" size="small" className="fr:text-text-muted" />
+      <UploadMark {...(upload ?? { shows: null, progress: 1 })} />
       <span className={uiClass("name", {}, "fr:flex-1 fr:truncate")}>
         {name}
       </span>
       {size ? <span className={uiClass("size")}>{size}</span> : null}
     </>
   );
-  if (onOpen) {
+  const retry = retryOf(upload);
+  if (upload && !retry) {
+    return (
+      <div className={uiClass("file", { side }, "fr:max-w-pane-narrow")}>
+        {says}
+      </div>
+    );
+  }
+  const className = uiClass(
+    "file",
+    { side, hover: "fill", press: "fill" },
+    `fr:max-w-pane-narrow fr:cursor-pointer fr:text-left fr:no-underline ${FOCUS_CLASS}`,
+  );
+  if (retry || onOpen) {
     return (
       <button
-        {...pressAttributes(MESSAGE_FILE_PRESS.open)}
+        {...pressAttributes(MESSAGE_FILE_PRESS[retry ? "retry" : "open"])}
         {...marks}
         type="button"
-        onClick={onOpen}
+        aria-label={retry && COMPOSER_WORDS.uploadFailed(name)}
+        onClick={retry ?? onOpen}
         className={className}
       >
         {says}

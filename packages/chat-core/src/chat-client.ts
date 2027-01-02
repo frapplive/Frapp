@@ -59,6 +59,7 @@ import {
   optimisticMessage,
   reactionActionType,
   type ChannelCache,
+  type ChatMessage,
   type ChatMessageKind,
   type OutgoingGif,
   type RawChatMessage,
@@ -87,6 +88,7 @@ import {
   type KeyValueStore,
   type NetworkState,
   type OutboxAttachment,
+  type OutboxFile,
   type OutboxRow,
   type OutboxStore,
 } from "./adapters";
@@ -153,6 +155,12 @@ export interface ChatActionContext {
   holdDirectWrite?: () => Promise<void> | null;
   /** App user id of the viewer. `null` is a hard guard: no writes without identity. */
   userId: string | null;
+  /**
+   * The chapter open now, where the outbox holds more than one chapter's
+   * messages (the phone's): a message whose files aren't all up is kept with
+   * it, since they can only go up under it.
+   */
+  chapterId?: string | null;
   /**
    * Durable outbox (plus the hot-path draft clear). Web injects the
    * Dexie-backed store from `apps/web/lib/chat/offline-queue.ts`, built per
@@ -719,6 +727,137 @@ export async function sendMessage(
   return send;
 }
 
+/**
+ * Draws a message its member sent and puts it in the outbox, to be posted now
+ * or, with `files`, once every one of them is in. Throws, with the message taken back, when it
+ * can be neither sent nor kept.
+ */
+async function queueMessage(
+  ctx: ChatActionContext,
+  userId: string,
+  clientId: string,
+  args: SendMessageArgs,
+  files?: OutboxFile[],
+): Promise<{ enqueued: EnqueuedRow; unsaved: boolean; offline: boolean }> {
+  const row = {
+    clientId,
+    channelId: args.channelId,
+    body: args.content,
+    attempts: args.priorAttempts ?? 0,
+    status: files ? ("waiting" as const) : ("queued" as const),
+    queuedAt: args.queuedAt ?? Date.now(),
+    kind: args.kind ?? "text",
+    payload: args.payload ?? null,
+    replyToId: args.replyToId ?? null,
+    attachments: args.attachments ?? null,
+    gif: args.gif ?? null,
+    mentionPicks: args.mentionPicks?.length ? [...args.mentionPicks] : null,
+    rolePicks: args.rolePicks?.length ? [...args.rolePicks] : null,
+    ...(files && { files, chapterId: ctx.chapterId ?? null }),
+  };
+  patchCache(ctx.queryClient, args.channelId, (cache) =>
+    upsertOptimistic(cache, unsentMessage(row, userId)),
+  );
+  /** Neither sent nor kept, so its Retry and Discard would do nothing (#1718). */
+  const takeBack = () =>
+    patchCache(ctx.queryClient, args.channelId, (cache) =>
+      removeMessage(cache, clientId),
+    );
+  let enqueued: EnqueuedRow;
+  try {
+    enqueued = await ctx.outbox.enqueue(row);
+  } catch (err) {
+    takeBack();
+    throw err;
+  }
+  const { saveError } = enqueued;
+  // The device has no copy, so the message is lost when the app closes. It
+  // never waits for a connection then: it goes back to the composer, or shows
+  // as failed.
+  const unsaved = saveError !== undefined;
+  const offline = isOffline(ctx);
+  if (unsaved && offline && args.queuedAt === undefined) {
+    await ctx.outbox.dequeue(clientId);
+    takeBack();
+    throw new MemberFacingError(OFFLINE_COPY, { cause: saveError });
+  }
+  // For a compose send only (`keepDraft`), and only now: a message refused
+  // above is a draft again. Failing to clear it must not fail the send.
+  if (!args.keepDraft) {
+    try {
+      await ctx.outbox.clearDraft(args.channelId);
+    } catch {
+      // Best-effort.
+    }
+  }
+  args.onQueued?.();
+  return { enqueued, unsaved, offline };
+}
+
+/**
+ * Shows and keeps a message whose files aren't all up (#9543), and posts
+ * nothing: nobody else may see it without them. `sending-files.ts` sends it
+ * once they are. Throws as `sendMessage` does when it can't be kept.
+ */
+export async function holdMessage(
+  ctx: ChatActionContext,
+  args: SendMessageArgs & { clientMessageId: string },
+  files: OutboxFile[],
+): Promise<OutboxRow | null> {
+  if (!ctx.userId) return null;
+  const { enqueued, offline } = await queueMessage(
+    ctx,
+    ctx.userId,
+    args.clientMessageId,
+    args,
+    files,
+  );
+  emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.waiting, {
+    channel_id: args.channelId,
+    files: files.length,
+    to_go: files.filter(({ attachment }) => !attachment).length,
+  });
+  if (offline) ctx.onHeld?.();
+  return enqueued;
+}
+
+/** A file of a message didn't go up, so the message fails with its reason. */
+export async function failHeldMessage(
+  ctx: ChatActionContext,
+  row: Pick<OutboxRow, "clientId" | "channelId" | "queuedAt">,
+  why: { reason: string; final: boolean; files: number; failed: number },
+): Promise<void> {
+  const { reason, final, files, failed } = why;
+  patchCache(ctx.queryClient, row.channelId, (cache) =>
+    markFailed(cache, row.clientId, reason, { final }),
+  );
+  emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.failedUpload, {
+    channel_id: row.channelId,
+    files,
+    failed,
+    final,
+    elapsed_ms: Date.now() - row.queuedAt,
+  });
+  await ctx.outbox.markFailed(row.clientId, reason, { final });
+}
+
+/** A message whose files go up again: back to waiting for them. */
+export async function resumeHeldMessage(
+  ctx: ChatActionContext,
+  row: OutboxRow,
+): Promise<void> {
+  if (!ctx.userId) return;
+  const userId = ctx.userId;
+  patchCache(ctx.queryClient, row.channelId, (cache) =>
+    upsertOptimistic(
+      cache,
+      unsentMessage({ ...row, status: "waiting" }, userId),
+    ),
+  );
+  emitRetried(ctx, row);
+  await ctx.outbox.requeue(row.clientId);
+}
+
 async function queueAndPost(
   ctx: ChatActionContext,
   clientId: string,
@@ -751,76 +890,13 @@ async function queueAndPost(
     return {};
   }
 
-  const optimistic = optimisticMessage({
-    clientMessageId: clientId,
-    channelId: args.channelId,
-    senderId: ctx.userId,
-    content: args.content,
-    kind: args.kind,
-    payload: args.payload,
-    replyToId: args.replyToId ?? null,
-    attachmentCount: args.attachments?.length ?? 0,
-    gif: args.gif ?? null,
-    rolePicks: args.rolePicks ?? null,
-  });
-
-  patchCache(ctx.queryClient, args.channelId, (cache) =>
-    upsertOptimistic(cache, optimistic),
+  const { enqueued, unsaved, offline } = await queueMessage(
+    ctx,
+    ctx.userId,
+    clientId,
+    args,
   );
-
-  const attachments = args.attachments ?? null;
-
-  const intent = {
-    kind: args.kind ?? "text",
-    payload: args.payload ?? null,
-    replyToId: args.replyToId ?? null,
-    attachments,
-    gif: args.gif ?? null,
-    mentionPicks: args.mentionPicks?.length ? [...args.mentionPicks] : null,
-    rolePicks: args.rolePicks?.length ? [...args.rolePicks] : null,
-  } as const;
-
   const attempts = args.priorAttempts ?? 0;
-  /** Neither sent nor kept, so its Retry and Discard would do nothing (#1718). */
-  const takeBack = () =>
-    patchCache(ctx.queryClient, args.channelId, (cache) =>
-      removeMessage(cache, clientId),
-    );
-  let enqueued: EnqueuedRow;
-  try {
-    enqueued = await ctx.outbox.enqueue({
-      clientId,
-      channelId: args.channelId,
-      body: args.content,
-      attempts,
-      queuedAt: args.queuedAt ?? Date.now(),
-      ...intent,
-    });
-  } catch (err) {
-    takeBack();
-    throw err;
-  }
-  const { saveError } = enqueued;
-  // The device has no copy, so the message is lost when the app closes. It
-  // never waits for a connection then: it goes back to the composer, or shows
-  // as failed.
-  const unsaved = saveError !== undefined;
-  const offline = isOffline(ctx);
-  if (unsaved && offline && args.queuedAt === undefined) {
-    await ctx.outbox.dequeue(clientId);
-    takeBack();
-    throw new MemberFacingError(OFFLINE_COPY, { cause: saveError });
-  }
-  // For a compose send only (`keepDraft`), and only now: a message refused
-  // above is a draft again. Failing to clear it must not fail the send.
-  if (!args.keepDraft) {
-    try {
-      await ctx.outbox.clearDraft(args.channelId);
-    } catch {
-      // Best-effort.
-    }
-  }
-  args.onQueued?.();
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {
     channel_id: args.channelId,
     attempts,
@@ -848,10 +924,12 @@ async function queueAndPost(
           kind: args.kind ?? "text",
           payload: (args.payload ?? undefined) as unknown as undefined,
           reply_to_id: args.replyToId ?? undefined,
-          attachments: messageAttachmentsBody(attachments),
+          attachments: messageAttachmentsBody(args.attachments),
           gif: args.gif ? gifRequestBody(args.gif) : undefined,
-          mention_picks: intent.mentionPicks ?? undefined,
-          role_picks: intent.rolePicks ?? undefined,
+          mention_picks: args.mentionPicks?.length
+            ? [...args.mentionPicks]
+            : undefined,
+          role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
         },
       },
     );
@@ -1178,8 +1256,31 @@ function coerceKind(kind: string | undefined): ChatMessageKind {
     "text") as ChatMessageKind;
 }
 
+/** An outbox row as its sender's chat shows it until the server has it. */
+function unsentMessage(
+  row: Pick<OutboxRow, "clientId" | "channelId" | "body" | "status"> &
+    Partial<OutboxRow>,
+  senderId: string,
+): ChatMessage {
+  const message = optimisticMessage({
+    clientMessageId: row.clientId,
+    channelId: row.channelId,
+    senderId,
+    content: row.body,
+    kind: coerceKind(row.kind),
+    payload: row.payload ?? null,
+    replyToId: row.replyToId ?? null,
+    // So a queued photo or GIF redraws as itself after a reload, not as an
+    // empty bubble.
+    attachmentCount: row.files?.length ?? row.attachments?.length ?? 0,
+    gif: row.gif ?? null,
+    rolePicks: row.rolePicks ?? null,
+  });
+  return row.status === "waiting" ? { ...message, _uploading: true } : message;
+}
+
 /** Reconstructs a full `SendMessageArgs` from a persisted outbox row. */
-function sendArgsFromOutbox(row: OutboxRow): SendMessageArgs {
+export function sendArgsFromOutbox(row: OutboxRow): SendMessageArgs {
   return {
     channelId: row.channelId,
     content: row.body,
@@ -1197,15 +1298,24 @@ function sendArgsFromOutbox(row: OutboxRow): SendMessageArgs {
   };
 }
 
-/** Retry a failed/queued outbox row. Reuses the original clientId for idempotency. */
-export async function retryOutboxRow(
-  ctx: ChatActionContext,
-  row: OutboxRow,
-): Promise<void> {
+function emitRetried(ctx: ChatActionContext, row: OutboxRow): void {
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.retried, {
     channel_id: row.channelId,
     attempts: row.attempts,
   });
+}
+
+/**
+ * Retry a failed/queued outbox row. Reuses the original clientId for
+ * idempotency. Not one whose files aren't all up, which would go without them:
+ * `sending-files.ts` retries that.
+ */
+export async function retryOutboxRow(
+  ctx: ChatActionContext,
+  row: OutboxRow,
+): Promise<void> {
+  if (row.files) return;
+  emitRetried(ctx, row);
   await ctx.outbox.requeue(row.clientId);
   await sendMessage(ctx, sendArgsFromOutbox(row));
 }
@@ -1316,21 +1426,7 @@ export async function hydrateOutboxIntoCache(
       if (locateRow(next, row.clientId) === "confirmed") {
         continue;
       }
-      const optimistic = optimisticMessage({
-        clientMessageId: row.clientId,
-        channelId: row.channelId,
-        senderId: ctx.userId!,
-        content: row.body,
-        kind: coerceKind(row.kind),
-        payload: row.payload ?? null,
-        replyToId: row.replyToId ?? null,
-        // So a queued photo or GIF redraws as itself after a reload, not as
-        // an empty bubble.
-        attachmentCount: row.attachments?.length ?? 0,
-        gif: row.gif ?? null,
-        rolePicks: row.rolePicks ?? null,
-      });
-      next = upsertOptimistic(next, optimistic);
+      next = upsertOptimistic(next, unsentMessage(row, ctx.userId!));
       if (row.status === "failed") {
         // Through the same mapping as a live refusal: a row persisted before
         // the mapping existed still carries the guard's sentence to an officer.

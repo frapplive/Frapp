@@ -21,7 +21,7 @@
 import { setRecorder } from "@repo/observability/identified-posthog";
 import React, { createContext } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onMessageSent } from "@/lib/rating/rating-record";
 
@@ -89,7 +89,12 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
 }));
 vi.mock("@repo/chat-core/chat-client", () => ({ flushOutbox: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => ({}) }));
-vi.mock("@/lib/connection/monitor", () => ({ connectionMonitor: {} }));
+vi.mock("./chat-network-state", () => ({
+  chatNetworkState: { prime: async () => {} },
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ chapterId: "chapter-1" }),
+}));
 vi.mock("./chat-scope", () => ({ useChatScope: () => null }));
 const dismissDeletedMessagePushes = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/notifications/push", () => ({ dismissDeletedMessagePushes }));
@@ -105,7 +110,7 @@ vi.mock("./network-state", () => ({
   }),
 }));
 
-const { useChatActionContext, useChatRealtimeBinding, useChatRuntime } =
+const { useChatActionContext, useChatRealtimeBinding } =
   await import("./use-chat-runtime");
 const { flushOutbox } = await import("@repo/chat-core/chat-client");
 const { chatRealtime, createBackfillFetcher } =
@@ -298,10 +303,10 @@ describe("useChatRealtimeBinding", () => {
   });
 });
 
-describe("useChatRuntime", () => {
+describe("useChatActionContext", () => {
   it("leaves binding the manager to the app-wide runtime", () => {
     vi.mocked(chatRealtime.configure).mockClear();
-    renderHook(() => useChatRuntime(), { wrapper: queryWrapper() });
+    renderHook(() => useChatActionContext(), { wrapper: queryWrapper() });
     expect(chatRealtime.configure).not.toHaveBeenCalled();
   });
 
@@ -317,7 +322,7 @@ describe("useChatRuntime", () => {
         </QueryClientProvider>
       );
 
-      const { result, rerender } = renderHook(() => useChatRuntime(), {
+      const { result, rerender } = renderHook(() => useChatActionContext(), {
         wrapper,
       });
       const first = result.current.ctx;
@@ -340,7 +345,7 @@ describe("useChatRuntime", () => {
     const heard = vi.fn();
     const stop = onMessageSent(heard);
     try {
-      const { result } = renderHook(() => useChatRuntime(), {
+      const { result } = renderHook(() => useChatActionContext(), {
         wrapper: queryWrapper(),
       });
       result.current.ctx!.track!("outbox-confirmed", { attempts: 0 });
@@ -350,9 +355,7 @@ describe("useChatRuntime", () => {
       viewer.id = null;
     }
   });
-});
 
-describe("useChatActionContext (#4297)", () => {
   it("records a message held for a connection", () => {
     viewer.id = "viewer-1";
     const fact = vi.fn();
@@ -369,7 +372,7 @@ describe("useChatActionContext (#4297)", () => {
     }
   });
 
-  it("hands back the runtime's ctx without flushing the outbox, which the channel's runtime owns", async () => {
+  it("never flushes the outbox, which the app does once for every screen", async () => {
     viewer.id = "viewer-1";
     try {
       vi.mocked(flushOutbox).mockClear();
@@ -377,9 +380,8 @@ describe("useChatActionContext (#4297)", () => {
         wrapper: queryWrapper(),
       });
       expect(result.current.ctx).not.toBeNull();
-      // The runtime's own flush, for contrast: it runs once booted.
-      renderHook(() => useChatRuntime(), { wrapper: queryWrapper() });
-      await waitFor(() => expect(flushOutbox).toHaveBeenCalledTimes(1));
+      await act(async () => {});
+      expect(flushOutbox).not.toHaveBeenCalled();
     } finally {
       viewer.id = null;
     }

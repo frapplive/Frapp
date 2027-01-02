@@ -287,6 +287,22 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       glyph: "send",
     },
   ),
+  state(
+    "photo uploading, in a conversation that sends ahead",
+    { text: W.typed, files: 1, uploading: true, sendsAhead: true },
+    {
+      parts: ["box"],
+      uploads: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["plus", "field", "send"],
+      },
+      shape: "row",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
   // A photo that didn't upload stays, with its retry mark, to try again;
   // the error toast says so, so nothing shows over the box (#8544).
   state(

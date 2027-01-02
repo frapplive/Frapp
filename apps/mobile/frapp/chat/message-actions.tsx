@@ -19,6 +19,8 @@ import {
 } from "@repo/chat-core/message-extras";
 import { forwardTargetOf, type ForwardTarget } from "@repo/chat-core/forward";
 import {
+  canStopSending,
+  copyableText,
   DELETE_MESSAGE_CONFIRM_BODY,
   DELETE_MESSAGE_CONFIRM_LABEL,
   DELETE_MESSAGE_CONFIRM_TITLE,
@@ -37,6 +39,7 @@ import {
   messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
+  SENDING_MENU_ROWS,
 } from "@repo/chat-core/message-menu";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -121,6 +124,11 @@ export type MessageActionsInput = {
    */
   setPinned: ((messageId: string, pinned: boolean) => Promise<void>) | null;
   remove: (messageId: string) => Promise<void>;
+  /**
+   * Drops the viewer's own message while its photos are still going up
+   * (#9543). Left out in a thread, whose reply waits for them.
+   */
+  discard?: (message: ChatMessage) => void;
   /** The read cursor's Mark unread (`useConversationReadCursor`). */
   markUnread: ((messageId: string) => void) | null;
   /**
@@ -252,6 +260,7 @@ export function useMessageActions(input: MessageActionsInput): {
     toggleReaction,
     setPinned,
     remove,
+    discard,
     markUnread,
     openThread,
     forwardTo,
@@ -348,6 +357,13 @@ export function useMessageActions(input: MessageActionsInput): {
 
   const menu = useMemo(() => {
     if (!acting) return NO_MENU;
+    if (canStopSending(acting)) {
+      const words = copyableText(acting);
+      return messageMenuEntries(SENDING_MENU_ROWS, {
+        copyText: words ? () => copyWords(words) : undefined,
+        delete: discard ? () => discard(acting) : undefined,
+      });
+    }
     // The rules web's menu reads too (#6997): what the message offers, the
     // masked Copy text (a forward's copy is copied only where the block
     // list clears its author, as its card draws it, #4864) and the rows'
@@ -412,15 +428,11 @@ export function useMessageActions(input: MessageActionsInput): {
         line: failureLine(error, title),
         track: "message-actions: toast line",
       });
-    const copy = (text: string, done: string, target: string) =>
-      copyToClipboard(text, done, target);
     const on: MessageMenuHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
-      copyText: copyText
-        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied, "Copy message")
-        : undefined,
+      copyText: copyText ? () => copyWords(copyText) : undefined,
       copyImage: photo ? () => void copyImage(photo) : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
       pin: () =>
@@ -436,7 +448,7 @@ export function useMessageActions(input: MessageActionsInput): {
             )
         : undefined,
       copyLink: () =>
-        copy(
+        copyToClipboard(
           messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
           MESSAGE_MENU_WORDS.linkCopied,
           "Copy message link",
@@ -527,6 +539,7 @@ export function useMessageActions(input: MessageActionsInput): {
     between,
     blockState,
     setPinned,
+    discard,
     markUnread,
     openThread,
     forwardTo,
@@ -576,7 +589,7 @@ export function useMessageActions(input: MessageActionsInput): {
           trailing={bubbles && acting.sender_id === viewerId}
           onClose={closeMenu}
           reactions={
-            canReact
+            canReact && acting._status === "confirmed"
               ? {
                   mine: (emoji) => !reactionPick(acting, emoji, viewerId).adds,
                   onReact: (emoji) => reactWith(acting, emoji),
@@ -730,6 +743,9 @@ async function savePhotosOf(
     savingMessages.delete(message.id);
   }
 }
+
+const copyWords = (words: string) =>
+  copyToClipboard(words, MESSAGE_MENU_WORDS.copied, "Copy message");
 
 /** The messages whose photos are saving from a menu now. */
 const savingMessages = new Set<string>();

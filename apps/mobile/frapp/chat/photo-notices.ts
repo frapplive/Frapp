@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { failedUploadsNotice } from "@repo/chat-core/failed-uploads-notice";
+import { isSentScope } from "@repo/chat-core/sending-files";
 import { sayFailedUploads } from "@repo/chat-core/staged-uploads";
 import { stagedPhotos } from "@/lib/chat/staged-photos";
 import { dismissToast, errorToast } from "@repo/ui/phone/toast";
@@ -33,7 +34,8 @@ export function usePhotoNotices(): void {
     const hear = (scope?: string | null) => {
       sayFailedUploads(
         stagedPhotos,
-        stagedPhotos.all(),
+        // A sent message says so itself (`not-sent-notice.ts`).
+        stagedPhotos.all((scope) => !isSentScope(scope)),
         () => ({ photo: true }),
         notice,
       );
