@@ -62,7 +62,9 @@ describe("moveScreenFor (#7604)", () => {
     ["/chat", "?channel=a&message=9", "?channel=a"],
     ["/chat", "?channel=a&thread=b&message=9", "?channel=a&thread=b"],
     ["/messages", "?channel=a&message=9", "?channel=a"],
+    // A box over the page, which the address lets go once it is open.
     ["/members", "?new=1", ""],
+    ["/profile", "?open=service&new=1", "?open=service"],
     ["/members", "?asks=actives", ""],
     ["/members", "?tab=invited&space=c", "?tab=invited"],
     ["/settings/account", "?setting=email", ""],
@@ -82,6 +84,10 @@ describe("moveScreenFor (#7604)", () => {
     // A form that is open while the address has it.
     ["/messages", "?new=1"],
     ["/events", "?new=1"],
+    ["/documents", "?type=minutes&new=minutes"],
+    ["/documents", "?new=1"],
+    ["/council-events", "?new=1"],
+    ["/council-events", "?day=2026-10-02&new=1"],
   ])("goes somewhere when %s%s loses it", (path, search) => {
     const { of, unmarked } = moveScreenFor(path, search);
     expect(unmarked).toBe(of);
