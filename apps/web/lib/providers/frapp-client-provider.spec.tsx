@@ -78,9 +78,11 @@ vi.mock("@/lib/supabase/client", () => ({
 
 let activeChapterId: string | null = null;
 vi.mock("@/lib/stores/chapter-store", () => ({
-  useChapterStore: (
-    selector: (s: { activeChapterId: string | null }) => unknown,
-  ) => selector({ activeChapterId }),
+  useChapterStore: Object.assign(
+    (selector: (s: { activeChapterId: string | null }) => unknown) =>
+      selector({ activeChapterId }),
+    { subscribe: () => () => undefined },
+  ),
 }));
 
 const { FrappProvider } = await import("./frapp-client-provider");

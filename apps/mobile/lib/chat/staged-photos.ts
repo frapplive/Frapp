@@ -1,47 +1,43 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import {
+  type NewStagedUpload,
   type StagedUpload,
   stagedUploads,
 } from "@repo/chat-core/staged-uploads";
-import type { AttachmentPickResult, UploadProgress } from "./attachment-upload";
-
-/** What the phone keeps of a photo itself, to draw it in the box. */
-type PhotoPreview = {
-  previewUri: string;
-  width: number | null;
-  height: number | null;
-};
+import type { PickedChatPhoto } from "./attachment-upload";
+import { chatNetworkState } from "./chat-network-state";
 
 /** A photo just picked, with the upload that turns it into a claim. */
-export type NewStagedPhoto = PhotoPreview & {
-  /** Never rejects (`uploadChatPhoto`). */
-  upload: (
-    onProgress: UploadProgress,
-    signal: AbortSignal,
-  ) => Promise<AttachmentPickResult>;
-  /** Called if the photo is dropped before it is in. */
-  cancel?: () => void;
-};
+export type NewStagedPhoto = NewStagedUpload<PickedChatPhoto>;
 
 /** A photo waiting in the composer for the next send (#8179). */
-export type StagedPhoto = StagedUpload & PhotoPreview;
+export type StagedPhoto = StagedUpload & PickedChatPhoto;
 
 /*
  * The phone's photos waiting to send, in the store web's files wait in too
- * (`@repo/chat-core/staged-uploads`), per member and conversation (#8182).
+ * (`@repo/chat-core/staged-uploads`), per member and conversation (#8182), and
+ * then in the message they were sent with (`sending-photos.ts`, #9543).
  *
  * - The key carries the member (`stagedPhotosScope`), as a draft's does, so
  *   one member's photos can't be reached by another on the same phone.
  * - Signing out, changing account and changing chapter drop everything and
  *   stop its uploads (`dropAllStagedPhotos`, from `FrappProvider`, beside the
  *   kept form drafts): the API refuses a link asked for under another
- *   sign-in or chapter. A file already on its way stops there.
+ *   sign-in or chapter. A file already on its way stops there. A message's
+ *   photos go up again once its member is back (`sending-photos.ts`).
  * - Three go up at once: enough to fill LTE, few enough to finish in order.
+ * - With no signal they wait for it.
  */
-export const stagedPhotos = stagedUploads<PhotoPreview>({ atOnce: 3 });
+export const stagedPhotos = stagedUploads<PickedChatPhoto>({
+  atOnce: 3,
+  net: chatNetworkState,
+});
 
-/** Conversations whose picked photos are still on their way to the box. */
-const picking = new Map<string, object>();
+/**
+ * Conversations with a pick under way, and whether its picker has closed with
+ * the photos still on their way to the box.
+ */
+const picking = new Map<string, { coming: boolean }>();
 
 export const subscribeStagedPhotos = stagedPhotos.subscribe;
 export const stagePhotos = stagedPhotos.stage;
@@ -59,25 +55,45 @@ export function stagedPhotosScope(
   return `${userId}|${conversation}`;
 }
 
-/** Whether a pick's photos are still on their way to this conversation. */
+/** Whether a pick is under way in this conversation, from its press on. */
 export function isPickingPhotos(scope: string | null): boolean {
   return scope !== null && picking.has(scope);
 }
 
+/** Whether its picker has closed, with the photos still on their way. */
+export function arePhotosComing(scope: string | null): boolean {
+  return scope !== null && picking.get(scope)?.coming === true;
+}
+
+/** One pick, as the conversation it is for holds it. */
+export type PhotoPickHold = {
+  /** The picker has closed: a tile holds the photos' place from here. */
+  coming: () => void;
+  /** They are in the box, or none came. */
+  done: () => void;
+};
+
 /**
- * Holds a place for a pick's photos until the answer is called. Here, not in
- * the screen, so a member who leaves while the library is still copying and
- * comes back finds Send still waiting for them.
+ * Holds Send, and then a place, for a pick's photos until it is `done`. Here,
+ * not in the screen, so a member who leaves while the library is still copying
+ * and comes back finds Send still waiting for them.
  */
-export function beginPhotoPick(scope: string | null): () => void {
-  if (!scope) return () => {};
-  const pick = {};
+export function beginPhotoPick(scope: string | null): PhotoPickHold {
+  if (!scope) return { coming: () => {}, done: () => {} };
+  const pick = { coming: false };
   picking.set(scope, pick);
   stagedPhotos.emit(scope);
-  return () => {
-    if (picking.get(scope) !== pick) return;
-    picking.delete(scope);
-    stagedPhotos.emit(scope);
+  return {
+    coming: () => {
+      if (picking.get(scope) !== pick) return;
+      pick.coming = true;
+      stagedPhotos.emit(scope);
+    },
+    done: () => {
+      if (picking.get(scope) !== pick) return;
+      picking.delete(scope);
+      stagedPhotos.emit(scope);
+    },
   };
 }
 

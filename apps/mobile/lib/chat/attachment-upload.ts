@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { codeOf } from "@repo/api-sdk";
 import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
-import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import type { NetworkState, OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT, maybeSeeThrough } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
+import { onceOnline } from "@repo/chat-core/when-online";
 import { canRetryUpload, errorCopy } from "@repo/hooks/error-copy";
 import {
   SignedUploadError,
@@ -61,12 +62,12 @@ import {
  * That keeps this module a plain async function: testable without a renderer,
  * and callable from a handler rather than only from a component body.
  *
- * ## The bytes land before the message is queued
+ * ## The bytes land before the message is posted
  *
  * The object is in the bucket the moment an upload resolves, which is why the
- * return value is a *claim* and not a file. Send waits for every photo's claim
- * (#8179, `use-chat-channel.ts`), so nothing reaches the outbox or the server
- * without them. Removing an
+ * return value is a *claim* and not a file. A message is posted once every
+ * photo of it has its claim (`sending-photos.ts`), so it never reaches the
+ * server without them. Removing an
  * uploaded photo from the composer drops the claim, not the object, and an
  * abandoned composer leaves the object unreferenced. Nothing collects an upload that no message ever claimed, so it
  * stays there as an orphan until #2197's sweep exists. Web took this trade
@@ -443,6 +444,8 @@ export interface ImagePickOptions {
    * animation is worth less than a size the model takes.
    */
   jpeg?: boolean;
+  /** The largest it may be, where that isn't the shared upload cap. */
+  maxBytes?: number;
   /** The sentences a refusal reads as, in the caller's own words. */
   copy: {
     /** Library access was refused and the prompt can be shown again. */
@@ -553,11 +556,13 @@ type LibraryAsset = DatedAsset<ImagePicker.ImagePickerAsset>;
 
 /**
  * Ask for library access and open the picker. `limit` above 1 turns on
- * multi-select, in the order the member tapped.
+ * multi-select, in the order the member tapped. `opened` is called as the
+ * picker goes up, so not for a library that was refused.
  */
 async function launchLibrary(
   options: ImagePickOptions,
   limit: number,
+  opened?: () => void,
 ): Promise<
   | { status: "cancelled" }
   | { status: "refused"; reason: string }
@@ -572,6 +577,7 @@ async function launchLibrary(
     };
   }
 
+  opened?.();
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     // Read for the capture time alone, which the upload writes back into its
@@ -614,10 +620,12 @@ type CameraRefusal =
 /**
  * Ask for the camera and take one photo (#6464). The system camera ends on
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
- * comes back is a shot the member already chose to use.
+ * comes back is a shot the member already chose to use. `opened` is called as
+ * the camera goes up, as {@link launchLibrary}'s is.
  */
 async function launchCamera(
   cropSquare = false,
+  opened?: () => void,
 ): Promise<
   | { status: "cancelled" }
   | CameraRefusal
@@ -637,6 +645,7 @@ async function launchCamera(
   if (!permission.granted) {
     return { status: "refused", reason: CAMERA_COPY.askAccess };
   }
+  opened?.();
   const shot = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
     // No crop for chat, which draws the photo as taken (on Android a crop
@@ -699,11 +708,15 @@ async function preparePickedAsset(
 
   // Gate before minting, so an oversized or wrong-typed pick costs no request
   // and reads as a sentence rather than a raw storage error.
-  const inspected = inspectUploadFile(kind, {
-    name: uploadable.filename,
-    type: uploadable.contentType,
-    size,
-  });
+  const inspected = inspectUploadFile(
+    kind,
+    {
+      name: uploadable.filename,
+      type: uploadable.contentType,
+      size,
+    },
+    options.maxBytes,
+  );
   if (!inspected.ok) {
     return {
       status: "refused",
@@ -1127,23 +1140,26 @@ export type ChatPhotoPickResult =
  */
 export function pickChatPhotos(
   limit: number = CHAT_PHOTO_LIMIT,
+  opened?: () => void,
 ): Promise<ChatPhotoPickResult> {
-  return pickPhotos({ kind: "document", copy: CHAT_COPY }, limit);
+  return pickPhotos({ kind: "document", copy: CHAT_COPY }, limit, opened);
 }
 
 /**
  * Open the library for up to `limit` photos and hand them back as the picker
  * left them, so a box can draw them the moment it closes; the transcode,
  * shrink and gate wait for {@link preparePickedPhoto}, run with the upload.
- * `options.copy` words a refused library. Never throws.
+ * `options.copy` words a refused library, and `opened` is called as the
+ * picker goes up. Never throws.
  */
 export async function pickPhotos(
   options: ImagePickOptions,
   limit: number,
+  opened?: () => void,
 ): Promise<ChatPhotoPickResult> {
   if (limit < 1) return { status: "cancelled" };
   try {
-    const launched = await launchLibrary(options, limit);
+    const launched = await launchLibrary(options, limit, opened);
     if (launched.status !== "picked") return launched;
     return {
       status: "picked",
@@ -1190,9 +1206,11 @@ function chatPhotoOf(asset: LibraryAsset): PickedChatPhoto {
  * Take one photo with the camera for the composer (#6464): the
  * camera's {@link pickChatPhotos}. Uploads nothing; never throws.
  */
-export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
+export async function takeChatPhoto(
+  opened?: () => void,
+): Promise<ChatPhotoTakeResult> {
   try {
-    const launched = await launchCamera();
+    const launched = await launchCamera(false, opened);
     if (launched.status !== "picked") return launched;
     return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
   } catch (error) {
@@ -1246,11 +1264,12 @@ async function clearCameraNote(storage: CameraNoteStorage): Promise<void> {
  */
 export async function takeChatPhotoFor(
   channelId: string,
+  opened?: () => void,
   storage: CameraNoteStorage = AsyncStorage,
 ): Promise<ChatPhotoTakeResult> {
   await noteCameraOpen(channelId, storage);
   try {
-    return await takeChatPhoto();
+    return await takeChatPhoto(opened);
   } finally {
     await clearCameraNote(storage);
   }
@@ -1399,12 +1418,16 @@ export async function uploadChatPhoto(
  * request; one at a time also keeps a ten-photo pick to one full-size photo
  * in memory. A photo's second run (a retry) asks for a link of its own, since
  * the pick's may have been spent on the try that failed. Never rejects.
+ *
+ * With no signal the request waits for it (`net`), as the uploads do in
+ * `staged-photos.ts`, so photos picked then go up by themselves.
  */
 export function uploadChatPick(
   channelId: string,
   picked: readonly PickedChatPhoto[],
   requestUploadUrls: RequestUploadUrls,
-  options?: {
+  options: {
+    net: NetworkState;
     forThread?: boolean;
     /**
      * One per photo, aborted when that photo is removed: a photo removed
@@ -1419,15 +1442,17 @@ export function uploadChatPick(
     signal: AbortSignal,
   ) => Promise<AttachmentPickResult>
 > {
-  const forThread = options?.forThread === true;
+  const forThread = options.forThread === true;
   // One request for every photo, so cut off it would fail them all, the ones
   // still waiting for a slot included.
-  const pick = chatPickLinks(picked.length, channelId, forThread, (request) =>
-    againOnReturn(() => requestUploadUrls(request), {
-      worthAnother: canRetryUpload,
-      signal: request.signal,
-    }),
-  );
+  const pick = chatPickLinks(picked.length, channelId, forThread, (request) => {
+    const retries = { worthAnother: canRetryUpload, signal: request.signal };
+    return onceOnline(
+      options.net,
+      () => againOnReturn(() => requestUploadUrls(request), retries),
+      retries,
+    );
+  });
   let before: Promise<unknown> = Promise.resolve();
   return picked.map((photo, index) => {
     const prepared = before.then(() => prepareChatPhoto(photo));
@@ -1437,7 +1462,7 @@ export function uploadChatPick(
         return pick.mint(
           index,
           chatPhotoUploadBody(ready),
-          options?.removed?.[index],
+          options.removed?.[index],
         );
       }
       pick.drop(index);
@@ -1446,7 +1471,7 @@ export function uploadChatPick(
     const link = batchLink(ticket, (body) =>
       chatUploadLink(requestUploadUrls, channelId, body, {
         forThread,
-        signal: options?.removed?.[index],
+        signal: options.removed?.[index],
       }),
     );
     let first = true;

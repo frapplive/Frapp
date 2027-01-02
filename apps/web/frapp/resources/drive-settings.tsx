@@ -32,8 +32,8 @@ const tell = tellAs("drive-settings: line");
  *
  * Drawn in Settings › Chapter › Resources (`settings/resources-page.tsx`,
  * `?view=drive`) and over Resources (`?panel=drive`, `DrivePane`) for a
- * Documents officer without the chapter's config permissions. Who sees its
- * files opens the connected folder's own Who can see and edit (3C9), the
+ * Documents officer without the chapter's config permissions. Its
+ * Permissions row opens the connected folder's own (3C9), the
  * place today's page set it too. The phone's twin is
  * `apps/mobile/frapp/settings/resources-screen.tsx` `DriveScreen`.
  */
@@ -125,7 +125,6 @@ export function DriveSettingsView() {
         {root ? (
           <Row
             title={WORDS.access}
-            meta={WORDS.accessLine}
             href={accessPath(root.id, root.name)}
             trailing={<RowArrow />}
           />

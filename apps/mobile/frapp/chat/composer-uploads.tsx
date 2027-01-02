@@ -14,6 +14,7 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
+  offline = false,
   onRemove,
   onRetry,
 }: {
@@ -23,6 +24,8 @@ export function ComposerUploads({
   >[];
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
+  /** No signal: a photo not up yet waits for it, with no ring. */
+  offline?: boolean;
   onRemove: (key: string) => void;
   onRetry: (key: string) => void;
 }) {
@@ -35,6 +38,7 @@ export function ComposerUploads({
           picture: previewUri,
         }))}
         pending={pending}
+        offline={offline}
         onRemove={onRemove}
         onRetry={onRetry}
       />

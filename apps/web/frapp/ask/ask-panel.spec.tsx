@@ -94,7 +94,6 @@ describe("useAskPageOpened", () => {
 /** The panel's Frapp Intelligence views (#8548). */
 describe("AskPanel", () => {
   const panel = () => ({
-    toggleNew: vi.fn(),
     startThread: vi.fn(),
     openThread: vi.fn(),
     openAllThreads: vi.fn(),

@@ -334,7 +334,7 @@ describe("opening a file by its address", () => {
       within(screen.getByRole("heading", { level: 1 })).getByRole("button"),
     );
     const facts = screen.getByRole("dialog", { name: "Details" });
-    expect(within(facts).getByText("Who can see")).toBeInTheDocument();
+    expect(within(facts).getByText("Permissions")).toBeInTheDocument();
   });
 
   it("says so for a file that isn't there or isn't the member's", () => {

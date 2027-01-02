@@ -76,7 +76,7 @@ function openTab(url: string) {
  * Right click and a row's "..." open the same entries.
  *
  * Each row is built here: Upload here opens the upload over the folder
- * and Who can see over the place (`uploadPath`, `accessPath`), New folder
+ * and Permissions over the place (`uploadPath`, `accessPath`), New folder
  * and Move are dialogs, and Upload a new version picks the file and sends
  * it (3C6, #7298; 3C9, #7301). A file opens in the new look's viewer (3C7,
  * #7299), and minutes on their meeting's page (3C10, #7302;
@@ -203,6 +203,9 @@ export function useResourceMenu(
     );
   };
 
+  /** Upload into a folder. */
+  const uploadTo = (folder: string | null) => router.push(uploadPath(folder));
+
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
     menuEntries(
       folderMenu(place.folder, {
@@ -216,7 +219,7 @@ export function useResourceMenu(
       (action) =>
         menu.folderAction(place, action, {
           open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
-          uploadHere: (folder) => router.push(uploadPath(folder.name)),
+          uploadHere: (folder) => uploadTo(folder.name),
           access: (folder) => router.push(accessPath(folder.id, folder.name)),
         }),
     );
@@ -305,6 +308,7 @@ export function useResourceMenu(
     download,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
+    uploadTo,
     dialogs,
   };
 }

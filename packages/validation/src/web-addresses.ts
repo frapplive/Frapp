@@ -71,6 +71,8 @@ export const WEB_ADDRESS_PARAMS = {
     class: "class",
   },
   backwork: { panel: "panel" },
+  /** Backwork's upload, opened from a class: `department=CHEM&number=1100`. */
+  backworkUpload: { department: "department", number: "number" },
   events: {
     day: "day",
     event: EVENT_LINK_PARAM,
@@ -520,7 +522,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         params: { [P.documents.document]: "id" },
         implied: [P.documents.folder],
       },
-      // Who can see and edit a file (3C9, #7301), over its folder.
+      // A file's Permissions (3C9, #7301), over its folder.
       {
         when: [P.documents.access],
         pathname: "/resource-access",
@@ -904,7 +906,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },
   { path: "/backwork", params: Object.values(P.backwork), phone: null },
-  { path: "/backwork/upload", params: [], phone: null },
+  {
+    path: "/backwork/upload",
+    params: Object.values(P.backworkUpload),
+    phone: null,
+  },
   { path: "/affiliations", params: [], phone: null },
   {
     path: "/chapters",

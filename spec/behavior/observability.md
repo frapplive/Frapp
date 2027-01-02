@@ -71,6 +71,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - The checks miss a newest message under Android's keyboard, or under the composer as the chat opens, a photo that is drawn as nothing, a name that was saved after the roster was read, and a stand-in name anywhere else: in an `@` chip, on a card, in an audit line, or beside the faces of who reacted or answered in a thread.
 - A call, an upload or a screen still going after 10 seconds, 3 for a chat message, or as the app leaves the front (a read, once it has gone on for a second), leaves a `waiting` row. A later row with the same request id says how it ended. With none, it never finished there. `away` says the app was in the background meanwhile, and `offline` that it had no connection. A file that failed (`upload-failed`) says them too, also when it never got its link, and a notification says `offline` when the connection was gone at any time since the press. A call can fail a moment before the device tells of it, so for a second after a failure its row can still be put right, unless it was sent. A quiet row can't say either, so a quiet feature's call or notification that heard nothing meanwhile ends `abandoned`.
 - A chat message sent with no connection starts no call until it is back, so it leaves `message-held`. `outbox-confirmed` later says how long it waited.
+- One sent before its files were up leaves `outbox-waiting` with how many there were and how many were still to go, and `outbox-failed-upload` each time some of them didn't go up. `outbox-confirmed` or `outbox-discarded` says how it ended.
 - A chat message the device can't save leaves `message-unsaved`: `new` when the device has no copy of it, `update` when it has an older one, and `removal` when it can't remove its copy.
 - A recording that the phone's own uploader sends leaves a row only when it fails: that goes on after Frapp has closed, so a missing ending would say nothing.
 - `visit` is one launch of the phone app or one load of the web app, for one account: signing in as someone else starts another. `seq` is a row's place in it.
@@ -347,6 +348,8 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `message-flagged`        | A member puts a flag on a message, or replaces one ([chat § Message flags](chat/README.md#message-flags)). Setting the flag a message already carries counts again; removing one sends nothing                                        | `flag` (which of the six flags)        |
 | `dm-opened`              | A member opens a 1-on-1 DM. Get-or-create, so reopening one counts again                                                                                                                                                              | —                                      |
 | `channel-created`        | An officer creates a channel                                                                                                                                                                                                          | `type`, `is_read_only`, `has_category` |
+| `channels-arranged`      | An officer moves a channel, or undoes it. `count` is how many channels its category has now                                                                                                                                           | `count`                                |
+| `categories-arranged`    | An officer moves a category, or undoes it. `count` is how many the chapter has                                                                                                                                                        | `count`                                |
 | `message-reported`       | A member reports a message. `reason` is the report-reason enum, never the details; a repeat while the report is open counts again. `to` is who reads it: the chapter's officers, or Frapp's team between chapters                     | `reason`, `to`                         |
 | `shared-person-blocked`  | A member blocks someone in a [conversation between chapters](chat/between-chapters.md). Who is never sent; a repeat counts again                                                                                                      | —                                      |
 | `shared-person-unblocked` | A member unblocks someone there, which ends every block they made on them. A repeat counts again                                                                                                                                      | —                                      |
@@ -390,6 +393,14 @@ Starting a conversation with another chapter is recorded by the service that dec
 | `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
 | `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
 | `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
+| `rush-bounty-posted` | A member posts a bounty. Its shape and points only, never what it says | `points`, `has_seats`, `has_limit`, `needs_prospect`, `has_end` |
+| `rush-bounty-changed` | A member changes a bounty | — |
+| `rush-bounty-ended` | A member takes a bounty down | — |
+| `rush-bounty-taken` | A member takes a place on a bounty | — |
+| `rush-bounty-turned-in` | A member turns in a bounty. The proof is never sent | `names_prospect` |
+| `rush-bounty-given-back` | A member gives back their claim on a bounty | — |
+| `rush-bounty-confirmed` | A member confirms a claim and its rush points are paid | `points` |
+| `rush-bounty-sent-back` | A member sends a claim back. The reason is never sent | — |
 
 **Reports (`reports`)**
 

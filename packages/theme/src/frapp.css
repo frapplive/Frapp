@@ -89,6 +89,11 @@
   --color-paper-coral-end: #8f4936;
   --color-paper-violet: #5a4d76;
   --color-paper-violet-end: #463c59;
+  --color-paper-wood: #6b4325;
+  --color-paper-wood-end: #4a2e18;
+  --color-paper-parchment: #efdfb6;
+  --color-paper-seal: #9a2a16;
+  --color-paper-nail: #8c8880;
   --color-paper-under: #483030;
   --color-paper-under-far: #36262a;
   --color-paper-ring: #ff9d85;
@@ -106,6 +111,7 @@
   --color-paper-ink-late: #ffb9a3;
   --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
   --background-image-paper-violet: linear-gradient(180deg, #5a4d76, #463c59);
+  --background-image-paper-wood: linear-gradient(180deg, #6b4325, #4a2e18);
   --color-dot-plain: #DFD9CF;
   --color-dot-amber: #F6D598;
   --color-dot-coral: #FFB2A7;
@@ -380,6 +386,9 @@
   --spacing-city-column: 120px;
   --spacing-company-column: 160px;
   --spacing-email-column: 208px;
+  --spacing-quest-notice: 160px;
+  --spacing-quest-seal: 52px;
+  --spacing-quest-nail: 12px;
   --spacing-emoji: 1.25em;
 
   /* The composer's anatomy (#7626): the phone reads the same values */

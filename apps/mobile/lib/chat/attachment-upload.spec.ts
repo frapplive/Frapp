@@ -3,6 +3,12 @@ import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { AppState, type AppStateStatus } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { NetworkState } from "@repo/chat-core/adapters";
+import {
+  failingOnline,
+  heard,
+  network,
+} from "@repo/chat-core/test/staged-file";
 import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
@@ -105,6 +111,11 @@ beforeEach(() => {
   describePhoto.mockReset();
   describePhoto.mockResolvedValue(NOT_DESCRIBED);
 });
+
+const ONLINE: NetworkState = {
+  isOffline: () => false,
+  subscribe: () => () => undefined,
+};
 
 const TICKET = {
   upload_url: "https://storage.example/put",
@@ -948,6 +959,23 @@ describe("pickChatPhotos", () => {
     });
   });
 
+  it("says the library is going up only once Frapp may open it", async () => {
+    picker.requestMediaLibraryPermissionsAsync.mockResolvedValueOnce({
+      granted: false,
+      canAskAgain: true,
+    } as never);
+    const opened = vi.fn();
+    await pickChatPhotos(3, opened);
+    expect(opened).not.toHaveBeenCalled();
+
+    grantedLibrary();
+    picker.launchImageLibraryAsync.mockImplementationOnce(async () => {
+      expect(opened).toHaveBeenCalledOnce();
+      return { canceled: true } as never;
+    });
+    expect(await pickChatPhotos(3, opened)).toEqual({ status: "cancelled" });
+  });
+
   it("asks only for the room left in the tray", async () => {
     grantedLibrary();
     picked({ uri: "file:///a.jpg" });
@@ -1109,12 +1137,14 @@ describe("takeChatPhoto (#6464)", () => {
       granted: false,
       canAskAgain: false,
     } as never);
-    expect(await takeChatPhoto()).toEqual({
+    const opened = vi.fn();
+    expect(await takeChatPhoto(opened)).toEqual({
       status: "blocked",
       reason: CAMERA_COPY.settingsAccess,
     });
     // The OS won't show its prompt again, so it isn't asked.
     expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it("reads a first decline on iOS as the hint, not Settings", async () => {
@@ -1131,7 +1161,9 @@ describe("takeChatPhoto (#6464)", () => {
 
   it("reads a backed-out camera as cancelled, and a throw as a sentence", async () => {
     grantedCamera();
-    expect(await takeChatPhoto()).toEqual({ status: "cancelled" });
+    const opened = vi.fn();
+    expect(await takeChatPhoto(opened)).toEqual({ status: "cancelled" });
+    expect(opened).toHaveBeenCalledOnce();
     picker.launchCameraAsync.mockRejectedValue(new Error("busy"));
     expect((await takeChatPhoto()).status).toBe("refused");
   });
@@ -1271,7 +1303,7 @@ describe("chat's camera note and recoverChatPhotos (Android, #6464)", () => {
       granted: true,
       canAskAgain: true,
     } as never);
-    await takeChatPhotoFor("c1", storage);
+    await takeChatPhotoFor("c1", undefined, storage);
     expect(JSON.parse(seen!)).toMatchObject({ channelId: "c1" });
     expect(storage.items.size).toBe(0);
   });
@@ -1484,6 +1516,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     );
 
     const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
       forThread: true,
     });
     const signal = new AbortController().signal;
@@ -1528,7 +1561,9 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
       async ({ body }: { body: { files: { filename: string }[] } }) =>
         ticketsFor(body.files),
     );
-    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
+    });
     const signal = new AbortController().signal;
 
     const first = await uploads[0]!(undefined, signal);
@@ -1549,12 +1584,14 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
         async ({ body }: { body: { files: { filename: string }[] } }) =>
           ticketsFor(body.files),
       );
-    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
+    });
     const signal = new AbortController().signal;
     vi.mocked(captureUiEvent).mockClear();
 
-    const failed = await Promise.all(
-      uploads.map((upload) => upload(undefined, signal)),
+    const failed = await failingOnline(() =>
+      Promise.all(uploads.map((upload) => upload(undefined, signal))),
     );
     expect(failed).toEqual([
       expect.objectContaining({ status: "refused", retryable: true }),
@@ -1583,8 +1620,10 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     if (result.status !== "picked") throw new Error(result.status);
     const signal = new AbortController().signal;
     const failing = async (requestUploadUrls: RequestUploadUrls) => {
-      const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls);
-      const landed = await upload!(undefined, signal);
+      const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+        net: ONLINE,
+      });
+      const landed = await failingOnline(() => upload!(undefined, signal));
       if (landed.status !== "refused") throw new Error(landed.status);
       return landed.retryable;
     };
@@ -1622,6 +1661,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
       vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
         ticketsFor(body.files),
       ) as unknown as RequestUploadUrls,
+      { net: ONLINE },
     );
 
     expect(await upload!(undefined, new AbortController().signal)).toEqual(
@@ -1643,7 +1683,9 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
           answer = resolve;
         }),
     ) as unknown as RequestUploadUrls;
-    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
+    });
     const removed = new AbortController();
 
     const running = uploads[0]!(undefined, removed.signal);
@@ -1679,6 +1721,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
           },
         ],
       })),
+      { net: ONLINE },
     );
     const removed = new AbortController();
 
@@ -1689,6 +1732,37 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     removed.abort();
     expect(await running).toEqual({ status: "cancelled" });
     for (const task of tasks) expect(task.cancelAsync).toHaveBeenCalledOnce();
+  });
+
+  it("asks for links once the phone is back online, and again when the connection goes as it asks (#9543)", async () => {
+    const result = await pickOf("a.jpg", "b.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const { net, go } = network(false);
+    const requestUploadUrls = vi
+      .fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
+        ticketsFor(body.files),
+      )
+      .mockImplementationOnce(async () => {
+        void go(false);
+        throw new TypeError("Network request failed");
+      });
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net,
+    });
+    const signal = new AbortController().signal;
+    const landing = Promise.all(
+      uploads.map((upload) => upload(undefined, signal)),
+    );
+    await heard();
+    expect(requestUploadUrls).not.toHaveBeenCalled();
+    await go(true);
+    await vi.waitFor(() => expect(requestUploadUrls).toHaveBeenCalledOnce());
+    await go(true);
+    expect((await landing).map(({ status }) => status)).toEqual([
+      "attached",
+      "attached",
+    ]);
+    expect(requestUploadUrls).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1848,6 +1922,7 @@ describe("an upload cut off by leaving the app", () => {
     const requestUploadUrls = vi.fn(oneAtATime(async () => TICKET));
     const removed = new AbortController();
     const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
       forThread: true,
       removed: [removed.signal],
     });
@@ -1883,7 +1958,9 @@ describe("an upload cut off by leaving the app", () => {
       move("active");
       throw new TypeError("Network request failed");
     });
-    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      net: ONLINE,
+    });
     const signal = new AbortController().signal;
 
     // One at a time, as a photo waiting for a slot: it starts once the app is back.

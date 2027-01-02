@@ -110,6 +110,11 @@ export const MESSAGE_WORDS = {
   newDivider: "New",
   /** A message the outbox couldn't send: it stays, with two ways on. */
   notSent: "Not sent",
+  /** The same said somewhere else in the app: "Not sent in #general". */
+  notSentIn: (channel: string) => `Not sent in ${channel}`,
+  notSentTo: (person: string) => `Not sent to ${person}`,
+  /** The phone let go of a photo before it was up. */
+  photoGone: "Not sent. One of its photos is no longer on this phone.",
   retry: "Retry",
   discard: "Delete",
   /**
@@ -536,7 +541,7 @@ export const SLASH_WORDS = {
 
 /** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
-  /** The phone's camera beside the mic while nothing is written (#6503). */
+  /** The phone's camera, in the plus under Photo (#6503). */
   takePhoto: "Take a photo",
   /** The field's placeholder in a channel: "Message # Brothers". */
   channelPlaceholder: (name: string) => `Message # ${name}`,
@@ -577,8 +582,8 @@ export const COMPOSER_WORDS = {
   /** Its name for a screen reader while it uploads. */
   uploading: (name: string) => `${name}, uploading`,
   /**
-   * The tile holding a pick's place while the library or camera is open and
-   * its photos are still coming into the box.
+   * The tile holding a pick's place once the library or camera has closed,
+   * while its photos are still coming into the box. Photo's row says it too.
    */
   photosComing: "Adding photos",
   /** The ring over it while it uploads, read with how far it has got. */
@@ -926,9 +931,6 @@ export const SIDE_PANE_WORDS = {
   notificationsFailed: "Couldn't change the notifications.",
   pinToTop: "Pinned to the top of your list",
   pinToTopFailed: "Couldn't change your list.",
-  theChannel: "The channel",
-  whoCanSee: "Who can see",
-  whoCanPost: "Who can post",
   category: "Category",
   noCategory: "None",
   /** After the first faces under Members: "and 41 more". */

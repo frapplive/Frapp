@@ -15,6 +15,7 @@ import {
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   ONE_SHOT_ADDRESS_PARAMS,
+  RUSH_BOUNTIES_VIEW,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   WEB_ADDRESS_PARAMS,
@@ -25,6 +26,10 @@ import {
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "@repo/ui/phone/symbol";
+import {
+  backworkUploadSearch,
+  type BackworkCourseFields,
+} from "@repo/hooks/backwork-fields";
 import type { FileFrom } from "@repo/hooks/file-opened";
 
 /**
@@ -160,7 +165,9 @@ export const SHELL_PATHS = {
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
-  /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
+  /** One file to Backwork, from its heading or a class: `backworkUploadPath`. */
+  backworkUpload: "/backwork-upload",
+  /** A folder's or a file's Permissions, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/resource-access",
   /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
   resourceFile: "/resource-file",
@@ -417,6 +424,14 @@ export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
 }
 
+/** Recruitment's screen on its bounty board, as web's `/rush?view=bounties` (#9507). */
+export function recruitmentBountiesPath(): string {
+  return `${PLACE_PATHS.recruitment}?${RECRUITMENT_VIEW_PARAM}=${RUSH_BOUNTIES_VIEW}`;
+}
+
+/** Recruitment's name for the view a link opens it on, as web's `?view=`. */
+export const RECRUITMENT_VIEW_PARAM = "view";
+
 /** The vote screen's name for which vote it shows, as web's `/rush?vote=`. */
 export const BID_VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
 
@@ -592,10 +607,17 @@ export function backworkPath(classKey?: string): string {
     : path;
 }
 
+/** Upload to Backwork, with the class it is opened from filled in. */
+export function backworkUploadPath(
+  course?: BackworkCourseFields | null,
+): string {
+  return `${SHELL_PATHS.backworkUpload}${backworkUploadSearch(course)}`;
+}
+
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
-/** Resources' Who can see screen's name for its folder or file (3C9). */
+/** Resources' Permissions screen's name for its folder or file (3C9). */
 export const RESOURCE_ACCESS_ID_PARAM = "id";
 
 /**
@@ -608,7 +630,7 @@ export function resourceUploadPath(folder: string | null): string {
     : SHELL_PATHS.resourceUpload;
 }
 
-/** A folder's Who can see and edit, or a file's Who can see, by its id. */
+/** A folder's or a file's Permissions, by its id. */
 export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
 }
@@ -925,6 +947,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
+  SHELL_PATHS.backworkUpload,
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
@@ -1011,7 +1034,7 @@ export function settingsPageRoute(
     semester?: string;
     /** A feature page's tab (3F7, #7449). A list it opens has none. */
     tab?: string;
-    /** One permission's Who can, opened from a feature page's row. */
+    /** One permission, opened from a feature page's row. */
     can?: string;
     /** The row it opens scrolled to (#8526). */
     setting?: string;

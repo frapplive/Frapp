@@ -137,7 +137,8 @@ export function noteOutboxStep(event: string, userId: string): void {
     for (const listener of sendListeners) listener();
   } else if (
     event === OUTBOX_ANALYTICS_EVENTS.failedTerminal ||
-    event === OUTBOX_ANALYTICS_EVENTS.failedTransient
+    event === OUTBOX_ANALYTICS_EVENTS.failedTransient ||
+    event === OUTBOX_ANALYTICS_EVENTS.failedUpload
   ) {
     void noteFailure();
   }

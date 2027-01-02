@@ -29,8 +29,9 @@ const state = vi.hoisted(() => ({
   permissions: ["backwork:upload"] as string[],
   hold: null as string | null,
   chatOnly: false,
-  /** The chapter's Drive connection, or none. */
+  /** The chapter's Drive connection, or none, and whether Drive is there. */
   drive: null as unknown,
+  driveAvailable: true,
   backwork: [] as unknown[],
   backworkReads: undefined as "waiting" | "failed" | undefined,
   drafts: [] as unknown[],
@@ -43,6 +44,7 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
+  minutesReads: "read" as "waiting" | "failed" | "read",
   /** Every file, where the page holds only some; how its reads stand. */
   files: undefined as ResourceDocumentRow[] | undefined,
   fileReads: undefined as "waiting" | "failed" | undefined,
@@ -57,7 +59,11 @@ vi.mock("@/lib/launch/kept-shell-provider", () => ({
 }));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({
-    access: { permissions: state.permissions, enabledModules: {} },
+    access: {
+      permissions: state.permissions,
+      enabledModules: {},
+      chatOnly: state.chatOnly,
+    },
     // New's list (`useNewActionKeys`) reads these.
     chapter: null,
     permissions: state.permissions,
@@ -163,7 +169,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useCreateDocumentFolder: () => mutation(state.createFolder),
     useGoogleDriveStatus: () => ({
       data: {
-        available: true,
+        available: state.driveAvailable,
         service_account_email: null,
         picker: null,
         connection: state.drive,
@@ -182,6 +188,7 @@ import {
   documentRow,
   folderRow,
   houseLibraryDocuments,
+  meetingRow,
   r7FindLibrary,
   r7FindMeetings,
   r7FindToWrite,
@@ -203,6 +210,10 @@ import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { viewWord } from "@/test/view-word";
+
+/** By the real clock, which the Drive symbol reads. */
+const hoursAgo = (hours: number) =>
+  new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
 function library() {
   const folders = [
@@ -247,6 +258,9 @@ describe("the phone's Resources", () => {
     state.hold = null;
     state.chatOnly = false;
     state.drive = null;
+    state.driveAvailable = true;
+    state.meetings = [];
+    state.minutesReads = "read";
     state.drafts = [];
     state.backwork = [BACKWORK_MIDTERM];
     state.backworkReads = undefined;
@@ -352,16 +366,14 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).not.toContain("Resources");
   });
 
-  it("has Upload from the first draw, by what the member held last time", async () => {
+  it("has the plus beside Files from the first draw, by what the member held last time", async () => {
     const viewer = { userId: "u", manages: false, uploads: false, still: true };
     state.data = keptLibrary({
       viewer,
       buttonsFor: { ...viewer, uploads: true },
     });
     await draw();
-    expect(tree!.root.findByType(Screen).props.bar.main?.label).toBe(
-      RESOURCES_WORDS.upload,
-    );
+    expect(named(RESOURCES_WORDS.addFiles)).toBeDefined();
   });
 
   it("searches only once the library is here, or says it isn't coming", async () => {
@@ -566,16 +578,30 @@ describe("the phone's Resources", () => {
   it.each([
     ["Drive up to date", {}, "current"],
     ["Copying from Drive", { syncing: true }, "copying"],
+    [
+      "Copying from Drive",
+      { connected_at: hoursAgo(1), last_synced_at: null },
+      "copying",
+    ],
     ["Drive folder unreachable", { status: "no_access" }, "lost"],
+    ["Drive stopped syncing", { last_synced_at: hoursAgo(50) }, "stopped"],
+    [
+      "Drive stopped syncing",
+      { last_synced_at: hoursAgo(50), syncing: true },
+      "stopped",
+    ],
+    ["Drive stopped syncing", {}, "stopped", false],
   ] as const)(
-    "marks the Drive symbol's corner by its state: %s (#8631)",
-    async (name, patch, mark) => {
+    "marks the Drive symbol's corner by its state: %s %o (#8631)",
+    async (name, patch, mark, available: boolean = true) => {
+      state.driveAvailable = available;
       state.drive = {
         folder_id: "d-root",
         folder_name: "Chapter files",
         folder_url: "https://drive.google.com/drive/folders/d-root",
         status: "active",
-        last_synced_at: null,
+        connected_at: hoursAgo(900),
+        last_synced_at: hoursAgo(1),
         synced_count: 494,
         skipped_count: 0,
         folders_left_out: 0,
@@ -595,7 +621,7 @@ describe("the phone's Resources", () => {
     state.data = resources({ folders: [], documents: [] });
     await draw();
     expect(named("Connect")).toBeDefined();
-    expect(named("New folder")).toBeDefined();
+    expect(named("Add files")).toBeDefined();
   });
 
   it("says it didn't load, with Try again", async () => {
@@ -658,19 +684,76 @@ describe("the phone's Resources", () => {
     );
   });
 
-  it("gives a manager New folder as its own button, never a menu of one (#7900)", async () => {
+  it("adds to each kind from the plus beside its heading, and has nothing in the bar", async () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
     await draw();
-    expect(named("More for Resources")).toBeUndefined();
-    await press("New folder");
-    expect(screenText(tree!)).toContain("New folder");
+    expect(tree!.root.findByType(Screen).props.bar.main).toBeNull();
+    await press("Upload backwork");
+    expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
+    await press("New minutes");
+    expect(router.push).toHaveBeenLastCalledWith("/minutes-new");
+    await press("Add files");
+    await press("Upload files");
+    expect(router.push).toHaveBeenLastCalledWith("/resource-upload");
   });
 
-  it("offers no New minutes, which the phone can't start yet, so New folder stays one button (#7900)", async () => {
+  it("has New minutes in the bar of All meetings, for whoever records them", async () => {
+    state.permissions = ["meetings:record"];
+    await draw(null, "minutes");
+    await press("New minutes");
+    expect(router.push).toHaveBeenLastCalledWith("/minutes-new");
+    act(() => tree?.unmount());
+    state.permissions = [];
+    await draw(null, "minutes");
+    expect(named("New minutes")).toBeUndefined();
+  });
+
+  it("shows a draft as the last meeting of a library with no minutes, to whoever records them", async () => {
+    state.data = resources({ folders: [folderRow("House")], documents: [] });
+    state.meetings = [
+      meetingRow("m-draft", {
+        event_name: "Chapter",
+        event_start_time: hoursAgo(24),
+        status: "draft",
+        created_by: "user-viewer",
+      }),
+    ];
     state.permissions = ["meetings:record"];
     await draw();
-    expect(named("More for Resources")).toBeUndefined();
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.minutes.line);
+    expect(named("Chapter")).toBeDefined();
+  });
+
+  it("says the last meeting didn't load, never that there is none", async () => {
+    state.data = resources({ folders: [folderRow("House")], documents: [] });
+    state.permissions = ["meetings:record"];
+    state.minutesReads = "failed";
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("Minutes didn't load");
+    expect(text).not.toContain(EMPTY_PLACES.minutes.line);
+    await press("Try again");
+    expect(state.rereadMinutes).toHaveBeenCalled();
+  });
+
+  it("has a plus only where a member may add", async () => {
+    state.permissions = ["backwork:upload"];
+    state.data = resources(library(), false);
+    await draw();
+    expect(named("Upload backwork")).toBeDefined();
+    expect(named("Add files")).toBeUndefined();
     expect(named("New minutes")).toBeUndefined();
-    expect(named("New folder")).toBeDefined();
+    // A folder's own list says who may add to it, so the role doesn't.
+    expect(named("Upload to House")).toBeDefined();
+    expect(named("Upload to Committees")).toBeUndefined();
+  });
+
+  it("uploads to a folder from the plus beside its name", async () => {
+    await draw();
+    await press("Upload to House");
+    expect(router.push).toHaveBeenLastCalledWith(
+      "/resource-upload?folder=House",
+    );
   });
 
   // A PDF opens in the viewer only on a build with the WebView (3C8); the
@@ -719,17 +802,46 @@ describe("the phone's Resources", () => {
     expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-1");
   });
 
-  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", async () => {
+  it("opens on Read only, with nothing to add, while the chapter is chat only (#8877)", async () => {
+    state.permissions = ["backwork:upload", "meetings:record"];
     state.chatOnly = true;
+    const readOnly = {
+      userId: "u",
+      manages: true,
+      uploads: true,
+      readOnly: true,
+    };
+    state.data = resources(library(), true, {
+      viewer: readOnly,
+      buttonsFor: readOnly,
+    });
     await draw();
     expect(screenText(tree!)).toContain("Read only");
-    expect(named("New folder")).toBeUndefined();
+    for (const name of ["Add files", "Upload backwork", "New minutes"]) {
+      expect(named(name)).toBeUndefined();
+    }
   });
 
   it("offers Upload in the bar, over the place it stands in (3C6)", async () => {
     await draw("folder-3");
     await press("Upload");
     expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
+  });
+
+  it("uploads to the folder it stands in before the library is here", async () => {
+    const kept = keptLibrary();
+    state.data = kept;
+    await draw(kept.still!.byFolderName.get("House")!.folder!.id);
+    await press("Upload");
+    expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
+    act(() => tree?.unmount());
+    // With no names kept either, by the id in its own address.
+    state.data = keptLibrary({ still: null });
+    await draw("folder-9");
+    await press("Upload");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resource-upload?folder=folder-9",
+    );
   });
 
   it("moves a file to the folder picked in the sheet (3C6)", async () => {
@@ -764,8 +876,9 @@ describe("the phone's Resources", () => {
     await act(async () => buttons.at(-1)!.props.onPress());
   };
 
-  it("opens a new top-level folder's Who can see and edit straight away (#7891)", async () => {
+  it("opens a new top-level folder's Permissions straight away (#7891)", async () => {
     await draw();
+    await press("Add files");
     await press("New folder");
     await makeFolder("Rush", {
       id: "folder-new",
@@ -781,6 +894,7 @@ describe("the phone's Resources", () => {
 
   it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
     await draw();
+    await press("Add files");
     await press("New folder");
     await makeFolder("Rush", {
       id: "folder-new",
@@ -818,10 +932,10 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).toContain("New folder in House");
   });
 
-  it("opens a folder's Who can see and edit on its own screen (3C9)", async () => {
+  it("opens a folder's Permissions on its own screen (3C9)", async () => {
     await draw("folder-3");
     await press("More");
-    await press("Who can see and edit");
+    await press("Permissions");
     expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-3");
   });
 
@@ -907,6 +1021,32 @@ describe("the phone's Resources", () => {
       await longPress("Midterm 2");
       const del = named("Delete");
       expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("uploads from the bar, into the class it stands in, for whoever may", async () => {
+      await drawBackwork();
+      await press("Upload");
+      expect(router.push).toHaveBeenLastCalledWith("/backwork-upload");
+      act(() => tree?.unmount());
+      await drawBackwork("MATH 1010");
+      await press("Upload");
+      expect(router.push).toHaveBeenLastCalledWith(
+        "/backwork-upload?department=MATH&number=1010",
+      );
+      act(() => tree?.unmount());
+      state.permissions = ["backwork:admin"];
+      await drawBackwork("MATH 1010");
+      expect(screenText(tree!)).toContain("MATH 1010");
+      expect(named("Upload")).toBeUndefined();
+    });
+
+    it("greys Upload on a lapsed chapter", async () => {
+      state.hold = "Read only";
+      await drawBackwork();
+      expect(tree!.root.findByType(Screen).props.bar.main).toMatchObject({
+        label: "Upload",
+        unmet: "Read only",
+      });
     });
 
     it("says drafts wait on the web", async () => {

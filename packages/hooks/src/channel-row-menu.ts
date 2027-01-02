@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   BETWEEN_WORDS,
   CHANNEL_ALBUM_WORDS,
+  CHANNEL_SETTINGS_COPY,
   CONVERSATION_MENU_WORDS,
   can,
   canCreateChannel,
@@ -61,7 +62,7 @@ export type ChannelRowMenuKey = ChannelRowActionKey | CategoryMenuKey;
 /** A category heading's rows' words (#7899), as Settings names them. */
 export const CATEGORY_MENU_WORDS = {
   rename: CHAPTER_CHANNELS_WORDS.renameTitle,
-  access: "Who can see and post",
+  access: CHANNEL_SETTINGS_COPY.permissions,
   delete: CHAPTER_CHANNELS_WORDS.deleteConfirm,
 } as const;
 
@@ -168,6 +169,24 @@ export function useChannelRowMenuModel({
     const names = new Map(categories.map((each) => [each.id, each.name]));
     return (id: string | null | undefined) => (id ? names.get(id) : null);
   }, [categories]);
+
+  /**
+   * New channel in `categoryId`, or `null` while the categories don't have
+   * it: made without its category, the channel would be in none and open to
+   * everyone.
+   */
+  const newChannelRow = (
+    categoryId: string | null,
+  ): ChannelRowMenuRow | null => {
+    const name = categoryName(categoryId);
+    if (name === undefined) return null;
+    return {
+      key: "new-channel",
+      label: newChannelHereLabel(name),
+      track: "channel-row-menu: new channel here label",
+      onSelect: () => on.newChannel(categoryId),
+    };
+  };
 
   const notificationsOf = (channelId: string) =>
     channelNotificationState(
@@ -300,12 +319,7 @@ export function useChannelRowMenuModel({
         label: EDIT_CHANNEL_LABEL,
         onSelect: () => on.details(channel),
       }),
-      "new-channel": () => ({
-        key: "new-channel",
-        label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
-        track: "channel-row-menu: new channel here label",
-        onSelect: () => on.newChannel(channel.category_id ?? null),
-      }),
+      "new-channel": () => newChannelRow(channel.category_id ?? null),
       // Arranging is a heading's (#7899) and Settings', not a channel's.
       arrange: () => null,
       delete: () => ({
@@ -343,7 +357,7 @@ export function useChannelRowMenuModel({
    *
    * A real category also offers, to whoever may manage channels (the
    * permission `PATCH` and `DELETE /v1/channels/categories/{id}` check),
-   * Rename, Who can see and post, and Delete category, last behind a line
+   * Rename, Permissions, and Delete category, last behind a line
    * (#7899), as Settings › Chat › Channels has them.
    */
   function sectionRowsFor(
@@ -352,14 +366,10 @@ export function useChannelRowMenuModel({
     const categoryId = categoryIdFromSectionKey(sectionKey);
     if (categoryId === null && sectionKey !== "channels") return [];
     const rows: (ChannelRowMenuRow | "separator")[] = [];
-    if (canCreateChannel(permissions)) {
-      rows.push({
-        key: "new-channel",
-        label: newChannelHereLabel(categoryName(categoryId) ?? null),
-        track: "channel-row-menu: new channel here label",
-        onSelect: () => on.newChannel(categoryId),
-      });
-    }
+    const newChannel = newChannelRow(categoryId);
+    // Its heading is the kept copy's: nothing here would find the category.
+    if (!newChannel) return rows;
+    if (canCreateChannel(permissions)) rows.push(newChannel);
     if (categoryId === null || !can(MANAGE_CHANNELS_PERMISSION, permissions))
       return rows;
     const { renameCategory, categoryAccess, deleteCategory } = on;

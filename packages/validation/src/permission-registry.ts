@@ -387,6 +387,12 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Manage recruitment",
     "Edit the chapter's stages and tags, and delete anyone's note on a prospect.",
   ),
+  chapterPermission(
+    "rush:bounties",
+    "rush",
+    "Run bounties",
+    "Post bounties, check what members turn in, and pay rush points.",
+  ),
 
   chapterPermission(
     "backwork:upload",
@@ -558,7 +564,7 @@ export const COUNCIL_RECRUITMENT_PERMISSIONS: ReadonlySet<string> = new Set(
 
 /**
  * Permissions left off the role and tier pages, web and phone (through
- * `isPermissionHidden` in `@repo/hooks`), and off a module page's "Who can"
+ * `isPermissionHidden` in `@repo/hooks`), and off a module page's "Permissions"
  * (`modulePermissions`), where both showed as switches captioned "No longer
  * used" (#5728). They decide no channel's posters since #3722.
  *

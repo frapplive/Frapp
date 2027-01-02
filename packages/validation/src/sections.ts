@@ -5,6 +5,7 @@ import {
   EVENT_CREATE_PERMISSIONS,
   TASK_CREATE_PERMISSIONS,
 } from "./permissions";
+import type { ShellAccess } from "./shell-places";
 
 /**
  * The names of the app's places and of what New starts, one list for web and
@@ -36,7 +37,7 @@ export const SECTION_NAMES = {
 /**
  * What New starts, in the order a member who never rearranges them sees.
  * Two readers: the phone's + (`apps/mobile/frapp/shell/new-actions.ts`) and web's New
- * (`apps/web/frapp/shell/new-pane.tsx`), which draws the ones a browser can
+ * (`apps/web/frapp/shell/new-menu.tsx`), which draws the ones a browser can
  * start (`WEB_NEW_ACTIONS`) and needs an address there for each. Who may use
  * each is `availableNewActions`, one rule for both.
  */
@@ -86,19 +87,14 @@ export const WEB_NEW_ACTIONS: readonly NewActionKey[] = NEW_ACTION_ORDER.filter(
   (key) => WEB_NEW_ACTION_KEYS.has(key),
 );
 
-export type NewActionAccess = {
-  permissions: readonly string[] | null | undefined;
-  /** The chapter's `enabled_modules`, once read. Unread counts as on. */
-  enabledModules: Record<string, boolean> | null | undefined;
-  /**
-   * The open tenant is a council (#5933). Its module map already turns the
-   * chapter features off; search goes too, because `GET /v1/search` is a
-   * chapter route and refuses a council. New event makes one on the council's
-   * own Calendar (#8909), behind that calendar's grant.
-   */
-  council?: boolean;
-  /** Everything outside chat is read only (#8877). */
-  chatOnly?: boolean;
+/**
+ * What the shell knows of the member, and one thing only Study asks. A
+ * council's module map already turns the chapter features off; search goes
+ * too, because `GET /v1/search` is a chapter route and refuses a council. New
+ * event makes one on the council's own Calendar (#8909), behind that
+ * calendar's grant.
+ */
+export type NewActionAccess = ShellAccess & {
   /**
    * `false` when the viewer's roles leave them out of study hours (#8816):
    * the server starts no timer for them.
@@ -122,10 +118,11 @@ const CHAT_ONLY_ACTIONS: ReadonlySet<NewActionKey> = new Set([
 export function availableNewActions({
   permissions,
   enabledModules,
-  council = false,
+  kind,
   chatOnly = false,
   studyHours = true,
 }: NewActionAccess): NewActionKey[] {
+  const council = kind === "council";
   const on = (key: string) => isModuleEnabled(enabledModules, key);
   const allowed: Record<NewActionKey, boolean> = {
     // `POST /v1/meetings` checks `meetings:record` behind the module.

@@ -6,6 +6,7 @@ import {
   MessageFile,
   MessageGif,
   MessagePhoto,
+  MessagePhotos,
 } from "@repo/ui/web/message-files";
 import {
   ReactionAdd,
@@ -19,6 +20,7 @@ import {
   messageFileStates,
   messageGifStates,
   messagePhotoStates,
+  messageUploadStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
@@ -98,7 +100,13 @@ import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { findableStates } from "@repo/hooks/findable-states";
-import { BETWEEN_WORDS, moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import {
+  BETWEEN_WORDS,
+  moreLabel,
+  RUSH_BOUNTY_WORDS,
+  STATUS_SYMBOLS,
+} from "@repo/validation";
+import { addButtonStates } from "@repo/ui/states/add-button";
 import { addingStates } from "@repo/ui/states/adding";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { buttonStates } from "@repo/ui/states/button";
@@ -162,6 +170,7 @@ import {
 import { ballotStates, ballotStepsStates } from "@repo/ui/states/ballot";
 import { ratingStates } from "@repo/ui/states/rating";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
+import { questNoticeStates } from "@repo/ui/states/quest-board";
 import {
   openedTaskStates,
   taskCardStates,
@@ -238,6 +247,7 @@ import {
   WrittenTask,
 } from "@repo/ui/web/task-card";
 import { Tally, TallyTile } from "@repo/ui/web/tally";
+import { QuestBoard, QuestNotice } from "@repo/ui/web/quest-board";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { Button } from "@repo/ui/web/button";
@@ -270,6 +280,7 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
+import { AddButton } from "@repo/ui/web/add-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
@@ -393,6 +404,11 @@ function IconButtons() {
       {Object.entries(iconButtonStates).map(([state, { props, off }]) => (
         <Sample key={state} label={state}>
           <IconButton {...props} disabled={off} />
+        </Sample>
+      ))}
+      {Object.entries(addButtonStates).map(([state, { props }]) => (
+        <Sample key={state} label={`AddButton: ${state}`}>
+          <AddButton {...props} />
         </Sample>
       ))}
       <Sample label="held: press to turn off">
@@ -871,6 +887,20 @@ function MessageParts() {
           </MessagePhoto>
         </Sample>
       ))}
+      {Object.entries(messageUploadStates).map(([state, upload]) => (
+        <Sample key={state} stack label={`a photo and a file ${state}`}>
+          <MessagePhotos>
+            <MessagePhoto name={state} upload={{ ...upload, onRetry: noop }}>
+              <SamplePicture />
+            </MessagePhoto>
+          </MessagePhotos>
+          <MessageFile
+            name="Formal budget.xlsx"
+            size="48 KB"
+            upload={{ ...upload, onRetry: noop }}
+          />
+        </Sample>
+      ))}
       {Object.entries(messageGifStates).map(([state, gif]) => (
         <Sample key={state} stack label={state}>
           <MessageGif {...gif} onToggle={noop}>
@@ -1188,6 +1218,17 @@ function ResourceCards() {
 
 /** The day the gallery's day marks are for. */
 const SAMPLE_DAY = { date: "19", month: "Dec" };
+
+/** The bounty board (#9507): every notice state, pinned to one board. */
+function QuestBoards() {
+  return (
+    <QuestBoard title={RUSH_BOUNTY_WORDS.board}>
+      {Object.entries(questNoticeStates).map(([state, { props }]) => (
+        <QuestNotice key={state} {...props} />
+      ))}
+    </QuestBoard>
+  );
+}
 
 function Tallies() {
   return (
@@ -1722,7 +1763,7 @@ function useFileMenu(): {
       icon: "pin",
       onSelect: noop,
     },
-    { label: "Who can see", icon: "people", onSelect: noop },
+    { label: "Permissions", icon: "permissions", onSelect: noop },
     "separator",
     {
       label: "Delete",
@@ -2002,16 +2043,33 @@ function SectionHeaders() {
   const [folded, setFolded] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      {Object.entries(sectionHeaderStates).map(([state, { props, action }]) => (
-        <Sample key={state} stack label={state}>
-          <SectionHeader
-            {...props}
-            action={
-              action && <LinkButton label={action} track="gallery: action" />
-            }
-          />
-        </Sample>
-      ))}
+      {Object.entries(sectionHeaderStates).map(
+        ([state, { props, action, add }]) => (
+          <Sample key={state} stack label={state}>
+            <SectionHeader
+              {...props}
+              add={
+                add && (
+                  <AddButton
+                    label={add}
+                    adds={[
+                      {
+                        icon: "upload",
+                        label: add,
+                        track: "gallery: add",
+                        onSelect: () => {},
+                      },
+                    ]}
+                  />
+                )
+              }
+              action={
+                action && <LinkButton label={action} track="gallery: action" />
+              }
+            />
+          </Sample>
+        ),
+      )}
       {Object.entries(unreadStates).map(([state, { props }]) => (
         <Sample key={state} label={`unread: ${state}`}>
           <UnreadCount {...props} />
@@ -3197,6 +3255,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Name card", body: <NameCards /> },
   { name: "Plate", body: <Plates /> },
   { name: "Tally", body: <Tallies /> },
+  { name: "Quest board", body: <QuestBoards /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },
   { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },

@@ -156,7 +156,7 @@ function markOf(channel: ListedChannel): SymbolName {
  * `useChannelRowMenus`). A long press on a category's heading opens that category's menu: New channel there and,
  * for an officer who manages channels, Arrange channels (#7696; out of the
  * filter menu since #7899, which is the view's, not the officer's), Rename,
- * Who can see and post, and Delete category.
+ * Permissions, and Delete category.
  */
 export function useChannelList({
   onOpen,

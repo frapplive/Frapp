@@ -10,6 +10,7 @@ import type { TextInput } from "react-native";
 import { NavigationContext } from "expo-router/react-navigation";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { offerCameraSettings } from "@/lib/camera-settings";
+import { oncePickerCloses } from "@/lib/picker-closed";
 import type {
   ChatPhotoPickResult,
   ChatPhotoTakeResult,
@@ -46,36 +47,50 @@ function recordPhotoPick(
  * One box's photo pick from the library or the camera (#8354), shared by the
  * chat composer, a thread reply's box and Ask's field:
  *
- * - `pending` holds from the picker's opening until its photos reach the box.
- *   expo-image-picker hands them back only once it has copied each one out of
- *   the library, after the picker has closed: seconds for a photo kept in
- *   iCloud. The box draws a tile in their place meanwhile.
+ * - `pending` holds from the press until the pick's photos reach the box, for
+ *   what must wait for them: Send, and a second pick.
+ * - `coming` holds from the picker's closing, for the tile that keeps their
+ *   place: expo-image-picker hands photos back only once it has copied each
+ *   one out of the library, seconds for a photo kept in iCloud. Never before
+ *   they are chosen: `oncePickerCloses`.
  * - `landed` counts the picks whose photos reached the box while its screen
  *   was in front, for {@link useFocusWhenPicked}: a pick that lands after
  *   the member went on to another screen brings no keyboard up there.
  * - One picker at a time: Android refuses a second launch over the first.
  *
- * `run` hands the picked photos to `add`, offers Settings for a camera that is
+ * `run` opens the picker with `pick`, which says when it has gone up, and
+ * hands the picked photos to `add`. It offers Settings for a camera that is
  * off, records the pick, and resolves the sentence a refusal reads as, or
- * null. It never rejects.
+ * null. `onComing` runs as `coming` starts, for a box that keeps it past its
+ * screen. It never rejects.
  */
 export function usePhotoPick(box: PhotoPickBox) {
   const navigation = useContext(NavigationContext);
   const open = useRef(false);
   const [pending, setPending] = useState(false);
+  const [coming, setComing] = useState(false);
   const [landed, setLanded] = useState(0);
   const run = useCallback(
     async (
       source: PhotoPickSource,
-      pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+      pick: (
+        opened: () => void,
+      ) => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
       add: (photos: PickedChatPhoto[]) => void,
+      onComing?: () => void,
     ): Promise<string | null> => {
       if (open.current) return null;
       open.current = true;
       setPending(true);
       const openedAt = Date.now();
+      let callOff = () => {};
       try {
-        const result = await pick();
+        const result = await pick(() => {
+          callOff = oncePickerCloses(() => {
+            setComing(true);
+            onComing?.();
+          });
+        });
         recordPhotoPick(box, source, openedAt, result);
         if (result.status === "picked") {
           add(result.photos);
@@ -92,14 +107,16 @@ export function usePhotoPick(box: PhotoPickBox) {
         return null;
       } finally {
         open.current = false;
+        callOff();
         // In the same batch as the photos added above, so the tile that held
         // their place hands over to them with no gap.
         setPending(false);
+        setComing(false);
       }
     },
     [box, navigation],
   );
-  return { run, pending, landed };
+  return { run, pending, coming, landed };
 }
 
 /**

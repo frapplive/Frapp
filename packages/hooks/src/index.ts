@@ -11,6 +11,7 @@ export * from "./autoplay-gifs";
 export * from "./away-updates";
 export * from "./backwork-classes";
 export * from "./backwork-course-edit";
+export * from "./backwork-fields";
 export * from "./backwork-library";
 export * from "./backwork-upload";
 export * from "./backwork-view";
@@ -141,6 +142,7 @@ export * from "./resources-view";
 export * from "./role-channels";
 export * from "./role-preview";
 export * from "./roles-page";
+export * from "./rush-bounty-board";
 export * from "./rush-card";
 export * from "./rush-dashboard";
 export * from "./rush-entry";
@@ -153,7 +155,7 @@ export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 // The new Settings' Chapter profile page (3F4, #7446).
 export * from "./settings-chapter-profile";
-// The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
+// The new Settings' feature pages: tabs, switch, Permissions (3F7, #7449).
 export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
@@ -194,6 +196,7 @@ export * from "./use-ai";
 export * from "./use-ai-report";
 export * from "./use-ai-suggestions";
 export * from "./use-ai-surfaces";
+export * from "./use-arrange-channels";
 export * from "./use-ask";
 export * from "./use-ask-cards";
 export * from "./use-ask-dictation";
@@ -302,6 +305,7 @@ export * from "./use-reports";
 export * from "./use-role-tiers";
 export * from "./use-roles";
 export * from "./use-rush";
+export * from "./use-rush-bounties";
 export * from "./use-rush-pipeline";
 export * from "./use-saved-text";
 export * from "./use-scheduled-messages";

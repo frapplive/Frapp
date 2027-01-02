@@ -26,10 +26,7 @@ import {
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { useMeetingsOn } from "./chapter-gates";
 import { useKeptShell } from "./kept-shell";
-import {
-  isMinutesDocument,
-  minutesDocumentFacts,
-} from "./document-library";
+import { isMinutesDocument, minutesDocumentFacts } from "./document-library";
 import type { FilterRow } from "./filter-rows";
 import { matchesWordStarts } from "./fuzzy-match";
 import { changedTime, documentChangedAt } from "./resources-browse";
@@ -68,7 +65,7 @@ import { buildResourceIndex } from "./resources-browse";
  *   records minutes, the meetings that ended in the last 30 days with none
  *   (Activity's `minutes.to_write`), each with Write minutes.
  * - **Series**: the series folders in it, each a row with its own menu
- *   (rename, who can see), opening the same list for that series alone.
+ *   (Rename, Permissions), opening the same list for that series alone.
  * - **Files**: anything else in the folder (a chapter's own minutes PDFs,
  *   a folder an officer made) stays under the list, so nothing in the
  *   folder disappears. The search reads their names too.
@@ -233,18 +230,17 @@ export function placeFromAddress(
   folder: string | null | undefined,
   type: string | null | undefined,
 ): ResourcesPlace | null | undefined {
-  if ((folder === null || folder === undefined) && type === MINUTES_TYPE_PARAM_VALUE) {
+  if (
+    (folder === null || folder === undefined) &&
+    type === MINUTES_TYPE_PARAM_VALUE
+  ) {
     return minutesRootPlace(index) ?? undefined;
   }
   return placeFromParam(index, folder);
 }
 
 /** "Chapter, Sunday, November 29": the meeting, then its day, said aloud. */
-function meetingOnDay(
-  name: string,
-  startTime: string,
-  now: Date,
-): string {
+function meetingOnDay(name: string, startTime: string, now: Date): string {
   const day = formatWeekdayDay(startTime, now);
   return day ? `${name}, ${day}` : name;
 }
@@ -546,9 +542,7 @@ export function minutesList({
     posted: kept.filter((row) => row.kind === "posted"),
     files: found.files
       .filter((doc) => named(doc.title))
-      .sort(
-        (a, b) => time(documentChangedAt(b)) - time(documentChangedAt(a)),
-      ),
+      .sort((a, b) => time(documentChangedAt(b)) - time(documentChangedAt(a))),
     folders: found.folders.filter((inside) => named(inside.label)),
     series: series.filter((inside) => named(inside.label)),
     counts,
@@ -883,25 +877,37 @@ export function lastMeeting({
 /**
  * The last meeting for Resources' top. `waiting` holds until its colour is
  * known. Nothing is read for a library with no minutes and no folder for
- * them.
+ * them, except for someone who writes minutes: their drafts are in neither.
  */
 export function useLastMeeting(
   index: ResourcesIndex | null,
   now: Date,
-  /** The index is the kept names: there is a meeting, and it is to come. */
-  { still = false }: { still?: boolean } = {},
+  {
+    still = false,
+    writes = false,
+  }: {
+    /** The index is the kept names: there is a meeting, and it is to come. */
+    still?: boolean;
+    /** The member may start minutes, so a draft of theirs may be the last. */
+    writes?: boolean;
+  } = {},
 ): {
   row: LastMeetingRow | null;
+  /** The meetings couldn't be read, so none showing doesn't mean none. */
+  failed: boolean;
+  reread: () => void;
   /** The page they are all on, or null when this member has none. */
   all: ResourcesPlace | null;
   waiting: boolean;
 } {
   const all = useMemo(() => (index ? minutesRootPlace(index) : null), [index]);
   const enabled = useMemo(
-    () => !!all || !!newestMinutes(index),
-    [all, index],
+    () => writes || !!all || !!newestMinutes(index),
+    [writes, all, index],
   );
-  const { meetings, settled } = useMinutesMeetings({ enabled });
+  const { meetings, settled, failed, refetch } = useMinutesMeetings({
+    enabled,
+  });
   const colours = useEventTypeColours({ enabled });
   const { colourOf } = colours;
   const viewerId = useViewerUserId();
@@ -916,6 +922,8 @@ export function useLastMeeting(
   return {
     row,
     all,
+    failed: failed && !row,
+    reread: refetch,
     waiting: enabled && (still || !(settled && colours.settled)),
   };
 }
@@ -952,7 +960,7 @@ export function useLastMeetingPlace(
     },
     [keep],
   );
-  const none = !last.waiting && !last.row;
+  const none = !last.waiting && !last.row && !last.failed;
   useEffect(() => {
     if (none) tell(0);
   }, [none, tell]);

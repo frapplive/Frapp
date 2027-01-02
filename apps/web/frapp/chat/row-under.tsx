@@ -59,6 +59,7 @@ export function UnderWords({
           own={own}
           confirmed={message._status === "confirmed"}
           sender={author}
+          onRetry={message._final ? undefined : () => kit.retry(message)}
           onReply={kit.canReply ? () => kit.startReply(message) : undefined}
           onGoTo={() => kit.jumpTo(message.id)}
         />

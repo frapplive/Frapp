@@ -31,7 +31,7 @@ const PAGES: [route: string, near: string, far: string][] = [
     "Adjustments per officer each hour",
     "Points goal",
   ],
-  // Only its Who can, which has nothing to stand beside.
+  // Only its Permissions, which has nothing to stand beside.
   ["/settings/chapter/calendar?tab=tasks", "Manage tasks", "Manage tasks"],
   // Pictures.
   ["/settings/appearance", "Comfortable", "Compact"],
@@ -110,21 +110,23 @@ test.describe("a Settings page fills its panel", () => {
       rules: await placeOf(page, "Rules"),
       goal: await placeOf(page, "Goal"),
       tools: await placeOf(page, "Tools"),
-      whoCan: await placeOf(page, "Who can"),
+      permissions: await placeOf(page, "Permissions"),
     };
     expect(wide.goal.x).toBeGreaterThan(wide.rules.x);
     expect(wide.goal.y).toBe(wide.rules.y);
     expect(wide.tools.x).toBe(wide.rules.x);
-    expect(wide.whoCan.x).toBe(wide.goal.x);
+    expect(wide.permissions.x).toBe(wide.goal.x);
 
     await page.setViewportSize(NARROW);
     const narrow = {
       goal: await placeOf(page, "Goal"),
-      whoCan: await placeOf(page, "Who can"),
+      permissions: await placeOf(page, "Permissions"),
     };
     expect(narrow.goal.x).toBe((await placeOf(page, "Rules")).x);
-    expect(narrow.whoCan.y).toBeGreaterThan(narrow.goal.y);
-    expect(narrow.whoCan.y).toBeGreaterThan((await placeOf(page, "Tools")).y);
+    expect(narrow.permissions.y).toBeGreaterThan(narrow.goal.y);
+    expect(narrow.permissions.y).toBeGreaterThan(
+      (await placeOf(page, "Tools")).y,
+    );
   });
 
   test("Tab goes down one column in the order it is drawn", async ({

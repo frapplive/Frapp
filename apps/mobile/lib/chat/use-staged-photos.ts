@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useChatScope } from "./chat-scope";
 import {
+  arePhotosComing,
   beginPhotoPick,
   isPickingPhotos,
   putBackPhotos,
@@ -75,15 +76,22 @@ export function useStagedPhotos(
   const picking = useSyncExternalStore(subscribeStagedPhotos, () =>
     isPickingPhotos(scope),
   );
+  const coming = useSyncExternalStore(subscribeStagedPhotos, () =>
+    arePhotosComing(scope),
+  );
   const beginPick = useCallback(() => beginPhotoPick(scope), [scope]);
   /** Read at the call, not the render, and after the screen has gone too. */
   const waitingNow = useCallback(() => stagedPhotosIn(scope).length, [scope]);
   const pickingNow = useCallback(() => isPickingPhotos(scope), [scope]);
 
   return {
+    /** Where they wait, for a send that takes them (`sending-photos.ts`). */
+    scope,
     photos,
-    /** A pick's photos are still on their way to the box. */
+    /** A pick is under way, from its press to its photos in the box. */
     picking,
+    /** Its picker has closed, and its photos are still on their way. */
+    coming,
     beginPick,
     waitingNow,
     pickingNow,

@@ -54,7 +54,7 @@ vi.mock("@repo/ui/web/scroll-within", () => ({
   scrollWithin: state.scrollWithin,
 }));
 vi.mock("./who-can", () => ({
-  WhoCanGroup: () => <p>Who can</p>,
+  WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
@@ -307,14 +307,14 @@ describe("Settings › Chapter › Recruitment", () => {
     render(<RecruitmentPage />);
     expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
     // Beside them, with room for two columns, and hidden in one.
-    const beside = screen.getByText("Who can").parentElement!;
+    const beside = screen.getByText("Permissions").parentElement!;
     expect(beside).toHaveClass("fr:@max-two-up:hidden");
     expect(beside).toContainElement(
       screen.getByRole("heading", { name: "Tools" }),
     );
   });
 
-  it("draws Rules, Tools and Who can", () => {
+  it("draws Rules, Tools and Permissions", () => {
     render(<RecruitmentPage />);
     expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
     expect(screen.getByLabelText("Needs follow-up after (days)")).toHaveValue(
@@ -323,7 +323,7 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("7 stages")).toBeInTheDocument();
     expect(screen.getByText("1 tag")).toBeInTheDocument();
-    expect(screen.getByText("Who can")).toBeInTheDocument();
+    expect(screen.getByText("Permissions")).toBeInTheDocument();
   });
 
   it("shows only the switch while Recruitment is off", () => {

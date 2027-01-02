@@ -58,7 +58,7 @@ function refusal(caught: unknown): string {
  * folder with Frapp, so for any other the dialog shows Frapp's address to
  * share it with in Drive and connects by itself once the share lands
  * (Paul's pick, 2026-11-25). The folder comes in open; who sees it is the
- * folder's own Who can see and edit, from Drive's settings.
+ * folder's own Permissions, from Drive's settings.
  *
  * One picker module serves both apps (`lib/google-drive-picker.ts`, opened
  * to the new tree in `scripts/web-plumbing-modules.cjs`), so one sign-in

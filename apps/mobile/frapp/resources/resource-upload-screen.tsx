@@ -61,6 +61,7 @@ export function ResourceUploadScreen({
   folder: preset,
   onClose,
 }: {
+  /** By its name, or by its id where its name wasn't here to send. */
   folder: string | null;
   onClose: () => void;
 }) {
@@ -87,7 +88,7 @@ export function ResourceUploadScreen({
         named,
       )}
       named={named}
-      preset={preset}
+      preset={data.folderRows.find(({ id }) => id === preset)?.name ?? preset}
       onClose={onClose}
     />
   );

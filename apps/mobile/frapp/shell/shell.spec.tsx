@@ -63,6 +63,11 @@ vi.mock("./use-home-reads", () => ({
 }));
 // What the bar opens into has its own spec (`shell-panel.spec.tsx`).
 vi.mock("./shell-panel", () => ({ ShellPanel: "ShellPanel" }));
+// So has what the outbox sends at launch, and a message that didn't go.
+vi.mock("@/lib/chat/use-sending-runtime", () => ({
+  useSendingRuntime: () => undefined,
+}));
+vi.mock("../chat/not-sent-notice", () => ({ NotSentNotice: () => null }));
 // So has the time away the shell holds (`away-host`).
 vi.mock("./away-host", () => ({
   AwayHostProvider: ({ children }: { children: unknown }) => children,
@@ -184,6 +189,8 @@ import {
   stagedPhotosEra,
   stagePhotos,
 } from "@/lib/chat/staged-photos";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
+import { pickedPhoto } from "@/test/picked-photo";
 import { ChatTab } from "@/frapp/shell/chat-tab";
 import {
   CHAPTER_ONLY_PATHS,
@@ -270,6 +277,7 @@ describe("the phone shell's table of where things open", () => {
         PLACE_PATHS.recruitment,
         SHELL_PATHS.bidVote,
         SHELL_PATHS.resourceUpload,
+        SHELL_PATHS.backworkUpload,
         SHELL_PATHS.resourceAccess,
         SHELL_PATHS.resourceFile,
         // A council has no albums (#7694).
@@ -348,24 +356,24 @@ describe("the phone's shell and a chat photo that fails (#8182)", () => {
         </FrappUi>,
       );
     });
-    await act(async () => {
-      stagePhotos(
-        "member-a|general",
-        [
-          {
-            previewUri: "p",
-            width: 1,
-            height: 1,
-            upload: async () => ({
-              status: "refused",
-              reason: "No.",
-              retryable: true,
-            }),
-          },
-        ],
-        stagedPhotosEra(),
-      );
-    });
+    await act(() =>
+      failingOnline(async () => {
+        stagePhotos(
+          "member-a|general",
+          [
+            {
+              ...pickedPhoto(),
+              upload: async () => ({
+                status: "refused",
+                reason: "No.",
+                retryable: true,
+              }),
+            },
+          ],
+          stagedPhotosEra(),
+        );
+      }),
+    );
     expect(JSON.stringify(state.toast.mock.calls)).toContain(
       COMPOSER_WORDS.photosFailed(1),
     );

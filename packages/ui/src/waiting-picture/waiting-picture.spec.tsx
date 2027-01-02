@@ -4,15 +4,11 @@ import { opacity } from "@repo/theme/tokens";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  draw,
-  drawnAlike,
-  partsOnPhone,
-  styleOnPhone,
-  words,
-} from "../../testing/parts";
+import { draw, drawnAlike, styleOnPhone, words } from "../../testing/parts";
 import { ProgressRing as PhoneRing } from "../progress/progress.phone";
 import { ProgressRing as WebRing } from "../progress/progress.web";
+import { UploadCover as PhoneCover } from "../upload-cover/upload-cover.phone";
+import { UploadCover as WebCover } from "../upload-cover/upload-cover.web";
 import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
 import { Symbol as WebSymbol } from "../symbol/symbol.web";
 import { waitingPictureLook } from "./waiting-picture.look";
@@ -69,20 +65,14 @@ describe.each(Object.entries(waitingUploadStates))(
 
     it("looks alike on both", () => {
       const { web, phone } = both();
-      // Web's cover stays, so it can fade as the picture lands.
-      const shown = ([part]: [string, unknown] | (string | object)[]) =>
-        part !== "cover";
-      const alike = drawnAlike(waitingPictureLook, web, phone);
-      expect(alike.onWeb.filter(shown)).toEqual(alike.onPhone.filter(shown));
-      const cover = web.find(({ props: { className } }) =>
-        String(className).startsWith("ui-waiting-picture-cover"),
-      );
-      expect(cover.props.className).toContain(
-        draws.cover ? "fr:opacity-shown" : "fr:opacity-hidden",
-      );
-      expect(partsOnPhone(waitingPictureLook, phone).includes("cover")).toBe(
-        draws.cover !== null,
-      );
+      const { onWeb, onPhone } = drawnAlike(waitingPictureLook, web, phone);
+      expect(onWeb).toEqual(onPhone);
+      for (const cover of [
+        web.findByType(WebCover),
+        phone.findByType(PhoneCover),
+      ]) {
+        expect(cover.props.shows).toBe(draws.cover);
+      }
     });
 
     it("comes off from its corner, and is tried again where it can be", () => {
@@ -110,7 +100,7 @@ describe.each(Object.entries(waitingUploadStates))(
   },
 );
 
-it("holds the photos' place while the phone's library is open", () => {
+it("holds the photos' place while the phone copies them in", () => {
   const phone = draw(PhoneTiles, {
     uploads: [],
     pending: true,

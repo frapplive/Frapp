@@ -23,6 +23,7 @@ export function SectionHeader({
   size = "label",
   count,
   countTone,
+  add,
   action,
   folded = false,
   onFoldedChange,
@@ -62,6 +63,7 @@ export function SectionHeader({
       ) : (
         <span className={uiClass("count", { tone: countTone })}>{count}</span>
       )}
+      {add}
       {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
     </div>
   );

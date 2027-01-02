@@ -55,7 +55,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(`tab=${state.tab}`),
 }));
 vi.mock("./who-can", () => ({
-  WhoCanGroup: () => <p>Who can</p>,
+  WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
 vi.mock("@repo/hooks", async () => {
@@ -180,13 +180,13 @@ describe("Settings › Chapter › Points and hours", () => {
     expect(screen.getByRole("heading", { name: "Tools" })).toBeInTheDocument();
   });
 
-  it("stands Tools under Rules, and Who can last beside them (#9424)", () => {
+  it("stands Tools under Rules, and Permissions last beside them (#9424)", () => {
     render(<PointsPage />);
     const at = (name: string) =>
       screen.getByRole("heading", { name }).closest("section")!.parentElement!;
     expect(at("Tools")).toBe(at("Rules"));
     expect(at("Goal").previousElementSibling).toBe(at("Rules"));
-    expect(at("Goal").lastElementChild).toHaveTextContent("Who can");
+    expect(at("Goal").lastElementChild).toHaveTextContent("Permissions");
   });
 
   it("saves a limit on leaving its field, with the other as stored", async () => {

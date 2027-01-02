@@ -9,7 +9,7 @@
   .ui-channel-fact-row {
     flex-direction: row;
     align-items: flex-start;
-    gap: var(--fr-spacing-3);
+    gap: var(--fr-spacing-2);
     min-height: var(--fr-spacing-row-compact);
     padding-block: var(--fr-spacing-2_5);
     padding-left: var(--fr-spacing-control-inset);

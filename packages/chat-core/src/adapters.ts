@@ -35,7 +35,8 @@ export interface NetworkState {
   subscribe(onChange: (online: boolean) => void): () => void;
 }
 
-type OutboxStatus = "queued" | "failed";
+/** `waiting`: some of its files are still to go up, so no flush may send it. */
+type OutboxStatus = "waiting" | "queued" | "failed";
 
 /** An uploaded file waiting to be attached to a queued message. */
 export interface OutboxAttachment {
@@ -75,6 +76,17 @@ export function attachmentRequestBody(attachment: OutboxAttachment) {
   };
 }
 
+/** One file of a message whose files aren't all up (#9543). */
+export interface OutboxFile {
+  /** The claim the send carries, once the bucket has the file. */
+  attachment: OutboxAttachment | null;
+  /**
+   * What the app needs to draw it and send it up again after a restart, as
+   * JSON. Only the phone has any: a browser can't keep a picked file.
+   */
+  local?: Record<string, unknown> | null;
+}
+
 export interface OutboxRow {
   clientId: string;
   channelId: string;
@@ -96,6 +108,17 @@ export interface OutboxRow {
    * object and a message that has lost its file.
    */
   attachments?: OutboxAttachment[] | null;
+  /**
+   * Its files, in order, from Send until every one is in: the message goes
+   * then, with `attachments` in their place. Whoever holds the message has to
+   * see them up first (`sending-files.ts`), so nothing else may send it.
+   */
+  files?: OutboxFile[] | null;
+  /**
+   * The chapter open when it was sent, where the outbox doesn't say (the
+   * phone's): a file's upload link is asked for under it. Only with `files`.
+   */
+  chapterId?: string | null;
   /** The GIF this message is (#4631); optional, for rows older builds queued. */
   gif?: OutgoingGif | null;
   /**
@@ -146,7 +169,19 @@ export interface OutboxStore {
    * the app closes; after that the copy is back.
    */
   dequeue(clientId: string): Promise<void>;
+  /** Back to waiting for its try, or for its files when some aren't up. */
   requeue(clientId: string): Promise<void>;
+  /** One of a waiting message's files is in. */
+  fileIn(
+    clientId: string,
+    index: number,
+    attachment: OutboxAttachment,
+  ): Promise<void>;
+  /**
+   * This page no longer has a message's files, though it may still be sent:
+   * its member signed out, or their chapter isn't the one open.
+   */
+  letFilesGo(clientId: string): Promise<void>;
   /** `final`: refused because its module is off, so only Discard (#5448). */
   markFailed(
     clientId: string,
@@ -159,10 +194,12 @@ export interface OutboxStore {
   /** All queued rows ordered FIFO — drives the in-order flush loop. */
   listQueued(): Promise<OutboxRow[]>;
   /**
-   * All outbox rows for a channel (queued + failed), used on boot to hydrate
-   * the cache.
+   * All outbox rows for a channel (waiting, queued and failed), used on boot
+   * to hydrate the cache.
    */
   listForChannel(channelId: string): Promise<OutboxRow[]>;
+  /** The messages whose files aren't all up, waiting or failed. */
+  listWithFiles(): Promise<OutboxRow[]>;
   /**
    * Clears the composer draft for a channel. A drafts-table op rather than an
    * outbox one, but it sits on the send hot path — `sendMessage` clears the
@@ -179,8 +216,20 @@ export interface OutboxStore {
  */
 export interface OutboxDisk extends Pick<
   OutboxStore,
-  "get" | "listQueued" | "listForChannel" | "clearDraft"
+  "get" | "listQueued" | "listForChannel" | "listWithFiles" | "clearDraft"
 > {
+  /**
+   * Given where a picked file goes with the page that picked it: web, whose
+   * tabs also share one outbox. Each says which messages' files it has, so
+   * one left by a closed tab is told from one another tab is sending.
+   */
+  filesHere?: {
+    /** This page has the message's files, until `letGo` or it closes. */
+    hold(clientId: string): void;
+    letGo(clientId: string): void;
+    /** Whether another page that is still open has them. */
+    elsewhere(clientId: string): Promise<boolean>;
+  };
   /** Adds the row, or replaces the one with its `clientId`. */
   put(row: OutboxRow): Promise<void>;
   /**

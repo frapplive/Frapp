@@ -147,6 +147,16 @@ export const BACKWORK_UPLOAD_WORDS = {
   nothingToPublish: "No saved documents",
   checkFirst: "Drafts not checked",
   pickCopyFirst: "Copy not picked",
+  /** The phone's one file: it has no page to cover a name on. */
+  upload: "Upload",
+  chooseFile: "Choose a file",
+  choosePhoto: "Choose a photo",
+  removeFile: "Remove file",
+  pickFileFirst: "No file picked",
+  studentCopyOnWeb: "Student copies need web",
+  studentCopyOnWebLine:
+    "Student copies upload on web, where you cover the names.",
+  uploaded: (title: string) => `Uploaded ${title}`,
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
   aiConsent:
@@ -162,7 +172,7 @@ export const BACKWORK_UPLOAD_WORDS = {
       : `${count.toLocaleString("en-US")} drafts were saved without opening them. Check their pages.`,
   cantLoadDrafts: "Your drafts didn't load",
   /** Asked before a chapter switch or sign-out drops what isn't uploaded. */
-  dropTitle: "Drop documents that aren't uploaded?",
+  dropTitle: "Drop files that aren't uploaded?",
   dropSwitch: "Switch chapters",
   dropSignOut: "Sign out",
   cantCheckRole: "Couldn't check whether you can upload backwork",

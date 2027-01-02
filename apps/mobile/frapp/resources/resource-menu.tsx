@@ -105,7 +105,7 @@ function openPage(url: string) {
  * 3C7), hands any other file to the share sheet, as today's Documents
  * screen does, and opens minutes on their meeting's screen (3C10, #7302;
  * `minutesOpeningRoute` in `open-file.ts`). Upload
- * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
+ * here and Permissions push their own screens (3C6, #7298; 3C9, #7301),
  * New folder and Move open a dialog and a sheet, and Upload a new version
  * picks the file and sends it.
  */
@@ -211,6 +211,10 @@ export function useResourceMenu(
         }),
     );
 
+  /** Upload into a folder. */
+  const uploadTo = (folder: string | null) =>
+    router.push(asRoute(resourceUploadPath(folder)));
+
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
     menuEntries(
       folderMenu(place.folder, {
@@ -224,8 +228,7 @@ export function useResourceMenu(
       (action) =>
         menu.folderAction(place, action, {
           open: (at) => router.push(asRoute(resourcesPath(at.key))),
-          uploadHere: (folder) =>
-            router.push(asRoute(resourceUploadPath(folder.name))),
+          uploadHere: (folder) => uploadTo(folder.name),
           access: (folder) =>
             router.push(asRoute(resourceAccessPath(folder.id))),
         }),
@@ -286,6 +289,7 @@ export function useResourceMenu(
     openPage,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
+    uploadTo,
     dialogs,
   };
 }

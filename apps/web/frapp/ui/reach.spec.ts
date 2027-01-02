@@ -81,9 +81,9 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a card waiting in the message box: the whole of it is the target, with the pencil beside it",
   },
   {
-    file: "waiting-picture.web.tsx",
+    file: "upload-cover.web.tsx",
     marker: "RETRY_CLASS",
-    why: "a waiting photo's Try again: the whole tile, 64 square",
+    why: "a photo's Try again: the whole picture, 64 square or more",
   },
   {
     file: "waiting-picture.web.tsx",
@@ -112,8 +112,8 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
   },
   {
     file: "message-files.web.tsx",
-    marker: "MESSAGE_FILE_PRESS.open",
-    why: "a sent PDF: the same row, 44 tall",
+    marker: 'retry ? "retry" : "open"',
+    why: "a sent PDF, or a file to send again: the same row, 44 tall",
   },
   {
     file: "reply-quote.web.tsx",

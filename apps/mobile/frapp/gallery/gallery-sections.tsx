@@ -17,6 +17,7 @@ import {
   messageFileStates,
   messageGifStates,
   messagePhotoStates,
+  messageUploadStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/phone/day-line";
@@ -106,6 +107,7 @@ import {
   BETWEEN_WORDS,
   CONTROL_WORDS,
   moreLabel,
+  RUSH_BOUNTY_WORDS,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
@@ -123,6 +125,7 @@ import { DensityPicture } from "@repo/ui/phone/density-picture";
 import type { ShapeSetName } from "@repo/theme/tokens";
 import { KindBar, KindDay, KindTicket } from "@repo/ui/phone/kind-mark";
 import { Tally, TallyTile } from "@repo/ui/phone/tally";
+import { QuestBoard, QuestNotice } from "@repo/ui/phone/quest-board";
 import { History } from "@repo/ui/phone/history";
 import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
@@ -144,6 +147,7 @@ import {
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { OnHouseProvider } from "@repo/ui/phone/stands-on";
+import { addButtonStates } from "@repo/ui/states/add-button";
 import { buttonStates } from "@repo/ui/states/button";
 import { chipStates } from "@repo/ui/states/chip";
 import { iconButtonStates } from "@repo/ui/states/icon-button";
@@ -217,6 +221,7 @@ import {
 import { GifGrid, GifPlaces } from "@repo/ui/phone/gif-grid";
 import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
+import { questNoticeStates } from "@repo/ui/states/quest-board";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -315,6 +320,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "@repo/ui/phone/segments";
+import { AddButton } from "@repo/ui/phone/add-button";
 import { AddLine } from "@repo/ui/phone/add-line";
 import { Sortable } from "@repo/ui/phone/sortable";
 import { Sheet } from "@repo/ui/phone/sheet";
@@ -573,6 +579,9 @@ export function Controls({
               disabled={said.off}
               onPress={() => say(said.props.label)}
             />
+          ))}
+          {Object.entries(addButtonStates).map(([state, { props }]) => (
+            <AddButton key={state} {...props} />
           ))}
         </Line>
         <Note>On glass, over a drawn sky, and with its menu open</Note>
@@ -1210,12 +1219,34 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
+      <Section title="Quest board">
+        <QuestBoard title={RUSH_BOUNTY_WORDS.board}>
+          {Object.entries(questNoticeStates).map(([state, { props }]) => (
+            <QuestNotice key={state} {...props} />
+          ))}
+        </QuestBoard>
+      </Section>
       <Section title="Section header">
         {Object.entries(sectionHeaderStates).map(
-          ([state, { props, action }]) => (
+          ([state, { props, action, add }]) => (
             <SectionHeader
               key={state}
               {...props}
+              add={
+                add && (
+                  <AddButton
+                    label={add}
+                    adds={[
+                      {
+                        icon: "upload",
+                        label: add,
+                        track: "gallery: add",
+                        onSelect: () => say(add),
+                      },
+                    ]}
+                  />
+                )
+              }
               action={
                 action && (
                   <LinkButton
@@ -1912,6 +1943,22 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{state}</Note>
               </View>
             ))}
+            {Object.entries(messageUploadStates).map(([state, upload]) => {
+              const going = { ...upload, onRetry: () => say("Tries again") };
+              return (
+                <View key={state}>
+                  <MessagePhoto name={state} upload={going}>
+                    <SamplePicture />
+                  </MessagePhoto>
+                  <MessageFile
+                    name="Formal budget.xlsx"
+                    size="48 KB"
+                    upload={going}
+                  />
+                  <Note>{`a photo and a file ${state}`}</Note>
+                </View>
+              );
+            })}
             {Object.entries(messageGifStates).map(([state, gif]) => (
               <View key={state}>
                 <MessageGif {...gif} onToggle={() => say("Plays")}>

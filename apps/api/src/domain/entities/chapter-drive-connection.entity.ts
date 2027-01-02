@@ -26,16 +26,18 @@ export interface ChapterDriveConnection {
   status: ChapterDriveConnectionStatus;
   sync_due_at: string;
   sync_lease_until: string | null;
+  /** The claim that holds the lease; only its holder renews or writes. */
+  sync_lease_token: string | null;
   last_synced_at: string | null;
   /** A short reason the last sync failed, never Google's response body. */
   last_error: string | null;
   /** Files the last finished sync left in Documents. */
   synced_count: number;
-  /** Files the last finished sync left out (type, size, or the limit). */
+  /** Files the last finished sync left out (type or size). */
   skipped_count: number;
   /**
-   * Folders the last finished sync didn't read (#5331): past the depth cap
-   * or the folder cap, so the files in them aren't in Documents.
+   * Folders Google wouldn't open for the last finished sync, so the files in
+   * them aren't in Documents.
    */
   folders_left_out: number;
   created_at: string;

@@ -195,6 +195,7 @@ export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.
 export * from "./fraternal-order";
+export * from "./guarded-int";
 
 // The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
 export * from "./hover-words";
@@ -396,6 +397,7 @@ export * from "./role-rank";
 export * from "./role-summary";
 // The chapter's vote on bids: its modes, answers, limits and quorum (#7674).
 export * from "./rush-bid-vote";
+export * from "./rush-bounty";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
 export * from "./rush-signups-card";

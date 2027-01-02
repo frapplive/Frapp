@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { SIDE_PANE_WORDS, sameChannelAccessList } from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY, sameChannelAccessList } from "@repo/validation";
 import {
   selectChannelAccessOptions,
   type ChannelAccessQuestion,
@@ -8,6 +8,7 @@ import { CHANNEL_EDIT_WORDS, channelAccessPills } from "./channel-details-edit";
 import { CATEGORY_MENU_WORDS } from "./channel-row-menu";
 import { asRows, type ChapterCategoryRow } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
+import { ACCESS_WORDS } from "./resource-access";
 import {
   useCategories,
   useCategoryFollowers,
@@ -17,18 +18,16 @@ import {
 import type { Notice } from "./use-failure-line";
 
 /**
- * A category's who can see and who can post (#7899 row 11), from its
+ * A category's Permissions (#7899 row 11), from its
  * heading's menu in Chat, for whoever may manage channels
  * (`PATCH /v1/channels/categories/{id}` asks `channels:manage`). Web's
  * `CategoryAccessDialog` and the phone's `CategoryAccessSheet` read it, so
  * the two say the same words and save the same way.
  *
- * It replaces today's Chat admin "Who can see and post" editor
- * (`chat-admin-page.tsx`), with Details' pills (`RolePills`) in place of its
- * fields, and Details' way of saving: each change saves at once and offers
- * Undo (Paul's pick for Details, 12-13). The server moves every channel in
- * the category that matched it in the same write, so the sheet names those
- * channels as a fact row, as today's editor did before Save. It reads them
+ * It has Details' pills (`RolePills`), and each change saves at once, with no
+ * Undo (`change` says why). The server moves every channel in the category
+ * that matched it in the same write, so the sheet names those channels as a
+ * fact row. It reads them
  * from `GET /v1/channels/categories/{id}/followers` (#7906), which counts
  * the ones the officer can't read too: `GET /v1/channels` leaves those out,
  * and they move all the same.
@@ -37,22 +36,16 @@ import type { Notice } from "./use-failure-line";
 export const CATEGORY_ACCESS_WORDS = {
   /** The menu row that opens it, and its title. */
   title: CATEGORY_MENU_WORDS.access,
-  /** The dialog's and the sheet's head: "Who can see and post in Rush". */
-  titleFor: (name: string) => `${CATEGORY_MENU_WORDS.access} in ${name}`,
-  whoCanSee: SIDE_PANE_WORDS.whoCanSee,
-  whoCanPost: SIDE_PANE_WORDS.whoCanPost,
+  /** The dialog's and the sheet's head: "Permissions for Rush". */
+  titleFor: (name: string) => `${CATEGORY_MENU_WORDS.access} for ${name}`,
+  canSee: CHANNEL_SETTINGS_COPY.canSee,
+  canPost: CHANNEL_SETTINGS_COPY.canPost,
   /** The fact row naming the channels a change also moves. */
   following: "Channels that follow it",
   noneFollowing: "None",
   followingFailed: "Couldn't load the channels that follow it.",
   done: "Done",
-  loadFailed: "Couldn't load the roles.",
-} as const;
-
-/** Each list's name in its toast line ("Who can see changed"). */
-const FIELD_WORDS = {
-  who_can_see: SIDE_PANE_WORDS.whoCanSee,
-  who_can_post: SIDE_PANE_WORDS.whoCanPost,
+  loadFailed: ACCESS_WORDS.cantLoad,
 } as const;
 
 /** What `GET /v1/channels/categories/{id}/followers` answers. */
@@ -121,7 +114,7 @@ export function useCategoryAccessEdit(
   const post = rows.shown<string[] | null>("who_can_post");
 
   async function send(
-    field: keyof typeof FIELD_WORDS,
+    field: "who_can_see" | "who_can_post",
     value: string[] | null,
   ): Promise<boolean> {
     const error = await rows.save({ [field]: value }, () =>
@@ -147,7 +140,8 @@ export function useCategoryAccessEdit(
     // The API refuses an empty list; the pills never offer one.
     if (value !== null && value.length === 0) return false;
     const saved = await send(field, value);
-    if (saved) notify({ line: CHANNEL_EDIT_WORDS.changed(FIELD_WORDS[field]) });
+    if (saved)
+      notify({ line: CHANNEL_EDIT_WORDS.changed(CATEGORY_ACCESS_WORDS.title) });
     return saved;
   }
 

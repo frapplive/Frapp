@@ -28,6 +28,14 @@ describe("ink reads on every paper", () => {
     },
   );
 
+  it("on the bounty board: dark words on a notice, light ones on its seal", () => {
+    for (const ink of ["ink", "inkMuted", "inkRust"] as const)
+      expect(ratio(paper[ink], paper.parchment), ink).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
+    expect(ratio(paper.inkLight, paper.seal)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
   it.each(Object.entries(person))("on a %s name card", (_, { near, far }) => {
     for (const side of [near, far])
       expect(ratio(paper.inkLight, side)).toBeGreaterThanOrEqual(AA_NORMAL);

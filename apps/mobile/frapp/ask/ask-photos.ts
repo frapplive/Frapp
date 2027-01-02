@@ -46,9 +46,9 @@ const PICK_OPTIONS: ImagePickOptions = {
  * the chat composer). `pick` resolves the sentence to show when the library
  * or camera was refused, or null; a photo the gate turns away after it
  * showed comes off the field and says why through `onRefused`. Never
- * rejects; a second press while the picker is up does nothing. `pending`
- * holds while the picker is open and its photos are still coming, for the
- * tile that holds their place; `landed` counts picks that reached the field.
+ * rejects; a second press while the picker is up does nothing. Send waits
+ * while `pending`, a tile holds the photos' place while `coming`, and
+ * `landed` counts picks that reached the field.
  */
 export function useAskPhotoPick(
   photos: ReturnType<typeof useAskPhotos>,
@@ -88,9 +88,10 @@ export function useAskPhotoPick(
       source,
       source === "camera"
         ? takeChatPhoto
-        : () => pickPhotos(PICK_OPTIONS, photos.room),
+        : (opened) => pickPhotos(PICK_OPTIONS, photos.room, opened),
       (picked) => picked.forEach(put),
     );
   };
-  return { pick, pending: photoPick.pending, landed: photoPick.landed };
+  const { pending, coming, landed } = photoPick;
+  return { pick, pending, coming, landed };
 }

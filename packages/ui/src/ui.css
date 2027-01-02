@@ -116,6 +116,7 @@
 @import "./points/points.css";
 @import "./progress/progress.css";
 @import "./prospect/prospect.css";
+@import "./quest-board/quest-board.css";
 @import "./radio/radio.css";
 @import "./rating/rating.css";
 @import "./reaction-chip/reaction-chip.css";
@@ -158,6 +159,7 @@
 @import "./unread-pill/unread-pill.css";
 @import "./unread/unread.css";
 @import "./unsaved-guard/unsaved-guard.css";
+@import "./upload-cover/upload-cover.css";
 @import "./upvote/upvote.css";
 @import "./view-word/view-word.css";
 @import "./waiting-card/waiting-card.css";

@@ -22,7 +22,10 @@ import Dexie from "dexie";
 import { QueryClient } from "@tanstack/react-query";
 import { flushOutbox, sendMessage } from "@repo/chat-core/chat-client";
 import type { OutboxStore } from "@repo/chat-core/adapters";
-import { closeOutboxesForTests } from "@repo/chat-core/outbox";
+import {
+  closeOutboxesForTests,
+  OUTBOX_FILES_GONE_COPY,
+} from "@repo/chat-core/outbox";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   bindPostHogAdapterForTests,
@@ -116,9 +119,12 @@ describe("dexieOutboxStore", () => {
         "clearDraft",
         "dequeue",
         "enqueue",
+        "fileIn",
         "get",
+        "letFilesGo",
         "listForChannel",
         "listQueued",
+        "listWithFiles",
         "markFailed",
         "requeue",
       ].sort(),
@@ -365,6 +371,85 @@ describe("dexieOutboxStore", () => {
 
     expect([...page.posts, ...channel.posts]).toHaveLength(1);
     expect(await createDexieOutboxStore(ALICE).listQueued()).toEqual([]);
+  });
+
+  describe("a message whose files a tab was sending (#9543)", () => {
+    /** The browser's locks, as every tab of it reads them. */
+    const held = new Set<string>();
+    const locks = {
+      request: async (name: string, hold: () => Promise<void>) => {
+        held.add(name);
+        await hold();
+        held.delete(name);
+      },
+      query: async () => ({ held: [...held].map((name) => ({ name })) }),
+    };
+    beforeEach(() => {
+      held.clear();
+      vi.stubGlobal("navigator", { locks });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const waiting = {
+      clientId: "m1",
+      channelId: "chan-1",
+      body: "rides",
+      status: "waiting" as const,
+      files: [{ attachment: null }],
+    };
+    /** What another page finds of it: its own outbox over the same disk. */
+    const found = async () => {
+      const other = createDexieOutboxStore(ALICE);
+      return {
+        row: await other.get("m1"),
+        channel: await other.listForChannel("chan-1"),
+        files: await other.listWithFiles(),
+      };
+    };
+
+    it("is that tab's alone while it is open, and is never flushed by another", async () => {
+      const tab = createDexieOutboxStore(ALICE);
+      await tab.enqueue(waiting);
+      expect(await found()).toEqual({
+        row: undefined,
+        channel: [],
+        files: [],
+      });
+      expect(await tab.listForChannel("chan-1")).toHaveLength(1);
+      expect(await createDexieOutboxStore(ALICE).listQueued()).toEqual([]);
+    });
+
+    it("comes back with its words, for good, once that tab is gone", async () => {
+      await createDexieOutboxStore(ALICE).enqueue(waiting);
+      // The browser lets go of a closed tab's locks.
+      held.clear();
+      const gone = {
+        body: "rides",
+        status: "failed",
+        final: true,
+        lastError: OUTBOX_FILES_GONE_COPY,
+      };
+      expect(await found()).toMatchObject({
+        row: gone,
+        channel: [gone],
+        files: [gone],
+      });
+    });
+
+    it("is let go of when it was sent, discarded or dropped", async () => {
+      const tab = createDexieOutboxStore(ALICE);
+      for (const end of [
+        () => tab.enqueue({ ...waiting, files: undefined, status: "queued" }),
+        () => tab.dequeue("m1"),
+        () => tab.letFilesGo("m1"),
+      ]) {
+        await tab.enqueue(waiting);
+        expect(held.size).toBe(1);
+        await end();
+        await Promise.resolve();
+        expect(held.size).toBe(0);
+      }
+    });
   });
 
   describe("in a browser that can't save (#9463)", () => {

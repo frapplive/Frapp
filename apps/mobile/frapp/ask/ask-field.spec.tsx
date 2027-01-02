@@ -3,7 +3,11 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-const askPick = vi.hoisted(() => ({ landed: 0 }));
+const askPick = vi.hoisted(() => ({
+  landed: 0,
+  pending: false,
+  coming: false,
+}));
 vi.mock("@/lib/dictation/use-dictation", () => ({
   useDictation: () => ({
     available: true,
@@ -19,12 +23,11 @@ vi.mock("@/lib/dictation/use-dictation", () => ({
 vi.mock("./ask-photos", () => ({
   useAskPhotoPick: () => ({
     pick: async () => null,
-    pending: false,
-    landed: askPick.landed,
+    ...askPick,
   }),
 }));
 
-import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
+import { ASK_ATTACH_COPY, ASK_COPY, COMPOSER_WORDS } from "@repo/validation";
 import { FrappUi } from "../ui/provider";
 import type { AskAttachments } from "./ask-attach";
 import { AskField } from "./ask-field";
@@ -169,6 +172,24 @@ describe("Ask's field with photos on the phone", () => {
       ),
     ).not.toHaveLength(0);
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("holds a tile for a pick's photos once the library has closed, and none while it is open", () => {
+    const tiles = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === COMPOSER_WORDS.photosComing,
+      );
+    askPick.pending = true;
+    field({});
+    expect(tiles()).toHaveLength(0);
+    act(() => tree!.unmount());
+    askPick.coming = true;
+    field({});
+    expect(tiles()).toHaveLength(1);
+    askPick.pending = false;
+    askPick.coming = false;
   });
 
   it("brings the keyboard up when a pick's photos land on the field (#8354)", () => {

@@ -14,6 +14,7 @@ import { notificationScreensAt } from "./seen-screens";
 import { useBidVoteLive } from "./use-bid-vote-live";
 import { usePageVisible } from "./use-page-visible";
 import { useShellAccess } from "./use-shell-access";
+import { NotSentNotice } from "../chat/not-sent-notice";
 import { RecorderHost } from "./recorder-host";
 import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
@@ -49,6 +50,8 @@ import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
  *   hold a channel's composer (#8299).
  * - **The meeting recorder** (`RecorderHost`, #8011), for whoever may record
  *   minutes: a recording goes on whichever page the officer reads meanwhile.
+ * - **A message that wasn't sent** because its files didn't go up
+ *   (`NotSentNotice`, #9543), said on whichever page its sender is now.
  *
  * While the shell is drawn from its kept copy and the access check is still
  * out (`useGateOpen`, #8691), only chat's boot work runs: that is what puts
@@ -92,6 +95,7 @@ function LiveBindings() {
         <ReadsNotices enabled={Boolean(userId)} />
       </Suspense>
       <RecorderHost />
+      <NotSentNotice />
     </>
   );
 }

@@ -62,7 +62,7 @@
  * The same choice web made, for the same reason: the uid is the JWT subject
  * the flush will POST under, so "rows this scope can see" and "rows this token
  * may author" are the same set. `chat_messages.sender_id` references
- * `users(id)` and `useChatRuntime` still passes *that* as `ctx.userId` for
+ * `users(id)` and `useChatActionContext` still passes *that* as `ctx.userId` for
  * attribution and own-message styling — the two are different columns doing
  * different jobs, and this one is the tenant boundary.
  */

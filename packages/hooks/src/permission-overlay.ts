@@ -41,7 +41,7 @@ export function usePicks<T, K extends string = string>() {
 
 /**
  * Switch one permission on or off for a role or a tier, saved on click. Web's
- * Roles pages and module "Who can" lists, and the phone's Roles screens
+ * Roles pages and module "Permissions" lists, and the phone's Roles screens
  * (#4074), all write through this, so every surface writes the same way.
  *
  * **What was picked is a correctness device here, not polish.** Each save

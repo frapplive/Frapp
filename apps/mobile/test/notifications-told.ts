@@ -42,6 +42,7 @@ const EACH: { [T in To]: Named<T>[] } = {
   billing: [{ to: "billing" }],
   "bid-vote": [{ to: "bid-vote", voteId: "v1" }],
   prospect: [{ to: "prospect", candidateId: "p1" }],
+  bounties: [{ to: "bounties" }],
   place: [
     { to: "place", place: "chat" },
     { to: "place", place: "messages" },
@@ -123,6 +124,7 @@ export const PUSHES: [string, unknown][] = [
     { target: { screen: "activity", view: "hours", entryId: "h-1" } },
   ],
   ["a prospect", { target: { screen: "rush", candidateId: "cand-1" } }],
+  ["a bounty claim", { target: { screen: "rush", view: "bounties" } }],
   ["a vote on bids", { target: { screen: "bid_vote", voteId: "v-1" } }],
   ["a chat report", { target: { screen: "chat_reports" } }],
   ["a council's invite", { target: { screen: "council_link" } }],

@@ -51,43 +51,63 @@ type Grip = "dots" | "handle";
  */
 export function Sortable({
   label,
+  track = label,
   rows,
   movable,
   waiting = false,
   onMove,
+  onMoveGroup,
   onStep,
   children,
   grip = "dots",
-}: SortableProps<SortableRow> & { grip?: Grip }) {
+}: SortableProps<SortableRow> & {
+  grip?: Grip;
+  /**
+   * A heading dragged takes the rows under it along: its group, by the
+   * heading's index, to its place among the headings that move. Answers as
+   * `onMove` does.
+   */
+  onMoveGroup?: SortableProps<SortableRow>["onMove"];
+}) {
   const marginHorizontal = useOwnInset(size.screenInset);
-  const landed = (from: number, to: number) =>
-    SORTABLE_WORDS.movedTo(rows[from]!.label, to + 1, rows.length);
-  const drag = useDragList({
-    keys: rows.map((row) => row.key),
+  const landed = (from: number, to: number, count = rows.length) =>
+    SORTABLE_WORDS.movedTo(rows[from]!.label, to + 1, count);
+  const moves = (row: SortableRow) => row.heading && !row.fixed;
+  const { card, cardStyle, ...drag } = useDragList({
+    list: track,
+    rows: rows.map((row) => ({
+      key: row.key,
+      head: !row.heading ? undefined : moves(row) ? "moves" : "stays",
+    })),
     enabled: movable && !waiting,
-    onMove: (from, to) => onMove(from, to) || landed(from, to),
+    onMove: (from, to) => onMove(from, to) ?? landed(from, to),
+    onMoveGroup:
+      onMoveGroup &&
+      ((from, to) =>
+        onMoveGroup(from, to) ?? landed(from, to, rows.filter(moves).length)),
   });
   const step = (index: number, direction: "up" | "down") => {
-    let words: string | null = null;
+    let words: string | false;
     if (onStep) {
       words = onStep(index, direction);
     } else {
       const to = direction === "up" ? index - 1 : index + 1;
       if (to < 0 || to >= rows.length) return;
-      onMove(index, to);
-      words = landed(index, to);
+      words = onMove(index, to) ?? landed(index, to);
     }
+    drag.stepped(index, words !== false);
     if (words) AccessibilityInfo.announceForAccessibility(words);
   };
 
   if (rows.length === 0 && !children) return null;
   const surface = group("group", { by: "touch" });
   return (
-    <View
+    <Animated.View
+      ref={card}
       testID={surface.testID}
       accessibilityRole="list"
       accessibilityLabel={label}
-      style={[surface.style, { marginHorizontal }]}
+      style={[surface.style, { marginHorizontal }, cardStyle]}
     >
       {rows.map((row, index) => (
         <SortableRowView
@@ -103,7 +123,7 @@ export function Sortable({
         />
       ))}
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -123,7 +143,7 @@ function SortableRowView({
   movable: boolean;
   waiting: boolean;
   grip: Grip;
-  drag: ReturnType<typeof useDragList>;
+  drag: Omit<ReturnType<typeof useDragList>, "card" | "cardStyle">;
   onStep: (direction: "up" | "down") => void;
 }) {
   const named = row.meta ? `${row.label}, ${row.meta}` : row.label;
@@ -132,6 +152,7 @@ function SortableRowView({
   const thing = useThingMenu(menu, { label: named, box });
   const movable = listMoves && !row.fixed;
   const { style, pan, onLayout } = useDragRow(drag, index, movable);
+  const folded = drag.folded(index);
 
   // A screen reader's moves first, then the menu's rows.
   const can = row.steps ?? { up: index > 0, down: index < count - 1 };
@@ -218,6 +239,7 @@ function SortableRowView({
               })}
             >
               {row.title}
+              {folded ? <Text {...ui("count")}>{`  ${folded}`}</Text> : null}
             </Text>
           )}
           {row.meta ? <Text {...ui("meta")}>{row.meta}</Text> : null}

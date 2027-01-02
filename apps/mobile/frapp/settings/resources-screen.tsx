@@ -33,8 +33,8 @@ import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
  * same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/resources-page.tsx`. Documents' Tools hold the
  * chapter's document types (`&view=document-types`, #7900) and its Google
- * Drive folder, its own screen (`&view=drive`), whose Who
- * sees its files opens the connected folder's Who can see and edit (3C9's
+ * Drive folder, its own screen (`&view=drive`), whose
+ * Permissions row opens the connected folder's own (3C9's
  * `/resource-access`; 3C13, #7505). The phone connects by link: Google's
  * picker is a web page's (`apps/web/lib/google-drive-picker.ts`).
  */
@@ -193,7 +193,6 @@ export function DriveScreen() {
             <Row
               size="base"
               title={WORDS.access}
-              meta={WORDS.accessLine}
               trailing={<RowArrow />}
               onOpen={() => open(resourceAccessPath(root.id))}
             />

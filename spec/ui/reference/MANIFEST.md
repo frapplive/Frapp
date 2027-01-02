@@ -58,6 +58,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - A filter or a view switch names a state in one word, where some boards draw a phrase: All for Whole chapter, Given for Given by you, Unmarked for Not marked, and Absent for Not here and Didn't come. A settings page may keep a name of several words (2026-12-25, #9106).
 - On the web a task or an event opens beside the list, not as a whole page (2026-12-16).
 - Resources is one page: the last meeting, the classes and the files, each with a page of its own behind it. Meetings are tickets, classes are cards and files are rows under their folder (2026-12-26, #9147; [`frapp-ui.md` § DayTicket](../design-system/frapp-ui.md#dayticket)). This replaces R4Docs, R4Search, R4Phones, R7Find, and the switch between Documents and Backwork.
+- Everything in Resources is added from where it is shown (Paul, 2027-01-01): a plus beside Last meeting, Backwork, Files and each folder, and the main button inside a folder, a class or All meetings. This replaces Upload and the "..." in the header on R4Empty ([`frapp-ui.md` § AddButton](../design-system/frapp-ui.md#addbutton)).
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).
 - Minutes live on the event's page, and recording starts there and nowhere else (2026-12-15).
 - A meeting with minutes is one page with no tabs: its ticket opened, what happened, what is yours, what is coming, what was decided, and a row for the rest. Minutes are written on that same page (2026-12-26, #9147; [`frapp-ui.md` § OpenedDay](../design-system/frapp-ui.md#openedday)). This replaces R7Meeting, R7Notes, R7Draft, R7Phones, and R15Meetings' editing.
@@ -96,8 +97,9 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
   Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Changed again in #9145: on the phone both are rows in the menu that Frapp Intelligence's name opens. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
 - An answer's sources fold into a count under it, which replaces the chips on R11Answer (2026-12-15).
 - Ask opens beside the page, with Full page to widen it (2026-12-15).
-  Changed in #8548 by Paul, 2026-12-22: Full page is gone ("full page is not right for this"). On the web New, a thread and All threads all open in the panel beside the page.
+  Changed in #8548 by Paul, 2026-12-22: Full page is gone ("full page is not right for this"). On the web a thread and All threads open in the panel beside the page.
 - New is only New: on the web it is the things the member may start, whether or not they have Frapp Intelligence, with no question field and no greeting. This replaces R10New, and the six things to start leave R11Start (2026-12-22, #8548).
+  Changed in #9510, 2027-01-01: on the web they open in a menu under New, not in the panel beside the page.
 - Frapp Intelligence has a row in the chat list with the member's latest threads under it, three on the web and two on the phone. The row starts a new thread (2026-12-21, #8548).
 - Where the boards draw a star for Frapp Intelligence, its wordmark goes instead ([`brand-identity.md` § 2](../brand-identity.md#2-the-mark)) (2026-12-21, #8548).
 

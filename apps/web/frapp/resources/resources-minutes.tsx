@@ -6,7 +6,6 @@ import { useState } from "react";
 import {
   MINUTES_LIST_WORDS as WORDS,
   MINUTES_SHOWN,
-  RESOURCES_WORDS,
   minutesMonths,
   useNowDate,
   type MinutesList,
@@ -18,7 +17,6 @@ import {
 } from "@repo/hooks";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
-import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -49,7 +47,6 @@ export function ResourcesMinutes({
   reads,
   reread,
   onNew,
-  onUpload,
 }: {
   place: ResourcesPlace;
   list: MinutesList;
@@ -65,8 +62,6 @@ export function ResourcesMinutes({
   reread: () => void;
   /** New minutes, for someone who may start some. */
   onNew?: () => void;
-  /** Upload into this folder, for someone who may. */
-  onUpload?: () => void;
 }) {
   const now = useNowDate();
   const router = useRouter();
@@ -130,16 +125,7 @@ export function ResourcesMinutes({
     ) : reads === "failed" ? (
       <ErrorCard title={WORDS.cantLoad} onRetry={reread} />
     ) : (
-      <EmptyPlace
-        place="minutes"
-        onAdd={onNew}
-        also={
-          // New minutes takes the header's place, where Upload was.
-          onNew && onUpload ? (
-            <Button label={RESOURCES_WORDS.upload} onClick={onUpload} />
-          ) : undefined
-        }
-      />
+      <EmptyPlace place="minutes" onAdd={onNew} />
     );
   }
 
@@ -194,7 +180,7 @@ export function ResourcesMinutes({
           />
         </div>
       ) : null}
-      {/* Each series keeps its row and its menu (rename, who can see), and
+      {/* Each series keeps its row and its menu (Rename, Permissions), and
           opens the list for that series alone. */}
       {list.series.length > 0 ? (
         <Section title={WORDS.series} count={list.series.length}>

@@ -342,6 +342,37 @@ const CHAPTER_ID = "chapter-abc";
     });
   });
 
+  it("keeps an upload in the chapter it names, whichever is open when it is sent", async () => {
+    const mockPost = vi.fn().mockResolvedValue({
+      data: {},
+      error: null,
+      response: { ok: true, status: 201 },
+    });
+    const { result } = renderHook(
+      () => ({
+        url: useRequestBackworkUploadUrl(),
+        confirm: useConfirmBackworkUpload(),
+      }),
+      { wrapper: createWrapper({ POST: mockPost }) },
+    );
+    const file = { filename: "test.pdf", content_type: "application/pdf" };
+    const details = {
+      storage_path: "path/to/file",
+      file_hash: "hash123",
+      is_redacted: false,
+    };
+    await result.current.url.mutateAsync({ ...file, chapterId: "began-in" });
+    await result.current.confirm.mutateAsync({
+      ...details,
+      chapterId: "began-in",
+    });
+    const headers = { "x-chapter-id": "began-in" };
+    expect(mockPost.mock.calls).toEqual([
+      ["/v1/backwork/upload-url", { body: file, headers }],
+      ["/v1/backwork", { body: details, headers }],
+    ]);
+  });
+
   describe("useConfirmBackworkUpload", () => {
     it("confirms backwork upload and invalidates queries", async () => {
       const mockData = { id: "res1", status: "success" };

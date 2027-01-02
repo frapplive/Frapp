@@ -106,6 +106,9 @@ export const SystemPermissions = {
   RUSH_RUN_VOTE: 'rush:run_vote',
   RUSH_BID: 'rush:bid',
   RUSH_MANAGE: 'rush:manage',
+  // Post bounties, check proof and pay rush points (#9507). Held through `*`
+  // until a chapter grants it, as `RUSH_RUN_VOTE` is.
+  RUSH_BOUNTIES: 'rush:bounties',
 
   CHAPTER_DOCS_UPLOAD: 'chapter_docs:upload',
   CHAPTER_DOCS_MANAGE: 'chapter_docs:manage',

@@ -75,6 +75,12 @@ export const roleOf = (key: Length) =>
     ? (String(key).slice("line.".length) as TypeRoleName)
     : null;
 export type Radius = keyof typeof radius;
+/**
+ * How far a part hangs off true: a notice pinned by one nail. The same turn
+ * on web and the phone.
+ */
+export const TILTS = { left: "-1.5deg", right: "1.2deg", slight: "-0.6deg" } as const;
+export type Tilt = keyof typeof TILTS;
 
 export type Style = {
   position?: "absolute";
@@ -143,6 +149,8 @@ export type Style = {
   ring?: Colour;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
+  /** Hangs a little off true, as a pinned notice does. */
+  tilt?: Tilt;
   /** A part of words: the type role they are set in, whole. */
   text?: TypeRoleName;
   /**

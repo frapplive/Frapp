@@ -5,13 +5,13 @@ import { statusOf } from "@repo/api-sdk";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   putSignedUpload,
+  type BackworkFields,
   type useConfirmBackworkUpload,
   type useRequestBackworkUploadUrl,
 } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
-import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
 import { SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
@@ -21,6 +21,7 @@ import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { BoxesByPage } from "@/lib/backwork-bulk/geometry";
 import type { PagePreview } from "@/lib/backwork-bulk/pdf";
 import { BulkUploadQueue } from "@/lib/bulk-upload/queue";
+import { type DropAction, dropNotice } from "@/lib/drop-notice";
 
 /**
  * One bulk upload batch per chapter, kept for the life of the tab (#3499).
@@ -34,7 +35,7 @@ import { BulkUploadQueue } from "@/lib/bulk-upload/queue";
  * A batch belongs to one account and one chapter, and ends with them: a
  * chapter switch or sign-out (the chapter store moving; every switch and
  * sign-out control asks first when something would be lost, through
- * `useConfirmDropBulkUploads`), or another account
+ * `useConfirmDropUploads`), or another account
  * signing in in this tab (`FrappProvider`, and `getBulkSession` itself). An
  * ended batch frees its documents, stops uploading, says once how many it
  * dropped (never which), and never warns or toasts again, so the next account
@@ -53,7 +54,7 @@ export type Prepared = {
 };
 
 export type Submission = {
-  fields: BulkFields;
+  fields: BackworkFields;
   boxes: BoxesByPage;
   flatten: boolean;
   /** Saved by "Save the rest", unseen: waits for its page check (#5252). */
@@ -400,7 +401,7 @@ let watchingChapter = false;
  */
 export function getBulkSession(userId: string, chapterId: string): BulkSession {
   // A chapter change ends every batch the moment the store moves: the
-  // switcher and sign-out have already asked (`useConfirmDropBulkUploads`), and
+  // switcher and sign-out have already asked (`useConfirmDropUploads`), and
   // their reload mustn't stop on a second, browser leave prompt.
   if (!watchingChapter) {
     watchingChapter = true;
@@ -444,24 +445,15 @@ function unsavedBulkUploads(): number {
   return count;
 }
 
-export type BulkDropAction = "switch" | "sign-out" | "delete-account";
-
 /**
  * What a chapter switch, sign-out or account deletion would drop from Upload
  * backwork, as a sentence for its confirm dialog; null when nothing would be
- * lost. `useConfirmDropBulkUploads` asks with it.
+ * lost. `useConfirmDropUploads` asks with it.
  */
-export function bulkDropNotice(action: BulkDropAction): string | null {
-  const count = unsavedBulkUploads();
-  if (count === 0) return null;
-  const docs =
-    count === 1
-      ? "1 backwork document isn't"
-      : `${count} backwork documents aren't`;
-  const doing = {
-    switch: "Switching chapters",
-    "sign-out": "Signing out",
-    "delete-account": "Deleting your account",
-  }[action];
-  return `${docs} uploaded yet. ${doing} drops ${count === 1 ? "it" : "them"}.`;
+export function bulkDropNotice(action: DropAction): string | null {
+  return dropNotice(
+    unsavedBulkUploads(),
+    ["backwork document", "backwork documents"],
+    action,
+  );
 }

@@ -305,6 +305,8 @@ describe("the composer while a card waits (#8187)", () => {
     expect(free.addsPhotos).toBe(true);
     // Photos waiting grey the rows that make a card.
     expect(at({ target: null, files: 1 }).addsCards).toBe(false);
+    // So does a pick whose photos haven't reached the box.
+    expect(at({ target: null, coming: true }).addsCards).toBe(false);
   });
 
   it('holds Send with "Still editing" while its form is open again', () => {

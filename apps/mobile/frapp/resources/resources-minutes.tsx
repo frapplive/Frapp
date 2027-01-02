@@ -48,6 +48,7 @@ export function ResourcesMinutes({
   onClearFilter,
   reads,
   reread,
+  onNew,
 }: {
   place: ResourcesPlace;
   list: MinutesList;
@@ -61,6 +62,8 @@ export function ResourcesMinutes({
   reads: MinutesReads;
   /** Reads the list again: Write found them already started. */
   reread: () => void;
+  /** New minutes, for someone who may start some. */
+  onNew?: () => void;
 }) {
   const now = useNowDate();
   const minutes = useStartMinutes();
@@ -122,7 +125,7 @@ export function ResourcesMinutes({
     ) : reads === "failed" ? (
       <ErrorCard title={WORDS.cantLoad} onRetry={reread} />
     ) : (
-      <EmptyPlace place="minutes" />
+      <EmptyPlace place="minutes" onAdd={onNew} />
     );
   }
 
@@ -177,7 +180,7 @@ export function ResourcesMinutes({
           />
         </View>
       ) : null}
-      {/* Each series keeps its row and its menu (rename, who can see), and
+      {/* Each series keeps its row and its menu (Rename, Permissions), and
           opens the list for that series alone. */}
       {list.series.length > 0 ? (
         <Section title={WORDS.series} count={list.series.length}>

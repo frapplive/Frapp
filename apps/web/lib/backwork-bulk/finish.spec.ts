@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_BACKWORK_UPLOAD_BYTES } from "@repo/validation";
-import { EMPTY_FIELDS, type BulkFields } from "./fields";
+import { EMPTY_BACKWORK_FIELDS, type BackworkFields } from "@repo/hooks";
 import {
   finishUpload,
   flattenedFileName,
@@ -20,6 +20,11 @@ import type { BoxesByPage } from "./geometry";
 const ORIGINAL: Uint8Array = new TextEncoder().encode("%PDF-1.7 Jane Doe original");
 const FLAT: Uint8Array = new TextEncoder().encode("%PDF-1.7 flattened");
 const DOC = { doc: true };
+/** A batch starts on the common copy, which is also the safe one. */
+const FIRST_FIELDS: BackworkFields = {
+  ...EMPTY_BACKWORK_FIELDS,
+  document_variant: "Student Copy",
+};
 
 /** Compared as text: jsdom's Blob hands back another realm's Uint8Array. */
 async function bytesOf(blob: Blob): Promise<string> {
@@ -44,7 +49,7 @@ function harness(
 }
 
 async function run(
-  fields: Partial<BulkFields>,
+  fields: Partial<BackworkFields>,
   boxes: BoxesByPage,
   deps: FinishDeps<typeof DOC>,
   flatten = false,
@@ -54,7 +59,7 @@ async function run(
     {
       file: new File([ORIGINAL as BlobPart], name, { type: "application/pdf" }),
       prepared: { bytes: ORIGINAL, hash: await sha256Hex(ORIGINAL), doc: DOC },
-      submission: { fields: { ...EMPTY_FIELDS, ...fields }, boxes, flatten },
+      submission: { fields: { ...FIRST_FIELDS, ...fields }, boxes, flatten },
     },
     deps,
   );
@@ -90,7 +95,7 @@ describe("finishUpload", () => {
       {
         file: new File([ORIGINAL as BlobPart], "exam.pdf", { type: "application/pdf" }),
         prepared: { bytes: ORIGINAL, hash: await sha256Hex(ORIGINAL), doc: DOC },
-        submission: { fields: EMPTY_FIELDS, boxes: {}, flatten: false, unchecked: true },
+        submission: { fields: FIRST_FIELDS, boxes: {}, flatten: false, unchecked: true },
       },
       deps,
     );
@@ -283,7 +288,7 @@ describe("finishUpload when a step stalls", () => {
     return {
       file: new File([ORIGINAL as BlobPart], "exam.pdf", { type: "application/pdf" }),
       prepared: { bytes: ORIGINAL, hash: await sha256Hex(ORIGINAL), doc: DOC },
-      submission: { fields: { ...EMPTY_FIELDS, document_variant: "Blank Copy" }, boxes: {}, flatten: false },
+      submission: { fields: { ...FIRST_FIELDS, document_variant: "Blank Copy" }, boxes: {}, flatten: false },
       signal,
     };
   }

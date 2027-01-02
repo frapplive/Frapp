@@ -39,6 +39,8 @@ import {
   SHARED_CONVERSATIONS_KEY,
   type DraftPicks,
 } from "@repo/validation";
+import type { OutboxRow } from "@repo/chat-core/adapters";
+import type { holdMessage } from "@repo/chat-core/chat-client";
 import {
   emptyCache,
   mergeServerRows,
@@ -53,6 +55,7 @@ import {
 } from "@repo/chat-core/types";
 
 const CHANNEL = "channel-1";
+type HoldMessage = typeof holdMessage;
 
 /**
  * Far past `DRAFT_SAVE_DEBOUNCE_MS` (400ms in the hook, not exported).
@@ -96,6 +99,8 @@ const mocks = vi.hoisted(() => {
       };
     }),
     sendMessage: vi.fn(),
+    holdMessage: vi.fn<HoldMessage>(),
+    failHeldMessage: vi.fn(async () => undefined),
     flushOutbox: vi.fn(async () => undefined),
     hydrateOutboxIntoCache: vi.fn(async () => undefined),
     retryOutboxRow: vi.fn<(ctx: unknown, row: unknown) => Promise<void>>(),
@@ -145,6 +150,12 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@repo/hooks/kept-gate", () => ({ useGateOpen: () => gate.open }));
 vi.mock("@repo/chat-core/chat-client", () => ({
   sendMessage: mocks.sendMessage,
+  holdMessage: mocks.holdMessage,
+  failHeldMessage: mocks.failHeldMessage,
+  sendArgsFromOutbox: ({ channelId, body }: OutboxRow) => ({
+    channelId,
+    content: body,
+  }),
   flushOutbox: mocks.flushOutbox,
   hydrateOutboxIntoCache: mocks.hydrateOutboxIntoCache,
   retryOutboxRow: mocks.retryOutboxRow,
@@ -189,10 +200,12 @@ const dismissDeletedMessagePushes = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/notifications/push", () => ({ dismissDeletedMessagePushes }));
 
 vi.mock("./use-chat-runtime", () => ({
-  useChatRuntime: () => mocks.runtime,
+  useChatActionContext: () => mocks.runtime,
   bootChatAdapters: mocks.bootChatAdapters,
 }));
 
+import { failingOnline } from "@repo/chat-core/test/staged-file";
+import { pickedPhoto } from "@/test/picked-photo";
 import { dropAllStagedPhotos } from "./staged-photos";
 import { readTappedChat } from "./tapped-chat";
 import { useChatChannel } from "./use-chat-channel";
@@ -381,9 +394,7 @@ describe("a message written while an earlier send is out (#3464)", () => {
     act(() => {
       result.current.addPhotos([
         {
-          previewUri: "file:///a.jpg",
-          width: 3,
-          height: 4,
+          ...pickedPhoto(),
           upload: (() => new Promise(() => {})) as never,
         },
       ]);
@@ -2020,9 +2031,7 @@ describe("staged photos", () => {
     byteSize: 1000,
   });
   const newPhoto = (name: string, upload: () => Promise<unknown>) => ({
-    previewUri: `file:///${name}`,
-    width: 3,
-    height: 4,
+    ...pickedPhoto(`file:///${name}`),
     upload: upload as never,
   });
 
@@ -2069,7 +2078,20 @@ describe("staged photos", () => {
     expect(started).toEqual([0, 1, 2, 3]);
   });
 
-  it("sends nothing while a photo still uploads: Send waits for it (#8179)", async () => {
+  /** Keeps a message that waits for its photos, as the outbox would. */
+  const keepsHeld = () =>
+    mocks.holdMessage.mockImplementation(async (_ctx, args, files) => ({
+      clientId: args.clientMessageId!,
+      channelId: args.channelId,
+      body: args.content,
+      files,
+      status: "waiting",
+      attempts: 0,
+      queuedAt: 0,
+    }));
+
+  it("lets a message go while its photo is still going up, and posts it once it is in (#9543)", async () => {
+    keepsHeld();
     const gate = deferred<unknown>();
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
@@ -2077,27 +2099,31 @@ describe("staged photos", () => {
       result.current.addPhotos([newPhoto("a.jpg", () => gate.promise)]);
     });
 
-    let queued = true;
+    let gone = false;
     await act(async () => {
-      queued = await result.current.send("formal pics");
+      gone = await result.current.send("formal pics");
     });
-    expect(queued).toBe(false);
+    expect(gone).toBe(true);
+    // Out of the box, with the words, and kept to go up again after a restart.
+    expect(result.current.photos).toEqual([]);
+    expect(mocks.holdMessage).toHaveBeenCalledWith(
+      mocks.runtime.ctx,
+      expect.objectContaining({ content: "formal pics" }),
+      [
+        {
+          attachment: null,
+          local: expect.objectContaining({ uri: "file:///a.jpg" }),
+        },
+      ],
+    );
     expect(mocks.sendMessage).not.toHaveBeenCalled();
-    // Still in the composer, with the words, until it lands.
-    expect(result.current.photos).toMatchObject([{ status: "uploading" }]);
 
     await act(async () => {
       gate.resolve({ status: "attached", attachment: claim("a.jpg") });
     });
-    await act(async () => {
-      queued = await result.current.send("formal pics");
-    });
-    expect(queued).toBe(true);
-    const [, args] = mocks.sendMessage.mock.calls[0] as unknown as [
-      unknown,
-      { attachments: unknown },
-    ];
-    expect(args.attachments).toEqual([claim("a.jpg")]);
+    expect(mocks.sendMessage.mock.calls.map(([, args]) => args)).toMatchObject([
+      { content: "formal pics", attachments: [claim("a.jpg")] },
+    ]);
   });
 
   it("follows each photo's bytes for its ring, in steps, and fills it once in", async () => {
@@ -2149,30 +2175,32 @@ describe("staged photos", () => {
     expect(args.attachments).toEqual([claim("a.jpg")]);
   });
 
-  it("holds the send while a photo is marked failed; the composer says why (#8179)", async () => {
+  it("sends a photo that failed up again with its message (#9543)", async () => {
+    keepsHeld();
+    let attempts = 0;
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
-    await act(async () => {
-      result.current.addPhotos([
-        newPhoto("a.jpg", async () => ({
-          status: "refused",
-          reason: "nope",
-          retryable: false,
-        })),
-      ]);
-    });
+    await act(() =>
+      failingOnline(async () =>
+        result.current.addPhotos([
+          newPhoto("a.jpg", async () =>
+            ++attempts === 1
+              ? { status: "refused", reason: "nope", retryable: true }
+              : { status: "attached", attachment: claim("a.jpg") },
+          ),
+        ]),
+      ),
+    );
     expect(result.current.photos[0]).toMatchObject({
       status: "failed",
       reason: "nope",
     });
-    let queued = true;
     await act(async () => {
-      queued = await result.current.send("hi");
+      await result.current.send("hi");
     });
-    expect(queued).toBe(false);
-    expect(mocks.sendMessage).not.toHaveBeenCalled();
-    // The shared composer model says it over the box, with Send grey.
-    expect(result.current.sendError).toBeNull();
+    expect(mocks.sendMessage.mock.calls.map(([, args]) => args)).toMatchObject([
+      { content: "hi", attachments: [claim("a.jpg")] },
+    ]);
   });
 
   it("retries a failed photo with the same upload", async () => {
@@ -2239,6 +2267,26 @@ describe("staged photos", () => {
     expect(result.current.photos).toMatchObject([
       { status: "ready", attachment: claim("a.jpg") },
     ]);
+  });
+
+  it("puts a photo still going up back too, and keeps it going", async () => {
+    mocks.holdMessage.mockRejectedValueOnce(new Error("storage full"));
+    const gate = deferred<unknown>();
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => {
+      result.current.addPhotos([newPhoto("a.jpg", () => gate.promise)]);
+    });
+    await act(async () => {
+      await result.current.send("formal pics");
+    });
+    expect(result.current.draft).toBe("formal pics");
+    expect(result.current.photos).toMatchObject([{ status: "uploading" }]);
+    await act(async () => {
+      gate.resolve({ status: "attached", attachment: claim("a.jpg") });
+    });
+    expect(result.current.photos).toMatchObject([{ status: "ready" }]);
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
   });
 
   it("keeps photos and their progress when the member leaves for another conversation and comes back (#8182)", async () => {

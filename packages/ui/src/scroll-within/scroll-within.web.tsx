@@ -54,7 +54,7 @@ export function scrollWithin(
 }
 
 /** The nearest ancestor that scrolls up and down on its own. */
-function scrollerOf(node: Element): HTMLElement | null {
+export function scrollerOf(node: Element): HTMLElement | null {
   for (let at = node.parentElement; at; at = at.parentElement) {
     const { overflowY } = getComputedStyle(at);
     if (overflowY === "auto" || overflowY === "scroll") return at;

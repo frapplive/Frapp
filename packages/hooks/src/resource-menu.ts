@@ -125,8 +125,7 @@ export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
   unstar: "Unstar",
   pin: "Pin for the chapter",
   unpin: "Unpin for the chapter",
-  // On a file. A folder's says "Who can see and edit" (below).
-  access: "Who can see",
+  access: "Permissions",
   delete: "Delete",
 };
 
@@ -152,7 +151,7 @@ export const RESOURCE_MENU_SYMBOLS = {
   unstar: "unstar",
   pin: "pin",
   unpin: "unpin",
-  access: "people",
+  access: "permissions",
   delete: "delete",
 } as const satisfies Record<ResourceMenuAction, string>;
 
@@ -188,9 +187,6 @@ export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
   access: 2,
   delete: 3,
 };
-
-/** A folder's lists set more than who sees it (R4Menus, R4Access). */
-const FOLDER_ACCESS_LABEL = "Who can see and edit";
 
 function row(
   action: ResourceMenuAction,
@@ -352,7 +348,7 @@ export function folderMenu(
   if (starred !== undefined) rows.push(row(starred ? "unstar" : "star"));
   if (manages) {
     rows.push(row(folder.pinned_at ? "unpin" : "pin"));
-    rows.push(row("access", FOLDER_ACCESS_LABEL));
+    rows.push(row("access"));
   }
   if (manages && !drive) rows.push(row("delete"));
   return rows;

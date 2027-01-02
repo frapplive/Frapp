@@ -77,8 +77,9 @@ const SAY: DetailsSay = {
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
 
+/** A control too wide to stand beside its name goes under it, never cut. */
 const SETTING_ROW_CLASS =
-  "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0";
+  "fr:flex fr:min-h-row fr:flex-wrap fr:items-center fr:justify-between fr:gap-x-3 fr:gap-y-1.5 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0";
 
 /**
  * A channel's details (R15Messages), from the three dots in its header, a
@@ -290,8 +291,8 @@ export function DetailsPane({
             {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
 
-          <SectionHeader title={SIDE_PANE_WORDS.theChannel} />
-          <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
+          <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
+          <Group role="group" aria-label={CHANNEL_SETTINGS_COPY.permissions}>
             <dl className="fr:m-0">
               {access(details.see)}
               {access(details.post)}
@@ -318,11 +319,11 @@ export function DetailsPane({
                 )}
               </ChannelFact>
               {matching?.coming ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
                   <SkeletonWords size="label" width="medium" />
                 </ChannelFact>
               ) : matching ? (
-                <ChannelFact label={CHANNEL_SETTINGS_COPY.access}>
+                <ChannelFact label={CHANNEL_SETTINGS_COPY.matchesCategory}>
                   <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
                     <StatusSymbol {...matching.status} />
                     {matching.match ? (

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
 import { localIsoDate } from "@repo/formatting";
+import { PICKED_FOR_BACKWORK } from "./backwork-upload";
 import {
   DOCUMENT_FILE_TYPE_REFUSAL,
   DOCUMENT_SIZE_REFUSAL,
@@ -23,6 +24,8 @@ import {
   uploadDocumentVersion,
 } from "./document-upload";
 
+// What Backwork's upload hashes a file with.
+vi.mock("expo-crypto", () => ({}));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   captureUiEvent: vi.fn(),
@@ -187,6 +190,25 @@ describe("pickDocumentFile (#3401)", () => {
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
 
+  it("takes up to what it is picked for, and says that limit", async () => {
+    const scan = (size: number) =>
+      filePick({
+        uri: "file:///cache/Scan.pdf",
+        name: "Scan.pdf",
+        mimeType: "application/pdf",
+        size,
+      });
+    scan(40 * 1024 * 1024);
+    await expect(pickDocumentFile(PICKED_FOR_BACKWORK)).resolves.toMatchObject({
+      status: "picked",
+    });
+    scan(101 * 1024 * 1024);
+    await expect(pickDocumentFile(PICKED_FOR_BACKWORK)).resolves.toMatchObject({
+      status: "refused",
+      reason: "Backwork can be up to 100 MB.",
+    });
+  });
+
   it("turns an iPhone HEIC saved to Files into a JPEG, shrunk and sized from disk", async () => {
     const resize = vi.fn();
     const manipulate = vi.mocked(ImageManipulator.manipulate);
@@ -317,6 +339,10 @@ describe("pickDocumentPhoto", () => {
       status: "refused",
       reason: DOCUMENT_SIZE_REFUSAL,
     });
+    // Backwork takes larger files.
+    await expect(pickDocumentPhoto(PICKED_FOR_BACKWORK)).resolves.toMatchObject(
+      { status: "picked" },
+    );
   });
 
   it("asks for photo access in the upload's words", async () => {

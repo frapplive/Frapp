@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
+import { pickedPhoto } from "@/test/picked-photo";
 import type { AttachmentPickResult } from "./attachment-upload";
 import {
+  arePhotosComing,
   beginPhotoPick,
   dropAllStagedPhotos,
   isPickingPhotos,
@@ -39,10 +42,11 @@ function photo(name: string) {
     return new Promise<AttachmentPickResult>((resolve) => (settle = resolve));
   });
   return {
-    picked: { previewUri: name, width: 1, height: 1, upload, cancel },
+    picked: { ...pickedPhoto(name), upload, cancel },
     upload,
     cancel,
     aborted: () => signal?.aborted,
+    end: (result: AttachmentPickResult) => settle(result),
     settle: async (result: AttachmentPickResult) => {
       settle(result);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -119,7 +123,9 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
   it("tries a failed photo again once, however often it is asked", async () => {
     const one = photo("1");
     stage(GENERAL, one);
-    await one.settle({ status: "refused", reason: "No.", retryable: true });
+    await failingOnline(async () =>
+      one.end({ status: "refused", reason: "No.", retryable: true }),
+    );
     const { key } = stagedPhotosIn(GENERAL)[0]!;
     retryStagedPhoto(key);
     retryStagedPhoto(key);
@@ -148,12 +154,19 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
     const first = beginPhotoPick(GENERAL);
     expect(heard).toHaveBeenCalledWith(GENERAL);
     const second = beginPhotoPick(GENERAL);
-    first();
+    first.coming();
+    first.done();
     expect(isPickingPhotos(GENERAL)).toBe(true);
+    expect(arePhotosComing(GENERAL)).toBe(false);
     heard.mockClear();
-    second();
+    second.coming();
+    expect(heard).toHaveBeenCalledWith(GENERAL);
+    expect(arePhotosComing(GENERAL)).toBe(true);
+    heard.mockClear();
+    second.done();
     expect(heard).toHaveBeenCalledWith(GENERAL);
     expect(isPickingPhotos(GENERAL)).toBe(false);
+    expect(arePhotosComing(GENERAL)).toBe(false);
     stop();
   });
 });

@@ -42,7 +42,11 @@ import { useRouter } from "@repo/ui/web/page-move";
  * one-shot mark, so leaving replaces the address and Back never opens it
  * again.
  */
-export function NewMinutesPane({ onBack }: { onBack: () => void }) {
+export function NewMinutesPane({
+  back,
+}: {
+  back: { to: string; onBack: () => void };
+}) {
   const router = useRouter();
   const choices = useNewMinutes();
   const [older, setOlder] = useState(false);
@@ -60,7 +64,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
     <Pane aria-label={WORDS.heading}>
       <PaneHeader
         title={WORDS.heading}
-        back={{ to: WORDS.backTo, onBack }}
+        back={back}
         action={
           <Button
             label={WORDS.write}

@@ -1,18 +1,24 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { isPlayableVideo, isViewableImage } from "@repo/chat-core/attachments";
+import { ownCopyOf } from "@repo/chat-core/sending-files";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatBytes, formatTimer } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { isPdfAttachment } from "@repo/hooks/preview-kind";
 import {
   FilesFailed,
+  type FileUpload,
+  fileUpload,
   MessageFile,
   MessageFiles,
   MessagePhoto,
   MessagePhotos,
 } from "@repo/ui/web/message-files";
+import { sendingFiles } from "@/lib/chat/sending-files";
+import { type StagedFile, stagedFiles } from "@/lib/chat/staged-files";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { MessageFileViewer } from "./file-viewer";
 import {
   FILE_ROW_ATTRIBUTE,
@@ -21,6 +27,10 @@ import {
   type PhotoSender,
 } from "./photo-viewer";
 
+const isMediaType = (type: string | null) =>
+  isViewableImage(type) || isPlayableVideo(type);
+const isMedia = (file: MessageAttachment) => isMediaType(file.content_type);
+
 /**
  * A message's photos, videos and files (R6Chat): photos and videos side by
  * side as squares, a lone one at its own shape, and a file as a row with its
@@ -28,13 +38,14 @@ import {
  * as WhatsApp and iMessage draw one. The links are signed per request and
  * fetched for every message on screen in one batch (`useMessageAttachments`).
  *
+ * The sender's own draw from this tab while they go up, each under a ring of
+ * its own (#9543), and after (`sendingFiles.filesOf`), so what was just sent
+ * never waits to be downloaded back.
+ *
  * A photo opens large in the viewer (R15Messages), with Download and a "..."
  * holding Reply and Go to message (#8280); a video opens there too and plays.
  * A PDF opens large to read (`./file-viewer`), and any other file downloads.
  */
-const isMedia = (file: MessageAttachment) =>
-  isViewableImage(file.content_type) || isPlayableVideo(file.content_type);
-
 export function MessageAttachments({
   message,
   own = false,
@@ -42,6 +53,7 @@ export function MessageAttachments({
   sender,
   onReply,
   onGoTo,
+  onRetry,
 }: {
   message: ChatMessage;
   /** The viewer's own bubble: on the right. */
@@ -54,6 +66,8 @@ export function MessageAttachments({
   onReply?: () => void;
   /** The viewer's Go to message. */
   onGoTo?: () => void;
+  /** Sends up again what didn't go: the press on a file that failed. */
+  onRetry?: () => void;
 }) {
   const query = useMessageAttachments(
     message.channel_id,
@@ -63,7 +77,17 @@ export function MessageAttachments({
   const [openId, setOpenId] = useState<string | null>(null);
   const close = useCallback(() => setOpenId(null), []);
   const [readingId, setReadingId] = useState<string | null>(null);
+  const mine = useSyncExternalStore(
+    stagedFiles.subscribe,
+    () => sendingFiles.filesOf(message.client_message_id),
+    () => sendingFiles.filesOf(null),
+  );
   if (!confirmed || query.isPending) {
+    if (mine.length === message.attachment_count) {
+      return <FilesGoing files={mine} own={own} onRetry={onRetry} />;
+    }
+    // The tab that had them closed, so no picture is coming.
+    if (message._final) return null;
     return (
       <MessageFiles sending={message._status === "pending"}>
         <MessagePhotos own={own}>
@@ -93,6 +117,7 @@ export function MessageAttachments({
             <Photo
               key={photo.id}
               photo={photo}
+              local={ownCopyOf(mine, photo)}
               alone={media.length === 1}
               onOpen={() => setOpenId(photo.id)}
             />
@@ -136,20 +161,88 @@ export function MessageAttachments({
   );
 }
 
+/** The sender's own files, from this tab, until the server's are read. */
+function FilesGoing({
+  files,
+  own,
+  onRetry,
+}: {
+  files: readonly StagedFile[];
+  own: boolean;
+  onRetry?: () => void;
+}) {
+  const { isOffline } = useNetwork();
+  const uploadOf = (file: StagedFile) =>
+    fileUpload(file, { offline: isOffline, onRetry });
+  const media = files.filter(({ contentType }) => isMediaType(contentType));
+  return (
+    <MessageFiles>
+      {media.length > 0 ? (
+        <MessagePhotos own={own}>
+          {media.map((file) => (
+            <GoingPhoto
+              key={file.key}
+              file={file}
+              alone={media.length === 1}
+              upload={uploadOf(file)}
+            />
+          ))}
+        </MessagePhotos>
+      ) : null}
+      {files
+        .filter((file) => !media.includes(file))
+        .map((file) => (
+          <MessageFile
+            key={file.key}
+            own={own}
+            name={file.filename}
+            size={formatBytes(file.byteSize)}
+            upload={uploadOf(file)}
+          />
+        ))}
+    </MessageFiles>
+  );
+}
+
+function GoingPhoto({
+  file,
+  alone,
+  upload,
+}: {
+  file: StagedFile;
+  alone: boolean;
+  upload: FileUpload;
+}) {
+  const { width, height } = file;
+  return (
+    <MessagePhoto
+      name={file.filename}
+      whole={alone && width && height ? { width, height } : null}
+      length={file.seconds != null ? formatTimer(file.seconds) : null}
+      upload={upload}
+    >
+      {file.previewUrl ? <Picture src={file.previewUrl} /> : null}
+    </MessagePhoto>
+  );
+}
+
 function Photo({
   photo,
+  local,
   alone,
   onOpen,
 }: {
   photo: MessageAttachment;
+  /** The sender's own copy, where this tab still has it. */
+  local: StagedFile | undefined;
   alone: boolean;
   onOpen: () => void;
 }) {
   const video = isPlayableVideo(photo.content_type);
   // A video's tile is its first frame, never the video itself.
-  const src = video
-    ? photo.preview_url
-    : photo.preview_url || photo.download_url;
+  const src =
+    local?.previewUrl ??
+    (video ? photo.preview_url : photo.preview_url || photo.download_url);
   const { width, height } = photo;
   return (
     <MessagePhoto
@@ -164,15 +257,19 @@ function Photo({
       }
       onOpen={onOpen}
     >
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that.
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          className="fr:block fr:size-full fr:object-cover"
-        />
-      ) : null}
+      {src ? <Picture src={src} /> : null}
     </MessagePhoto>
+  );
+}
+
+function Picture({ src }: { src: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- this tab's own file, or a signed storage URL that expires within the hour; Next's optimiser would cache it past that.
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      className="fr:block fr:size-full fr:object-cover"
+    />
   );
 }

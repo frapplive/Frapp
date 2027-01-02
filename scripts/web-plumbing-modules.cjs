@@ -138,6 +138,12 @@ const WEB_PLUMBING_MODULES = [
   "photo-upload",
   "chat/clipboard-files",
   "chat/chat-upload",
+  // The files this tab is uploading, in a box or in a message sent before they
+  // were up (#9543), which a sign-out and a chapter switch end, and what either
+  // would drop, in the words Bulk upload's own question uses too.
+  "chat/staged-files",
+  "chat/sending-files",
+  "drop-notice",
   // Your profile photo, stored at 512 because every face draws it smaller
   // (#2912; #7437, Profile's Change photo). One downscale for both trees,
   // so a photo set from either is the same file. It imports only
@@ -194,13 +200,11 @@ const WEB_PLUMBING_MODULES = [
   // batch per tab whichever app is showing, so these are one
   // implementation, not a copy per tree.
   "backwork-zip",
-  "parse-guarded-int",
   "bulk-upload/queue",
   "bulk-upload/stall",
   "bulk-upload/hash",
   "bulk-upload/collect-files",
   "backwork-bulk/session",
-  "backwork-bulk/fields",
   "backwork-bulk/finish",
   "backwork-bulk/geometry",
   "backwork-bulk/pdf",

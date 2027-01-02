@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   upload: vi.fn(),
 }));
 
+const HOUSE_ID = vi.hoisted(() => "folder-house");
+
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -33,7 +35,13 @@ vi.mock("@repo/hooks", async () => {
     typeof import("@repo/hooks/resources-fixtures")
   >("@repo/hooks/resources-fixtures");
   const data = resourcesDataFixture({
-    folders: [folderRow("House", { my_level: "manage", my_can_add: true })],
+    folders: [
+      folderRow("House", {
+        id: HOUSE_ID,
+        my_level: "manage",
+        my_can_add: true,
+      }),
+    ],
     documents: [],
     viewer: { manages: true, uploads: true },
     over: { error: undefined },
@@ -71,11 +79,11 @@ describe("the phone's Upload Type", () => {
     act(() => tree?.unmount());
     tree = undefined;
   });
-  const draw = async () => {
+  const draw = async (folder = "House") => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourceUploadScreen folder="House" onClose={vi.fn()} />
+          <ResourceUploadScreen folder={folder} onClose={vi.fn()} />
         </FrappUi>,
       );
     });
@@ -113,6 +121,17 @@ describe("the phone's Upload Type", () => {
     expect(state.upload).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ folder: "House", documentType: "Budget" }),
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it("files into the folder it was opened from, by its id too", async () => {
+    await draw(HOUSE_ID);
+    await sendOne();
+    expect(state.upload).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ folder: "House" }),
       expect.anything(),
       undefined,
     );
