@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
@@ -14,6 +14,11 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { recordAt } from "../shell/opens-as";
+import { bidVoteAddress, PLACE_PATHS, prospectAddress } from "../shell/pages";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { ProspectPane } from "./prospect-pane";
 
 /**
@@ -47,7 +52,6 @@ const state = vi.hoisted(() => ({
   different: vi.fn(),
   onLinked: undefined as ((remainingId: string) => void) | undefined,
   onRefused: undefined as ((error: unknown) => void) | undefined,
-  replaceAddress: vi.fn(),
 }));
 
 const query = (data: unknown) => ({
@@ -170,10 +174,7 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
     return { mutate: state.different, isPending: false };
   },
 }));
-vi.mock("@/lib/address/address", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/address/address")>()),
-  replaceAddress: state.replaceAddress,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/hooks/kept-drafts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/kept-drafts")>()),
   readKeptDraft: () => undefined,
@@ -269,19 +270,27 @@ const onMove = vi.fn();
 function renderPane(
   permissions = ALL,
   candidate: RushPipelineCandidate = prospect(),
+  stages = STAGES,
 ) {
-  return render(
-    <ProspectPane
-      candidate={candidate}
-      stages={STAGES}
-      tags={[]}
-      access={rushPipelineAccess(permissions)}
-      staleDays={7}
-      today={TODAY}
-      onMove={onMove}
-      onClose={vi.fn()}
-    />,
-  );
+  return inShell({
+    at: prospectAddress(candidate.id),
+    draw: ({ address }) =>
+      recordAt(address)?.kind === "prospect" ? (
+        <ProspectPane
+          candidate={candidate}
+          stages={stages}
+          tags={[]}
+          access={rushPipelineAccess(permissions)}
+          staleDays={7}
+          today={TODAY}
+          onMove={onMove}
+        />
+      ) : (
+        <Pane>
+          <PaneHeader title={address} />
+        </Pane>
+      ),
+  });
 }
 
 beforeEach(() => {
@@ -307,6 +316,7 @@ describe("ProspectPane", () => {
         bid_votes: [
           {
             name_id: "n1",
+            vote_id: "v1",
             result: "passed",
             closed_at: daysAgo(1, 20).toISOString(),
             viewer_sees_names: false,
@@ -346,6 +356,42 @@ describe("ProspectPane", () => {
         "Cole Hartman",
       ),
     ).toBeInTheDocument();
+
+    // And on to the vote, by itself, whose arrow comes back to them.
+    await userEvent.click(screen.getByRole("button", { name: "Open vote" }));
+    const vote = screen.getByRole("heading", { name: bidVoteAddress("v1") });
+    expect(spotOf(vote)).toBe("middle");
+    await userEvent.click(
+      within(vote.closest("header")!).getByRole("button", { name: /^Back to/ }),
+    );
+    await waitFor(() => expect(screen.getByText(line)).toBeVisible());
+    expect(shown()).toMatchObject({
+      address: prospectAddress("p1"),
+      over: { address: PLACE_PATHS.recruitment },
+    });
+  });
+
+  it("offers no way to the vote where the viewer has no part in one", async () => {
+    renderPane(
+      ALL.filter((key) => key !== "rush:vote"),
+      prospect({
+        bid_votes: [
+          {
+            name_id: "n1",
+            vote_id: "v1",
+            result: "passed",
+            closed_at: daysAgo(1, 20).toISOString(),
+            viewer_sees_names: true,
+            names_seen_by: "everyone",
+          },
+        ],
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /The chapter voted/ }),
+    );
+    expect(screen.getByRole("dialog", { name: "Who voted" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Open vote" })).toBeNull();
   });
 
   it("lists what has happened, newest first, apart from what members say", () => {
@@ -998,17 +1044,10 @@ describe("ProspectPane's closing (R15Recruit, 3G5)", () => {
   it("moves a closed prospect between closed stages from More", async () => {
     const user = userEvent.setup();
     const stages = [...STAGES, stage("withdrew", "Withdrew", 5, "closed")];
-    render(
-      <ProspectPane
-        candidate={prospect({ stage: "closed", closed_reason: "no_response" })}
-        stages={stages}
-        tags={[]}
-        access={rushPipelineAccess(ALL)}
-        staleDays={7}
-        today={TODAY}
-        onMove={onMove}
-        onClose={vi.fn()}
-      />,
+    renderPane(
+      ALL,
+      prospect({ stage: "closed", closed_reason: "no_response" }),
+      stages,
     );
     await user.click(
       screen.getByRole("button", { name: "More for Owen Bradley" }),
@@ -1125,7 +1164,7 @@ describe("ProspectPane's possible duplicate (#5985)", () => {
     expect(state.merge).toHaveBeenCalledWith("p2");
     act(() => state.onLinked?.("p1"));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(state.replaceAddress).toHaveBeenCalledWith({ prospect: "p1" });
+    expect(shown().address).toBe(prospectAddress("p1"));
   });
 
   it("drops the question with Different people, and says a refusal", async () => {

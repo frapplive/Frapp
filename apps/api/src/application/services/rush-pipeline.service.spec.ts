@@ -826,6 +826,7 @@ describe('RushPipelineService', () => {
           [
             {
               name_id: 'n1',
+              vote_id: 'vote-1',
               result: 'not_passed',
               closed_at: '2026-11-20T02:00:00.000Z',
               viewer_sees_names: false,
@@ -833,6 +834,7 @@ describe('RushPipelineService', () => {
             },
             {
               name_id: 'n2',
+              vote_id: 'vote-1',
               result: 'passed',
               closed_at: '2026-11-27T02:00:00.000Z',
               viewer_sees_names: false,
@@ -843,6 +845,7 @@ describe('RushPipelineService', () => {
         ]);
         expect((await votesFor({ runsVotes: true }))[0][1]).toEqual({
           name_id: 'n2',
+          vote_id: 'vote-1',
           result: 'passed',
           closed_at: '2026-11-27T02:00:00.000Z',
           yes_count: 39,
@@ -886,6 +889,7 @@ describe('RushPipelineService', () => {
         const [[entered]] = await votesFor({ runsVotes: true });
         expect(entered).toEqual({
           name_id: 'n1',
+          vote_id: 'vote-1',
           result: 'passed',
           closed_at: '2026-11-20T02:00:00.000Z',
           viewer_sees_names: false,

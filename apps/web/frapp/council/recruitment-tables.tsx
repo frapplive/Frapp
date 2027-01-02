@@ -22,6 +22,7 @@ import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { Link } from "@repo/ui/web/page-move";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import {
@@ -33,6 +34,10 @@ import {
   TableNothing,
   tableRowClass,
 } from "../ui/table";
+import {
+  candidateAddress,
+  recruitingChapterAddress,
+} from "./recruitment-address";
 
 export type ChaptersById = ReadonlyMap<string, CouncilChapterCounts>;
 
@@ -57,9 +62,7 @@ const MARKS_SHOWN = 4;
 
 /**
  * Everyone on the council's list: who they are, the chapters they picked, and
- * the day they signed up. A press on the name opens them beside it. `onOpen`
- * keeps its identity while the list is typed in and sorted, or every row is
- * drawn again.
+ * the day they signed up. A press on the name opens them.
  */
 export function CandidateTable({
   candidates,
@@ -67,7 +70,7 @@ export function CandidateTable({
   sort,
   onSortChange,
   openId,
-  onOpen,
+  asked,
 }: {
   /** Already narrowed and sorted by the page. */
   candidates: readonly CouncilCandidate[];
@@ -75,7 +78,8 @@ export function CandidateTable({
   sort: CouncilSort;
   onSortChange: (sort: CouncilSort) => void;
   openId: string | null;
-  onOpen: (id: string) => void;
+  /** The season asked for by name, which its links keep. */
+  asked: string | null;
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const shows = (column: keyof typeof CANDIDATE_FOLDS) =>
@@ -111,7 +115,7 @@ export function CandidateTable({
               classYear={shows("classYear")}
               picked={shows("picked")}
               signedUp={shows("signedUp")}
-              onOpen={onOpen}
+              asked={asked}
             />
           ))}
         </tbody>
@@ -131,17 +135,18 @@ const CandidateRow = memo(function CandidateRow({
   classYear,
   picked,
   signedUp,
-  onOpen,
+  asked,
 }: {
   candidate: CouncilCandidate;
   chapters: ChaptersById;
-  /** Open beside the list. */
+  /** Open over the list. */
   current: boolean;
   /** Whether each foldable column is drawn. */
   classYear: boolean;
   picked: boolean;
   signedUp: boolean;
-  onOpen: (id: string) => void;
+  /** The season asked for by name, which its links keep. */
+  asked: string | null;
 }) {
   const name = councilCandidateName(candidate);
   const paint = useMemberAvatarPaint();
@@ -154,7 +159,10 @@ const CandidateRow = memo(function CandidateRow({
       <TableCell wide>
         <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
           <Face size="medium" name={name} tint={paint(candidate.id, null)} />
-          <TableName track="Open candidate" onOpen={() => onOpen(candidate.id)}>
+          <TableName
+            track="Open candidate"
+            href={candidateAddress(candidate.id, asked)}
+          >
             {name}
           </TableName>
         </span>
@@ -198,20 +206,21 @@ function Picked({
 
 /**
  * The member chapters by how many people picked them. A press
- * on one opens its candidates beside the table.
+ * on one opens its candidates.
  */
 export function ChapterTable({
   chapters,
   ended,
   openId,
-  onOpen,
+  asked,
 }: {
   /** Already narrowed and sorted by the page. */
   chapters: readonly CouncilChapterCounts[];
   /** The season has closed: its bids are counted, not out. */
   ended: boolean;
   openId: string | null;
-  onOpen: (id: string) => void;
+  /** The season asked for by name, which its links keep. */
+  asked: string | null;
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const roomy = width === null || width >= size.paneNarrow;
@@ -252,7 +261,10 @@ export function ChapterTable({
                     <span className="fr:min-w-0">
                       <TableName
                         track="Open chapter"
-                        onOpen={() => onOpen(chapter.chapter_id)}
+                        href={recruitingChapterAddress(
+                          chapter.chapter_id,
+                          asked,
+                        )}
                       >
                         {chapter.name}
                       </TableName>
@@ -312,13 +324,12 @@ const JOINED_SHOWN = 5;
 export function JoinedByChapter({
   chapters,
   candidates,
-  onOpenCandidate,
-  onOpenChapter,
+  asked,
 }: {
   chapters: readonly CouncilChapterCounts[];
   candidates: readonly CouncilCandidate[];
-  onOpenCandidate: (id: string) => void;
-  onOpenChapter: (id: string) => void;
+  /** The season asked for by name, which its links keep. */
+  asked: string | null;
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const paint = useMemberAvatarPaint();
@@ -343,7 +354,7 @@ export function JoinedByChapter({
               <h2 className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1">
                 <TableName
                   track="Open chapter"
-                  onOpen={() => onOpenChapter(chapter.chapter_id)}
+                  href={recruitingChapterAddress(chapter.chapter_id, asked)}
                 >
                   {chapter.name}
                 </TableName>
@@ -369,7 +380,7 @@ export function JoinedByChapter({
                     <li key={candidate.id}>
                       <Tile
                         track="Open candidate"
-                        onOpen={() => onOpenCandidate(candidate.id)}
+                        href={candidateAddress(candidate.id, asked)}
                         lead={
                           <Face
                             size="small"
@@ -388,7 +399,7 @@ export function JoinedByChapter({
                     <Tile
                       quiet
                       track="Open chapter"
-                      onOpen={() => onOpenChapter(chapter.chapter_id)}
+                      href={recruitingChapterAddress(chapter.chapter_id, asked)}
                     >
                       {WORDS.more(joined.length - shown.length)}
                     </Tile>
@@ -407,22 +418,21 @@ function Tile({
   lead,
   quiet = false,
   track,
-  onOpen,
+  href,
   children,
 }: {
   lead?: ReactNode;
   quiet?: boolean;
   track: string;
-  onOpen: () => void;
+  href: string;
   children: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Link
+      href={href}
       {...pressAttributes(track)}
       className={cn(
-        "fr:flex fr:min-h-row-compact fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border fr:border-line fr:px-3 fr:text-left fr:text-label fr:hover:bg-fill-hover",
+        "fr:flex fr:min-h-row-compact fr:w-full fr:items-center fr:gap-2.5 fr:rounded-control fr:border fr:border-line fr:px-3 fr:text-label fr:no-underline fr:hover:bg-fill-hover",
         quiet
           ? "fr:bg-transparent fr:text-text-muted"
           : "fr:bg-raised fr:text-text",
@@ -431,6 +441,6 @@ function Tile({
     >
       {lead}
       <span className="fr:min-w-0 fr:truncate">{children}</span>
-    </button>
+    </Link>
   );
 }

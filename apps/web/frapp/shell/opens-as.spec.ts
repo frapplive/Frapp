@@ -55,6 +55,8 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   ["/profile?open=points", "profile  side", "/members"],
   ["/rush?view=signups&prospect=p1", "prospect p1 side", "/rush?view=signups"],
   ["/rush?vote=v1", "bid-vote v1 alone", "/rush"],
+  ["/rush?view=signups&code=l1", "signup-code l1 side", "/rush?view=signups"],
+  ["/rush?view=signups&form=1", "signup-form 1 middle", "/rush?view=signups"],
   [
     "/recruitment?season=s1&candidate=c1",
     "candidate c1 side",
@@ -65,6 +67,16 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   [
     "/council-events?council-event=v1",
     "council-event v1 side",
+    "/council-events",
+  ],
+  [
+    "/council-events?council-event=v1&edit=1",
+    "edit-council-event v1 middle",
+    "/council-events?council-event=v1",
+  ],
+  [
+    "/council-events?new=1&day=2026-08-04",
+    "new-council-event  middle",
     "/council-events",
   ],
   [

@@ -5,10 +5,10 @@ import { drawQr } from "@repo/formatting/qr";
 import { failureLine } from "@repo/hooks/error-copy";
 import { FORM_CODE_WORDS as WORDS } from "@repo/hooks/form-code";
 import { CONTROL_WORDS, interestFormPath } from "@repo/validation";
-import { CodePane } from "./code-pane";
+import { FormCodeCard } from "./form-code";
 
 /**
- * A sign-up code beside Sign-ups (R14Signups, #6457 step 3G6): its code
+ * A sign-up code's card (R14Signups, #6457 step 3G6): its code
  * carries the form's address (`interestFormPath` on this origin), Copy link
  * copies the same, Full screen gives it the window, Print opens the page made
  * for it and Save keeps it as a picture.
@@ -48,7 +48,7 @@ vi.mock("@repo/ui/web/copy", async () => {
 });
 
 const CODE = {
-  id: "l1",
+  labelId: "l1",
   name: "Quad table",
   path: interestFormPath("k3mz8qpt2a", "quad-table"),
 };
@@ -63,9 +63,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("CodePane", () => {
+describe("FormCodeCard", () => {
   it("draws the code for its full address, and copies the same", async () => {
-    render(<CodePane code={CODE} onClose={vi.fn()} />);
+    render(<FormCodeCard {...CODE} />);
     const code = screen.getByRole("img", { name: WORDS.qrFor("Quad table") });
     expect(code.querySelector("path")).toHaveAttribute(
       "d",
@@ -80,7 +80,7 @@ describe("CodePane", () => {
 
   it("says that the clipboard refused (#8600)", async () => {
     state.write.mockRejectedValueOnce(new Error("refused"));
-    render(<CodePane code={CODE} onClose={vi.fn()} />);
+    render(<FormCodeCard {...CODE} />);
     await press(WORDS.copyLink);
     await waitFor(() =>
       expect(state.toast).toHaveBeenCalledWith(
@@ -93,7 +93,7 @@ describe("CodePane", () => {
     const release = vi.fn();
     const request = vi.fn(() => Promise.resolve({ release }));
     vi.stubGlobal("navigator", { ...navigator, wakeLock: { request } });
-    render(<CodePane code={CODE} onClose={vi.fn()} />);
+    render(<FormCodeCard {...CODE} />);
     await press(WORDS.fullScreen);
     const full = screen.getByRole("dialog");
     expect(full).toHaveTextContent("Theta Delta");
@@ -112,7 +112,7 @@ describe("CodePane", () => {
 
   it("opens the page to print, or says it couldn't be made", async () => {
     state.print.mockResolvedValueOnce("https://files.test/page.pdf");
-    render(<CodePane code={CODE} onClose={vi.fn()} />);
+    render(<FormCodeCard {...CODE} />);
     await press(WORDS.print);
     expect(state.print).toHaveBeenCalledWith("l1");
     expect(state.toast).not.toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe("CodePane", () => {
   });
 
   it("saves the code with the chapter's mark in it, or says it couldn't", async () => {
-    render(<CodePane code={CODE} onClose={vi.fn()} />);
+    render(<FormCodeCard {...CODE} />);
     await press(WORDS.save);
     expect(state.saved).toHaveBeenCalledWith(
       drawQr(URL_IN_FULL, { mark: true }),

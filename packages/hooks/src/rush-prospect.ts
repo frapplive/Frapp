@@ -231,6 +231,8 @@ export type RushBidEvent =
 /** What of a vote's count its line shows this viewer. */
 type RushHistoryVote = {
   nameId: string;
+  /** Missing on a list kept on this device from before the read carried it. */
+  voteId: string | undefined;
   /** Not every member may read the count, so it is drawn with a lock. */
   locked: boolean;
   /** The line opens who gave each answer (`useRushBidVoteNames`). */
@@ -334,6 +336,7 @@ function marksOf(candidate: MarkedCandidate): Dated[] {
         RUSH_BID_VOTE_WORDS.count(counts.yes, counts.no, counts.abstain),
       vote: {
         nameId: vote.name_id,
+        voteId: vote.vote_id,
         locked: counts !== null && vote.names_seen_by !== "everyone",
         opensNames: vote.viewer_sees_names,
       },

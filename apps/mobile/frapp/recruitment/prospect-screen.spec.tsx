@@ -765,6 +765,7 @@ describe("a prospect's bid, marked by hand", () => {
 describe("how the chapter voted on a prospect (#7674)", () => {
   const vote = {
     name_id: "n1",
+    vote_id: "v1",
     result: "not_passed" as const,
     closed_at: new Date(2026, 11, 9, 19).toISOString(),
     viewer_sees_names: false,

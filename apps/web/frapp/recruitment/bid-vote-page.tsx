@@ -19,12 +19,12 @@ import {
 import { RUSH_BID_COLOUR } from "@repo/hooks/rush-people";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { size } from "@repo/theme/tokens";
-import { CONTROL_WORDS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { ProspectCard } from "@repo/ui/web/prospect";
-import { closeAddress } from "@/lib/address/address";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useOpenedFrom } from "../shell/place-address";
+import { useGoToPlace } from "../shell/kept-places";
+import { usePlacePathname } from "../shell/use-address";
 import { attachBidVote } from "../shell/use-bid-vote-live";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { Button } from "@repo/ui/web/button";
@@ -43,16 +43,14 @@ import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
-import { useRouter } from "@repo/ui/web/page-move";
 
-const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
 const FAILURE = "bid-vote-page: line";
 const tell = tellAs(FAILURE);
 const untell = () => clearFailure(FAILURE);
 
 /**
  * The chapter's vote on bids (#7674, `spec/behavior/rush.md` § Voting on
- * bids), at `/rush?vote=<id>` in Recruitment's place: one person at a time
+ * bids), at `/rush?vote=<id>`, a page by itself: one person at a time
  * with the others beside them, then, for a vote that stays open or is over,
  * everybody in a list. Whoever may answer or runs votes can open it, from the
  * bell, Needs you or Recruitment; it needs no way into Recruitment itself.
@@ -60,7 +58,6 @@ const untell = () => clearFailure(FAILURE);
  * What it draws is `rushBidVoteView`'s, the same as the phone's page.
  */
 export function BidVotePage({ voteId }: { voteId: string }) {
-  const router = useRouter();
   const chapter = useCurrentChapter();
   const term = vocab("recruitment", memberViewVocabulary(chapter.data));
   const modules = useChapterModules();
@@ -73,23 +70,14 @@ export function BidVotePage({ voteId }: { voteId: string }) {
     // A docked panel makes the page narrower, not the screen it is on.
     bigScreen: useWholeWindowForm() === "wide",
   });
-  const path = useWayBack(term);
-  const onClose = () => router.push(CHAT_PATH);
+  const back = useBackToChat();
 
   if (page.view && !moduleOff) {
-    return (
-      <Vote
-        key={voteId}
-        view={page.view}
-        page={page}
-        path={path}
-        onClose={onClose}
-      />
-    );
+    return <Vote view={page.view} page={page} back={back} />;
   }
   return (
-    <Pane width="fill">
-      <PaneHeader path={path} title={WORDS.title} onClose={onClose} />
+    <Pane>
+      <PaneHeader back={back} title={WORDS.title} />
       <PaneBody>
         {modules.status === "offline" || modules.status === "error" ? (
           <ErrorCard
@@ -115,35 +103,30 @@ export function BidVotePage({ voteId }: { voteId: string }) {
 }
 
 /**
- * Where the page's back goes: to the page that opened it, else to
- * Recruitment, or to chat for a voter who can't open Recruitment.
+ * The way back for a voter who can't open Recruitment, which a link to the
+ * vote would have gone back to: chat. Everyone else goes back to the page it
+ * was opened from, as the shell's arrow does.
  */
-function useWayBack(term: string): { from: string; onBack: () => void } {
-  const router = useRouter();
-  const from = useOpenedFrom();
+function useBackToChat(): { to: string; onBack: () => void } | undefined {
+  const goTo = useGoToPlace();
   const { data } = useMyPermissions();
-  if (from) {
-    const home = from.path === PLACE_PATHS.recruitment;
-    return { from: home ? term : from.title, onBack: from.goBack };
-  }
-  return !data || rushPipelineAccess(data.permissions).view
-    ? { from: term, onBack: () => closeAddress([VOTE_PARAM]) }
-    : {
-        from: shellPage(CHAT_PATH).title,
-        onBack: () => router.push(CHAT_PATH),
-      };
+  const overRecruitment = usePlacePathname() === PLACE_PATHS.recruitment;
+  if (!overRecruitment || !data) return undefined;
+  if (rushPipelineAccess(data.permissions).view) return undefined;
+  return {
+    to: shellPage(CHAT_PATH).title,
+    onBack: () => goTo(CHAT_PATH),
+  };
 }
 
 function Vote({
   view,
   page,
-  path,
-  onClose,
+  back,
 }: {
   view: RushBidVoteView;
   page: RushBidVotePage;
-  path: { from: string; onBack: () => void };
-  onClose: () => void;
+  back: ReturnType<typeof useBackToChat>;
 }) {
   const { hold } = usePaidWriteHold();
   const { ref, width } = useElementWidth<HTMLDivElement>();
@@ -169,9 +152,9 @@ function Vote({
   };
 
   return (
-    <Pane width="fill">
+    <Pane>
       <PaneHeader
-        path={path}
+        back={back}
         title={view.titleLine}
         // With no room beside the title, the runner's action is behind "...".
         more={
@@ -196,7 +179,6 @@ function Vote({
             />
           ) : undefined
         }
-        onClose={onClose}
       />
       <div ref={ref} className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
         {stage ? (

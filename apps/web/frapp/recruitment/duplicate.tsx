@@ -11,7 +11,7 @@ import {
   useRushDuplicate,
   type RushCompareProps,
 } from "@repo/hooks/rush-duplicate";
-import { replaceAddress } from "@/lib/address/address";
+import { useAddress } from "../shell/use-address";
 import { Button } from "@repo/ui/web/button";
 import { CompareTable } from "@repo/ui/web/compare-table";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
@@ -75,9 +75,10 @@ export function DuplicateCard({
  */
 function CompareDialog(props: RushCompareProps) {
   const faces = useMemberDisplayNames();
+  const { replace } = useAddress();
   const compare = useRushCompare({
     ...props,
-    onOpen: (id) => replaceAddress({ [WEB_ADDRESS_PARAMS.rush.prospect]: id }),
+    onOpen: (id) => replace({ [WEB_ADDRESS_PARAMS.rush.prospect]: id }),
     failed,
   });
   const { pair, onClose } = props;

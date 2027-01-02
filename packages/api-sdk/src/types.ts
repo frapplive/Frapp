@@ -18149,6 +18149,11 @@ export interface components {
             names_seen_by: "nobody" | "runner" | "everyone" | null;
             /** Format: uuid */
             name_id: string;
+            /**
+             * Format: uuid
+             * @description The vote it was settled in (`GET /v1/rush/bid-votes/{id}`).
+             */
+            vote_id: string;
         };
         RushPipelineCandidateDto: {
             /** Format: uuid */

@@ -358,6 +358,8 @@ export function finish(
   { opener }: { opener?: RecordKind } = {},
 ): void {
   const now = readScreen();
+  // Already left, for a page that may have taken its pane: that one stays.
+  if (key !== null && !screenIn(now, key)) return;
   const pane = shownIn(key);
   const from = pane.from ?? pane.over;
   if (pane !== now) {

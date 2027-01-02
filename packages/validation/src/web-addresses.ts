@@ -121,11 +121,18 @@ export const WEB_ADDRESS_PARAMS = {
     extension: "extension",
   },
   members: { tab: "tab", member: "member", sort: "sort" },
-  // `vote` is a vote on bids, in the page's place (#7674).
-  rush: { view: "view", prospect: "prospect", vote: "vote" },
-  // A council's Recruitment (#8788): the candidate or the chapter beside it.
+  // `vote` is a vote on bids, a page by itself (#7674). `code` is one of the
+  // sign-up form's codes, and `form=1` the form itself.
+  rush: {
+    view: "view",
+    prospect: "prospect",
+    vote: "vote",
+    code: "code",
+    form: "form",
+  },
+  // A council's Recruitment (#8788): a candidate or a chapter at its side.
   // `season` is the season it is read in, once one is picked by name, and
-  // `form=1` is the council's own sign-up form (#8802), in the list's place.
+  // `form=1` is the council's own sign-up form (#8802), a page by itself.
   councilRecruitment: {
     candidate: "candidate",
     chapter: "chapter",
@@ -134,14 +141,14 @@ export const WEB_ADDRESS_PARAMS = {
   },
   // A council's Chapters (#8307): one of them beside the list (#9148).
   councilChapters: { chapter: "chapter" },
-  // A council's Calendar (#8909): an event in the page's place, one
-  // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
-  // not `event`, which opens beside a chapter's Calendar
-  // (`place-address.ts` goes by the name).
+  // A council's Calendar (#8909): an event at its side, one chapter's people
+  // at that event, the event's Edit (`edit=1`), and the day a new one is for
+  // (`?new=1&day=`).
   councilEvents: {
     event: COUNCIL_EVENT_PARAM,
     chapter: "chapter",
     edit: "edit",
+    day: "day",
   },
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
@@ -748,7 +755,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/rush",
     params: Object.values(P.rush),
-    ids: [P.rush.prospect, P.rush.vote],
+    ids: [P.rush.prospect, P.rush.vote, P.rush.code],
+    frappMissing: {
+      [P.rush.code]:
+        "The phone shows a sign-up code from Sign-ups itself, so a link to one stays a web page there.",
+    },
     // One prospect (3G8, #7501), and one vote on bids (#7674).
     frapp: [
       {

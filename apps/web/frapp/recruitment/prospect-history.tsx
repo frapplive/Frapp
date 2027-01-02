@@ -48,12 +48,16 @@ const symbolOf = (mark: RushHistoryMark): SymbolName => {
 /**
  * What has happened with them, the newest first. A vote's count has a lock
  * unless every member may read it, and where its names may be read too, the
- * line has people at its end and opens who gave each answer beside it.
+ * line has people at its end and opens who gave each answer beside it, with
+ * the way to the vote.
  */
 export function ProspectHistory({
   items,
+  opensVotes,
 }: {
   items: readonly RushHistoryItem[];
+  /** The viewer may open the vote a result came from. */
+  opensVotes: boolean;
 }) {
   const shown = useRushNewest(items, "first");
   return (
@@ -88,6 +92,7 @@ export function ProspectHistory({
               ? (drawn) => (
                   <BidVoteNamesPopover
                     nameId={vote.nameId}
+                    voteId={opensVotes ? vote.voteId : undefined}
                     trigger={
                       <CardPress
                         track="Bid vote: who voted"

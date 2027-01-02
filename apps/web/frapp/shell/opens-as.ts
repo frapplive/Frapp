@@ -14,8 +14,8 @@ import { MINUTES_PATH, NEW_MINUTES_INTENT } from "../resources/resource-paths";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /**
- * What each address opens, and where it opens (`spec/ui/web-dashboard/README.md`
- * § What opens where).
+ * What each address opens, and where it opens
+ * (`spec/ui/web-dashboard/README.md` § What opens where).
  *
  * A **place** is a page of the sidebar's: it takes the whole page, and only a
  * place changes which row is lit. Everything else is a **record**: it opens
@@ -47,6 +47,8 @@ export type RecordKind =
   | "profile"
   | "prospect"
   | "bid-vote"
+  | "signup-form"
+  | "signup-code"
   | "candidate"
   | "recruiting-chapter"
   | "council-form"
@@ -273,7 +275,7 @@ const inCouncilCalendar: Rows = (query, address) => {
       kind: "new-council-event",
       id: "",
       at: "middle",
-      home: closed(NEW),
+      home: closed(NEW, councilEvents.day),
     };
   }
   const id = query.get(councilEvents.event);
@@ -331,6 +333,8 @@ const AT_PLACES: Readonly<Record<string, Rows>> = {
   // A vote is the whole chapter's to look at, by itself.
   [PLACE_PATHS.recruitment]: firstOf(
     [rush.vote, "bid-vote", "alone"],
+    [rush.form, "signup-form", "middle"],
+    [rush.code, "signup-code", "side"],
     [rush.prospect, "prospect", "side"],
   ),
   [PAGE_PATHS.councilRecruitment]: firstOf(

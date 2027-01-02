@@ -190,14 +190,14 @@ describe("new-look phone screens (#7609)", () => {
     ],
     "/activity": ["view"],
     "/members": ["tab", "sort", "asks"],
-    "/rush": ["view"],
+    "/rush": ["view", "form"],
     "/recruitment": ["season", "form"],
     "/photos": ["panel"],
     "/profile": ["open"],
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
     "/backwork": ["panel"],
-    "/council-events": ["edit"],
+    "/council-events": ["edit", "day"],
     "/suggestions": ["view", "edit", "panel"],
   };
 
