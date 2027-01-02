@@ -42,7 +42,7 @@ export const driveRank = (role: GoogleDriveRole): number =>
   GOOGLE_DRIVE_ROLES.indexOf(role) + 1;
 
 /** An entry on the folder itself. */
-export interface DriveTreeEntry {
+interface DriveTreeEntry {
   rank: number;
   /** Google listed it, so it can be changed rather than added. */
   listed: boolean;

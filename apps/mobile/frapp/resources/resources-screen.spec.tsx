@@ -126,6 +126,9 @@ vi.mock("@/lib/more/document-file", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/more/document-file")>()),
   shareDocumentFile: vi.fn(async () => true),
 }));
+vi.mock("@/lib/settings/sign-in-link", () => ({
+  useSignInMethodLinking: () => ({ link: vi.fn(), busy: null }),
+}));
 vi.mock("@/lib/more/document-upload", () => ({
   canPickFiles: () => true,
   pickDocumentFile: vi.fn(async () => ({ status: "cancelled" })),

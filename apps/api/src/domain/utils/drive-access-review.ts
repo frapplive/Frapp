@@ -57,7 +57,7 @@ export interface DriveReviewPart {
   manage: boolean;
 }
 
-export interface DriveReviewFolder {
+interface DriveReviewFolder {
   /** The Documents folder's id. */
   id: string;
   name: string;
@@ -65,7 +65,7 @@ export interface DriveReviewFolder {
 }
 
 /** One person, group or link that loses something. */
-export interface DriveReviewLosing {
+interface DriveReviewLosing {
   kind: 'member' | 'role' | 'account' | 'group' | 'domain' | 'link';
   user_id: string | null;
   role_id: string | null;
@@ -82,7 +82,7 @@ export interface DriveReviewLosing {
 }
 
 /** The folders a role, a pledge class or everyone opens, and who gets them. */
-export interface DriveReviewGetting {
+interface DriveReviewGetting {
   kind: DriveReviewPart['kind'];
   id: string | null;
   name: string;
@@ -95,7 +95,7 @@ export interface DriveReviewGetting {
 }
 
 /** Someone Frapp shows a folder to who has no Google account to open it with. */
-export interface DriveReviewNoAccount {
+interface DriveReviewNoAccount {
   user_id: string | null;
   role_id: string | null;
   role_name: string | null;

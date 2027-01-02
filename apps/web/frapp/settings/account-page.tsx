@@ -9,7 +9,6 @@ import {
   isLinkableSignInMethod,
   linkedStatusLabel,
   loadSignInMethods,
-  signInMethodLabel,
   signInMethodsQueryKey,
   type LinkableSignInMethodKey,
   type SignInMethod,

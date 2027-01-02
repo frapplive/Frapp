@@ -28,6 +28,7 @@ const status = (
     syncing: true,
     ...over,
   },
+  access: null,
 });
 
 describe("useGoogleDriveStatus", () => {

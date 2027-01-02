@@ -124,7 +124,9 @@ describe("driveShortfallNote", () => {
     expect(note).toMatch(
       /Share them with docs@frapp\.example as an Editor to bring them in\.$/,
     );
-    expect(driveShortfallNote(short, null)).toMatch(/Share them with Frapp to/);
+    expect(driveShortfallNote(short, null)).toMatch(
+      /Share them with Frapp as an Editor to/,
+    );
   });
 
   it("waits out a pass and a lost folder", () => {

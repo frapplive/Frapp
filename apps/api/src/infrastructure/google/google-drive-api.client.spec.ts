@@ -219,7 +219,8 @@ describe('GoogleDriveApiClient', () => {
   describe('who can open a folder (#6598)', () => {
     const DRIVE = 'https://www.googleapis.com/drive/v3';
     const scopeOf = (call: unknown[]) => {
-      const body = new URLSearchParams(String((call[1] as RequestInit).body));
+      const sent = (call[1] as RequestInit).body as string;
+      const body = new URLSearchParams(sent);
       const claims = body.get('assertion')!.split('.')[1];
       return JSON.parse(Buffer.from(claims, 'base64url').toString()).scope;
     };
