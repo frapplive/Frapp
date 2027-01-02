@@ -170,8 +170,7 @@ function MadeTask({
             ? taskPagePath(taskId)
             : undefined
       }
-      // Beside the minutes, an event from an event's own minutes too.
-      at="side"
+      at="in-minutes"
     />
   );
 }

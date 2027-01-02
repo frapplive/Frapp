@@ -488,6 +488,22 @@ describe("a folder", () => {
   });
 });
 
+describe("a question about a folder", () => {
+  it.each(["Rename", "Delete"])(
+    "closes as the browser's Back leaves the folder: %s",
+    async (asks) => {
+      open("/documents");
+      await press("link", /^House/);
+      await press("button", "More for House");
+      await press("menuitem", asks);
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      await goBack();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(shown()).toMatchObject({ address: "/documents", over: null });
+    },
+  );
+});
+
 describe("Permissions", () => {
   it("stand beside the list they were opened from, and close once saved", async () => {
     open("/documents?folder=House");
@@ -1197,11 +1213,37 @@ describe("Backwork", () => {
     },
   );
 
-  it("goes back from a link to Upload to Backwork", async () => {
-    open("/backwork/upload");
-    await press("button", "Back to Backwork");
-    await waitFor(() =>
-      expect(shown().address).toBe("/documents?view=backwork"),
-    );
-  });
+  it.each([
+    ["its arrow", () => press("button", "Back to Resources")],
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["the browser's Back", goBack],
+  ])(
+    "goes back from adding to Backwork to both pages that were open, by %s",
+    async (_way, leave) => {
+      open("/documents");
+      await press("button", RESOURCES_WORDS.addFiles);
+      await press("menuitem", "Upload files");
+      await waitFor(() => expect(pane("Upload")).toBe("side"));
+      const both = shown();
+      await press("button", BACKWORK_UPLOAD_WORDS.title);
+      await waitFor(() => expect(shown().address).toBe("/backwork/upload"));
+      await leave();
+      await waitFor(() => expect(pane("Upload")).toBe("side"));
+      expect(shown()).toMatchObject(both);
+    },
+  );
+
+  it.each([
+    ["Backwork", "", "/documents?view=backwork"],
+    ["MATH 1010", "?department=MATH&number=1010", CLASS],
+  ])(
+    "goes up from a link to adding to Backwork to %s",
+    async (name, query, above) => {
+      open(`/backwork/upload${query}`);
+      await press("button", `Back to ${name}`);
+      await waitFor(() =>
+        expect(shown()).toMatchObject({ address: above, over: null }),
+      );
+    },
+  );
 });

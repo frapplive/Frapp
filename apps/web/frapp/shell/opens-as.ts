@@ -11,6 +11,11 @@ import {
   minutesWebHref,
 } from "@repo/validation";
 import { CALENDAR_WORDS } from "@repo/hooks/calendar-view";
+import type {
+  ConversationAt,
+  NamedPress,
+  OpensAt,
+} from "@repo/ui/web/page-move";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import { MINUTES_LIST_WORDS } from "@repo/hooks/resources-minutes";
 import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
@@ -22,6 +27,7 @@ import {
   CALENDAR_TASKS_VIEW,
   NEW_TASK_INTENT,
 } from "../tasks/task-paths";
+import { BACKWORK_UPLOAD_PATH } from "../resources/backwork/backwork-paths";
 import { MINUTES_PATH, NEW_MINUTES_INTENT } from "../resources/resource-paths";
 import {
   CHAT_PATH,
@@ -105,7 +111,7 @@ export const isLevel = (kind: RecordKind): kind is LevelKind =>
 /** A form that makes something, rather than one that changes a record. */
 export const makesOne = (kind: RecordKind): boolean => kind.startsWith("new-");
 
-/** Where a record opens when the press doesn't say. */
+/** Where a record opens, unless its press puts it elsewhere ({@link pressedTo}). */
 type RecordAt =
   /** Beside the page, which stays in the middle. */
   | "side"
@@ -129,7 +135,7 @@ export type OpenRecord = {
    * while all that fills it in is ({@link filledIn}).
    */
   key: string;
-  /** `null`: as a place, unless the press says where (a conversation). */
+  /** `null`: as a place, unless the press says where ({@link pressedTo}). */
   at: RecordAt | null;
   /** The place it is opened over from a link, and its arrow's name then. */
   home: string;
@@ -584,18 +590,22 @@ export function partsOf(address: string): {
   return { pathname: url.pathname, query: url.searchParams };
 }
 
-/**
- * Whether a place's address is a page under the place's own: Tasks, under
- * Calendar. Opened from anywhere else it goes back there, and only from a
- * link up to the page above it.
- */
-export function isUnderPlace(address: string): boolean {
+/** Whether an address is Calendar's Tasks. */
+export function isTasks(address: string): boolean {
   const { pathname, query } = partsOf(address);
   return (
     pathname === PLACE_PATHS.calendar &&
     query.get(events.view) === CALENDAR_TASKS_VIEW
   );
 }
+
+/**
+ * Whether a place's address is a page under the place's own: Tasks, under
+ * Calendar, and adding to Backwork, under Resources. Opened from anywhere
+ * else it goes back there, and only from a link up to the page above it.
+ */
+export const isUnderPlace = (address: string): boolean =>
+  isTasks(address) || partsOf(address).pathname === BACKWORK_UPLOAD_PATH;
 
 export const isChat = (address: string): boolean =>
   partsOf(address).pathname === CHAT_PATH;
@@ -617,7 +627,7 @@ export function pageNameAt(address: string): string | undefined {
   const record = recordAt(address);
   const named = record && RECORD_NAMES[record.kind];
   if (named) return named;
-  if (isUnderPlace(address)) return CALENDAR_WORDS.tasks;
+  if (isTasks(address)) return CALENDAR_WORDS.tasks;
   if (pathname === PLACE_PATHS.resources) {
     if (query.get(documents.type) === MINUTES_TYPE_PARAM_VALUE) {
       return MINUTES_LIST_WORDS.meetings;
@@ -678,6 +688,44 @@ const IN_THE_SAME_PANE: Readonly<
 
 export const opensInPlaceOf = (from: RecordKind, to: RecordKind): boolean =>
   IN_THE_SAME_PANE[from]?.includes(to) ?? false;
+
+/**
+ * The presses that put a record somewhere other than its kind opens, and where
+ * each does.
+ */
+const BY_PRESS = {
+  // A task or an event the minutes name, which they are read with. It stands
+  // beside an event's own minutes too, and never takes the pane they are in.
+  "in-minutes": "side",
+  // From the meeting beside a conversation, which is a look at it already.
+  "open-in-calendar": "middle",
+  // An event opened to check becomes one to write in.
+  "take-notes": "middle",
+} as const satisfies Readonly<
+  Record<NamedPress | "take-notes", ConversationAt>
+>;
+
+export type PressName = keyof typeof BY_PRESS;
+
+const isNamed = (press: string): press is PressName =>
+  Object.hasOwn(BY_PRESS, press);
+
+/** Where the press `name` puts what it is pressed for. */
+export const placeBy = (name: PressName) => BY_PRESS[name];
+
+/**
+ * Where the press itself puts `record`; `undefined` where its kind decides.
+ * Only a conversation can go either way, so a press that says where is heard
+ * for nothing else.
+ */
+export function pressedTo(
+  press: OpensAt | undefined,
+  record: OpenRecord | null,
+): ConversationAt | undefined {
+  if (press === undefined) return undefined;
+  if (isNamed(press)) return placeBy(press);
+  return record?.kind === "conversation" ? press : undefined;
+}
 
 /**
  * What opens over whatever page a member is on and leaves its address alone:

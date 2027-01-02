@@ -66,6 +66,7 @@ import {
   moveTo,
   nameOf,
   nameScreen,
+  onBack,
   openLarge,
   readScreen,
   resize,
@@ -133,6 +134,7 @@ function movesFrom(key: string | null): PageMoves {
     },
     openLarge,
     closeLarge,
+    onBack,
   };
 }
 

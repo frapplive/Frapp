@@ -1,4 +1,7 @@
-import { backworkUploadSearch, type BackworkCourseFields } from "@repo/hooks";
+import {
+  backworkUploadSearch,
+  type BackworkCourseFields,
+} from "@repo/hooks/backwork-fields";
 import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../../shell/pages";
 

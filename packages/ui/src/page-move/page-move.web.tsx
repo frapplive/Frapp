@@ -47,18 +47,32 @@ export type PageMoves = {
   openLarge: (id: string, onGone: () => void) => () => void;
   /** It was closed another way, so its step goes too. */
   closeLarge: (id: string) => void;
+  /**
+   * Calls `then` once the member has gone Back or Forward, and the page with
+   * them. A step the app took itself (a pane closed, a form saved) isn't one.
+   * Returns how to stop.
+   */
+  onBack: (then: () => void) => () => void;
 };
 
 export const PageMovesContext = createContext<PageMoves | null>(null);
 
 /**
- * Where a press puts what it opens, for one that can go either way: a
- * conversation is checked at the side from someone's card, and read in the
- * middle from a search. `result` is the middle too, for a result of a search
- * the page has open beside itself: the search stays at the side, and not the
- * page.
+ * Where a press puts a conversation, which alone can go either way: it is
+ * checked at the side from someone's card, and read in the middle from a
+ * search. `result` is the middle too, for a result of a search the page has
+ * open beside itself: the search stays at the side, and not the page.
  */
-export type OpensAt = "side" | "middle" | "result";
+export type ConversationAt = "side" | "middle" | "result";
+
+/**
+ * A press that puts a record somewhere other than its kind opens. It says
+ * which press it is, and the shell says where that is.
+ */
+export type NamedPress = "in-minutes" | "open-in-calendar";
+
+/** What a press says of where what it opens goes. */
+export type OpensAt = ConversationAt | NamedPress;
 
 /** The address one of the shell's panes is at, which needn't be the browser's. */
 export type PageAddress = {
@@ -143,8 +157,8 @@ export function useRouter(): ReturnType<typeof useNextRouter> {
 }
 
 /**
- * Opens an address where the press says it should go: `side` beside the page
- * this is in, `middle` in its place with the page at the side.
+ * Opens an address where the press says it should go: a conversation at the
+ * `side` of the page this is in, or in the `middle` with the page at its side.
  */
 export function useOpen(): (href: string, at: OpensAt) => void {
   const router = useNextRouter();

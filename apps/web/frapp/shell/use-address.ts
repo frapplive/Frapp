@@ -13,6 +13,7 @@ import {
   partsOf,
   recordAt,
   type OpenRecord,
+  type PressName,
   type RecordKind,
 } from "./opens-as";
 import {
@@ -27,6 +28,7 @@ import {
   closeAt,
   closeIn,
   finish,
+  isFromOutside,
   isOpenIn,
   lastAt,
   leave,
@@ -34,7 +36,7 @@ import {
   nameOpener,
   openInPlaceOf,
   readScreen,
-  takeMiddle,
+  placePageBy,
   wasCameBackTo,
 } from "./screen-history";
 
@@ -79,6 +81,8 @@ export type PageAddressMoves = {
   closeTo: (href: string, or?: (address: string) => boolean) => void;
   /** The last address it was at before that `is` picks, as `closeTo`'s `or`. */
   lastAt: (is: (address: string) => boolean) => string | undefined;
+  /** Whether a link from outside opened it, and no press on another page. */
+  fromOutside: () => boolean;
   /**
    * Takes a one-shot mark (`&message=`, `?setting=`) off once it has been
    * acted on. With `expected`, only while it still holds that value, so a
@@ -97,10 +101,10 @@ export type PageAddressMoves = {
    */
   finish: (also?: { opener?: RecordKind }) => void;
   /**
-   * The page takes the middle, and what it was beside moves to its side: it
-   * was opened to check, and now it is written in.
+   * Puts the page where a press in it does: Take notes, in an event opened to
+   * check, gives it the middle, and what it was beside moves to its side.
    */
-  takeMiddle: () => void;
+  placeBy: (press: PressName) => void;
 };
 
 const without = (names: readonly string[]): AddressChanges =>
@@ -122,6 +126,7 @@ function movesOf(key: string | null): PageAddressMoves {
     close: (names) => closeIn(key, without(names)),
     closeTo: (href, or) => closeAt(key, addressWith(href, {}), or),
     lastAt: (is) => lastAt(key, is),
+    fromOutside: () => isFromOutside(key),
     consume: (name, expected) => {
       const value = new URL(now(), window.location.href).searchParams.get(name);
       if (value === null) return;
@@ -130,7 +135,7 @@ function movesOf(key: string | null): PageAddressMoves {
     },
     leave: () => leave(key),
     finish: (also) => finish(key, also),
-    takeMiddle: () => takeMiddle(key),
+    placeBy: (press) => placePageBy(key, press),
   };
 }
 

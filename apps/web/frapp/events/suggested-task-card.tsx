@@ -138,13 +138,12 @@ function CardBody({ card, meetingId }: { card: Card; meetingId: string }) {
   /** New task or New event, filled in from the suggestion (`minutes-forms.tsx`). */
   const openForm = (what: SuggestionKind) =>
     push(minutesFormPath(meetingId, { what, suggestionId: card.item.id }));
-  // Beside the minutes, an event from an event's own minutes too.
   const open = (target: OpenTarget) =>
     openAt(
       target.kind === "task"
         ? taskPagePath(target.id)
         : eventWebHref(target.id),
-      "side",
+      "in-minutes",
     );
   const event = card.kind === "event";
   return (
@@ -269,7 +268,7 @@ function Match({
           href={
             task ? taskPagePath(match.task.id) : eventWebHref(match.event.id)
           }
-          at="side"
+          at="in-minutes"
         />
       </div>
       <Button

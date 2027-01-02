@@ -76,7 +76,7 @@ function Page({
   /** It comes with its thread open, as an address may name one. */
   threadOpen?: boolean;
 }) {
-  const { finish, takeMiddle, push, instead } = useAddress();
+  const { finish, placeBy, push, instead } = useAddress();
   const open = useOpen();
   const frame = usePaneFrame();
   const [kept, setThread] = useState<string | null>(threadOpen ? "one" : null);
@@ -104,10 +104,12 @@ function Page({
             </Link>
           ))}
           <button
-            onClick={() => open(EVENT, "middle")}
-          >{`${name} middle`}</button>
+            onClick={() => open(EVENT, "open-in-calendar")}
+          >{`${name} in Calendar`}</button>
           <button onClick={() => finish()}>{`${name} done`}</button>
-          <button onClick={takeMiddle}>{`${name} writes`}</button>
+          <button onClick={() => placeBy("take-notes")}>
+            {`${name} writes`}
+          </button>
           <button
             onClick={() => push({ part: "tasks" })}
           >{`${name} part`}</button>
@@ -342,9 +344,9 @@ describe("what opens where", () => {
     expect(where("event e1")).toBe("side");
   });
 
-  it("opens where the press says", async () => {
+  it("opens where the press it says it is puts it", async () => {
     open("/documents");
-    await press("/documents middle");
+    await press("/documents in Calendar");
     expect(where("event e1")).toBe("middle");
     expect(where("/documents")).toBe("side");
   });
@@ -1151,6 +1153,17 @@ describe("what opens over a page", () => {
     await press(`event e1 to ${INVITE}`);
     expect(box()).toBe("Invite");
     await goBack();
+    expect(box()).toBeNull();
+  });
+
+  it("closes on a Back that stays on the page it was over", async () => {
+    openAt("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press("event e1 part");
+    await press(`event e1 to ${CARD}`);
+    expect(box()).toBe(`Card u1 on event e1 to ${CARD}`);
+    await goBack();
+    expect(shown().address).toBe(EVENT);
     expect(box()).toBeNull();
   });
 });

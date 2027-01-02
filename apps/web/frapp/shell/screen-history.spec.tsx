@@ -104,7 +104,10 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
         "opens one pane for another",
         (at: string) => of(at).address.instead({ tab: "x" }, ["tab"]),
       ],
-      ["takes the middle", (at: string) => of(at).address.takeMiddle()],
+      [
+        "takes the middle",
+        (at: string) => of(at).address.placeBy("take-notes"),
+      ],
     ])("moves nothing when it %s late", async (_name, late) => {
       open(CALENDAR, room);
       await press(`${CALENDAR} to ${EVENT}`);

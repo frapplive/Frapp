@@ -59,7 +59,7 @@ export function MeetingPane({ eventId }: { eventId: string }) {
           <IconButton
             symbol="calendar"
             label={CHANNEL_MEETING_WORDS.openInCalendar}
-            onClick={() => open(eventWebHref(eventId), "middle")}
+            onClick={() => open(eventWebHref(eventId), "open-in-calendar")}
           />
         }
       />

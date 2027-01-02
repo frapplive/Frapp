@@ -21,6 +21,7 @@ import {
 } from "@repo/validation";
 import { Toaster } from "@repo/ui/web/toast";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { moveTo } from "../shell/screen-history";
 import { ProfilePage } from "./profile-page";
 
 /**
@@ -838,6 +839,16 @@ describe("Edit profile", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
     await yourPage();
     expect(shown().address).toBe("/profile");
+  });
+
+  it("has no way to your Profile over an event a link opened", async () => {
+    open({}, "/events?event=e1");
+    act(() => moveTo("/profile?open=edit", { key: "event:e1", mode: "push" }));
+    expect(await screen.findByLabelText("Major")).toBeTruthy();
+    // The event is beside it, so its X is the one way out.
+    expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
+    await closeIt();
+    await waitFor(() => expect(shown().address).toBe("/events?event=e1"));
   });
 
   it("goes to your Profile from a draft it opened on, and stays there", async () => {

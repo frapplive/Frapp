@@ -11,7 +11,6 @@ import {
 } from "react";
 import {
   BACKWORK_UPLOAD_WORDS as W,
-  RESOURCES_WORDS,
   backworkCourseKey,
   backworkUploadCourse,
   backworkViewer,
@@ -45,8 +44,7 @@ import {
 } from "@/lib/bulk-upload/collect-files";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { usePaidWriteHold } from "../../chat/chapter-modules";
-import { PLACE_PATHS, shellPage } from "../../shell/pages";
-import { placeBefore } from "../../shell/screen-history";
+import { shellPage } from "../../shell/pages";
 import { useAddress } from "../../shell/use-address";
 import { useShellAccess } from "../../shell/use-shell-access";
 import { Pane, PaneBody } from "../../ui/pane";
@@ -63,7 +61,8 @@ import { UploadList } from "./upload-list";
 const FILE_PARAM = WEB_ADDRESS_PARAMS.backworkUpload.file;
 const tell = tellNoticeAs("backwork-upload-page");
 
-type Back = { to: string; onBack: () => void };
+/** The page above it, which a link to it goes up to. */
+type Above = { from: string; onBack: () => void };
 
 /** Who may upload, over the upload itself. */
 export function BackworkUploadPage() {
@@ -75,8 +74,12 @@ export function BackworkUploadPage() {
   const params = useSearchParams();
   // The class it was opened from: filled in for what is added.
   const course = backworkUploadCourse((name) => params.get(name));
-  const opener = useOpener(backworkCourseKey(course));
-  const back = { to: opener.name, onBack: () => closeTo(opener.address) };
+  const classKey = backworkCourseKey(course);
+  const above: Above = {
+    from: classKey ?? W.back,
+    onBack: () =>
+      closeTo(classKey ? backworkClassPath(classKey) : BACKWORK_VIEW_PATH),
+  };
 
   let instead: ReactNode = null;
   if (!chapterId) instead = <EmptyLine line={W.noChapter} />;
@@ -97,7 +100,10 @@ export function BackworkUploadPage() {
   if (instead || !chapterId || !userId) {
     return (
       <Pane>
-        <PaneHeader title={shellPage(BACKWORK_UPLOAD_PATH).title} back={back} />
+        <PaneHeader
+          title={shellPage(BACKWORK_UPLOAD_PATH).title}
+          path={above}
+        />
         <PaneBody>{instead}</PaneBody>
       </Pane>
     );
@@ -110,21 +116,9 @@ export function BackworkUploadPage() {
       userId={userId}
       chapterId={chapterId}
       course={course}
-      back={back}
+      above={above}
     />
   );
-}
-
-/**
- * Where it was opened from: a class, Resources' own page by the plus there,
- * or Backwork, which a link goes back to as well.
- */
-function useOpener(classKey: string | null) {
-  const [before] = useState(placeBefore);
-  if (classKey) return { name: classKey, address: backworkClassPath(classKey) };
-  return before === PLACE_PATHS.resources
-    ? { name: RESOURCES_WORDS.resources, address: before }
-    : { name: W.back, address: BACKWORK_VIEW_PATH };
 }
 
 const Loading = () => (
@@ -151,13 +145,13 @@ function Workspace({
   userId,
   chapterId,
   course,
-  back,
+  above,
 }: {
   userId: string;
   chapterId: string;
   /** The class it was opened from, or null. */
   course: BackworkCourseFields | null;
-  back: Back;
+  above: Above;
 }) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -447,7 +441,7 @@ function Workspace({
         ) : (
           <PaneHeader
             title={W.title}
-            back={back}
+            path={above}
             action={total > 0 ? publish : undefined}
           />
         )}
@@ -475,7 +469,7 @@ function Workspace({
       <Pane {...drops}>
         <PaneHeader
           title={W.title}
-          back={back}
+          path={above}
           panes={arrows}
           action={total > 0 ? publish : undefined}
         />
