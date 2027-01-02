@@ -199,7 +199,7 @@ describe("GET /auth/callback", () => {
     });
   });
 
-  describe("linking Google or Apple from Settings → Account (intent=link, #2223)", () => {
+  describe("linking Google or Apple (intent=link, #2223)", () => {
     const NEXT = encodeURIComponent(
       "/preferences?section=account&linking=google",
     );
@@ -230,6 +230,17 @@ describe("GET /auth/callback", () => {
       const { url } = await callback(`code=stale&intent=link&next=${NEXT}`);
       expect(url.pathname).toBe("/preferences");
       expect(url.searchParams.get("linkError")).toBe("exchange_failed");
+    });
+
+    it("says what failed on the page Link was pressed on, where the phone app can't take it", async () => {
+      const files = encodeURIComponent("/documents?folder=f1&linking=google");
+      const { status, url } = await callback(
+        `error=access_denied&intent=link&next=${files}`,
+      );
+      expect(status).toBe(200);
+      expect(`${url.pathname}${url.search}`).toBe(
+        "/documents?folder=f1&linking=google&linkError=access_denied",
+      );
     });
   });
 

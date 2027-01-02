@@ -1,5 +1,8 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { GoogleDriveApiError } from '#domain/adapters/google-drive.interface';
+import {
+  GoogleDriveApiError,
+  isNoGoogleAccount,
+} from '#domain/adapters/google-drive.interface';
 import { GoogleDriveApiClient, signJwt } from './google-drive-api.client';
 import {
   googleDriveServiceAccount,
@@ -153,7 +156,7 @@ describe('GoogleDriveApiClient', () => {
       expect(item).not.toHaveProperty('driveId');
     });
 
-    it('shares with the service account as a Viewer, with no email from Google', async () => {
+    it('shares with the service account as an Editor, with no email from Google', async () => {
       const client = new GoogleDriveApiClient(ACCOUNT);
       fetchMock.mockResolvedValueOnce(json(200, { id: 'perm-9' }));
 
@@ -168,7 +171,7 @@ describe('GoogleDriveApiClient', () => {
       expect(init.headers.Authorization).toBe('Bearer member-token');
       expect(JSON.parse(init.body)).toEqual({
         type: 'user',
-        role: 'reader',
+        role: 'writer',
         emailAddress: ACCOUNT.clientEmail,
       });
     });
@@ -210,6 +213,176 @@ describe('GoogleDriveApiClient', () => {
         kind: 'forbidden',
         reason: 'shareOutNotPermitted',
       });
+    });
+  });
+
+  describe('who can open a folder (#6598)', () => {
+    const DRIVE = 'https://www.googleapis.com/drive/v3';
+    const scopeOf = (call: unknown[]) => {
+      const sent = (call[1] as RequestInit).body as string;
+      const body = new URLSearchParams(sent);
+      const claims = body.get('assertion')!.split('.')[1];
+      return JSON.parse(Buffer.from(claims, 'base64url').toString()).scope;
+    };
+
+    it('reads the folder’s own people apart from those from above, page by page', async () => {
+      const client = new GoogleDriveApiClient(ACCOUNT);
+      withToken();
+      fetchMock.mockResolvedValueOnce(
+        json(200, {
+          mimeType: 'application/vnd.google-apps.folder',
+          trashed: false,
+          inheritedPermissionsDisabled: true,
+          capabilities: {
+            canShare: true,
+            canEnableInheritedPermissions: true,
+            canDisableInheritedPermissions: false,
+          },
+        }),
+      );
+      fetchMock.mockResolvedValueOnce(
+        json(200, {
+          nextPageToken: 'p2',
+          permissions: [
+            {
+              id: '1',
+              type: 'user',
+              role: 'writer',
+              emailAddress: 'ann@x.test',
+              permissionDetails: [
+                { role: 'reader', inherited: true },
+                { role: 'writer', inherited: false },
+              ],
+            },
+            // On the folder above only: listed here, and opens nothing.
+            {
+              id: '2',
+              type: 'user',
+              role: 'reader',
+              view: 'metadata',
+              emailAddress: 'ben@x.test',
+            },
+            { id: '3', type: 'user', role: 'reader', deleted: true },
+          ],
+        }),
+      );
+      fetchMock.mockResolvedValueOnce(
+        json(200, {
+          permissions: [
+            { id: 'anyoneWithLink', type: 'anyone', role: 'reader' },
+            { id: 'd', type: 'domain', role: 'reader', domain: 'x.test' },
+          ],
+        }),
+      );
+
+      expect(await client.readAccess('f')).toEqual({
+        limited: true,
+        canShare: true,
+        canLimit: true,
+        inSharedDrive: false,
+        trashed: false,
+        entries: [
+          entry('1', 'user', 'reader', 'ann@x.test', true),
+          entry('1', 'user', 'writer', 'ann@x.test', false),
+          entry('2', 'user', 'reader', 'ben@x.test', true),
+          entry('anyoneWithLink', 'anyone', 'reader', null, false),
+          entry('d', 'domain', 'reader', 'x.test', false),
+        ],
+      });
+      expect(String(fetchMock.mock.calls[3][0])).toContain('pageToken=p2');
+    });
+
+    const entry = (
+      id: string,
+      type: string,
+      role: string,
+      address: string | null,
+      inherited: boolean,
+    ) => ({ id, type, role, address, inherited });
+
+    it('doesn’t ask a Viewer’s folder who is on it', async () => {
+      const client = new GoogleDriveApiClient(ACCOUNT);
+      withToken();
+      fetchMock.mockResolvedValueOnce(
+        json(200, { capabilities: { canShare: false }, driveId: 'sd' }),
+      );
+      expect(await client.readAccess('f')).toMatchObject({
+        canShare: false,
+        inSharedDrive: true,
+        entries: [],
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for more than reading only when it changes who can open something', async () => {
+      const client = new GoogleDriveApiClient(ACCOUNT);
+      withToken();
+      fetchMock.mockResolvedValueOnce(json(200, { files: [] }));
+      fetchMock.mockResolvedValueOnce(
+        json(200, { access_token: 'token-2', expires_in: 3600 }),
+      );
+      fetchMock.mockResolvedValueOnce(json(200, { id: '77' }));
+      fetchMock.mockResolvedValueOnce(json(200, { files: [] }));
+
+      await client.listChildren('f');
+      expect(await client.giveAccess('f', 'ann@x.test', 'reader')).toBe('77');
+      await client.listChildren('f');
+
+      const { calls } = fetchMock.mock;
+      expect(scopeOf(calls[0])).toBe(
+        'https://www.googleapis.com/auth/drive.readonly',
+      );
+      expect(scopeOf(calls[2])).toBe('https://www.googleapis.com/auth/drive');
+      expect(calls[3][1].headers.Authorization).toBe('Bearer token-2');
+      expect(calls[4][1].headers.Authorization).toBe('Bearer token-1');
+      expect(String(calls[3][0])).toContain('sendNotificationEmail=false');
+      expect(JSON.parse(calls[3][1].body)).toEqual({
+        type: 'user',
+        role: 'reader',
+        emailAddress: 'ann@x.test',
+      });
+    });
+
+    it('changes, takes off and limits with one call each', async () => {
+      const client = new GoogleDriveApiClient(ACCOUNT);
+      withToken();
+      fetchMock.mockResolvedValueOnce(json(200, { id: '1' }));
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      fetchMock.mockResolvedValueOnce(json(200, { id: 'f' }));
+
+      await client.changeAccess('f', '1', 'reader');
+      await client.takeAccess('f', '1');
+      await client.setLimited('f', true);
+
+      expect(
+        fetchMock.mock.calls
+          .slice(1)
+          .map(([url, init]) => [
+            init.method,
+            String(url).replace(DRIVE, '').split('?')[0],
+            init.body ? JSON.parse(init.body) : null,
+          ]),
+      ).toEqual([
+        ['PATCH', '/files/f/permissions/1', { role: 'reader' }],
+        ['DELETE', '/files/f/permissions/1', null],
+        ['PATCH', '/files/f', { inheritedPermissionsDisabled: true }],
+      ]);
+    });
+
+    it('tells an address with no Google account from a limit on sharing', async () => {
+      const client = new GoogleDriveApiClient(ACCOUNT);
+      withToken();
+      const refuse = (reason: string) =>
+        fetchMock.mockResolvedValueOnce(
+          json(403, { error: { errors: [{ reason }] } }),
+        );
+      refuse('cannotInviteNonGoogleUser');
+      const give = () => client.giveAccess('f', 'ann@x.test', 'reader');
+      expect(isNoGoogleAccount(await give().catch((e: unknown) => e))).toBe(
+        true,
+      );
+      refuse('sharingRateLimitExceeded');
+      await expect(give()).rejects.toMatchObject({ kind: 'rate_limited' });
     });
   });
 

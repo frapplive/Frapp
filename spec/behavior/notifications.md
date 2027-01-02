@@ -114,6 +114,7 @@ What someone changing a push, the notification list or a notification setting ha
 - One between chapters goes only to a phone whose app says, each time it registers, that it can open that kind of conversation. A council's channels, direct conversations, requests and groups are four answers, and no answer is a no, because a tap would otherwise open Chat on nothing.
 - A request between chapters is "Sent you a request" and its yes is "Accepted your request", each titled with the person and their chapter. The words of the request are never in it ([why](chat/between-chapters.md#requests)). Chat has no switch of its own, so quiet hours, Do Not Disturb and the phone's own setting are what hold one back.
 - The body is facts, most important first, joined by `·`. It never tells the reader what to do (Paul, 2026-11-20: "stop narrating like directions").
+- The one exception goes to whoever newly gets a role that has [an email](rbac.md#a-roles-email): "You're now President", then "Change president@example.com's password". The last officer knows that password, and Frapp can't change it. It opens the role's page for someone who manages roles and their own Profile for anyone else, who sees the address only here. Being given any other role sends nothing.
 - A task push says it is a task in the first words of its body (Paul, 2026-12-15), because a task's name alone read as a mystery.
 - Dates are written out in full.
 - Times are in the reader's own zone. When that zone is a guess, the time carries the zone's name, so a guess never passes for their clock.

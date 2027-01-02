@@ -74,6 +74,35 @@ describe("chapter logs", () => {
     expect(chapterLogChanges({ role_name: "Intramurals" })).toEqual([]);
   });
 
+  it("says a role's email and access in Drive (#6598)", () => {
+    const diff = {
+      role_name: "Treasurer",
+      email: { from: null, to: "treasurer@example.com" },
+    };
+    expect(chapterLogSubject(diff)).toBe("Treasurer");
+    expect(chapterLogChanges(diff).map(chapterLogChangeText)).toEqual([
+      "email: none → treasurer@example.com",
+    ]);
+    const before = { beforeAName: true };
+    expect(chapterLogPhrase("role_email_set", before)).toBe("set the email of");
+    expect(chapterLogPhrase("role_email_removed", before)).toBe(
+      "removed the email of",
+    );
+    expect(chapterLogKindActions("roles")).toEqual(
+      expect.arrayContaining(["role_email_set", "role_email_removed"]),
+    );
+
+    expect(chapterLogPhrase("drive_access_on")).toBe(
+      "turned on Access in Drive follows Frapp",
+    );
+    expect(chapterLogPhrase("drive_access_off")).toBe(
+      "turned off Access in Drive follows Frapp",
+    );
+    expect(chapterLogKindActions("settings")).toEqual(
+      expect.arrayContaining(["drive_access_on", "drive_access_off"]),
+    );
+  });
+
   it("names the class, class year or major a ping or color change was about (#6317)", () => {
     const diff = {
       mentionable: { from: true, to: false },

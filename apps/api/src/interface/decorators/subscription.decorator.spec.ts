@@ -72,7 +72,9 @@ const ROSTER = {
     'InviteController',
     'MemberController',
     'MemberThreadController',
+    'PresidencyController',
     'RbacController',
+    'RoleEmailController',
     'RoleTierController',
   ],
   paying: [
@@ -85,6 +87,7 @@ const ROSTER = {
     'ChatBlockController',
     'ChatReportController',
     'GoogleDriveController.disconnect',
+    'GoogleDriveController.turnAccessOff',
   ],
   aMembersOwnCalendarLink: [
     'CalendarFeedController',

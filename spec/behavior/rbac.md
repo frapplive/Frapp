@@ -77,6 +77,20 @@ Four switches on a role's page say what its holders are included in: **Events fo
 - A role members pick themselves (Non-chapter business) always has all four on, or a member could pick their way out of a required event. A role with one off can't be marked, and a marked role's can't be turned off. A database constraint holds the same.
 - Each flip is in the chapter's audit log, with who did it.
 
+## A role's email
+
+A role can keep a Google account of its own, such as the president's, that is handed from officer to officer (#6598). It opens the role's folders in the chapter's Google Drive, beside the officer's own account, while [access there follows Frapp](chapter-docs.md#access-in-google-drive).
+
+- It never signs anyone in to Frapp.
+- It opens what the role and Everyone open together, and nothing the officer's other roles do.
+- Whoever may edit the role sets, changes or removes it ([§ Rank](#rank)), so the President's is only the President's to set.
+- Setting one also takes holding every permission the role carries, because the address opens what the role opens. Removing one doesn't.
+- Every role but Everyone can have one, one each. It can be set only once a Google Drive folder is connected, because it is for nothing else.
+- A six-digit code sent to the address proves it, under the same limits as a member's contact email. The address before it stays until the code is confirmed.
+- Whoever newly gets a role that has one is told to change its password ([`notifications.md`](notifications.md#what-a-push-says)), because the last officer knows it. Frapp can't change it, and never holds it. That covers an officer giving the role, an invite that carries it, a transfer and a claim. Someone who picks a role themselves isn't told.
+- Deleting the role deletes its email, and the address comes off the Drive folders. Disconnecting Drive keeps it, and the role still shows it so it can be removed.
+- Setting and removing one are in the chapter's audit log, with the address before and after.
+
 ## Tiers and overrides
 
 - Nothing may read meaning into a tier's name or number beyond "a lower position ranks higher", because each chapter names, adds and orders its own (Paul, 2026-11-10, #4071).

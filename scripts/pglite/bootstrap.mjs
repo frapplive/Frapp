@@ -26,6 +26,17 @@ export const AUTH_STUBS_SQL = `
     confirmation_sent_at timestamptz,
     raw_app_meta_data jsonb
   );
+  -- And of its identities table, one row per way a person signs in: a
+  -- member's Google account is read from it (\`chapter_google_accounts\`,
+  -- #6598), and a trigger watches it.
+  create table if not exists auth.identities (
+    id uuid primary key default gen_random_uuid(),
+    provider_id text not null,
+    user_id uuid not null references auth.users (id) on delete cascade,
+    identity_data jsonb not null,
+    provider text not null,
+    unique (provider_id, provider)
+  );
   -- The columns of GoTrue's own sessions table that migrations read:
   -- \`member_devices\` references it and its functions read these (#6564), and
   -- a connected app's session carries its client (#9419).

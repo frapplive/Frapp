@@ -8,6 +8,7 @@ import type { IContactEmailRepository } from '#domain/repositories/contact-email
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { DomainError } from '#domain/errors/domain-error';
 import { ContactEmailService } from './contact-email.service';
+import { EmailCodeService } from './email-code.service';
 import { hashSchoolCode } from './affiliation/school.service';
 
 const USER_ID = 'user-1';
@@ -42,9 +43,11 @@ describe('ContactEmailService', () => {
         id: 'code-1',
         expires_at: '2026-12-23T00:10:00Z',
       }),
-      findLatestCode: jest
-        .fn()
-        .mockResolvedValue({ id: 'code-1', code_salt: 'salt' }),
+      findLatestCode: jest.fn().mockResolvedValue({
+        id: 'code-1',
+        code_salt: 'salt',
+        email: 'later@example.test',
+      }),
       confirmCode: jest.fn().mockResolvedValue({ ok: true, ...both }),
       discardCode: jest.fn().mockResolvedValue(undefined),
       remove: jest.fn().mockResolvedValue(none),
@@ -59,7 +62,7 @@ describe('ContactEmailService', () => {
     service = new ContactEmailService(
       codes,
       users as unknown as IUserRepository,
-      email as unknown as IEmailProvider,
+      new EmailCodeService(codes, email as unknown as IEmailProvider),
     );
   });
 

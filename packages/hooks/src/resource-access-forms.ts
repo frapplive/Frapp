@@ -1,3 +1,4 @@
+import { isDriveFolderCopy } from "@repo/validation";
 import { failureLine } from "./error-copy";
 import { useState } from "react";
 import {
@@ -64,6 +65,18 @@ export function folderAccessStart(
       outranking: options.outranking,
     },
   );
+}
+
+/** Why a file can't have a list of its own; null when it can. */
+export function fileLimitLine(
+  doc: Parameters<typeof isDriveFolderCopy>[0],
+  choices: Pick<ReturnType<typeof documentAccessChoices>, "canLimit">,
+  driveFollows: boolean,
+): string | null {
+  if (!choices.canLimit) return ACCESS_WORDS.noOptions;
+  return driveFollows && isDriveFolderCopy(doc)
+    ? ACCESS_WORDS.opensWithFolder
+    : null;
 }
 
 /** What a file's own list may name: the tiers and roles a member is given. */

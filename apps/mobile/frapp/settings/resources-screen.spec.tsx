@@ -1,3 +1,6 @@
+import { StyleSheet } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import { color } from "@repo/theme/phone";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +10,11 @@ const state = vi.hoisted(() => ({
   failed: false,
   disconnect: vi.fn(),
   offline: false,
+  chatOnly: false,
   folders: [] as unknown[],
 }));
+/** What the switch for access in Drive asks (#6598), through the real hook. */
+const api = vi.hoisted(() => ({ POST: vi.fn(), DELETE: vi.fn() }));
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -16,8 +22,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  toast,
-  errorToast: (said: object) => toast({ ...said, tone: "error" }),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -30,7 +35,7 @@ vi.mock("expo-web-browser", () => ({
 }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useChatOnly: () => false,
+  useChatOnly: () => state.chatOnly,
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -84,14 +89,30 @@ import {
   DriveScreen,
   ResourcesScreen,
 } from "@/frapp/settings/resources-screen";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
+import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
 import { FrappUi } from "@/frapp/ui/provider";
+import { LockedHere } from "@repo/ui/phone/locked";
 import { screenText } from "@/test/screen-text";
+
+const ACCESS = {
+  state: "off",
+  updating: false,
+  folders_done: 0,
+  folders_total: 0,
+  checked_at: null,
+  problem: null,
+  problem_folder: null,
+  refused: [],
+};
 
 const CONNECTED = {
   available: true,
-  service_account_email: null,
+  service_account_email: "frapp@example.com",
   picker: null,
+  access: ACCESS as Record<string, unknown>,
   connection: {
     folder_id: "f1",
     folder_name: "Chapter files",
@@ -115,6 +136,7 @@ describe("the phone's Chapter › Resources", () => {
     state.status = CONNECTED;
     state.failed = false;
     state.offline = false;
+    state.chatOnly = false;
     state.disconnect.mockResolvedValue(undefined);
     state.folders = [
       {
@@ -131,7 +153,13 @@ describe("the phone's Chapter › Resources", () => {
   });
   const draw = async (screen: React.ReactNode) => {
     await act(async () => {
-      tree = create(<FrappUi>{screen}</FrappUi>);
+      tree = create(
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappClientProvider client={api as never} chapterId="c1">
+            <FrappUi>{screen}</FrappUi>
+          </FrappClientProvider>
+        </QueryClientProvider>,
+      );
     });
     return tree!;
   };
@@ -227,5 +255,190 @@ describe("the phone's Chapter › Resources", () => {
     state.failed = true;
     await draw(<DriveScreen />);
     expect(screenText(tree!)).toContain("Couldn't load Google Drive.");
+  });
+
+  describe("who can open it in Drive follows Frapp (#6598)", () => {
+    const FOLLOW = "Access in Drive follows Frapp";
+    const withAccess = (access: Record<string, unknown>) => {
+      state.status = { ...CONNECTED, access: { ...ACCESS, ...access } };
+    };
+    const follow = () =>
+      tree!.root.findAll(
+        (each) =>
+          each.props.accessibilityLabel === FOLLOW &&
+          typeof each.props.onValueChange === "function",
+      )[0];
+    const flip = async (on: boolean) => {
+      await act(async () => {
+        follow()!.props.onValueChange(on);
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+    };
+    const refused = (code: string) => ({
+      error: { code, status: 409 },
+      response: { status: 409 },
+    });
+
+    it("is the folder's last row, and off", async () => {
+      await draw(<DriveScreen />);
+      const said = screenText(tree!);
+      expect(said.indexOf("Permissions")).toBeLessThan(said.indexOf(FOLLOW));
+      expect(follow()!.props.value).toBe(false);
+    });
+
+    it("opens the list of who would lose access before it turns on", async () => {
+      api.POST.mockResolvedValue({ data: { ready: false } });
+      await draw(<DriveScreen />);
+      await flip(true);
+      expect(api.POST).toHaveBeenCalledExactlyOnceWith(
+        "/v1/google-drive/access/review",
+        expect.anything(),
+      );
+      expect(router.push).toHaveBeenCalledWith(
+        "/settings-page?page=resources&view=drive-access",
+      );
+    });
+
+    it("opens nothing over the page the officer went to meanwhile", async () => {
+      let answer: ((given: unknown) => void) | undefined;
+      api.POST.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await draw(<DriveScreen />);
+      await flip(true);
+      const { __blur, __refocus } =
+        (await import("expo-router")) as unknown as {
+          __blur: () => void;
+          __refocus: () => void;
+        };
+      act(() => __blur());
+      await act(async () => {
+        answer!({ data: { ready: false } });
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+      expect(router.push).not.toHaveBeenCalled();
+      act(() => __refocus());
+    });
+
+    it("turns off at once, and says nobody's access changed", async () => {
+      withAccess({ state: "on" });
+      api.DELETE.mockResolvedValue({});
+      await draw(<DriveScreen />);
+      expect(follow()!.props.value).toBe(true);
+      await flip(false);
+      expect(api.DELETE).toHaveBeenCalledExactlyOnceWith(
+        "/v1/google-drive/access",
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Turned off. Nobody's access in Drive changed.",
+        }),
+      );
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("says how far it has come, then when it last checked", async () => {
+      withAccess({
+        state: "on",
+        updating: true,
+        folders_done: 37,
+        folders_total: 54,
+      });
+      await draw(<DriveScreen />);
+      expect(screenText(tree!)).toContain("Updating access · 37 of 54 folders");
+      act(() => tree!.unmount());
+      withAccess({ state: "on", checked_at: new Date().toISOString() });
+      await draw(<DriveScreen />);
+      expect(screenText(tree!)).toMatch(/Checked today at /);
+    });
+
+    it("says what stops it, in the warning color", async () => {
+      withAccess({ state: "on", problem: "make_editor" });
+      await draw(<DriveScreen />);
+      const line = tree!.root.findAll(
+        (each) =>
+          (each.type as unknown) === "Text" &&
+          each.props.children ===
+            "Make Frapp an Editor of the folder in Google Drive",
+      )[0];
+      expect(StyleSheet.flatten(line!.props.style).color).toBe(color.warn);
+    });
+
+    it("names a role's email Google won't share with", async () => {
+      withAccess({
+        state: "on",
+        refused: [
+          {
+            user_id: null,
+            role_id: "r-treas",
+            role_name: "Treasurer",
+            address: "treasurer@example.com",
+          },
+        ],
+      });
+      await draw(<DriveScreen />);
+      expect(screenText(tree!)).toContain(
+        "Google won't share with Treasurer's email",
+      );
+    });
+
+    it("asks to make Frapp an Editor first, then looks again", async () => {
+      api.POST.mockResolvedValueOnce(refused("google_drive.make_editor"));
+      await draw(<DriveScreen />);
+      await flip(true);
+      const said = screenText(tree!);
+      expect(said).toContain("Make Frapp an Editor first");
+      expect(said).toContain(
+        "In Google Drive, change this address from Viewer to Editor.",
+      );
+      expect(said).toContain("frapp@example.com");
+      await press("Copy address");
+      expect(vi.mocked(Clipboard.setStringAsync)).toHaveBeenCalledWith(
+        "frapp@example.com",
+      );
+      const opens = tree!.root.findAll(
+        (each) =>
+          (each.type as unknown) === "Pressable" &&
+          each.props.accessibilityLabel === "Open in Google Drive",
+      );
+      await act(async () => opens[opens.length - 1]!.props.onPress());
+      expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+        CONNECTED.connection.folder_url,
+      );
+      expect(router.push).not.toHaveBeenCalled();
+
+      api.POST.mockResolvedValue({ data: { ready: false } });
+      await press("Check again");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+      });
+      expect(screenText(tree!)).not.toContain("Make Frapp an Editor first");
+      expect(router.push).toHaveBeenCalledWith(
+        "/settings-page?page=resources&view=drive-access",
+      );
+    });
+
+    it("can't be pressed offline", async () => {
+      state.offline = true;
+      await draw(<DriveScreen />);
+      expect(follow()!.props.disabled).toBe(true);
+    });
+
+    it("can be turned off in a chat only chapter, and not on", async () => {
+      state.chatOnly = true;
+      const onPage = (
+        <LockedHere value="Read only">
+          <DriveScreen />
+        </LockedHere>
+      );
+      await draw(onPage);
+      expect(screenText(tree!)).not.toContain(FOLLOW);
+      act(() => tree!.unmount());
+      withAccess({ state: "on" });
+      await draw(onPage);
+      expect(follow()!.props.disabled).toBe(false);
+    });
   });
 });

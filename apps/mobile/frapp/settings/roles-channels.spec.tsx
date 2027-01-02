@@ -107,6 +107,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { roleEmailKeys } from "@repo/hooks/use-role-emails";
 import { screenText } from "@/test/screen-text";
 
 const channel = (
@@ -149,9 +150,15 @@ describe("the phone's role Channels", () => {
   });
 
   const draw = async (screen: React.ReactNode) => {
+    const cache = new QueryClient();
+    // No role's email is offered; `roles-screen.spec.tsx` has those.
+    cache.setQueryData(roleEmailKeys.list("c1"), {
+      offered: false,
+      emails: [],
+    });
     await act(async () => {
       tree = create(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={cache}>
           <FrappClientProvider
             client={{ GET: memberRoles.get } as never}
             chapterId="c1"

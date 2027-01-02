@@ -15,6 +15,7 @@ export const SCHEDULED_WORK_KEYS = [
   'chat_scheduled_messages',
   'google_calendar',
   'google_drive_folders',
+  'google_drive_access',
   'google_drive_links',
   'corpus_index',
 ] as const;

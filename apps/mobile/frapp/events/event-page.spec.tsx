@@ -88,6 +88,9 @@ const state = vi.hoisted(() => ({
 }));
 
 // Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("@/lib/settings/sign-in-link", () => ({
+  useSignInMethodLinking: () => ({ link: vi.fn(), busy: null }),
+}));
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
 vi.mock("react-native", async () => {

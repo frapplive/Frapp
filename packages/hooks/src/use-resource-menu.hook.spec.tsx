@@ -5,12 +5,13 @@ import { documentRow, folderRow } from "./resources-fixtures";
 import { starredOf, useResourceMenuState } from "./use-resource-menu";
 
 /** Star and Rename in Google Drive on Resources' menu (#7900). */
-function setup() {
+function setup({ linkGoogle = false } = {}) {
   const setStar = { mutate: vi.fn() };
   const openPage = vi.fn();
   const sayFailed = vi.fn();
   const { result } = renderHook(() =>
     useResourceMenuState({
+      linkGoogle,
       minutes: { byId: new Map(), settled: true } as never,
       setPin: { mutate: vi.fn() } as never,
       setStar: setStar as never,
@@ -82,10 +83,50 @@ describe("useResourceMenuState, Star and Rename in Google Drive", () => {
   });
 });
 
+describe("Google Drive, for a member with no Google account linked (#6598)", () => {
+  const url = "https://docs.google.com/document/d/1/edit";
+  const copy = documentRow("Bylaws", { drive_file_id: "d1", drive_url: url });
+  const folder = folderRow("Chapter files", { drive_folder_id: "drive-top" });
+  const place = { key: folder.name, folder } as unknown as ResourcesPlace;
+  const folderJobs = { open: vi.fn(), uploadHere: vi.fn(), access: vi.fn() };
+
+  it("asks for one before a copy of the chapter's folder, or the folder", () => {
+    const { result, openPage, jobs } = setup({ linkGoogle: true });
+    act(() => result.current.fileAction(copy, "open-in-drive", jobs));
+    expect(result.current.shown.linkGoogle).toBe(true);
+    act(() => result.current.close());
+    expect(result.current.shown.linkGoogle).toBe(false);
+    act(() => result.current.folderAction(place, "open-in-drive", folderJobs));
+    expect(result.current.shown.linkGoogle).toBe(true);
+    expect(openPage).not.toHaveBeenCalled();
+  });
+
+  it("opens a file added by its link, which Frapp doesn't share", () => {
+    const { result, openPage, jobs } = setup({ linkGoogle: true });
+    const linked = { ...copy, drive_link_status: "active" as const };
+    act(() => result.current.fileAction(linked, "open-in-drive", jobs));
+    expect(openPage).toHaveBeenCalledWith(url);
+    expect(result.current.shown.linkGoogle).toBe(false);
+  });
+
+  it("opens both for everyone else", () => {
+    const { result, openPage, jobs } = setup();
+    act(() => result.current.fileAction(copy, "open-in-drive", jobs));
+    act(() => result.current.folderAction(place, "open-in-drive", folderJobs));
+    expect(openPage.mock.calls).toEqual([
+      [url],
+      ["https://drive.google.com/drive/folders/drive-top"],
+    ]);
+    expect(result.current.shown.linkGoogle).toBe(false);
+  });
+});
+
 describe("starredOf", () => {
   it("is undefined until the stars load, then whether the target is among them", () => {
     const stars = { folder_ids: ["f1"], document_ids: ["d1"] };
-    expect(starredOf(undefined, { kind: "document", id: "d1" })).toBeUndefined();
+    expect(
+      starredOf(undefined, { kind: "document", id: "d1" }),
+    ).toBeUndefined();
     expect(starredOf(stars, null)).toBeUndefined();
     expect(starredOf(stars, { kind: "document", id: "d1" })).toBe(true);
     expect(starredOf(stars, { kind: "folder", id: "d1" })).toBe(false);

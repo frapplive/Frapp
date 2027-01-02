@@ -17,6 +17,7 @@ import {
   isEveryoneRole,
   isRoleColorSwatch,
   outsideTiersHeading,
+  permissionsNotGivable,
   pickRoleColor,
   roleColorLabel,
   roleColorPickNote,
@@ -28,6 +29,7 @@ import {
   type RoleColorPick,
   type SelfAssignableRefusal,
 } from "@repo/validation";
+import { useFirstHold } from "./first-try";
 import { useOverrideOverlay, usePicks } from "./permission-overlay";
 import { useRoleMenuSteps } from "./role-menu-steps";
 import {
@@ -50,10 +52,12 @@ import {
 } from "./roles-page";
 import {
   rolesMenu,
+  rolesViewState,
   type PermissionSwitchesProps,
   type RolesFailed,
 } from "./roles-view-model";
 import { savedOrSaid } from "./saved-or-said";
+import { useRoleEmail } from "./use-role-emails";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
 import { lockedWordFor } from "./use-roles-data";
 import { useRolePermissionToggle } from "./use-who-can";
@@ -116,6 +120,15 @@ const ROLE_AREA_SYMBOLS = {
   points: "points",
 } as const satisfies Record<RoleArea, string>;
 
+/** The role an address names and its email, drawn together once both came. */
+export function useOpenedRole(data: RolesPageData, roleId: string | undefined) {
+  const role = data.roles.find((each) => each.id === roleId) ?? null;
+  const email = useRoleEmail(role, data.canManage);
+  const state = rolesViewState(data, "roles", role !== null);
+  const held = useFirstHold(state === "loading" || email.coming, roleId);
+  return { role, email, state: held ? ("loading" as const) : state };
+}
+
 /** Everything above a role page's drawing. */
 export function useRoleView(
   data: RolesPageData,
@@ -141,6 +154,13 @@ export function useRoleView(
     ? ROLES_PAGE_WORDS.wildcardLocked
     : lockedWordFor({ canManage, reach }, editable);
   const writable = editable && !isOffline;
+  // Its email (#6598). Nothing else about the President's role changes here,
+  // but whoever holds it sets its email. Setting one hands out what the role
+  // carries, so it takes holding that; removing one doesn't.
+  const emailRemovable = wildcard ? canManage && reach.wildcard : editable;
+  const emailSettable =
+    emailRemovable &&
+    permissionsNotGivable(reach, role.permissions, roles).length === 0;
 
   const sayFailed = (error: unknown) =>
     failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
@@ -204,6 +224,11 @@ export function useRoleView(
     everyone,
     wildcard,
     editable,
+    email: {
+      removable: emailRemovable,
+      settable: emailSettable,
+      lockedReason: emailSettable ? null : (lockedReason ?? LOCKED_WORDS.why),
+    },
     lockedReason,
     /**
      * Everyone keeps its name, and it and Actives keep their tier. A role

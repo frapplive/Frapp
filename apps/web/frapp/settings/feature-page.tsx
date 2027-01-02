@@ -65,6 +65,8 @@ export type FeatureView = {
    * view with an action beside its title, or a page inside it.
    */
   whole?: boolean;
+  /** Moves the address back with it, for a view with an address of its own. */
+  onBack?: () => void;
 };
 
 const FeatureViewBack = createContext<{ to: string; onBack: () => void }>({
@@ -112,7 +114,10 @@ export function FeaturePage({
             label={tab.title}
             symbol="back"
             track="feature-page: tab title"
-            onClick={() => setView(null)}
+            onClick={() => {
+              setView(null);
+              view.onBack?.();
+            }}
           />
         </div>
         <SectionHeader title={view.title} />

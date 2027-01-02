@@ -18,6 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { GoogleDriveService } from '../../application/services/google-drive/google-drive.service';
+import { GoogleDriveAccessService } from '../../application/services/google-drive/google-drive-access.service';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -35,6 +36,11 @@ import {
   ConnectPickedGoogleDriveDto,
   GoogleDriveStatusDto,
 } from '../dtos/google-drive.dto';
+import {
+  GoogleDriveAccessDto,
+  GoogleDriveAccessReviewDto,
+  TurnOnGoogleDriveAccessDto,
+} from '../dtos/google-drive-access.dto';
 import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
 
 /**
@@ -44,8 +50,8 @@ import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
  *
  * Every route takes Manage documents, reading too: a member sees where a copy
  * came from on its row, and the folder's id stays with the officers who
- * manage it. Disconnect is `@FreeTier()`: an officer can always
- * stop Frapp reading the folder.
+ * manage it. Disconnecting and turning access off are `@FreeTier()`: an
+ * officer can always stop Frapp reading the folder, or changing who opens it.
  */
 @ApiTags('Documents')
 @ApiBearerAuth()
@@ -57,6 +63,7 @@ export class GoogleDriveController {
   constructor(
     private readonly drive: GoogleDriveService,
     private readonly documents: ChapterDocumentService,
+    private readonly access: GoogleDriveAccessService,
   ) {}
 
   @Get()
@@ -65,8 +72,11 @@ export class GoogleDriveController {
       "Whether Google Drive is offered here, and the chapter's connected folder.",
   })
   @ApiOkResponse({ type: GoogleDriveStatusDto })
-  status(@CurrentChapterId() chapterId: string): Promise<GoogleDriveStatusDto> {
-    return this.drive.status(chapterId);
+  status(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GoogleDriveStatusDto> {
+    return this.drive.status(chapterId, userId);
   }
 
   @Put()
@@ -130,8 +140,9 @@ export class GoogleDriveController {
   @ApiOkResponse({ type: GoogleDriveStatusDto })
   syncNow(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
   ): Promise<GoogleDriveStatusDto> {
-    return this.drive.syncNow(chapterId);
+    return this.drive.syncNow(chapterId, userId);
   }
 
   @Delete()
@@ -144,5 +155,62 @@ export class GoogleDriveController {
   @ApiNoContentResponse()
   async disconnect(@CurrentChapterId() chapterId: string): Promise<void> {
     await this.drive.disconnect(chapterId);
+  }
+
+  @Post('access/review')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Start reading who can open each folder in Google Drive, before turning access on. Changes nothing in Drive. Asking again shows the reading already going, or one just done. Answers 409 `google_drive.make_editor` while Frapp is only a Viewer on the folder, and `google_drive.shared_drive` for a folder in a shared drive.',
+  })
+  @ApiOkResponse({ type: GoogleDriveAccessReviewDto })
+  startAccessReview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GoogleDriveAccessReviewDto> {
+    return this.access.startReview(chapterId, userId);
+  }
+
+  @Get('access/review')
+  @ApiOperation({
+    summary:
+      'Who would lose and get access in Google Drive if it followed Frapp. Answers 404 with no review going, and 409 `google_drive.access_changed` when it has to be read again.',
+  })
+  @ApiOkResponse({ type: GoogleDriveAccessReviewDto })
+  accessReview(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<GoogleDriveAccessReviewDto> {
+    return this.access.review(chapterId, userId);
+  }
+
+  @Post('access')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show.',
+  })
+  @ApiOkResponse({ type: GoogleDriveAccessDto })
+  turnAccessOn(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: TurnOnGoogleDriveAccessDto,
+  ): Promise<GoogleDriveAccessDto> {
+    return this.access.turnOn(chapterId, userId, body.seen);
+  }
+
+  @Delete('access')
+  @HttpCode(204)
+  @FreeTier()
+  @ApiOperation({
+    summary:
+      'Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there.',
+  })
+  @ApiNoContentResponse()
+  async turnAccessOff(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<void> {
+    await this.access.turnOff(chapterId, userId);
   }
 }

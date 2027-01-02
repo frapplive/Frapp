@@ -1,29 +1,36 @@
 import { useState } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
   DOCUMENT_TYPES_WORDS,
   DRIVE_SETTINGS_WORDS as WORDS,
+  DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   useDocumentTypesSettings,
   useDriveSettings,
   type FeatureTab,
 } from "@repo/hooks";
+import { DRIVE_ACCESS_WORDS } from "@repo/hooks/drive-access";
+import { useDriveAccessSwitch } from "@repo/hooks/use-drive-access";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { ConnectDriveDialog } from "../resources/drive-status";
 import { resourceAccessPath, settingsPageRoute } from "../shell/places";
+import { useInFront } from "../shell/use-back-to";
 import { useShellNav } from "../shell/use-shell-nav";
-import { space } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Group, GroupNote } from "@repo/ui/phone/group";
+import { LockedHere } from "@repo/ui/phone/locked";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Switch } from "@repo/ui/phone/switch";
 import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { DocumentTypesScreen } from "./document-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
@@ -35,8 +42,10 @@ import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
  * chapter's document types (`&view=document-types`, #7900) and its Google
  * Drive folder, its own screen (`&view=drive`), whose
  * Permissions row opens the connected folder's own (3C9's
- * `/resource-access`; 3C13, #7505). The phone connects by link: Google's
- * picker is a web page's (`apps/web/lib/google-drive-picker.ts`).
+ * `/resource-access`; 3C13, #7505) and whose switch makes access in Drive
+ * follow Frapp, after its review (`&view=drive-access`, #6598). The phone
+ * connects by link: Google's picker is a web page's
+ * (`apps/web/lib/google-drive-picker.ts`).
  */
 export function ResourcesScreen({
   tab,
@@ -125,7 +134,6 @@ function DriveRow({ value }: { value: string | null | undefined }) {
  * Disconnect, which asks first (#7900).
  */
 export function DriveScreen() {
-  const open = useShellNav();
   const { isOffline } = useConnection();
   const drive = useDriveSettings({ tell, withRootFolder: true });
   const [connecting, setConnecting] = useState(false);
@@ -157,49 +165,13 @@ export function DriveScreen() {
       </AtInset>
     );
   } else if (connection) {
-    const root = drive.rootFolder;
-    const openFolder = () =>
-      void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-        errorToast({ line: RESOURCES_WORDS.cantOpen }),
-      );
     body = (
-      <AtInset style={styles.stack}>
-        <Group>
-          <Row
-            size="base"
-            title={connection.folder_name}
-            meta={drive.stateLine ?? undefined}
-            menu={[
-              {
-                label: WORDS.openFolder,
-                icon: "drive",
-                opens: true,
-                onSelect: openFolder,
-              },
-              "separator",
-              {
-                label: WORDS.disconnect,
-                icon: "disconnect",
-                danger: true,
-                disabled: isOffline,
-                detail: isOffline ? WORDS.offline : undefined,
-                onSelect: () => setConfirming(true),
-              },
-            ]}
-            more
-          />
-          {/* Until the first pass has made the folder, there is nothing to set. */}
-          {root ? (
-            <Row
-              size="base"
-              title={WORDS.access}
-              trailing={<RowArrow />}
-              onOpen={() => open(resourceAccessPath(root.id))}
-            />
-          ) : null}
-        </Group>
-        <Button symbol="opens" label={WORDS.openFolder} onPress={openFolder} />
-      </AtInset>
+      <ConnectedFolder
+        drive={drive}
+        connection={connection}
+        isOffline={isOffline}
+        onDisconnect={() => setConfirming(true)}
+      />
     );
   }
 
@@ -244,6 +216,132 @@ export function DriveScreen() {
   );
 }
 
+/** The folder itself: its menu, its Permissions and who can open it in Drive. */
+function ConnectedFolder({
+  drive,
+  connection,
+  isOffline,
+  onDisconnect,
+}: {
+  drive: ReturnType<typeof useDriveSettings>;
+  connection: NonNullable<ReturnType<typeof useDriveSettings>["connection"]>;
+  isOffline: boolean;
+  onDisconnect: () => void;
+}) {
+  const open = useShellNav();
+  const inFront = useInFront();
+  const access = useDriveAccessSwitch({
+    tell,
+    onReview: () => {
+      if (!inFront()) return;
+      open(settingsPageRoute({ id: "resources" }, { view: "drive-access" }));
+    },
+  });
+  const root = drive.rootFolder;
+  const address = drive.status.data?.service_account_email;
+  const openFolder = () =>
+    void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
+      errorToast({ line: RESOURCES_WORDS.cantOpen }),
+    );
+  return (
+    <AtInset style={styles.stack}>
+      <Group>
+        <Row
+          size="base"
+          title={connection.folder_name}
+          meta={drive.stateLine ?? undefined}
+          menu={[
+            {
+              label: WORDS.openFolder,
+              icon: "drive",
+              opens: true,
+              onSelect: openFolder,
+            },
+            "separator",
+            {
+              label: WORDS.disconnect,
+              icon: "disconnect",
+              danger: true,
+              disabled: isOffline,
+              detail: isOffline ? WORDS.offline : undefined,
+              onSelect: onDisconnect,
+            },
+          ]}
+          more
+        />
+        {/* Until the first pass has made the folder, there is nothing to set. */}
+        {root ? (
+          <Row
+            size="base"
+            title={WORDS.access}
+            trailing={<RowArrow />}
+            onOpen={() => open(resourceAccessPath(root.id))}
+          />
+        ) : null}
+        {access.shown ? (
+          <Row
+            size="base"
+            title={DRIVE_ACCESS_WORDS.follow}
+            meta={access.line ?? undefined}
+            metaTone={access.warns ? "warn" : "muted"}
+            wrap="whole"
+            trailing={
+              // A chat only chapter can't change this page, but it can still
+              // turn this off.
+              <LockedHere value={null}>
+                <Switch
+                  track="resources-screen: drive access"
+                  label={DRIVE_ACCESS_WORDS.follow}
+                  checked={access.on}
+                  disabled={access.busy || isOffline}
+                  onCheckedChange={access.flip}
+                />
+              </LockedHere>
+            }
+          />
+        ) : null}
+      </Group>
+      <Button symbol="opens" label={WORDS.openFolder} onPress={openFolder} />
+      <Dialog
+        open={access.askingForEditor}
+        title={DRIVE_ACCESS_WORDS.editorTitle}
+        line={DRIVE_ACCESS_WORDS.editorLine}
+        onClose={access.stopAsking}
+        actions={
+          <>
+            <Button
+              symbol="opens"
+              label={WORDS.openFolder}
+              onPress={openFolder}
+            />
+            <Button
+              variant="main"
+              label={DRIVE_ACCESS_WORDS.checkAgain}
+              pending={access.busy}
+              onPress={access.checkAgain}
+            />
+          </>
+        }
+      >
+        {address ? (
+          <View style={styles.address}>
+            <Text style={styles.addressWords} selectable>
+              {address}
+            </Text>
+            <CopyButton
+              value={address}
+              label={DRIVE_ACCESS_WORDS.copyAddress}
+              failed={DRIVE_STATUS_WORDS.copyFailed}
+            />
+          </View>
+        ) : null}
+      </Dialog>
+    </AtInset>
+  );
+}
+
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
+  address: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  addressWords: { ...text("body"), color: color.text, flex: 1 },
 });

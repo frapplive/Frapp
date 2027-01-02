@@ -2,8 +2,8 @@ import type { SendContactEmailCodeParams } from '#domain/adapters/email.interfac
 import { emailFooter, type EmailContent } from '../layout/email-layout';
 
 /**
- * The code that proves an email a person adds (#8944), in the school
- * code's shape. No link: the code is typed into the screen that asked for it.
+ * The code that proves an email a person adds (#8944), or a role's (#6598), in
+ * the school code's shape. No link: the code is typed into the screen that asked for it.
  */
 export function contactEmailCodeEmail(
   params: SendContactEmailCodeParams,
@@ -14,7 +14,7 @@ export function contactEmailCodeEmail(
     blocks: [
       {
         kind: 'code',
-        lead: 'Your code to add this email to your Frapp account:',
+        lead: 'Your code to add this email to Frapp:',
         code: params.code,
       },
       {

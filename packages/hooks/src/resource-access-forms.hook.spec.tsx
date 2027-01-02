@@ -1,7 +1,12 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
-import { fileAccessOptions, useFileAccessForm } from "./resource-access-forms";
+import {
+  fileAccessOptions,
+  fileLimitLine,
+  useFileAccessForm,
+} from "./resource-access-forms";
+import { documentRow } from "./resources-fixtures";
 
 /**
  * A file's Permissions (3C9, #7301): what its picker offers, and that the
@@ -32,6 +37,31 @@ function choices(options: ChannelAccessOption[]) {
     canLimit: true,
   };
 }
+
+describe("fileLimitLine", () => {
+  const copy = documentRow("Bylaws", { drive_file_id: "d1" });
+
+  it("holds a Drive copy to its folder while Drive follows Frapp (#6598)", () => {
+    expect(fileLimitLine(copy, { canLimit: true }, true)).toBe(
+      "Google Drive opens this file for everyone who can open its folder.",
+    );
+    expect(fileLimitLine(copy, { canLimit: true }, false)).toBeNull();
+  });
+
+  it("leaves an upload and a file added by its link alone", () => {
+    const linked = { ...copy, drive_link_status: "active" as const };
+    expect(fileLimitLine(linked, { canLimit: true }, true)).toBeNull();
+    expect(
+      fileLimitLine(documentRow("Flyer"), { canLimit: true }, true),
+    ).toBeNull();
+  });
+
+  it("says first that the member can't set one at all", () => {
+    expect(fileLimitLine(copy, { canLimit: false }, true)).toBe(
+      "Your tier can't set who sees a file.",
+    );
+  });
+});
 
 describe("fileAccessOptions", () => {
   it("offers tiers and roles, and leaves out groups", () => {

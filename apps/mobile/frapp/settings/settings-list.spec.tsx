@@ -122,6 +122,9 @@ vi.mock("./resources-screen", () => ({
   ResourcesScreen: () => null,
   DriveScreen: () => null,
 }));
+vi.mock("./drive-access-review", () => ({
+  DriveAccessReviewScreen: () => <Text>{"Drive access review"}</Text>,
+}));
 vi.mock("./meetings-screen", () => ({
   MeetingsScreen: () => null,
   MeetingSectionsScreen: () => null,
@@ -490,6 +493,12 @@ describe("Chapter settings on the phone", () => {
       expect.objectContaining({ channelId: "ch1" }),
     );
     expect(opened).not.toHaveBeenCalled();
+  });
+
+  it("opens the review of access in Drive as a screen of its own (#6598)", async () => {
+    state.permissions = ["*"];
+    await draw(<SettingsPageScreen id="resources" view="drive-access" />);
+    expect(screenText(tree!)).toContain("Drive access review");
   });
 
   it("holds a built Chapter page in its shape until the grants are read", async () => {

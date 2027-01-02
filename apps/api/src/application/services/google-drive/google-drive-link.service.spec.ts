@@ -1,3 +1,4 @@
+import { googleDriveApi } from '#test/helpers/google-drive-api.stub';
 import { documentObjectPaths } from '#domain/constants/storage';
 import {
   GoogleDriveApiError,
@@ -118,19 +119,13 @@ describe('GoogleDriveLinkService', () => {
   let service: GoogleDriveLinkService;
 
   beforeEach(() => {
-    drive = {
-      isConfigured: jest.fn().mockReturnValue(true),
+    drive = googleDriveApi({
       serviceAccountEmail: jest.fn().mockReturnValue(EMAIL),
       proofCode: jest.fn().mockReturnValue(CODE),
       getItem: jest.fn().mockResolvedValue(googleDoc()),
-      listChildren: jest.fn(),
       download: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
       exportAs: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3, 4])),
-      userTokenInfo: jest.fn(),
-      getItemAs: jest.fn(),
-      shareWithServiceAccount: jest.fn(),
-      unshare: jest.fn(),
-    };
+    });
     links = {
       create: jest.fn().mockResolvedValue(link()),
       findByDocument: jest.fn(),

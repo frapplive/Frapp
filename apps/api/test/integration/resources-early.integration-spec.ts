@@ -606,7 +606,8 @@ describeIntegration('Resources lists in one call (#7606)', () => {
       for (const early of [true, false]) {
         const answer = await summary(viewer, early);
         if (early) {
-          expect(answer.trips.db).toBeLessThanOrEqual(1 + GUARDS_OWN);
+          // Whether Google Drive follows Frapp is read beside the call.
+          expect(answer.trips.db).toBeLessThanOrEqual(2 + GUARDS_OWN);
         }
         const got = JSON.parse(answer.json) as {
           folders: CountedFolder[];

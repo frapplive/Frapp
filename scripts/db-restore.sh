@@ -34,8 +34,10 @@
 # the `realtime_messages_scoped_select` policy on `realtime.messages` (the
 # authorisation for every private change-ping topic — without it they join,
 # report SUBSCRIBED and deliver nothing, the #867 shape), the
-# `first_confirmation_clears_password` trigger on `auth.users` and the
-# `storage.buckets` rows. The 2026-09-06 rehearsal proved it: after a full
+# `first_confirmation_clears_password` trigger on `auth.users`, the
+# `identities_mark_drive_access` and `identities_change_marks_drive_access`
+# triggers on `auth.identities` (without them a member's new Google sign-in
+# waits up to a day for the chapter's Drive) and the `storage.buckets` rows. The 2026-09-06 rehearsal proved it: after a full
 # restore `pg_policies` on `realtime` was empty while every row count matched.
 # And because data.sql restores `supabase_migrations.schema_migrations`, a
 # later `supabase db push` believes those migrations already ran and never

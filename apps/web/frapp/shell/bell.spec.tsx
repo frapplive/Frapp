@@ -376,6 +376,31 @@ describe("the bell", () => {
     );
   });
 
+  it("opens the role's page from a new role's notice (#6598)", async () => {
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "You’re now Treasurer",
+        body: "Change treasurer@example.com’s password",
+        data: { target: { screen: "roles", roleId: "r-1" } },
+      },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    expect(panel.querySelector("[data-symbol=roles]")).not.toBeNull();
+    await user.click(
+      within(panel).getByRole("button", { name: /You’re now Treasurer/ }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith(
+      "/settings/chapter/roles?view=role&item=r-1",
+    );
+  });
+
   it("draws a notice's symbol from the shared table, on a round tile (#6672)", async () => {
     state.rows = [
       {
@@ -762,6 +787,7 @@ describe("what the recorder is told of a press", () => {
     "service-review": target("activity", { view: "hours" }),
     "join-requests": target("members", { view: "invited" }),
     billing: target("billing"),
+    role: target("roles", { roleId: "r1" }),
     "card-channel": target("rush_settings"),
     "bid-vote": target("bid_vote", { voteId: "v1" }),
     prospect: target("rush", { candidateId: "p1" }),

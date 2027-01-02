@@ -235,6 +235,12 @@ interface EligibleClaimants {
   memberIds: Set<string>;
 }
 
+/** Who just became President, and the role they now hold. */
+export interface NewPresident {
+  userId: string;
+  roleId: string;
+}
+
 /** One chapter member's resolved access, from {@link RbacService.getChapterMemberAccess}. */
 export interface ChapterMemberAccess {
   user_id: string;
@@ -1087,7 +1093,7 @@ export class RbacService {
     chapterId: string,
     currentMemberId: string,
     targetMemberId: string,
-  ): Promise<void> {
+  ): Promise<NewPresident> {
     if (currentMemberId === targetMemberId) {
       // A self-transfer would strip then re-add the wildcard role on the same
       // row — a no-op the RPC would otherwise report as success.
@@ -1162,6 +1168,7 @@ export class RbacService {
         user_id: targetMember.user_id,
       },
     });
+    return { userId: targetMember.user_id, roleId: presidentRole.id };
   }
 
   /** Resolve the chapter's seeded President role by identity (wildcard-carrying
@@ -1330,7 +1337,7 @@ export class RbacService {
   async claimPresidency(
     chapterId: string,
     claimingMemberId: string,
-  ): Promise<void> {
+  ): Promise<NewPresident> {
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter) throw new NotFoundError('Chapter not found');
     if (!chapter.needs_president) {
@@ -1379,6 +1386,7 @@ export class RbacService {
       targetId: chapterId,
       diff: { claimed_by_member_id: claimingMemberId },
     });
+    return { userId: claimingMember.user_id, roleId: presidentRole.id };
   }
 
   /**

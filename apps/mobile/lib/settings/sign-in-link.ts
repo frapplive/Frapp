@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
 import {
+  documentsSummaryKey,
   isLinkableSignInMethod,
   SIGN_IN_LINK_COPY,
   signInMethodLabel,
   signInMethodsQueryKey,
+  useActiveChapterId,
   type LinkableSignInMethodKey,
   type SignInMethod,
 } from "@repo/hooks";
@@ -32,10 +34,16 @@ function describe(error: unknown, label: string): string {
 export function useSignInMethodLinking() {
   const { linkOAuthProvider } = useAuthSession();
   const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const [busy, setBusy] = useState<LinkableSignInMethodKey | null>(null);
 
-  const reread = () =>
+  const reread = () => {
     void queryClient.invalidateQueries({ queryKey: signInMethodsQueryKey });
+    // It says whether the member needs a Google account for Drive (#6598).
+    void queryClient.invalidateQueries({
+      queryKey: documentsSummaryKey(chapterId),
+    });
+  };
 
   async function link(provider: LinkableSignInMethodKey) {
     const label = signInMethodLabel(provider);
