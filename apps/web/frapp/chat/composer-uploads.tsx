@@ -3,7 +3,7 @@
 import { formatTimer } from "@repo/formatting";
 import { UploadTiles } from "@repo/ui/web/waiting-picture";
 import { cn } from "../ui/cn";
-import type { StagedFile } from "./staged-files";
+import type { StagedFile } from "@/lib/chat/staged-files";
 
 /** What comes first in the row under a waiting picture. */
 export type UnderPictures = "plus" | "words";
@@ -31,6 +31,7 @@ export function ComposerUploads({
   under,
   onRemove,
   onRetry,
+  offline,
 }: {
   files: readonly Pick<
     StagedFile,
@@ -40,6 +41,8 @@ export function ComposerUploads({
   onRemove: (key: string) => void;
   /** Tries one that didn't upload again (#8544). */
   onRetry?: (key: string) => void;
+  /** They go up once the browser is back online. */
+  offline?: boolean;
 }) {
   return (
     <div data-part="uploads" className={pictureRowClass(under)}>
@@ -52,6 +55,7 @@ export function ComposerUploads({
         }))}
         onRemove={onRemove}
         onRetry={onRetry}
+        offline={offline}
       />
     </div>
   );

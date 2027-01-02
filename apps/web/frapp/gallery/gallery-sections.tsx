@@ -6,6 +6,7 @@ import {
   MessageFile,
   MessageGif,
   MessagePhoto,
+  MessagePhotos,
 } from "@repo/ui/web/message-files";
 import {
   ReactionAdd,
@@ -19,6 +20,7 @@ import {
   messageFileStates,
   messageGifStates,
   messagePhotoStates,
+  messageUploadStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
@@ -883,6 +885,20 @@ function MessageParts() {
           <MessagePhoto {...photo} name={state} onOpen={noop}>
             <SamplePicture />
           </MessagePhoto>
+        </Sample>
+      ))}
+      {Object.entries(messageUploadStates).map(([state, upload]) => (
+        <Sample key={state} stack label={`a photo and a file ${state}`}>
+          <MessagePhotos>
+            <MessagePhoto name={state} upload={{ ...upload, onRetry: noop }}>
+              <SamplePicture />
+            </MessagePhoto>
+          </MessagePhotos>
+          <MessageFile
+            name="Formal budget.xlsx"
+            size="48 KB"
+            upload={{ ...upload, onRetry: noop }}
+          />
         </Sample>
       ))}
       {Object.entries(messageGifStates).map(([state, gif]) => (

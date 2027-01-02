@@ -72,7 +72,7 @@ describe("useChatScope", () => {
   });
 
   it("keeps a stable identity across re-renders", () => {
-    // `useChatRuntime` memoizes the stores on this, and `use-chat-channel.ts`
+    // `useChatActionContext` memoizes the stores on this, and `use-chat-channel.ts`
     // keys effects on what comes out. A new object each render would churn the
     // draft-restore effect and overwrite text typed inside the save debounce.
     signedIn("user-a");

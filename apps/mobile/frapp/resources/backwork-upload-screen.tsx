@@ -157,7 +157,12 @@ function Workspace({
           title={W.title}
           aside={
             empty || hold ? undefined : (
-              <AddButton label={W.addFiles} adds={ways} surface="plain" />
+              <AddButton
+                label={W.addFiles}
+                adds={ways}
+                surface="plain"
+                size="large"
+              />
             )
           }
         />
@@ -343,14 +348,16 @@ function FileSection({
         countTone={warn ? "warn" : undefined}
         action={
           picking ? (
-            <Checkbox
-              track="Select all"
-              wordless
-              checked={ids.every((id) => upload.picked.has(id))}
-              onCheckedChange={(on) => upload.pick(ids, on)}
-            >
-              {W.selectAll(heading)}
-            </Checkbox>
+            <View style={styles.selectAll}>
+              <Checkbox
+                track="Select all"
+                wordless
+                checked={ids.every((id) => upload.picked.has(id))}
+                onCheckedChange={(on) => upload.pick(ids, on)}
+              >
+                {W.selectAll(heading)}
+              </Checkbox>
+            </View>
           ) : undefined
         }
       />
@@ -547,11 +554,10 @@ const styles = StyleSheet.create({
   blockTop: { flexDirection: "row", alignItems: "center", gap: space[2] },
   blockTitle: { ...text("bodyLarge", "semibold"), color: color.text },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  // As big as the tile it stands for, so nothing moves as it comes.
-  box: {
-    width: size.fileTile,
-    height: size.fileTileTall,
-    justifyContent: "center",
-  },
+  // Nothing moves as the boxes come: each is as big as the tile it stands
+  // for, with the row's own space over and under it, and a heading's takes
+  // no more height than the heading.
+  box: { width: size.fileTile, paddingVertical: space[1.5] },
+  selectAll: { marginVertical: -space[1.5] },
   end: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

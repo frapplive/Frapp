@@ -270,10 +270,12 @@ export type ComposerFiles<Taken> = {
 
 /**
  * What became of a message that left the box at once. One that couldn't be
- * queued says what goes back with it: the reply it carried (#9020).
+ * queued says what goes back into the box with it, such as the reply it
+ * carried (#9020), and what to let go of where the box has moved on.
  */
 export type ComposerSent =
-  { queued: true } | { queued: false; giveBack: () => void };
+  | { queued: true }
+  | { queued: false; giveBack: () => void; letGo?: () => void };
 
 /** A message on its way, for the app to send. */
 export type ComposerMessage = {
@@ -544,13 +546,17 @@ export function useComposerSend<Taken>(
         }
         const box = takeOut();
         void taken.then((sent) => {
+          if (sent.queued) {
+            box.drop();
+            return;
+          }
           if (
-            sent.queued ||
             newestSend.current !== mine ||
             !state.isShown() ||
             !box.untouched()
           ) {
             box.drop();
+            sent.letGo?.();
             return;
           }
           box.putBack();
@@ -635,7 +641,10 @@ export function useComposerSend<Taken>(
       sendLater !== null &&
       !onHeldPress &&
       model.send.state === "ready" &&
-      (target === null || target.kind === "reply"),
+      (target === null || target.kind === "reply") &&
+      // What is scheduled is kept whole, so its files are up first.
+      !files.uploading &&
+      !files.failedUpload,
     scheduleAt,
   };
 }

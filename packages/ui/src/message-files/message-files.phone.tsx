@@ -1,12 +1,11 @@
-import { color } from "@repo/theme/phone";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { COMPOSER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { PictureMark } from "../picture-mark/picture-mark.phone";
 import { PlayMark } from "../play-mark/play-mark.phone";
 import { pressTag } from "../press-name/press-name.phone";
-import { Symbol } from "../symbol/symbol.phone";
+import { UploadCover, UploadMark } from "../upload-cover/upload-cover.phone";
 import { messageFilesLook } from "./message-files.look";
 import {
   MESSAGE_FILE_PRESS,
@@ -17,8 +16,11 @@ import {
   type MessagePhotoProps,
   type OwnSide,
   photoSays,
+  retryOf,
   wholeShape,
 } from "./message-files.model";
+
+export { type FileUpload, fileUpload } from "./message-files.model";
 
 const ui = phoneLook(messageFilesLook);
 const sideOf = (own: boolean) => (own ? "own" : undefined);
@@ -65,23 +67,48 @@ export function MessagePhoto({
   whole,
   video = false,
   length,
-  name,
+  name = "",
+  upload,
   onOpen,
   onLongPress,
   children,
 }: MessagePhotoProps & {
   name?: string;
-  /** Without it, it only holds its place. */
+  /** Without it, it can't be opened yet. */
   onOpen?: () => void;
   onLongPress?: () => void;
 }) {
   const frame = ui("photo", { of: whole ? "whole" : "square" });
   const style = [frame.style, whole && wholeShape(whole)];
+  const mark = length ? <PictureMark says="length" words={length} /> : null;
   if (!onOpen) {
-    return (
-      <View {...frame} style={style}>
+    const retry = retryOf(upload);
+    const drawn = (
+      <>
         {children}
-      </View>
+        {upload ? <UploadCover {...upload} /> : null}
+        {mark}
+      </>
+    );
+    if (!retry) {
+      return (
+        <View {...frame} style={style}>
+          {drawn}
+        </View>
+      );
+    }
+    return (
+      <Pressable
+        {...frame}
+        {...pressTag(MESSAGE_FILE_PRESS.retry)}
+        accessibilityRole="button"
+        accessibilityLabel={COMPOSER_WORDS.uploadFailed(name)}
+        onPress={retry}
+        onLongPress={onLongPress}
+        style={style}
+      >
+        {drawn}
+      </Pressable>
     );
   }
   return (
@@ -89,14 +116,14 @@ export function MessagePhoto({
       {...frame}
       {...pressTag(MESSAGE_FILE_PRESS[video ? "video" : "photo"])}
       accessibilityRole="imagebutton"
-      accessibilityLabel={photoSays(name ?? "", { video, length })}
+      accessibilityLabel={photoSays(name, { video, length })}
       onPress={onOpen}
       onLongPress={onLongPress}
       style={style}
     >
       {children}
       {video ? <PlayMark /> : null}
-      {length ? <PictureMark says="length" words={length} /> : null}
+      {mark}
     </Pressable>
   );
 }
@@ -139,10 +166,14 @@ export function MessageGif({
   );
 }
 
-/** A file: its name and size. A tap opens it. */
+/**
+ * A file: its name and size. A tap opens it. While it goes up its symbol is a
+ * ring, and one that didn't upload is tapped to try it again.
+ */
 export function MessageFile({
   name,
   size,
+  upload,
   own = false,
   onOpen,
   onLongPress,
@@ -156,21 +187,31 @@ export function MessageFile({
     return { ...file, style: [file.style, styles.room] };
   };
   if (!name) return <View {...at(false)} />;
-  return (
-    <Pressable
-      {...pressTag(MESSAGE_FILE_PRESS.open)}
-      testID={at(false).testID}
-      accessibilityRole="button"
-      accessibilityLabel={MESSAGE_WORDS.openLink(name)}
-      onPress={onOpen}
-      onLongPress={onLongPress}
-      style={({ pressed }) => at(pressed).style}
-    >
-      <Symbol name="attachment" size="small" tint={color.textMuted} />
+  const says = (
+    <>
+      <UploadMark {...(upload ?? { shows: null, progress: 1 })} />
       <Text {...ui("name")} numberOfLines={1}>
         {name}
       </Text>
       {size ? <Text {...ui("size")}>{size}</Text> : null}
+    </>
+  );
+  const retry = retryOf(upload);
+  // The row's touch is left alone while there is nothing to press.
+  if (upload && !retry) return <View {...at(false)}>{says}</View>;
+  return (
+    <Pressable
+      {...pressTag(MESSAGE_FILE_PRESS[retry ? "retry" : "open"])}
+      testID={at(false).testID}
+      accessibilityRole="button"
+      accessibilityLabel={
+        retry ? COMPOSER_WORDS.uploadFailed(name) : MESSAGE_WORDS.openLink(name)
+      }
+      onPress={retry ?? onOpen}
+      onLongPress={onLongPress}
+      style={({ pressed }) => at(pressed).style}
+    >
+      {says}
     </Pressable>
   );
 }

@@ -481,7 +481,8 @@ export function backworkUploadView<F extends BackworkFile>({
               {
                 id: item.id,
                 name: item.file.name,
-                reason: item.reason ?? "",
+                // A server's sentence, beside words that aren't one.
+                reason: (item.reason ?? "").replace(/^([^.]*)\.$/, "$1"),
                 retryable: item.retryable,
               },
             ]

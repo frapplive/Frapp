@@ -75,6 +75,8 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { sendingFiles } from "@/lib/chat/sending-files";
+import { boxOf } from "@/lib/chat/staged-files";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
@@ -1034,20 +1036,25 @@ function OpenConversation({ channel, back }: ConversationProps) {
             ask={composerAsk}
             askPost={waits.askPost}
             onTyping={chat.emitTyping}
-            onSend={(text, attachments, mentionPicks, rolePicks) => {
+            sendsAhead
+            offline={isOffline}
+            onSend={(text, _ready, mentionPicks, rolePicks) => {
               // Refused before it becomes a row (signed out): the send says
               // so, and everything stays in the box, the reply included.
               const reply = viewerId ? takeReply() : null;
+              const box = textOnly ? null : boxOf(channelId);
+              let sentAs = "";
               const sent = checks
-                .send((clientMessageId) =>
-                  send(text, {
+                .send((clientMessageId) => {
+                  sentAs = clientMessageId;
+                  return send(text, {
                     replyToId: reply?.messageId,
-                    attachments,
+                    box,
                     mentionPicks,
                     rolePicks,
                     clientMessageId,
-                  }),
-                )
+                  });
+                })
                 .then(
                   () => ({ queued: true }) as const,
                   (error: unknown) => {
@@ -1057,7 +1064,11 @@ function OpenConversation({ channel, back }: ConversationProps) {
                     });
                     return {
                       queued: false,
-                      giveBack: () => reply && giveBack(reply),
+                      giveBack: () => {
+                        if (reply) giveBack(reply);
+                        if (box) sendingFiles.giveBack(sentAs, box);
+                      },
+                      letGo: () => sendingFiles.letGo(sentAs),
                     } as const;
                   },
                 );

@@ -2,14 +2,24 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useConfirmDropUploads } from "./confirm-drop-uploads";
+import {
+  uploadsDropNotice,
+  useConfirmDropUploads,
+} from "./confirm-drop-uploads";
 
 /**
  * The new shell asks before a chapter switch or a sign-out drops
- * Backwork files that aren't uploaded yet (#3499).
+ * Backwork files (#3499), or the files of a message already sent (#9543),
+ * that aren't uploaded yet.
  */
 
-const state = vi.hoisted(() => ({ notice: null as string | null }));
+const state = vi.hoisted(() => ({
+  notice: null as string | null,
+  sending: null as string | null,
+}));
+vi.mock("@/lib/chat/sending-files", () => ({
+  sendingDropNotice: () => state.sending,
+}));
 vi.mock("@/lib/backwork-upload/session", () => ({
   backworkDropNotice: () => state.notice,
 }));
@@ -29,6 +39,19 @@ function Host() {
 afterEach(cleanup);
 
 describe("dropping unsaved uploads", () => {
+  it("says both kinds together, either alone, and nothing with neither", () => {
+    const say = (notice: string | null, sending: string | null) => {
+      Object.assign(state, { notice, sending });
+      return uploadsDropNotice("switch");
+    };
+    expect(say("Documents.", "Files you sent.")).toBe(
+      "Documents. Files you sent.",
+    );
+    expect(say(null, "Files you sent.")).toBe("Files you sent.");
+    expect(say("Documents.", null)).toBe("Documents.");
+    expect(say(null, null)).toBeNull();
+  });
+
   it("doesn't ask when nothing would be lost", async () => {
     state.notice = null;
     render(<Host />);

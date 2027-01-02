@@ -639,6 +639,13 @@ function Conversation({
   });
 
   const replyStarts = isOut ? null : waits.startReply;
+  const discardMessage = useCallback(
+    (message: ChatMessage) => {
+      checks.letGo(message.client_message_id);
+      void discard(message.client_message_id);
+    },
+    [checks, discard],
+  );
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -655,6 +662,7 @@ function Conversation({
     toggleReaction,
     setPinned: chat.setPinned,
     remove: chat.remove,
+    discard: discardMessage,
     markUnread,
     openThread: threads ? openThread : null,
     forwardTo: isOut || between ? null : forward.forwardTo,
@@ -720,10 +728,7 @@ function Conversation({
       // quick row or the picker is, `frapp-ui.md` § Emoji picker).
       toggleReaction,
       retry: (message) => void retry(message.client_message_id),
-      discard: (message) => {
-        checks.letGo(message.client_message_id);
-        void discard(message.client_message_id);
-      },
+      discard: discardMessage,
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
@@ -749,7 +754,7 @@ function Conversation({
       blockState,
       toggleReaction,
       retry,
-      discard,
+      discardMessage,
       isAuditLog,
       takesAnswers,
       answer,

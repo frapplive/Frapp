@@ -2841,6 +2841,49 @@ describe("a channel on the phone", () => {
       ]);
     });
 
+    it("offers only Copy text and Delete on one whose photos are still going up, and Delete stops it at once (#9543)", async () => {
+      const going = message("u2", "From the lake", "2026-12-04T18:06:00Z", {
+        _status: "pending",
+        _uploading: true,
+      } as Partial<ChatMessage>);
+      state.chat = {
+        ...state.chat,
+        messages: [...(state.chat.messages as ChatMessage[]), going],
+      };
+      await draw();
+      await holdOn("From the lake");
+      expect(rows()).toEqual([
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.delete,
+      ]);
+      await press(MESSAGE_MENU_WORDS.delete);
+      expect(state.chat.discard).toHaveBeenCalledWith(going.client_message_id);
+      expect(state.chat.remove).not.toHaveBeenCalled();
+    });
+
+    it("closes that menu once the photos are in, and never turns it into another (#9543)", async () => {
+      const shown = state.chat.messages as ChatMessage[];
+      const become = (entry: Partial<ChatMessage>) => {
+        state.chat = {
+          ...state.chat,
+          messages: [
+            ...shown,
+            message("u2", "From the lake", "2026-12-04T18:06:00Z", entry),
+          ],
+        };
+      };
+      become({ _status: "pending", _uploading: true });
+      await draw();
+      await holdOn("From the lake");
+      expect(rows()).toHaveLength(2);
+      become({ _status: "pending" });
+      await act(async () => state.rerender());
+      expect(rows()).toEqual([]);
+      become({ _status: "confirmed" });
+      await act(async () => state.rerender());
+      expect(rows()).toEqual([]);
+    });
+
     it("gives a moderator Pin and Delete on their own", async () => {
       state.permissions = ["channels:manage"];
       await draw();

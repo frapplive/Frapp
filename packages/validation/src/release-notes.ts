@@ -74,6 +74,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Officers can drag a whole channel category to a new place, and undo any move.",
       "Resources shows when Google Drive stops syncing.",
       "Add backwork, files and minutes from a plus beside each heading and folder in Resources.",
+      "Send a chat message with photos right away, and they finish uploading after it.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",

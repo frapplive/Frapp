@@ -97,7 +97,9 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * video) or a GIF. Photos, videos, and files pasted or dropped on the
  * conversation go up at once and wait inside the box over the words until
  * sent, each with its own remove, grey with a ring filling while still on
- * their way (`composer-uploads.tsx`, #8179); Send waits for them. A GIF goes
+ * their way (`composer-uploads.tsx`, #8179). Send is ready at once and they
+ * follow the message in the chat (#9543), but for a thread's reply and a Send
+ * later, which wait for them. A GIF goes
  * as its own message, a reply when one is staged. Where a GIF is all it can
  * add, the plus opens the GIF picker itself.
  *
@@ -194,6 +196,8 @@ export function Composer({
   busy = false,
   uploadTo = null,
   uploadThreadRootId = null,
+  sendsAhead = false,
+  offline = false,
   onSendGif,
   dropZone,
   create,
@@ -218,6 +222,7 @@ export function Composer({
    */
   onSend: (
     text: string,
+    /** The files that are up: all of them, unless it `sendsAhead`. */
     attachments: OutboxAttachment[],
     /** The people picked from the `@` list that the words still name. */
     mentionPicks: MentionPick[],
@@ -296,6 +301,14 @@ export function Composer({
    * files from the parent channel and requests upload URLs with `for_thread`.
    */
   uploadThreadRootId?: string | null;
+  /**
+   * A message from this box can go before its files are up, and they follow it
+   * in the chat (#9543): `onSend` takes them from the box itself (`boxOf`). A
+   * thread's reply waits for its files.
+   */
+  sendsAhead?: boolean;
+  /** The browser has no connection: files in the box wait for it. */
+  offline?: boolean;
   /** Sends a picked GIF as its own message; set, the plus offers GIF. */
   onSendGif?: (gif: GifToSend) => void;
   /** Where a file can be dropped: the whole conversation. The composer if unset. */
@@ -397,6 +410,8 @@ export function Composer({
     text,
     files: staged.files.length,
     uploading: staged.uploading,
+    coming: false,
+    sendsAhead,
     failed: staged.failed,
     target: target?.kind ?? null,
     cardEditing: card?.editing ?? false,
@@ -512,6 +527,7 @@ export function Composer({
     files: {
       count: staged.files.length,
       uploading: staged.uploading,
+      failedUpload: staged.failed.length > 0,
       ready: staged.ready,
       take: staged.take,
       putBack: staged.putBack,
@@ -695,6 +711,7 @@ export function Composer({
             staged.retry(key);
             field.current?.focus();
           }}
+          offline={offline}
         />
       ) : null}
       <div

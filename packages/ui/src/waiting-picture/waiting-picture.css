@@ -66,23 +66,6 @@
     text-align: center;
     color: var(--fr-color-text-muted);
   }
-  .ui-waiting-picture-cover {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-waiting-picture-cover {
-    position: absolute;
-    top: var(--fr-spacing-0);
-    bottom: var(--fr-spacing-0);
-    left: var(--fr-spacing-0);
-    right: var(--fr-spacing-0);
-    align-items: center;
-    justify-content: center;
-    background-color: var(--fr-color-scrim);
-  }
   .ui-waiting-picture-remove {
     position: relative;
     display: flex;

@@ -616,16 +616,18 @@ describe("a send that couldn't be queued (#9020)", () => {
     );
     act(sending);
     const giveBack = vi.fn();
+    const letGo = vi.fn();
     return {
       giveBack,
-      refuse: () => act(async () => settle({ queued: false, giveBack })),
+      letGo,
+      refuse: () => act(async () => settle({ queued: false, giveBack, letGo })),
       queue: () => act(async () => settle({ queued: true })),
     };
   }
 
   it("empties the box at once, and puts all of it back with its reply", async () => {
     const { result } = composer({ draft: "On it " });
-    const { refuse, giveBack } = sent(() => result.current.send());
+    const { refuse, giveBack, letGo } = sent(() => result.current.send());
     expect(result.current.draft).toBe("");
     expect(app.clearPicks).toHaveBeenCalledTimes(1);
     await refuse();
@@ -633,6 +635,7 @@ describe("a send that couldn't be queued (#9020)", () => {
     expect(app.putBack).toHaveBeenCalledExactlyOnceWith(["photo"]);
     expect(app.restorePicks).toHaveBeenCalledExactlyOnceWith(PICKS);
     expect(giveBack).toHaveBeenCalledOnce();
+    expect(letGo).not.toHaveBeenCalled();
     expect(app.drop).not.toHaveBeenCalled();
   });
 
@@ -650,13 +653,15 @@ describe("a send that couldn't be queued (#9020)", () => {
     "brings nothing back over %s since, its reply included",
     async (what) => {
       const { result, unmount } = composer({ draft: "On it" });
-      const { refuse, giveBack } = sent(() => result.current.send());
+      const { refuse, giveBack, letGo } = sent(() => result.current.send());
       if (what === "words") act(() => result.current.write("Next"));
       if (what === "a photo") app.waiting = 1;
       if (what === "leaving") unmount();
       await refuse();
       expect(result.current.draft).toBe(what === "words" ? "Next" : "");
       expect(giveBack).not.toHaveBeenCalled();
+      // The files it took with it have nowhere to go back to (#9543).
+      expect(letGo).toHaveBeenCalledOnce();
       expect(app.putBack).not.toHaveBeenCalled();
       expect(app.restorePicks).not.toHaveBeenCalled();
       expect(app.drop).toHaveBeenCalledExactlyOnceWith(["photo"]);

@@ -3,11 +3,11 @@ import {
   BACKWORK_SWITCHED_COPY,
   backworkDropLine,
   createBackworkSession,
-  type BackworkDrop,
   type BackworkSession,
   type BackworkSessionOpened,
 } from "@repo/hooks/backwork-session";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks/backwork-upload";
+import type { DropAction } from "@repo/hooks/drop-notice";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 import { ask } from "@/lib/ask";
@@ -120,7 +120,7 @@ export function endOtherBackworkUploads(now: Whose): void {
 }
 
 /** What leaving would drop, as a sentence; null when nothing would be lost. */
-export const backworkDropNotice = (action: BackworkDrop): string | null =>
+export const backworkDropNotice = (action: DropAction): string | null =>
   backworkDropLine(current?.batch.unsaved() ?? 0, action);
 
 /**

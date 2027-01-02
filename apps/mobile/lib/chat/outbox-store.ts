@@ -206,6 +206,7 @@ function asyncStorageDisk(scope: ChatScope, storage: Storage): OutboxDisk {
     },
     listQueued: () => list((row) => row.status === "queued"),
     listForChannel: (channelId) => list((row) => row.channelId === channelId),
+    listWithFiles: () => list((row) => !!row.files),
     async clearDraft(channelId) {
       try {
         await storage.removeItem(draftKey(scope, channelId));

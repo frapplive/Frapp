@@ -110,6 +110,11 @@ export const MESSAGE_WORDS = {
   newDivider: "New",
   /** A message the outbox couldn't send: it stays, with two ways on. */
   notSent: "Not sent",
+  /** The same said somewhere else in the app: "Not sent in #general". */
+  notSentIn: (channel: string) => `Not sent in ${channel}`,
+  notSentTo: (person: string) => `Not sent to ${person}`,
+  /** The phone let go of a photo before it was up. */
+  photoGone: "Not sent. One of its photos is no longer on this phone.",
   retry: "Retry",
   discard: "Delete",
   /**

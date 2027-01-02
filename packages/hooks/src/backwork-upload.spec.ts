@@ -250,7 +250,7 @@ it("lists what wasn't added, and whether trying again could help", () => {
   });
   expect(total).toBe(0);
   expect(notAdded).toEqual([
-    { id: "a", name: "a.pdf", reason: "No connection.", retryable: true },
+    { id: "a", name: "a.pdf", reason: "No connection", retryable: true },
     { id: "b", name: "b.pdf", reason: "Twice", retryable: false },
     { id: "c", name: "c.mp4", reason: "Can't be added", retryable: false },
   ]);

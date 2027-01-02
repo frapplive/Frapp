@@ -566,6 +566,8 @@ it("in a narrow window shows the list, and a file over it", async () => {
   await userEvent.click(open);
   expect(title()).toHaveValue("Exam 1");
   expect(address.pushAddress).toHaveBeenCalledWith({ file: "Exam 1" });
+  // The list that says it for all isn't in sight.
+  screen.getByRole("button", { name: /^Term/ });
   await userEvent.click(screen.getByRole("button", { name: "Next file" }));
   expect(title()).toHaveValue("Exam 2");
   // One press back is the list again, however many were stepped through.

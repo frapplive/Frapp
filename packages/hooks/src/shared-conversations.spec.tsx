@@ -590,6 +590,7 @@ describe("who reads every conversation at once", () => {
     "packages/hooks/src/channel-notification-level.ts",
     "packages/hooks/src/channel-row-menu.ts",
     "packages/hooks/src/conversation-read-cursor.ts",
+    "packages/hooks/src/not-sent-notice.ts",
     "packages/hooks/src/other-chapters-view.ts",
     "packages/hooks/src/shared-conversations.ts",
     "packages/hooks/src/tab-counts.ts",

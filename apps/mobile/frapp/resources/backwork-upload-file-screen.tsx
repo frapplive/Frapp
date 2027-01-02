@@ -244,7 +244,7 @@ function Details({
           }
         />
         <View style={styles.pills}>
-          {upload.fileDetails(item).map((detail) => (
+          {upload.fileDetails(item, { beside: false }).map((detail) => (
             <DetailPill key={detail} pill={pill(detail)} />
           ))}
         </View>

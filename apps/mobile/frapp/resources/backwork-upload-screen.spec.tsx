@@ -408,6 +408,10 @@ describe("one file, opened", () => {
     act(() => title!.props.onChangeText("Midterm 1"));
     expect(session.batch.getState().items[0]!.fields.title).toBe("Midterm 1");
     expect(pickerFor("Kind")[0]!.props.value).toBe("Exam");
+    // What the files share is on another screen, so it is here too.
+    for (const shared of ["Class", "Professor", "Term"]) {
+      expect(pickerFor(shared)).not.toHaveLength(0);
+    }
   });
 
   it("goes to the next file from the bar", async () => {

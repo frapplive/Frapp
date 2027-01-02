@@ -1,6 +1,9 @@
 import { type RefObject, useCallback, useRef } from "react";
 import { Keyboard, type View } from "react-native";
-import { canOpenMessageActions } from "@repo/chat-core/message-actions";
+import {
+  canOpenMessageActions,
+  canStopSending,
+} from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { pressHaptic } from "@repo/ui/phone/haptics";
 import type { RowKit } from "./row-kit";
@@ -33,7 +36,9 @@ export function useRowHold(
 ): RowHold {
   const { openActions, viewerId } = kit;
   const opens =
-    !!openActions && offered && canOpenMessageActions(message, viewerId);
+    !!openActions &&
+    offered &&
+    (canOpenMessageActions(message, viewerId) || canStopSending(message));
   const box = useRef<View>(null);
   const open = useCallback(
     (fileId?: string) => openActions?.(message, box.current, fileId),
