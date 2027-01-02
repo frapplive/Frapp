@@ -92,8 +92,8 @@ export function Pane({
 }) {
   const box = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
-  useFocusBack(box);
   const frame = usePaneFrame();
+  useFocusBack(box, frame?.cameBack);
   const width = own ?? (frame?.spot === "side" ? "side" : "fill");
   const apart = own !== undefined && own !== "fill";
   // Under a pane the page drew over it, it leaves Escape to that one.
