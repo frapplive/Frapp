@@ -293,6 +293,41 @@ describe("Chapter profile", () => {
     );
   });
 
+  it.each(["#CC3366", "#33"])(
+    "puts the saved color back on Escape after %s, and closes its colors by the next",
+    async (typed) => {
+      render(<ChapterProfilePage />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color/ }));
+      const custom = field("Custom color");
+      const saved = (custom as HTMLInputElement).value;
+      await userEvent.clear(custom);
+      await userEvent.type(custom, `${typed}{Escape}`);
+      expect(custom).toBeInTheDocument();
+      expect(custom).toHaveValue(saved);
+      expect(custom).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      expect(
+        screen.queryByRole("textbox", { name: "Custom color" }),
+      ).toBeNull();
+      expect(state.update).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+    },
+  );
+
+  it("takes the cursor from a color that is saved by Escape, and closes by the next", async () => {
+    render(<ChapterProfilePage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Color/ }));
+    const custom = field("Custom color");
+    await userEvent.clear(custom);
+    await userEvent.type(custom, "#CC3366{Enter}");
+    expect(await screen.findByRole("img", { name: "Saved" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(custom).not.toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
+    expect(state.update).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the colors for a search once, not on every way back", async () => {
     inSettings("/settings/chapter/profile?view=accent", (level) => (
       <ChapterProfilePage {...level} />
