@@ -139,7 +139,7 @@ A switch in Settings, **Access in Drive follows Frapp**, makes who can open each
 ### Who opens a folder there
 
 - Who sees a folder is asked of `document-access.ts`, never decided again. Can edit and Can manage make someone an Editor in Drive, and Can view a Viewer. Someone who may only add files (`chapter_docs:upload`) is a Viewer, because Drive has no such level.
-- It is about folders. A file's own list in Frapp isn't carried to Drive, and a file shared by itself in Drive stays shared.
+- It is about folders. Google can't close one file to people who open its folder, so while access follows Frapp a file from Drive can't be given a who-can-see list of its own. A file shared by itself in Drive stays shared there.
 - A member counts by the Google accounts on their sign-in. With none, a confirmed Gmail address they sign in with counts, because it is a Google account however they signed in. A contact email never counts, because it isn't how they sign in.
 - [A role's email](rbac.md#a-roles-email) opens what the role opens, beside the officer's own account. An account that counts twice gets the higher of the two.
 - Everyone else is taken off: whoever left, people who were never members, Google groups, whole domains and "anyone with the link".
@@ -152,11 +152,13 @@ A switch in Settings, **Access in Drive follows Frapp**, makes who can open each
 - It takes Manage documents and seeing every synced folder, because the officer decides for all of them and the review names them all.
 - The officer first reads who loses access, who gets it and who has no Google account. Reading the folders for that changes nothing in Drive.
 - Turn on is refused when who would lose access isn't what the officer was shown, or the folders were read over an hour ago. The officer looks at the new list first. A review nobody answers is dropped after a day.
+- It is refused while a synced file has a list of its own. The refusal names the files, and each has to be set back to the same as its folder first.
 - It works only on a folder in a My Drive. In a shared drive an Editor can't limit a folder, so a folder there only syncs.
 - It takes a folder whose files have all been copied and with no folder left out: up to 1,000 folders, ten levels deep. Frapp can't look after a folder it doesn't read.
 
 ### While it is on
 
+- Someone with no Google account Frapp could share with is asked to link one when they press Open in Google Drive, and never at sign-up. Whoever holds a role that has an email isn't asked. A file added by link isn't asked about, because its sharing isn't Frapp's.
 - A change that could move someone's access reaches Drive within a few minutes: a member, a role, a pledge class, a folder's lists or place, a role's email or a Google sign-in. Database triggers mark the chapter in the same save. Anything new that decides who sees a folder has to mark it too (`mark_drive_access_due`), or Drive is a day behind.
 - Every folder is read again about once a day, at a time of the chapter's own, so a change made by hand in Drive is put back then, or sooner when something changes in Frapp.
 - People who should open nothing any more come off first. After each change to Drive, nobody can open a folder they couldn't before and shouldn't, so a run can stop anywhere.

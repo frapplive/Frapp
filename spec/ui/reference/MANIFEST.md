@@ -104,7 +104,8 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 ### Resources and Google Drive
 
-- Planned: a member is asked for a Google account the first time they press Open in Google Drive, never at sign-up (2026-11-29).
+- Who opens the Drive folders follows Frapp from one switch in Drive's settings, turned on from a page that lists who loses and who gets access. This replaces the access lines on R4Sync, R4SyncStates, R4Phones3 and R4AccessDrive: the Drive symbol and a folder's Permissions say nothing about access in Drive (2027-01-01, #6598).
+- A member with no Google account linked is asked for one when they press Open in Google Drive, never at sign-up (2026-11-29). They are asked only while who opens the folder follows Frapp (#6598).
 
 ### Onboarding
 
@@ -174,13 +175,13 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R4Levels](app/R4Levels.html) · [PNG](app/R4Levels.png) | What View, Edit and Manage allow | picked |
 | [R4Menus](app/R4Menus.html) · [PNG](app/R4Menus.png) | Every menu | picked |
 | [R4Empty](app/R4Empty.html) · [PNG](app/R4Empty.png) | Day one | picked |
-| [R4Sync](app/R4Sync.html) · [PNG](app/R4Sync.png) | The Drive status symbol, open | picked; the access lines are **planned** (#6598) |
-| [R4SyncStates](app/R4SyncStates.html) · [PNG](app/R4SyncStates.png) | The symbol's three states | picked; the access lines are **planned** (#6598) |
-| [R4AccessDrive](app/R4AccessDrive.html) · [PNG](app/R4AccessDrive.png) | A folder's list with Drive sync on | **planned** (#6598) |
-| [R4Link](app/R4Link.html) · [PNG](app/R4Link.png) | Linking a Google account | **planned** (#6598) |
+| [R4Sync](app/R4Sync.html) · [PNG](app/R4Sync.png) | The Drive status symbol, open | picked; the access lines are superseded (#6598) |
+| [R4SyncStates](app/R4SyncStates.html) · [PNG](app/R4SyncStates.png) | The symbol's three states | picked; the access lines are superseded (#6598) |
+| [R4AccessDrive](app/R4AccessDrive.html) · [PNG](app/R4AccessDrive.png) | A folder's list with Drive sync on | superseded (#6598) |
+| [R4Link](app/R4Link.html) · [PNG](app/R4Link.png) | Linking a Google account | picked; only its title and two buttons are built |
 | [R4Phones](app/R4Phones.html) · [PNG](app/R4Phones.png) | Resources on the phone | superseded (#9147) |
 | [R4Phones2](app/R4Phones2.html) · [PNG](app/R4Phones2.png) | Files and folders on the phone | picked |
-| [R4Phones3](app/R4Phones3.html) · [PNG](app/R4Phones3.png) | Drive status and day one on the phone | picked; the access and linking parts are **planned** (#6598) |
+| [R4Phones3](app/R4Phones3.html) · [PNG](app/R4Phones3.png) | Drive status and day one on the phone | picked; the access lines are superseded (#6598) |
 
 ### Messages and chat
 
