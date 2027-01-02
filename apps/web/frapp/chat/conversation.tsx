@@ -1183,6 +1183,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
           seeded={seeded}
           editingCard={cardFormOpen ? waitingCard : null}
           stageCard={setWaitingCard}
+          onPosting={followSend}
           onGo={goTo}
           onOpenMember={openMember}
           openMemberId={openCardOn?.side === "left" ? openCardOn.userId : null}

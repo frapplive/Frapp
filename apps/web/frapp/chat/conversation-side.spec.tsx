@@ -75,11 +75,13 @@ const chat = {
   messages: [LIVE, message("m2", { is_pinned: true })],
   scheduleFindTime: vi.fn(async () => undefined),
   setPinned: vi.fn(async () => undefined),
+  trackEventCard: vi.fn(),
   postEvent: vi.fn(async () => ({ ok: true })),
   postTask: vi.fn(async () => ({ ok: true })),
 };
 const panes = { close: vi.fn(), closeSide: vi.fn() };
 const onGo = vi.fn();
+const onPosting = vi.fn();
 
 const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
   <ConversationSide
@@ -99,6 +101,7 @@ const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
     seeded={seeded}
     editingCard={null}
     stageCard={vi.fn()}
+    onPosting={onPosting}
     onGo={onGo}
     onOpenMember={vi.fn()}
     openMemberId={null}
@@ -163,6 +166,18 @@ describe("ConversationSide", () => {
     expect(chat.postTask).toHaveBeenCalledWith("c1", made);
     posts.event(made);
     expect(chat.postEvent).toHaveBeenCalledWith("c1", made);
+    expect(onPosting).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a Schedule's event is being posted here", () => {
+    const { template } = draw({
+      kind: "schedule",
+      schedule: { template: { key: "k" }, link: {} } as never,
+    }) as { template: { track: (channelId: string, name: string) => void } };
+    expect(onPosting).not.toHaveBeenCalled();
+    template.track("c1", "Formal");
+    expect(chat.trackEventCard).toHaveBeenCalledWith("c1", "Formal");
+    expect(onPosting).toHaveBeenCalledTimes(1);
   });
 
   it("opens the form afresh for a second typed command, which fills it again", () => {

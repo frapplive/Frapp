@@ -109,6 +109,7 @@ import {
   minutesComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { JUMP_SEEKING_COPY } from "@repo/chat-core/jump";
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { TaskBesideContext, type SuggestedTaskForm } from "../ask/task-beside";
@@ -794,6 +795,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    sendFindTime: vi.fn(async () => ({ ok: true as const })),
     sendCard: page.sendCard,
     dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
@@ -3674,6 +3676,21 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     act(() => composer().card!.onStageGif!(gif));
     expect(await taken(() => composer().card!.onSend("look", []))).toBe(1);
     expect(await taken(() => composer().onForward!("m1", "", []))).toBe(1);
+  });
+
+  it("goes to the newest for what a form of the plus posts", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.create as ComposerCreate).onOpen("find_time"));
+    await user.type(
+      await screen.findByRole("textbox", { name: FIND_TIME_FORM_WORDS.name }),
+      "Exec dinner",
+    );
+    expect(page.timeline!.follow).toBe(0);
+    await user.click(
+      screen.getByRole("button", { name: FIND_TIME_FORM_WORDS.send }),
+    );
+    await waitFor(() => expect(page.timeline!.follow).toBe(1));
   });
 
   describe("looks for what it sent, a second later", () => {

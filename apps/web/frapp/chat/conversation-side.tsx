@@ -97,6 +97,8 @@ type SideProps = {
   /** The card waiting in the box, while this pane is its own form again. */
   editingCard: ComposerCard | null;
   stageCard: (card: ComposerCard | null) => void;
+  /** A form is posting here: its message is at the newest. */
+  onPosting: () => void;
   /** Goes to one of the conversation's messages. */
   onGo: (messageId: string) => void;
   onOpenMember: (userId: string, anchor: HTMLElement) => void;
@@ -121,6 +123,7 @@ function SidePaneBody({
   seeded,
   editingCard,
   stageCard,
+  onPosting,
   onGo,
   onOpenMember,
   openMemberId,
@@ -136,6 +139,14 @@ function SidePaneBody({
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
   );
+  // As what the composer sends: wherever the list is, it goes to the newest,
+  // so the member sees what they posted.
+  const posting =
+    <Args extends unknown[], Posted>(post: (...args: Args) => Posted) =>
+    (...args: Args) => {
+      onPosting();
+      return post(...args);
+    };
   const openHit = (hit: SearchHit) => {
     if (hit.channelId === channelId) {
       onGo(hit.messageId);
@@ -170,10 +181,10 @@ function SidePaneBody({
         stage={stageCard}
         editing={editingCard?.draft}
         posts={{
-          poll: (poll) => chat.sendPoll(channelId, poll),
-          event: (input) => chat.postEvent(channelId, input),
-          task: (input) => chat.postTask(channelId, input),
-          findTime: (card) => chat.sendFindTime(channelId, card),
+          poll: posting((poll) => chat.sendPoll(channelId, poll)),
+          event: posting((input) => chat.postEvent(channelId, input)),
+          task: posting((input) => chat.postTask(channelId, input)),
+          findTime: posting((card) => chat.sendFindTime(channelId, card)),
         }}
         onDone={panes.close}
       />
@@ -225,7 +236,7 @@ function SidePaneBody({
         <ScheduledNewEventPane
           key={side.schedule.template.key}
           schedule={side.schedule}
-          chat={chat}
+          chat={{ ...chat, trackEventCard: posting(chat.trackEventCard) }}
           viewerId={viewerId}
           onDone={panes.close}
         />
