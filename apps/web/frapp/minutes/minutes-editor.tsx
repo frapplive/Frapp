@@ -90,7 +90,8 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={ready ? ready.meeting.event_name : MINUTES_PAGE_COPY.title}
         titleHidden
-        onLeave={(go) => guard.attempt(go)}
+        // What is being saved goes on, and says so if it doesn't land.
+        onLeave={(go) => (ready?.saving ? go() : guard.attempt(go))}
         action={
           ready ? (
             <div className="fr:flex fr:items-center fr:gap-2">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useIsMutating,
   useMutation,
@@ -42,7 +42,7 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 import { actorLabel } from "./display-names";
 import { readKeptDraft, useKeptDraftKeys, writeKeptDraft } from "./kept-drafts";
 import { useOwnFormResponse } from "./own-form-response";
-import { actionFailure, type ActionFailure } from "./use-failure-line";
+import { actionFailure, useSaveFailure } from "./use-failure-line";
 import { useFrappClient } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
@@ -167,7 +167,7 @@ export function useFormFill(
   );
   const editsRef = useRef(edits);
   const [showProblems, setShowProblems] = useState(false);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, here, clear, say } = useSaveFailure("form-pages: not sent");
   const [sending, setSending] = useState(false);
   // A closed form shows what was sent, never edits that didn't go out.
   const current = useMemo(
@@ -182,29 +182,19 @@ export function useFormFill(
 
   const setAnswer = useCallback(
     (questionId: string, value: string | string[] | undefined) => {
-      setFailure(null);
+      clear();
       const next = { ...editsRef.current, [questionId]: value ?? null };
       editsRef.current = next;
       writeKeptDraft(draftKey, next);
       setEdits(next);
     },
-    [draftKey],
+    [clear, draftKey],
   );
   const discard = useCallback(() => {
     editsRef.current = {};
     writeKeptDraft(draftKey, null);
     setEdits({});
   }, [draftKey]);
-
-  // A save that lands after this surface closed (or another form opened in
-  // its place) must not close whatever is open by then.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   const saveKey = useMemo(() => formSaveKey(messageId), [messageId]);
   const saving = useIsMutating({ mutationKey: saveKey }) > 0;
@@ -213,7 +203,7 @@ export function useFormFill(
     retry: false,
     mutationFn: async (answers: FormAnswers) => {
       const next = await saveFormResponse(apiClient, messageId, answers);
-      if (mounted.current) {
+      if (here.current) {
         queryClient.setQueryData(formResponseKey(messageId), next);
       } else {
         await queryClient.invalidateQueries({
@@ -233,7 +223,7 @@ export function useFormFill(
       return;
     }
     setSending(true);
-    setFailure(null);
+    clear();
     // The draft leaves the store while the save is out, so the form opened
     // again meanwhile can't send it twice; it comes back if the save fails.
     const sent = editsRef.current;
@@ -241,7 +231,9 @@ export function useFormFill(
     try {
       await save.mutateAsync(formAnswersForSave(payload.questions, current));
       onSent(formSentLine(answered));
-      if (mounted.current) onDone();
+      // A save that lands after this surface closed (or another form opened in
+      // its place) must not close whatever is open by then.
+      if (here.current) onDone();
     } catch (cause) {
       if (
         Object.keys(sent).length > 0 &&
@@ -249,17 +241,17 @@ export function useFormFill(
       ) {
         writeKeptDraft(draftKey, sent);
       }
-      if (!mounted.current) return;
-      setFailure(
+      say(
         actionFailure(
           cause,
           cause instanceof Error && cause.message
             ? cause.message
             : FORM_PAGE_WORDS.sendFailed,
         ),
+        () => void send(),
       );
     } finally {
-      if (mounted.current) setSending(false);
+      if (here.current) setSending(false);
     }
   };
 

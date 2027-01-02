@@ -42,6 +42,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
@@ -50,7 +51,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
-import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useLeaveUnopened } from "../shell/opening-form";
@@ -101,7 +102,8 @@ function OpenPermissions() {
 /**
  * The pane: its name, and the folder or file it is of once that is read.
  * What was changed is kept when it is left by its arrow or something takes
- * its place; its X asks first, then lets it go (`FormPane`).
+ * its place; its X asks first, then lets it go (`FormPane`), or leaves a save
+ * under way going.
  */
 function AccessFrame({
   of,
@@ -121,20 +123,17 @@ function AccessFrame({
   children: ReactNode;
 }) {
   const { title } = ACCESS_WORDS;
-  const guard = useUnsavedGuard({ changed: form?.changed ?? false });
+  const { onLeave, dialog } = useLeaveFiles({
+    unsent: form?.changed ?? false,
+    sending: form?.pending ?? false,
+    onDrop: () => form?.discard(),
+  });
   return (
     <Pane aria-label={of ? `${title} · ${of}` : title}>
       <PaneHeader
         title={title}
         compact
-        onLeave={(go, way) => {
-          if (!form || way === "back") go();
-          else
-            guard.attempt(() => {
-              form.discard();
-              go();
-            });
-        }}
+        onLeave={onLeave}
         action={
           form ? (
             <Button
@@ -159,7 +158,7 @@ function AccessFrame({
         ) : null}
         {children}
       </PaneBody>
-      {guard.dialog}
+      {dialog}
     </Pane>
   );
 }
@@ -257,10 +256,8 @@ function FolderAccessForm({
     save,
     reread,
     keep: true,
-    onSaved: (line) => {
-      toast({ line, track: "resource-access: line" });
-      onSaved();
-    },
+    tell: (line) => toast({ line, track: "resource-access: line" }),
+    onSaved,
   });
   const { state, covers } = form;
   useFailureToast(form.failure, {
@@ -422,10 +419,8 @@ function FileAccessForm({
     locked,
     save: useSetDocumentAccess(),
     keep: true,
-    onSaved: (line) => {
-      toast({ line, track: "resource-access: line" });
-      onSaved();
-    },
+    tell: (line) => toast({ line, track: "resource-access: line" }),
+    onSaved,
   });
   const { mode } = form;
   useFailureToast(form.failure, {

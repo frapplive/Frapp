@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   BIRTHDAY_MONTH_OPTIONS,
@@ -9,6 +9,7 @@ import {
 } from "@repo/hooks/own-profile";
 import type { ProfileDraftField } from "@repo/hooks/profile-draft";
 import { useOwnProfileForm } from "@repo/hooks/use-own-profile-form";
+import { useSaveFailure } from "@repo/hooks/use-failure-line";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
@@ -30,8 +31,8 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
-import { actionFailure, type ActionFailure } from "@repo/ui/web/failure-toast";
-import { errorToast, toast } from "@repo/ui/web/toast";
+import { actionFailure } from "@repo/ui/web/failure-toast";
+import { toast } from "@repo/ui/web/toast";
 import { useLeaveWarning, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { FormRow, RowProblem, TypeRow } from "@repo/ui/web/form-row";
 import { EditFrame, type ProfileLevel } from "./edit-frame";
@@ -84,30 +85,23 @@ export function EditProfile({
   // Closing the tab drops a kept draft with it.
   useLeaveWarning(unsaved !== undefined);
 
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
   // Left while it saves, its answer moves nothing and is said all the same.
-  const open = useRef(true);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
+  const { failure, here, clear, say } = useSaveFailure(`${TRACK}: failed`);
   // The pane stays, waiting, until the save lands.
   const submit = () =>
     form.submit({
       unchanged: level.done,
       send: (patch) => {
-        setFailure(null);
-        form.save(patch, {
-          saved: () => {
-            if (open.current) level.done();
-          },
-          failed: (error, line) => {
-            if (open.current) setFailure(actionFailure(error, line));
-            else errorToast({ line, track: `${TRACK}: failed` });
-          },
-        });
+        const send = () => {
+          clear();
+          form.save(patch, {
+            saved: () => {
+              if (here.current) level.done();
+            },
+            failed: (error, line) => say(actionFailure(error, line), send),
+          });
+        };
+        send();
       },
     });
 

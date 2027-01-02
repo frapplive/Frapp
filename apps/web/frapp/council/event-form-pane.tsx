@@ -61,12 +61,12 @@ export function CouncilEventFormPane({
   const form = useCouncilEventForm({
     editing,
     day,
-    onSaved: (event) => {
+    onSaved: (event, here) => {
       toast({
         line: editing ? WORDS.saved : WORDS.created(event.name),
         track: editing ? "council event: saved" : "council event: created",
       });
-      onSaved(event);
+      if (here) onSaved(event);
     },
   });
   const { draft, set } = form;

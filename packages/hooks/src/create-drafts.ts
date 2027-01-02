@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
   PLUS_MENU_ROWS,
@@ -19,6 +13,7 @@ import {
   readKeptDraft,
   writeKeptDraft,
 } from "./kept-drafts";
+import { useSaveFailure } from "./use-failure-line";
 
 /**
  * A form the new chat's plus opens (R6Composer; web #6450 step 3c, the
@@ -161,6 +156,9 @@ export function keptWaitingCard<C>(
   return readKeptDraft<C>(waitingKeyOf(viewerId, channelId));
 }
 
+/** What a refused post is said under, whichever form it was of. */
+const POST_FAILED = "create-drafts: not posted";
+
 /** Forgets every kept create draft: for tests. */
 export function forgetCreateDrafts(): void {
   dropAllKeptDrafts();
@@ -225,21 +223,18 @@ export function useCreateDraft<T>(
   };
   const drop = useCallback(() => keep(undefined), [keep]);
   const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  // Whether this form is still showing when its post answers.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { failure, here, clear, say } = useSaveFailure(POST_FAILED);
+  const keptNow = () =>
+    editKey
+      ? readKeptDraft<T>(editKey)
+      : keptCreateDraft<T>(viewerId, channelId, kind);
   /**
    * Posts the draft: `run` answers what refused it, or `null`. The draft is
    * let go at once, so the form opened again while the post is on its way
    * starts blank rather than posting it twice, and comes back if the post
    * is refused. `onDone` runs only while this form is still showing: a post
-   * answering after the member moved on leaves what they opened alone.
+   * answering after the member moved on leaves what they opened alone, and
+   * says what refused it wherever they are (`useSaveFailure`).
    * `sent` is the draft that went, where the press added to the one on
    * screen (a step still being typed, #8774).
    */
@@ -249,21 +244,14 @@ export function useCreateDraft<T>(
   ) => {
     if (posting) return;
     setPosting(true);
-    setFailure(null);
-    drop();
+    clear();
+    // Tried again once the form has gone, another may have been started since.
+    if (here.current || keptNow() === sent) drop();
     const refused = await run();
-    if (
-      refused &&
-      (editKey
-        ? readKeptDraft(editKey) === undefined
-        : keptCreateDraft(viewerId, channelId, kind) === undefined)
-    ) {
-      keep(sent);
-    }
-    if (!mounted.current) return;
+    if (refused && keptNow() === undefined) keep(sent);
     setPosting(false);
-    if (refused) setFailure(refused);
-    else onDone();
+    if (refused) say(refused, () => void send(run, sent));
+    else if (here.current) onDone();
   };
   /**
    * Puts the draft in the composer as a card instead of posting it (#8187):
@@ -288,8 +276,8 @@ export function useCreateDraft<T>(
     stage,
     /** Whether the member changed anything since the form opened. */
     touched,
-    /** Whether the X would throw work away. */
-    changed: restored || touched,
+    /** Whether the X would throw work away: what is being posted still goes. */
+    changed: !posting && (restored || touched),
     discard: () => {
       drop();
       setTouched(false);

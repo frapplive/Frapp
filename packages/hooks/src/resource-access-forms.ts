@@ -6,9 +6,8 @@ import {
   type ChannelAccessOption,
 } from "./channel-access";
 import { useKeptFormDraft, useOpeningDraft } from "./kept-drafts";
-import { useStillHere } from "./still-here";
 import { useCountsAsUnsaved } from "./unsaved-guard";
-import { actionFailure, type ActionFailure } from "./use-failure-line";
+import { actionFailure, useSaveFailure } from "./use-failure-line";
 import {
   ACCESS_WORDS,
   fileAccessBody,
@@ -141,6 +140,7 @@ export function useFileAccessForm({
   doc,
   locked,
   save,
+  tell,
   onSaved,
   keep = false,
 }: {
@@ -148,8 +148,10 @@ export function useFileAccessForm({
   locked: readonly string[];
   /** `useSetDocumentAccess()`. */
   save: ReturnType<typeof useSetDocumentAccess>;
-  /** The save's line for a toast; the caller closes the form. */
-  onSaved: (line: string) => void;
+  /** The save's line, said wherever the member is by then. */
+  tell: (line: string) => void;
+  /** Closes the form, if it is still there. */
+  onSaved: () => void;
   keep?: boolean;
 }) {
   const form = keep ? `file-access:${doc.id}` : null;
@@ -161,7 +163,9 @@ export function useFileAccessForm({
     locked,
     opening?.own,
   );
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, here, clear, say } = useSaveFailure(
+    "resource-access: file not saved",
+  );
   const body = fileAccessBody(mode === "folder" ? null : picked, locked);
   const changed =
     mode !== startMode ||
@@ -174,26 +178,27 @@ export function useFileAccessForm({
     changed ? { mode, own } : null,
     { restoredAtMount: opening !== undefined },
   );
-  const here = useStillHere();
 
   const submit = async () => {
-    setFailure(null);
+    clear();
     kept.hold();
     // A promise, not `mutate`'s callbacks, which are dropped if the form has
     // gone by the time it answers.
     try {
       await save.mutateAsync({ id: doc.id, who_can_see: body });
       kept.drop();
-      if (here.current) onSaved(ACCESS_WORDS.saved);
+      tell(ACCESS_WORDS.saved);
+      if (here.current) onSaved();
     } catch (error) {
       kept.release();
-      setFailure(
+      say(
         actionFailure(
           error,
           failureLine(error, ACCESS_WORDS.cantSave, {
             serverWritesForMembers: true,
           }),
         ),
+        () => void submit(),
       );
     }
   };

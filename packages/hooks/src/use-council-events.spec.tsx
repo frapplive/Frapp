@@ -8,6 +8,7 @@ import {
   useCouncilEventActions,
   useCouncilEventForm,
 } from "./use-council-events";
+import { sayLateFailuresWith } from "./use-failure-line";
 
 /** Making and running a council's event (#8909). */
 const DETAIL = {
@@ -79,7 +80,7 @@ describe("New event", () => {
     await waitFor(() => expect(result.current.pending).toBe(true));
     act(() => result.current.submit());
     await act(async () => answer({ data: DETAIL }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL, true));
     expect(api.POST).toHaveBeenCalledTimes(1);
   });
 
@@ -107,6 +108,28 @@ describe("New event", () => {
     await waitFor(() => expect(result.current.failure).not.toBeNull());
     expect(result.current.draft.name).toBe("Round table");
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("goes on once closed: kept and said if it failed, and nothing to leave", async () => {
+    const errorToast = vi.fn<
+      (said: { line: string; retry?: () => void }) => number
+    >(() => 1);
+    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    let fail: (why: unknown) => void = () => undefined;
+    api.POST.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { result, onSaved, unmount } = make();
+    act(() => result.current.set({ name: "Round table" }));
+    act(() => result.current.submit());
+    await waitFor(() => expect(result.current.pending).toBe(true));
+    act(() => result.current.close());
+    unmount();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    await waitFor(() => expect(errorToast).toHaveBeenCalledOnce());
+    sayLateFailuresWith(null);
+    expect(make().result.current.draft.name).toBe("Round table");
+    api.POST.mockResolvedValue({ data: DETAIL });
+    act(() => errorToast.mock.calls[0]![0].retry!());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL, false));
   });
 
   it("opens again on what was typed, and lets it go", () => {

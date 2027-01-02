@@ -954,14 +954,18 @@ describe("who reads the minutes (#7891)", () => {
       ...draft,
       editor: {
         ...draft.editor,
-        failure: { kind: "post", error: { status: 429 } },
+        failure: {
+          kind: "post",
+          line: "Couldn't post: too many",
+          retry: false,
+        },
         clearFailure: vi.fn(),
       },
     };
     render(<EventPage eventId="e1" />);
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+        line: "Couldn't post: too many",
       }),
     );
   });

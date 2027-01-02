@@ -828,13 +828,13 @@ describe("an event's screen on the phone", () => {
 
   it("says why a draft under its event didn't post", async () => {
     state.minutes = draftMinutes({
-      failure: { kind: "post", error: { status: 429 } },
+      failure: { kind: "post", line: "Couldn't post: too many", retry: false },
     });
     await draw();
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         tone: "error",
-        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+        line: "Couldn't post: too many",
       }),
     );
   });

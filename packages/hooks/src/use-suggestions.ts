@@ -45,11 +45,7 @@ import {
 import { useCurrentChapter } from "./use-chapters";
 import { applyConfirmedBlockChange } from "./use-chat-safety";
 import { useDebouncedValue } from "./use-debounced-value";
-import {
-  actionFailure,
-  type ActionFailure,
-  type Tell,
-} from "./use-failure-line";
+import { actionFailure, useSaveFailure, type Tell } from "./use-failure-line";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -361,7 +357,7 @@ export function useSuggestionForm({
     readKeptDraft<SuggestionDraft>(keys.draft(form)),
   );
   const [draft, setDraft] = useState(opening ?? start);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, here, clear, say } = useSaveFailure("suggestions: failed");
   const kept = useKeptFormDraft(form, true, draft, {
     restoredAtMount: opening !== undefined,
   });
@@ -390,7 +386,7 @@ export function useSuggestionForm({
       kept.drop();
       return onSaved(editing.id);
     }
-    setFailure(null);
+    clear();
     kept.hold();
     // A promise, not `mutate`'s callbacks, which are dropped if the form has
     // gone by the time it answers.
@@ -399,17 +395,18 @@ export function useSuggestionForm({
         kept.drop();
         keep(saved);
         void reorder();
-        onSaved(saved.id);
+        if (here.current) onSaved(saved.id);
       },
       (error: unknown) => {
         kept.release();
-        setFailure(
+        say(
           actionFailure(
             error,
             failureLine(error, editing ? WORDS.saveFailed : WORDS.postFailed, {
               serverWritesForMembers: true,
             }),
           ),
+          submit,
         );
       },
     );
@@ -417,7 +414,7 @@ export function useSuggestionForm({
   return {
     draft,
     set: (change: Partial<SuggestionDraft>) => {
-      setFailure(null);
+      clear();
       setDraft((held) => ({ ...held, ...change }));
     },
     matches,

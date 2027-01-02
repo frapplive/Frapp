@@ -119,7 +119,8 @@ export function PropertyRow({
  * `after` sits under the group (details, More options).
  *
  * In a pane of the shell's, its arrow, Back and Escape leave at once, as what
- * was typed is kept; its X asks first, then lets it go (`PaneFrame`).
+ * was typed is kept; its X asks first, then lets it go (`PaneFrame`). While it
+ * is being sent the X leaves at once too: there is nothing to let go.
  * `onClose` is the X of a form beside the conversation it posts in, and the
  * Cancel of one in a card.
  */
@@ -245,7 +246,7 @@ export function FormPane({
           beside && onClose ? () => guard.attempt(() => onClose()) : undefined
         }
         onLeave={(go, way) => {
-          if (way === "back") go();
+          if (way === "back" || pending) go();
           else
             guard.attempt(() => {
               onDiscard();

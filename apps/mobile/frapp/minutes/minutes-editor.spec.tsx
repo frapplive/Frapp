@@ -442,7 +442,7 @@ describe("the minutes editor on the phone", () => {
   it("says a failed post as a toast and stays", async () => {
     const read = ready({
       post: vi.fn(async () => false),
-      failure: { kind: "post", error: new Error("offline") },
+      failure: { kind: "post", line: MEETING_COPY.postFailed, retry: true },
     });
     state.read = read;
     await draw();

@@ -5,12 +5,17 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
+import {
+  EMPTY_MEETING_CONTENT,
+  MINUTES_AUTOSAVE_MS,
+  MINUTES_EDITOR_COPY,
+} from "@repo/validation";
 import {
   useMinutesFailureToast,
   useMinutesEditor,
   type MinutesEditorRead,
 } from "./minutes-editor";
+import { sayLateFailuresWith } from "./use-failure-line";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -270,6 +275,48 @@ describe("useMinutesEditor", () => {
     expect(state.update).toHaveBeenCalledTimes(1);
     expect(errorToast).toHaveBeenCalledTimes(1);
     expect(ready(result).failure?.kind).toBe("save");
+  });
+
+  it("says what didn't save once the editor has gone, until Try again saves it", async () => {
+    const errorToast = vi.fn<
+      (said: { line: string; retry?: () => void; lasting?: boolean }) => number
+    >(() => 1);
+    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    const fails = (error: unknown) =>
+      vi.fn(async () => {
+        throw error;
+      });
+    const saves = state.update;
+    const leave = async (error: unknown) => {
+      errorToast.mockClear();
+      state.update = fails(error);
+      const { result, rerender, unmount } = renderHook(() =>
+        useMinutesEditor("m1"),
+      );
+      act(() => ready(result).edit({ tldr: "Formal moves" }));
+      rerender();
+      unmount();
+      await act(async () => {});
+      expect(errorToast).toHaveBeenCalledOnce();
+      return errorToast.mock.calls[0]![0];
+    };
+    const said = await leave(new TypeError("Failed to fetch"));
+    expect(said.line).toContain(MINUTES_EDITOR_COPY.saveFailedTitle);
+    expect(said.lasting).toBe(true);
+    state.update.mockImplementation(saves);
+    await act(async () => said.retry!());
+    expect(state.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          content: expect.objectContaining({ tldr: "Formal moves" }),
+        }),
+      }),
+    );
+    expect(await leave({ status: 409, code: "meeting.stale" })).toMatchObject({
+      line: MINUTES_EDITOR_COPY.saveBeaten,
+      retry: undefined,
+    });
+    sayLateFailuresWith(null);
   });
 
   it("reports a failed post and keeps every word", async () => {

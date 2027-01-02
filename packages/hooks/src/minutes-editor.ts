@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
+import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
@@ -18,7 +19,11 @@ import {
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import type { MinutesOpening } from "./resources-minutes";
-import type { FailureToasts } from "./use-failure-line";
+import {
+  actionFailure,
+  useSaveFailure,
+  type FailureToasts,
+} from "./use-failure-line";
 import { useViewerUserId } from "./use-user";
 import {
   useLinkMeetingEvent,
@@ -52,10 +57,9 @@ import {
  * Leave guards are the apps' own: this answers what happened.
  */
 
-export type MinutesEditorFailure =
-  | { kind: "save"; error: unknown }
-  | { kind: "post"; error: unknown }
-  | { kind: "load"; error: unknown };
+export type MinutesEditorFailure = ActionFailure & {
+  kind: "save" | "post" | "load";
+};
 
 export interface MinutesEditor {
   meeting: MeetingMinutes;
@@ -225,7 +229,12 @@ export function useMinutesEditorOver(
   const [posting, setPosting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const [failure, setFailure] = useState<MinutesEditorFailure | null>(null);
+  const { failure, here, clear, say } = useSaveFailure<MinutesEditorFailure>(
+    "minutes-editor: not saved",
+    {
+      only: true,
+    },
+  );
 
   // The minutes arrived after the first render: start from them.
   if (meeting && (!base || !draft || !loadedAt)) {
@@ -282,6 +291,24 @@ export function useMinutesEditorOver(
     show(meeting);
   }
 
+  /**
+   * Once the editor has gone its words are nowhere else but here, so a save
+   * that didn't land is said until it is answered, and Try again sends them.
+   */
+  function refused(kind: MinutesEditorFailure["kind"], error: unknown) {
+    const beaten = codeOf(error) === "meeting.stale";
+    if (beaten && here.current) return setStale(true);
+    say(
+      {
+        kind,
+        ...(beaten
+          ? { line: MINUTES_EDITOR_COPY.saveBeaten, retry: false }
+          : actionFailure(error, failureLine(error, FAILURE_TITLES[kind]))),
+      },
+      kind === "save" ? () => void save() : undefined,
+    );
+  }
+
   async function save(): Promise<MeetingMinutes | null> {
     while (inFlight.current) await inFlight.current;
     const current = meetingRef.current;
@@ -313,11 +340,10 @@ export function useMinutesEditorOver(
         setBase(stored);
         setLoadedAt(saved.updated_at);
         setSavedAt(new Date());
-        setFailure(null);
+        clear();
         return saved;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else setFailure({ kind: "save", error });
+        refused("save", error);
         return null;
       } finally {
         setSaving(false);
@@ -374,7 +400,7 @@ export function useMinutesEditorOver(
     edit: (patch) => {
       // Typing again is the next try: a failed save or post stops autosave
       // only until the words change, so nothing typed after it is stranded.
-      setFailure(null);
+      clear();
       setDraft((current) =>
         current
           ? { ...current, content: { ...current.content, ...patch } }
@@ -403,7 +429,7 @@ export function useMinutesEditorOver(
     save,
     post: async () => {
       setPosting(true);
-      setFailure(null);
+      clear();
       try {
         const expected = dirtyNow()
           ? (await save())?.updated_at
@@ -421,8 +447,7 @@ export function useMinutesEditorOver(
         adopt(posted);
         return true;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else setFailure({ kind: "post", error });
+        refused("post", error);
         return false;
       } finally {
         setPosting(false);
@@ -434,7 +459,7 @@ export function useMinutesEditorOver(
         draftRef.current = baseRef.current;
         setDraft(baseRef.current);
       }
-      setFailure(null);
+      clear();
     },
     loadTheirs: async () => {
       try {
@@ -442,14 +467,14 @@ export function useMinutesEditorOver(
         if (!fresh) throw new Error("not loaded");
         adopt(fresh);
         setStale(false);
-        setFailure(null);
+        clear();
         return true;
       } catch (error) {
-        setFailure({ kind: "load", error });
+        refused("load", error);
         return false;
       }
     },
-    clearFailure: () => setFailure(null),
+    clearFailure: clear,
     saveType: async (next) => {
       const otherLabel = next.other_label.trim();
       const typeOnly = {
@@ -565,9 +590,9 @@ export function useMinutesEditorOver(
         setLoadedAt(saved.updated_at);
         return saved;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else if (throwFailure) thrown = { error };
-        else setFailure({ kind: "save", error });
+        if (throwFailure && codeOf(error) !== "meeting.stale") {
+          thrown = { error };
+        } else refused("save", error);
         return null;
       }
     })();
@@ -614,7 +639,7 @@ export function useMinutesFailureToast(
   useEffect(() => {
     if (!failure) return;
     latest.current.errorToast({
-      line: failureLine(failure.error, FAILURE_TITLES[failure.kind]),
+      line: failure.line,
       track: "minutes-editor: toast line",
     });
     if (failure.kind !== "save") latest.current.clearFailure?.();

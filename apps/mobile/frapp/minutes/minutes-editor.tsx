@@ -211,7 +211,8 @@ function EditorBody({
           ? meeting.event_name
           : SHELL_PLACE_NAMES.calendar,
         onBack: goBack,
-        guard: guard.attempt,
+        // What is being saved goes on, and says so if it doesn't land.
+        guard: (go) => (editor.saving ? go() : guard.attempt(go)),
         ...asks,
       }}
     >
