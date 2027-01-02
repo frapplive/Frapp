@@ -76,13 +76,25 @@ function TicketPill({
       {...pressAttributes(track)}
       aria-label={`${label}, ${word}`}
       aria-haspopup="dialog"
-      className={cn(PILL_CLASS, "fr:rounded-full", FOCUS_CLASS, REACH_CLASS)}
+      className={cn(
+        PILL_CLASS,
+        "fr:rounded-full fr:break-words",
+        FOCUS_CLASS,
+        REACH_CLASS,
+      )}
       {...rest}
     >
       <PaperChip
         size="small"
         word={word}
-        lead={lead}
+        // With no room for both on the ticket (`OpenedDay`), the words have it.
+        lead={
+          lead ? (
+            <span className="fr:flex fr:shrink-0 fr:@max-ticket-narrow/day:hidden">
+              {lead}
+            </span>
+          ) : undefined
+        }
         end={
           <Symbol
             name="expand"
