@@ -28,9 +28,9 @@
 
 **Duplicate prevention:** Unique constraint on (chapter_id, file_hash). Same file cannot be uploaded twice to the same chapter.
 
-**PDF redaction:** Web bulk upload (#3499) flattens a Student Copy, or any PDF with a box, on the member's device; only the flattened file is stored. Behavior: [`backwork.md` § PDF Redaction](../behavior/backwork.md#pdf-redaction).
+**PDF redaction:** Names are covered on the member's device, and a Student Copy, or any PDF with a box, is flattened there; only the flattened file is stored. Behavior: [`backwork.md` § PDF Redaction](../behavior/backwork.md#pdf-redaction).
 
-**AI fill:** bulk-uploaded drafts that were redacted get their fields proposed from the redacted text, and the uploader checks them before publishing ([`backwork.md` § AI Fill](../behavior/backwork.md#ai-fill)).
+**Sorting:** a folder's files get their class, term, professor and type from Frapp Intelligence, which marks its guesses, and the uploader checks those before publishing ([`backwork.md` § Sorting an upload](../behavior/backwork.md#sorting-an-upload)).
 
 ## Financials
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
+import { backworkDropNotice } from "@/lib/backwork/session";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { errorToast } from "@repo/ui/phone/toast";
@@ -19,6 +20,7 @@ export function useDeleteAccountDialog({
 }) {
   const deleteAccount = useDeleteAccount();
   const [asking, setAsking] = useState(false);
+  const [dropLine, setDropLine] = useState<string | null>(null);
 
   async function confirm() {
     try {
@@ -36,7 +38,7 @@ export function useDeleteAccountDialog({
     <Dialog
       open={asking}
       title={DELETE_ACCOUNT_WORDS.title}
-      line={DELETE_ACCOUNT_WORDS.line}
+      line={[DELETE_ACCOUNT_WORDS.line, dropLine].filter(Boolean).join(" ")}
       onClose={() => setAsking(false)}
       actions={
         <>
@@ -55,5 +57,11 @@ export function useDeleteAccountDialog({
     />
   );
 
-  return { ask: () => setAsking(true), dialog };
+  return {
+    ask: () => {
+      setDropLine(backworkDropNotice("delete-account"));
+      setAsking(true);
+    },
+    dialog,
+  };
 }

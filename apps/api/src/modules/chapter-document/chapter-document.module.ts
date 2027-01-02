@@ -25,9 +25,7 @@ import { ChatModule } from '../chat/chat.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
 import { DocumentPreviewService } from '../../application/services/document-preview.service';
-import { OFFICE_CONVERTER } from '#domain/adapters/office-converter.interface';
-import { OfficeConverterClient } from '../../infrastructure/google/office-converter.client';
-import { officeConverterUrl } from '../../config/office-converter-config';
+import { OfficePreviewModule } from '../office-preview/office-preview.module';
 
 @Module({
   // Who can see (#3642 piece 1) checks lists as a chat channel's are:
@@ -50,6 +48,7 @@ import { officeConverterUrl } from '../../config/office-converter-config';
     EventModule,
     ChatModule,
     ChannelAccessModule,
+    OfficePreviewModule,
   ],
   controllers: [ChapterDocumentController],
   providers: [
@@ -57,13 +56,6 @@ import { officeConverterUrl } from '../../config/office-converter-config';
     ChapterDocumentTypeService,
     DocumentChannelService,
     DocumentPreviewService,
-    {
-      provide: OFFICE_CONVERTER,
-      useFactory: () => {
-        const url = officeConverterUrl();
-        return url ? new OfficeConverterClient(url) : null;
-      },
-    },
     MinutesDocumentService,
     MinutesDocumentSweepService,
     {

@@ -139,11 +139,9 @@ const WEB_PLUMBING_MODULES = [
   "chat/clipboard-files",
   "chat/chat-upload",
   // The files this tab is uploading, in a box or in a message sent before they
-  // were up (#9543), which a sign-out and a chapter switch end, and what either
-  // would drop, in the words Bulk upload's own question uses too.
+  // were up (#9543), which a sign-out and a chapter switch end.
   "chat/staged-files",
   "chat/sending-files",
-  "drop-notice",
   // Your profile photo, stored at 512 because every face draws it smaller
   // (#2912; #7437, Profile's Change photo). One downscale for both trees,
   // so a photo set from either is the same file. It imports only
@@ -190,42 +188,22 @@ const WEB_PLUMBING_MODULES = [
   "settings/settings-paths",
   "standing/standing-doors",
   "as-array",
-  // Backwork (3C12 and 3C13, #7304 and #7305): the zip of a narrowed list,
-  // and bulk upload's batch, which outlives the page and belongs to one
-  // account and chapter (`session.ts`), with what it goes through: the
-  // queue, its files read from a drop, their hashes, the PDF loaded,
-  // searched for names, boxed and flattened on this device, the drafts it
-  // saves and the AI fill that reads them, and the hooks both trees draw
-  // the workspace, the box editor, Check pages and the drafts with. One
-  // batch per tab whichever app is showing, so these are one
-  // implementation, not a copy per tree.
+  // Backwork (#7304, #9546): the zip of a narrowed list, and the upload,
+  // which outlives the page and belongs to one account and chapter
+  // (`session.ts`), with what reads, covers and sends its files in this tab
+  // (`device.ts`) and its files read from a drop or a picker.
   "backwork-zip",
+  "backwork-upload/session",
+  "backwork-upload/device",
   "bulk-upload/queue",
-  "bulk-upload/stall",
   "bulk-upload/hash",
   "bulk-upload/collect-files",
-  "backwork-bulk/session",
-  "backwork-bulk/finish",
-  "backwork-bulk/geometry",
-  "backwork-bulk/pdf",
-  "backwork-bulk/assemble",
-  "backwork-bulk/flatten-page",
-  "backwork-bulk/text-layer",
-  "backwork-bulk/suggest-boxes",
-  "backwork-bulk/drafts",
-  "backwork-bulk/use-suggested-boxes",
-  "backwork-bulk/use-draft-autofill",
-  "backwork-bulk/use-box-editor",
-  "backwork-bulk/use-check-pages",
-  "backwork-bulk/use-bulk-workspace",
-  "backwork-bulk/use-drafts-review",
   // Documents' folder import (#7900 row 6): the import, which outlives the
   // page and belongs to one chapter, checked on this device and filed in
-  // the 25-file batches (`batcher`), each file's title and type suggested
+  // the 25-file batches, each file's title and type suggested
   // from its name (`upload-defaults`). Today's panel and the new pane both
   // draw it, so one import per tab whichever app is showing. They import
   // only `@repo/*` and the bulk-upload modules above.
-  "bulk-upload/batcher",
   "documents/folder-import",
   "documents/folder-import-session",
   "documents/upload-defaults",

@@ -22,6 +22,7 @@ import {
 } from "@/lib/onboarding/invite-token";
 import { inviteVisitId } from "@/lib/onboarding/invite-visit";
 import { useInviteInHand } from "@/lib/onboarding/use-invite-in-hand";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { landInApp } from "../../shell/land-in-app";
@@ -68,7 +69,9 @@ export function InviteFlow({ token }: { token: string }) {
       opened: () => wentInAtInvite(token),
       open: () => rememberInviteToken(token, { wentIn: true }),
     },
-    signOut: () => {
+    confirmSwitch: () => confirmDropUploads("switch"),
+    signOut: async () => {
+      if (!(await confirmDropUploads("sign-out"))) return;
       // It waits through the sign-out for the next way in (#5775).
       keepInviteThroughSignOut(token);
       return signOut();

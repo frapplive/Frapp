@@ -12,6 +12,7 @@ import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
@@ -62,7 +63,10 @@ export function CouncilFlow() {
   const signedIn = status === "authenticated";
   const selectChapter = useSelectChapter();
   const calls = useMemo<CouncilCalls>(
-    () => ({ selectChapter: (id) => selectChapter(id) }),
+    () => ({
+      selectChapter: (id) => selectChapter(id),
+      mayLeave: () => confirmDropUploads("switch"),
+    }),
     [selectChapter],
   );
   const go = useMemo<CouncilGo>(

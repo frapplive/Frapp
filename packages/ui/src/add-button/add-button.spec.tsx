@@ -63,6 +63,15 @@ it("starts the one thing there is on the press, and says it to a pointer", () =>
   expect(onSelect).toHaveBeenCalledTimes(2);
 });
 
+it("is a finger's size at the top of a page on the phone", () => {
+  const { props } = addButtonStates["a few to pick from"]!;
+  const menu = draw(PhoneAdd, { ...props, size: "large" }).findByType(
+    PhoneMenu,
+  );
+  expect(menu.props.size).toBe("large");
+  expect(phone(props).findByType(PhoneMenu).props.size).toBe("small");
+});
+
 it("isn't drawn with nothing to add", () => {
   const props: AddButtonProps = { label: "Add files", adds: [] };
   expect(web(props).findAllByType("button")).toEqual([]);

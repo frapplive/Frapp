@@ -1,24 +1,15 @@
 /**
- * Turns a drop or a picker selection into the files a bulk upload takes:
- * backwork's PDFs (#3499) or a Documents folder import (#2242). Folders are
- * walked recursively and each file keeps the path it had under what was
- * dropped ({@link relativePath}); a file `keep` refuses is counted and skipped,
- * so the person sees "3 files skipped" instead of a silent gap. The operating
- * system's own files (.DS_Store and the like) are dropped without counting.
+ * Turns a drop or a picker selection into the files an upload takes: Backwork's
+ * (#3499) or a Documents folder import's (#2242). Folders are walked
+ * recursively and each file keeps the path it had under what was dropped
+ * ({@link relativePath}). The operating system's own files (.DS_Store and the
+ * like) are dropped without a word.
  */
 export type CollectedFiles = {
   files: File[];
-  /** Files `keep` refused (for backwork, files that aren't PDFs). */
-  skipped: number;
-  /** Files or folders the browser couldn't read (permissions, moved mid-drop). */
-  unreadable?: number;
+  /** Names of files and folders the browser couldn't read (permissions, moved mid-drop). */
+  unreadable: string[];
 };
-
-export function isPdfFile(file: { name: string; type: string }): boolean {
-  return (
-    file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
-  );
-}
 
 /**
  * Files a folder carries for the operating system, never for the person:
@@ -35,19 +26,10 @@ function isSystemFile(file: { name: string }): boolean {
   );
 }
 
-export function collectFromList(
-  list: Iterable<File>,
-  keep: (file: File) => boolean = isPdfFile,
-): CollectedFiles {
-  const files: File[] = [];
-  let skipped = 0;
-  for (const file of list) {
-    if (isSystemFile(file)) continue;
-    if (keep(file)) files.push(file);
-    else skipped += 1;
-  }
-  return { files, skipped };
-}
+export const collectFromList = (list: Iterable<File>): CollectedFiles => ({
+  files: [...list].filter((file) => !isSystemFile(file)),
+  unreadable: [],
+});
 
 /** The slice of the File System entry API a drop exposes. */
 type Entry = {
@@ -76,7 +58,6 @@ type DropItem = {
  */
 export async function collectFromDrop(
   items: ArrayLike<DropItem>,
-  keep: (file: File) => boolean = isPdfFile,
 ): Promise<CollectedFiles> {
   const entries: Entry[] = [];
   const looseFiles: File[] = [];
@@ -92,9 +73,9 @@ export async function collectFromDrop(
   }
 
   const all: File[] = [...looseFiles];
-  const counts = { unreadable: 0 };
+  const unreadable: string[] = [];
   for (const entry of entries) {
-    await walk(entry, all, counts);
+    await walk(entry, all, unreadable);
   }
   // A stable order, so a folder of exams queues the way it reads on disk.
   all.sort((a, b) =>
@@ -102,7 +83,7 @@ export async function collectFromDrop(
       numeric: true,
     }),
   );
-  return { ...collectFromList(all, keep), unreadable: counts.unreadable };
+  return { ...collectFromList(all), unreadable };
 }
 
 const PATH_KEY = "__frappPath";
@@ -119,11 +100,11 @@ export function relativePath(file: File): string {
   return tagged ?? (file.webkitRelativePath || file.name);
 }
 
-/** One unreadable entry is counted and skipped; it never sinks the whole drop. */
+/** One unreadable entry is named and left out; it never sinks the whole drop. */
 async function walk(
   entry: Entry,
   out: File[],
-  counts: { unreadable: number },
+  unreadable: string[],
   prefix = "",
 ): Promise<void> {
   const path = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -132,7 +113,7 @@ async function walk(
       entry.file!(ok, () => ok(null)),
     );
     if (!file) {
-      counts.unreadable += 1;
+      unreadable.push(entry.name);
       return;
     }
     Object.defineProperty(file, PATH_KEY, { value: path });
@@ -148,11 +129,11 @@ async function walk(
         reader.readEntries(ok, () => ok(null)),
       );
       if (batch === null) {
-        counts.unreadable += 1;
+        unreadable.push(entry.name);
         break;
       }
       if (batch.length === 0) break;
-      for (const child of batch) await walk(child, out, counts, path);
+      for (const child of batch) await walk(child, out, unreadable, path);
     }
   }
 }

@@ -34,6 +34,8 @@ const TASK_EVAL_SPECS: Readonly<Record<GenerationTaskName, readonly string[]>> =
     'chat.catch-up': ['chat-catch-up.eval-spec.ts'],
     'tasks.extension-reason': ['task-extension-reason.eval-spec.ts'],
     'backwork.fill': ['backwork-fill.eval-spec.ts'],
+    'backwork.sort': ['backwork-upload.eval-spec.ts'],
+    'backwork.find-names': ['backwork-upload.eval-spec.ts'],
     'transcript.private': ['transcript-private.eval-spec.ts'],
   };
 

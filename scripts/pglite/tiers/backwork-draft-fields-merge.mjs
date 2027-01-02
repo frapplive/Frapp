@@ -22,7 +22,9 @@ import { db, miss } from "../harness.mjs";
 //     never written.
 //
 // Everything runs inside one transaction and is rolled back.
-console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL (#5237) ===");
+console.log(
+  "\n=== Functional: a backwork draft's edit and AI fill merge in SQL (#5237) ===",
+);
 {
   const CHAPTER = "a5237000-0000-4000-8000-00000000000c";
   const UPLOADER = "a5237000-0000-4000-8000-0000000000a1";
@@ -38,8 +40,12 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const fields = async (id) =>
-    (await db.query(`select draft_fields as f from backwork_resources where id = $1`, [id]))
-      .rows[0]?.f;
+    (
+      await db.query(
+        `select draft_fields as f from backwork_resources where id = $1`,
+        [id],
+      )
+    ).rows[0]?.f;
   const edit = async (ids, set, clear, uploader = UPLOADER) =>
     (
       await db.query(
@@ -47,16 +53,31 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
         [CHAPTER, uploader, ids, JSON.stringify(set), clear],
       )
     ).rows.map((row) => row.id);
-  const fill = async (id, values, outcome, uploader = UPLOADER, courseRead = null) =>
+  const fill = async (
+    id,
+    values,
+    outcome,
+    uploader = UPLOADER,
+    courseRead = null,
+  ) =>
     (
       await db.query(
         `select id from backwork_apply_ai_fill($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
-        [CHAPTER, uploader, id, JSON.stringify(values), outcome, courseRead && JSON.stringify(courseRead)],
+        [
+          CHAPTER,
+          uploader,
+          id,
+          JSON.stringify(values),
+          outcome,
+          courseRead && JSON.stringify(courseRead),
+        ],
       )
     ).rows.map((row) => row.id);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const sorted = (obj) =>
-    Object.fromEntries(Object.entries(obj ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+    Object.fromEntries(
+      Object.entries(obj ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+    );
 
   try {
     await db.exec(`
@@ -89,22 +110,35 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
     await edit([DRAFT], { year: 2023 }, []);
     await fill(
       DRAFT,
-      { title: "AI title", year: 2024, semester: "Fall", course_name: "Data Structures", tags: ["curved"] },
+      {
+        title: "AI title",
+        year: 2024,
+        semester: "Fall",
+        course_name: "Data Structures",
+        tags: ["curved"],
+      },
       "filled",
     );
     const afterFill = await fields(DRAFT);
     check(
       "a fill landing after an edit keeps the edit and fills only empty fields",
-      same(sorted(afterFill), sorted({
-        title: "Midterm",
-        year: 2023,
-        semester: "Fall",
-        course_name: "Data Structures",
-        tags: ["curved"],
-        ai_filled: afterFill?.ai_filled,
-        ai_fill: "filled",
-      })) &&
-        same([...(afterFill?.ai_filled ?? [])].sort(), ["course_name", "semester", "tags"]),
+      same(
+        sorted(afterFill),
+        sorted({
+          title: "Midterm",
+          year: 2023,
+          semester: "Fall",
+          course_name: "Data Structures",
+          tags: ["curved"],
+          ai_filled: afterFill?.ai_filled,
+          ai_fill: "filled",
+        }),
+      ) &&
+        same([...(afterFill?.ai_filled ?? [])].sort(), [
+          "course_name",
+          "semester",
+          "tags",
+        ]),
       afterFill,
     );
 
@@ -130,6 +164,34 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
       await fields(DRAFT),
     );
 
+    // `unsure` (20270102010318): what the sort guessed at. Setting a detail, or
+    // agreeing with it (the same value sent again), takes it off the list.
+    await edit(
+      [DRAFT],
+      { year: 2022, semester: "Fall", unsure: ["semester", "assignment_type"] },
+      [],
+    );
+    const guessed = await fields(DRAFT);
+    await edit([DRAFT], { semester: "Fall" }, []);
+    const agreed = await fields(DRAFT);
+    await edit([DRAFT], {}, ["assignment_type"]);
+    check(
+      "an edit takes its own keys off unsure, keeps the rest, and sets the list when it sends one",
+      same(guessed?.unsure, ["semester", "assignment_type"]) &&
+        same(agreed?.unsure, ["assignment_type"]) &&
+        agreed?.semester === "Fall" &&
+        !("unsure" in ((await fields(DRAFT)) ?? {})),
+      { guessed, agreed, after: await fields(DRAFT) },
+    );
+    await edit([DRAFT], { unsure: ["semester"] }, []);
+    await edit([DRAFT], {}, ["unsure"]);
+    check(
+      "clearing unsure removes the list",
+      !("unsure" in ((await fields(DRAFT)) ?? {})),
+      await fields(DRAFT),
+    );
+    await edit([DRAFT], { year: 2023, semester: "Spring" }, []);
+
     await fill(DRAFT, {}, "nothing_found");
     check(
       "a fill that finds nothing records its outcome and changes no field",
@@ -142,11 +204,16 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
     const checked = await edit([DRAFT_2], {}, ["pages_unchecked"]);
     check(
       "clearing pages_unchecked removes that key and keeps the rest",
-      same(checked, [DRAFT_2]) && same(await fields(DRAFT_2), { title: "Final" }),
+      same(checked, [DRAFT_2]) &&
+        same(await fields(DRAFT_2), { title: "Final" }),
       await fields(DRAFT_2),
     );
 
-    const edited = await edit([DRAFT, DRAFT_2, THEIRS, PUBLISHED], { year: 2020 }, []);
+    const edited = await edit(
+      [DRAFT, DRAFT_2, THEIRS, PUBLISHED],
+      { year: 2020 },
+      [],
+    );
     const filledTheirs = await fill(THEIRS, { year: 2019 }, "filled");
     const filledPublished = await fill(PUBLISHED, { year: 2019 }, "filled");
     const theirsByOther = await edit([DRAFT], { title: "Hijacked" }, [], OTHER);
@@ -171,11 +238,10 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
     ).rows;
     const crossFill = await fill(ELSEWHERE, { year: 2019 }, "filled");
     const crossSwap = (
-      await db.query(`select id from backwork_replace_draft_file($1, $2, $3, 'x/y.pdf', 'hx')`, [
-        CHAPTER,
-        UPLOADER,
-        ELSEWHERE,
-      ])
+      await db.query(
+        `select id from backwork_replace_draft_file($1, $2, $3, 'x/y.pdf', 'hx')`,
+        [CHAPTER, UPLOADER, ELSEWHERE],
+      )
     ).rows;
     check(
       "a draft in another chapter is never written, even by its own uploader",
@@ -191,7 +257,9 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
     const refilled = await fields(COURSE);
     check(
       "a fill sets a field stored as null and adds to the ai_filled already there",
-      refilled?.year === 2022 && refilled?.title === "Quiz" && same(refilled?.ai_filled, ["title", "year"]),
+      refilled?.year === 2022 &&
+        refilled?.title === "Quiz" &&
+        same(refilled?.ai_filled, ["title", "year"]),
       refilled,
     );
 
@@ -208,10 +276,15 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
     const paired = await fields(COURSE);
     check(
       "a fill whose course pair was read before the uploader changed the course sets neither half",
-      paired?.department_code === "CHEM" && !("course_number" in (paired ?? {})) && paired?.semester === "Fall",
+      paired?.department_code === "CHEM" &&
+        !("course_number" in (paired ?? {})) &&
+        paired?.semester === "Fall",
       paired,
     );
-    await fill(COURSE, { course_number: "1010" }, "filled", UPLOADER, { department_code: "CHEM", course_number: null });
+    await fill(COURSE, { course_number: "1010" }, "filled", UPLOADER, {
+      department_code: "CHEM",
+      course_number: null,
+    });
     check(
       "a fill whose course read still stands sets the empty half",
       (await fields(COURSE))?.course_number === "1010",
@@ -236,6 +309,15 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
         same(await fields(SWAP), { title: "New" }),
       { swapped, fields: await fields(SWAP) },
     );
+    await db.query(
+      `select id from backwork_replace_draft_file($1, $2, $3, 'c/d7-v3.pdf', 'h7c', p_unseen => true)`,
+      [CHAPTER, UPLOADER, SWAP],
+    );
+    check(
+      "a file swapped in unseen waits for a look from the same statement",
+      same(await fields(SWAP), { title: "New", pages_unchecked: true }),
+      await fields(SWAP),
+    );
 
     const grants = (
       await db.query(
@@ -251,7 +333,11 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
       grants,
     );
   } catch (e) {
-    check("backwork-draft-fields-merge scenario ran", false, String(e?.message ?? e).split("\n")[0]);
+    check(
+      "backwork-draft-fields-merge scenario ran",
+      false,
+      String(e?.message ?? e).split("\n")[0],
+    );
   } finally {
     await db.exec("rollback;").catch(() => {});
   }
@@ -261,7 +347,9 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
       console.log(`OK    ${r.name}`);
     } else {
       miss();
-      console.log(`MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`);
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`,
+      );
     }
   }
 }

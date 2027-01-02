@@ -45,7 +45,7 @@ describe("upload kinds", () => {
   });
 
   it("never allows SVG", () => {
-    for (const kind of ["image", "proof", "document"] as const) {
+    for (const kind of ["image", "proof", "document", "backwork"] as const) {
       expect(isAllowedUploadMime(kind, "image/svg+xml")).toBe(false);
       expect(isAllowedUploadExtension(kind, ".svg")).toBe(false);
       expect(isAllowedUploadExtension(kind, "payload.svg")).toBe(false);
@@ -61,16 +61,11 @@ describe("upload kinds", () => {
 });
 
 describe("GIF drift regression", () => {
-  it("documents, backwork, chat and uploaded minutes share the document kind, which includes image/gif", () => {
+  it("documents, chat and uploaded minutes share the document kind, which includes image/gif", () => {
     // This is the test that would have caught the live bug: Backwork's page
     // omitted gif from a private copy of the documents allowlist while the
     // Backwork API service and bucket already accepted it.
-    expect(DOCUMENT_UPLOAD_SURFACES).toEqual([
-      "documents",
-      "backwork",
-      "chat",
-      "minutes",
-    ]);
+    expect(DOCUMENT_UPLOAD_SURFACES).toEqual(["documents", "chat", "minutes"]);
     expect(isAllowedUploadMime("document", "image/gif")).toBe(true);
     expect(isAllowedUploadExtension("document", "notes.gif")).toBe(true);
     expect(isAllowedUploadExtension("document", ".gif")).toBe(true);

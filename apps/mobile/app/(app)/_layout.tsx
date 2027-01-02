@@ -21,6 +21,10 @@ import {
   FrappLayoutError,
   frappStackScreenLayout,
 } from "@/frapp/root/frapp-error";
+import {
+  BackworkReaderPage,
+  useEndBackworkUpload,
+} from "@/frapp/resources/backwork-reader";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import {
   LANDING_THEN_PARAM,
@@ -83,6 +87,7 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
 export default function AppLayout() {
   // What `openHref` compares a link against outside a component (#3723).
   useTrackCurrentPathname();
+  useEndBackworkUpload();
   const { status, chapterId, isChapterResolving } = useAuthSession();
   const pathname = usePathname();
   const params = useGlobalSearchParams<Record<string, string | string[]>>();
@@ -141,6 +146,8 @@ export default function AppLayout() {
             <PagesAhead />
           </AppGate>
         </FrappShell>
+        {/* A Backwork upload goes on reading its files on any screen. */}
+        <BackworkReaderPage />
         {/* Frapp's own dialog for questions (#7947), over every screen. */}
         <AskHost />
       </FrappUi>

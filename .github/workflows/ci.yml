@@ -512,6 +512,10 @@ jobs:
       - name: Chapter theme package tests
         run: npm run test -w @repo/chapter-theme
 
+      # Covers names on a student's paper before it leaves their device, on web and the phone.
+      - name: Redaction package tests
+        run: npm run test -w @repo/redact
+
       # Compares every token value with spec/ui/design-system/foundations.md (#1144).
       - name: Theme package tests
         run: npm run test -w @repo/theme

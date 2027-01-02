@@ -1,5 +1,5 @@
 /** What a share means. With none it is yours, in the color of words. */
-type ProgressTone = "others" | "good" | "late" | "chapter";
+type ProgressTone = "others" | "good" | "late" | "chapter" | "frapp";
 type Share = {
   /** From 0 to 1. */
   share: number;

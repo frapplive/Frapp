@@ -245,9 +245,9 @@ export const DOCUMENTS_BUCKET = 'documents';
 
 /**
  * Where the PDF copy of a Word, Excel or PowerPoint document is kept once
- * someone has opened it (#3889), in a folder beside the file. No Documents
- * confirm can claim it: a minted path is that folder plus one segment. The
- * copy needs no record of its own, because a file's bytes never change at its
+ * someone has opened it (#3889), in a folder beside the file; a backwork
+ * draft's is kept the same way. No Documents or backwork confirm can claim it:
+ * a minted path is that folder plus one segment. The copy needs no record of its own, because a file's bytes never change at its
  * path: a new version, from a member or from Drive, is stored at a new one.
  */
 export function documentPreviewPath(storagePath: string): string {
@@ -255,7 +255,7 @@ export function documentPreviewPath(storagePath: string): string {
 }
 
 /**
- * Everything stored for one document's file: what to delete with it. The copy
+ * Everything stored for one document's or backwork file: what to delete with it. The copy
  * is named whether or not there is one, since removing a missing object is no
  * error.
  */

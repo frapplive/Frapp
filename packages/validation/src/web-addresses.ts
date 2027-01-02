@@ -71,8 +71,11 @@ export const WEB_ADDRESS_PARAMS = {
     class: "class",
   },
   backwork: { panel: "panel" },
-  /** Backwork's upload, opened from a class: `department=CHEM&number=1100`. */
-  backworkUpload: { department: "department", number: "number" },
+  /**
+   * Backwork's upload, opened from a class (`department=CHEM&number=1100`),
+   * and the file open on it (`file=<id>`).
+   */
+  backworkUpload: { department: "department", number: "number", file: "file" },
   events: {
     day: "day",
     event: EVENT_LINK_PARAM,
@@ -909,6 +912,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/backwork/upload",
     params: Object.values(P.backworkUpload),
+    ids: [P.backworkUpload.file],
+    frappMissing: {
+      [P.backworkUpload.file]:
+        "An upload is open only on the device its files are on.",
+    },
     phone: null,
   },
   { path: "/affiliations", params: [], phone: null },

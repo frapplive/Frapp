@@ -9,16 +9,20 @@ import {
   OptionList,
   OptionNote,
 } from "../option-list/option-list.web";
+import { IconButton } from "../icon-button/icon-button.web";
 import { PickerPill, type PickerSize } from "../picker-pill/picker-pill.web";
 import { Popover } from "../popover/popover.web";
 import {
+  AGREE_WORD,
   PICKER_SEARCH_PAST,
   pickedOption,
   type PickerListSaid,
   pickerListOf,
+  type PickerOneSaid,
   type PickerOption,
   type PickerSaid,
   pickOne,
+  pillSays,
 } from "./picker.model";
 
 export { PICKER_SEARCH_PAST };
@@ -34,6 +38,7 @@ type Opens = {
 /** A picker's pill and the list it opens, named by the `Field` it is in. */
 function PillAndList({
   shown,
+  guess = false,
   lead,
   placeholder,
   label,
@@ -44,6 +49,7 @@ function PillAndList({
 }: Opens &
   Pick<PickerSaid<string>, "placeholder" | "disabled"> & {
     shown: string | null;
+    guess?: boolean;
     lead?: ReactNode;
     list: (label: string | undefined, close: () => void) => ReactNode;
   }) {
@@ -62,7 +68,7 @@ function PillAndList({
       className="fr:min-w-menu"
       trigger={
         <PickerPill
-          shown={shown}
+          {...pillSays(shown, guess)}
           lead={lead}
           placeholder={placeholder}
           label={name}
@@ -87,13 +93,14 @@ function PillAndList({
 export function Picker<T extends string>({
   value,
   onChange,
+  onAgree,
   options,
   says,
+  search,
+  adds,
   ...opens
-}: PickerSaid<T> &
+}: PickerOneSaid<T> &
   Opens & {
-    value: T | null;
-    onChange: (value: T) => void;
     /**
      * What the pill says for the picked option, where that isn't the option's
      * own words: a filter names itself ("From Ravi Shah") while its list reads
@@ -102,20 +109,37 @@ export function Picker<T extends string>({
     says?: (option: PickerOption<T>) => string;
   }) {
   const { current, shown } = pickedOption(options, value, says);
-  return (
+  const guess = !!shown && !!onAgree;
+  const picker = (
     <PillAndList
       {...opens}
       shown={shown}
+      guess={guess}
       lead={current?.lead}
       list={(label, close) => (
         <PickerList
           value={value}
           options={options}
           label={label}
-          onPick={pickOne({ value, onChange, close })}
+          search={search}
+          adds={adds}
+          onPick={pickOne({ value, onChange, onAgree, close })}
         />
       )}
     />
+  );
+  if (!guess) return picker;
+  return (
+    <span className="fr:inline-flex fr:items-center fr:gap-1">
+      {picker}
+      <IconButton
+        symbol="check"
+        size="small"
+        label={`${AGREE_WORD}: ${shown}`}
+        word={AGREE_WORD}
+        onClick={onAgree}
+      />
+    </span>
   );
 }
 

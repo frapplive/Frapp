@@ -74,7 +74,7 @@ keepChatBackgroundsInThisBrowser();
  * paints them first. Like the first chunk, keying is the boundary
  * and this clear is hygiene; unlike it, the clear is synchronous.
  *
- * Bulk backwork upload batches (`lib/backwork-bulk/session.ts`) live outside
+ * Backwork uploads (`lib/backwork-upload/session.ts`) live outside
  * React for the life of the tab. They end themselves the moment the chapter
  * store moves; the uid effect below tells the root that mounted this
  * provider when the account changed (`onAccountSwap`), and the current

@@ -317,6 +317,33 @@ export const AI_MODEL_CATALOG = {
     promptCaching: true,
   },
   /**
+   * The upload's sort (#9546): up to ten files of one folder in, by their
+   * names and opening words, each one's class, professor, term, type and copy
+   * out, with the guesses named. Words under a box are taken out on the
+   * uploader's device before anything is sent, and the uploader checks every
+   * detail before a file is filed.
+   */
+  'backwork.sort': {
+    ...CLAUDE_SONNET,
+    family: 'backwork',
+    kind: 'structured',
+    maxOutputTokens: 6_000,
+    effort: 'low',
+    promptCaching: true,
+  },
+  /**
+   * Where the names are on one scanned page (#9546), so the upload can cover
+   * them. It is shown the page uncovered, which Paul allowed on 2027-01-02
+   * and the privacy page says; the picture is never stored.
+   */
+  'backwork.find-names': {
+    ...CLAUDE_SONNET,
+    family: 'backwork',
+    kind: 'structured',
+    maxOutputTokens: 2_500,
+    effort: 'low',
+  },
+  /**
    * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, the
    * width of the corpus column. Model id and price unverified (see above).
    * Served by the Google adapter once `GOOGLE_VERTEX_PROJECT` and its key are set; until then, outside

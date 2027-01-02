@@ -8,14 +8,11 @@ import {
   useDeleteBackworkResource,
   useDepartments,
   useProfessors,
-  useRequestBackworkUploadUrl,
-  useConfirmBackworkUpload,
   useUpdateDepartment,
   useUpdateProfessor,
   useMergeDepartments,
   useBackworkCourses,
   useSaveBackworkCourse,
-  useFillBackworkDraft,
 } from "./use-backwork";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -304,138 +301,6 @@ const CHAPTER_ID = "chapter-abc";
     });
   });
 
-  describe("useRequestBackworkUploadUrl", () => {
-    it("requests an upload URL", async () => {
-      const mockData = {
-        upload_url: "https://upload.url",
-        storage_path: "chapters/c/backwork/r/test.pdf",
-        resource_id: "r",
-      };
-      const mockPost = vi.fn().mockResolvedValue({ data: mockData, error: null, response: { ok: true, status: 201 } });
-      const mockClient = { POST: mockPost };
-
-      const { result } = renderHook(() => useRequestBackworkUploadUrl(), {
-        wrapper: createWrapper(mockClient),
-      });
-
-      const body = { filename: "test.pdf", content_type: "application/pdf" };
-      await expect(result.current.mutateAsync(body)).resolves.toEqual(mockData);
-
-      expect(mockPost).toHaveBeenCalledWith("/v1/backwork/upload-url", { body });
-    });
-
-    it("surfaces an error when request fails", async () => {
-      const mockError = { statusCode: 413, message: "Upload failed" };
-      const mockPost = vi.fn().mockResolvedValue({
-        data: null,
-        error: mockError,
-        response: { ok: false, status: 413 },
-      });
-      const mockClient = { POST: mockPost };
-
-      const { result } = renderHook(() => useRequestBackworkUploadUrl(), {
-        wrapper: createWrapper(mockClient),
-      });
-
-      const body = { filename: "test.pdf", content_type: "application/pdf" };
-      await expect(result.current.mutateAsync(body)).rejects.toEqual(mockError);
-    });
-  });
-
-  it("keeps an upload in the chapter it names, whichever is open when it is sent", async () => {
-    const mockPost = vi.fn().mockResolvedValue({
-      data: {},
-      error: null,
-      response: { ok: true, status: 201 },
-    });
-    const { result } = renderHook(
-      () => ({
-        url: useRequestBackworkUploadUrl(),
-        confirm: useConfirmBackworkUpload(),
-      }),
-      { wrapper: createWrapper({ POST: mockPost }) },
-    );
-    const file = { filename: "test.pdf", content_type: "application/pdf" };
-    const details = {
-      storage_path: "path/to/file",
-      file_hash: "hash123",
-      is_redacted: false,
-    };
-    await result.current.url.mutateAsync({ ...file, chapterId: "began-in" });
-    await result.current.confirm.mutateAsync({
-      ...details,
-      chapterId: "began-in",
-    });
-    const headers = { "x-chapter-id": "began-in" };
-    expect(mockPost.mock.calls).toEqual([
-      ["/v1/backwork/upload-url", { body: file, headers }],
-      ["/v1/backwork", { body: details, headers }],
-    ]);
-  });
-
-  describe("useConfirmBackworkUpload", () => {
-    it("confirms backwork upload and invalidates queries", async () => {
-      const mockData = { id: "res1", status: "success" };
-      const mockPost = vi.fn().mockResolvedValue({ data: mockData, error: null, response: { ok: true, status: 201 } });
-      const mockClient = { POST: mockPost };
-      const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-      const { result } = renderHook(() => useConfirmBackworkUpload(), {
-        wrapper: createWrapper(mockClient),
-      });
-
-      const body = {
-        storage_path: "path/to/file",
-        file_hash: "hash123",
-        title: "Midterm",
-        is_redacted: false,
-      };
-
-      await expect(result.current.mutateAsync(body)).resolves.toEqual(mockData);
-
-      expect(mockPost).toHaveBeenCalledWith("/v1/backwork", { body });
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-        queryKey: BACKWORK_KEY,
-      });
-    });
-
-    it("surfaces an error when confirmation fails", async () => {
-      const mockError = { statusCode: 409, message: "Confirmation failed" };
-      const mockPost = vi.fn().mockResolvedValue({
-        data: null,
-        error: mockError,
-        response: { ok: false, status: 409 },
-      });
-      const mockClient = { POST: mockPost };
-
-      const { result } = renderHook(() => useConfirmBackworkUpload(), {
-        wrapper: createWrapper(mockClient),
-      });
-
-      const body = {
-        storage_path: "path/to/file",
-        file_hash: "hash123",
-        is_redacted: false,
-      };
-
-      await expect(result.current.mutateAsync(body)).rejects.toEqual(mockError);
-    });
-
-    it("rejects an empty-bodied failure instead of reading it as filed", async () => {
-      const mockPost = vi.fn().mockResolvedValue({
-        data: undefined,
-        error: undefined,
-        response: { ok: false, status: 502 },
-      });
-      const { result } = renderHook(() => useConfirmBackworkUpload(), {
-        wrapper: createWrapper({ POST: mockPost }),
-      });
-      await expect(
-        result.current.mutateAsync({ storage_path: "p", file_hash: "h", is_redacted: false }),
-      ).rejects.toMatchObject({ statusCode: 502 });
-    });
-  });
-
   describe("useUpdateDepartment", () => {
     it("updates a department and invalidates queries", async () => {
       const mockData = { id: "dep1", name: "Computer Science" };
@@ -560,39 +425,6 @@ const CHAPTER_ID = "chapter-abc";
       // broad prefix, not a narrower key, is deliberate here.
       expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: BACKWORK_KEY,
-      });
-    });
-  });
-
-  describe("useFillBackworkDraft", () => {
-    // The app retries a failure that may be transient (`retryMutation` in
-    // apps/web's query provider); a client set to retry stands in for it.
-    const retryingClient = () =>
-      new QueryClient({ defaultOptions: { mutations: { retry: 3, retryDelay: 0 } } });
-
-    it.each([
-      ["a fill of the draft still running", 409],
-      ["a lost answer from a fill that may have finished", 502],
-    ])("does not retry %s on its own", async (_why, status) => {
-      const post = vi.fn().mockResolvedValue({
-        data: undefined,
-        error: undefined,
-        response: { status, ok: false },
-      });
-      const { result } = renderHook(() => useFillBackworkDraft(), {
-        wrapper: createHookWrapper({
-          client: { POST: post },
-          queryClient: retryingClient(),
-          chapterId: CHAPTER_ID,
-        }),
-      });
-
-      await act(async () => {
-        await expect(result.current.mutateAsync("draft-1")).rejects.toBeTruthy();
-      });
-      expect(post).toHaveBeenCalledTimes(1);
-      expect(post).toHaveBeenCalledWith("/v1/backwork/drafts/{id}/fill", {
-        params: { path: { id: "draft-1" } },
       });
     });
   });

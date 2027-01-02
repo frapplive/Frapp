@@ -13,12 +13,13 @@ import {
   BACKWORK_COURSE_REPOSITORY,
 } from '#domain/repositories/backwork.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
+import { OfficePreviewModule } from '../office-preview/office-preview.module';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   // RbacModule → RbacService, which `PUT courses` uses to tell an admin's
   // rename from an uploader's first name (#3848).
-  imports: [RbacModule],
+  imports: [RbacModule, OfficePreviewModule],
   controllers: [BackworkController],
   providers: [
     BackworkService,

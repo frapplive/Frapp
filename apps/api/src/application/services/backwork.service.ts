@@ -9,6 +9,7 @@ import {
   departmentCodeKey,
   isUnredactedStudentCopy,
   normalizeCourseNicknames,
+  officeFileType,
 } from '@repo/validation';
 import {
   BACKWORK_RESOURCE_REPOSITORY,
@@ -42,7 +43,7 @@ import {
 } from '#domain/adapters/storage.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { storedFilename } from '#domain/constants/storage';
+import { documentObjectPaths, storedFilename } from '#domain/constants/storage';
 import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
@@ -52,6 +53,11 @@ import {
   applyNicknameEdit,
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
+import {
+  OfficePreviewService,
+  type OfficePreview,
+} from './office-preview.service';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 import {
   ConflictError,
@@ -59,9 +65,13 @@ import {
   NotAllowedError,
   NotFoundError,
   ServerError,
+  isRefusal,
 } from '#domain/errors/domain-error';
 
 const BACKWORK_BUCKET = 'backwork';
+
+/** `chapters/{chapter}/backwork/{upload}/{file}`, and nothing below it. */
+const MINTED_BACKWORK_PATH = /^chapters\/[^/]+\/backwork\/[^/]+\/[^/]+$/;
 
 /** Long enough to fetch 50 files one after another on a slow connection. */
 const ZIP_LINK_TTL_SECONDS = 15 * 60;
@@ -104,6 +114,8 @@ export interface BackworkFieldsInput {
   assignment_number?: number | null;
   document_variant?: string | null;
   tags?: string[] | null;
+  /** For a draft: the details above that are guesses (`BACKWORK_UNSURE_KEYS`). */
+  unsure?: string[] | null;
 }
 
 const DRAFT_FIELD_KEYS = [
@@ -118,6 +130,7 @@ const DRAFT_FIELD_KEYS = [
   'assignment_number',
   'document_variant',
   'tags',
+  'unsure',
 ] as const satisfies ReadonlyArray<keyof BackworkFieldsInput>;
 
 export interface ConfirmUploadInput extends BackworkFieldsInput {
@@ -127,8 +140,8 @@ export interface ConfirmUploadInput extends BackworkFieldsInput {
   file_hash: string;
   is_redacted?: boolean;
   /**
-   * For a draft: false when it was saved without anyone looking at its
-   * pages (#5252), so it waits for the uploader's check.
+   * For a draft: false when one of its pages may still show a name, so it
+   * waits for the uploader to look (#5252).
    */
   pages_checked?: boolean;
   /**
@@ -137,6 +150,16 @@ export interface ConfirmUploadInput extends BackworkFieldsInput {
    */
   draft?: boolean;
 }
+
+/** How one file of a batch ended: filed as `resource`, or why it wasn't. */
+export interface ConfirmUploadResult {
+  storage_path: string;
+  resource?: BackworkResource;
+  error?: string;
+}
+
+/** Files of one batch confirmed side by side: each is a few queries. */
+const CONFIRM_CONCURRENCY = 5;
 
 export interface PublishDraftsResult {
   published: BackworkResource[];
@@ -222,10 +245,11 @@ export class BackworkService {
     private readonly courseRepo: IBackworkCourseRepository,
     @Inject(STORAGE_PROVIDER)
     private readonly storageProvider: IStorageProvider,
+    private readonly previews: OfficePreviewService,
   ) {}
 
   async requestUploadUrl(input: RequestUploadUrlInput) {
-    assertUploadRequestAllowed('document', input, {
+    assertUploadRequestAllowed('backwork', input, {
       limit: {
         bytes: MAX_BACKWORK_UPLOAD_BYTES,
         label: MAX_BACKWORK_UPLOAD_LABEL,
@@ -239,6 +263,32 @@ export class BackworkService {
       input,
     );
     return { signedUrl, storagePath, resourceId: uploadId };
+  }
+
+  /**
+   * Upload links for several files at once. One refused file refuses the
+   * call, naming which, since the client checked them all first.
+   */
+  async requestUploadUrls(
+    chapterId: string,
+    files: Omit<RequestUploadUrlInput, 'chapterId'>[],
+  ) {
+    return mapWithConcurrency(
+      files,
+      CONFIRM_CONCURRENCY,
+      async (file, index) => {
+        try {
+          return await this.requestUploadUrl({ chapterId, ...file });
+        } catch (error) {
+          if (error instanceof InvalidInputError) {
+            throw new InvalidInputError(
+              `File ${index + 1} (${file.filename}): ${error.message}`,
+            );
+          }
+          throw error;
+        }
+      },
+    );
   }
 
   /**
@@ -267,6 +317,13 @@ export class BackworkService {
           "We couldn't find the uploaded file. Upload it again, then save it.",
       },
     );
+    // An upload's own file, never the PDF copy kept a folder below one, which
+    // goes when that file does.
+    if (!MINTED_BACKWORK_PATH.test(storagePath)) {
+      throw new InvalidInputError(
+        'storage_path must be one an upload URL gave',
+      );
+    }
     if (
       (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) > 0
     ) {
@@ -282,7 +339,7 @@ export class BackworkService {
   }
 
   /**
-   * Deletes a file a row no longer points at, unless another row still does
+   * Deletes a file a row no longer points at, and its PDF copy, unless another row still does
    * or it lies outside this chapter's folder (a row saved before confirm
    * checked the prefix could name another chapter's file, which this
    * chapter's row count can't see), and reports rather than throws when
@@ -308,7 +365,10 @@ export class BackworkService {
         );
         return;
       }
-      await this.storageProvider.deleteFile(BACKWORK_BUCKET, storagePath);
+      await this.storageProvider.deleteFiles(
+        BACKWORK_BUCKET,
+        documentObjectPaths(storagePath),
+      );
     } catch (error) {
       // Reported, not only logged: the row is gone, so nothing in the app
       // can retry, and an admin may have deleted it to take the file down.
@@ -319,6 +379,48 @@ export class BackworkService {
         error,
       });
     }
+  }
+
+  /**
+   * Confirms several uploads, each as {@link confirmUpload} does one. A
+   * refusal (the file is already in the library, a bad path) is that file's
+   * alone and the rest are still saved, since their bytes are already in
+   * storage; any other failure fails the call. Two copies of one file are
+   * confirmed one after the other, so the second is told about the first.
+   */
+  async confirmUploads(
+    inputs: ConfirmUploadInput[],
+  ): Promise<ConfirmUploadResult[]> {
+    const results: ConfirmUploadResult[] = new Array<ConfirmUploadResult>(
+      inputs.length,
+    );
+    const byHash = new Map<string, number[]>();
+    inputs.forEach((input, index) => {
+      byHash.set(input.file_hash, [
+        ...(byHash.get(input.file_hash) ?? []),
+        index,
+      ]);
+    });
+    await mapWithConcurrency(
+      [...byHash.values()],
+      CONFIRM_CONCURRENCY,
+      async (indexes) => {
+        for (const index of indexes) {
+          const input = inputs[index];
+          const { storage_path } = input;
+          try {
+            results[index] = {
+              storage_path,
+              resource: await this.confirmUpload(input),
+            };
+          } catch (error) {
+            if (!isRefusal(error) || error.getStatus() >= 500) throw error;
+            results[index] = { storage_path, error: error.message };
+          }
+        }
+      },
+    );
+    return results;
   }
 
   async confirmUpload(input: ConfirmUploadInput): Promise<BackworkResource> {
@@ -391,8 +493,13 @@ export class BackworkService {
     uploaderId: string,
     ids: string[],
     fields: BackworkFieldsInput,
+    /** False holds them back until somebody looks at their pages. */
+    pagesChecked?: false,
   ): Promise<BackworkResource[]> {
-    const set = draftFieldsFrom(fields);
+    const set = {
+      ...draftFieldsFrom(fields),
+      ...(pagesChecked === false ? { pages_unchecked: true as const } : {}),
+    };
     const cleared = DRAFT_FIELD_KEYS.filter(
       (key) => key in fields && fields[key] !== undefined && !(key in set),
     );
@@ -403,6 +510,25 @@ export class BackworkService {
       set,
       clear: cleared,
     });
+  }
+
+  /** `updateDrafts` for drafts that each change their own way. */
+  async editDrafts(
+    chapterId: string,
+    uploaderId: string,
+    edits: {
+      id: string;
+      fields: BackworkFieldsInput;
+      pages_checked?: false;
+    }[],
+  ): Promise<BackworkResource[]> {
+    const rows = await mapWithConcurrency(
+      edits,
+      CONFIRM_CONCURRENCY,
+      ({ id, fields, pages_checked }) =>
+        this.updateDrafts(chapterId, uploaderId, [id], fields, pages_checked),
+    );
+    return rows.flat();
   }
 
   /** One of the caller's drafts, or null when it isn't theirs or is gone. */
@@ -531,17 +657,47 @@ export class BackworkService {
   }
 
   /**
-   * Records that the uploader has looked at a draft's pages (#5252), so the AI
-   * fill may read it and it can be published. When they added boxes, the
-   * browser flattened the file again and uploaded it to a new path, which
-   * replaces the stored file here; the old object is deleted after the row
-   * points away from it.
+   * One of the caller's drafts as a PDF, when it is a Word, Excel or
+   * PowerPoint file, so the upload page can show its pages. A draft filed
+   * while it converts keeps its copy, since its file stays at the same path.
+   */
+  async draftPreview(
+    id: string,
+    chapterId: string,
+    uploaderId: string,
+  ): Promise<OfficePreview> {
+    const draft = await this.findOwnDraft(id, chapterId, uploaderId);
+    if (!draft) throw new NotFoundError('Draft not found');
+    const { storage_path: storagePath } = draft;
+    return this.previews.open({
+      bucket: BACKWORK_BUCKET,
+      storagePath,
+      type: officeFileType({ storage_path: storagePath }),
+      label: `Backwork draft ${id}`,
+      stillThere: async () =>
+        (await this.resourceRepo.countByStoragePath(chapterId, storagePath)) >
+        0,
+    });
+  }
+
+  /**
+   * Records that the uploader has looked at a draft's pages (#5252), so it can
+   * be published. When they changed its boxes, their device made the file
+   * again from the original and uploaded it to a new path, which replaces the
+   * stored file here; the old object is deleted after the row points away from
+   * it. Any of their drafts takes a new file: a box drawn over the wrong thing
+   * is fixed the same way as a name that was missed.
    */
   async checkDraft(
     id: string,
     chapterId: string,
     uploaderId: string,
-    replacement?: { storage_path: string; file_hash: string },
+    replacement?: {
+      storage_path: string;
+      file_hash: string;
+      /** Covered without the uploader looking: still waits for that. */
+      unseen?: boolean;
+    },
   ): Promise<BackworkResource> {
     const draft = await this.findOwnDraft(id, chapterId, uploaderId);
     if (!draft) throw new NotFoundError('Draft not found');
@@ -557,10 +713,12 @@ export class BackworkService {
       return row;
     }
 
-    // Only a draft still waiting for its check takes a new file: the check
-    // is the one flow that flattens the file again (#5252).
-    if (!draft.draft_fields?.pages_unchecked) {
-      throw new ConflictError("This draft's pages are already checked.");
+    // Asked again because the answer was lost: the file is already in place.
+    if (
+      draft.storage_path === replacement.storage_path &&
+      draft.file_hash === replacement.file_hash
+    ) {
+      return draft;
     }
     await this.claimUnusedStoragePath(chapterId, replacement.storage_path);
     const existing = await this.resourceRepo.findByFileHash(
@@ -573,10 +731,10 @@ export class BackworkService {
         existingResourceId: existing.id,
       });
     }
-    // The new file has every box the old one had and more, so whatever an
-    // earlier fill read is stale: it may read the file again. The swap clears
-    // `pages_unchecked` and `ai_fill` in SQL and keeps every other key as it
-    // stands, so an edit landing meanwhile stays (#5237).
+    // Whatever an earlier fill read is stale: it may read the file again. The
+    // swap sets `pages_unchecked`, clears `ai_fill` and keeps every other key
+    // as it stands, in one statement: an edit landing meanwhile stays (#5237),
+    // and a file nobody has looked at is never publishable in between.
     const row = await this.resourceRepo.replaceDraftFile(
       id,
       chapterId,
@@ -584,6 +742,7 @@ export class BackworkService {
       {
         storage_path: replacement.storage_path,
         file_hash: replacement.file_hash,
+        unseen: replacement.unseen ?? false,
       },
     );
     if (!row) throw new NotFoundError('Draft not found');

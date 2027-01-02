@@ -6,9 +6,13 @@ import { selectionHaptic } from "../haptics/haptics.phone";
 import { phoneLook } from "../look/phone";
 import { pressTag } from "../press-name/press-name.phone";
 import { checkboxLook } from "./checkbox.look";
+import { touchReach } from "../touch/touch.phone";
 import type { CheckboxProps, RadioProps } from "./checkbox.model";
 
 const ui = phoneLook(checkboxLook);
+
+/** A mark with no words beside it is narrower than a finger. */
+const ALONE_REACH = touchReach(size.touch, { width: size.icon });
 
 /** The mark, then its words: the whole row takes the press. */
 function MarkedRow({
@@ -43,6 +47,7 @@ function MarkedRow({
       accessibilityState={{ checked, disabled }}
       testID={testID ?? frame.testID}
       disabled={disabled}
+      hitSlop={wordless ? ALONE_REACH : undefined}
       onPress={() => {
         // The answer already given, pressed again: nothing changes.
         if (shape === "round" && checked) return;

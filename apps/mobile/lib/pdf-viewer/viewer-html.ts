@@ -1,22 +1,32 @@
-import { requireViewerHtml } from "./viewer-html-module";
+import { requireReaderHtml, requireViewerHtml } from "./viewer-html-module";
+
+/** A page is read once, and is null where it can't be. */
+function once(read: () => string | null): () => string | null {
+  let cached: string | null | undefined;
+  return () => {
+    if (cached === undefined) {
+      try {
+        cached = read();
+      } catch {
+        cached = null;
+      }
+    }
+    return cached;
+  };
+}
 
 /**
  * The phone's PDF viewer page (3C8, #7300), built by
  * `scripts/build-pdf-viewer.cjs`: pdf.js in our own HTML, which the
  * resource file screen draws in the WebView. Null on web, and in tests.
  */
-let cached: string | null | undefined;
+export const viewerHtml = once(requireViewerHtml);
 
-export function viewerHtml(): string | null {
-  if (cached === undefined) {
-    try {
-      cached = requireViewerHtml();
-    } catch {
-      cached = null;
-    }
-  }
-  return cached;
-}
+/**
+ * The hidden page Backwork's upload reads files in
+ * (`lib/backwork/reader.ts`), built with the viewer so the two share pdf.js.
+ */
+export const readerHtml = once(requireReaderHtml);
 
 /** The page with the screen's colours, set before it draws. */
 export function themedViewerHtml(
@@ -40,3 +50,5 @@ function cssColor(value: string): string {
  * (RFC 2606).
  */
 export const VIEWER_BASE_URL = "https://pdf-viewer.frapp.invalid/";
+/** The reader's, its own so neither page can reach the other. */
+export const READER_BASE_URL = "https://backwork-reader.frapp.invalid/";

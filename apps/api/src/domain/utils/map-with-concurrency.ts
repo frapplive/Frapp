@@ -5,7 +5,7 @@
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   limit: number,
-  fn: (item: T) => Promise<R>,
+  fn: (item: T, index: number) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let cursor = 0;
@@ -14,7 +14,7 @@ export async function mapWithConcurrency<T, R>(
     while (!failed && cursor < items.length) {
       const index = cursor++;
       try {
-        results[index] = await fn(items[index]);
+        results[index] = await fn(items[index], index);
       } catch (error) {
         failed = true;
         throw error;

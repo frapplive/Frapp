@@ -8,7 +8,7 @@ import { FrappProvider } from "@/lib/providers/frapp-client-provider";
 import { NetworkProvider } from "@/lib/providers/network-provider";
 import { AnalyticsProvider } from "@/lib/providers/analytics-provider";
 import { ObservabilityIdentityProvider } from "@/lib/providers/observability-identity-provider";
-import { endBulkSessions } from "@/lib/backwork-bulk/session";
+import { endBackworkSessions } from "@/lib/backwork-upload/session";
 
 /*
  * No theme provider: Signet is dark-only (`spec/ui/brand-identity.md` §1), so
@@ -33,19 +33,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Every bulk backwork upload batch but the new account's: the page may
+ * Every Backwork upload but the new account's: the page may
  * already have made one for it in this commit, and that one stays. It is this
  * root's to end, not the session provider's, which the new Frapp's root also
  * mounts and which must not lead to this app's UI (#6447).
  */
-function endBulkBatchesOfOtherAccounts(authUserId: string | null): void {
-  endBulkSessions({ except: authUserId });
+function endUploadsOfOtherAccounts(authUserId: string | null): void {
+  endBackworkSessions({ except: authUserId });
 }
 
 function AppProvidersInner({ children }: { children: React.ReactNode }) {
   return (
     <QueryProvider>
-      <FrappProvider onAccountSwap={endBulkBatchesOfOtherAccounts}>
+      <FrappProvider onAccountSwap={endUploadsOfOtherAccounts}>
         {/* Inside FrappProvider because it needs the authenticated client;
             it renders no UI, so its position is otherwise immaterial. */}
         <ObservabilityIdentityProvider>
