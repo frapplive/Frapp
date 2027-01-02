@@ -233,6 +233,7 @@ describe('ChapterDocumentService', () => {
       deleteMovingDocuments: jest.fn().mockResolvedValue(true),
       setPinnedAt: jest.fn(),
       setAccess: jest.fn(),
+      createSyncedInside: jest.fn(),
       createInside: jest.fn(),
     };
 

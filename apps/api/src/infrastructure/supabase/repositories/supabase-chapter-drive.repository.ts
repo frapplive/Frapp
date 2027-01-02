@@ -178,13 +178,20 @@ export class SupabaseChapterDriveRepository implements IChapterDriveRepository {
     return data ?? [];
   }
 
-  async renewLease(id: string, token: string, until: Date): Promise<boolean> {
-    const { data, error } = await this.supabase
+  async renewLease(
+    id: string,
+    token: string,
+    until: Date,
+    soFar: Pick<ChapterDriveSyncResult, 'synced_count'> | null,
+  ): Promise<boolean> {
+    const renewal = this.supabase
       .from('chapter_drive_connections')
-      .update({ sync_lease_until: until.toISOString() })
+      .update({ ...soFar, sync_lease_until: until.toISOString() })
       .eq('id', id)
-      .eq('sync_lease_token', token)
-      .select('id');
+      .eq('sync_lease_token', token);
+    const { data, error } = await (
+      soFar === null ? renewal : renewal.neq('status', 'disconnecting')
+    ).select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
   }

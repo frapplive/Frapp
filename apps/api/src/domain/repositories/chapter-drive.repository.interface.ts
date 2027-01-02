@@ -65,8 +65,15 @@ export interface IChapterDriveRepository {
   /**
    * Keeps a claimed connection until `until`. False when the claim `token`
    * names isn't the row's any more: another worker has it, or nobody does.
+   * `soFar` is what a copying pass can say already, and with it the answer is
+   * false too once an officer disconnected; null for a pass cleaning up.
    */
-  renewLease(id: string, token: string, until: Date): Promise<boolean>;
+  renewLease(
+    id: string,
+    token: string,
+    until: Date,
+    soFar: Pick<ChapterDriveSyncResult, 'synced_count'> | null,
+  ): Promise<boolean>;
   /**
    * Writes a sync's result and releases the lease, if `token` still holds it.
    * A disconnecting row takes no result, only the release.

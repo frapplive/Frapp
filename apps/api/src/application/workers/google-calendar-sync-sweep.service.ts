@@ -9,6 +9,7 @@ import {
   GOOGLE_CALENDAR_REPOSITORY,
   type IGoogleCalendarRepository,
 } from '#domain/repositories/google-calendar.repository.interface';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import {
   GoogleCalendarSyncService,
   type GoogleSyncOutcome,
@@ -83,23 +84,19 @@ export class GoogleCalendarSyncSweepService {
       GOOGLE_SYNC_BATCH,
       LEASE_SECONDS,
     );
-    const queue = [...claimed];
-    const work = async (): Promise<void> => {
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        try {
-          tally[await this.sync.process(next, now)] += 1;
-        } catch (error) {
-          tally.error += 1;
-          reportCaughtFailure(this.logger, {
-            level: 'warning',
-            site: 'google-calendar-sync',
-            message: `Google Calendar sync broke for connection ${next.id}; it is tried again in five minutes`,
-            error,
-          });
-        }
+    await mapWithConcurrency(claimed, CONCURRENCY, async (connection) => {
+      try {
+        tally[await this.sync.process(connection, now)] += 1;
+      } catch (error) {
+        tally.error += 1;
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'google-calendar-sync',
+          message: `Google Calendar sync broke for connection ${connection.id}; it is tried again in five minutes`,
+          error,
+        });
       }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, work));
+    });
 
     if (tally.retry > 0) {
       reportCaughtFailure(this.logger, {

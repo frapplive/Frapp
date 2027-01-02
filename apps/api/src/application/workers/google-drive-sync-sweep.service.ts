@@ -11,6 +11,7 @@ import {
   type IChapterDriveLinkRepository,
 } from '#domain/repositories/chapter-drive-link.repository.interface';
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import {
   DRIVE_LEASE_MS,
   GoogleDriveSyncService,
@@ -157,27 +158,24 @@ export class GoogleDriveSyncSweepService {
       error: 0,
     };
     if (!this.links.isAvailable()) return tally;
-    const queue = await this.linkRepo.claim(
+    const claimed = await this.linkRepo.claim(
       now,
       GOOGLE_DRIVE_LINK_BATCH,
       LINK_LEASE_SECONDS,
     );
-    const work = async (): Promise<void> => {
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        try {
-          tally[await this.links.process(next, now)] += 1;
-        } catch (error) {
-          tally.error += 1;
-          reportCaughtFailure(this.logger, {
-            level: 'warning',
-            site: 'google-drive-link-sync',
-            message: `Google Drive link check broke for link ${next.id}; it is tried again in five minutes`,
-            error,
-          });
-        }
+    await mapWithConcurrency(claimed, LINK_CONCURRENCY, async (link) => {
+      try {
+        tally[await this.links.process(link, now)] += 1;
+      } catch (error) {
+        tally.error += 1;
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'google-drive-link-sync',
+          message: `Google Drive link check broke for link ${link.id}; it is tried again in five minutes`,
+          error,
+        });
       }
-    };
-    await Promise.all(Array.from({ length: LINK_CONCURRENCY }, work));
+    });
     return tally;
   }
 }

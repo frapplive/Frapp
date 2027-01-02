@@ -7,7 +7,7 @@ import {
 import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 
 /** Folders listed at once. */
-export const DRIVE_LISTS_AT_ONCE = 8;
+const DRIVE_LISTS_AT_ONCE = 8;
 /** Google's own types Frapp turns into files people can open anywhere. */
 const EXPORTS: Record<string, { mime: string; extension: string }> = {
   'application/vnd.google-apps.document': {
@@ -28,7 +28,7 @@ const TITLE_EXTENSION =
   /\.(pdf|docx?|xlsx?|pptx?|txt|csv|jpe?g|png|gif|webp|heic|heif)$/i;
 
 /** One Drive folder the pass read: the connected one, or one below it. */
-export interface PlannedFolder {
+interface PlannedFolder {
   driveId: string;
   /** Null for the connected folder itself. */
   parentDriveId: string | null;
@@ -58,10 +58,10 @@ export interface DriveTree {
   /** Files Documents can't take. */
   skipped: number;
   /**
-   * Folders Google wouldn't open. With any, a file that isn't in `files` may
-   * still be in Drive, so the read can't say what left.
+   * The Drive ids of the folders Google wouldn't open. With any, a file that
+   * isn't in `files` may still be in Drive, so the read can't say what left.
    */
-  unopened: number;
+  unopened: Set<string>;
 }
 
 /**
@@ -93,7 +93,7 @@ export async function readDriveTree(
     folders: [top],
     files: [],
     skipped: 0,
-    unopened: 0,
+    unopened: new Set(),
   };
   // An item in two places counts once, and a folder below itself ends there.
   const seen = new Set<string>([root.id]);
@@ -123,7 +123,7 @@ export async function readDriveTree(
     level.forEach((folder, index) => {
       const children = lists[index];
       if (children === null) {
-        tree.unopened += 1;
+        tree.unopened.add(folder.driveId);
         return;
       }
       for (const item of children) {

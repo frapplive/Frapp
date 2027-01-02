@@ -2,11 +2,13 @@ import { db, miss } from "../harness.mjs";
 
 // ─── A Google Drive of any size (`20270101233024`) ───────────────────────────
 //
-// The API's specs mock both functions, so what only the database keeps is
+// The API's specs mock these functions, so what only the database keeps is
 // proven here:
 // - each claim of a connection has a token of its own, which is how a pass
 //   that lost its lease is told from the one that holds it now, and a row
 //   still leased is nobody else's;
+// - a synced folder starts with its parent's lists as they are when it is
+//   made, and isn't made in another chapter's folder or a deleted one;
 // - what Resources opens with files a deep folder's newest three under the
 //   second-level folder that holds it, when that folder is there and has the
 //   same list, and under the folder itself otherwise.
@@ -67,6 +69,54 @@ try {
       [CH, name, U, index * 10],
     );
   }
+
+  const inside = async (parent, chapter, name) =>
+    (
+      await db.query(
+        `select m.who_can_see, m.can_edit, m.can_manage, m.drive_folder_id
+           from public.create_drive_folder_inside($1,
+                  (select id from chapter_document_folders where chapter_id = $2 and name = $3),
+                  $4, 99, 'drive-' || $4) m`,
+        [chapter, CH, parent, name],
+      )
+    ).rows;
+  // Who sees it, edits it and manages it, each another list.
+  const levels = [
+    [`tier:${TIER}`, `role:${CH}`, `role:${U}`],
+    [`role:${CH}`],
+    [`role:${U}`],
+  ];
+  await db.query(
+    `update chapter_document_folders set who_can_see = $3, can_edit = $4, can_manage = $5
+      where chapter_id = $1 and name = $2`,
+    [CH, "Drive / Rush / Exec only", ...levels],
+  );
+  const made = await inside(
+    "Drive / Rush / Exec only",
+    CH,
+    "Drive / Rush / Exec only / Bids",
+  );
+  checks.push([
+    made.length === 1 &&
+      JSON.stringify([
+        made[0].who_can_see,
+        made[0].can_edit,
+        made[0].can_manage,
+      ]) === JSON.stringify(levels),
+    "a synced folder made inside another starts with its three lists",
+  ]);
+  checks.push([
+    (
+      await inside(
+        "Drive / Rush / Exec only",
+        "d5157000-0000-4000-8000-00000000000b",
+        "Theirs",
+      )
+    ).length === 0 &&
+      (await inside("No such folder", CH, "Orphan")).length === 0,
+    "none is made inside another chapter's folder, or one that is gone",
+  ]);
+
   const shown = (
     await db.query(
       `select f->>'title' as title

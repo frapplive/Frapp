@@ -195,6 +195,17 @@ describe('GoogleDriveSyncService', () => {
     } as unknown as jest.Mocked<IStorageProvider>;
     folderRows = [];
     let made = 0;
+    const make = (over: Partial<ChapterDocumentFolder> & { name: string }) => {
+      if (byName(over.name)) {
+        return Promise.reject(
+          Object.assign(new Error('dup'), { code: '23505' }),
+        );
+      }
+      made += 1;
+      const row = frappFolder({ id: `fold-${made}`, ...over });
+      folderRows.push(row);
+      return Promise.resolve({ ...row });
+    };
     folders = {
       findByChapter: jest.fn((_chapter: string) =>
         Promise.resolve(folderRows.map((row) => ({ ...row }))),
@@ -203,25 +214,24 @@ describe('GoogleDriveSyncService', () => {
       findByName: jest.fn(),
       findAmong: jest.fn(),
       findRestrictedLists: jest.fn().mockResolvedValue([]),
-      create: jest.fn((data) => {
-        if (byName(data.name)) {
-          return Promise.reject(
-            Object.assign(new Error('dup'), { code: '23505' }),
-          );
-        }
-        made += 1;
-        const row = frappFolder({
-          id: `fold-${made}`,
-          name: data.name,
-          sort_order: data.sort_order,
-          who_can_see: data.who_can_see ?? null,
-          can_edit: data.can_edit ?? [],
-          can_manage: data.can_manage ?? [],
-          drive_folder_id: data.drive_folder_id ?? null,
-        });
-        folderRows.push(row);
-        return Promise.resolve({ ...row });
-      }),
+      create: jest.fn((data) => make(data)),
+      // The parent's lists as its row holds them now, as the database reads
+      // them.
+      createSyncedInside: jest.fn(
+        (parentId, _chapter, name, sort_order, drive_folder_id) => {
+          const parent = folderRows.find((row) => row.id === parentId);
+          if (!parent) return Promise.resolve(null);
+          const { who_can_see, can_edit, can_manage } = parent;
+          return make({
+            name,
+            sort_order,
+            drive_folder_id,
+            who_can_see,
+            can_edit,
+            can_manage,
+          });
+        },
+      ),
       update: jest.fn(),
       rename: jest.fn((id: string, _chapter: string, name: string) => {
         const row = folderRows.find((r) => r.id === id);
@@ -731,21 +741,62 @@ describe('GoogleDriveSyncService', () => {
     );
   });
 
-  it('gives up on the pass when Google fails on one file after another', async () => {
+  it('asks for each file once when Google fails on one after another, rather than waiting on every one', async () => {
     tree[ROOT] = Array.from({ length: 9 }, (_, i) => item({ id: `f${i}` }));
     drive.download.mockRejectedValue(
       new GoogleDriveApiError('failed', 503, 'backendError'),
     );
 
-    await expect(service.process(connection(), NOW)).rejects.toThrow(
-      'backendError',
+    await expect(service.process(connection(), NOW)).resolves.toBe('synced');
+
+    expect(new Set(drive.download.mock.calls.map(([id]) => id)).size).toBe(9);
+    // Three with every wait, then six with none.
+    expect(drive.download).toHaveBeenCalledTimes(3 * 6 + 6);
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({
+        last_error: 'backendError',
+        synced_count: 0,
+        skipped_count: 9,
+      }),
+    );
+  });
+
+  it('still finishes, and removes what left Drive, when the only files left to copy are ones Google fails on', async () => {
+    tree[ROOT] = [
+      item({ id: 'in' }),
+      ...Array.from({ length: 5 }, (_, i) => item({ id: `broken${i}` })),
+    ];
+    folderRows = [
+      frappFolder({ id: 'top', name: 'Chapter files', drive_folder_id: ROOT }),
+      frappFolder({
+        id: 'gone',
+        name: 'Chapter files / Old',
+        drive_folder_id: 'left',
+      }),
+    ];
+    documents.findDriveCopies.mockResolvedValue([
+      copy({ id: 'doc-in', drive_file_id: 'in', folder: 'Chapter files' }),
+      copy({ id: 'doc-gone', drive_file_id: 'left-too' }),
+    ]);
+    drive.download.mockRejectedValue(
+      new GoogleDriveApiError('failed', 500, 'backendError'),
     );
 
-    expect(new Set(drive.download.mock.calls.map(([id]) => id)).size).toBe(3);
-    expect(connections.finishSync).toHaveBeenCalledWith('conn-1', 'claim-1', {
-      last_error: 'backendError',
-      sync_due_at: '2026-11-16T15:05:00.000Z',
-    });
+    await expect(service.process(connection(), NOW)).resolves.toBe('synced');
+
+    expect(documents.deleteMany).toHaveBeenCalledWith(['doc-gone'], 'ch-1');
+    expect(folders.deleteMovingDocuments).toHaveBeenCalledWith('gone', 'ch-1');
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({
+        last_synced_at: NOW.toISOString(),
+        synced_count: 1,
+        skipped_count: 5,
+      }),
+    );
   });
 
   it('skips a file Google refuses or that grew past the limit, and drops its stale copy', async () => {
@@ -901,20 +952,26 @@ describe('GoogleDriveSyncService', () => {
   });
 
   describe('its lease', () => {
-    /** A download that stays open until the test lets it go. */
-    const heldDownload = () => {
+    /** A call that stays open until the test lets it go; `after` go through. */
+    const hold = (mocked: unknown, after = 0) => {
+      const call = mocked as jest.Mock;
+      const answer = call.getMockImplementation() as (
+        ...args: unknown[]
+      ) => unknown;
       let finish = () => {};
       let started = () => {};
       const open = new Promise<void>((resolve) => {
         started = resolve;
       });
-      drive.download.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            finish = () => resolve(new Uint8Array([1]));
-            started();
-          }),
-      );
+      let calls = 0;
+      call.mockImplementation((...args: unknown[]) => {
+        calls += 1;
+        if (calls <= after) return answer(...args);
+        return new Promise((resolve) => {
+          finish = () => resolve(answer(...args));
+          started();
+        });
+      });
       return { open, finish: () => finish() };
     };
 
@@ -928,7 +985,7 @@ describe('GoogleDriveSyncService', () => {
     });
 
     it('is renewed every minute for as long as the pass runs', async () => {
-      const download = heldDownload();
+      const download = hold(drive.download);
       const pass = service.process(connection(), NOW);
       await download.open;
       await jest.advanceTimersByTimeAsync(20 * 60 * 1000);
@@ -938,6 +995,7 @@ describe('GoogleDriveSyncService', () => {
         'conn-1',
         'claim-1',
         new Date(NOW.getTime() + 20 * 60 * 1000 + DRIVE_LEASE_MS),
+        { synced_count: 0 },
       );
 
       await service.onModuleDestroy();
@@ -947,8 +1005,121 @@ describe('GoogleDriveSyncService', () => {
       expect(connections.renewLease).toHaveBeenCalledTimes(20);
     });
 
+    it('says with each renewal, and when given back, how many files are in', async () => {
+      const second = hold(drive.download, 1);
+      const pass = service.process(connection(), NOW);
+      await second.open;
+      await jest.advanceTimersByTimeAsync(60 * 1000);
+
+      expect(connections.renewLease).toHaveBeenCalledWith(
+        'conn-1',
+        'claim-1',
+        expect.any(Date),
+        { synced_count: 1 },
+      );
+
+      await service.onModuleDestroy();
+      expect(connections.finishSync).toHaveBeenCalledWith(
+        'conn-1',
+        'claim-1',
+        expect.objectContaining({ synced_count: 1 }),
+      );
+      second.finish();
+      await expect(pass).resolves.toBe('stopped');
+    });
+
+    it('is kept by a cleanup though the connection is disconnecting', async () => {
+      documents.findDriveCopies.mockResolvedValue([copy({})]);
+      const removal = hold(documents.deleteMany);
+      const pass = service.process(
+        connection({ status: 'disconnecting' }),
+        NOW,
+      );
+      await removal.open;
+      await jest.advanceTimersByTimeAsync(60 * 1000);
+
+      expect(connections.renewLease).toHaveBeenCalledWith(
+        'conn-1',
+        'claim-1',
+        expect.any(Date),
+        null,
+      );
+      removal.finish();
+      await expect(pass).resolves.toBe('disconnected');
+    });
+
+    // A renewal is refused once an officer disconnects, or once another
+    // server has the connection: whatever the pass is in the middle of is its
+    // last, and the connection is let go for whoever is next.
+    it.each<[string, () => unknown]>([
+      [
+        'reading the folders',
+        () => {
+          tree[ROOT] = [folder('a', 'A')];
+          return drive.listChildren;
+        },
+      ],
+      [
+        'making folders',
+        () => {
+          tree[ROOT] = [folder('a', 'A'), folder('b', 'B')];
+          return folders.createSyncedInside;
+        },
+      ],
+      [
+        'refiling copies',
+        () => {
+          documents.findDriveCopies.mockResolvedValue([
+            copy({ id: 'c1', drive_file_id: 'one' }),
+            copy({ id: 'c2', drive_file_id: 'two' }),
+          ]);
+          return documents.updateDriveCopy;
+        },
+      ],
+      [
+        'removing copies',
+        () => {
+          documents.findDriveCopies.mockResolvedValue(
+            Array.from({ length: 150 }, (_, i) =>
+              copy({ id: `c${i}`, drive_file_id: `gone${i}` }),
+            ),
+          );
+          return documents.deleteMany;
+        },
+      ],
+      ['copying', () => documents.create],
+      [
+        'removing folders',
+        () => {
+          tree[ROOT] = [];
+          folderRows = ['x', 'y'].map((id) =>
+            frappFolder({ id, name: id, drive_folder_id: `gone-${id}` }),
+          );
+          return folders.deleteMovingDocuments;
+        },
+      ],
+    ])('once lost stops a pass that is %s', async (_, prepare) => {
+      const call = prepare();
+      const held = hold(call);
+      connections.renewLease.mockResolvedValue(false);
+      const pass = service.process(connection(), NOW);
+      await held.open;
+      const before = drive.download.mock.calls.length;
+      await jest.advanceTimersByTimeAsync(60 * 1000);
+      held.finish();
+
+      await expect(pass).resolves.toBe('stopped');
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(drive.download).toHaveBeenCalledTimes(before);
+      expect(connections.finishSync).not.toHaveBeenCalled();
+      expect(connections.releaseLease).toHaveBeenCalledWith(
+        'conn-1',
+        'claim-1',
+      );
+    });
+
     it('once lost stops the pass, with nothing more filed or written', async () => {
-      const download = heldDownload();
+      const download = hold(drive.download);
       connections.renewLease.mockResolvedValue(false);
       const pass = service.process(connection(), NOW);
       await download.open;
@@ -962,7 +1133,7 @@ describe('GoogleDriveSyncService', () => {
     });
 
     it('is given back when the server stops, so the next one goes on at once', async () => {
-      const download = heldDownload();
+      const download = hold(drive.download);
       const pass = service.process(connection(), NOW);
       await download.open;
       await jest.advanceTimersByTimeAsync(30 * 1000);
@@ -971,6 +1142,7 @@ describe('GoogleDriveSyncService', () => {
 
       expect(connections.finishSync).toHaveBeenCalledTimes(1);
       expect(connections.finishSync).toHaveBeenCalledWith('conn-1', 'claim-1', {
+        synced_count: 0,
         sync_due_at: new Date(NOW.getTime() + 30 * 1000).toISOString(),
       });
       download.finish();
@@ -1036,6 +1208,23 @@ describe('GoogleDriveSyncService', () => {
         can_edit: ['role:r-scribe'],
         can_manage: ['role:r-vp'],
       });
+    });
+
+    it('starts a subfolder with its parent list as it is by then, when an officer closed it during the pass', async () => {
+      tree[ROOT] = [folder('sub', 'Exec'), folder('other', 'Rush')];
+      tree.sub = [folder('deep', 'Bids')];
+      const make = folders.createSyncedInside.getMockImplementation()!;
+      folders.createSyncedInside.mockImplementation(async (...args) => {
+        const row = await make(...args);
+        const exec = byName('Chapter files / Exec');
+        if (exec) exec.who_can_see = EXEC;
+        return row;
+      });
+
+      await service.process(connection(), NOW);
+
+      expect(byName('Chapter files / Exec / Bids')?.who_can_see).toEqual(EXEC);
+      expect(byName('Chapter files / Rush')?.who_can_see).toBeNull();
     });
 
     it('renames the same folder when Drive renames it, keeping its list', async () => {
@@ -1272,6 +1461,9 @@ describe('GoogleDriveSyncService', () => {
       await service.process(connection(), NOW);
 
       expect(folders.deleteMovingDocuments).not.toHaveBeenCalled();
+      // And none is made for the one Google wouldn't open: it would look
+      // empty.
+      expect(folderRows.map((row) => row.id)).toEqual(['top', 'old']);
     });
   });
 

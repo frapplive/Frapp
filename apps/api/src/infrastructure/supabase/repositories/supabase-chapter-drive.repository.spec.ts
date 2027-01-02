@@ -190,7 +190,9 @@ describe('SupabaseChapterDriveRepository — tenant scope', () => {
 
   it('only the claim that holds a connection renews it, writes its result or lets it go', async () => {
     const until = new Date('2026-11-16T02:00:00.000Z');
-    await expect(repo.renewLease(CONN_A, 'stale', until)).resolves.toBe(false);
+    await expect(repo.renewLease(CONN_A, 'stale', until, {})).resolves.toBe(
+      false,
+    );
     await repo.finishSync(CONN_A, 'stale', { synced_count: 9 });
     await repo.releaseLease(CONN_A, 'stale');
     expect(row(CONN_A)).toMatchObject({
@@ -199,8 +201,13 @@ describe('SupabaseChapterDriveRepository — tenant scope', () => {
       sync_lease_token: TOKEN,
     });
 
-    await expect(repo.renewLease(CONN_A, TOKEN, until)).resolves.toBe(true);
-    expect(row(CONN_A)?.sync_lease_until).toBe(until.toISOString());
+    await expect(
+      repo.renewLease(CONN_A, TOKEN, until, { synced_count: 4 }),
+    ).resolves.toBe(true);
+    expect(row(CONN_A)).toMatchObject({
+      synced_count: 4,
+      sync_lease_until: until.toISOString(),
+    });
 
     await repo.finishSync(CONN_A, TOKEN, { synced_count: 9 });
     expect(row(CONN_A)).toMatchObject({
@@ -209,7 +216,22 @@ describe('SupabaseChapterDriveRepository — tenant scope', () => {
       sync_lease_token: null,
     });
     // Let go: what the old holder writes after that changes nothing.
-    await expect(repo.renewLease(CONN_A, TOKEN, until)).resolves.toBe(false);
+    await expect(repo.renewLease(CONN_A, TOKEN, until, {})).resolves.toBe(
+      false,
+    );
+  });
+
+  it('renewLease refuses a copying pass whose folder an officer disconnected, not the cleanup', async () => {
+    const until = new Date('2026-11-16T02:00:00.000Z');
+    await expect(
+      repo.renewLease(CONN_A_OLD, TOKEN, until, { synced_count: 4 }),
+    ).resolves.toBe(false);
+    expect(row(CONN_A_OLD)?.synced_count).toBe(0);
+
+    await expect(repo.renewLease(CONN_A_OLD, TOKEN, until, null)).resolves.toBe(
+      true,
+    );
+    expect(row(CONN_A_OLD)?.sync_lease_until).toBe(until.toISOString());
   });
 
   it('delete removes only a disconnecting row', async () => {

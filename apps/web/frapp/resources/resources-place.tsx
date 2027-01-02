@@ -42,8 +42,8 @@ import { Link, useRouter } from "@repo/ui/web/page-move";
 /**
  * Where a page inside Resources is: "Resources / Finance / Receipts", each
  * step a link back to it and the place itself last. A path too long for one
- * line goes on to the next, as the phone's does, so the place's own name
- * always shows. What is said or done about the whole of it is at the end.
+ * line goes on to the next, as the phone's does, and so does one long name, so
+ * the place's own always shows whole. What is said or done about the whole of it is at the end.
  */
 export function ResourcesPath({
   steps = [],
@@ -67,28 +67,26 @@ export function ResourcesPath({
       >
         <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:flex-wrap fr:items-center fr:gap-x-2 fr:gap-y-1 fr:p-0 fr:text-label">
           {above.map(({ label, href }) => (
-            <li key={href} className="fr:flex fr:min-w-0 fr:gap-2">
+            <li key={href} className="fr:min-w-0 fr:break-words">
               <Link
                 href={href}
                 className={cn(
-                  "fr:truncate fr:rounded-chip fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
+                  "fr:rounded-chip fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
                   FOCUS_CLASS,
                 )}
               >
                 {label}
               </Link>
-              <span aria-hidden="true" className="fr:text-text-faint">
+              <span aria-hidden="true" className="fr:ml-2 fr:text-text-faint">
                 /
               </span>
             </li>
           ))}
-          <li className="fr:flex fr:min-w-0">
-            <span
-              aria-current="page"
-              className="fr:truncate fr:font-semibold fr:text-text"
-            >
-              {here}
-            </span>
+          <li
+            aria-current="page"
+            className="fr:min-w-0 fr:font-semibold fr:break-words fr:text-text"
+          >
+            {here}
           </li>
         </ol>
       </nav>

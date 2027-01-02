@@ -1,25 +1,31 @@
--- #9527. A connected Google Drive has no limit on its folders, levels or files any
--- more (spec/behavior/chapter-docs.md § Google Drive folder). What that needs
--- of the database:
+-- #9527. A connected Google Drive has no limit on its folders, levels or files
+-- any more (spec/behavior/chapter-docs.md § Google Drive folder). What that
+-- needs of the database:
 --
 -- 1. `chapter_drive_connections.sync_lease_token`: a claim's own name. A pass
 --    renews a short lease while it works instead of taking one longer than
 --    any pass, and writes only while the row still carries its token, so a
 --    pass that lost its lease can't end the next one's.
--- 2. Two indexes on `chapter_documents`. Renaming, opening or deleting a
+-- 2. `create_drive_folder_inside`: a synced folder starts with its parent's
+--    lists as they are when it is made. Making thousands takes minutes, and a
+--    parent an officer closed meanwhile must not get folders inside it that
+--    are still open.
+-- 3. Two indexes on `chapter_documents`. Renaming, opening or deleting a
 --    folder read every file of the chapter, and deleting one also read every
 --    chapter's, for the foreign key on `drive_held_folder_id`.
--- 3. `read_resources_summary` compared each folder with every other one.
+-- 4. `read_resources_summary` compared each folder with every other one.
 --
--- Promotion: before the API that reads the token. An API without it ignores
--- the column. No rows are written, and it is safe to apply twice. The index
--- builds hold off writes to `chapter_documents` for well under a second.
+-- Promotion: before the API that reads the token and calls the function. An
+-- API without them ignores both. No rows are written, and it is safe to apply
+-- twice. The index builds hold off writes to `chapter_documents` for well
+-- under a second.
 -- To check: `select indexname from pg_indexes where indexname in
 -- ('chapter_documents_folder', 'chapter_documents_drive_held_folder');`
 -- gives two rows.
--- Rollback: roll the API back first. Then drop the two indexes and the
--- column, and run the definitions of `claim_chapter_drive_syncs` from
--- 20261116164304 and `read_resources_summary` from 20261229025539 again.
+-- Rollback: roll the API back first. Then drop `create_drive_folder_inside`,
+-- the two indexes and the column, and run the definitions of
+-- `claim_chapter_drive_syncs` from 20261116164304 and
+-- `read_resources_summary` from 20261229025539 again.
 
 set local lock_timeout = '5s';
 
@@ -64,6 +70,40 @@ revoke execute on function public.claim_chapter_drive_syncs(timestamptz, integer
 
 -- 2. ------------------------------------------------------------------------
 
+create or replace function public.create_drive_folder_inside(
+  p_chapter_id uuid,
+  p_parent_id uuid,
+  p_name text,
+  p_sort_order integer,
+  p_drive_folder_id text
+)
+returns setof public.chapter_document_folders
+language sql
+security invoker
+set search_path = public, pg_temp
+as $$
+  with parent as (
+    select f.who_can_see, f.can_edit, f.can_manage
+      from public.chapter_document_folders f
+     where f.id = p_parent_id
+       and f.chapter_id = p_chapter_id
+       for update
+  )
+  insert into public.chapter_document_folders
+    (chapter_id, name, sort_order, who_can_see, can_edit, can_manage, drive_folder_id)
+  select p_chapter_id, p_name, p_sort_order,
+         p.who_can_see, p.can_edit, p.can_manage, p_drive_folder_id
+    from parent p
+  returning *;
+$$;
+
+revoke execute on function public.create_drive_folder_inside(uuid, uuid, text, integer, text)
+  from public, anon, authenticated;
+grant execute on function public.create_drive_folder_inside(uuid, uuid, text, integer, text)
+  to service_role;
+
+-- 3. ------------------------------------------------------------------------
+
 create index if not exists chapter_documents_folder
   on public.chapter_documents (chapter_id, folder)
   where folder is not null;
@@ -72,7 +112,7 @@ create index if not exists chapter_documents_drive_held_folder
   on public.chapter_documents (drive_held_folder_id)
   where drive_held_folder_id is not null;
 
--- 3. ------------------------------------------------------------------------
+-- 4. ------------------------------------------------------------------------
 
 create or replace function public.read_resources_summary(
   p_auth_id uuid,
