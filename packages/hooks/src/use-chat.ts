@@ -41,7 +41,7 @@ import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
 import { waitOutRateLimit } from "./rate-limit-waits";
-import { CHANNEL_LIST_KEY } from "./channel-list-key";
+import { CATEGORY_LIST_KEY, CHANNEL_LIST_KEY } from "./channel-list-key";
 import { chatActivityStampsSettled } from "./read-cursor";
 import {
   invalidateSharedConversations,
@@ -1964,8 +1964,6 @@ interface OrderableCategoryRow {
   id: string;
   display_order?: number;
 }
-
-const CATEGORY_LIST_KEY = ["channels", "categories"] as const;
 
 /**
  * The channel list with `channelIds` filed under `categoryId` in that order.

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { categorySectionKey } from "@repo/validation";
 import { arrangeEntries } from "./channel-arrange";
-import { railChannelMove, railRowMovable, type RailItem } from "./rail-arrange";
+import {
+  railCategoryMove,
+  railChannelMove,
+  railGroupMovable,
+  railRowMovable,
+  type RailItem,
+} from "./rail-arrange";
 
 const K1 = "0f6a3b4c-1d2e-4f50-8a9b-0c1d2e3f4a5b";
 const K2 = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -117,5 +123,41 @@ describe("dragging a channel in the rail (#7899 row 13)", () => {
 
   it("does nothing for a drop where it already was", () => {
     expect(railChannelMove(drawn, 2, 2, entries)).toBeNull();
+  });
+});
+
+describe("dragging a category in the rail by its heading", () => {
+  const K3 = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+  // The member hides Alumni's one muted channel, so the rail leaves it out.
+  const three = [categories[0]!, { id: K3, name: "Alumni" }, categories[1]!];
+
+  it("takes the chapter's whole order, the category the rail hides included", () => {
+    expect(railCategoryMove(drawn, 3, 1, three)).toEqual({
+      category: categories[0],
+      ids: [K3, K2, K1],
+    });
+    expect(railCategoryMove(drawn, 6, 0, three)!.ids).toEqual([K2, K1, K3]);
+  });
+
+  it("moves no other heading, and no channel", () => {
+    expect(drawn.map(railGroupMovable)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(railCategoryMove(drawn, 0, 1, three)).toBeNull();
+    expect(railCategoryMove(drawn, 4, 1, three)).toBeNull();
+    for (const key of ["pinned", "system", "direct", "channels"])
+      expect(railGroupMovable(heading(key))).toBe(false);
+  });
+
+  it("does nothing for its own place, or a category that is gone", () => {
+    expect(railCategoryMove(drawn, 3, 0, three)).toBeNull();
+    expect(railCategoryMove(drawn, 3, 1, [categories[1]!])).toBeNull();
   });
 });

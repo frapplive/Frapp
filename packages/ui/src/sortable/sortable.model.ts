@@ -42,9 +42,10 @@ export type SortableProps<Row extends SortableRowSaid> = {
   waiting?: boolean;
   /**
    * A drop: the row at `from` onto `to`'s place. A list that may put it
-   * elsewhere answers what to say; otherwise it says where `to` is.
+   * elsewhere answers what to say, and one that doesn't take it there `false`;
+   * otherwise it says where `to` is.
    */
-  onMove: (from: number, to: number) => string | void;
+  onMove: (from: number, to: number) => string | false | void;
   /**
    * One place up or down without a drag, for a list whose rows move in groups
    * (a parent with its sub-items). Answers what to say.

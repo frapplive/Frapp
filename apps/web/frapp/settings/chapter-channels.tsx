@@ -5,6 +5,8 @@ import {
   CATEGORY_NAME_MAX,
   CHAPTER_CHANNELS_WORDS as WORDS,
   CHAPTER_CHAT_WORDS,
+  placeCategory,
+  useArrangeChannels,
   useCategoryActions,
   useChannelTree,
   usePermissionList,
@@ -24,7 +26,7 @@ import { Sortable } from "@repo/ui/web/sortable";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "@repo/ui/web/toast";
+import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { TwoColumns } from "../ui/two-columns";
@@ -166,6 +168,7 @@ function Categories({
 }) {
   const { isOffline } = useNetwork();
   const actions = useCategoryActions(categories, tell);
+  const arrange = useArrangeChannels({ toast, errorToast });
   const { renaming, setRenaming, deleting, setDeleting, confirmDelete } =
     useCategoryEditing(actions.remove);
   return (
@@ -174,7 +177,7 @@ function Categories({
       <Sortable
         label={WORDS.categories}
         movable={!isOffline}
-        waiting={actions.waiting}
+        waiting={actions.waiting || arrange.waiting}
         rows={categoryRows(categories, {
           offline: isOffline,
           icons: {
@@ -184,7 +187,10 @@ function Categories({
           onRename: setRenaming,
           onDelete: setDeleting,
         })}
-        onMove={actions.move}
+        onMove={(from, to) => {
+          const moved = placeCategory(categories, categories[from]!.id, to);
+          if (moved) void arrange.moveCategory(categories, moved);
+        }}
       >
         <AddLine
           label={WORDS.newCategoryLabel}

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * Arrange channels on the phone (3H step 4, #7696; board P3HPhoneArrange):
  * the chapter's channels under their headings, each with the handle, saved
  * as they move. The shared rule (`@repo/hooks/channel-arrange`) runs for
- * real; the reads and the two writes are stood in for.
+ * real; the reads and the save (`useArrangeChannels`) are stood in for.
  */
 const state = vi.hoisted(() => ({
   permissions: ["channels:manage"] as string[] | null,
@@ -13,13 +13,12 @@ const state = vi.hoisted(() => ({
   categories: undefined as unknown,
   channelsError: null as unknown,
   refetch: vi.fn(),
-  reorder: vi.fn(),
-  reorderCategories: vi.fn(),
+  moveChannel: vi.fn(),
+  moveCategory: vi.fn(),
   offline: false,
-  pending: false,
+  waiting: false,
   permissionsError: null as unknown,
   refetchPermissions: vi.fn(),
-  toast: vi.fn(),
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -56,13 +55,10 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: vi.fn(),
     }),
-    useReorderChannels: () => ({
-      mutateAsync: state.reorder,
-      isPending: state.pending,
-    }),
-    useReorderCategories: () => ({
-      mutateAsync: state.reorderCategories,
-      isPending: false,
+    useArrangeChannels: () => ({
+      waiting: state.waiting,
+      moveChannel: state.moveChannel,
+      moveCategory: state.moveCategory,
     }),
   };
 });
@@ -70,8 +66,8 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@repo/ui/phone/toast", () => ({
-  toast: state.toast,
-  errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+  toast: vi.fn(),
+  errorToast: vi.fn(),
 }));
 
 import { ARRANGE_CHANNELS_WORDS as WORDS } from "@repo/hooks/channel-arrange";
@@ -106,13 +102,12 @@ beforeEach(() => {
   state.categories = CATEGORIES;
   state.channelsError = null;
   state.offline = false;
-  state.pending = false;
+  state.waiting = false;
   state.permissionsError = null;
   state.refetchPermissions.mockReset();
   state.refetch.mockReset();
-  state.reorder.mockReset().mockResolvedValue(undefined);
-  state.reorderCategories.mockReset().mockResolvedValue(undefined);
-  state.toast.mockReset();
+  state.moveChannel.mockReset();
+  state.moveCategory.mockReset();
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -141,30 +136,33 @@ const rowNamed = (label: string) =>
       Array.isArray(node.props.accessibilityActions) &&
       node.props.accessibilityLabel === label,
   )[0];
-/** Sortable's own `onMove`, as a drop calls it: answers what is said. */
-const drop = async (from: number, to: number) => {
+/**
+ * A drop, as Sortable calls it: a row onto another's place, or with
+ * `onMoveGroup` a heading to its place among the categories. Answers what is
+ * said.
+ */
+const drop = async (
+  from: number,
+  to: number,
+  by: "onMove" | "onMoveGroup" = "onMove",
+) => {
   const sortable = tree!.root.findAll(
     (node) =>
-      typeof node.props.onMove === "function" && node.props.grip === "handle",
+      typeof node.props[by] === "function" && node.props.grip === "handle",
   )[0]!;
   let said: unknown;
   await act(async () => {
-    said = sortable.props.onMove(from, to);
+    said = sortable.props[by](from, to);
   });
   return said;
 };
+/** What was saved: a channel's write, or the categories' new order. */
+const channelSaved = () => state.moveChannel.mock.calls.at(-1)?.[1].write;
+const categoriesSaved = () => state.moveCategory.mock.calls.at(-1)?.[1].ids;
 const moves = (label: string) =>
   rowNamed(label)!.props.accessibilityActions.map(
     (action: { name: string }) => action.name,
   );
-const order = () =>
-  tree!.root
-    .findAll(
-      (node) =>
-        Array.isArray(node.props.accessibilityActions) &&
-        typeof node.props.accessibilityLabel === "string",
-    )
-    .map((node) => node.props.accessibilityLabel as string);
 const pressLabel = async (label: string) => {
   const button = tree!.root.findAll(
     (node) =>
@@ -259,9 +257,9 @@ describe("Arrange channels on the phone", () => {
 
   it("says where a dropped row landed, in the screen's own words", async () => {
     await mount();
-    expect(await drop(5, 3)).toBe("Committees moved to 1 of 2 categories");
-    act(() => tree?.unmount());
-    await mount();
+    expect(await drop(5, 0, "onMoveGroup")).toBe(
+      "Committees moved to 1 of 2 categories",
+    );
     expect(await drop(2, 0)).toBe("general moved to 1 of 2 in Channels");
   });
 
@@ -269,44 +267,54 @@ describe("Arrange channels on the phone", () => {
     await mount();
     // general (2) dropped under Committees, after philanthropy (6).
     await drop(2, 6);
-    expect(state.reorder).toHaveBeenCalledWith({
+    expect(channelSaved()).toEqual({
       category_id: "committees",
       channel_ids: ["philanthropy", "general"],
     });
-    expect(state.reorderCategories).not.toHaveBeenCalled();
+    expect(state.moveCategory).not.toHaveBeenCalled();
   });
 
-  it("saves a heading dropped above another as the categories' new order", async () => {
+  it("saves a category dragged by its heading as the categories' new order", async () => {
     await mount();
-    // Committees (5) dropped above Chapter (3).
-    await drop(5, 3);
-    expect(state.reorderCategories).toHaveBeenCalledWith([
-      "committees",
-      "chapter",
-    ]);
-    expect(state.reorder).not.toHaveBeenCalled();
+    await drop(5, 0, "onMoveGroup");
+    expect(categoriesSaved()).toEqual(["committees", "chapter"]);
+    expect(state.moveChannel).not.toHaveBeenCalled();
   });
 
   it("keeps the default group in place: it has no moves", async () => {
     await mount();
     expect(rowNamed("Channels")!.props.accessibilityActions).toEqual([]);
-    await drop(0, 3);
-    expect(state.reorder).not.toHaveBeenCalled();
-    expect(state.reorderCategories).not.toHaveBeenCalled();
+    expect(await drop(0, 1, "onMoveGroup")).toBe(false);
+    expect(await drop(0, 3)).toBe(false);
+    expect(state.moveChannel).not.toHaveBeenCalled();
+    expect(state.moveCategory).not.toHaveBeenCalled();
+  });
+
+  it("has no handle on a category with no other to move among", async () => {
+    const handles = () =>
+      tree!.root.findAll(
+        (node) => node.props.name === "handle" && node.props.tint,
+      ).length;
+    await mount();
+    const both = handles();
+    act(() => tree?.unmount());
+    state.channels = CHANNELS.filter((each) => each.category_id === null);
+    state.categories = CATEGORIES.slice(0, 1);
+    await mount();
+    expect(rowNamed("Chapter")!.props.accessibilityActions).toEqual([]);
+    // Two channels' handles, against four channels' and two categories'.
+    expect(handles() * 3).toBe(both);
   });
 
   it("gives a screen reader Move up and Move down on channels and categories", async () => {
     await mount();
     await step("general", "moveUp");
-    expect(state.reorder).toHaveBeenCalledWith({
+    expect(channelSaved()).toEqual({
       category_id: null,
       channel_ids: ["general", "announcements"],
     });
     await step("Chapter", "moveDown");
-    expect(state.reorderCategories).toHaveBeenCalledWith([
-      "committees",
-      "chapter",
-    ]);
+    expect(categoriesSaved()).toEqual(["committees", "chapter"]);
   });
 
   it("names a private channel as one", async () => {
@@ -314,31 +322,8 @@ describe("Arrange channels on the phone", () => {
     expect(rowNamed("Private channel exec")).toBeDefined();
   });
 
-  it("says so in a toast when a save is refused, and puts the order back", async () => {
-    let refuse: (error: Error) => void = () => {};
-    state.reorder.mockReturnValue(
-      new Promise((_, reject) => {
-        refuse = reject;
-      }),
-    );
-    await mount();
-    const before = order();
-    await drop(2, 1);
-    expect(order()).not.toEqual(before);
-    await act(async () => refuse(new Error("refused")));
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: WORDS.saveFailed, tone: "error" }),
-    );
-    expect(order()).toEqual(before);
-    state.reorderCategories.mockRejectedValue(new Error("refused"));
-    await drop(5, 3);
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: WORDS.categoryFailed, tone: "error" }),
-    );
-  });
-
   it("holds the rows still while a save is out", async () => {
-    state.pending = true;
+    state.waiting = true;
     await mount();
     expect(rowNamed("general")!.props.accessibilityActions).toEqual([]);
   });

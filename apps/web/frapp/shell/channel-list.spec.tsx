@@ -48,6 +48,7 @@ const state = vi.hoisted(() => ({
   pick: vi.fn(),
   markRead: vi.fn(),
   reorder: vi.fn(),
+  reorderCategories: vi.fn(),
   setAlbum: vi.fn(),
   threads: [] as unknown[],
   /** What the council shares with the member. */
@@ -114,7 +115,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useCreateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReorderCategories: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReorderCategories: () => ({
+    mutateAsync: state.reorderCategories,
+    isPending: false,
+  }),
 }));
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",
@@ -320,6 +324,7 @@ describe("the channel list", () => {
     state.markRead.mockReset();
     state.reorder.mockReset();
     state.reorder.mockResolvedValue(undefined);
+    state.reorderCategories.mockReset().mockResolvedValue(undefined);
     state.setAlbum.mockReset();
     toast.mockReset();
     state.threads = [];
@@ -840,8 +845,11 @@ describe("the channel list", () => {
     it("offer nothing that changes the channel, to an officer too", async () => {
       state.permissions = ["channels:create", "channels:manage"];
       render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
-      expect(document.querySelector('[data-rail-grip="a"]')).not.toBeNull();
-      expect(document.querySelector('[data-rail-grip="p"]')).toBeNull();
+      expect(
+        screen
+          .getAllByRole("button", { name: /^Reorder / })
+          .map((grip) => grip.getAttribute("aria-label")),
+      ).not.toContain("Reorder Presidents");
       fireEvent.contextMenu(screen.getByText("Presidents"));
       const menu = await screen.findByRole("menu");
       const words = [...menu.querySelectorAll('[role^="menuitem"]')].map(
@@ -1077,6 +1085,73 @@ describe("the channel list", () => {
       fireEvent.click(row);
       expect(state.reorder).not.toHaveBeenCalled();
       expect(onOpen).toHaveBeenCalledWith("a");
+    });
+
+    describe("a category by its heading (Paul, 2027-01-01)", () => {
+      const OTHER = "1f6a3b4c-1d2e-4f50-8a9b-0c1d2e3f4a5b";
+      const mouse = {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX: 10,
+      };
+      const heading = (name: string) =>
+        screen.getByText(name).closest("button")!;
+      beforeEach(() => {
+        state.permissions = ["channels:manage"];
+        state.categories = [
+          { id: CAT, name: "Committees" },
+          { id: OTHER, name: "Cabinet" },
+        ];
+        state.channels = [...state.channels!, channel("d", "exec", OTHER)];
+      });
+
+      it("drags the category with its channels, and the click that ends it folds nothing", () => {
+        render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+        const cabinet = heading("Cabinet");
+        expect(cabinet).toHaveAttribute("aria-expanded", "true");
+        fireEvent.pointerDown(cabinet, { ...mouse, clientY: 100 });
+        fireEvent.pointerMove(cabinet, { ...mouse, clientY: 90 });
+        // Held, it is drawn folded, with how many channels go with it.
+        expect(heading("Cabinet")).toHaveAttribute("aria-expanded", "false");
+        expect(heading("Cabinet")).toHaveTextContent(/^Cabinet1$/);
+        expect(heading("Committees")).toHaveAttribute("aria-expanded", "true");
+        fireEvent.pointerUp(cabinet, { ...mouse, clientY: 90 });
+        fireEvent.click(cabinet);
+        expect(state.reorderCategories).toHaveBeenCalledWith([OTHER, CAT]);
+        expect(state.reorder).not.toHaveBeenCalled();
+        expect(state.setCollapsed).not.toHaveBeenCalled();
+      });
+
+      it("moves it a place with its grip's arrows, and says where it is", () => {
+        render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+        fireEvent.keyDown(
+          screen.getByRole("button", { name: "Reorder Committees" }),
+          { key: "ArrowDown" },
+        );
+        expect(state.reorderCategories).toHaveBeenCalledWith([OTHER, CAT]);
+        expect(
+          screen.getByText("Committees moved to 2 of 2 categories"),
+        ).toBeInTheDocument();
+      });
+
+      it("leaves the headings alone for a finger, and for anyone else", () => {
+        const touch = { ...mouse, pointerType: "touch" };
+        const { unmount } = render(
+          <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+        );
+        fireEvent.pointerDown(heading("Cabinet"), { ...touch, clientY: 100 });
+        fireEvent.pointerMove(heading("Cabinet"), { ...touch, clientY: 50 });
+        fireEvent.pointerUp(heading("Cabinet"), { ...touch, clientY: 50 });
+        unmount();
+        state.permissions = [];
+        render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+        fireEvent.pointerDown(heading("Cabinet"), { ...mouse, clientY: 100 });
+        fireEvent.pointerMove(heading("Cabinet"), { ...mouse, clientY: 50 });
+        fireEvent.pointerUp(heading("Cabinet"), { ...mouse, clientY: 50 });
+        expect(state.reorderCategories).not.toHaveBeenCalled();
+      });
     });
 
     it("lets a finger scroll past a row rather than drag it", () => {

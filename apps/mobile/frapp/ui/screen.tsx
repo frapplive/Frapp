@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -20,7 +21,7 @@ import {
 import { useKeptMemory } from "@repo/hooks/kept-view";
 import { MainActionPlace } from "@repo/hooks/main-action";
 import type { ScreenScroll } from "@/lib/screen-scroll";
-import { useSharedValue } from "react-native-reanimated";
+import { useAnimatedRef, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
@@ -36,6 +37,7 @@ import {
   useWayBack,
 } from "@repo/ui/phone/bar-host";
 import { type BarAsks, leavesItself } from "@repo/ui/phone/bar-asks";
+import { DragScrollProvider } from "@repo/ui/phone/drag-scroll";
 import { ScrollLockProvider } from "@repo/ui/phone/scroll-lock";
 import { useClearOfBar } from "./clear-of-bar";
 import { HeaderAway } from "@repo/ui/phone/header-marks";
@@ -291,12 +293,20 @@ export function Screen({
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
+  const clock = insets.top + (back ? BACK_LINE : 0);
   const clearOfBar = useClearOfBar(
     scroller,
     inner,
     at,
     !isPlace,
-    insets.top + (back ? BACK_LINE : 0) + space[2],
+    clock + space[2],
+  );
+  const view = useAnimatedRef<ScrollView>();
+  // What is at the foot has its own room, under the scroll view.
+  const covered = foot ? 0 : barRoom;
+  const dragScroll = useMemo(
+    () => ({ view, y: down, top: clock, bottom: covered }),
+    [view, down, clock, covered],
   );
   const scrollToView = useCallback(
     (node: View | null) => {
@@ -312,6 +322,7 @@ export function Screen({
     <ScrollView
       ref={(node) => {
         scroller.current = node;
+        view(node);
         if (scrollRef) scrollRef.current = node;
       }}
       innerViewRef={inner}
@@ -355,14 +366,16 @@ export function Screen({
       automaticallyAdjustKeyboardInsets
     >
       <ScrollLockProvider value={setLocked}>
-        <ScrollToView.Provider value={scrollToView}>
-          <HeaderAway value={away}>
-            {header ?? (bleed ? null : <BackRow />)}
-          </HeaderAway>
-          {bleed ? null : <View style={styles.underHeader} />}
-          {notice ? <View style={styles.notice}>{notice}</View> : null}
-          {children}
-        </ScrollToView.Provider>
+        <DragScrollProvider value={dragScroll}>
+          <ScrollToView.Provider value={scrollToView}>
+            <HeaderAway value={away}>
+              {header ?? (bleed ? null : <BackRow />)}
+            </HeaderAway>
+            {bleed ? null : <View style={styles.underHeader} />}
+            {notice ? <View style={styles.notice}>{notice}</View> : null}
+            {children}
+          </ScrollToView.Provider>
+        </DragScrollProvider>
       </ScrollLockProvider>
     </ScrollView>
   );

@@ -612,9 +612,17 @@ vi.mock("react-native-reanimated", () => {
             set: (next: T) => {
               value = next;
             },
+            modify: (change: (now: T) => T) => {
+              value = change(value);
+            },
           };
         })(),
       ).current,
+    // No screen to measure a view on or to scroll, and no frames.
+    useAnimatedRef: () => React.useRef(vi.fn()).current,
+    measure: () => null,
+    scrollTo: vi.fn(),
+    useFrameCallback: () => React.useRef({ setActive: vi.fn() }).current,
     // Worked out afresh at each read, like the styles below.
     useDerivedValue: <T>(updater: () => T) => ({ get: updater }),
     useAnimatedStyle: live,

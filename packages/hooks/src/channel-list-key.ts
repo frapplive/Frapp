@@ -4,3 +4,6 @@
  * import `use-chat`, which reaches it back through `gone-record`.
  */
 export const CHANNEL_LIST_KEY = ["channels"] as const;
+
+/** The key `useCategories` caches the chapter's categories under. */
+export const CATEGORY_LIST_KEY = ["channels", "categories"] as const;
