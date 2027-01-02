@@ -117,6 +117,10 @@ describe("SETTINGS_PAGE_READS", () => {
     expect(keysOf("intelligence", ctx(["*"]))).toEqual([
       JSON.stringify(["ai", "settings", "c1"]),
     ]);
+    // A council's routes refuse them.
+    expect(keysOf("intelligence", { ...ctx(["*"]), council: true })).toEqual(
+      [],
+    );
   });
 
   it("never reads the config ahead for a council's profile (#7695)", () => {

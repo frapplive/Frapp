@@ -8,11 +8,7 @@ import { membersPageRows } from "./members-settings";
 import { pointsHoursAccess } from "./points-hours-settings";
 import { recruitmentAccess } from "./recruitment-settings";
 import { reportsAccess } from "./reports-settings";
-import {
-  isSettingListed,
-  settingEntryById,
-  type SettingsPageId,
-} from "./settings-search";
+import { settingEntryById, type SettingsPageId } from "./settings-search";
 import { listedHere, type SettingsPagesContext } from "./settings-pages";
 import { connectedAiAppsQuery } from "./ai-connections";
 import { chapterGoalsQuery } from "./chapter-goals";
@@ -155,11 +151,9 @@ export const SETTINGS_PAGE_READS: Readonly<
   ],
   // The chapter's AI switches show here only to whoever has their page
   // (`chapter-ai`: the president, and config readers read-only, #7900), on
-  // a server with AI: the page's own rule.
-  // A council's routes refuse the AI switches (`chapter-ai` has no
-  // `council`), so a council never asks.
+  // a server with AI, never a council: the page's own rule.
   intelligence: (ctx) =>
-    !ctx.council && isSettingListed(settingEntryById("chapter-ai")!, ctx)
+    listedHere(settingEntryById("chapter-ai")!, ctx)
       ? [one(aiChapterSettingsQuery(ctx.client, ctx.chapterId))]
       : [],
   // Its sign-in methods come from the auth service, not the API: web's own.

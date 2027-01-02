@@ -47,6 +47,32 @@ export function useFailedRead(
   };
 }
 
+/** Where a page's one read stands (`useReadStatus`). */
+export type ReadStatus = "ready" | "loading" | "offline" | "error";
+
+/**
+ * Where a page that draws nothing until its one read answers stands. `offline`
+ * is a read that waits for the connection, or failed while there was none:
+ * trying again can't help, so it has no card. `failed` is the card's, and stays
+ * while it is tried again (`useFailedRead`).
+ */
+export function useReadStatus(
+  read: Parameters<typeof useFailedRead>[0] &
+    Pick<UseQueryResult, "fetchStatus">,
+  isOffline: boolean,
+): { status: ReadStatus; failed: ReturnType<typeof useFailedRead> } {
+  const failed = useFailedRead(read);
+  const status: ReadStatus =
+    read.data !== undefined
+      ? "ready"
+      : read.fetchStatus === "paused" || (failed && isOffline)
+        ? "offline"
+        : failed
+          ? "error"
+          : "loading";
+  return { status, failed: status === "error" ? failed : null };
+}
+
 /**
  * What a screen of one read draws. `shows` is what was read (`"read"`), its
  * shape while it is on its way (`"loading"`), or nothing (`null`): it failed,

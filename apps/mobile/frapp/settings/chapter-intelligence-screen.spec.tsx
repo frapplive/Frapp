@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   consent: {} as unknown,
   settings: undefined as Record<string, unknown> | null | undefined,
   failed: false,
+  /** One failure, as a read holds it: a new one each draw never settles. */
+  error: new Error("no"),
   offline: false,
   update: vi.fn(),
   refetch: vi.fn(),
@@ -35,13 +37,17 @@ vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAiConsent: () => ({
     data: state.consent,
-    isError: false,
+    error: null,
+    errorUpdateCount: 0,
+    fetchStatus: "idle",
     isFetching: false,
     refetch: vi.fn(),
   }),
   useAiChapterSettings: () => ({
     data: state.settings,
-    isError: state.failed,
+    error: state.failed ? state.error : null,
+    errorUpdateCount: state.failed ? 1 : 0,
+    fetchStatus: "idle",
     isFetching: false,
     refetch: state.refetch,
   }),
@@ -158,6 +164,12 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
     await draw();
     expect(screenText(tree!)).toContain(
       "Couldn't load the chapter's AI settings",
+    );
+    act(() => tree?.unmount());
+    state.offline = true;
+    await draw();
+    expect(screenText(tree!)).toContain(
+      "Reconnect to see which AI features are on.",
     );
     act(() => tree?.unmount());
     state.consent = null;

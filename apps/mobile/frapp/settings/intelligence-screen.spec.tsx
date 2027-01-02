@@ -5,15 +5,11 @@ import { useRouter } from "expo-router";
 const state = vi.hoisted(() => ({
   consent: undefined as { answer: "yes" | "no" | null } | null | undefined,
   consentFailed: false,
-  consentPaused: false,
+  /** One failure, as a read holds it: a new one each draw never settles. */
+  error: new Error("no"),
+  offline: false,
   permissions: [] as string[],
-  // Three of the chapter's four switches on.
-  chapterAi: {
-    meeting_notes: true,
-    ask: true,
-    chat_source: false,
-    nudges: true,
-  } as Record<string, boolean>,
+  chapterAi: undefined as Record<string, boolean> | undefined,
   notNow: vi.fn(),
   ensureConsent: vi.fn(),
   deleteAll: vi.fn(),
@@ -22,6 +18,9 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@repo/hooks", async () => {
   const words = await vi.importActual<
@@ -33,17 +32,11 @@ vi.mock("@repo/hooks", async () => {
   const search = await vi.importActual<
     typeof import("@repo/hooks/settings-search")
   >("@repo/hooks/settings-search");
-  const errors = await vi.importActual<typeof import("@repo/hooks/error-copy")>(
-    "@repo/hooks/error-copy",
-  );
   return {
     ...words,
     ...pages,
     ...search,
-    ...errors,
     useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: { name: "Northfield" } }),
-    usePermissionList: () => state.permissions,
     useSettingsPages: () => ({
       ready: true,
       context: {
@@ -54,29 +47,31 @@ vi.mock("@repo/hooks", async () => {
         isModuleEnabled: () => true,
       },
     }),
-    useAiConsent: () => ({
-      data: state.consent,
-      isError: state.consentFailed,
-      isPaused: state.consentPaused,
-      error: state.consentFailed ? new Error("500") : null,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
-    useFrappAiChoice: () => ({
-      consent: state.consent,
-      pending: false,
-      notNow: state.notNow,
-    }),
-    useAiChapterSettings: ({ enabled }: { enabled: boolean }) => ({
-      data: enabled ? state.chapterAi : undefined,
-    }),
   };
 });
-vi.mock("@repo/hooks/use-ask-history", () => ({
-  useDeleteAllAskConversations: () => ({
-    mutateAsync: state.deleteAll,
-    isPending: false,
+// The model reads these from their own modules, past the barrel.
+vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useAiConsent: () => ({
+    data: state.consent,
+    error: state.consentFailed ? state.error : null,
+    errorUpdateCount: state.consentFailed ? 1 : 0,
+    fetchStatus: "idle",
+    isFetching: false,
+    refetch: vi.fn(),
   }),
+  useFrappAiChoice: () => ({ notNow: state.notNow }),
+  useAiChapterSettings: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? state.chapterAi : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({ data: { name: "Northfield" } }),
+}));
+vi.mock("@repo/hooks/use-ask-history", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDeleteAllAskConversations: () => ({ mutateAsync: state.deleteAll }),
 }));
 vi.mock("@/frapp/ask/meet-sheet", () => ({
   useMeetGate: () => ({
@@ -99,6 +94,14 @@ import { IntelligenceScreen } from "@/frapp/settings/intelligence-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
+/** Three of the chapter's four switches on. */
+const CHAPTER_AI = {
+  meeting_notes: true,
+  ask: true,
+  chat_source: false,
+  nudges: true,
+};
+
 /** Your Frapp Intelligence page on the phone (3F3, #7445; R15Settings). */
 describe("the phone's Frapp Intelligence settings", () => {
   const router = vi.mocked(useRouter)();
@@ -107,7 +110,8 @@ describe("the phone's Frapp Intelligence settings", () => {
     vi.clearAllMocks();
     state.consent = { answer: "yes" };
     state.consentFailed = false;
-    state.consentPaused = false;
+    state.offline = false;
+    state.chapterAi = CHAPTER_AI;
     state.permissions = [];
     state.ensureConsent.mockResolvedValue(true);
     state.notNow.mockResolvedValue(undefined);
@@ -158,29 +162,56 @@ describe("the phone's Frapp Intelligence settings", () => {
     await act(async () => toggle().props.onValueChange(true));
     expect(state.ensureConsent).toHaveBeenCalled();
     expect(state.notNow).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ line: "Frapp Intelligence is on" }),
+    );
+  });
+
+  it("says why it couldn't be turned on", async () => {
+    state.consent = { answer: "no" };
+    state.ensureConsent.mockRejectedValue(new Error("500"));
+    await draw();
+    await act(async () => toggle().props.onValueChange(true));
+    expect(state.toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        line: "Couldn't turn on Frapp Intelligence.",
+        tone: "error",
+      }),
+    );
+  });
+
+  it("holds the switch offline", async () => {
+    state.offline = true;
+    await draw();
+    expect(toggle().props.disabled).toBe(true);
   });
 
   it("turns off at once, and says so", async () => {
     await draw();
     await act(async () => toggle().props.onValueChange(false));
     expect(state.notNow).toHaveBeenCalled();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Frapp Intelligence is off",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Frapp Intelligence is off" }),
+    );
   });
 
   it("says a failed turn-off", async () => {
     state.notNow.mockRejectedValue(new Error("offline"));
     await draw();
     await act(async () => toggle().props.onValueChange(false));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Couldn't turn off Frapp Intelligence.",
-      tone: "error",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn off Frapp Intelligence.",
+        tone: "error",
+      }),
+    );
   });
 
   it("asks before deleting your threads, then says how many went", async () => {
-    state.deleteAll.mockResolvedValue(3);
+    let answer!: (count: number) => void;
+    state.deleteAll.mockReturnValue(
+      new Promise<number>((resolve) => (answer = resolve)),
+    );
     await draw();
     await press("Delete your threads");
     const said = screenText(tree!);
@@ -189,6 +220,10 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(state.deleteAll).not.toHaveBeenCalled();
     await confirmDelete();
     expect(state.deleteAll).toHaveBeenCalled();
+    // The question can't be left while they are being deleted.
+    await press("Cancel");
+    expect(screenText(tree!)).toContain("Delete your threads?");
+    await act(async () => answer(3));
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Deleted 3 threads" }),
     );
@@ -218,6 +253,14 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=chapter-intelligence",
     );
+  });
+
+  it("has the door before how many are on is read", async () => {
+    state.permissions = ["*"];
+    state.chapterAi = undefined;
+    await draw();
+    await press("What the chapter has on");
+    expect(router.push).toHaveBeenCalled();
   });
 
   it("shows a member no chapter row", async () => {
@@ -255,8 +298,7 @@ describe("the phone's Frapp Intelligence settings", () => {
       "Couldn't load your Frapp Intelligence setting",
     );
     act(() => tree!.unmount());
-    state.consentFailed = false;
-    state.consentPaused = true;
+    state.offline = true;
     await draw();
     expect(screenText(tree!)).toContain(
       "Reconnect to see whether Frapp Intelligence is on.",
