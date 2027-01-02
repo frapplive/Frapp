@@ -65,9 +65,6 @@ export type AskedPane =
 
 const { pane: PANE_PARAM, item: ITEM_PARAM } = WEB_ADDRESS_PARAMS.chat;
 
-/** What closing a pane takes off the address. */
-export const PANE_PARAMS = [PANE_PARAM, ITEM_PARAM] as const;
-
 /**
  * What a card filled its pane in with, by what its address calls it: no
  * address carries a form. Kept for the app's life, as a form's own row is

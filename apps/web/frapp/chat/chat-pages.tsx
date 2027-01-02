@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useContext, useEffect, useMemo } from "react";
+import { useCallback, useContext, useEffect, useMemo } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import {
   channelPreviewLine,
@@ -73,10 +73,10 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import {
   CHANNEL_PARAM,
   chatAddress,
-  chatPaneAddress,
   requestAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
+  useOpenPane,
   useOverAPage,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
@@ -312,14 +312,16 @@ export function MessagesPage() {
   const openThreadId = params.get(CHAT_THREAD_PARAM);
   // A conversation's own menu on a right click (#7899): the rows and order
   // of its header's ⋯ and of a channel's in the sidebar.
+  const openRow = useCallback(
+    (channelId: string) => go(chatAddress(channelId, "direct")),
+    [go],
+  );
+  const openPane = useOpenPane(openRow, "direct");
   const menus = useChannelRowMenus({
-    onOpen: (channelId) => go(chatAddress(channelId, "direct")),
+    onOpen: openRow,
     categories: NO_CATEGORIES,
     isUnread: (channelId) => (counts?.get(channelId)?.unreadCount ?? 0) > 0,
-    onPinnedMessages: (channel) => {
-      go(chatAddress(channel.id, "direct"));
-      go(chatPaneAddress(channel.id, "pinned", "direct"));
-    },
+    onPinnedMessages: (channel) => openPane(channel.id, "pinned"),
     conversations: { titleOf: (channel) => titleOf(channel as ChatChannel) },
   });
 
@@ -482,7 +484,7 @@ export function MessagesPage() {
           onBack={() =>
             requestOpen === null
               ? address.close([REQUEST_PARAM])
-              : go(CONVERSATION_PATHS.direct)
+              : address.closeTo(CONVERSATION_PATHS.direct, listsConversations)
           }
         />
       ) : (
@@ -622,6 +624,11 @@ const listsAlone = (address: string) => {
   return ![CHANNEL_PARAM, REQUEST_PARAM, NEW_PARAM].some((name) =>
     query.has(name),
   );
+};
+/** Messages with its conversations in the list, beside one of them or not. */
+const listsConversations = (address: string) => {
+  const { query } = partsOf(address);
+  return !query.has(REQUEST_PARAM) && !query.has(NEW_PARAM);
 };
 const listsRequests = (address: string) =>
   partsOf(address).query.get(REQUEST_PARAM) === REQUESTS_ALL;
