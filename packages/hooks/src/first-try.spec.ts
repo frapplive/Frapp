@@ -3,7 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { onFirstTry, readsState, useScreenRead } from "./first-try";
+import {
+  onFirstTry,
+  readStatusOf,
+  readsState,
+  useReadStatus,
+  useScreenRead,
+} from "./first-try";
 
 const out = {
   data: undefined,
@@ -42,6 +48,60 @@ describe("onFirstTry", () => {
     await act(() => result.current.refetch());
     expect(read).toHaveBeenCalledTimes(2);
     expect(held).not.toContain(true);
+  });
+});
+
+describe("readStatusOf", () => {
+  const at = (
+    read: Partial<Parameters<typeof readStatusOf>[0]>,
+    isOffline = false,
+  ) =>
+    readStatusOf(
+      { known: false, failed: false, fetchStatus: "fetching", ...read },
+      isOffline,
+    );
+
+  it("is offline only for a read the connection holds up", () => {
+    expect(at({ known: true }, true)).toBe("ready");
+    expect(at({})).toBe("loading");
+    expect(at({}, true)).toBe("loading");
+    expect(at({ fetchStatus: "paused" })).toBe("offline");
+    expect(at({ failed: true })).toBe("error");
+    expect(at({ failed: true }, true)).toBe("offline");
+  });
+});
+
+describe("useReadStatus", () => {
+  /** A read that failed for another screen, and is tried again for this one. */
+  const openOnFailed = async (isOffline: boolean) => {
+    const queryClient = createTestQueryClient();
+    let answer!: (value: unknown) => void;
+    const queryFn = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await queryClient.prefetchQuery({ queryKey: ["page"], queryFn });
+    const { result } = renderHook(
+      () => {
+        const query = useQuery({ queryKey: ["page"], queryFn });
+        return useReadStatus(query, isOffline);
+      },
+      { wrapper: createHookWrapper({ client: {}, queryClient }) },
+    );
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    return { result, answer };
+  };
+
+  it("has no card for a failure from before it opened", async () => {
+    const { result, answer } = await openOnFailed(false);
+    expect(result.current).toEqual({ status: "loading", failed: null });
+    await act(async () => answer("read"));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+  });
+
+  it("is offline at once where that failure stands without a connection", async () => {
+    const { result } = await openOnFailed(true);
+    expect(result.current).toEqual({ status: "offline", failed: null });
   });
 });
 

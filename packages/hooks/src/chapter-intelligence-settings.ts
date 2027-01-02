@@ -1,10 +1,10 @@
 "use client";
 
 import { failureLine } from "./error-copy";
+import { useReadStatus, type ReadStatus } from "./first-try";
 import {
   AI_SETTINGS_COPY,
   AI_SWITCHES,
-  CHAT_CARD_WORDS,
   aiSettingsFootnote,
   aiSwitchState,
   can,
@@ -40,11 +40,10 @@ export const CHAPTER_INTELLIGENCE_WORDS = {
   title: "Frapp Intelligence",
   loadFailed: AI_SETTINGS_COPY.loadFailed,
   unavailable: AI_SETTINGS_COPY.unavailable,
+  offline: AI_SETTINGS_COPY.offlineDescription,
   loading: "Loading the chapter's Frapp Intelligence settings",
   /** Under a viewer the page doesn't open to (no `chapter-config:view`). */
   cantOpen: "Your role can't open the chapter's Frapp Intelligence settings.",
-  /** Why a control waits while the connection is down. */
-  offline: CHAT_CARD_WORDS.offline,
 } as const;
 
 /** One switch as both apps draw it. */
@@ -95,10 +94,13 @@ export function chapterIntelligenceAccess(
   return { reads: can("chapter-config:view", permissions ?? []) };
 }
 
-/** Where the page's read stands. */
-type ChapterIntelligenceStatus = "loading" | "error" | "unavailable" | "ready";
-
-export function useChapterIntelligenceSettings({ tell }: { tell: Tell }) {
+export function useChapterIntelligenceSettings({
+  tell,
+  isOffline,
+}: {
+  tell: Tell;
+  isOffline: boolean;
+}) {
   const granted = useMyPermissions().data?.permissions;
   const access = chapterIntelligenceAccess(
     granted as readonly string[] | undefined,
@@ -111,20 +113,20 @@ export function useChapterIntelligenceSettings({ tell }: { tell: Tell }) {
 
   // The consent read answers whether the server has AI at all; until it
   // has, its own failure is the page's (the switches' read waits on it).
-  const read = consent.data === undefined ? consent : query;
-  const status: ChapterIntelligenceStatus = !access.reads
-    ? "unavailable"
-    : consent.data === null || query.data === null
+  const read = useReadStatus(
+    consent.data === undefined ? consent : query,
+    isOffline,
+  );
+  const status: ReadStatus | "unavailable" =
+    !access.reads || consent.data === null || query.data === null
       ? "unavailable"
-      : read.data === undefined
-        ? read.isError
-          ? "error"
-          : "loading"
-        : "ready";
+      : read.status;
 
   return {
     access,
     status,
+    /** Why the page couldn't be read, for its error card. */
+    failed: read.failed,
     rows: chapterIntelligenceRows(settings),
     canChange: settings?.can_change === true,
     footnote: settings
@@ -135,10 +137,11 @@ export function useChapterIntelligenceSettings({ tell }: { tell: Tell }) {
           settings.updated_at ? formatAiAnswerDate(settings.updated_at) : null,
         )
       : null,
-    /** One save at a time: each answer replaces the whole cached row. */
-    pending: update.isPending,
-    retrying: read.isFetching,
-    retry: () => void read.refetch(),
+    /**
+     * The switches wait: for the connection, or for the last save, since each
+     * answer replaces the whole cached row.
+     */
+    held: isOffline || update.isPending,
     /** Saves one switch; the server's answer replaces what is drawn. */
     flip: async (key: AiChapterSwitchKey, next: boolean): Promise<boolean> => {
       if (settings?.can_change !== true) return false;

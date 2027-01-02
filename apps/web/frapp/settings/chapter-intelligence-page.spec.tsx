@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   consent: {} as unknown,
   settings: undefined as Settings | undefined,
   failed: false,
+  /** One failure, as a read holds it: a new one each draw never settles. */
+  error: new TypeError("Failed to fetch"),
   offline: false,
   update: vi.fn(),
   refetch: vi.fn(),
@@ -31,13 +33,17 @@ vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAiConsent: () => ({
     data: state.consent,
-    isError: false,
+    error: null,
+    errorUpdateCount: 0,
+    fetchStatus: "idle",
     isFetching: false,
     refetch: vi.fn(),
   }),
   useAiChapterSettings: () => ({
     data: state.settings,
-    isError: state.failed,
+    error: state.failed ? state.error : null,
+    errorUpdateCount: state.failed ? 1 : 0,
+    fetchStatus: "idle",
     isFetching: false,
     refetch: state.refetch,
   }),
@@ -158,6 +164,17 @@ describe("Chapter › Frapp Intelligence", () => {
     render(<ChapterIntelligencePage />);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("says to reconnect when there is nothing read offline", () => {
+    state.settings = undefined;
+    state.failed = true;
+    state.offline = true;
+    render(<ChapterIntelligencePage />);
+    expect(
+      screen.getByText("Reconnect to see which AI features are on."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says so where the server has no AI, or the role can't open it", () => {

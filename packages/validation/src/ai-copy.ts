@@ -108,7 +108,6 @@ export function aiSwitchesInEffect(
 }
 
 export const AI_SETTINGS_COPY = {
-  title: "AI",
   /**
    * The footnote under the switches, on web's AI page and the phone's AI
    * screen alike (#6028). No company names (Paul, 2026-11-17): they are on
@@ -116,24 +115,16 @@ export const AI_SETTINGS_COPY = {
    */
   footnote:
     "Each member also chooses for themselves whether Frapp Intelligence is on.",
-  /** The phone's row in a member's own Settings that opens these switches. */
-  chapterRow: "Chapter AI",
-  /** That row's value: how many of the chapter's switches are on. */
-  chapterRowValue: (on: number) => `${on} on`,
   presidentOnly: "Only the chapter president can turn these on or off.",
   /** The lock's hover word on those switches. */
   presidentOnlyWord: "President only",
   dependsOnAsk: "Turn on Questions and requests first.",
   lastChanged: (date: string) => `Last changed ${date}.`,
-  turnedOn: (label: string) => `${label} turned on`,
-  turnedOff: (label: string) => `${label} turned off`,
   saveFailed: "Couldn't change the AI setting",
   loadFailed: "Couldn't load the chapter's AI settings",
   /** The phone's AI screen reached where the server has no AI, or by a viewer it doesn't open to. */
   unavailable: "AI features aren't available here.",
-  offlineTitle: "AI settings unavailable offline",
   offlineDescription: "Reconnect to see which AI features are on.",
-  retryLater: "Retry in a moment.",
 } as const;
 
 /**
@@ -190,7 +181,6 @@ export const FRAPP_AI_COPY = {
   notNow: "Not now",
   saveFailed: "Couldn't turn on Frapp Intelligence.",
   loadFailed: "Couldn't load your Frapp Intelligence setting",
-  offlineTitle: "Frapp Intelligence setting unavailable offline",
   offlineDescription: "Reconnect to see whether Frapp Intelligence is on.",
   /** Settings: the member's own switch. */
   settingsTitle: "Frapp Intelligence",

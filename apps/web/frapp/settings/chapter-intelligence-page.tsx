@@ -35,7 +35,7 @@ import { SkeletonSection } from "./skeleton-section";
  */
 export function ChapterIntelligencePage() {
   const { isOffline } = useNetwork();
-  const ai = useChapterIntelligenceSettings({ tell });
+  const ai = useChapterIntelligenceSettings({ tell, isOffline });
 
   if (!ai.access.reads) return <EmptyLine line={WORDS.cantOpen} />;
   if (ai.status === "unavailable") {
@@ -51,12 +51,14 @@ export function ChapterIntelligencePage() {
       </Skeleton>
     );
   }
-  if (ai.status === "error") {
+  if (ai.status === "offline") return <EmptyLine line={WORDS.offline} />;
+  if (ai.failed) {
     return (
       <ErrorCard
         title={WORDS.loadFailed}
-        onRetry={ai.retry}
-        retrying={ai.retrying}
+        error={ai.failed.error}
+        onRetry={ai.failed.retry}
+        retrying={ai.failed.retrying}
       />
     );
   }
@@ -75,8 +77,7 @@ export function ChapterIntelligencePage() {
           checked={row.checked}
           locked={ai.canChange ? false : AI_SETTINGS_COPY.presidentOnlyWord}
           disabled={
-            ai.pending ||
-            isOffline ||
+            ai.held ||
             // Waiting on its parent blocks turning it on, never off.
             row.waits
           }

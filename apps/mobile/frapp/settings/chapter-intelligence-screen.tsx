@@ -35,7 +35,7 @@ export function ChapterIntelligenceScreen({
   straight?: boolean;
 }) {
   const { isOffline } = useConnection();
-  const ai = useChapterIntelligenceSettings({ tell });
+  const ai = useChapterIntelligenceSettings({ tell, isOffline });
 
   let body;
   if (!ai.access.reads) {
@@ -53,12 +53,15 @@ export function ChapterIntelligenceScreen({
         </Group>
       </Skeleton>
     );
-  } else if (ai.status === "error") {
+  } else if (ai.status === "offline") {
+    body = <EmptyLine line={WORDS.offline} />;
+  } else if (ai.failed) {
     body = (
       <ErrorCard
         title={WORDS.loadFailed}
-        onRetry={ai.retry}
-        retrying={ai.retrying}
+        error={ai.failed.error}
+        onRetry={ai.failed.retry}
+        retrying={ai.failed.retrying}
       />
     );
   } else {
@@ -77,7 +80,7 @@ export function ChapterIntelligenceScreen({
                     track="chapter-intelligence-screen: row label"
                     label={row.label}
                     checked={row.checked}
-                    disabled={ai.pending || isOffline || row.waits}
+                    disabled={ai.held || row.waits}
                     locked={
                       ai.canChange ? false : AI_SETTINGS_COPY.presidentOnlyWord
                     }
