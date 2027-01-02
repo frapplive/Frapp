@@ -49,6 +49,7 @@ const state = vi.hoisted(() => ({
   sessions: [] as Record<string, unknown>[],
   coming: [] as Record<string, unknown>[],
   standingComing: false,
+  numbersRetry: undefined as (() => void) | undefined,
   create: vi.fn(),
   requestUpload: vi.fn(),
   put: vi.fn(),
@@ -212,6 +213,7 @@ beforeEach(() => {
   state.sessions = [];
   state.coming = [];
   state.standingComing = false;
+  state.numbersRetry = undefined;
   state.create.mockReset().mockResolvedValue({});
   state.requestUpload.mockReset().mockResolvedValue({
     upload_url: "https://upload.test/x",
@@ -279,6 +281,17 @@ describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
     state.modules = new Set();
     open();
     expect(figures()).toEqual([]);
+  });
+
+  it("say they didn't load, and Try again asks for every one that didn't", async () => {
+    state.numbersRetry = vi.fn();
+    open();
+    expect(figures()).toEqual([]);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Your points and hours didn't load",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.numbersRetry).toHaveBeenCalledTimes(2);
   });
 });
 

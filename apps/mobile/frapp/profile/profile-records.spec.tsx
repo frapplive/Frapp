@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
   standingComing: false,
+  numbersRetry: undefined as (() => void) | undefined,
   create: vi.fn(),
   remove: vi.fn(),
   proofUrl: vi.fn(),
@@ -254,6 +255,7 @@ beforeEach(() => {
   state.workflows = undefined;
   state.entries = serviceEntriesFixture();
   state.standingComing = false;
+  state.numbersRetry = undefined;
   state.create.mockResolvedValue({});
   state.pick.mockResolvedValue({
     status: "picked",
@@ -294,6 +296,15 @@ describe("the numbers under your name", () => {
     state.modules = new Set();
     await draw(<ProfileScreen />);
     expect(figureLabels()).toEqual([]);
+  });
+
+  it("say they didn't load, and Try again asks for every one that didn't", async () => {
+    state.numbersRetry = vi.fn();
+    await draw(<ProfileScreen />);
+    expect(figureLabels()).toEqual([]);
+    expect(text()).toContain("Your points and hours didn't load");
+    await press("Try again");
+    expect(state.numbersRetry).toHaveBeenCalledTimes(2);
   });
 
   it("each open their own page, the two hours on their own list (#8758)", async () => {

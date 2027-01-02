@@ -44,6 +44,9 @@ export const PROFILE_RECORDS_WORDS = {
   history: "History",
   loadingPoints: (words: PointWords) => `Loading your ${words.points}`,
   pointsFailed: (words: PointWords) => `Your ${words.points} didn't load`,
+  /** Under your name, where both are missing. */
+  pointsAndHoursFailed: (words: PointWords) =>
+    `Your ${words.points} and hours didn't load`,
   // Another member's, on their page (3D7, #7439).
   theirPointsLoading: (words: PointWords) => `Loading their ${words.points}`,
   theirPointsFailed: (words: PointWords) => `Their ${words.points} didn't load`,
@@ -161,7 +164,7 @@ export function ownProfileComing(reads: {
  * your service and study hours, the two Hours leads with
  * (`hoursHeadlines`). Each is `null` where its module is off or its read
  * hasn't answered, so the page leaves it out rather than drawing a zero it
- * doesn't know.
+ * doesn't know; `useFiguresFailed` says which didn't load.
  */
 export function profileFigures(input: {
   points: { on: boolean; data: unknown };
