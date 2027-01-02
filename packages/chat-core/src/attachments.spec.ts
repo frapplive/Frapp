@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isAllowedUploadMime } from "@repo/validation";
 import {
   isPlayableVideo,
+  playableVideoExtension,
   isViewableImage,
   viewableImageExtension,
   nextUploadProgress,
@@ -63,6 +64,20 @@ describe("isPlayableVideo", () => {
 
   it("keeps a null type a file row", () => {
     expect(isPlayableVideo(null)).toBe(false);
+  });
+});
+
+describe("playableVideoExtension", () => {
+  it("follows the declared type, whatever its case or parameters", () => {
+    expect(playableVideoExtension("video/mp4")).toBe("mp4");
+    expect(playableVideoExtension("VIDEO/QuickTime")).toBe("mov");
+    expect(playableVideoExtension("video/webm; codecs=vp9")).toBe("webm");
+  });
+
+  it("has none for what no client plays", () => {
+    expect(playableVideoExtension("video/x-matroska")).toBeNull();
+    expect(playableVideoExtension("image/jpeg")).toBeNull();
+    expect(playableVideoExtension(null)).toBeNull();
   });
 });
 

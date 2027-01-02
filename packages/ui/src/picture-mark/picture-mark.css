@@ -25,6 +25,10 @@
     right: var(--fr-spacing-1_5);
     border-radius: var(--fr-radius-chip);
   }
+  .ui-picture-mark-frame:where(.ui-picture-mark-frame--over-cover) {
+    bottom: var(--fr-spacing-0_5);
+    background-color: var(--fr-color-clear);
+  }
   .ui-picture-mark-words {
     position: relative;
     margin: 0;

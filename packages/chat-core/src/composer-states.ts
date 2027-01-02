@@ -25,9 +25,9 @@ import { buildPollMessage } from "./polls";
  * a GIF picker; a shell gives its own composer whatever that takes.
  *
  * The two shells differ where Paul asked them to: the phone's box is its bar
- * (#9140), with a mic while nothing is written and Send once something is; web's has Send always and no mic, and puts its tools under the
- * words only where it is too narrow for one row (#8151; its own spec draws
- * that). So the box is written out per surface, and `inputFor` adds what a
+ * (#9140), with a mic, and Send beside it once something is written (#9544);
+ * web's has Send always and no mic, and puts its tools under the words only
+ * where it is too narrow for one row (#8151; its own spec draws that). So the box is written out per surface, and `inputFor` adds what a
  * surface offers to a state's input. A state only one surface can reach (the
  * phone dictating) names it in `only`.
  */
@@ -233,7 +233,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -248,7 +248,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -263,7 +263,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -279,7 +279,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "off",
@@ -295,7 +295,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -313,7 +313,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "off",
@@ -329,7 +329,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       quote: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -346,7 +346,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "off",
@@ -417,7 +417,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       card: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "ready",
@@ -436,7 +436,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       card: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "off",
@@ -464,7 +464,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
       shape: "row",
       send: "off",

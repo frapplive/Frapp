@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Keyboard,
   ScrollView,
@@ -31,6 +37,7 @@ import { EdgeBlur, Glass } from "../glass/glass.phone";
 import { phoneLook } from "../look/phone";
 import { Layer } from "../layer/layer.phone";
 import { Menu, type MenuEntry, type MenuPoint } from "../menu/menu.phone";
+import { PlayMark } from "../play-mark/play-mark.phone";
 import { TopName } from "../top-name/top-name.phone";
 import { BACK_TOP, WayBackPlace } from "../way-back/way-back.phone";
 import { ZoomPhoto, type PhotoDismiss } from "../zoom-photo/zoom-photo.phone";
@@ -59,17 +66,41 @@ export type PhotoViewerProps = Shared<PhotoSource> & {
    * all of them are rows of the menu its name and a long press open.
    */
   actions?: readonly PhotoAction[];
+  /**
+   * Draws a video's player, which the app has and this package doesn't:
+   * every viewer that is handed a video hands this too.
+   */
+  player?: (video: PhonePhoto, playing: VideoPlaying) => ReactNode;
+};
+
+/** What a video's player is told by the page it plays in. */
+type VideoPlaying = {
+  /** It is what the viewer opened on: pressed to play. */
+  autoPlay: boolean;
+  /** It can't be played: the page says so in its place. */
+  onFailed: () => void;
 };
 
 /**
  * What a load that failed is remembered by: the photo and the link it tried,
- * so one handed a fresh link tries again.
+ * so one handed a fresh link tries again. A video's player asks for its own
+ * fresh link before it gives up, so a video is remembered by itself.
  */
-const tryOf = ({ id, original }: PhonePhoto) => `${id}\n${original.uri}`;
+const tryOf = ({ id, original, video }: PhonePhoto) =>
+  video ? id : `${id}\n${original.uri}`;
 
-const STEP_ACTIONS = [
-  { name: "previous", label: MESSAGE_WORDS.previousPhoto },
-  { name: "next", label: MESSAGE_WORDS.nextPhoto },
+/** A screen reader's steps, named for what each goes to, as web's sides are. */
+const stepActions = (before?: PhonePhoto, after?: PhonePhoto) => [
+  {
+    name: "previous",
+    label: before?.video
+      ? MESSAGE_WORDS.previousVideo
+      : MESSAGE_WORDS.previousPhoto,
+  },
+  {
+    name: "next",
+    label: after?.video ? MESSAGE_WORDS.nextVideo : MESSAGE_WORDS.nextPhoto,
+  },
 ];
 
 /**
@@ -105,6 +136,13 @@ const READY = 2;
  *   draws over every layer, and would cover the bar at the foot.
  * - A long press opens the actions as a menu, with a firm tap you can feel.
  *
+ * A video (`player`) plays in the same place under the phone's own player
+ * controls, between the name and the bar, which stay up: a tap there is the
+ * player's, so it can't hide them, and it doesn't zoom. Only the page in
+ * view has a player, so a video stops when it is swiped off or the viewer
+ * closes; the ones beside it are their first frame under a play mark. One
+ * the viewer opened on plays by itself. A drag up or down still closes it.
+ *
  * Only the photos around the one shown are drawn: an album can hold
  * thousands. The rest hold their place in the pager.
  *
@@ -120,6 +158,7 @@ export function PhotoViewer({
   title,
   meta,
   actions = [],
+  player,
 }: PhotoViewerProps) {
   const index = openId ? photos.findIndex(({ id }) => id === openId) : -1;
   if (index === -1) return null;
@@ -134,6 +173,7 @@ export function PhotoViewer({
         title={title}
         meta={meta}
         actions={actions}
+        player={player}
       />
     </Layer>
   );
@@ -148,6 +188,7 @@ function Pages({
   title,
   meta,
   actions,
+  player,
 }: Omit<PhotoViewerProps, "openId"> & {
   total: number;
   index: number;
@@ -170,10 +211,14 @@ function Pages({
   // The page the pager is passing: a few quick swipes run on before it
   // settles, and the photos keep up with it.
   const [passing, setPassing] = useState(index);
+  // The one it opened on, until it steps away: a video there was pressed to
+  // play, and one paged to waits for its own play.
+  const [openedOn, setOpenedOn] = useState<string | null>(photos[index]!.id);
   if (zoomedAt !== index) {
     setZoomedAt(index);
     setZoomedId(null);
     setPassing(index);
+    setOpenedOn(null);
   }
   const from = Math.max(0, Math.min(index, passing) - READY);
   const to = Math.min(photos.length, Math.max(index, passing) + READY + 1);
@@ -186,7 +231,14 @@ function Pages({
   // A photo that couldn't load keeps the glass up: Back is the way out.
   const isFailed = (one: PhonePhoto) =>
     Boolean(one.broken) || failed.has(tryOf(one));
-  const chrome = chromeAsked || isFailed(page);
+  const plays = (one: PhonePhoto) => Boolean(one.video && player);
+  // A video's taps are its player's, so nothing there could bring it back.
+  const chrome = chromeAsked || isFailed(page) || plays(page);
+  // The player's own controls, clear of the name and the bar.
+  const between = {
+    paddingTop: top + size.touch,
+    paddingBottom: foot + size.barRow + BAR_EDGE,
+  };
   useEffect(() => {
     Keyboard.dismiss();
   }, []);
@@ -286,14 +338,19 @@ function Pages({
         scrollEventThrottle={32}
         onMomentumScrollEnd={onSettled}
         style={StyleSheet.absoluteFill}
-        accessible
+        // A playing video's controls are a screen reader's to reach.
+        accessible={!plays(page) || isFailed(page)}
         accessibilityRole="image"
         accessibilityLabel={
           total > 1
-            ? `${page.label}, ${MESSAGE_WORDS.showPhoto(index + 1, total)}`
+            ? `${page.label}, ${MESSAGE_WORDS[page.video ? "showVideo" : "showPhoto"](index + 1, total)}`
             : page.label
         }
-        accessibilityActions={total > 1 ? STEP_ACTIONS : undefined}
+        accessibilityActions={
+          total > 1
+            ? stepActions(photos[index - 1], photos[index + 1])
+            : undefined
+        }
         onAccessibilityAction={(event: AccessibilityActionEvent) => {
           if (event.nativeEvent.actionName === "previous") step(-1);
           if (event.nativeEvent.actionName === "next") step(1);
@@ -305,6 +362,7 @@ function Pages({
             <ZoomPhoto
               natural={natural.get(one.id) ?? null}
               active={one.id === page.id}
+              zooms={!plays(one)}
               dismiss={dismiss}
               onTap={toggleChrome}
               onLongPress={entries.length > 0 ? openMenu : undefined}
@@ -317,7 +375,31 @@ function Pages({
               {/* Inside the photo's gestures, so a drag still closes it. */}
               {isFailed(one) ? (
                 <View style={styles.middle}>
-                  <Text {...ui("failed")}>{PHOTO_LOAD_FAILED}</Text>
+                  <Text {...ui("failed")}>
+                    {one.video ? MESSAGE_WORDS.videoFailed : PHOTO_LOAD_FAILED}
+                  </Text>
+                </View>
+              ) : plays(one) ? (
+                <View style={[styles.picture, between]}>
+                  {one.id === page.id ? (
+                    player?.(one, {
+                      autoPlay: one.id === openedOn,
+                      onFailed: () =>
+                        setFailed((before) => new Set(before).add(tryOf(one))),
+                    })
+                  ) : (
+                    <View style={styles.picture}>
+                      {one.preview ? (
+                        <PhotoImage
+                          source={one.preview}
+                          contentFit="contain"
+                          recyclingKey={one.id}
+                          style={styles.picture}
+                        />
+                      ) : null}
+                      <PlayMark />
+                    </View>
+                  )}
                 </View>
               ) : (
                 <PhotoImage

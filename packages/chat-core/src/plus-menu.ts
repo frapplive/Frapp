@@ -10,10 +10,11 @@ import { getSlashCommand } from "./integrations";
 import { listOr } from "./list-words";
 
 /**
- * The composer's **+** (#3865): one menu for what a message can carry besides
- * text. The attachment rows (web's Attach a file, the phone's Photo and GIF),
- * Title (#6415), then a short row per thing members post most: Poll, Event,
- * Find a time, Task.
+ * The composer's **+** (#3865): what a message can carry besides text. On web
+ * it is one menu: the attachment rows, Title (#6415), then a short row per
+ * thing members post most: Poll, Event, Find a time, Task. On the phone it
+ * opens the photo library where the keyboard is, and the same four stand as
+ * pills over the message box while it is open (#9544).
  *
  * Paul cut it to Poll, Event and Task on 2026-11-20 (#5772): "most of the
  * time I want to add a photo or a GIF", and the rest was "a little
@@ -22,8 +23,8 @@ import { listOr } from "./list-words";
  * `/hours` or `/points` still opens. Sign-up sheets, forms and role pickers
  * left altogether; the cards already posted keep working.
  *
- * Web and the phone draw it differently (a card, a bottom sheet) but offer,
- * grey and explain the form rows by this one model, so the two can't drift.
+ * Web and the phone draw it differently (rows of a menu, pills) but offer
+ * and grey the forms by this one model, so the two can't drift.
  * What a row does with the member's role, the chapter's modules and the moment
  * follows `spec/ui/design-system/README.md` §5, entitlement gating. The
  * attachment rows and Title are each host's own: nothing about the role or the
@@ -166,14 +167,37 @@ export function plusCreateForms(
 /** Where the chapter's module read stands. */
 export type PlusMenuModuleStatus = "loading" | "offline" | "error" | "ready";
 
+/**
+ * What is said of each. The phone chat's box takes photos and videos, and
+ * its reasons are said in a hover word, which holds four words: so they name
+ * neither.
+ */
+const ATTACHMENT_WORDS = {
+  file: {
+    upTo: (limit: number) => `Up to ${limit} files`,
+    first: "Send the file first",
+  },
+  photo: {
+    upTo: (limit: number) => `Up to ${limit} photos`,
+    first: "Send the photo first",
+  },
+  "photo or video": {
+    upTo: (limit: number) => `Up to ${limit}`,
+    first: "Send it first",
+  },
+} as const;
+
 export interface PlusMenuContext {
   forms: readonly PlusMenuForm[];
   moduleStatus: PlusMenuModuleStatus;
   /** Meaningful only when `moduleStatus` is `"ready"`. */
   isModuleEnabled: (moduleKey: string) => boolean;
   replying: boolean;
-  /** What the attachment row stages: web's files, the phone's photos. */
-  attachmentNoun: "file" | "photo";
+  /**
+   * What the attachment row stages: web's files, photos alone, or the phone
+   * chat's photos and videos.
+   */
+  attachmentNoun: keyof typeof ATTACHMENT_WORDS;
   attachmentsStaged: number;
   attachmentLimit: number;
   offline: boolean;
@@ -292,7 +316,7 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
   return {
     attachDisabledReason:
       ctx.attachmentsStaged >= ctx.attachmentLimit
-        ? `Up to ${ctx.attachmentLimit} ${ctx.attachmentNoun}s`
+        ? ATTACHMENT_WORDS[ctx.attachmentNoun].upTo(ctx.attachmentLimit)
         : null,
     rows,
     footer,
@@ -301,9 +325,9 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
 }
 
 /**
- * Beside a row that needs the network while there is none: a form with no
- * outbox behind it, or the phone's Photo and GIF (photos upload live, and
- * GIF search needs the network).
+ * Why something that needs the network is greyed while there is none: a form
+ * with no outbox behind it, GIF search, or a thread reply's photos, which the
+ * reply waits for.
  */
 export const PLUS_MENU_RECONNECT = "Reconnect first";
 
@@ -319,7 +343,9 @@ function rowDisabledReason(
     if (ctx.moduleStatus === "loading") return "Still loading";
     if (ctx.moduleStatus === "error") return "Couldn't check Settings";
   }
-  if (ctx.attachmentsStaged > 0) return `Send the ${ctx.attachmentNoun} first`;
+  if (ctx.attachmentsStaged > 0) {
+    return ATTACHMENT_WORDS[ctx.attachmentNoun].first;
+  }
   if (ctx.replying) return "Not while replying";
   return null;
 }
@@ -395,6 +421,21 @@ export function plusCreateRows(
     label: row.label,
     why: row.disabledReason ?? waiting,
   }));
+}
+
+/**
+ * The forms as the phone's pills, which stand over its message box while the
+ * plus is open (#9544): {@link plusCreateRows}, but gone, not greyed, while
+ * a reply is staged or photos wait, since neither goes with a card and a row
+ * of greyed pills would only be in the way. One that needs the network keeps
+ * its place offline, greyed, with `why` said when it is pressed.
+ */
+export function plusCreatePills(
+  context: PlusCreateContext,
+  composer: Parameters<typeof plusCreateRows>[1],
+): ReturnType<typeof plusCreateRows> {
+  if (composer.replying || composer.photosStaged > 0) return [];
+  return plusCreateRows(context, composer);
 }
 
 /**

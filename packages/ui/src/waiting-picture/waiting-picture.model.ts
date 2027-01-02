@@ -20,6 +20,11 @@ export type WaitingUpload = Upload & {
   name: string;
   /** What to draw; a file that is no picture has none. */
   picture: string | null;
+  /**
+   * The phone is still copying it out of the library: a plain tile under its
+   * cover, which the picture fills once it is there.
+   */
+  pictureComing?: boolean;
   /** How long a video runs: "0:42". */
   length?: string | null;
   /** Why it didn't upload, for a screen reader. */

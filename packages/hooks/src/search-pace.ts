@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
 import { SEARCH_BURST, SEARCH_GAP_MS } from "@repo/validation";
 import { isRateLimited, waitOutRateLimit } from "./rate-limit-waits";
+import { requestPace } from "./request-pace";
 import { type useFrappClient, useFrappClientIfAny } from "./use-frapp-client";
 
 /** What a refusal that names no wait gets: the API counts by the minute. */
@@ -20,8 +21,7 @@ const HOLD_MS = 60_000;
  * too.
  */
 export function createSearchPace() {
-  /** When the next would go had none gone in a burst. */
-  let due = 0;
+  const pace = requestPace({ burst: SEARCH_BURST, gapMs: SEARCH_GAP_MS });
   let heldUntil = 0;
   let held = false;
   let release: ReturnType<typeof setTimeout> | undefined;
@@ -31,10 +31,7 @@ export function createSearchPace() {
     held = is;
     for (const listener of [...listeners]) listener();
   };
-  // Not the clock on the wall, which a member can set back.
-  const waitMs = () =>
-    Math.max(heldUntil, due - (SEARCH_BURST - 1) * SEARCH_GAP_MS) -
-    performance.now();
+  const waitMs = () => Math.max(heldUntil - performance.now(), pace.waitMs());
 
   return {
     /** Resolves when a search may go, and counts it; rejects once `signal` aborts. */
@@ -46,7 +43,7 @@ export function createSearchPace() {
         );
         await abortable(passed, signal);
       }
-      due = Math.max(due, performance.now()) + SEARCH_GAP_MS;
+      pace.count();
     },
     /** The API refused one: none goes until its `Retry-After`, in seconds, is up. */
     hold(retryAfter: string | null): void {

@@ -42,10 +42,7 @@ export type { PhotoAction, PhotoLink } from "./photo-viewer.model";
 const uiClass = webLook<PhotoViewerLook>("photo-viewer");
 
 /** One it steps through: its link is null while that is still coming. */
-export type WebViewerPhoto = ViewerPhoto<string | null> & {
-  /** It plays, with the browser's own controls, and doesn't zoom. */
-  video?: boolean;
-};
+export type WebViewerPhoto = ViewerPhoto<string | null>;
 
 export type PhotoViewerProps = Omit<Shared<string | null>, "photos"> & {
   photos: readonly WebViewerPhoto[];

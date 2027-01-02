@@ -1,8 +1,13 @@
 /**
  * Strips location and device data from an MP4 or QuickTime video before it
- * leaves the browser (#3478; the owner's pick, 2026-12-07: "web strips
+ * leaves the device (#3478; the owner's pick, 2026-12-07: "web strips
  * location data from MP4 and MOV in the browser before upload", and if that
- * can't be done reliably, nothing ships without it).
+ * can't be done reliably, nothing ships without it). The phone cleans its
+ * videos with the same rules (#9544).
+ *
+ * It reads the file through a `VideoBytes` and answers patches: the web lays
+ * them over a Blob, the phone writes them into its own copy of the file. Both
+ * then run `assertNoLocationText` on the result.
  *
  * It keeps only what plays the picture and the sound, by allowlist, and
  * blanks everything else, because location hides in many places:
@@ -28,6 +33,18 @@
  * an output that still carries a location marker anywhere in its bytes,
  * throws `VideoPrepareError` and is never sent.
  */
+
+/** A video file's bytes, wherever the host keeps them. */
+export interface VideoBytes {
+  readonly size: number;
+  /** The bytes from `start` up to `end`, which is never past `size`. */
+  read(start: number, end: number): Promise<Uint8Array>;
+  /** The first of `words` found in the bytes, where the host can look faster than by reading them all. */
+  find?(words: readonly string[]): Promise<string | null>;
+}
+
+/** Bytes to put at `start`, as long as what they replace; zeros when `bytes` is absent. */
+export type VideoPatch = { start: number; end: number; bytes?: Uint8Array };
 
 export class VideoPrepareError extends Error {
   readonly reason: string;
@@ -97,8 +114,9 @@ const FORBIDDEN_MARKERS = ["\u00a9xyz", "loci", "ISO6709", "location"];
 /**
  * Text that names a location in any container, searched for in the whole
  * output: long enough that compressed video won't contain one by chance.
+ * A host's `find` is given these.
  */
-const LOCATION_TEXT = [
+export const VIDEO_LOCATION_TEXT: readonly string[] = [
   "ISO6709",
   "location",
   "LOCATION",
@@ -168,19 +186,26 @@ function headerIn(
   return { type, start, end, payload: start + headerLength };
 }
 
-/** Reads `length` bytes at `offset` of the file. */
+/**
+ * Reads `length` bytes at `offset` of the file, or fewer where the file ends
+ * first. A host that answers any other number of bytes is refused, so no
+ * part of a file goes unread.
+ */
 async function readRange(
-  file: Blob,
+  file: VideoBytes,
   offset: number,
   length: number,
 ): Promise<Uint8Array> {
-  return new Uint8Array(
-    await file.slice(offset, offset + length).arrayBuffer(),
-  );
+  const end = Math.min(offset + length, file.size);
+  if (end <= offset) return new Uint8Array(0);
+  const bytes = await file.read(offset, end);
+  if (bytes.byteLength !== end - offset)
+    throw new VideoPrepareError("short read");
+  return bytes;
 }
 
 /** Lists the file's top-level boxes by reading only their headers. */
-async function topLevelBoxes(file: Blob): Promise<BoxHeader[]> {
+async function topLevelBoxes(file: VideoBytes): Promise<BoxHeader[]> {
   const boxes: BoxHeader[] = [];
   let offset = 0;
   while (offset < file.size) {
@@ -356,7 +381,7 @@ function containsMarker(bytes: Uint8Array): string | undefined {
   return undefined;
 }
 
-/** What `stripVideoLocation` removed, for tests and the proof. */
+/** What `videoLocationPatches` removes, for tests and the proof. */
 export interface StripReport {
   blankedBoxes: string[];
   blankedTracks: number;
@@ -364,13 +389,14 @@ export interface StripReport {
 }
 
 /**
- * Returns a copy of an MP4 or QuickTime file with its location and device
- * metadata blanked, and what was removed. Throws `VideoPrepareError` when the
- * file can't be prepared safely.
+ * The patches that blank an MP4 or QuickTime file's location and device
+ * metadata, in ascending order and never overlapping, and what they remove.
+ * Throws `VideoPrepareError` when the file can't be prepared safely. The
+ * caller applies them and then runs `assertNoLocationText` on the result.
  */
-export async function stripVideoLocation(
-  file: Blob,
-): Promise<{ blob: Blob; report: StripReport }> {
+export async function videoLocationPatches(
+  file: VideoBytes,
+): Promise<{ patches: VideoPatch[]; report: StripReport }> {
   const boxes = await topLevelBoxes(file);
   const moovBox = boxes.find((b) => b.type === "moov");
   if (!moovBox) throw new VideoPrepareError("no moov");
@@ -381,8 +407,9 @@ export async function stripVideoLocation(
     throw new VideoPrepareError("moov too large");
   const fragmented = boxes.some((b) => b.type === "moof");
 
-  const moov = await readRange(file, moovBox.start, moovLength);
-  if (moov.byteLength !== moovLength) throw new VideoPrepareError("short read");
+  // A copy, because it is patched in place and the host may have answered
+  // with a view of bytes it still holds (`slice` on a Node Buffer is one too).
+  const moov = new Uint8Array(await readRange(file, moovBox.start, moovLength));
   const moovStart = moovBox.start;
   const report: StripReport = {
     blankedBoxes: [],
@@ -421,9 +448,12 @@ export async function stripVideoLocation(
   for (const box of boxes) {
     if (TOP_LEVEL_KEPT.has(box.type)) continue;
     const head = await readRange(file, box.start, 16);
-    const isLarge = new DataView(head.buffer).getUint32(0) === 1;
+    const isLarge =
+      new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(
+        0,
+      ) === 1;
     const headerLength = isLarge ? 16 : 8;
-    const patched = head.slice(0, headerLength);
+    const patched = new Uint8Array(head.subarray(0, headerLength));
     patched.set(FREE, 4);
     headerPatches.push({ offset: box.start, bytes: patched });
     zeroRanges.push({ start: box.start + headerLength, end: box.end });
@@ -438,9 +468,7 @@ export async function stripVideoLocation(
     (sum, r) => sum + (r.end - r.start),
     0,
   );
-  const blob = assemble(file, patches);
-  await assertNoLocationText(blob);
-  return { blob, report };
+  return { patches, report };
 }
 
 /** The container a video's bytes are, whatever its name says. */
@@ -462,7 +490,7 @@ const ISOBMFF_FIRST_BOXES = new Set([
  * the browser's type are a sender's word; a renamed MOV is still a MOV.
  */
 export async function sniffVideoContainer(
-  file: Blob,
+  file: VideoBytes,
 ): Promise<VideoContainer | null> {
   const head = await readRange(file, 0, 12);
   if (
@@ -488,11 +516,16 @@ const SCAN_CHUNK = 4 * 1024 * 1024;
  * location into one, but a WebM converted from a phone's MOV can carry its
  * tags (a Matroska `LOCATION`, or the Apple key), and then it is refused.
  */
-export async function assertNoLocationText(file: Blob): Promise<void> {
-  const overlap = Math.max(...LOCATION_TEXT.map((m) => m.length)) - 1;
+export async function assertNoLocationText(file: VideoBytes): Promise<void> {
+  if (file.find) {
+    const found = await file.find(VIDEO_LOCATION_TEXT);
+    if (found) throw new VideoPrepareError(`still names ${found}`);
+    return;
+  }
+  const overlap = Math.max(...VIDEO_LOCATION_TEXT.map((m) => m.length)) - 1;
   for (let offset = 0; offset < file.size; offset += SCAN_CHUNK) {
     const text = latin1(await readRange(file, offset, SCAN_CHUNK + overlap));
-    const found = LOCATION_TEXT.find((marker) => text.includes(marker));
+    const found = VIDEO_LOCATION_TEXT.find((marker) => text.includes(marker));
     if (found) throw new VideoPrepareError(`still names ${found}`);
   }
 }
@@ -506,15 +539,13 @@ function latin1(bytes: Uint8Array): string {
   return parts.join("");
 }
 
-type Patch = { start: number; end: number; bytes?: Uint8Array };
-
 function mergePatches(
   moovBox: BoxHeader,
   moov: Uint8Array,
   headers: { offset: number; bytes: Uint8Array }[],
   zeros: ByteRange[],
-): Patch[] {
-  const patches: Patch[] = [
+): VideoPatch[] {
+  const patches: VideoPatch[] = [
     { start: moovBox.start, end: moovBox.end, bytes: moov },
     ...headers.map((h) => ({
       start: h.offset,
@@ -530,7 +561,7 @@ function mergePatches(
     patches.push({ start: zero.start, end: zero.end });
   }
   patches.sort((a, b) => a.start - b.start);
-  const merged: Patch[] = [];
+  const merged: VideoPatch[] = [];
   for (const patch of patches) {
     const last = merged[merged.length - 1];
     if (last && patch.start < last.end) {
@@ -548,29 +579,31 @@ function mergePatches(
 
 const ZERO_CHUNK = new Uint8Array(1024 * 1024);
 
-function zeros(length: number): Uint8Array[] {
-  const parts: Uint8Array[] = [];
-  for (let left = length; left > 0; left -= ZERO_CHUNK.byteLength) {
-    parts.push(
-      left >= ZERO_CHUNK.byteLength ? ZERO_CHUNK : ZERO_CHUNK.subarray(0, left),
-    );
+/**
+ * The patches as bytes to write at offsets, in ascending order, for a host
+ * that changes its own copy of the file. A zeroed range comes in pieces of at
+ * most 1 MB, so a long one is never held in memory whole. The zeros are one
+ * shared buffer: write them out, never into them.
+ */
+export function videoPatchWrites(
+  patches: readonly VideoPatch[],
+): { offset: number; bytes: Uint8Array }[] {
+  const writes: { offset: number; bytes: Uint8Array }[] = [];
+  for (const patch of [...patches].sort((a, b) => a.start - b.start)) {
+    if (patch.bytes) {
+      writes.push({ offset: patch.start, bytes: patch.bytes });
+      continue;
+    }
+    for (let at = patch.start; at < patch.end; at += ZERO_CHUNK.byteLength) {
+      const length = Math.min(ZERO_CHUNK.byteLength, patch.end - at);
+      writes.push({
+        offset: at,
+        bytes:
+          length === ZERO_CHUNK.byteLength
+            ? ZERO_CHUNK
+            : ZERO_CHUNK.subarray(0, length),
+      });
+    }
   }
-  return parts;
-}
-
-/** Builds the output from untouched slices of the file and the patches. */
-function assemble(file: Blob, patches: Patch[]): Blob {
-  const parts: BlobPart[] = [];
-  let at = 0;
-  for (const patch of patches) {
-    if (patch.start > at) parts.push(file.slice(at, patch.start));
-    if (patch.bytes) parts.push(patch.bytes as Uint8Array<ArrayBuffer>);
-    else
-      parts.push(
-        ...(zeros(patch.end - patch.start) as Uint8Array<ArrayBuffer>[]),
-      );
-    at = patch.end;
-  }
-  if (at < file.size) parts.push(file.slice(at));
-  return new Blob(parts, { type: file.type });
+  return writes;
 }

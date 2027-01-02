@@ -5,7 +5,7 @@ import { look } from "../look/look";
  */
 export const pictureMarkLook = look({
   name: "picture-mark",
-  variants: { says: ["kind", "length"] },
+  variants: { says: ["kind", "length"], over: ["cover"] },
   parts: {
     frame: {
       base: {
@@ -26,6 +26,8 @@ export const pictureMarkLook = look({
           },
           length: { right: 1.5, borderRadius: "chip" },
         },
+        // The cover is its ground, and it stands clear of the cover's ring.
+        over: { cover: { bottom: 0.5, backgroundColor: "clear" } },
       },
     },
     words: {

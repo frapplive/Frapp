@@ -115,6 +115,8 @@ export const MESSAGE_WORDS = {
   notSentTo: (person: string) => `Not sent to ${person}`,
   /** The phone let go of a photo before it was up. */
   photoGone: "Not sent. One of its photos is no longer on this phone.",
+  /** Or of a video (#9544). */
+  videoGone: "Not sent. One of its videos is no longer on this phone.",
   retry: "Retry",
   discard: "Delete",
   /**
@@ -179,6 +181,7 @@ export const MESSAGE_WORDS = {
   /** The phone viewer's Share (#8280): the system's share sheet, with the photo. */
   photoShare: "Share",
   photoShareFailed: "Couldn't share the photo.",
+  videoShareFailed: "Couldn't share the video.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${placeOf(place, total)}`,
   /** The same, for a video's thumbnail (#8280). */
@@ -189,13 +192,18 @@ export const MESSAGE_WORDS = {
   filesFailed: (count: number) =>
     count === 1 ? "The file didn't load." : `The ${count} files didn't load.`,
   /**
-   * A message's photos and files, read in its row's label on the phone:
-   * "Photo", "3 photos, minutes.pdf". `files` is their names once read, or
-   * how many there are before.
+   * A message's photos, videos and files, read in its row's label on the
+   * phone: "Photo", "3 photos, Video, minutes.pdf". `files` is their names
+   * once read, or how many there are before.
    */
-  attached: (photos: number, files: number | readonly string[]) =>
+  attached: (
+    photos: number,
+    files: number | readonly string[],
+    videos: number = 0,
+  ) =>
     [
       photos === 0 ? null : photos === 1 ? "Photo" : `${photos} photos`,
+      videos === 0 ? null : videos === 1 ? "Video" : `${videos} videos`,
       typeof files === "number"
         ? files === 0
           ? null
@@ -541,8 +549,6 @@ export const SLASH_WORDS = {
 
 /** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
-  /** The phone's camera, in the plus under Photo (#6503). */
-  takePhoto: "Take a photo",
   /** The field's placeholder in a channel: "Message # Brothers". */
   channelPlaceholder: (name: string) => `Message # ${name}`,
   /** And in a direct conversation: "Message Maya Kim". */
@@ -571,10 +577,21 @@ export const COMPOSER_WORDS = {
     "You're offline. You can forward this once you're back online.",
   /** Said in place of the field where the member can't post (R15Messages). */
   readOnly: "Only some roles post here.",
-  /** The plus at the field's start, and its menu (R6Composer). */
+  /** The plus at the field's start, and web's menu (R6Composer). */
   add: "Add to the message",
   photo: "Photo",
   gif: "GIF",
+  /**
+   * The phone's photo library, where the keyboard is while the plus is open
+   * (#9544): its chips, and what makes it the whole screen and brings it
+   * back. `photos` is its name to a screen reader too.
+   */
+  camera: "Camera",
+  photos: "Photos",
+  showAll: "Show all photos",
+  done: "Done",
+  /** A video waiting in the phone's box, which has no file name: "Video 2". */
+  video: "Video",
   /** The plus where a GIF is all it holds: a thread's reply. */
   sendGif: "Send a GIF",
   /** A photo or file waiting in the box: "Remove beach.jpg". */
@@ -583,13 +600,14 @@ export const COMPOSER_WORDS = {
   uploading: (name: string) => `${name}, uploading`,
   /**
    * The tile holding a pick's place once the library or camera has closed,
-   * while its photos are still coming into the box. Photo's row says it too.
+   * while its photos are still coming into the box. Camera and Photos say it
+   * when pressed meanwhile.
    */
   photosComing: "Adding photos",
   /** The ring over it while it uploads, read with how far it has got. */
   uploadProgress: "Uploaded",
-  /** Send, greyed while a photo is still on its way up. */
-  stillUploading: "Photos uploading",
+  /** Send, greyed while a photo or a file is still on its way up. */
+  stillUploading: "Still uploading",
   /**
    * The error toast, and Send's reason, while photos or files that didn't
    * upload wait in the box with their retry marks (#8179, #8544).

@@ -213,11 +213,48 @@ export const UI_EVENTS = {
    * The phone's photo library or camera came back to a box that takes
    * photos. `box` is `chat`, `thread` or `ask`; `source` is `library` or
    * `camera`; `outcome` is `picked`, `cancelled`, `refused` or `blocked`;
-   * `count` is how many photos came back; `ms` runs from opening the picker
-   * to its photos reaching the box, so it holds the time spent choosing and
-   * the phone's copy of the photos after the picker closed.
+   * `count` is how many photos and videos came back, and `videos` how many of
+   * them were videos; `ms` runs from opening the picker to its photos
+   * reaching the box, so it holds the time spent choosing and the phone's
+   * copy of the photos after the picker closed.
+   *
+   * `inline` is true for the library that stands where the keyboard was
+   * (#9544), told once as it closes: its `count` is what was still picked by
+   * then, and `ms` how long it stood open.
    */
-  "photos-picked": ["box", "source", "outcome", "count", "ms"],
+  "photos-picked": [
+    "box",
+    "source",
+    "inline",
+    "outcome",
+    "count",
+    "videos",
+    "ms",
+  ],
+  /**
+   * The library that stands where the keyboard was couldn't be shown (#9544),
+   * so for the rest of this run the plus opens the phone's full-screen one.
+   * `box` as above; `reason` is the phone's own word for it. Told once a run.
+   */
+  "photo-library-unavailable": ["box", "reason"],
+  /**
+   * How the phone made a video ready to send (#9544): made smaller, or only
+   * cleaned of where it was filmed. `outcome` is `prepared`, `refused` (it
+   * won't be sent; `reason` is `unprepared`, `too-large`, `unreadable` or
+   * `no-module`), `failed` (another try may work; `reason` is the native
+   * call's error code) or `cancelled` (removed first). `way` is `shrunk` or
+   * `cleaned`; `ms` is how long it took, `bytes_before` and `bytes_after` the
+   * file's size, `seconds` its length.
+   */
+  "video-prepared": [
+    "outcome",
+    "reason",
+    "way",
+    "ms",
+    "bytes_before",
+    "bytes_after",
+    "seconds",
+  ],
   /**
    * One file didn't upload, whatever the reason (#8706); an upload its member
    * stopped is not one. On the phone it is also a picker or camera that threw,

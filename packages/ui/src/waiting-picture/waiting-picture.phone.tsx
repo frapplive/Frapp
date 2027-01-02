@@ -121,7 +121,7 @@ function UploadTile({
             contentFit="cover"
             accessible={false}
           />
-        ) : (
+        ) : upload.pictureComing ? null : (
           <View {...ui("file")}>
             <Symbol name="attachment" size="small" tint={color.textMuted} />
             <Text {...ui("fileName")} numberOfLines={1}>
@@ -130,8 +130,12 @@ function UploadTile({
           </View>
         )}
         <UploadCover {...drawn.cover} />
-        {upload.length && !drawn.cover.shows ? (
-          <PictureMark says="length" words={upload.length} />
+        {upload.length ? (
+          <PictureMark
+            says="length"
+            words={upload.length}
+            covered={Boolean(drawn.cover.shows)}
+          />
         ) : null}
       </Pressable>
       <PictureRemove

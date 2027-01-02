@@ -113,6 +113,31 @@ it("holds the photos' place while the phone copies them in", () => {
   ).toBeGreaterThan(0);
 });
 
+it("draws a pick still being copied out as a plain tile under its ring, not as a file", () => {
+  const coming = {
+    key: "p1",
+    name: "Photo 1",
+    picture: null,
+    status: "uploading" as const,
+    progress: 0,
+  };
+  const file = draw(PhoneTiles, { uploads: [coming], onRemove: vi.fn() });
+  expect(named(file, PhoneSymbol, "attachment")).toHaveLength(1);
+  const tile = draw(PhoneTiles, {
+    uploads: [{ ...coming, pictureComing: true }],
+    onRemove: vi.fn(),
+  });
+  expect(named(tile, PhoneSymbol, "attachment")).toHaveLength(0);
+  expect(words(tile)).toEqual([]);
+  expect(tile.findAllByType(PhoneRing)).toHaveLength(1);
+  // A screen reader still hears what it is.
+  expect(
+    tile.findAllByProps({
+      accessibilityLabel: COMPOSER_WORDS.uploading("Photo 1"),
+    }).length,
+  ).toBeGreaterThan(0);
+});
+
 describe("a waiting GIF", () => {
   // A press closes the hover word, which reads the window.
   beforeEach(() => vi.stubGlobal("window", globalThis));

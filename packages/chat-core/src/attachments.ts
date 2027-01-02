@@ -1,4 +1,4 @@
-import { isAllowedUploadMime } from "@repo/validation";
+import { contentTypeByExtension, isAllowedUploadMime } from "@repo/validation";
 
 /**
  * Which chat attachments draw as an image, for both clients (#2874).
@@ -72,6 +72,20 @@ export function viewableImageExtension(
 ): string | null {
   const base = baseType(contentType);
   return (base !== null && VIEWABLE_IMAGE_EXTENSIONS.get(base)) || null;
+}
+
+/**
+ * The same for a video a client plays ({@link isPlayableVideo}): the phone
+ * names the video it shares or saves by it.
+ */
+export function playableVideoExtension(
+  contentType: string | null,
+): string | null {
+  const base = baseType(contentType);
+  const found = Object.entries(contentTypeByExtension("video")).find(
+    ([, mime]) => mime === base,
+  );
+  return found ? found[0] : null;
 }
 
 /** One of a message's photos, as the phone's viewer and its Save read it. */
