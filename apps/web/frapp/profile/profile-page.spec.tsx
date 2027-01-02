@@ -1171,6 +1171,31 @@ describe("your More details (#7898 row 3)", () => {
     },
   );
 
+  it.each(WAYS_BACK)(
+    "%s gives the focus back to what opened the form",
+    async (_way, leave) => {
+      const user = userEvent.setup();
+      state.nickname = { shown: true, value: null };
+      open();
+      for (const name of ["Nickname: Add", "Major: Computer Science"]) {
+        screen.getByRole("button", { name }).focus();
+        await user.keyboard("{Enter}");
+        await leave();
+        await yourPage();
+        expect(screen.getByRole("button", { name })).toHaveFocus();
+      }
+      // Edit profile itself is behind the gear, whose menu went with it.
+      screen.getByRole("button", { name: "Profile settings" }).focus();
+      await user.keyboard("{Enter}{Enter}");
+      expect(shown().address).toBe("/profile?open=edit");
+      await leave();
+      await yourPage();
+      expect(
+        screen.getByRole("button", { name: "Profile settings" }),
+      ).toHaveFocus();
+    },
+  );
+
   it("waits for its save, and its X asks before typed words go", async () => {
     const user = userEvent.setup();
     state.fields = FIELDS;
@@ -1220,7 +1245,10 @@ describe("your More details (#7898 row 3)", () => {
   it("sets your nickname from its row, while the chapter shows them (#8231)", async () => {
     const user = userEvent.setup();
     state.nickname = { shown: true, value: null };
-    state.saveNickname.mockResolvedValue({ problem: null, saved: true });
+    state.saveNickname.mockImplementation(async (value: string) => {
+      state.nickname = { shown: true, value };
+      return { problem: null, saved: true };
+    });
     open();
     const details = screen.getByRole("list", { name: "About you" });
     await user.click(
@@ -1233,6 +1261,10 @@ describe("your More details (#7898 row 3)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.saveNickname).toHaveBeenCalledWith("Mayk");
     await yourPage();
+    // The row it was opened from, which says something else since.
+    expect(
+      screen.getByRole("button", { name: "Nickname: Mayk" }),
+    ).toHaveFocus();
   });
 
   it("keeps the form open with the line a refused nickname gets", async () => {

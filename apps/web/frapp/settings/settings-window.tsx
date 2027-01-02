@@ -165,6 +165,13 @@ const placeKey = (to: {
   item?: string;
 }) => [to.area, to.slug, to.view, to.item].join("|");
 
+/** The same for an address, `undefined` for one outside Settings. */
+function placeOf(href: string): string | undefined {
+  const { pathname, query } = partsOf(href);
+  const to = settingsAddress(pathname, query);
+  return to && placeKey(to);
+}
+
 export function SettingsWindow(props: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
@@ -191,7 +198,7 @@ export function SettingsWindow(props: {
   // it (#9423) and no page opens; the check's own notice says when it failed.
   const gateOpen = useGateOpen();
   const [typed, setTyped] = useState("");
-  // Bumped each time the list opens a page: pressing the page that's open
+  // Bumped each time the list or Search opens the page that's open already: it
   // goes back to its top even while one of its own pages shows, where the
   // address (and so the page's key) doesn't change.
   const [opening, setOpening] = useState(0);
@@ -268,9 +275,10 @@ export function SettingsWindow(props: {
   // A page, and each thing it opens (a role, a person's hours), opens at its
   // top, and where it was left once it is gone back to, in the window or from
   // a page outside it, which takes the window off the screen (#7605).
-  // `opening` sends the open page back to its top when the list opens it
-  // again. A layout effect, so a page drawn at once can still scroll to the
-  // row its address names (`ScrollToSetting`) after it.
+  // `opening` sends the open page back to its top when the list or Search
+  // opens it again; any other is a new place, and the one left keeps its own.
+  // A layout effect, so a page drawn at once can still scroll to the row its
+  // address names (`ScrollToSetting`) after it.
   const column = useRef<HTMLElement>(null);
   const place = `settings:${at}`;
   const { forget } = useLeftScroll();
@@ -306,8 +314,7 @@ export function SettingsWindow(props: {
       moves && {
         ...moves,
         go: (href, mode, to) => {
-          const next = partsOf(href);
-          const place = settingsAddress(next.pathname, next.query);
+          const place = placeOf(href);
           const was = now();
           const went = moves.go(href, mode, to);
           if (
@@ -315,9 +322,9 @@ export function SettingsWindow(props: {
             mode === "push" &&
             from &&
             place &&
-            next.pathname !== partsOf(was).pathname
+            partsOf(href).pathname !== partsOf(was).pathname
           ) {
-            keepOpener({ at: placeKey(place), from: was, to: from });
+            keepOpener({ at: place, from: was, to: from });
           }
           return went;
         },
@@ -352,6 +359,12 @@ export function SettingsWindow(props: {
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (coming ?? settingsPageBySlug(area, slug))?.title;
 
+  /** From the list or a search, which leaves no results up over the page. */
+  const openPage = (href: string) => {
+    setTyped("");
+    if (placeOf(href) === at) setOpening((count) => count + 1);
+    router.push(href);
+  };
   const closeButton = (
     <IconButton
       symbol="close"
@@ -372,10 +385,7 @@ export function SettingsWindow(props: {
       words={matchWords(typed)}
       onOpen={(href, opened) => {
         reportSearch(opened);
-        // A match on the page already open would otherwise leave its
-        // results up: the address doesn't change.
-        setTyped("");
-        router.push(href);
+        openPage(href);
       }}
     />
   ) : null;
@@ -463,11 +473,7 @@ export function SettingsWindow(props: {
                       userName={userName}
                       chapterName={chapterName}
                       onIntent={warmFor}
-                      onOpen={(next) => {
-                        setTyped("");
-                        setOpening((count) => count + 1);
-                        router.push(settingsPagePath(next));
-                      }}
+                      onOpen={(next) => openPage(settingsPagePath(next))}
                     />
                   )}
                   {oneColumn && !results ? failure : null}

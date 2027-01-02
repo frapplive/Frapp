@@ -47,6 +47,10 @@ describe("what a line opens", () => {
         target_type: "chapter_custom_field",
       }),
     ).toMatchObject({ home: { page: "members", view: "fields" }, item: "t1" });
+    // The email went, and the role is still there.
+    expect(
+      about({ action: "role_email_removed", target_type: "role" }),
+    ).toMatchObject({ home: { view: "role" }, item: "t1" });
     expect(about({ action: "chapter_profile_updated" })).toEqual({
       to: "page",
       home: { page: "chapter-profile" },
@@ -60,6 +64,10 @@ describe("what a line opens", () => {
     ).toEqual({ to: "member", userId: ETHAN });
     expect(
       about({ ...member, action: "member_renamed", actor_user_id: ETHAN }),
+    ).toEqual({ to: "member", userId: ETHAN });
+    // Its line is about the chapter, and names the new President.
+    expect(
+      about({ action: "presidency_transferred", diff: { user_id: ETHAN } }),
     ).toEqual({ to: "member", userId: ETHAN });
   });
 
@@ -76,6 +84,7 @@ describe("what a line opens", () => {
       about({ action: "president_orphaned", target_type: "member" }),
     ).toBeNull();
     expect(about({ action: "chapter_config_updated" })).toBeNull();
+    expect(about({ action: "presidency_transferred" })).toBeNull();
   });
 });
 

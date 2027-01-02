@@ -257,8 +257,11 @@ describe("Chapter › Chat", () => {
     // is this page.
     expect(await screen.findByText("The conversation c1")).toBeInTheDocument();
     expect(shown().address).toBe("/chat?channel=c1&pane=members");
+    expect(shown().from?.address).toMatch(/^\/settings\/chapter\/chat\?/);
     await goBack();
     expect(shown().address).toBe("/chat?channel=c1");
+    // The conversation's arrow goes back to this page too.
+    expect(shown().from?.address).toMatch(/^\/settings\/chapter\/chat\?/);
     await goBack();
     expect(screen.getByText("The settings of general")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Channels" }));

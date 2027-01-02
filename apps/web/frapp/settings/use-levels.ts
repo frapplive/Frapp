@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef } from "react";
 import type { SettingsPageView } from "@repo/hooks";
 import { addressWith } from "@/lib/address/address";
 import { useAddress } from "../shell/use-address";
+import { OpenedFromContext } from "./level-back";
 
 /** A page one of Settings' pages opens inside it, and which of its kind. */
 export type SettingsLevel = { view: SettingsPageView; item?: string };
@@ -24,6 +25,7 @@ export type OpenLevel = (view: SettingsPageView, item?: string) => void;
  */
 export function useLevels() {
   const { now, push, replace, closeTo } = useAddress();
+  const openedFrom = useContext(OpenedFromContext);
   const here = useRef(false);
   // In the layout pass, so an effect of a page drawn with this one, which
   // runs before this one's would, can already move it.
@@ -44,10 +46,16 @@ export function useLevels() {
       open,
       /** In place of the one open: what its form made. */
       become,
-      /** Up to `level`, or to the page itself. */
+      /**
+       * Out of the one open, by its arrow or because it is done with: to the
+       * page it was opened from (a role, from a line of Logs), else up to
+       * `level`, or to the page itself.
+       */
       back: (level?: SettingsLevel) => {
-        if (here.current) closeTo(addressWith(now(), addressing(level)));
+        if (!here.current) return;
+        if (openedFrom) openedFrom.onBack();
+        else closeTo(addressWith(now(), addressing(level)));
       },
     };
-  }, [now, push, replace, closeTo]);
+  }, [now, push, replace, closeTo, openedFrom]);
 }

@@ -15,6 +15,7 @@ import {
   searchSettings,
   settingWebPath,
   type SettingEntry,
+  type SettingHome,
   type SettingMatch,
   type SettingsArea,
   type SettingsPageId,
@@ -604,6 +605,22 @@ export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
   );
   return SETTINGS_PAGES.filter((page) => listed.has(page.id)).map((page) =>
     ctx.council ? { ...page, title: settingsPageTitle(page, ctx) } : page,
+  );
+}
+
+/**
+ * Whether this viewer has the page `home` names, and the list it opens inside
+ * it: someone who can order the pledge classes has Members and invites, and
+ * not its Member fields.
+ */
+export function hasSettingHome(
+  { page, view }: SettingHome,
+  ctx: SettingsPagesContext,
+): boolean {
+  const onPage = SETTINGS_INDEX.filter((entry) => entry.home.page === page);
+  const inView = onPage.filter((entry) => view && entry.home.view === view);
+  return (inView.length > 0 ? inView : onPage).some((entry) =>
+    listedHere(entry, ctx),
   );
 }
 

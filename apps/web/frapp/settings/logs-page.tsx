@@ -8,7 +8,7 @@ import {
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { oldSettingsWebPath } from "@repo/hooks/settings-old-links";
 import {
-  settingsPagesFor,
+  hasSettingHome,
   type SettingsPagesContext,
 } from "@repo/hooks/settings-pages";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
@@ -40,7 +40,6 @@ import { settingMark } from "@repo/hooks/settings-search";
  */
 export function LogsPage({ context }: { context: SettingsPagesContext }) {
   const openPerson = useOpenPerson();
-  const pages = settingsPagesFor(context);
   const logs = useChapterLogsSettings();
   if (!logs.access.reads) return <EmptyLine line={WORDS.cantOpen} />;
 
@@ -53,7 +52,7 @@ export function LogsPage({ context }: { context: SettingsPagesContext }) {
           openPerson({ userId, anchor, side: "bottom" }),
       };
     }
-    return about && pages.some(({ id }) => id === about.home.page)
+    return about && hasSettingHome(about.home, context)
       ? { href: oldSettingsWebPath(about) }
       : {};
   };

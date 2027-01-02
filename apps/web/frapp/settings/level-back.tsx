@@ -29,9 +29,13 @@ export const LevelComingContext = createContext<
 >(undefined);
 
 /**
- * The arrow of a page opened inside one of Settings' pages: back to where it
- * was opened from, else up one, to `to`.
+ * What a way out of a level is named for: the page it was opened from, else
+ * `to`, the one above it. `useLevels`' `back` goes where this says.
  */
+export const useLevelBackName = (to: string): string =>
+  useContext(OpenedFromContext)?.to ?? to;
+
+/** The arrow of a page opened inside one of Settings' pages. */
 export function LevelBack({
   to,
   onBack,
@@ -40,14 +44,13 @@ export function LevelBack({
   /** What a press is recorded under, where the label is built at runtime. */
   track?: string;
 }) {
-  const back = useContext(OpenedFromContext) ?? { to, onBack };
   return (
     <LinkButton
       ref={useContext(LevelArrowContext)}
-      label={back.to}
+      label={useLevelBackName(to)}
       symbol="back"
       track={track}
-      onClick={back.onBack}
+      onClick={onBack}
     />
   );
 }
