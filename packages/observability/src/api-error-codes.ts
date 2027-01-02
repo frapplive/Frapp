@@ -258,6 +258,18 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // button greys out once the list catches up.
   "task.not_nudgeable",
   "task.already_nudged",
+  // The bounty board (#9507): a bounty taken down or past its last day since
+  // the board loaded, its places filled or the member's times used up, a
+  // claim another key holder decided first, a proof missing the prospect the
+  // bounty asks for, a sent-back claim turned in again unchanged, and a step
+  // the board offered before the bounty changed shape.
+  "rush_bounty.ended",
+  "rush_bounty.full",
+  "rush_bounty.limit_reached",
+  "rush_bounty.claim_moved",
+  "rush_bounty.needs_prospect",
+  "rush_bounty.resubmit_needs_change",
+  "rush_bounty.wrong_step",
   // AI suggestions (#4309): one another officer decided first, one that
   // expired or whose source went away, a caller whose permission or access
   // changed since the list loaded, and a task accepted before its owner or

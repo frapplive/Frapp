@@ -30,6 +30,7 @@ import {
   roleOf,
   rulesOf,
   SHARES,
+  TILTS,
   type Colour,
   type Length,
   type Look,
@@ -111,7 +112,14 @@ const ringed = (outlineColor: string): PartStyle => ({
 
 /** The keys that become a style of another name, or several. */
 type Spread =
-  "text" | "typed" | "textWeight" | "paper" | "shadow" | "ring" | "overlap";
+  | "text"
+  | "typed"
+  | "textWeight"
+  | "paper"
+  | "shadow"
+  | "ring"
+  | "overlap"
+  | "tilt";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -179,6 +187,7 @@ const resolve = (
     shadow,
     ring,
     overlap,
+    tilt,
     ...style
   }: Style,
   accent: Accent,
@@ -191,6 +200,7 @@ const resolve = (
   ...(shadow && castBy(shadow)),
   ...(ring && ringed(colour(ring, accent))),
   ...(overlap && { marginLeft: -space[overlap] }),
+  ...(tilt && { transform: [{ rotate: TILTS[tilt] }] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,
