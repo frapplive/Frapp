@@ -165,10 +165,9 @@
 //   owner on his decision card ("Add it, without asking again"), so it moved
 //   only the Privacy pin.
 //   Saying that Frapp Intelligence reads pictures of uploaded coursework pages
-//   before the names on them are covered (2027-01-02, #9546) is put to the
-//   owner as non-material, pending his ruling, so it moved only the Privacy
-//   pin. If he rules it material, the page's date and VERSION_DUE_ONCE_LIVE
-//   move too.
+//   before the names on them are covered (2027-01-02, #9546) was ruled
+//   non-material by the owner on his decision card ("No, just update the
+//   page"), so it moved only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
