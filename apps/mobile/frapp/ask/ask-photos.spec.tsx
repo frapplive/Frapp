@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { timing } from "@repo/theme/phone";
 
 const state = vi.hoisted(() => ({
   pick: null as unknown,
@@ -16,7 +17,10 @@ vi.mock("@repo/hooks", () => ({
 }));
 vi.mock("@/lib/camera-settings", () => ({ offerCameraSettings: vi.fn() }));
 vi.mock("@/lib/chat/attachment-upload", () => ({
-  pickPhotos: async () => state.pick,
+  pickPhotos: async (_options: unknown, _limit: number, opened: () => void) => {
+    opened();
+    return state.pick;
+  },
   takeChatPhoto: async () => state.pick,
   preparePickedPhoto: async (photo: { previewUri: string }) => {
     state.prepared.push(photo.previewUri);
@@ -81,11 +85,19 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
       tree = create(<Probe photos={photos} onRefused={vi.fn()} />);
     });
     let picked: Promise<string | null> = Promise.resolve(null);
+    vi.useFakeTimers();
     await act(async () => {
       picked = seen!.pick("library");
     });
-    // A tile holds the photos' place until they land.
+    // Send waits from the press; a tile holds the photos' place only once the
+    // library is over the field.
     expect(seen!.pending).toBe(true);
+    expect(seen!.coming).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(timing.pickerCoversBox);
+    });
+    vi.useRealTimers();
+    expect(seen!.coming).toBe(true);
     await act(async () => {
       land({
         status: "picked",
@@ -94,12 +106,32 @@ describe("Ask's photo pick on the phone (Paul, 2026-12-19: slow to show)", () =>
       await picked;
     });
     expect(seen!.pending).toBe(false);
+    expect(seen!.coming).toBe(false);
     expect(seen!.landed).toBe(1);
     // On the field from the picker's own file, before anything is encoded.
     expect(added.map((photo) => photo.url)).toEqual(["file:///a.heic"]);
     expect(state.prepared).toEqual([]);
     await expect(added[0]!.upload()).resolves.toBe("ask/a-small.jpg");
     expect(state.prepared).toEqual(["file:///a.heic"]);
+  });
+
+  it("never shows a tile for a library cancelled, however long after", async () => {
+    const { photos, added } = photosOf();
+    state.pick = { status: "cancelled" };
+    await act(async () => {
+      tree = create(<Probe photos={photos} onRefused={vi.fn()} />);
+    });
+    vi.useFakeTimers();
+    await act(async () => {
+      await seen!.pick("library");
+    });
+    act(() => {
+      vi.advanceTimersByTime(timing.pickerCoversBox * 2);
+    });
+    vi.useRealTimers();
+    expect(seen!.coming).toBe(false);
+    expect(seen!.pending).toBe(false);
+    expect(added).toEqual([]);
   });
 
   it("takes a photo the gate turns away off the field, and says why", async () => {

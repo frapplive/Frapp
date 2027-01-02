@@ -34,10 +34,10 @@ const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
  * in its middle that fills with what has gone up; once it is in, both fade.
  * Send stays grey until every one is in (the shared composer model).
  *
- * While the library or the camera is open, and while the phone copies the
- * photos out of it after it closes, one grey tile with its ring at its start
- * holds their place at the end (`pending`; Paul, 2026-12-19: the pick was
- * slow to show). The ring stays still, as every wait does.
+ * While the phone copies picked photos out of the library after it closes, one
+ * grey tile with its ring at its start holds their place at the end
+ * (`pending`; Paul, 2026-12-19: the pick was slow to show). The ring stays
+ * still, as every wait does.
  */
 export function UploadTiles({
   uploads,
