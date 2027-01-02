@@ -795,8 +795,8 @@ describe("a picker", () => {
     await draw(
       <Picker label="Role" value={null} onChange={vi.fn()} options={roles} />,
     );
-    expect(drawnStyle(pressable("Role, ")).borderColor).toBe(color.fieldEdge);
-    act(() => pressable("Role, ").props.onPress());
+    expect(drawnStyle(pressable("Role")).borderColor).toBe(color.fieldEdge);
+    act(() => pressable("Role").props.onPress());
     // Its list scrolls under a light indicator on the dark sheet (#6721).
     const lists = tree!.root.findAllByType(FlatList);
     expect(lists.length).toBeGreaterThan(0);
