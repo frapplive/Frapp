@@ -70,6 +70,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Turning off Tasks or Events stops their reminders too.",
       "Recruitment has a bounty board.",
       "Who can see or read a channel, file, folder or set of minutes is now called Permissions.",
+      "Folders deep in a connected Google Drive now show up in Resources.",
+      "Officers can drag a whole channel category to a new place, and undo any move.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",
