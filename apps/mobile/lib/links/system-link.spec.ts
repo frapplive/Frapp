@@ -75,6 +75,12 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
       "/resources?view=backwork",
       "nearest",
     ],
+    // A Backwork file has no screen here, and its id is no document's.
+    [
+      "/documents?view=backwork&document=b1",
+      "/resources?view=backwork",
+      "asked",
+    ],
     // An older link asked for the whole page, which no address does now.
     ["/events?view=tasks&full=1", "/tasks", "asked"],
     // These share a path with a phone route from before the flip, which would

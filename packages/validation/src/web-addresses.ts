@@ -1,5 +1,6 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
+  BACKWORK_VIEW,
   COUNCIL_EVENT_PARAM,
   COUNCIL_VISIT_PARAM,
   DOCUMENTS_VIEW_PARAM,
@@ -311,6 +312,8 @@ export interface PhoneAddress {
 export interface FrappAddress {
   /** The parameters that pick this screen: every one present and non-empty. */
   when: readonly string[];
+  /** Those of `when` that pick it only at the named value: `view=backwork`. */
+  whenAt?: Readonly<Record<string, string>>;
   /** The expo-router pathname: `/resource-file`. */
   pathname: string;
   /** Web parameter name → the screen's parameter name. */
@@ -605,6 +608,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       // screen for: the link opens Backwork.
       {
         when: [P.documents.view, P.documents.document],
+        whenAt: { [P.documents.view]: BACKWORK_VIEW },
         pathname: "/resources",
         params: { [P.documents.view]: "view" },
         implied: [P.documents.document],
@@ -1131,8 +1135,12 @@ export function frappAddressFor(
       query.set(name, value);
     } else if (value.trim()) query.set(name, value.trim());
   }
-  const target = row.frapp.find((candidate) =>
-    candidate.when.every((name) => query.has(name)),
+  const target = row.frapp.find(
+    (candidate) =>
+      candidate.when.every((name) => query.has(name)) &&
+      Object.entries(candidate.whenAt ?? {}).every(
+        ([name, value]) => query.get(name) === value,
+      ),
   );
   if (!target) return null;
   const known = new Set([
