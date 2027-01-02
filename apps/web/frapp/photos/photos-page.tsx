@@ -36,7 +36,7 @@ import { NewButton, PaneHeader } from "../ui/pane-header";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast } from "@repo/ui/web/toast";
-import { AddPhotosPane } from "./add-photos";
+import { AddPhotosPane, useDropGoneAlbums } from "./add-photos";
 import type { AlbumTitleAsk } from "@repo/hooks/use-album-title-form";
 import { AlbumTitleDialog, ConfirmDialog } from "./album-dialogs";
 import { AlbumPane } from "./album-pane";
@@ -114,6 +114,13 @@ function AlbumsPage() {
   const listed = albumsQuery.data?.find((album) => album.id === openId) ?? null;
   const gone = useGoneAfterRecheck(openId, albumsQuery, (data, id) =>
     data.some((album) => album.id === id),
+  );
+  // Only a settled read says so: the last one can be from before an album
+  // was made.
+  useDropGoneAlbums(
+    albumsQuery.isFetching || albumsQuery.isError
+      ? null
+      : (albumsQuery.data?.map((album) => album.id) ?? null),
   );
   // An album whose own read answered 404 (deleted elsewhere while this list
   // still held it) is as dead as one the list doesn't hold.

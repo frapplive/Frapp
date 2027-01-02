@@ -17,9 +17,10 @@ import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { Link } from "@repo/ui/web/page-move";
 
-const { toast, mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(
-  () => ({
+const { toast, clearFailure, mockMint, mockConfirm, mockInvalidate, state } =
+  vi.hoisted(() => ({
     toast: vi.fn(),
+    clearFailure: vi.fn(),
     mockMint: vi.fn(),
     mockConfirm: vi.fn(),
     mockInvalidate: vi.fn(),
@@ -29,8 +30,7 @@ const { toast, mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(
       every: {} as object,
       data: {} as object,
     },
-  }),
-);
+  }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
@@ -56,6 +56,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+  clearFailure,
 }));
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
@@ -344,8 +345,11 @@ describe("Import a folder", () => {
     await closed();
     await reopen();
     expect(await screen.findByText("Didn't import")).toBeInTheDocument();
+    clearFailure.mockClear();
     await answer("Done");
     await closed();
+    // The offer to try them again goes with them.
+    expect(clearFailure).toHaveBeenCalledWith("folder-import: not imported");
     await reopen();
     expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
   });

@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { StatusSymbolName } from "@repo/validation";
 import { keptKey } from "./kept-drafts";
-import { keptPickedFiles } from "./picked-files";
+import { keptPickedFiles, useDropGonePicks } from "./picked-files";
 import { useCountsAsUnsaved } from "./unsaved-guard";
 import { useClientScopeIfAny } from "./use-frapp-client";
 
@@ -74,6 +74,11 @@ export const UPLOAD_WORDS = {
   /** Web only (#7900): the phone has no folder picker. */
   importFolder: "Import a folder",
   folder: "Folder",
+  /** Why a file wasn't sent: what it was picked for was deleted. */
+  folderGone: "That folder is gone",
+  /** Over the folder it goes to instead, `null` for the top. */
+  folderGoneTo: (to: string | null) =>
+    `That folder is gone, so files go to ${to ?? "the top of Resources"}.`,
   files: "Files",
   noFiles: "No files yet",
   remove: (name: string) => `Remove ${name}`,
@@ -105,6 +110,7 @@ export const UPLOAD_WORDS = {
   /** Google Drive file by link (`chapter-docs.md` § Google Drive file by link). */
   driveLink: "Google Drive file by its link",
   driveLinkPlaceholder: "Paste a Docs, Sheets, Slides or Drive link",
+  driveLinkUnmet: "Paste a Drive link",
   driveLinkAdd: "Add",
   driveLinkAdded: (title: string) => `Added ${title}`,
   driveLinkShare: (email: string) =>
@@ -268,7 +274,36 @@ const keptQueues = keptPickedFiles(makeUploadQueue<unknown>);
 
 function keptQueue<F>(key: string): UploadQueue<F> {
   // A key is one form's, which only ever puts its own kind of file in.
-  return keptQueues(key) as unknown as UploadQueue<F>;
+  return keptQueues.of(key) as unknown as UploadQueue<F>;
+}
+
+/**
+ * Brings what was picked for a folder that has gone to `home`, the place
+ * Upload opens on without it (`""` is the top), to wait there for the next
+ * press. With no `home` the member may add a file nowhere, and it goes.
+ *
+ * `there` is every folder's id, null until they are read. `onMoved` is told
+ * which folder it was, and whether any of its files came.
+ */
+export function useUploadsOfGoneFolders(
+  there: readonly string[] | null,
+  home: string | undefined,
+  onMoved: (id: string, files: boolean) => void,
+): void {
+  const { userId, chapterId } = useClientScopeIfAny();
+  useDropGonePicks(keptQueues, "upload", there, {
+    waits: (queue) => queue.now().sending,
+    takeOver: (queue, id) => {
+      if (home === undefined) return;
+      const unsent = queue.now().rows.filter(isUnsent);
+      if (unsent.length > 0) {
+        keptQueues
+          .of(keptKey(userId, chapterId, `upload:${home}`))
+          .add(unsent.map(({ name, file }) => ({ name, file })));
+      }
+      onMoved(id, unsent.length > 0);
+    },
+  });
 }
 
 /**
@@ -281,9 +316,9 @@ function keptQueue<F>(key: string): UploadQueue<F> {
  * is over ("Uploaded 3 files"), or null when there was nothing to send. The
  * form may have gone by then, so it is said in a toast.
  *
- * `keep` names the place the files are picked for, and keeps the queue when
- * the form goes: web's, whose pane something else can take. Left out, the
- * queue goes with its screen.
+ * `keep` is the id of the folder the files are picked for (`""` is the top),
+ * and keeps the queue when the form goes: web's, whose pane something else
+ * can take. Left out, the queue goes with its screen.
  */
 export function useResourceUploadQueue<F>(send: SendUpload<F>, keep?: string) {
   const { userId, chapterId } = useClientScopeIfAny();

@@ -367,7 +367,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
         <Button
           label={UPLOAD_WORDS.driveLinkAdd}
           pending={addLink.isPending}
-          unmet={trimmed ? null : UPLOAD_WORDS.driveLinkPlaceholder}
+          unmet={trimmed ? null : UPLOAD_WORDS.driveLinkUnmet}
           onPress={add}
         />
       </View>

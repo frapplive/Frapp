@@ -1,12 +1,13 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   type UploadRowState,
   type UploadRun,
   uploadSummary,
   useResourceUploadQueue,
+  useUploadsOfGoneFolders,
 } from "./resource-upload";
 
 describe("useResourceUploadQueue", () => {
@@ -188,7 +189,10 @@ it("counts as unsaved while a picked file isn't up yet, and not for one it won't
 });
 
 describe("a kept queue", () => {
-  afterEach(dropAllKeptDrafts);
+  afterEach(() => {
+    cleanup();
+    dropAllKeptDrafts();
+  });
 
   const open = (
     place: string,
@@ -264,5 +268,61 @@ describe("a kept queue", () => {
       expect(await run).toBeNull();
     });
     expect(sent).toEqual(["a"]);
+  });
+
+  const filed = (name: string) => ({ name, file: name });
+  const names = (place: string) =>
+    open(place).result.current.rows.map(({ name, state }) => [name, state]);
+
+  it("hands a deleted folder's unsent files to where Upload opens without it", async () => {
+    const picked = open("gone", async (file) => (file === "b" ? "No" : null));
+    act(() => picked.result.current.add([filed("a"), filed("b")]));
+    await act(async () => void (await picked.result.current.start("gone")));
+    act(() => picked.result.current.add([filed("c")]));
+    const top = open("");
+    act(() => top.result.current.add([filed("d")]));
+    const moved = vi.fn();
+    const { rerender } = renderHook(
+      (there: string[] | null) => useUploadsOfGoneFolders(there, "", moved),
+      { initialProps: null as string[] | null },
+    );
+    rerender(["gone"]);
+    expect(moved).not.toHaveBeenCalled();
+    rerender(["other"]);
+    expect(moved).toHaveBeenCalledExactlyOnceWith("gone", true);
+    expect(names("")).toEqual([
+      ["d", "waiting"],
+      ["b", "waiting"],
+      ["c", "waiting"],
+    ]);
+    expect(names("gone")).toEqual([]);
+  });
+
+  it("lets go of them for a member who may add a file nowhere", () => {
+    const picked = open("gone");
+    act(() => picked.result.current.add([filed("a")]));
+    expect(hasUnsavedWork()).toBe(true);
+    renderHook(() => useUploadsOfGoneFolders([], undefined, () => {}));
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it("leaves them while they are sent, and hands on what is left after", async () => {
+    let release: () => void = () => {};
+    const { result } = open("gone", async () => {
+      await new Promise<void>((done) => (release = done));
+      return "That folder is gone";
+    });
+    act(() => result.current.add([filed("a")]));
+    let run: Promise<UploadRun | null> = Promise.resolve(null);
+    act(() => {
+      run = result.current.start("gone");
+    });
+    renderHook(() => useUploadsOfGoneFolders([], "", () => {}));
+    expect(names("")).toEqual([]);
+    await act(async () => {
+      release();
+      expect(await run).toMatchObject({ failed: true });
+    });
+    expect(names("")).toEqual([["a", "waiting"]]);
   });
 });

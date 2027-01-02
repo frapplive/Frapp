@@ -89,6 +89,27 @@ export function useRereadFolders() {
   return async () => ({ data: (await refetch()).data?.folders });
 }
 
+/**
+ * What a folder is called as this is asked, by its id: `null` for the top,
+ * `undefined` for one that has gone. A file is filed by its folder's name,
+ * and a folder can be renamed between its being picked and the file going up.
+ */
+export function useFolderNameNow() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return async (id: string | null): Promise<string | null | undefined> => {
+    if (id === null) return null;
+    const read = documentsSummaryQuery(client, chapterId);
+    const summary = await queryClient.fetchQuery(read).catch((error) => {
+      const kept = queryClient.getQueryData(read.queryKey);
+      if (!kept) throw error;
+      return kept;
+    });
+    return summary.folders.find((folder) => folder.id === id)?.name;
+  };
+}
+
 /** The read useDocuments makes, for a screen that loads it ahead (#7607). */
 export function documentsQuery(
   client: FrappClient,

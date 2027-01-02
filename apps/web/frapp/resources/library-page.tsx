@@ -48,6 +48,7 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
+import { useBringUploadsHome } from "./upload-settings";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
@@ -85,6 +86,7 @@ export function LibraryPage({
   const mayStartMinutes = startsMinutes(access);
   const keptAccess = useShellLook().access;
   const data = useResourcesData();
+  useBringUploadsHome(data);
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
   const files = usePlaceFiles(
@@ -153,7 +155,7 @@ export function LibraryPage({
     setMinutesFilter,
   );
 
-  const upload = () => menu.uploadTo(place?.folder?.name ?? folderParam);
+  const upload = () => menu.uploadTo(place?.key ?? folderParam);
   const newMinutes = () => router.push(NEW_MINUTES_PATH);
 
   // The page's own buttons are drawn by what this device kept while the names

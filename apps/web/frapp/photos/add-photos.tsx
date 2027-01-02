@@ -59,6 +59,7 @@ import {
   bothPicks,
   countPicks,
   useAlbumAdds,
+  useDropGoneAlbumAdds,
   type AlbumPicks,
   type LocalUpload,
 } from "./album-adds";
@@ -69,6 +70,11 @@ import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 const PICK_REFUSED = "add-photos: pick refused";
 /** Photos that didn't reach the album, taken down as they are sent again. */
 const ADD_FAILED = "add-photos: failed";
+
+/** Lets go of what was picked for an album that isn't among `albums`. */
+export function useDropGoneAlbums(albums: readonly string[] | null): void {
+  useDropGoneAlbumAdds(albums, () => clearFailure(ADD_FAILED));
+}
 
 type Source = "upload" | "channel";
 

@@ -203,7 +203,10 @@ export function useResourceMenu(
       menu.fileAction(doc, action, {
         open: (file) => router.push(fileHref(file)),
         download,
-        access: (file) => router.push(accessPath(file.id, file.folder ?? null)),
+        access: (file) =>
+          router.push(
+            accessPath(file.id, menuFolderOf(index, file)?.id ?? null),
+          ),
         newVersion: (file) => {
           versionOf.current = file;
           versionInput.current?.click();
@@ -212,7 +215,7 @@ export function useResourceMenu(
     );
   };
 
-  /** Upload into a folder. */
+  /** Upload into a folder, by its key. */
   const uploadTo = (folder: string | null) => router.push(uploadPath(folder));
 
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
@@ -228,8 +231,8 @@ export function useResourceMenu(
       (action) =>
         menu.folderAction(place, action, {
           open: (at) => router.push(placePath(at)),
-          uploadHere: (folder) => uploadTo(folder.name),
-          access: (folder) => router.push(accessPath(folder.id, folder.name)),
+          uploadHere: (folder) => uploadTo(folder.id),
+          access: (folder) => router.push(accessPath(folder.id)),
         }),
     );
 
@@ -262,9 +265,7 @@ export function useResourceMenu(
         onClose={menu.close}
         onMade={(folder, openAccess) =>
           router.push(
-            openAccess
-              ? accessPath(folder.id, folder.name)
-              : folderPath(folder.name),
+            openAccess ? accessPath(folder.id) : folderPath(folder.id),
           )
         }
       />

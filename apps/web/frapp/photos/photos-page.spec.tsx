@@ -8,12 +8,14 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import type { PhotoAlbum } from "@repo/hooks";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import {
   KeptShellContextProvider,
   type KeptShell,
 } from "@repo/hooks/kept-shell";
+import { pickedFiles } from "@repo/hooks/picked-files";
 import { EMPTY_PLACES, PHOTOS_COPY } from "@repo/validation";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { Link } from "@repo/ui/web/page-move";
@@ -34,6 +36,7 @@ const state = vi.hoisted(() => ({
     error: null as unknown,
   },
   refetch: vi.fn(() => Promise.resolve()),
+  fetching: false,
   deleteAlbum: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
@@ -53,7 +56,7 @@ vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
   usePhotoAlbums: ({ enabled = true }: { enabled?: boolean } = {}) => ({
     ...state.albums,
     ...(enabled ? null : { data: undefined, isPending: true }),
-    isFetching: false,
+    isFetching: state.fetching,
     fetchStatus: "idle",
     refetch: state.refetch,
   }),
@@ -140,6 +143,7 @@ beforeEach(() => {
   state.update.mockReset().mockResolvedValue({});
   state.remove.mockReset().mockResolvedValue({});
   state.refetch.mockClear();
+  state.fetching = false;
   state.kind = "chapter";
   state.albumRead = {
     data: undefined,
@@ -685,6 +689,42 @@ describe("an album (#7694)", () => {
     fireEvent.pointerDown(surface, { clientX: 300, clientY: 100 });
     fireEvent.pointerUp(surface, { clientX: 150, clientY: 110 });
     expect(within(viewer).getByText("2 of 3")).toBeInTheDocument();
+  });
+});
+
+describe("photos picked for an album", () => {
+  const client = new QueryClient();
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <PathnameContext value="/photos">
+        <SearchParamsContext
+          value={new URLSearchParams(window.location.search)}
+        >
+          <PhotosPage />
+        </SearchParamsContext>
+      </PathnameContext>
+    </QueryClientProvider>
+  );
+
+  it("go with it once the albums are read without it", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:local");
+    URL.revokeObjectURL = vi.fn();
+    setAddress("/photos?album=a&panel=add");
+    const { rerender } = render(page());
+    await userEvent.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(["x"], "formal.png", { type: "image/png" }),
+    );
+    expect(pickedFiles()).toBe(1);
+    // A read still on its way can be from before an album was made.
+    state.albums.data = [album("b", "Big little reveal")];
+    state.fetching = true;
+    rerender(page());
+    expect(pickedFiles()).toBe(1);
+    state.fetching = false;
+    rerender(page());
+    await waitFor(() => expect(pickedFiles()).toBe(0));
+    expect(hasUnsavedWork()).toBe(false);
   });
 });
 
