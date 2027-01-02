@@ -302,13 +302,17 @@ export const wasStoodAt = (): boolean => stoodHere;
  */
 let arriving: (() => void) | null = null;
 
+/** Whether the shell is there to see a step land (`followHistory`). */
+let following = false;
+
 /**
  * Whether a step is on its way, where `move` runs once it has landed: what
  * the member opens meanwhile, or a save that answers, is a move from there.
+ * On a page outside the shell nothing would run it, so it isn't kept waiting.
  */
 function afterLanding(move: () => void): boolean {
   const then = arriving;
-  if (!then) return false;
+  if (!then || !following) return false;
   arriving = () => {
     then();
     move();
@@ -405,6 +409,7 @@ export function onBack(then: () => void): () => void {
 
 /** Follows Back and Forward. Returns how to stop. */
 export function followHistory(): () => void {
+  following = true;
   current = readEntry();
   offEmptyLarge();
   const onPop = () => {
@@ -431,6 +436,7 @@ export function followHistory(): () => void {
   };
   window.addEventListener("popstate", onPop);
   return () => {
+    following = false;
     arriving = null;
     stoodHere = false;
     window.removeEventListener("popstate", onPop);

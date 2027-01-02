@@ -362,6 +362,8 @@ describe("an album read a page at a time", () => {
     };
     view.rerender(pane());
     expect(screen.queryByRole("dialog", { name: "Spring formal" })).toBeNull();
+    // By a step back, which lands a moment later.
+    await waitFor(() => expect(window.location.search).toBe("?album=a"));
   });
 
   it("opens a photo among all of them", async () => {

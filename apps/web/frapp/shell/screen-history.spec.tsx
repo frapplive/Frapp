@@ -1,12 +1,13 @@
 import { act, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { setAddress } from "@/tests/address-search-params";
 import { goBack, goForward, inShell, shown } from "@/tests/in-shell";
 import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import { Link, useRouter } from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { finishOwn, leave, openLarge } from "./screen-history";
+import { finishOwn, leave, moveTo, openLarge } from "./screen-history";
 import {
   showInstead,
   useAddress,
@@ -522,4 +523,18 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
       expect(chain()).toEqual(["/settings", "/chat"]);
     }
   });
+});
+
+it("doesn't wait for a step back to land outside the shell, which is what sees it", async () => {
+  setAddress("/photos?album=a");
+  const to = (href: string, mode: "push" | "replace") =>
+    moveTo(href, { key: null, mode });
+  to("/photos?album=a&photo=p1", "push");
+  const landed = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  to("/photos?album=a", "replace");
+  await landed;
+  to("/photos?album=a&photo=p2", "push");
+  expect(window.location.search).toBe("?album=a&photo=p2");
 });
