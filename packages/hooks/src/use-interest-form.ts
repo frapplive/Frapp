@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { errorCopy, MemberFacingError } from "./error-copy";
 import { rushKeys } from "./rush-keys";
@@ -53,6 +58,13 @@ export function useInterestFormSettings(options?: { enabled?: boolean }) {
   });
 }
 
+/** One chapter's settings writes, which wait for each other. */
+const writesOf = (chapterId: string | null) =>
+  `interest-form:${chapterId ?? "none"}`;
+
+/** What `useUpdateInterestForm`'s writes are found by. */
+const UPDATE = "update";
+
 /**
  * Every settings write answers the whole settings view, which replaces the
  * cached one, so a switch, the blurb and the QR list stay in step. They go
@@ -73,7 +85,7 @@ function useSettingsWrite<V>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["interest-form", key],
-    scope: { id: `interest-form:${chapterId ?? "none"}` },
+    scope: { id: writesOf(chapterId) },
     mutationFn: (value: V) =>
       write(
         client,
@@ -96,7 +108,7 @@ export type InterestFormChange =
   | ((questions: readonly InterestFormQuestion[]) => InterestFormUpdate);
 
 /** The form's questions; none for a chapter that has no form. */
-export const questionsOf = (
+const questionsOf = (
   settings: InterestFormSettings | undefined,
 ): InterestFormQuestion[] => settings?.form?.questions ?? [];
 
@@ -110,10 +122,38 @@ function bodyOf(
   return change(questionsOf(settings));
 }
 
+/**
+ * The form's questions with every change still on its way already made, so one
+ * just added is in the list, and a second is made beside it.
+ */
+export function useInterestFormQuestions(
+  settings: InterestFormSettings | undefined,
+): InterestFormQuestion[] {
+  const scope = writesOf(useActiveChapterId());
+  const coming = useMutationState({
+    filters: {
+      mutationKey: ["interest-form", UPDATE],
+      status: "pending",
+      predicate: ({ options }) => options.scope?.id === scope,
+    },
+    select: ({ state }) => state.variables as InterestFormChange,
+  });
+  return coming.reduce((questions, change) => {
+    try {
+      const { questions: changed } =
+        typeof change === "function" ? change(questions) : change;
+      return changed ?? questions;
+    } catch {
+      // It can't be made to this list, and will say so when its turn comes.
+      return questions;
+    }
+  }, questionsOf(settings));
+}
+
 /** Open or close, blurb, questions, the referrer question, contacts. */
 export function useUpdateInterestForm() {
   return useSettingsWrite<InterestFormChange>(
-    "update",
+    UPDATE,
     async (client, change, settings) => {
       const { data, error } = await client.PATCH("/v1/rush/interest-form", {
         body: bodyOf(change, settings),

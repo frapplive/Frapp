@@ -221,6 +221,9 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
           },
           state.formFailed,
         ),
+  // No save is ever still out here: the model's own spec holds those.
+  useInterestFormQuestions: (settings?: { form?: { questions: unknown[] } }) =>
+    settings?.form?.questions ?? [],
   // A change to the questions is told the list as it is when it is sent.
   useUpdateInterestForm: () =>
     mutation((change) =>

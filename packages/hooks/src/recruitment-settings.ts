@@ -39,8 +39,8 @@ import { useChannels } from "./use-chat";
 import { useMembers } from "./use-members";
 import {
   interestFormErrorCopy,
-  questionsOf,
   useAddInterestFormLabel,
+  useInterestFormQuestions,
   useInterestFormSettings,
   useRemoveInterestFormLabel,
   useReplaceInterestForm,
@@ -645,7 +645,7 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
   );
   const settings = shows === "read" ? query.data : undefined;
   const form = settings?.offered ? settings.form : null;
-  const questions = questionsOf(settings);
+  const questions = useInterestFormQuestions(settings);
   /**
    * Saves the list as `change` leaves it, `false` while that holds a question
    * that isn't ready: the server takes only a list that is.
