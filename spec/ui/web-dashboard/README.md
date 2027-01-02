@@ -107,31 +107,52 @@ Who sees the page, and what the phone shows: [`settings/README.md` § Plan and b
 ### Update the desktop app (inside the app)
 - A current copy gets only Restart to update once an update is waiting. An older copy gets a download link instead, because its own updating may be what failed.
 
+## What opens where
+
+A press says what the member wants to do, and that decides where it opens ([#9526](https://github.com/frapplive/Frapp/issues/9526), 2027-01-01). Comparables: Linear and Asana open a record beside its list, Notion reads a page at the side or in the middle, and Slack keeps a thread beside its channel.
+
+- **To check or tick something, it opens at the side** and the page stays in the middle: an event, a task, a prospect, a suggestion, your Profile, Permissions, Upload, the hours waiting for approval.
+- **To read or write something, it takes the middle** and the page it was pressed on moves to the side: minutes, a file, an album, a transcript, an event's form, a form's responses.
+- **A person is a small card** hung from what was pressed, and **a question is a box** over the page (Log hours, Invite). Neither moves the address.
+- **A place takes the whole page**, and only a place changes which sidebar row is lit. A place has no X: there is nothing under it to close to.
+- **Settings is a window** over the page, which stays drawn behind it.
+
+What an address opens, and where, is one table, [`opens-as.ts`](../../../apps/web/frapp/shell/opens-as.ts). A page never decides it. Only a conversation can go either way, so its press says which: at the side from someone's card, a forward or Send in chat, in the middle from a search or an answer's source.
+
+- **Never more than two pages at once.** What opens from the page at the side takes the place of what was open beside it. A pane of a page's own (a thread, a conversation's details) has the side while it is open.
+- **Expand** on a side pane trades the two. In the middle it takes the window, and the sidebar folds to its symbols. Pressed again, it gives the room back.
+- **The arrow goes back to where the member was, and is named for it.** The browser's Back and Escape do the same. Only a pane at the side has an X, and it closes only that pane. What took another's pane (the next event, a form for what was open) has an arrow back to it.
+- **A page moved to the side shows only its name, expand and X**, so there are never two sets of controls. Its list stays pressable, and a row opens in the middle.
+- **With room for one** (a narrow window, or Frapp Intelligence at the side) what was opened last shows alone, with the arrow. The other page is kept as it was.
+- **A level of a place** (a folder, a class, an album) opens in the place's own pane. From another page it opens over that page.
+- **A link from outside** opens the thing over its own place: an event beside Calendar, minutes alone with an arrow to Meetings.
+
+A page that is out of sight is still mounted, so nothing in it may act as though it is being looked at: a conversation under a file marks nothing read.
+
 ## Addresses
 
 Every screen the shell opens on web has an address, so Back, Forward, a reload and a shared link each land on it, and the phone opens the same screen from the same link (epic [#6034](https://github.com/frapplive/Frapp/issues/6034); scheme approved by Paul, 2026-11-25, on [its decision comment](https://github.com/frapplive/Frapp/issues/6034#issuecomment-7149459567)).
 Comparables: Slack web and Discord web keep the open channel and thread in the address, and Linear and Notion give an opened record its own link.
 
-- **The path is the page whose sidebar row is lit** (`/events`, `/documents`, `/settings`, `/meetings/<id>`), unchanged.
-- **The query is anything that draws its own back arrow or X in place of the page**: a folder, a record, an editor, a Settings page, a named view.
-  Query parameters, not deeper paths. Back does exactly what that arrow does.
-- **The conversation** is in the address only where it is the page: `/chat?channel=<id>&thread=<id>` and `/messages?channel=<id>&thread=<id>`.
-  Beside any other page it is remembered, not addressed, so Back keeps moving through that page (#5575).
-- **The panel beside the page** (Frapp Intelligence's threads) is remembered, not addressed, for the same reason. A reload closes it (#8548).
-- **Never in the address:** typing, filter chips, menus, popovers, centred dialogs, Find, the bell, What's new, the image viewer.
+- **The address names what was opened last**, whatever page it was opened over, so a copied address opens that thing. The page under it, and how the two stand, are on the browser's own entry (`history.state`): Back, Forward and a reload put both back.
+- **The path is the thing's own place** (`/events`, `/documents`, `/settings`, `/meetings/<id>`), which needn't be the lit row: an event opened from a chat is at `/events?event=` with the channel still lit.
+- **The query is anything that draws its own way out**: a folder, a record, an editor, a Settings page, a named view.
+  Query parameters, not deeper paths.
+- **The panel beside the page** (Frapp Intelligence's threads) is remembered, not addressed, so Back keeps moving through the page. A reload closes it (#8548).
+- **Never in the address:** typing, filter chips, menus, popovers, a person's card, centred dialogs, Find, the bell, What's new, the image viewer.
   The table's named exceptions stand: Documents' Minutes view (`type=minutes`, a filter value that is where `/meetings` lands) and its Permissions (`access=`).
 
 ### History rules
 
-- **Push:** a page; a named view; a folder, record or editor, or anything docked with a back arrow; a conversation or thread on `/chat` and `/messages`, and a search jump there.
-- **Replace:** moving through days and months, and changing the sort.
-- **Closing.** A back arrow, X or Escape on something opened in this tab goes Back, so Forward reopens it.
-  On something that arrived from a link, a notification or a reload, it replaces the address with its parent.
-  A record another page opened goes Back to that page too, past its panel and its full page, or is replaced by it in a browser that can't say what is under it (§ Coming back to a page).
-- **One-shot marks erase themselves** with a replace once acted on: `?new=1`, `&message=` once the jump lands, `&excuse=1`, `?setting=`, and in the new look `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
+- **Push:** a page; a named view; a folder, a record or a form; a conversation or thread on `/chat` and `/messages`, and a search jump there.
+- **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, and every expand or trade.
+- **Closing.** An arrow, X or Escape on something opened in this tab goes Back to the entry that shows what was under it, so Forward opens it again and Back never does.
+  On something that arrived from a link, a notification or a reload, it replaces the address with what is under it.
+- **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does.
+- **One-shot marks erase themselves** with a replace once acted on: `&message=` once the jump lands, `&excuse=1`, `?setting=`, and `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
 - **A dead or forbidden id** opens the page with a short inline note in place of the record, and its parameter is replaced away.
 
-A page reads its address with Next's `useSearchParams` and moves it through [`address.ts`](../../../apps/web/lib/address/address.ts): `pushAddress` opens, `closeAddress` goes Back or replaces, `replaceAddress` is for days and sorts, and `consumeAddressParam` takes a one-shot mark off.
+Each pane has an address of its own, so a page reads it with `usePathname` and `useSearchParams` from `@repo/ui/web/page-move` and moves it with `useAddress` ([`use-address.ts`](../../../apps/web/frapp/shell/use-address.ts)). Next's own hooks name only what was opened last, and a lint rule keeps them out of pages. [`screen-history.ts`](../../../apps/web/frapp/shell/screen-history.ts) writes every entry.
 
 **A move between two of the shell's pages never asks the web server** ([#9423](https://github.com/frapplive/Frapp/issues/9423)). After a deploy the server answers with the new build, and Next then loads the whole app again to show it, on the member's press. So the shell draws its own pages from one table, [`page-views.tsx`](../../../apps/web/frapp/shell/page-views.tsx), and fetches their code while the app is idle, before a later deploy can take it away. A new page joins that table as well as getting its route file, which serves the address when it is opened from outside. An old address goes on by the server's own rules, read in the app too ([`moved-addresses.ts`](../../../apps/web/frapp/shell/moved-addresses.ts)). Links and the router come from `@repo/ui/web/page-move`, never from Next: a lint rule holds that, and a test that every route is in the table.
 
@@ -141,14 +162,12 @@ The parameter names live in [`@repo/validation` `web-addresses.ts`](../../../pac
 
 Going back to a page finds it as it was left: its view, month, filters, search, what is unfolded, and where it was scrolled (Paul, 2026-12-22, [#8644](https://github.com/frapplive/Frapp/issues/8644)).
 
-- **A form or a page opened over another closes to where it was opened from.** New event closes to the month and view under it, and Settings to the page it was opened on, an open file or minutes included. Opened from a link, it closes to its parent, as above.
-- **A file's or minutes' back arrow goes to where they were opened from,** through the next file or minutes too, whatever was visited in between.
-- **An event, a task, a posting, a member, an album or a prospect closes to the page that opened it,** a chat or the bell say, by its X or back arrow, and by Escape where Escape closes it. Its own place is then as it was left before the visit, and the browser's Back doesn't open it again ([#8669](https://github.com/frapplive/Frapp/issues/8669)). Once the list beside it is used, or for a member's card anything outside the card, the member is in that place, and it closes over the list. One opened from its own list, or by a link from outside, closes over the list too.
-- **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the list, never the file or minutes read from it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
+- **The page under what is open is never left,** so closing shows it exactly as it was, typing included. One under several that were opened on top of it is drawn again from what it kept.
+- **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the place, never what was read over it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
-- **Kept in memory, for this tab.** A reload keeps only the address. Signing out, another account or another chapter drops all of it.
+- **Kept in memory, for this tab.** A reload keeps only the address and what was under it. Signing out, another account or another chapter drops all of it.
 
-A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen`; the addresses are [`place-address.ts`](../../../apps/web/frapp/shell/place-address.ts).
+A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen`; where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).
 
 ### The table
 
