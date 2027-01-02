@@ -72,6 +72,8 @@ vi.mock("@repo/hooks", async () => {
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useAutoplayGifs: () => state.autoplay,
+    // Read only when a video's link has expired (`photo-viewer.spec.tsx`).
+    useFreshMessageAttachments: () => ({ mutateAsync: vi.fn() }),
     useMessageAttachments: (
       channelId: string,
       messageId: string,
