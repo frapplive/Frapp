@@ -116,6 +116,7 @@ class ModelDrive {
         {
           limited: this.limited.has(id),
           entries: [...entries.values(), ...this.above.get(id)!],
+          added: [],
         },
       ]),
     );
@@ -133,6 +134,7 @@ const want = (people: Record<string, DriveRole>): Map<string, DriveWant> =>
 const on = (...entries: GoogleDriveAccessEntry[]): DriveFolderNow => ({
   limited: false,
   entries,
+  added: [],
 });
 const TOP = [user('owner', 'owner'), user('frapp', 'writer')];
 const BY_LINK = [user('owner', 'owner'), link('writer')];
@@ -235,7 +237,7 @@ describe('planDriveAccess', () => {
       ],
       now: new Map([
         ['top', on(...TOP, user('ann', 'reader'))],
-        ['in', { limited: true, entries: [...TOP, user('ann', 'reader')] }],
+        ['in', { ...on(...TOP, user('ann', 'reader')), limited: true }],
       ]),
       frappEmail: FRAPP,
     });
@@ -278,7 +280,7 @@ describe('planDriveAccess', () => {
       ],
       now: new Map([
         ['top', on(...BY_LINK)],
-        ['exec', { limited: true, entries: BY_LINK }],
+        ['exec', { ...on(...BY_LINK), limited: true }],
       ]),
       frappEmail: FRAPP,
     });
@@ -327,16 +329,18 @@ describe('planDriveAccess', () => {
         ['top', on(...TOP, user('ann', 'reader'))],
         [
           'moved',
-          on(
-            user('ann', 'writer'),
-            user('gone', 'writer'),
-            user('accountant', 'writer'),
-            user('frapp', 'writer'),
-          ),
+          {
+            ...on(
+              user('ann', 'writer'),
+              user('gone', 'writer'),
+              user('accountant', 'writer'),
+              user('frapp', 'writer'),
+            ),
+            added: ['ann', 'gone', 'frapp'],
+          },
         ],
       ]),
       frappEmail: FRAPP,
-      given: new Set(['ann', 'gone', 'frapp']),
     });
     expect(words(plan.steps)).toEqual(['take gone moved', 'take ann moved']);
     expect(plan.leaving).toBe(1);
@@ -357,6 +361,44 @@ describe('planDriveAccess', () => {
     });
     expect(words(plan.steps)).toEqual(['give mailbox:new@x.test top reader']);
     expect(plan).toMatchObject({ someone: false, leaving: 0, foldersLeft: 1 });
+  });
+
+  it('limits the folders in someone’s way when nobody can be added without that', () => {
+    const wanted = (name: string): [string, DriveWant] => [
+      `mailbox:${name}@x.test`,
+      { role: 'reader', email: `${name}@x.test` },
+    ];
+    const folders: DriveFolderPlan[] = [
+      {
+        id: 'top',
+        parentId: null,
+        want: new Map([wanted('ann')]),
+      },
+      { id: 'exec', parentId: 'top', want: new Map() },
+      { id: 'minutes', parentId: 'exec', want: new Map() },
+    ];
+    const now = new Map([
+      ['top', on(...TOP, link())],
+      ['exec', on()],
+      ['minutes', on()],
+    ]);
+    const plan = planDriveAccess({ folders, now, frappEmail: FRAPP });
+    expect(words(plan.steps)).toEqual([
+      'give owner exec writer',
+      'give frapp exec writer',
+      'limit exec',
+      'give mailbox:ann@x.test top reader',
+    ]);
+    expect(plan).toMatchObject({ someone: false, leaving: 0 });
+
+    // Google won't limit it, so nobody can be added above it.
+    const held = planDriveAccess({
+      folders,
+      now,
+      frappEmail: FRAPP,
+      stuck: new Set(['exec']),
+    });
+    expect(held.steps).toEqual([]);
   });
 
   it('changes nothing when nobody should open any folder', () => {
@@ -380,11 +422,13 @@ function random(seed: number): () => number {
   };
 }
 
+const PEOPLE = ['ann', 'ben', 'cam', 'dee', 'eli'];
+
 /** A tree, who should open it and who can now, all drawn at random. */
 function drawn(seed: number) {
   const next = random(seed + 1);
   const pick = <T>(of: readonly T[]) => of[Math.floor(next() * of.length)];
-  const people = ['ann', 'ben', 'cam', 'dee', 'eli'];
+  const people = PEOPLE;
   const strangers = ['gone', 'out'];
   const folders: DriveFolderPlan[] = [];
   const now = new Map<string, DriveFolderNow>();
@@ -428,7 +472,7 @@ function drawn(seed: number) {
     if (!entries.some((entry) => entry.type === 'anyone') && next() < 0.2) {
       entries.push(link(pick(['reader', 'writer'] as const)));
     }
-    now.set(`f${i}`, { limited, entries });
+    now.set(`f${i}`, { limited, entries, added: [] });
   }
   const stuck = new Set(
     folders.filter(() => next() < 0.15).map((folder) => folder.id),
@@ -436,16 +480,7 @@ function drawn(seed: number) {
   return { folders, now, stuck };
 }
 
-const EVERYONE = [
-  'ann',
-  'ben',
-  'cam',
-  'dee',
-  'eli',
-  'gone',
-  'out',
-  'anyoneWithLink',
-];
+const EVERYONE = [...PEOPLE, 'gone', 'out', 'anyoneWithLink'];
 
 /** Plays a plan, checking every promise after every change. */
 function play(
@@ -521,6 +556,83 @@ describe('a plan, played against Google’s rules', () => {
           `Case ${seed} isn't settled: ${words(again.steps).join(', ')}`,
         );
       }
+    }
+  });
+
+  // As a run does it: worked out again after each change and each address
+  // Google refuses, with Google's id for an account only once it lists it.
+  it('gets there from knowing nobody’s account, and empties no Drive when Google takes nobody', () => {
+    for (const seed of CASES) {
+      const { folders, now } = drawn(seed);
+      const next = random(seed + 7);
+      const refused = new Set(PEOPLE.filter(() => next() < 0.5));
+      const strangers = new Map(
+        [...now].map(([id, { entries, ...folder }]) => [
+          id,
+          {
+            ...folder,
+            entries: entries.filter((entry) => !PEOPLE.includes(entry.id)),
+          },
+        ]),
+      );
+      const drive = new ModelDrive(folders, strangers);
+      const seats = folders.flatMap((folder) =>
+        EVERYONE.map((who) => ({
+          where: `${who} on ${folder.id} in case ${seed}`,
+          can: () => drive.can(folder.id, who),
+          before: drive.can(folder.id, who),
+          should: refused.has(who)
+            ? 0
+            : (RANK[folder.want.get(who)?.role as DriveRole] ?? 0),
+        })),
+      );
+      const aside = new Set<string>();
+      for (let changes = 0; ; changes += 1) {
+        if (changes > 300) throw new Error(`Case ${seed} never ends`);
+        const known = new Set(
+          [...drive.on.values()].flatMap((entries) => [...entries.keys()]),
+        );
+        const plan = planDriveAccess({
+          folders: folders.map((folder) => ({
+            ...folder,
+            want: new Map(
+              [...folder.want]
+                .filter(([id]) => !aside.has(id))
+                .map(([id, each]) => [
+                  PEOPLE.includes(id) && !known.has(id)
+                    ? `mailbox:${each.email}`
+                    : id,
+                  each,
+                ]),
+            ),
+          })),
+          now: drive.now(),
+          frappEmail: FRAPP,
+        });
+        const [step] = plan.steps;
+        if (!step) break;
+        const who = step.kind === 'give' ? step.email.split('@')[0] : '';
+        if (refused.has(who)) {
+          aside.add(who);
+          continue;
+        }
+        if (!plan.someone && step.kind !== 'give' && step.kind !== 'limit') {
+          throw new Error(`Took someone off first in case ${seed}`);
+        }
+        drive.apply(step);
+        const wrong = seats.find(
+          ({ can, before, should }) => can() > Math.max(before, should),
+        );
+        if (wrong) throw new Error(`Let in: ${wrong.where}`);
+      }
+      const taken = folders.some((folder) =>
+        [...folder.want.keys()].some((id) => !refused.has(id)),
+      );
+      const wrong = taken
+        ? seats.find(({ can, should }) => can() !== should)
+        : drive.now().get('f0')!.entries.length !==
+            strangers.get('f0')!.entries.length && seats[0];
+      if (wrong) throw new Error(`Not as it should be: ${wrong.where}`);
     }
   });
 

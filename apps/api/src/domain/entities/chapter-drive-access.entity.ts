@@ -71,6 +71,11 @@ export interface ChapterDriveAccessFolder {
    * above it too.
    */
   entries: GoogleDriveAccessEntry[];
+  /**
+   * Google's ids for the accounts on it that Frapp added. They come off a
+   * folder that leaves the connected one, and whoever its owner has on it stays.
+   */
+  added: string[];
   read_at: string;
 }
 

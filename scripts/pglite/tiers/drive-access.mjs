@@ -143,6 +143,10 @@ console.log(
         `update chapter_document_folders set drive_parent_id = 'elsewhere' where chapter_id = '${C}' and drive_folder_id = 'top'`,
       ],
       [
+        "a synced folder that left the connected one",
+        `select delete_document_folder('${C}', (select id from chapter_document_folders where chapter_id = '${C}' and drive_folder_id = 'top'))`,
+      ],
+      [
         "a role's email",
         `insert into role_emails (role_id, chapter_id, email, set_by) values ('${ROLE}', '${C}', 'president@school.test', '${OFFICER}')`,
       ],

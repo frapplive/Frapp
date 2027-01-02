@@ -145,9 +145,7 @@ describe('GoogleDriveSyncService', () => {
       findLive: jest.fn(),
       findAny: jest.fn(),
       folderTakenElsewhere: jest.fn(),
-      folderIdsConnectedEarlierElsewhere: jest
-        .fn()
-        .mockResolvedValue(new Set()),
+      foldersConnectedElsewhere: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       markDue: jest.fn(),
       restoreAccess: jest.fn().mockResolvedValue(true),
@@ -471,17 +469,19 @@ describe('GoogleDriveSyncService', () => {
   // #5185: a folder this chapter's tree holds that another chapter
   // connected first is that chapter's, and is never read into this one.
   it('never reads in a folder another chapter connected first', async () => {
-    connections.folderIdsConnectedEarlierElsewhere.mockResolvedValue(
-      new Set(['theirs']),
-    );
+    connections.foldersConnectedElsewhere.mockResolvedValue([
+      {
+        folder_id: 'theirs',
+        created_at: new Date(NOW.getTime() - 1000).toISOString(),
+      },
+    ]);
     tree[ROOT] = [folder('theirs', 'Their files'), folder('ours', 'Rush')];
     tree.theirs = [item({ id: 'secret', name: 'Minutes.pdf' })];
 
     await service.process(connection(), NOW);
 
-    expect(connections.folderIdsConnectedEarlierElsewhere).toHaveBeenCalledWith(
+    expect(connections.foldersConnectedElsewhere).toHaveBeenCalledWith(
       connection().chapter_id,
-      connection().created_at,
     );
     expect(drive.listChildren).not.toHaveBeenCalledWith('theirs');
     expect(folderRows.map((row) => row.drive_folder_id)).not.toContain(
@@ -491,6 +491,29 @@ describe('GoogleDriveSyncService', () => {
       'conn-1',
       'claim-1',
       expect.objectContaining({ folders_elsewhere: 1, folders_left_out: 0 }),
+    );
+  });
+
+  it('counts a folder another chapter connected later, moved in here since', async () => {
+    connections.foldersConnectedElsewhere.mockResolvedValue([
+      {
+        folder_id: 'moved',
+        created_at: new Date(NOW.getTime() + 1000).toISOString(),
+      },
+      {
+        folder_id: 'outside',
+        created_at: new Date(NOW.getTime() + 1000).toISOString(),
+      },
+    ]);
+    tree[ROOT] = [folder('moved', 'Their files'), folder('ours', 'Rush')];
+
+    await service.process(connection(), NOW);
+
+    expect(drive.listChildren).toHaveBeenCalledWith('moved');
+    expect(connections.finishSync).toHaveBeenCalledWith(
+      'conn-1',
+      'claim-1',
+      expect.objectContaining({ folders_elsewhere: 1 }),
     );
   });
 

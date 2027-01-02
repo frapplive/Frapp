@@ -342,12 +342,14 @@ export class GoogleDriveAccessRunService {
     limited: boolean,
     entries: GoogleDriveFolderAccess['entries'],
   ): Promise<void> {
+    const added = new Set(run.now.get(id)?.added);
+    const own = entries.filter((each) => !each.inherited);
     const folder: ChapterDriveAccessFolder = {
       chapter_id: run.chapterId,
       drive_folder_id: id,
       limited,
-      entries:
-        id === run.topId ? entries : entries.filter((each) => !each.inherited),
+      entries: id === run.topId ? entries : own,
+      added: own.map((each) => each.id).filter((each) => added.has(each)),
       read_at: this.now().toISOString(),
     };
     run.now.set(id, folder);
@@ -415,9 +417,6 @@ export class GoogleDriveAccessRunService {
     return planDriveAccess({
       folders: planFolders({ documents, seers: run.inputs.seers }, names),
       now: new Map([...run.now].filter(([id]) => !cutOff.has(id))),
-      given: new Set(
-        [...run.accounts.values()].flatMap((each) => each.permission_id ?? []),
-      ),
       frappEmail: this.frappEmail(),
       stuck,
     });
@@ -452,6 +451,7 @@ export class GoogleDriveAccessRunService {
               inherited: false,
             },
           ];
+          folder.added = [...folder.added, account];
           break;
         }
         case 'change':
@@ -467,6 +467,7 @@ export class GoogleDriveAccessRunService {
           folder.entries = folder.entries.filter(
             (entry) => entry.id !== step.account || entry.inherited,
           );
+          folder.added = folder.added.filter((each) => each !== step.account);
           break;
         case 'limit':
         case 'open': {
@@ -623,8 +624,11 @@ export class GoogleDriveAccessRunService {
       // It may have gone through all the same, so the folder is read again
       // next time rather than trusted.
       run.stuck.set(id, 'broken');
+      const folder = run.now.get(id)!;
       await this.access.saveFolder({
-        ...run.now.get(id)!,
+        ...folder,
+        added:
+          step.kind === 'give' ? [...folder.added, step.account] : folder.added,
         read_at: new Date(0).toISOString(),
       });
       run.broken += 1;
@@ -637,6 +641,12 @@ export class GoogleDriveAccessRunService {
     await this.readFolder(run, id);
     const folder = run.now.get(id);
     if (!folder) return;
+    // Someone took the entry off in Drive first: only the plan was behind.
+    if (step.kind === 'take' || step.kind === 'change') {
+      const had = (entries: typeof before) =>
+        entries.some((each) => each.id === step.account && !each.inherited);
+      if (had(before) && !had(folder.entries)) return;
+    }
     if (!run.kept.has(id)) {
       await this.dropFolder(run, id);
       return;
@@ -645,12 +655,6 @@ export class GoogleDriveAccessRunService {
     if (byAddress && !run.stuck.has(id)) {
       await this.setAside(run, step.email);
       return;
-    }
-    // Someone took the entry off in Drive first: only the plan was behind.
-    if (step.kind === 'take' || step.kind === 'change') {
-      const had = (entries: typeof before) =>
-        entries.some((each) => each.id === step.account && !each.inherited);
-      if (had(before) && !had(folder.entries)) return;
     }
     run.stuck.set(id, 'refused');
     // Frapp may have been made a Viewer, which would refuse every folder.

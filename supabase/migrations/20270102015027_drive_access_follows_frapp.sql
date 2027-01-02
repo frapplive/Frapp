@@ -59,7 +59,7 @@ alter table public.chapter_drive_connections
   add column if not exists folders_elsewhere integer not null default 0;
 
 comment on column public.chapter_drive_connections.folders_elsewhere is
-  'Folders in the connected one that another chapter connected first, which the last finished sync left to it. Access in Drive can''t be turned on with any.';
+  'Folders in the connected one that are another chapter''s connected folder, as the last finished sync found. Access in Drive can''t be turned on with any.';
 
 -- As 20270102002850's, and the folder it goes in is where it sits in Drive too.
 create or replace function public.create_drive_folder_inside(
@@ -429,6 +429,9 @@ create table if not exists public.chapter_drive_access_folders (
   limited boolean not null,
   -- Who is on it, as the API last read or wrote it (`DriveAccessEntry[]`).
   entries jsonb not null,
+  -- Google's ids for the accounts on it that Frapp added, which come off a
+  -- folder that leaves the connected one. Whoever its owner has on it stays.
+  added text[] not null default '{}',
   read_at timestamptz not null,
   primary key (chapter_id, drive_folder_id)
 );
@@ -583,6 +586,15 @@ create constraint trigger document_folders_mark_drive_access
   deferrable initially deferred
   for each row
   when (new.drive_folder_id is not null)
+  execute function public.drive_access_row_changed();
+
+-- The sync deletes a folder that left the connected one in Drive.
+drop trigger if exists document_folders_gone_marks_drive_access on public.chapter_document_folders;
+create constraint trigger document_folders_gone_marks_drive_access
+  after delete on public.chapter_document_folders
+  deferrable initially deferred
+  for each row
+  when (old.drive_folder_id is not null)
   execute function public.drive_access_row_changed();
 
 drop trigger if exists document_folders_change_marks_drive_access on public.chapter_document_folders;

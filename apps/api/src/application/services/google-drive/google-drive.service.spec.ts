@@ -100,9 +100,7 @@ describe('GoogleDriveService', () => {
       findLive: jest.fn().mockResolvedValue(null),
       findAny: jest.fn().mockResolvedValue(null),
       folderTakenElsewhere: jest.fn().mockResolvedValue(false),
-      folderIdsConnectedEarlierElsewhere: jest
-        .fn()
-        .mockResolvedValue(new Set()),
+      foldersConnectedElsewhere: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue(live()),
       markDue: jest.fn().mockResolvedValue(true),
       restoreAccess: jest.fn().mockResolvedValue(true),

@@ -802,7 +802,7 @@ describe("the phone's Roles and permissions", () => {
     };
     /** Somebody in Exec board, who reaches the chairs and not the President. */
     const asExec = () => {
-      state.permissions = ["events:create", "roles:manage"];
+      state.permissions = ["members:view", "events:create", "roles:manage"];
       state.viewer = "u-jordan";
     };
     const field = (label: string) =>
@@ -969,6 +969,25 @@ describe("the phone's Roles and permissions", () => {
       expect(lockedFor("Changes with Transfer presidency")).not.toHaveLength(0);
       await press("Email, Add");
       expect(screenText(tree!)).toContain("Add an email to President");
+    });
+
+    it("is set only by an officer who holds what the role carries, and removed by any who may edit it", async () => {
+      asExec();
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec"
+          ? { ...role, permissions: ["finances:manage"] }
+          : role,
+      );
+      await openRole("r-rec");
+      expect(screenText(tree!)).toMatch(/Email\nNot set/);
+      expect(lockedFor("Locked for your role")).not.toHaveLength(0);
+      act(() => tree!.unmount());
+
+      roleEmails.emails = [keeps("r-rec")];
+      await openRole("r-rec");
+      await more();
+      expect(screenText(tree!)).toContain("Remove");
+      expect(screenText(tree!)).not.toContain("Change email");
     });
 
     it("is a fact with its lock for an officer who can't reach the role", async () => {

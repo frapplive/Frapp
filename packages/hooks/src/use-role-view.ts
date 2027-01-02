@@ -17,6 +17,7 @@ import {
   isEveryoneRole,
   isRoleColorSwatch,
   outsideTiersHeading,
+  permissionsNotGivable,
   pickRoleColor,
   roleColorLabel,
   roleColorPickNote,
@@ -153,6 +154,13 @@ export function useRoleView(
     ? ROLES_PAGE_WORDS.wildcardLocked
     : lockedWordFor({ canManage, reach }, editable);
   const writable = editable && !isOffline;
+  // Its email (#6598). Nothing else about the President's role changes here,
+  // but whoever holds it sets its email. Setting one hands out what the role
+  // carries, so it takes holding that; removing one doesn't.
+  const emailRemovable = wildcard ? canManage && reach.wildcard : editable;
+  const emailSettable =
+    emailRemovable &&
+    permissionsNotGivable(reach, role.permissions, roles).length === 0;
 
   const sayFailed = (error: unknown) =>
     failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
@@ -216,11 +224,11 @@ export function useRoleView(
     everyone,
     wildcard,
     editable,
-    /**
-     * Its email (#6598). Nothing else about the President's role changes here,
-     * but whoever holds it sets its email.
-     */
-    emailEditable: wildcard ? canManage && reach.wildcard : editable,
+    email: {
+      removable: emailRemovable,
+      settable: emailSettable,
+      lockedReason: emailSettable ? null : (lockedReason ?? LOCKED_WORDS.why),
+    },
     lockedReason,
     /**
      * Everyone keeps its name, and it and Actives keep their tier. A role

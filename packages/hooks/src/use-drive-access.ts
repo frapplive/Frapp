@@ -216,8 +216,6 @@ export function useDriveAccessSwitch({
   };
 }
 
-type DriveAccessSwitch = ReturnType<typeof useDriveAccessSwitch>;
-
 /** The review, on its own page, and Turn on. */
 export function useDriveAccessReview({
   tell,

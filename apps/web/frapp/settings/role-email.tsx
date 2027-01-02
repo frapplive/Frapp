@@ -7,6 +7,7 @@ import {
   useRoleEmailForm,
   type RoleEmailKept,
 } from "@repo/hooks/use-role-emails";
+import type { RoleView } from "@repo/hooks/use-role-view";
 import { LOCKED_WORDS } from "@repo/validation";
 import { EmailCode } from "@repo/ui/web/email-code";
 import { LockedValue } from "@repo/ui/web/locked";
@@ -27,14 +28,12 @@ import { ConfirmDelete, failed } from "./roles-parts";
 export function RoleEmailRow({
   role,
   kept: { offered, email, refused },
-  mayChange,
-  lockedReason,
+  may,
   isOffline,
 }: {
   role: { id: string; name: string };
   kept: RoleEmailKept;
-  mayChange: boolean;
-  lockedReason: string | null;
+  may: RoleView["email"];
   isOffline: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -54,10 +53,10 @@ export function RoleEmailRow({
     setOpen(true);
   };
 
-  if (!mayChange) {
+  if (email === null ? !may.settable : !may.removable) {
     return (
       <PlateRow label={WORDS.label}>
-        <LockedValue why={lockedReason}>
+        <LockedValue why={may.lockedReason}>
           {email ?? LOCKED_WORDS.notSet}
         </LockedValue>
       </PlateRow>
@@ -95,7 +94,7 @@ export function RoleEmailRow({
             size="small"
             label={WORDS.more(email)}
             entries={[
-              ...(offered
+              ...(offered && may.settable
                 ? [
                     {
                       label: WORDS.change,

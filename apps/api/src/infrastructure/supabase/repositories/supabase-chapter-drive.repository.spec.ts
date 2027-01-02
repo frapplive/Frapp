@@ -159,22 +159,20 @@ describe('SupabaseChapterDriveRepository — tenant scope', () => {
     await expect(taken(CHAPTER_A, ['folder-b'])).resolves.toBe(false);
   });
 
-  it('folderIdsConnectedEarlierElsewhere lists other chapters’ live folders connected first', async () => {
-    const earlier = (chapter: string, at: string) =>
-      repo.folderIdsConnectedEarlierElsewhere(chapter, at);
-    await expect(
-      earlier(CHAPTER_A, '2026-11-16T02:00:00.000Z'),
-    ).resolves.toEqual(new Set(['folder-b']));
-    await expect(
-      earlier(CHAPTER_A, '2026-11-16T00:30:00.000Z'),
-    ).resolves.toEqual(new Set());
-    await expect(
-      earlier(CHAPTER_B, '2026-11-16T02:00:00.000Z'),
-    ).resolves.toEqual(new Set(['folder-a']));
+  it('foldersConnectedElsewhere lists other chapters’ live folders, and since when', async () => {
+    await expect(repo.foldersConnectedElsewhere(CHAPTER_A)).resolves.toEqual([
+      expect.objectContaining({
+        folder_id: 'folder-b',
+        created_at: row(CONN_B)?.created_at,
+      }),
+    ]);
+    await expect(repo.foldersConnectedElsewhere(CHAPTER_B)).resolves.toEqual([
+      expect.objectContaining({ folder_id: 'folder-a' }),
+    ]);
     await repo.disconnect(CHAPTER_B, new Date('2026-11-16T02:00:00.000Z'));
-    await expect(
-      earlier(CHAPTER_A, '2026-11-16T02:00:00.000Z'),
-    ).resolves.toEqual(new Set());
+    await expect(repo.foldersConnectedElsewhere(CHAPTER_A)).resolves.toEqual(
+      [],
+    );
   });
 
   it('finishSync leaves a disconnecting row disconnecting, and lets it go', async () => {

@@ -708,6 +708,36 @@ describe("Roles and permissions", () => {
       ).toBeDisabled();
     });
 
+    it("is set only by an officer who holds what the role carries, and removed by any who may edit it", async () => {
+      state.permissions = ["members:view", "roles:manage"];
+      state.viewer = "u-jordan";
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec"
+          ? { ...role, permissions: ["finances:manage"] }
+          : role,
+      );
+      emails.read = { offered: true, emails: [] };
+      const { unmount } = open("r-rec");
+      const row = (await screen.findByText("Email")).parentElement!
+        .parentElement!;
+      expect(row).toHaveTextContent("Not set");
+      expect(
+        within(row).getByLabelText(/Locked for your role/),
+      ).toBeInTheDocument();
+      unmount();
+
+      kept("r-rec");
+      open("r-rec");
+      await userEvent.click(
+        await screen.findByRole("button", { name: `More for ${ADDRESS}` }),
+      );
+      expect(
+        (await screen.findAllByRole("menuitem")).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual(["Remove"]);
+    });
+
     it("is the President's own to set, and a fact to every other officer", async () => {
       emails.read = { offered: true, emails: [] };
       const mine = open("r-pres");

@@ -39,15 +39,10 @@ export interface IChapterDriveRepository {
     chapterId: string,
     folderIds: string[],
   ): Promise<boolean>;
-  /**
-   * The folders other chapters connected before `connectedAt` and still
-   * have live. The first chapter to connect a folder keeps it: a later
-   * connection whose tree holds it skips it (#5185).
-   */
-  folderIdsConnectedEarlierElsewhere(
+  /** The folders other chapters have connected and live, and since when. */
+  foldersConnectedElsewhere(
     chapterId: string,
-    connectedAt: string,
-  ): Promise<Set<string>>;
+  ): Promise<Pick<ChapterDriveConnection, 'folder_id' | 'created_at'>[]>;
   /** Makes the chapter's live connection due now. False when there is none. */
   markDue(chapterId: string, now: Date): Promise<boolean>;
   /**

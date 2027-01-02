@@ -829,6 +829,27 @@ describe('GoogleDriveAccessRunService', () => {
     expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
   });
 
+  it('limits a folder first when everyone with an account would get into it', async () => {
+    drive = new FakeDrive()
+      .add('top', null, { [FRAPP]: 'writer', link: 'writer' })
+      .add('finance', 'top', {});
+    api = drive.api();
+    connect();
+    inputs.seers = [
+      seer('ann@gmail.com', 'actives'),
+      seer(null, 'actives', 'treasurer'),
+    ];
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.changes).toEqual([
+      `give finance ${FRAPP} writer`,
+      'limit finance',
+      'give top ann@gmail.com reader',
+      'take top link',
+    ]);
+  });
+
   it('waits for the copy to say where a new folder sits', async () => {
     inputs.unplaced = 1;
 
@@ -876,6 +897,69 @@ describe('GoogleDriveAccessRunService', () => {
       'cpa@firm.test': 'writer',
       'tom@gmail.com': 'reader',
     });
+  });
+
+  it('leaves whoever the owner put on a folder that left, though Frapp added them to another', async () => {
+    drive.folders.get('finance')!.on.set(drive.idOf('tom@gmail.com'), {
+      address: 'tom@gmail.com',
+      role: 'writer',
+    });
+    await run();
+    expect(drive.changes).toContain('give top tom@gmail.com writer');
+    expect(drive.changes).not.toContain('give finance tom@gmail.com writer');
+    drive.folders.get('finance')!.parent = null;
+    inputs = { ...inputs, documents: [inputs.documents[0]] };
+    later(60);
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
+  });
+
+  it('takes the others off a folder that left when one is off it already', async () => {
+    inputs.seers.push(seer('ben@gmail.com', 'actives', 'treasurer'));
+    await run();
+    const finance = drive.folders.get('finance')!;
+    finance.parent = null;
+    inputs = { ...inputs, documents: [inputs.documents[0]] };
+    // Read minutes ago, so the plan doesn't know that Tom is off it.
+    finance.on.delete(drive.idOf('tom@gmail.com'));
+    later(3);
+    jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.opens('finance')).toEqual({});
+    expect(access.folders.has('finance')).toBe(false);
+  });
+
+  it('takes off someone it added when Google broke on the answer', async () => {
+    const give = api.giveAccess.getMockImplementation()!;
+    let broke = false;
+    api.giveAccess.mockImplementation(async (id, email, role) => {
+      const account = await give(id, email, role);
+      if (broke || id !== 'finance' || email !== 'tom@gmail.com') {
+        return account;
+      }
+      broke = true;
+      throw new GoogleDriveApiError('failed', 500, 'backendError');
+    });
+    access.accounts.set('tom@gmail.com', {
+      chapter_id: 'chapter',
+      email: 'tom@gmail.com',
+      permission_id: drive.idOf('tom@gmail.com'),
+      refused_at: null,
+    });
+    await expect(run()).resolves.toBe('google');
+    later(3);
+    await expect(run()).resolves.toBe('done');
+    drive.folders.get('finance')!.parent = null;
+    inputs = { ...inputs, documents: [inputs.documents[0]] };
+    later(60);
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.opens('finance')).toEqual({});
   });
 
   it('leaves the folders inside one that is gone until the copy catches up', async () => {

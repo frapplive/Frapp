@@ -147,6 +147,7 @@ describe('GoogleDriveAccessService', () => {
     drive_folder_id: id,
     limited: false,
     entries,
+    added: [],
     read_at: ago(5 * MINUTE),
   });
 

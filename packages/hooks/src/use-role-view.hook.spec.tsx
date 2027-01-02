@@ -29,11 +29,13 @@ function view(
     isOffline = false,
     tiers = TIERS,
     president = true,
+    held = ["roles:manage"],
   }: {
     canManage?: boolean;
     isOffline?: boolean;
     tiers?: object[];
     president?: boolean;
+    held?: string[];
   } = {},
 ) {
   const failed = vi.fn();
@@ -48,7 +50,7 @@ function view(
       wildcard: president,
       known: true,
       rank: 0,
-      held: new Set(president ? ["*"] : ["roles:manage"]),
+      held: new Set(president ? ["*"] : held),
     },
     memberCounts: null,
     holders: new Map(),
@@ -230,14 +232,39 @@ describe("useRoleView's email", () => {
 
   it("is the President's to set on their own role, which is locked", () => {
     const { page } = view(PRESIDENT);
-    expect(page).toMatchObject({ editable: false, emailEditable: true });
-    expect(view(PRESIDENT, { president: false }).page.emailEditable).toBe(
-      false,
-    );
+    expect(page).toMatchObject({
+      editable: false,
+      email: { removable: true, settable: true },
+    });
+    expect(view(PRESIDENT, { president: false }).page.email).toMatchObject({
+      removable: false,
+      settable: false,
+    });
   });
 
   it("is set by whoever may edit any other role", () => {
-    expect(view().page.emailEditable).toBe(true);
-    expect(view({}, { canManage: false }).page.emailEditable).toBe(false);
+    expect(view().page.email).toEqual({
+      removable: true,
+      settable: true,
+      lockedReason: null,
+    });
+    expect(view({}, { canManage: false }).page.email).toMatchObject({
+      removable: false,
+      settable: false,
+    });
+  });
+
+  it("is set only by an officer who holds what the role carries, and removed by any who may edit it", () => {
+    const treasurer = { permissions: ["finances:manage"], tier_id: "t1" };
+    const officer = { president: false };
+    expect(view(treasurer, officer).page.email).toEqual({
+      removable: true,
+      settable: false,
+      lockedReason: "Locked for your role",
+    });
+    expect(
+      view(treasurer, { ...officer, held: ["roles:manage", "finances:manage"] })
+        .page.email.settable,
+    ).toBe(true);
   });
 });

@@ -55,12 +55,13 @@ export function RoleEmail({
     setTyping(title);
   };
 
-  if (!view.emailEditable) {
+  const may = view.email;
+  if (email === null ? !may.settable : !may.removable) {
     return (
       <PlateRow
         label={WORDS.label}
         value={() => (
-          <LockedValue why={view.lockedReason}>
+          <LockedValue why={may.lockedReason}>
             {email ?? LOCKED_WORDS.notSet}
           </LockedValue>
         )}
@@ -80,7 +81,7 @@ export function RoleEmail({
             track="role-email: more"
             label={WORDS.more(email)}
             entries={[
-              ...(offered
+              ...(offered && may.settable
                 ? [
                     {
                       label: WORDS.change,

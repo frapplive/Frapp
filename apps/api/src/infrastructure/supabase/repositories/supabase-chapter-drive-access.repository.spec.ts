@@ -40,6 +40,7 @@ const folder = {
   drive_folder_id: 'finance',
   limited: true,
   entries: [],
+  added: [],
   read_at: NOW.toISOString(),
 };
 const account = {

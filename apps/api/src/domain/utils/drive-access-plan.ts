@@ -16,7 +16,8 @@
  *   where it stays before it is taken off where it doesn't. Only what Google
  *   refuses breaks this one.
  * - The Drive is never left to nobody: until Google has taken one of the people
- *   who should open a folder, people are only added.
+ *   who should open a folder, people are only added, and a folder is limited
+ *   only where nobody could be added without that.
  *
  * Each change is worked out on a copy of Drive that already has the ones before
  * it, and `drive-access-plan.spec.ts` plays plans against a model of Google's
@@ -54,18 +55,12 @@ export interface DriveAccessPlan {
   foldersLeft: number;
   /**
    * Whether Google has an account for anyone who should open a folder. Until
-   * it does, `steps` only add people, and the rest is planned after one of them.
+   * it does, `steps` only get someone added, and the rest is planned after that.
    */
   someone: boolean;
 }
 
-export function planDriveAccess({
-  given = new Set(),
-  ...input
-}: DriveTreeInput & {
-  /** The accounts Frapp itself added to a folder in this Drive. */
-  given?: ReadonlySet<string>;
-}): DriveAccessPlan {
+export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
   const tree = new DriveTree(input);
   const foldersLeft = tree.folders.filter((f) => !matches(tree, f)).length;
   const steps: DriveAccessStep[] = [];
@@ -85,14 +80,18 @@ export function planDriveAccess({
       }
     }
   };
+  /** Whether adding the account above this folder lets it in here wrongly. */
+  const letsIn = (account: string, rank: number) => (below: DriveTreeFolder) =>
+    driveWanted(below, account) < rank && tree.reach(below, account) < rank;
   /** Lists the account on the folder, unless that lets it into one below. */
   const list = (folder: DriveTreeFolder, account: string, want: DriveWant) => {
     const rank = driveRank(want.role);
     const has = folder.direct.get(account);
     if (folder.stuck || (has?.rank ?? 0) >= rank) return;
-    const letsIn = (below: DriveTreeFolder) =>
-      driveWanted(below, account) < rank && tree.reach(below, account) < rank;
-    if (!tree.keepers.has(account) && tree.passesTo(folder).some(letsIn)) {
+    if (
+      !tree.keepers.has(account) &&
+      tree.passesTo(folder).some(letsIn(account, rank))
+    ) {
       return;
     }
     const { role, email } = want;
@@ -117,12 +116,54 @@ export function planDriveAccess({
     }
   };
 
+  /**
+   * Limits the folders narrower than the one they sit in, deepest first, each
+   * once everyone who keeps it, and keeps a folder below it, is listed.
+   */
+  const limitNarrower = (folders: readonly DriveTreeFolder[]) => {
+    for (const folder of [...folders].reverse()) {
+      if (folder.stuck || folder.limited || !mustLimit(tree, folder)) continue;
+      for (const each of tree.passesTo(folder)) {
+        for (const [account, want] of listedOn(tree, each, each === folder)) {
+          list(each, account, want);
+        }
+      }
+      steps.push({ kind: 'limit', folderId: folder.id });
+      folder.limited = true;
+    }
+  };
+
+  /**
+   * Adds one person, where everyone would get into a folder that isn't limited
+   * yet: the folders in that person's way are limited first. From the deepest
+   * folder up, which has the fewest below it.
+   */
+  const addFirst = () => {
+    for (const folder of [...tree.folders].reverse()) {
+      if (folder.stuck) continue;
+      for (const [account, want] of listedOn(tree, folder, folder.limited)) {
+        if (tree.keepers.has(account)) continue;
+        const wrong = new Set(
+          tree.passesTo(folder).filter(letsIn(account, driveRank(want.role))),
+        );
+        const inTheWay = [...wrong].filter(
+          ({ parent }) => !parent || !wrong.has(parent),
+        );
+        if (inTheWay.some((each) => each.stuck)) continue;
+        for (const each of inTheWay) limitNarrower(tree.passesTo(each));
+        list(folder, account, want);
+        return;
+      }
+    }
+  };
+
   const wantedSomewhere = new Set(
     tree.folders.flatMap((folder) => [...folder.want.keys()]),
   );
   const someone = [...wantedSomewhere].some(isGoogleId);
   if (!someone) {
     addTheRest();
+    if (steps.length === 0) addFirst();
     return { steps, leaving: 0, foldersLeft, someone };
   }
 
@@ -134,12 +175,13 @@ export function planDriveAccess({
   }
   // A folder that left the connected one is no longer Frapp's: whoever Frapp
   // added to it comes off, and whoever its owner has there stays.
-  const added = (account: string) => given.has(account);
   for (const folder of tree.former) {
-    takeOff(folder, (account) => added(account) && stranger(account));
+    takeOff(folder, (who) => folder.added.has(who) && stranger(who));
   }
   const leaving = steps.length;
-  for (const folder of tree.former) takeOff(folder, added);
+  for (const folder of tree.former) {
+    takeOff(folder, (who) => folder.added.has(who));
+  }
 
   // 2. Frapp itself, where only a link or a group lets it in: taking that off
   // would shut it out.
@@ -151,18 +193,8 @@ export function planDriveAccess({
     }
   }
 
-  // 3. Limit the folders narrower than the one they sit in, deepest first, each
-  // once everyone who keeps it, and keeps a folder below it, is listed.
-  for (const folder of [...tree.folders].reverse()) {
-    if (folder.stuck || folder.limited || !mustLimit(tree, folder)) continue;
-    for (const each of tree.passesTo(folder)) {
-      for (const [account, want] of listedOn(tree, each, each === folder)) {
-        list(each, account, want);
-      }
-    }
-    steps.push({ kind: 'limit', folderId: folder.id });
-    folder.limited = true;
-  }
+  // 3. Limit the folders narrower than the one they sit in.
+  limitNarrower(tree.folders);
 
   // 4. Whoever has too much somewhere is first listed where they stay, and
   // everyone is before a link or a group goes, which may be their way in,

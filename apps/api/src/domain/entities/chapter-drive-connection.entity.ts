@@ -40,7 +40,7 @@ export interface ChapterDriveConnection {
    * them aren't in Documents.
    */
   folders_left_out: number;
-  /** Folders in it that another chapter connected first, left to that one. */
+  /** Folders in it that are another chapter's connected folder. */
   folders_elsewhere: number;
   created_at: string;
   /**

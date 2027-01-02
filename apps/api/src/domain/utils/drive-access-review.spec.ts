@@ -111,7 +111,7 @@ const review = (
     now: new Map(
       FOLDERS.map((each) => [
         each.drive_folder_id,
-        { limited: false, entries: on[each.drive_folder_id] ?? [] },
+        { limited: false, entries: on[each.drive_folder_id] ?? [], added: [] },
       ]),
     ),
     frappEmail: FRAPP,

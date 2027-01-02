@@ -99,25 +99,25 @@ export class SupabaseChapterDriveRepository implements IChapterDriveRepository {
     return (live.data ?? []).length > 0;
   }
 
-  async folderIdsConnectedEarlierElsewhere(
+  async foldersConnectedElsewhere(
     chapterId: string,
-    connectedAt: string,
-  ): Promise<Set<string>> {
+  ): Promise<Pick<ChapterDriveConnection, 'folder_id' | 'created_at'>[]> {
     // Paged: a short read past PostgREST's `max_rows` would let a pass read
     // another chapter's folder in without an error. (id) orders it totally.
-    const rows = await fetchAllPages(
+    return fetchAllPages(
       (from, to, withCount) =>
         this.supabase
           .from('chapter_drive_connections')
-          .select('id, folder_id', withCount ? { count: 'exact' } : undefined)
+          .select(
+            'id, folder_id, created_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .neq('chapter_id', chapterId)
           .neq('status', 'disconnecting')
-          .lt('created_at', connectedAt)
           .order('id', { ascending: true })
           .range(from, to),
       { pageSize: 1000 },
     );
-    return new Set(rows.map((row) => row.folder_id));
   }
 
   async markDue(chapterId: string, now: Date): Promise<boolean> {

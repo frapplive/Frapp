@@ -25,6 +25,8 @@ export interface DriveFolderPlan {
 export interface DriveFolderNow {
   limited: boolean;
   entries: readonly GoogleDriveAccessEntry[];
+  /** The accounts on it that Frapp added itself. */
+  added: readonly string[];
 }
 
 export interface DriveTreeInput {
@@ -57,6 +59,8 @@ export interface DriveTreeFolder {
   /** Who is on the folder itself, by account. */
   direct: Map<string, DriveTreeEntry>;
   want: ReadonlyMap<string, DriveWant>;
+  /** The accounts on it that Frapp added itself. */
+  added: ReadonlySet<string>;
   stuck: boolean;
 }
 
@@ -186,6 +190,7 @@ function treeFolder(
     limited: read.limited,
     direct,
     want,
+    added: new Set(read.added),
     stuck: stuck?.has(id) ?? false,
   };
 }

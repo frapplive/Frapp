@@ -88,8 +88,7 @@ export function RolePlate({
           role={role}
           kept={email}
           isOffline={isOffline}
-          mayChange={view.emailEditable}
-          lockedReason={lockedReason}
+          may={view.email}
         />
       ) : null}
       <PlateRow label={data.words.Singular}>
