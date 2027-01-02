@@ -530,8 +530,9 @@ export function useSuggestedTaskCard(
       EVENT_CREATE_PERMISSIONS,
       permissions as readonly string[] | undefined,
     );
-  // Kept for the meeting across the card leaving the page (web draws a
-  // form in the page's place), so Back finds it where it was.
+  // Kept for the meeting across the card leaving the page (its minutes go
+  // once two more things are opened over them, or another page is), so coming
+  // back finds it where it was.
   const scope = meeting?.id ?? null;
   const [kinds, setKinds] = useKept<Record<string, SuggestionKind>>(
     scope,
@@ -855,9 +856,10 @@ export function useMeetingSuggestion(
 }
 
 /**
- * What the card holds for one meeting, kept beyond its own mount: web draws
- * a form in the page's place, and Back should find the card as it was (on
- * the suggestion, the side and the picks). In memory only.
+ * What the card holds for one meeting, kept beyond its own mount: its
+ * minutes leave the page once two more things are opened over them, or
+ * another page is, and coming back should find the card as it was (on the
+ * suggestion, the side and the picks). In memory only.
  */
 const KEPT = new Map<string, Record<string, unknown>>();
 carriesOver("suggested-task-cards", {

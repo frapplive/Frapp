@@ -109,6 +109,12 @@ export const SERIES_SCOPE_COPY = {
    */
   calendarOnlyWithDatedTiming:
     "Save On the calendar only on its own first, then change when this event is.",
+  /**
+   * Notes with a change to Repeat or On the calendar only: the notes are this
+   * meeting's alone, and the change is the whole series'.
+   */
+  notesWithSeries:
+    "Save the notes on their own first, then change the whole series.",
 } as const;
 
 /**
@@ -608,8 +614,10 @@ export function saveScopeFor(
  * calendar-only on no single meeting, so with All day or Time TBD the save is
  * refused whichever scope is sent. A time change with it would go series-wide
  * unasked, and from a dated meeting shift the series by the gap from its
- * midnight, so any change to when is held back too. The forms say so before
- * sending, rather than relaying the API's refusal.
+ * midnight, so any change to when is held back too. Nor can notes go with a
+ * change that is the whole series': each meeting keeps its own, and they would
+ * be written over all of them. The forms say so before sending, rather than
+ * relaying the API's refusal.
  */
 export function saveConflictFor(
   target: EventEditTarget,
@@ -627,6 +635,14 @@ export function saveConflictFor(
     isInSeries(target.event)
   ) {
     return SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming;
+  }
+  if (
+    patch.notes !== undefined &&
+    (patch.recurrence_rule !== undefined ||
+      patch.calendar_only !== undefined) &&
+    isInSeries(target.event)
+  ) {
+    return SERIES_SCOPE_COPY.notesWithSeries;
   }
   return null;
 }
