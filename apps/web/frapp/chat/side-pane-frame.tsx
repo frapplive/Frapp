@@ -32,7 +32,10 @@ export function SidePaneFrame({
   heading: string;
   /** Back to the pane it took the place of, in place of the conversation. */
   back?: PaneFrame["back"];
-  /** At the side of something opened over the conversation: its name alone. */
+  /**
+   * At the side of something opened over the conversation: its name, and an
+   * expand that gives it and the conversation the page back.
+   */
   quiet?: boolean;
   /** It was opened last, so Escape leaves it. */
   top?: boolean;
@@ -47,6 +50,12 @@ export function SidePaneFrame({
             ...around,
             aside: quiet,
             back: quiet ? null : (back ?? { to: heading, onBack: onClose }),
+            // Over a conversation at the side it closes itself, and leaves the
+            // conversation there.
+            onClose: quiet || !around.onClose ? around.onClose : onClose,
+            resize: quiet
+              ? { to: "larger", onResize: around.onClearSide }
+              : around.resize,
             top,
             // The conversation under it keeps its name for what opens next.
             onNamed: nothing,
@@ -75,8 +84,8 @@ export function SidePaneFrame({
 }
 
 /**
- * These panes' one edge (#6706, #6769), for what one draws in place of a
- * body: a side pane's own, or `panePad` over the conversation.
+ * The one edge of these panes, and of the conversation's own (#6706, #6769),
+ * for what one draws in place of a body: a side pane's own, or `panePad`.
  */
 export const useSidePaneEdge = (): string =>
   paneEdgeClass(usePaneFrame()?.spot === "side" ? "side" : "fill");

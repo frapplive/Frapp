@@ -39,6 +39,7 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
+import { usePaneEdge } from "../ui/pane";
 import { growField } from "@repo/ui/web/grow-field";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -267,7 +268,7 @@ export function Composer({
    */
   askElsewhere?: "reply" | "new";
   onTyping: () => void;
-  /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
+  /** The room over and under it: the conversation's, or a thread's (R6Thread). */
   className?: string;
   /**
    * Why nothing can be sent right now, said over the box while it lasts:
@@ -345,6 +346,7 @@ export function Composer({
   const field = useRef<HTMLTextAreaElement | null>(null);
   // Its width inside the page's gutters is the box's own.
   const { ref: root, width: boxWidth } = useElementWidth<HTMLDivElement>();
+  const edgeClass = usePaneEdge();
   const filePicker = useRef<HTMLInputElement | null>(null);
   const mentionListId = useId();
   const [picking, setPicking] = useState(false);
@@ -866,7 +868,7 @@ export function Composer({
       ref={root}
       // A toast sits above it (the kit's `Toaster`).
       data-toast-clears=""
-      className={cn("fr:shrink-0", className)}
+      className={cn("fr:shrink-0", edgeClass, className)}
     >
       {model.parts.map((part) => parts[part])}
     </div>

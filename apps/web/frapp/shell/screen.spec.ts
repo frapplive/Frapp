@@ -210,6 +210,16 @@ describe("one in place of another", () => {
     );
   });
 
+  it("says it is a search's result for as long as it is the one open", () => {
+    const found = opened(chat, null, "/chat?channel=c2&message=m9", {
+      at: "result",
+    })!.to;
+    expect(seen(found)).toBe(`/chat?channel=c2&message=m9 | ${chat.address}`);
+    expect(found.result).toBe(true);
+    const event = opened(found, paneKeyOf(found), EVENT)!.to;
+    expect(event.result).toBeUndefined();
+  });
+
   it("moves the page at the side without touching what is open", () => {
     const now = after(MINUTES);
     const next = stepped(now, paneKeyOf(chat), "/chat?channel=c2");

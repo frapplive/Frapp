@@ -759,6 +759,16 @@ describe("requests between chapters", () => {
       expect(address()).toBe("/messages?request=all");
     });
 
+    it("go back to Messages on Escape, wherever the focus is, as by their arrow", async () => {
+      at("request=q-1");
+      holding([COLIN, LEE]);
+      render(MessagesPage);
+      expect(document.body).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      expect(address()).toBe("/messages");
+      expect(list(MESSAGES_PAGE_WORDS.title)).toBeInTheDocument();
+    });
+
     it("open beside their list, and win over a conversation named with them", async () => {
       at("request=q-1&channel=dm-sam");
       holding([COLIN, LEE]);

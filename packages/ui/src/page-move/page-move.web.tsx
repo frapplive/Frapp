@@ -54,9 +54,11 @@ export const PageMovesContext = createContext<PageMoves | null>(null);
 /**
  * Where a press puts what it opens, for one that can go either way: a
  * conversation is checked at the side from someone's card, and read in the
- * middle from a search.
+ * middle from a search. `result` is the middle too, for a result of a search
+ * the page has open beside itself: the search stays at the side, and not the
+ * page.
  */
-export type OpensAt = "side" | "middle";
+export type OpensAt = "side" | "middle" | "result";
 
 /** The address one of the shell's panes is at, which needn't be the browser's. */
 export type PageAddress = {

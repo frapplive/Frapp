@@ -12,7 +12,12 @@ import { closeBox, type PersonBox } from "./box";
 import { useListSteps } from "./list-steps";
 import { isLevel, recordAt } from "./opens-as";
 import { useScreen } from "./screen-panes";
-import { useAddress, useCameBack, useOpenId } from "./use-address";
+import {
+  useAddress,
+  useCameBack,
+  useOpenId,
+  useShowsResult,
+} from "./use-address";
 
 vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("./box-views", () => {
@@ -56,7 +61,7 @@ function Page({
   /** It comes with its thread open, as an address may name one. */
   threadOpen?: boolean;
 }) {
-  const { finish, takeMiddle, push } = useAddress();
+  const { finish, takeMiddle, push, instead } = useAddress();
   const open = useOpen();
   const frame = usePaneFrame();
   const [kept, setThread] = useState<string | null>(threadOpen ? "one" : null);
@@ -88,6 +93,16 @@ function Page({
           <button
             onClick={() => push({ part: "tasks" })}
           >{`${name} part`}</button>
+          <button
+            onClick={() => push({ part: "tasks", item: "i1" })}
+          >{`${name} item`}</button>
+          <button
+            onClick={() => instead({ part: "notes" }, ["part", "item"])}
+          >{`${name} notes`}</button>
+          <p data-testid={`${name} found`}>{String(useShowsResult())}</p>
+          <button
+            onClick={() => open("/chat?channel=c2", "result")}
+          >{`${name} result`}</button>
           <button onClick={() => setThread("one")}>{`${name} thread`}</button>
         </PaneBody>
       </Pane>
@@ -600,6 +615,58 @@ describe("a pane of the page's own", () => {
     expect(
       screen.getByRole("button", { name: "Back to /documents" }),
     ).toBeVisible();
+  });
+});
+
+describe("something of the page's own in the place of others", () => {
+  const notes = async (name: string) => {
+    await press(`${name} notes`);
+    await settled();
+  };
+
+  it("is one step over the page, however many were open", async () => {
+    open("/documents");
+    await press("/documents part");
+    await press("/documents item");
+    await notes("/documents");
+    expect(shown().address).toBe("/documents?part=notes");
+    await goBack();
+    expect(shown().address).toBe("/documents");
+    await goForward();
+    expect(shown().address).toBe("/documents?part=notes");
+  });
+
+  it("goes back to the page from a link that came with one open", async () => {
+    open("/documents?part=tasks");
+    await press("/documents item");
+    await notes("/documents");
+    expect(shown().address).toBe("/documents?part=notes");
+  });
+
+  it("takes the side from what is open there", async () => {
+    open("/documents");
+    await press("/documents part");
+    await press(`/documents to ${EVENT}`);
+    expect(where("event e1")).toBe("side");
+    await notes("/documents");
+    expect(where("event e1")).toBe("gone");
+    await goBack();
+    expect(shown().address).toBe("/documents");
+  });
+});
+
+describe("a result of a search the page has open", () => {
+  it("stands in the middle, and says so to the page through Back and Forward", async () => {
+    open("/documents");
+    const found = () =>
+      screen.getByTestId("/documents found").textContent === "true";
+    await press("/documents result");
+    expect(where("/documents")).toBe("side");
+    expect(found()).toBe(true);
+    await goBack();
+    expect(found()).toBe(false);
+    await goForward();
+    expect(found()).toBe(true);
   });
 });
 

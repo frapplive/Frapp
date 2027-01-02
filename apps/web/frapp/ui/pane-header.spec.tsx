@@ -14,7 +14,9 @@ import { Button, ButtonLink } from "@repo/ui/web/button";
 import { HoverWords } from "@repo/ui/web/hover-word";
 import { Pane, PaneBody } from "./pane";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
+import { backLabel, CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { ViewSwitch } from "@repo/ui/web/segments";
 
 /** The width the header is measured at; `null` is jsdom's, unmeasured. */
@@ -83,6 +85,70 @@ describe("a pane header whose page draws its own title", () => {
  * (#7670): the main action drops to its glyph, a two-view switch folds to
  * its picker, and the quiet line beside the title is left out.
  */
+describe("a pane header's ways", () => {
+  const nothing = () => undefined;
+  const FRAME: PaneFrame = {
+    spot: "middle",
+    aside: false,
+    taken: false,
+    room: true,
+    back: { to: "Calendar", onBack: nothing },
+    onClose: null,
+    resize: { to: "larger", onResize: nothing },
+    top: true,
+    cameBack: () => false,
+    onNamed: nothing,
+    onOwnPane: nothing,
+    onClearSide: nothing,
+  };
+
+  it("draws a page's own arrow before the title it keeps, in place of the shell's, and leaves by it on Escape", async () => {
+    const onBack = vi.fn();
+    render(
+      <PaneFrameContext value={FRAME}>
+        <PaneHeader title="Kai Reyes" arrow={{ to: "Messages", onBack }} />
+      </PaneFrameContext>,
+    );
+    expect(screen.getByRole("heading", { name: "Kai Reyes" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: backLabel("Calendar") }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: backLabel("Messages") }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps one order: what it opens, its main action, expand, "..." and close', () => {
+    render(
+      <PaneFrameContext value={{ ...FRAME, back: null, onClose: nothing }}>
+        <PaneHeader
+          title="Kai Reyes"
+          panes={<IconButton symbol="search" label="Search" />}
+          action={<Button label="Add" />}
+          more={[
+            { icon: "pin", label: "Mute", track: "mute", onSelect: nothing },
+          ]}
+          moreSays="More for this conversation"
+        />
+      </PaneFrameContext>,
+    );
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? "Add"),
+    ).toEqual([
+      "Search",
+      "Add",
+      `${CONTROL_WORDS.expand} Kai Reyes`,
+      "More for this conversation",
+      `${CONTROL_WORDS.close} Kai Reyes`,
+    ]);
+    expect(moreLabel("Kai Reyes")).not.toBe("More for this conversation");
+  });
+});
+
 describe("a pane header folded tight", () => {
   const views = [
     { value: "actives", label: "Actives", count: 23 },

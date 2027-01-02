@@ -41,7 +41,7 @@ import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
@@ -199,7 +199,7 @@ export function AskThreadPane({
         title={ASK_COPY.name}
         titleMark={<IntelligenceMark size="title" />}
         meta={thread.title ?? undefined}
-        lead={back ? <PaneBack {...back} /> : undefined}
+        arrow={back ?? undefined}
         action={
           <>
             <IconButton

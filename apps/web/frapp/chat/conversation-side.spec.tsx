@@ -68,7 +68,7 @@ const chat = {
   postEvent: vi.fn(async () => ({ ok: true })),
   postTask: vi.fn(async () => ({ ok: true })),
 };
-const panes = { close: vi.fn(), closeSide: vi.fn(), keepSearch: vi.fn() };
+const panes = { close: vi.fn(), closeSide: vi.fn() };
 const onGo = vi.fn();
 
 const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
@@ -154,19 +154,17 @@ describe("ConversationSide", () => {
     );
   });
 
-  it("goes to a search hit here, or opens the conversation it is in in the middle and stays", () => {
+  it("goes to a search hit here, or opens the conversation it is in as its result", () => {
     const open = draw({ kind: "search" }).onOpen as (hit: object) => void;
     open({ channelId: "c1", messageId: "m2" });
     expect(onGo).toHaveBeenCalledWith("m2");
     expect(seen.go).not.toHaveBeenCalled();
-    expect(panes.keepSearch).not.toHaveBeenCalled();
     open({ channelId: "c2", messageId: "m9" });
     expect(seen.go).toHaveBeenCalledTimes(1);
     expect(seen.go).toHaveBeenCalledWith(
       "/chat?channel=c2&message=m9",
-      "middle",
+      "result",
     );
-    expect(panes.keepSearch).toHaveBeenCalledOnce();
   });
 
   it("links the event a Schedule made, and says when it stands alone", () => {

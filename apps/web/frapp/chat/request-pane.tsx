@@ -19,13 +19,12 @@ import { DayLine } from "@repo/ui/web/day-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Face } from "@repo/ui/web/face";
-import { MoreMenu } from "@repo/ui/web/menu";
 import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useGoToConversation } from "../shell/open-channel";
 import { cn } from "../ui/cn";
-import { Pane, PaneBody } from "../ui/pane";
+import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { usePaneFrame } from "../ui/pane-frame";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { PaneHeader } from "../ui/pane-header";
 import { ComposerClosed } from "./composer-held";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { ConversationPaneFrame } from "./conversation-frame";
@@ -36,6 +35,7 @@ import { MessageRow, type RowKit } from "./message-row";
 import { BlockDialog } from "./moderation-dialogs";
 import { ReportOutsideDialog } from "./report-dialog";
 import { systemAvatar } from "./row-people";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { MESSAGES_LIST_CLASS, MESSAGES_SCROLL_CLASS } from "./timeline-look";
 
 /** What a press on their name or face is recorded under. */
@@ -79,6 +79,7 @@ export function RequestPane({
   const openFrom = (person: PersonToOpen) =>
     openCard({ ...person, request: { id, onAnswered: open.answered } });
   const kit = useRequestKit(open, openFrom);
+  const edgeClass = useSidePaneEdge();
 
   if (state === "loading") {
     return (
@@ -129,32 +130,28 @@ export function RequestPane({
               />
             ) : undefined
           }
+          arrow={back}
           lead={
-            <>
-              {back ? <PaneBack {...back} /> : null}
-              <PersonFace track={PERSON_PRESS} onOpen={openPerson ?? undefined}>
-                <Face name={name} {...face} size="medium" />
-              </PersonFace>
-            </>
+            <PersonFace track={PERSON_PRESS} onOpen={openPerson ?? undefined}>
+              <Face name={name} {...face} size="medium" />
+            </PersonFace>
           }
           meta={line ?? undefined}
-          panes={
-            open.actions.length > 0 ? (
-              <MoreMenu
-                label={CONVERSATION_MENU_WORDS.more}
-                entries={open.actions.map(({ onPress, ...action }) => ({
+          more={
+            open.actions.length > 0
+              ? open.actions.map(({ onPress, ...action }) => ({
                   label: action.label,
                   track: action.track,
                   icon: action.icon,
                   danger: action.danger,
                   movesFocus: true,
                   onSelect: onPress,
-                }))}
-              />
-            ) : undefined
+                }))
+              : undefined
           }
+          moreSays={CONVERSATION_MENU_WORDS.more}
         />
-        <div className={MESSAGES_SCROLL_CLASS}>
+        <div className={cn(MESSAGES_SCROLL_CLASS, edgeClass)}>
           <div
             role="list"
             aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
@@ -204,8 +201,9 @@ export function RequestAnswer({
   accept,
   decline,
 }: Pick<OpenRequest, "accept" | "decline">) {
+  const edgeClass = usePaneEdge();
   return (
-    <div className={cn("fr:shrink-0", COMPOSER_PLACE_CLASS)}>
+    <div className={cn("fr:shrink-0", edgeClass, COMPOSER_PLACE_CLASS)}>
       <div className="fr:flex fr:min-h-composer fr:items-end fr:justify-end fr:gap-2">
         <Button
           label={decline.label}

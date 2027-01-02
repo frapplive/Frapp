@@ -654,7 +654,7 @@ export function ThreadPane({
       )}
       {canReply ? (
         <Composer
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
+          className="fr:pt-2 fr:pb-3.5"
           placeholder={SIDE_PANE_WORDS.threadPlaceholder}
           draft={draft}
           offline={isOffline}
@@ -705,15 +705,9 @@ export function ThreadPane({
           sendLater={between ? null : sendLater}
         />
       ) : held ? (
-        <ComposerHeld
-          hold={held}
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
-        />
+        <ComposerHeld hold={held} className="fr:pt-2 fr:pb-3.5" />
       ) : closedLine ? (
-        <ComposerClosed
-          line={closedLine}
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
-        />
+        <ComposerClosed line={closedLine} className="fr:pt-2 fr:pb-3.5" />
       ) : null}
       {menu.node}
     </Pane>

@@ -9,8 +9,8 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
 import {
   isBetweenChapters,
+  isGroupConversation,
   isOneToOne,
-  SIDE_PANE_WORDS,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { useSearchParams } from "@repo/ui/web/page-move";
@@ -22,7 +22,7 @@ import type { SuggestedTaskForm } from "../ask/task-beside";
 import { useOverAPage } from "../shell/open-channel";
 import { partsOf } from "../shell/opens-as";
 import { useShellPanel, useShellPanelView } from "../shell/shell-panel";
-import { useAddress } from "../shell/use-address";
+import { useAddress, useShowsResult } from "../shell/use-address";
 import {
   useOwnPane,
   usePaneFrame,
@@ -32,11 +32,11 @@ import {
 import { rememberFormRow } from "./form-rows";
 import {
   listInDetails,
-  overThread,
   PANE_PARAMS,
-  paneNamed,
+  paneName,
   paneParams,
-  sidePaneFor,
+  panesNamed,
+  panesOpen,
   useMembersShown,
   type AskedPane,
   type OpenedPane,
@@ -68,15 +68,18 @@ export type DrawnPane = {
 export type ConversationPanes = ReturnType<typeof useConversationPanes>;
 
 /**
- * Which pane is open beside a conversation (`sidePaneFor`), and everything
+ * Which pane is open beside a conversation (`panesOpen`), and everything
  * that opens, swaps or closes one: what the address names, a thread or a pane
  * asked for from the header, a card, the composer's plus or the sidebar,
  * else Members where the member left it open. A channel that is the page
  * opens with its members (R6Chat); a group conversation, one opened over
  * another page, and any where there is no room beside it, only when asked.
  *
- * Opening one is a step in history, and its arrow, its X and Escape go Back
- * over it. One opened in another's place takes that one's step.
+ * Opening one is a step in history, and every way out of it (its arrow, its X,
+ * Escape and Back) goes Back over that step. One opened over another (a list
+ * of the details, a thread from the timeline, a form from a card in the
+ * thread) comes off it again, and it is there as it was. Any other takes the
+ * place of all there were, so it is one step from the conversation.
  *
  * `useOwnPane` says where it goes: beside the conversation, over it where
  * there is no room, or out of sight while something opened from the
@@ -102,9 +105,10 @@ export function useConversationPanes({
   const frame = usePaneFrame();
   const overAPage = useOverAPage();
   const wide = useWholeWindowForm() === "wide";
+  const showsResult = useShowsResult();
   const [membersShown, setMembersShown] = useMembersShown();
-  // Goes up with every press that opens one, so a pane pressed for again is
-  // news: it comes back from under what hides it.
+  // Goes up when the pane that is open is pressed for again, so that is news
+  // too: it comes back from under what hides it.
   const [presses, setPresses] = useState(0);
   const pressed = () => setPresses((count) => count + 1);
 
@@ -116,25 +120,28 @@ export function useConversationPanes({
 
   const threadNamed = threads ? params.get(CHAT_THREAD_PARAM) : null;
   const messageNamed = params.get(CHAT_MESSAGE_PARAM);
-  const asked = paneNamed(params, {
+  const asked = panesNamed(params, {
     channel: !direct && !between,
     members: hasMembers,
     between,
   });
-  const open = sidePaneFor({
+  const stack = panesOpen({
     threadId: threadNamed,
     threads,
     hasMembers,
     membersShown: remembers && membersShown,
     asked,
   });
+  const open = stack.at(-1) ?? null;
+  /** What it was opened over, which every way out of it shows again. */
+  const under = stack.at(-2);
+  const leftOpen = open?.kind === "members" && asked.length === 0;
 
   // Members asked for where it is left open is that choice, and no step.
-  const keeps =
-    remembers && asked?.kind === "members" && !params.has(ITEM_PARAM);
+  const keeps = remembers && asked.length === 1 && asked[0]!.kind === "members";
   // Nothing here to open by that name: a card's form after a reload, or a
   // pane this conversation hasn't got.
-  const dead = asked === null && params.has(PANE_PARAM);
+  const dead = asked.length === 0 && params.has(PANE_PARAM);
   useEffect(() => {
     if (!keeps && !dead) return;
     if (keeps) setMembersShown(true);
@@ -168,41 +175,43 @@ export function useConversationPanes({
     squeezed,
     key: frame?.aside ? openKey : null,
   });
-  // A search whose result opened over the conversation: it stays beside it.
-  const [stays, setStays] = useState<string | null>(null);
   if (waits.squeezed !== squeezed) {
     setWaits({ squeezed, key: squeezed ? openKey : null });
-    if (!squeezed) setStays(null);
   } else if (waits.key !== null && waits.key !== openKey) {
     setWaits({ squeezed, key: null });
   }
-  const waiting = waits.key !== null;
-  const staying = stays !== null && stays === openKey;
-  const place: OwnPanePlace = waiting && !staying ? "hidden" : own;
+  // A search whose result took the middle stays, to go on to the next from.
+  const quiet = showsResult && frame?.aside === true && open?.kind === "search";
+  const place: OwnPanePlace = waits.key !== null && !quiet ? "hidden" : own;
   const side = place === "hidden" ? null : open;
 
   /**
    * The member opens a pane from the conversation: it takes the column
    * beside from the shell's panel, never the conversation's own room. `over`
-   * leaves what is open under it; any other takes its place, step and all.
+   * leaves what is open under it; any other takes the place of it all.
    * It reads the address as it is pressed: the rows' kit must not change
    * with it, or every message is drawn again each time.
    */
   const show = useCallback(
     (changes: Record<string, string | null>, over = false) => {
       shellPanel?.close();
-      pressed();
       const { query } = partsOf(address.now());
-      const taken =
-        !over && (query.has(PANE_PARAM) || query.has(CHAT_THREAD_PARAM));
-      address[taken ? "replace" : "push"](
-        over ? changes : { ...NOTHING_OPEN, ...changes },
-      );
+      const to = over ? changes : { ...NOTHING_OPEN, ...changes };
+      if (Object.entries(to).every(([name, is]) => query.get(name) === is)) {
+        pressed();
+      } else if (
+        !over &&
+        (query.has(PANE_PARAM) || query.has(CHAT_THREAD_PARAM))
+      ) {
+        address.instead(to, ALL_PARAMS);
+      } else {
+        address.push(to);
+      }
     },
     [shellPanel, address],
   );
-  // A thread stands over a search or the details, which are back as it
-  // closes, and takes the place of a form a card opened.
+  // A thread stands over what is open, which is back as it closes, and takes
+  // the place of a form a card opened.
   const openThread = useCallback(
     (message: ChatMessage) => {
       const { query } = partsOf(address.now());
@@ -218,10 +227,6 @@ export function useConversationPanes({
     (kind: AskedPane) => show(paneParams({ kind })),
     [show],
   );
-  const closeMembers = () => {
-    if (remembers) setMembersShown(false);
-    address.close(PANE_PARAMS);
-  };
   // The shell's panel closes for them, so over it this is the wide window's
   // own choice, and is remembered as it is there.
   const showMembers = () => {
@@ -238,12 +243,15 @@ export function useConversationPanes({
   // form deleted while it is open) calls it once.
   const close = useCallback(() => address.close(PANE_PARAMS), [address]);
 
-  /** The open pane's X, and its arrow where it is over the conversation. */
+  /**
+   * The one way out of the open pane, for its arrow, its X, Escape and its
+   * symbol in the header: to what it was opened over.
+   */
   const closeSide = () => {
-    if (open?.kind === "thread") address.close(THREAD_PARAMS);
-    else if (open?.kind === "members") closeMembers();
-    // What took the thread's place goes with it.
-    else address.close(ALL_PARAMS);
+    if (leftOpen) setMembersShown(false);
+    else if (open?.kind === "thread") address.close(THREAD_PARAMS);
+    else if (under?.kind === "details") address.close([ITEM_PARAM]);
+    else close();
   };
   // A header symbol opens its pane, and closes it when it is the one open.
   const toggle = (kind: AskedPane) => {
@@ -314,36 +322,20 @@ export function useConversationPanes({
   );
   const openMeeting = useCallback(() => openPane("meeting"), [openPane]);
 
-  // What its arrow goes back to stays drawn under it, as it was.
-  const under: SidePane | null =
-    open === null || open !== asked
-      ? null
-      : params.get(PANE_PARAM) === "details" && open.kind !== "details"
-        ? { kind: "details" }
-        : overThread(open) && threadNamed
-          ? { kind: "thread", rootId: threadNamed }
-          : null;
-  const back: PaneFrame["back"] =
-    under &&
-    (under.kind === "details"
-      ? {
-          to: SIDE_PANE_WORDS.details,
-          onBack: () => address.close([ITEM_PARAM]),
-        }
-      : { to: SIDE_PANE_WORDS.thread, onBack: close });
   // Escape leaves what was opened last: not Members left open, and nothing
   // here while the conversation is at the side of another page, or under
   // Frapp Intelligence.
   const inFront =
     !frame?.aside && frame?.spot !== "hidden" && (wide || !panelOpen);
-  const top =
-    inFront && side !== null && (side.kind === "thread" || asked !== null);
-  const drawn: DrawnPane[] = [
-    ...(under
-      ? [{ pane: under, place: "hidden" as const, back: null, top: false }]
-      : []),
-    ...(open ? [{ pane: open, place, back, top }] : []),
-  ];
+  const top = inFront && side !== null && !leftOpen;
+  const nameOf = (pane: SidePane) =>
+    paneName(pane, { group: isGroupConversation(channel) });
+  const drawn = stack.map((pane): DrawnPane => {
+    // Any it was opened over stays drawn under it, as it was.
+    if (pane !== open) return { pane, place: "hidden", back: null, top: false };
+    const back = under ? { to: nameOf(under), onBack: closeSide } : null;
+    return { pane, place, back, top };
+  });
 
   return {
     /** The pane on screen, if any. */
@@ -354,8 +346,8 @@ export function useConversationPanes({
     top,
     /** What to draw: that pane, and any that waits under it. */
     drawn,
-    /** It stayed beside what its result opened (`stays`). */
-    quiet: waiting && staying && frame?.aside === true,
+    /** It is a search beside what its result opened. */
+    quiet,
     /** The message the address names in this conversation's own timeline. */
     named,
     /** The reply the address names in the open thread. */
@@ -365,11 +357,9 @@ export function useConversationPanes({
     toggle,
     close,
     closeSide,
-    /** One pane takes the details' place, with an arrow back to them. */
+    /** One of the details' lists opens over them. */
     openFromDetails: (list: "members" | "links") =>
       address.push(listInDetails(list)),
-    /** The search stays where it is as its result opens over the page. */
-    keepSearch: () => setStays(openKey),
     openThread,
     openForm,
     openFormInThread,
@@ -378,16 +368,23 @@ export function useConversationPanes({
     openSuggestedTask,
     openMeeting,
     showMembers,
-    closeMembers,
     /**
-     * Goes to a message from a pane over the conversation, which gives its
-     * place back: one move, so the message is gone to where it can be seen.
+     * Goes to a message from a pane over the conversation, where the message
+     * can be seen: a step, so Back is the pane again. A search beside what its
+     * last result opened gives the conversation the middle for this one, and
+     * stays at its side.
      */
-    goToUnder: (messageId: string) =>
-      address.replace({ ...NOTHING_OPEN, [CHAT_MESSAGE_PARAM]: messageId }),
-    /** Gives the conversation its place back from any pane over it. */
+    goToUnder: (messageId: string) => {
+      if (!frame?.aside) {
+        address.push({ ...NOTHING_OPEN, [CHAT_MESSAGE_PARAM]: messageId });
+        return;
+      }
+      address.replace({ [CHAT_MESSAGE_PARAM]: messageId });
+      frame.onClearSide();
+    },
+    /** Gives the conversation its place back from every pane over it. */
     uncover: () => {
-      if (place === "over" && side) closeSide();
+      if (place === "over" && side) address.close(ALL_PARAMS);
     },
   };
 }

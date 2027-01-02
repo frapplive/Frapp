@@ -90,6 +90,26 @@ beforeEach(() => {
   search.answer = answered([]);
 });
 
+it("is as it was left for one gone back to, and empty for any other", () => {
+  const show = (channelId: string, comingBack?: boolean) =>
+    renderHook(() =>
+      useConversationSearch({ channelId, viewerId: "u1", comingBack }),
+    ).result;
+  const left = show("c1");
+  act(() => left.current.setQuery("dues"));
+  act(() => left.current.toggleHere());
+  act(() => left.current.from.onChange("u2"));
+  const { current } = show("c1", true);
+  expect([current.query, current.here, current.from.value]).toEqual([
+    "dues",
+    false,
+    "u2",
+  ]);
+  expect(show("c2", true).current.query).toBe("");
+  // The phone's screen says nothing of it, and starts again each time.
+  expect(show("c1").current.query).toBe("");
+});
+
 describe("what stands under the filters", () => {
   it("is the hint until there is something to search for", () => {
     const { current } = typed("du");

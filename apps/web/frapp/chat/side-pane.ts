@@ -3,17 +3,30 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { MEMBERS_HIDDEN_COOKIE } from "@/lib/shell-cache/frame-copy";
+import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
+import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import { isCreateKind, type CreateKind } from "@repo/hooks/create-drafts";
-import { CHAT_DETAILS_PANE, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  CHAT_DETAILS_PANE,
+  CONVERSATION_MENU_WORDS,
+  CREATE_CARD_WORDS,
+  LINKS_PANE_WORDS,
+  MORE_CARD_WORDS,
+  SIDE_PANE_WORDS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import type { SuggestedTaskForm } from "../ask/task-beside";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
  * in it, a thread, a search inside it, its pinned messages, a channel's
  * details, or a form the composer's plus opened (`CreateKind`, #6450 step
- * 3c) or a card did. Only one is open at a time, and all but Members left
- * open is in the address, so Back, a reload and its own arrow agree.
+ * 3c) or a card did. Only one shows at a time, over any it was opened from
+ * (`panesOpen`), and all but Members left open is in the address, so Back, a
+ * reload and its own arrow agree.
  */
 export type SidePane = { kind: "thread"; rootId: string } | OpenedPane;
 
@@ -89,10 +102,11 @@ export const listInDetails = (list: "members" | "links") => ({
 });
 
 /**
- * The pane an address names, or `null`: for none, for one this conversation
- * hasn't got, and for a card's form once what filled it in is gone.
+ * The pane an address names, over the details where it is one of their lists.
+ * Empty for none, for one this conversation hasn't got, and for a card's form
+ * once what filled it in is gone.
  */
-export function paneNamed(
+export function panesNamed(
   query: Pick<URLSearchParams, "get">,
   has: {
     /** It is a chapter's own channel, which has details and links. */
@@ -102,63 +116,96 @@ export function paneNamed(
     /** It is between chapters, with a search, a poll to make, and forms. */
     between: boolean;
   },
-): OpenedPane | null {
+): OpenedPane[] {
   const kind = query.get(PANE_PARAM);
   const item = query.get(ITEM_PARAM);
   switch (kind) {
     case "details":
-      if (!has.channel) return null;
-      return { kind: item === "members" || item === "links" ? item : kind };
+      if (!has.channel) return [];
+      return item === "members" || item === "links"
+        ? [{ kind }, { kind: item }]
+        : [{ kind }];
     case "form":
-      return item ? { kind, messageId: item } : null;
+      return item ? [{ kind, messageId: item }] : [];
     case "schedule":
     case "suggested-task": {
       const pane = item ? filled.get(item) : undefined;
-      return pane?.kind === kind ? pane : null;
+      return pane?.kind === kind ? [pane] : [];
     }
     case "members":
-      return has.members ? { kind } : null;
+      return has.members ? [{ kind }] : [];
     case "search":
     case "poll":
-      return { kind };
+      return [{ kind }];
     default:
       return !has.between &&
         (kind === "pinned" || kind === "meeting" || isCreateKind(kind))
-        ? { kind }
-        : null;
+        ? [{ kind }]
+        : [];
+  }
+}
+
+/** What the arrow back to a pane says. */
+export function paneName(
+  pane: SidePane,
+  { group }: { group: boolean },
+): string {
+  switch (pane.kind) {
+    case "members":
+      return group ? CONVERSATION_MENU_WORDS.people : SIDE_PANE_WORDS.members;
+    case "thread":
+    case "search":
+    case "pinned":
+    case "details":
+      return SIDE_PANE_WORDS[pane.kind];
+    case "links":
+      return LINKS_PANE_WORDS.links;
+    case "meeting":
+      return CHANNEL_MEETING_WORDS.paneTitle;
+    case "poll":
+      return CREATE_CARD_WORDS.pollTitle;
+    case "find_time":
+      return FIND_TIME_FORM_WORDS.title;
+    case "event":
+    case "schedule":
+      return EVENT_FORM_LABELS.newTitle;
+    case "task":
+    case "suggested-task":
+      return TASK_FORM_LABELS.newTitle;
+    case "form":
+      return MORE_CARD_WORDS.form;
   }
 }
 
 /** What a card in a thread opens stands over the thread, and closes with it. */
-export const overThread = (pane: OpenedPane | null): boolean =>
+const overThread = (pane: OpenedPane | undefined): boolean =>
   pane?.kind === "form" || pane?.kind === "schedule";
 
 /**
- * Which pane is open. In order: the thread the address names, where the
- * conversation has threads (`allowsThreads`: not a one-to-one
- * conversation or the audit log); the pane the address names; else Members,
- * where it has them and the member left them shown.
- *
- * A thread takes the pane from whatever held it, and closing the thread
- * gives it back: a search stays where it was under a thread opened from one
- * of its results. What a card in the thread opened stands over it.
+ * Which panes are open, the one on top last: what closing it shows is the one
+ * before it, or the conversation. The thread the address names, where the
+ * conversation has threads (`allowsThreads`: not a one-to-one conversation or
+ * the audit log), stands over any other pane it names, and only what a card in
+ * the thread opened stands over the thread. With neither, Members, where it
+ * has them and the member left them shown.
  */
-export function sidePaneFor(input: {
+export function panesOpen(input: {
   threadId: string | null;
   /** The conversation offers threads. */
   threads: boolean;
   /** The conversation lists its members: not a one-to-one one. */
   hasMembers: boolean;
   membersShown: boolean;
-  /** The pane the address names, if any (`paneNamed`). */
-  asked?: OpenedPane | null;
-}): SidePane | null {
-  const { asked = null } = input;
-  if (input.threadId && input.threads && !overThread(asked)) {
-    return { kind: "thread", rootId: input.threadId };
+  /** What the address names besides (`panesNamed`). */
+  asked?: readonly OpenedPane[];
+}): SidePane[] {
+  const { asked = [] } = input;
+  if (input.threadId && input.threads) {
+    const thread = { kind: "thread", rootId: input.threadId } as const;
+    return overThread(asked.at(-1)) ? [thread, ...asked] : [...asked, thread];
   }
-  if (asked) return asked;
-  return input.hasMembers && input.membersShown ? { kind: "members" } : null;
+  if (asked.length > 0) return [...asked];
+  return input.hasMembers && input.membersShown ? [{ kind: "members" }] : [];
 }
 
 /** An address with one of its parameters set, or taken off. */

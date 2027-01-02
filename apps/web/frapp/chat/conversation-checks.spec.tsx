@@ -322,6 +322,7 @@ describe("the messages in order, and everyone by name", () => {
     await after(3_000);
     redraw({ messages: [...HERE, message(0)] });
     const list = listOf()!;
+    Object.defineProperty(list, "clientHeight", { value: 600 });
     for (let moved = 0; moved < 30; moved += 1) {
       fireEvent.scroll(list);
       await after(100);

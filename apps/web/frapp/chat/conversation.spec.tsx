@@ -136,7 +136,7 @@ import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
-import { goBack, inShell, spotOf } from "@/tests/in-shell";
+import { goBack, goForward, inShell, spotOf } from "@/tests/in-shell";
 import { setAddress } from "@/tests/address-search-params";
 import { groupRow, outsideRow } from "@/tests/outside-row";
 import { Conversation } from "./conversation";
@@ -2531,6 +2531,37 @@ describe.each(Object.keys(WAYS_OUT) as (keyof typeof WAYS_OUT)[])(
   },
 );
 
+describe.each([
+  ["its X", () => press(`${CONTROL_WORDS.close} Found`)],
+  ["Escape", () => userEvent.keyboard("{Escape}")],
+  ["Back", () => goBack()],
+] as const)("%s, from a pane that took the place of others", (_way, leave) => {
+  it("goes from one pressed for over the details' Links to the conversation", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await openChannelDetails();
+    await press("see links");
+    await press(SIDE_PANE_WORDS.search);
+    await waitFor(() => expect(pane()).toContain("search"));
+    expect(address()).toBe("/chat?channel=c1&pane=search");
+    await leave();
+    await waitFor(() => expect(pane()).toBe("members"));
+    expect(address()).toBe("/chat?channel=c1");
+  });
+
+  it("goes from one pressed for over a thread's form to the conversation", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.kit as RowKit).openThread!(message("m1")));
+    act(() =>
+      (page.threadTools as ThreadTools).openForm!(message("m1"), "fill"),
+    );
+    await press(SIDE_PANE_WORDS.search);
+    await waitFor(() => expect(pane()).toContain("search"));
+    await leave();
+    await waitFor(() => expect(pane()).toBe("members"));
+    expect(address()).toBe("/chat?channel=c1");
+  });
+});
+
 describe("a pane opened from the sidebar", () => {
   const sidebar = (open: (address: string) => void) => (
     <button
@@ -2654,13 +2685,18 @@ describe("a pane pressed for with something open beside the conversation", () =>
 });
 
 describe("going to a message", () => {
-  it("leaves a pane over the conversation for the message in one step back", async () => {
+  it("leaves a pane over the conversation for the message, and Back is the pane again", async () => {
     page.form = "narrow";
     render(<Conversation channel={CHANNEL} />);
     await press(SIDE_PANE_WORDS.search);
     await press("hit here");
     expect(pane()).toBeNull();
     expect(page.timeline).toMatchObject({ landing: { id: "m1" } });
+    await goBack();
+    expect(pane()).toContain("search");
+    await goBack();
+    expect(pane()).toBeNull();
+    expect(address()).toBe("/chat?channel=c1");
   });
 
   it("goes to a search result here in this conversation, and lights it", async () => {
@@ -2699,6 +2735,31 @@ describe("going to a message", () => {
     await goBack();
     expect(opened()).toBeNull();
     expect(pane()).toContain("search");
+  });
+
+  it("keeps the search beside another conversation's result through Forward, and its expand gives back both", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await press(SIDE_PANE_WORDS.search);
+    await press("hit elsewhere");
+    await goBack();
+    await goForward();
+    expect(opened()).toMatchObject({ spot: "middle" });
+    expect(pane()).toContain("search");
+    await press(`${CONTROL_WORDS.expand} Found`);
+    await waitFor(() => expect(opened()).toBeNull());
+    expect(pane()).toContain("search");
+    expect(spotOf(screen.getByTestId("timeline"))).toBe("middle");
+  });
+
+  it("gives the conversation the middle for its own message beside another's, with the search still there", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await press(SIDE_PANE_WORDS.search);
+    await press("hit elsewhere");
+    await press("hit here");
+    await waitFor(() => expect(opened()).toBeNull());
+    expect(pane()).toContain("search");
+    expect(spotOf(screen.getByTestId("timeline"))).toBe("middle");
+    expect(page.timeline).toMatchObject({ landing: { id: "m1" } });
   });
 
   it("waits for a kept conversation's newest page before going to a message, which that read may drop", () => {

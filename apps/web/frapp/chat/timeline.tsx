@@ -27,6 +27,7 @@ import {
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
+import { usePaneEdge } from "../ui/pane";
 import { DayFloat } from "@repo/ui/web/day-line";
 import { NewPill } from "@repo/ui/web/new-pill";
 import type { JumpLanding } from "./message-jump";
@@ -177,6 +178,7 @@ export function Timeline({
     [dayScrollerRef, checks],
   );
   const newest = useAtNewest();
+  const edgeClass = usePaneEdge();
   // Read by `report`, which keeps one identity across renders.
   const rowsRef = useRef(rows);
   const visibleRef = useRef(onVisibleMessages);
@@ -354,7 +356,8 @@ export function Timeline({
 
   const onScroll = () => {
     const node = scroller.current;
-    if (!node) return;
+    // Put out of sight it goes to its top by itself: no one is reading there.
+    if (!node || node.clientHeight === 0) return;
     newest.onScroll(node);
     // Where the reader is, for holding it when older rows land above.
     before.current.height = node.scrollHeight;
@@ -477,7 +480,7 @@ export function Timeline({
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) byHand();
         }}
-        className={MESSAGES_SCROLL_CLASS}
+        className={cn(MESSAGES_SCROLL_CLASS, edgeClass)}
       >
         <div
           role="list"
