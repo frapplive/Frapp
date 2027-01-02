@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import type { TieredRole } from "@repo/hooks/role-tiers";
 import {
   ROLE_EMAIL_WORDS as WORDS,
@@ -10,7 +10,7 @@ import {
 import type { RoleView } from "@repo/hooks/use-role-view";
 import { LOCKED_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
-import { color, opacity, text } from "@repo/theme/phone";
+import { opacity } from "@repo/theme/phone";
 import { EmailCode } from "@repo/ui/phone/email-code";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { MoreMenu } from "@repo/ui/phone/menu";
@@ -72,16 +72,8 @@ export function RoleEmail({
       {email ? (
         <PlateRow
           label={WORDS.label}
-          value={(at) => (
-            <View style={styles.address}>
-              <Text {...at} numberOfLines={1}>
-                {email}
-              </Text>
-              {notGoogle ? (
-                <Text style={styles.wrong}>{WORDS.notGoogle}</Text>
-              ) : null}
-            </View>
-          )}
+          value={email}
+          note={notGoogle ? WORDS.notGoogle : undefined}
         >
           <MoreMenu
             size="small"
@@ -159,7 +151,5 @@ export function RoleEmail({
 }
 
 const styles = StyleSheet.create({
-  address: { flexShrink: 1, alignItems: "flex-end" },
-  wrong: { ...text("meta"), color: color.warn },
   off: { opacity: opacity.disabled },
 });

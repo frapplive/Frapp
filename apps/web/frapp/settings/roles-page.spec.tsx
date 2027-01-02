@@ -601,9 +601,7 @@ describe("Roles and permissions", () => {
       kept("r-rec", false);
       open("r-rec");
       expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
-      expect(screen.getByText("Not a Google account")).toHaveClass(
-        "fr:text-warn",
-      );
+      expect(screen.getByText("Not a Google account")).toBeInTheDocument();
       await pick("Change email");
       const dialog = await screen.findByRole("dialog", {
         name: "Change Recruitment Chair's email",

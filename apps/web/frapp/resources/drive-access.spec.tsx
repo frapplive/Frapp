@@ -374,8 +374,9 @@ describe("Review access in Drive", () => {
     state.answers[ASK] = () => ({ data: READING });
     state.answers[READ] = () => ({ data: READY });
     renderAt(REVIEW);
-    expect(await screen.findByText("18 of 54 folders")).toBeInTheDocument();
+    await screen.findAllByText("18 of 54 folders");
     expect(turnOn()).toBeDisabled();
+    expect(turnOn()).toHaveAccessibleDescription("18 of 54 folders");
     await act(() => vi.advanceTimersByTimeAsync(2_500));
     expect(await list("Losing access")).toBeInTheDocument();
     expect(turnOn()).toBeEnabled();

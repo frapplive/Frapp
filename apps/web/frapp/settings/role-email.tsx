@@ -87,16 +87,8 @@ export function RoleEmailRow({
       ) : (
         <PlateRow
           label={WORDS.label}
-          value={(atClass) => (
-            <span className="fr:flex fr:min-w-0 fr:flex-col fr:items-end">
-              <span className={atClass}>{email}</span>
-              {notGoogle ? (
-                <span className="fr:text-meta fr:text-warn">
-                  {WORDS.notGoogle}
-                </span>
-              ) : null}
-            </span>
-          )}
+          value={email}
+          note={notGoogle ? WORDS.notGoogle : undefined}
         >
           <MoreMenu
             size="small"
