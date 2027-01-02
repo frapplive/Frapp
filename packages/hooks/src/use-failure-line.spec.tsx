@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   actionFailure,
   sayLateFailuresWith,
@@ -144,12 +145,12 @@ describe("tellWith (#8544)", () => {
 });
 
 describe("useSaveFailure", () => {
-  const late = { errorToast: vi.fn(() => 1), clearFailure: vi.fn() };
+  const late = { errorToast: vi.fn(() => 1), dismissToast: vi.fn(() => true) };
   const CANT_SAVE = actionFailure(OFFLINE, "Couldn't save");
 
   beforeEach(() => {
     late.errorToast.mockClear();
-    late.clearFailure.mockClear();
+    late.dismissToast.mockClear();
     sayLateFailuresWith(late);
   });
   afterEach(() => sayLateFailuresWith(null));
@@ -188,8 +189,34 @@ describe("useSaveFailure", () => {
     );
   });
 
-  it("is taken down by the form opened again, which has a Save of its own", () => {
+  const failsLate = (holds: unknown) => {
+    const { result, unmount } = renderHook(() =>
+      useSaveFailure("a form: not saved", holds),
+    );
+    unmount();
+    result.current.say(CANT_SAVE, vi.fn());
+    return result.current.say;
+  };
+
+  it("is taken down only by the form opened on what wasn't saved", () => {
+    const words = { title: "Paint the deck" };
+    failsLate(words);
+    renderHook(() => useSaveFailure("a form: not saved", { ...words }));
+    renderHook(() => useSaveFailure("another form: not saved", words));
     renderHook(() => useSaveFailure("a form: not saved"));
-    expect(late.clearFailure).toHaveBeenCalledWith("a form: not saved");
+    expect(late.dismissToast).not.toHaveBeenCalled();
+    renderHook(() => useSaveFailure("a form: not saved", words));
+    expect(late.dismissToast).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it("goes with a sign-out or a change of chapter, and none is said after", () => {
+    const say = failsLate("a draft");
+    act(() => dropAllKeptDrafts());
+    expect(late.dismissToast).toHaveBeenCalledExactlyOnceWith(1);
+    late.errorToast.mockClear();
+    say(CANT_SAVE, vi.fn());
+    expect(late.errorToast).not.toHaveBeenCalled();
+    failsLate("a draft typed since");
+    expect(late.errorToast).toHaveBeenCalledOnce();
   });
 });

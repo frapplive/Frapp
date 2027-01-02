@@ -273,9 +273,7 @@ describe("New event", () => {
     await user.click(main("Done"));
     expect(chip("Everyone 2")).toBeNull();
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Alumni dinner"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(state.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Alumni dinner",
@@ -321,9 +319,7 @@ describe("New event", () => {
       ).value,
     ).toBe("Exec retreat");
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Exec retreat"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(trackCard).toHaveBeenCalledWith("brothers", "Exec retreat");
     expect(state.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -364,9 +360,7 @@ describe("New event", () => {
       />,
     );
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Exec retreat"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(

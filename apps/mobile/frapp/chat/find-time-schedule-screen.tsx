@@ -84,22 +84,19 @@ export function ScheduledNewEventScreen({
         handFindTimeSchedule(null);
         onLeave();
       }}
-      onCreated={(eventId, name) => {
+      onCreated={(eventId) => (eventId ? onMade(eventId) : onLeave())}
+      settle={(eventId, name) => {
         handFindTimeSchedule(null);
-        if (!eventId) {
+        if (eventId) {
+          link(eventId);
+        } else if (name) {
           // Made, but the answer that carried its id was lost: the card
           // can't point at it, so say where it is.
-          if (name) {
-            errorToast({
-              line: findTimeNotLinkedToast(name),
-              track: "find-time-schedule-screen: toast line",
-            });
-          }
-          onLeave();
-          return;
+          errorToast({
+            line: findTimeNotLinkedToast(name),
+            track: "find-time-schedule-screen: toast line",
+          });
         }
-        link(eventId);
-        onMade(eventId);
       }}
     />
   );

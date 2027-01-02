@@ -9,6 +9,7 @@ import {
   type MinutesEditor,
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import {
   MEETING_COPY,
   MINUTES_PAGE_EDITOR_COPY,
@@ -158,16 +159,17 @@ function EditorBody({
   );
   const saveLine = minutesSaveLine(editor) ?? undefined;
 
+  const movePage = useMovePage(useStillHere());
   const post = async () => {
     if (await editor.post()) {
       toast({ line: MINUTES_PAGE_EDITOR_COPY.postedToast });
-      goBack();
+      movePage(goBack);
     }
   };
   const save = async () => {
     if (await editor.save()) {
       toast({ line: MINUTES_PAGE_EDITOR_COPY.savedToast });
-      goBack();
+      movePage(goBack);
     }
   };
 

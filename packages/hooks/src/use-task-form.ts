@@ -401,7 +401,10 @@ function useSeededTaskForm(
   };
   const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
-  const { failure, clear, say } = useSaveFailure("task-form: not created");
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "task-form: not created",
+    keptAs,
+  );
 
   const submit = async (sent: TaskFormDraft = draft) => {
     const checked = checkSeededTaskForm(
@@ -428,7 +431,7 @@ function useSeededTaskForm(
         return;
       }
       keep(undefined);
-      onCreated();
+      movePage(onCreated);
     } finally {
       setPending(false);
     }

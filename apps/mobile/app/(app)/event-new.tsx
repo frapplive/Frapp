@@ -107,10 +107,7 @@ export default function NewFrappEventNew() {
             seed={suggested.seed}
             seedIn="screen"
             onClose={leave}
-            onCreated={(id, name) => {
-              leave();
-              suggested.onCreated(id, name);
-            }}
+            settle={suggested.settle}
           />
         ) : (
           <GoBack onBack={leave} />

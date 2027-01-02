@@ -181,14 +181,17 @@ export function useCouncilEventForm({
   day,
   onClose,
   onSaved,
+  settle,
 }: {
   editing: CouncilEventRow | null;
   /** The day picked on the calendar a new one was opened from. */
   day?: string;
   /** For a form that draws a way out of its own (`close`). */
   onClose?: () => void;
-  /** `here` is whether the form is still on screen, and so there to leave. */
-  onSaved: (event: CouncilEventDetail, here: boolean) => void;
+  /** Where the window goes once it is saved. */
+  onSaved: (event: CouncilEventDetail) => void;
+  /** Says it was saved, wherever the member is by then. */
+  settle: (event: CouncilEventDetail) => void;
 }) {
   const client = useFrappClient();
   const councilId = useActiveChapterId();
@@ -208,7 +211,10 @@ export function useCouncilEventForm({
   );
   const [draft, setDraft] = useState(opening ?? start);
   const [problem, setProblem] = useState<string | null>(null);
-  const { failure, here, clear, say } = useSaveFailure("council event: failed");
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "council event: failed",
+    drafts.draft(form),
+  );
   const kept = useKeptFormDraft(form, true, draft, {
     restoredAtMount: opening !== undefined,
   });
@@ -244,7 +250,8 @@ export function useCouncilEventForm({
         kept.drop();
         queryClient.setQueryData(keys.event(councilId, saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: keys.all(councilId) });
-        onSaved(saved, here.current);
+        movePage(() => onSaved(saved));
+        settle(saved);
       },
       (error: unknown) => {
         kept.release();

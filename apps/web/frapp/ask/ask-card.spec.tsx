@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -37,6 +38,7 @@ const state = vi.hoisted(() => ({
   permissions: ["ai:use", "ai:act"] as string[],
   retry: vi.fn(),
   addItem: vi.fn(),
+  removeItem: vi.fn(),
   cards: {
     byId: new Map<string, unknown>(),
     settled: true,
@@ -161,14 +163,22 @@ vi.mock("../events/event-form", () => ({
   NewEventPane: ({
     template,
     onCreated,
+    settle,
   }: {
     template: { draft: { name: string; pointsInput: string }; key: string };
     onCreated: (id: string | null) => void;
+    settle: (id: string | null) => void;
   }) => (
     <Pane aria-label="New event">
       <PaneHeader title="New event" />
       <p>{`Form: ${template.draft.name}, ${template.draft.pointsInput} points, ${template.key}`}</p>
-      <button type="button" onClick={() => onCreated("e-made")}>
+      <button
+        type="button"
+        onClick={() => {
+          onCreated("e-made");
+          settle("e-made");
+        }}
+      >
         The form&apos;s Create
       </button>
     </Pane>
@@ -177,23 +187,37 @@ vi.mock("../events/event-form", () => ({
     eventId,
     drafted,
     onSaved,
+    settle,
   }: {
     eventId: string;
     drafted: { changes: { after: string }[]; key: string };
     onSaved: (leave: boolean) => void;
+    settle: (eventId: string | null) => void;
   }) => (
     <Pane aria-label="Edit event">
       <PaneHeader title="Edit event" />
       <p>{`Form: ${eventId}, ${drafted.changes[0]!.after}, ${drafted.key}`}</p>
-      <button type="button" onClick={() => onSaved(false)}>
-        The form&apos;s Save
-      </button>
+      {[eventId, "e-rebuilt", null].map((on) => (
+        <button
+          key={on}
+          type="button"
+          onClick={() => {
+            onSaved(on !== eventId);
+            settle(on);
+          }}
+        >
+          {`The form's Save on ${on}`}
+        </button>
+      ))}
     </Pane>
   ),
 }));
 vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
-  useAgendaItems: () => ({ add: { mutateAsync: state.addItem } }),
+  useAgendaItems: () => ({
+    add: { mutateAsync: state.addItem },
+    remove: { mutateAsync: state.removeItem },
+  }),
 }));
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 // The same of New task's own (`task-form.spec.tsx`).
@@ -636,7 +660,7 @@ describe("what an event card's Edit opens", () => {
       "Form: e-day-1, Grad work party, ask:s-1",
     );
     expect(spotOf(form)).toBe("middle");
-    await userEvent.click(named("The form's Save"));
+    await userEvent.click(named("The form's Save on e-day-1"));
     // The server makes the change itself on a yes, which the form just did.
     expect(state.accept).not.toHaveBeenCalled();
     expect(state.dismiss).toHaveBeenCalledWith("s-1");
@@ -644,6 +668,24 @@ describe("what an event card's Edit opens", () => {
       ACT_COPY.done_event_change,
     );
     await waitFor(() => expect(shown().address).toBe("/documents"));
+  });
+
+  it("leads from the card to the event the save is on, or to the calendar", async () => {
+    for (const [on, to] of [
+      ["e-rebuilt", "/events?event=e-rebuilt"],
+      ["null", "/events"],
+    ]) {
+      cleanup();
+      forgetAskCard("s-1");
+      besideResources({ event_change: CHANGE });
+      await userEvent.click(named(ACT_COPY.edit));
+      await userEvent.click(
+        await screen.findByRole("button", { name: `The form's Save on ${on}` }),
+      );
+      const ended = await screen.findByTestId("ask-card-ended");
+      await userEvent.click(within(ended).getByRole("link"));
+      await waitFor(() => expect(shown().address).toBe(to));
+    }
   });
 
   it("opens drafted agenda items to put right, and adds the ones kept", async () => {
@@ -667,6 +709,52 @@ describe("what an event card's Edit opens", () => {
     expect(await screen.findByTestId("ask-card-ended")).toHaveTextContent(
       ACT_COPY.done_agenda,
     );
+  });
+
+  it("puts what was changed after some of it went on the agenda too", async () => {
+    besideResources({
+      agenda_items: { items: ["Budget", "Formal", "Dues"], events: [DAY] },
+    } as unknown as Partial<AiSuggestion>);
+    /** The event's agenda, as the two calls leave it. */
+    let onIt: { id: string; text: string }[] = [];
+    let offline = true;
+    state.addItem.mockImplementation(async ({ id, text }) => {
+      if (offline && onIt.length === 2) throw new TypeError("Failed to fetch");
+      if (!onIt.some((item) => item.id === id)) onIt.push({ id, text });
+    });
+    state.removeItem.mockImplementation(async ({ itemId }) => {
+      onIt = onIt.filter(({ id }) => id !== itemId);
+    });
+    await userEvent.click(named(ACT_COPY.edit));
+    const second = await screen.findByDisplayValue("Formal");
+    const add = within(second.closest("section, form")!).getByRole("button", {
+      name: ACT_COPY.add_to_agenda,
+    });
+    let first: () => void = () => undefined;
+    state.addItem.mockImplementationOnce(
+      (item) =>
+        new Promise<void>((done) => {
+          onIt.push(item);
+          first = done;
+        }),
+    );
+    await userEvent.click(add);
+    // Words typed while they are on their way wouldn't go with them.
+    expect(second).toHaveAttribute("readonly");
+    await act(async () => first());
+    await waitFor(() =>
+      expect(onIt.map(({ text }) => text)).toEqual(["Budget", "Formal"]),
+    );
+    await waitFor(() => expect(add).toBeEnabled());
+    offline = false;
+    await userEvent.type(second, " vote");
+    await userEvent.click(add);
+    await waitFor(() => expect(shown().address).toBe("/documents"));
+    expect(onIt.map(({ text }) => text)).toEqual([
+      "Budget",
+      "Formal vote",
+      "Dues",
+    ]);
   });
 
   it("goes back to the page where the card has stopped waiting", async () => {

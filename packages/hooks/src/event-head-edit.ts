@@ -173,7 +173,7 @@ export function useEventHeadEdit(
     setFailure(null);
     setPending(field);
     try {
-      const leave = await saveEventEdit({ target, patch, scope, update });
+      const { leave } = await saveEventEdit({ target, patch, scope, update });
       if (leave) onLeave();
       return true;
     } catch (error) {

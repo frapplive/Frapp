@@ -163,8 +163,9 @@ export function useFileAccessForm({
     locked,
     opening?.own,
   );
-  const { failure, here, clear, say } = useSaveFailure(
+  const { failure, movePage, clear, say } = useSaveFailure(
     "resource-access: file not saved",
+    doc.id,
   );
   const body = fileAccessBody(mode === "folder" ? null : picked, locked);
   const changed =
@@ -188,7 +189,7 @@ export function useFileAccessForm({
       await save.mutateAsync({ id: doc.id, who_can_see: body });
       kept.drop();
       tell(ACCESS_WORDS.saved);
-      if (here.current) onSaved();
+      movePage(onSaved);
     } catch (error) {
       kept.release();
       say(

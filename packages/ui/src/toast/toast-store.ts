@@ -183,7 +183,7 @@ export function clearFailure(track: string): void {
 }
 
 // A save that fails once its form has gone is said by these.
-sayLateFailuresWith({ errorToast, clearFailure });
+sayLateFailuresWith({ errorToast, dismissToast });
 
 /** The screens before the app go away: only what was said for the app stays. */
 export function keepForApp(): void {

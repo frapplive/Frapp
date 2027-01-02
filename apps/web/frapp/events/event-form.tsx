@@ -132,7 +132,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * (`chat`), where a card is posted when the event can carry one
  * (`eventFormCardFor`). A Find a time's Make the event opens it filled in
  * (`template`), under that card's own key, and its event posts its card to
- * that conversation, as legacy's editor does; `onCreated` then links it. The
+ * that conversation, as legacy's editor does; `settle` then links it. The
  * phone's twin is `apps/mobile/frapp/events/event-form-screen.tsx`; both
  * hold `@repo/chat-core/event-form`'s draft.
  */
@@ -143,6 +143,7 @@ export function NewEventPane({
   viewerId: givenViewerId,
   onClose,
   onCreated,
+  settle,
   seed,
 }: {
   chat?: EventFormChat;
@@ -158,10 +159,12 @@ export function NewEventPane({
   viewerId?: string | null;
   onClose: () => void;
   /**
-   * After a create lands, in place of `onClose`, with the new event's id
-   * when the answer held it, and its name.
+   * Where the window goes after a create lands, in place of `onClose`, with
+   * the new event's id when the answer held it.
    */
-  onCreated?: (eventId: string | null, name: string) => void;
+  onCreated?: (eventId: string | null) => void;
+  /** What the event made settles, whoever is looking (`useNewEventForm`). */
+  settle?: (eventId: string | null, name: string) => void;
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
@@ -176,6 +179,7 @@ export function NewEventPane({
     grants,
     onClose,
     onCreated,
+    settle,
     toast,
     report: (error) =>
       Sentry.captureException(error, {
@@ -242,6 +246,7 @@ export function EditEventPane({
   drafted,
   onClose,
   onSaved,
+  settle,
 }: {
   eventId: string;
   /** A change Frapp Intelligence drafted, which the form opens with. */
@@ -249,6 +254,8 @@ export function EditEventPane({
   onClose: () => void;
   /** After a save; `leave` when the event on screen may be gone. */
   onSaved: (leave: boolean) => void;
+  /** What the save settles, whoever is looking (`useEditEventForm`). */
+  settle?: (eventId: string | null) => void;
 }) {
   const edit = useEventEditTarget(eventId);
   if (!edit.ready || !edit.target) {
@@ -281,6 +288,7 @@ export function EditEventPane({
       drafted={drafted}
       onClose={onClose}
       onSaved={onSaved}
+      settle={settle}
     />
   );
 }
@@ -290,11 +298,13 @@ function EditEventForm({
   drafted,
   onClose,
   onSaved,
+  settle,
 }: {
   target: EventEditTarget<EditableEvent>;
   drafted?: EventFormDrafted;
   onClose: () => void;
   onSaved: (leave: boolean) => void;
+  settle?: (eventId: string | null) => void;
 }) {
   const grants = useEventFormGrants();
   const form = useEditEventForm({
@@ -302,6 +312,7 @@ function EditEventForm({
     drafted,
     onClose,
     onSaved,
+    settle,
     grants,
     toast,
   });

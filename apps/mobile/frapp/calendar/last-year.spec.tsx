@@ -159,7 +159,10 @@ describe("This time last year on the phone (#7811)", () => {
     expect(screenText(tree!)).toContain("New event");
     const props = state.eventScreen.mock.calls.at(-1)![0] as {
       onCreated: (id: string | null) => void;
+      settle: (id: string | null) => void;
     };
+    act(() => props.settle("ev-new"));
+    expect(onMade).not.toHaveBeenCalled();
     act(() => props.onCreated("ev-new"));
     expect(state.made).toHaveBeenCalledWith("ev-new");
     expect(onMade).toHaveBeenCalledWith("ev-new");

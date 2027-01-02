@@ -4,6 +4,7 @@ import {
   memo,
   startTransition,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
@@ -23,6 +24,7 @@ import {
   useSearchParams,
   type PageMoves,
 } from "@repo/ui/web/page-move";
+import { MovePageContext, type MovePage } from "@repo/hooks/still-here";
 import { HoldContent } from "@repo/ui/web/hold-content";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { heldPage, keepOwnPagesOnBack } from "@/lib/address/address";
@@ -62,6 +64,7 @@ import {
   followNames,
   followScreen,
   forgetName,
+  isCovered,
   leave,
   moveTo,
   nameOf,
@@ -333,6 +336,30 @@ const PaneHost = memo(
     ),
 );
 
+/**
+ * How a form in this pane leaves once its save lands: as its page does, drawn
+ * or under what something else has opened over it since. One that was closed
+ * moves nothing, and neither does one that is drawn again: whoever opened it
+ * may be typing in it.
+ */
+function useMovesItsPage(paneKey: string, address: string): MovePage {
+  const covered = useRef(false);
+  useEffect(() => {
+    covered.current = false;
+    return () => {
+      covered.current = isCovered(paneKey, address);
+    };
+  }, [paneKey, address]);
+  return useCallback<MovePage>(
+    (move, here) => {
+      if (here.current || (covered.current && isCovered(paneKey, address))) {
+        move();
+      }
+    },
+    [paneKey, address],
+  );
+}
+
 /** A page with an address and moves of its own. */
 function PageHost({
   paneKey,
@@ -356,14 +383,17 @@ function PageHost({
     };
   }, [address]);
   const moves = useMemo(() => movesFrom(paneKey), [paneKey]);
+  const movePage = useMovesItsPage(paneKey, address);
   useEffect(() => () => forgetName(paneKey), [paneKey]);
   return (
     <PaneKeyContext value={paneKey}>
       <PageAddressContext value={at}>
         <PageMovesContext value={moves}>
-          <PageBoundary pathname={at.pathname} waiting={waiting}>
-            {children}
-          </PageBoundary>
+          <MovePageContext value={movePage}>
+            <PageBoundary pathname={at.pathname} waiting={waiting}>
+              {children}
+            </PageBoundary>
+          </MovePageContext>
           {shown ? <ReadsNotices address={address} /> : null}
         </PageMovesContext>
       </PageAddressContext>

@@ -237,8 +237,14 @@ const screen = () =>
       hold: string | null;
     };
     onClose: () => void;
-    onCreated: (eventId: string | null, name: string) => void;
+    onCreated: (eventId: string | null) => void;
+    settle: (eventId: string | null, name: string) => void;
   };
+/** What New event does with the event it made. */
+const made = (eventId: string | null) => {
+  screen().onCreated(eventId);
+  screen().settle(eventId, "Exec retreat");
+};
 const flush = () => act(async () => undefined);
 
 /**
@@ -281,7 +287,7 @@ describe("New event from a Find a time's Make the event", () => {
   });
 
   it("links the made event to the card's time, then opens the event", async () => {
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.link).toHaveBeenCalledWith(
       expect.objectContaining({ tag: "ctx" }),
@@ -301,14 +307,14 @@ describe("New event from a Find a time's Make the event", () => {
 
   it("says when the link was refused, in today's words", async () => {
     data.link.mockRejectedValue(new Error("refused"));
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);
     expect(onMade).toHaveBeenCalledWith("e9");
   });
 
   it("says where an event whose id was lost is, and leaves", async () => {
-    act(() => screen().onCreated(null, "Exec retreat"));
+    act(() => made(null));
     await flush();
     expect(data.link).not.toHaveBeenCalled();
     expect(data.toasts).toEqual([
@@ -338,7 +344,7 @@ describe("New event from a Find a time's Make the event", () => {
       );
     });
     expect(screen().template.channelId).toBeNull();
-    act(() => screen().onCreated("e9", "Exec retreat"));
+    act(() => made("e9"));
     await flush();
     expect(data.link).not.toHaveBeenCalled();
     expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);

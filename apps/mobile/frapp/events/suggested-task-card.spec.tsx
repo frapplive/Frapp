@@ -378,7 +378,7 @@ describe("a suggested task on the phone", () => {
     expect(shown.eventSeed).toHaveBeenCalledWith(null);
     expect(state.push).toHaveBeenCalledWith("/event-new?made-from=suggestion");
     // What New event calls once it made the event names it on the suggestion.
-    handedSuggestionEvent()!.onCreated("e9", "Bus day");
+    handedSuggestionEvent()!.settle("e9", "Bus day");
     expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Bus day");
     handSuggestionEvent(null);
   });

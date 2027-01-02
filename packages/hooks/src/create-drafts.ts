@@ -156,7 +156,7 @@ export function keptWaitingCard<C>(
   return readKeptDraft<C>(waitingKeyOf(viewerId, channelId));
 }
 
-/** What a refused post is said under, whichever form it was of. */
+/** What a refused post is recorded under, whichever form it was of. */
 const POST_FAILED = "create-drafts: not posted";
 
 /** Forgets every kept create draft: for tests. */
@@ -170,19 +170,22 @@ export function forgetCreateDrafts(): void {
  * Web's create pane and the phone's create screen share it, so a draft
  * behaves the same in both.
  *
- * `onDone` runs once a post lands while the form is still mounted: web
- * closes its pane, the phone goes back to the conversation.
+ * `onDone` is what the window does once a post lands: web closes its pane,
+ * the phone goes back to the conversation. `settle` is what the post means to
+ * anything else: a suggestion answered, a card linked.
  */
 export function useCreateDraft<T>(
   {
     viewerId,
     channelId,
     onDone,
+    settle,
     editing,
   }: {
     viewerId: string | null;
     channelId: string;
     onDone: () => void;
+    settle?: () => void;
     /**
      * The draft of a card waiting in the composer, opened again by its
      * pencil (#8187): the form starts from it, or from the changes kept
@@ -223,7 +226,10 @@ export function useCreateDraft<T>(
   };
   const drop = useCallback(() => keep(undefined), [keep]);
   const [posting, setPosting] = useState(false);
-  const { failure, here, clear, say } = useSaveFailure(POST_FAILED);
+  const { failure, here, movePage, clear, say } = useSaveFailure(
+    POST_FAILED,
+    edited ?? kept,
+  );
   const keptNow = () =>
     editKey
       ? readKeptDraft<T>(editKey)
@@ -232,14 +238,15 @@ export function useCreateDraft<T>(
    * Posts the draft: `run` answers what refused it, or `null`. The draft is
    * let go at once, so the form opened again while the post is on its way
    * starts blank rather than posting it twice, and comes back if the post
-   * is refused. `onDone` runs only while this form is still showing: a post
-   * answering after the member moved on leaves what they opened alone, and
-   * says what refused it wherever they are (`useSaveFailure`).
+   * is refused, with what part of it went where `run` says so (`mark`).
+   * A post can answer after the member moved on. What refused it is said
+   * wherever they are (`useSaveFailure`), `settle` runs all the same, and
+   * `onDone` only where this form is still there to leave (`useMovePage`).
    * `sent` is the draft that went, where the press added to the one on
    * screen (a step still being typed, #8774).
    */
   const send = async (
-    run: () => Promise<ActionFailure | null>,
+    run: () => Promise<(ActionFailure & { mark?: (held: T) => T }) | null>,
     sent: T = draft,
   ) => {
     if (posting) return;
@@ -248,10 +255,19 @@ export function useCreateDraft<T>(
     // Tried again once the form has gone, another may have been started since.
     if (here.current || keptNow() === sent) drop();
     const refused = await run();
-    if (refused && keptNow() === undefined) keep(sent);
     setPosting(false);
-    if (refused) say(refused, () => void send(run, sent));
-    else if (here.current) onDone();
+    if (refused) {
+      const { mark = (held: T) => held } = refused;
+      const held = mark(sent);
+      // Something else may have been typed since, which stays.
+      const since = keptNow();
+      keep(since === undefined ? held : mark(since));
+      setDraft((now) => (now === sent ? held : mark(now)));
+      say(refused, () => void send(run, held), held);
+      return;
+    }
+    movePage(onDone);
+    settle?.();
   };
   /**
    * Puts the draft in the composer as a card instead of posting it (#8187):

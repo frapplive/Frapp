@@ -45,10 +45,8 @@ export function AskNewEventForm({
         },
       }}
       onClose={() => finish()}
-      onCreated={(eventId) => {
-        onCreated(eventId);
-        done(eventId);
-      }}
+      onCreated={onCreated}
+      settle={done}
     />
   );
 }
@@ -74,10 +72,8 @@ export function AskEditForm({
         suggestionId={suggestionId}
         agenda={agenda}
         eventId={eventId}
-        onAdded={(id) => {
-          finish();
-          done(id);
-        }}
+        onAdded={() => finish()}
+        settle={done}
       />
     );
   }
@@ -88,10 +84,8 @@ export function AskEditForm({
       drafted={{ key: `ask:${suggestionId}`, changes: change.changes }}
       onClose={() => finish()}
       // A series save can rebuild the meeting on screen with a new id.
-      onSaved={(rebuilt) => {
-        finish({ opener: rebuilt ? "event" : undefined });
-        done(eventId);
-      }}
+      onSaved={(rebuilt) => finish({ opener: rebuilt ? "event" : undefined })}
+      settle={done}
     />
   );
 }

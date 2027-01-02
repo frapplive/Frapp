@@ -38,7 +38,7 @@ describe("the chat plus's create drafts (#7092)", () => {
     const errorToast = vi.fn<
       (said: { line: string; retry?: () => void }) => number
     >(() => 1);
-    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
     const answers: ((
       refused: { line: string; retry: boolean } | null,
     ) => void)[] = [];
@@ -49,9 +49,10 @@ describe("the chat plus's create drafts (#7092)", () => {
         ),
     );
     const onDone = vi.fn();
+    const settle = vi.fn();
     const { result, unmount } = renderHook(() =>
       useCreateDraft<{ title: string }>(
-        { viewerId: "u1", channelId: "c1", onDone },
+        { viewerId: "u1", channelId: "c1", onDone, settle },
         "task",
         () => ({ title: "" }),
       ),
@@ -69,6 +70,57 @@ describe("the chat plus's create drafts (#7092)", () => {
     expect(run).toHaveBeenCalledTimes(2);
     await act(async () => answers[1]!(null));
     expect(keptCreateDraft("u1", "c1", "task")).toBeUndefined();
+    // What the post means runs all the same; what the window does doesn't.
+    expect(settle).toHaveBeenCalledOnce();
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("take a late refusal down for the form that holds it, and no other", async () => {
+    const dismissToast = vi.fn(() => true);
+    sayLateFailuresWith({ errorToast: vi.fn(() => 7), dismissToast });
+    const open = (channelId: string) =>
+      renderHook(() =>
+        useCreateDraft<{ title: string }>(
+          { viewerId: "u1", channelId, onDone: vi.fn() },
+          "task",
+          () => ({ title: "" }),
+        ),
+      );
+    const refused = async () => ({ line: "Couldn't post", retry: true });
+    const first = open("c1");
+    act(() => first.result.current.update({ title: "Chairs" }));
+    act(() => void first.result.current.send(refused));
+    first.unmount();
+    await act(async () => undefined);
+
+    const other = open("c2");
+    act(() => other.result.current.update({ title: "Tables" }));
+    act(() => void other.result.current.send(async () => null));
+    await act(async () => undefined);
+    expect(dismissToast).not.toHaveBeenCalled();
+
+    expect(open("c1").result.current.draft.title).toBe("Chairs");
+    expect(dismissToast).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it("keep what part of a refused post went, in the words that come back", async () => {
+    type Draft = { items: string[]; sent?: string[] };
+    const { result } = renderHook(() =>
+      useCreateDraft<Draft>(
+        { viewerId: "u1", channelId: "c1", onDone: vi.fn() },
+        "task",
+        () => ({ items: ["Budget", "Formal"] }),
+      ),
+    );
+    await act(() =>
+      result.current.send(async () => ({
+        line: "Couldn't add",
+        retry: true,
+        mark: (held) => ({ ...held, sent: ["Budget"] }),
+      })),
+    );
+    const marked = { items: ["Budget", "Formal"], sent: ["Budget"] };
+    expect(result.current.draft).toEqual(marked);
+    expect(keptCreateDraft("u1", "c1", "task")).toEqual(marked);
   });
 });

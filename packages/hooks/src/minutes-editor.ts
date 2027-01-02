@@ -278,6 +278,7 @@ export function useMinutesEditorOver(
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const { failure, here, clear, say } = useSaveFailure<MinutesEditorFailure>(
     "minutes-editor: not saved",
+    meeting?.id,
   );
 
   const dirty = !!draft && !!base && !sameMinutesDraft(draft, base);
