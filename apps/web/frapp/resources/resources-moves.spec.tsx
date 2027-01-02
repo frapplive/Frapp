@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -21,6 +21,7 @@ import {
   DRIVE_STATUS_WORDS,
   FrappClientProvider,
   RESOURCES_WORDS,
+  UPLOAD_WORDS,
   type ActivityMinutesToWrite,
   type MeetingSummary,
   type ResourcesData,
@@ -35,6 +36,8 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { pickedFiles } from "@repo/hooks/picked-files";
+import { sayLateFailuresWith } from "@repo/hooks/use-failure-line";
 import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import { backworkFileWebHref } from "@repo/validation";
 import { Link } from "@repo/ui/web/page-move";
@@ -71,12 +74,18 @@ const state = vi.hoisted(() => ({
   startMinutes: vi.fn(),
   deleteFile: vi.fn(),
   confirmUpload: vi.fn(),
+  addLink: vi.fn(),
+  /** What renaming or deleting a folder does to the library. */
+  folderWritten: () => {},
+  clearFailure: vi.fn(),
+  follows: new Set<() => void>(),
   setLevels: vi.fn(async (): Promise<unknown> => null),
   toast: vi.fn(),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  clearFailure: state.clearFailure,
 }));
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
@@ -170,7 +179,14 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     ...(await importOriginal<object>()),
     ...minutesListMocks(state, () => null),
     useNowDate: () => NOW,
-    useResourcesData: () => state.data,
+    useResourcesData: () =>
+      useSyncExternalStore(
+        (listener) => {
+          state.follows.add(listener);
+          return () => void state.follows.delete(listener);
+        },
+        () => state.data,
+      ),
     useGoogleDriveStatus: () => ({ data: state.drive }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useDriveSettings: () => ({
@@ -204,7 +220,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useSetFolderLevels: () => useMutation({ mutationFn: state.setLevels }),
     useCreateDocumentFolder: done(() => state.made),
     useDeleteDocument: done(() => null, state.deleteFile),
-    useDeleteDocumentFolder: done(() => null),
+    useDeleteDocumentFolder: done(
+      () => null,
+      () => state.folderWritten(),
+    ),
+    useUpdateDocumentFolder: done(
+      () => null,
+      () => state.folderWritten(),
+    ),
+    useGoogleDriveLinkInfo: () => ({
+      data: { available: true, service_account_email: null },
+    }),
+    useAddGoogleDriveLink: () => ({ mutateAsync: state.addLink }),
     useRequestDocumentUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useConfirmDocumentUpload: () => ({ mutateAsync: state.confirmUpload }),
   };
@@ -312,6 +339,12 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
+/** The library is read again. */
+const reread = (data: ResourcesData) => {
+  state.data = data;
+  state.follows.forEach((listener) => listener());
+};
+
 const open = (at: string) =>
   inShell({
     at,
@@ -354,6 +387,9 @@ beforeEach(() => {
   state.startMinutes.mockReset();
   state.deleteFile.mockReset();
   state.confirmUpload.mockReset();
+  state.addLink.mockReset();
+  state.clearFailure.mockReset();
+  state.folderWritten = () => {};
   state.toast.mockReset();
 });
 afterEach(() => {
@@ -447,7 +483,7 @@ describe("a folder", () => {
       }),
     );
     await waitFor(() =>
-      expect(shown().address).toBe("/documents?folder=House"),
+      expect(shown().address).toBe("/documents?folder=folder-House"),
     );
   });
 });
@@ -787,6 +823,219 @@ describe("what was picked for Upload", () => {
         expect.objectContaining({ line: "Uploaded 1 file" }),
       ),
     );
+  });
+});
+
+describe("Upload, as its folder changes beside it", () => {
+  const FEES = { ...HOUSE, name: "Fees" };
+  const withFolders = (folders: (typeof HOUSE)[], over = {}) =>
+    resourcesDataFixture({
+      folders,
+      documents: [],
+      viewer: { manages: true, uploads: true },
+      ...over,
+    });
+  const pdf = (name: string) =>
+    new File(["%PDF"], name, { type: "application/pdf" });
+  const pickFiles = (...files: File[]) =>
+    userEvent.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"][multiple]')!,
+      files,
+    );
+  /** House, with Upload beside it and a file picked. */
+  const openUpload = async () => {
+    open("/documents");
+    await press("link", /^House/);
+    await press("button", "Upload");
+    await waitFor(() => expect(pane("Upload")).toBe("side"));
+    await pickFiles(pdf("Roster.pdf"));
+  };
+  const rename = async (to: string) => {
+    await press("button", "More for House");
+    await press("menuitem", "Rename");
+    const name = within(screen.getByRole("dialog")).getByRole("textbox");
+    await userEvent.clear(name);
+    await userEvent.type(name, to);
+    await press("button", "Save");
+  };
+  const remove = async () => {
+    await press("button", "More for House");
+    await press("menuitem", "Delete");
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+  };
+  const TOP = "That folder is gone, so files go to the top of Resources.";
+
+  it("still files in the folder once it is renamed, and both stay open on it", async () => {
+    state.folderWritten = () => reread(withFolders([FEES, KITCHEN]));
+    await openUpload();
+    await rename("Fees");
+    expect(
+      await screen.findByRole("button", { name: "More for Fees" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Folder/ })).toHaveTextContent(
+      "Fees",
+    );
+    await press("button", "Upload 1 file");
+    await waitFor(() =>
+      expect(state.confirmUpload).toHaveBeenCalledWith(
+        expect.objectContaining({ folder: "Fees" }),
+      ),
+    );
+  });
+
+  it("files the rest by its new name when it is renamed while they go up", async () => {
+    let filed: () => void = () => {};
+    state.confirmUpload.mockImplementationOnce(
+      () => new Promise<void>((done) => (filed = () => done())),
+    );
+    state.folderWritten = () => reread(withFolders([FEES]));
+    await openUpload();
+    await pickFiles(pdf("Map.pdf"));
+    await press("button", "Upload 2 files");
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledOnce());
+    await rename("Fees");
+    await act(async () => filed());
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(2));
+    expect(state.confirmUpload.mock.calls.map(([body]) => body.folder)).toEqual(
+      ["House", "Fees"],
+    );
+  });
+
+  it("says they go to the top once it is deleted, and files them there", async () => {
+    state.folderWritten = () => reread(withFolders([KITCHEN]));
+    await openUpload();
+    await remove();
+    expect(await screen.findByText(TOP)).toBeInTheDocument();
+    expect(shown()).toMatchObject({ address: "/documents?panel=upload" });
+    expect(screen.getByText("Roster.pdf")).toBeInTheDocument();
+    await press("button", "Upload 1 file");
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledOnce());
+    expect(state.confirmUpload.mock.calls[0]![0]).not.toHaveProperty("folder");
+    await press("button", "Done");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    expect(pickedFiles()).toBe(0);
+  });
+
+  it("stops sending to a folder deleted on the way, and keeps the rest at the top", async () => {
+    let filed: () => void = () => {};
+    state.confirmUpload.mockImplementationOnce(
+      () => new Promise<void>((done) => (filed = () => done())),
+    );
+    state.folderWritten = () => reread(withFolders([KITCHEN]));
+    await openUpload();
+    await pickFiles(pdf("Map.pdf"));
+    await press("button", "Upload 2 files");
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledOnce());
+    await remove();
+    await act(async () => filed());
+    expect(
+      await screen.findByRole("button", { name: "Upload 1 file" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Roster.pdf")).toBeNull();
+    expect(screen.getByText("Map.pdf")).toBeInTheDocument();
+    expect(screen.getByText(TOP)).toBeInTheDocument();
+    expect(state.confirmUpload).toHaveBeenCalledOnce();
+    // Try again would only ask for the folder that has gone.
+    expect(state.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line: "Uploaded 1, 1 not uploaded. That folder is gone",
+        retry: undefined,
+      }),
+    );
+  });
+
+  it("finds them at the top when it was deleted after Upload was left", async () => {
+    await openUpload();
+    await goBack();
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    act(() => reread(withFolders([KITCHEN])));
+    await press("button", RESOURCES_WORDS.backToResources);
+    await press("button", RESOURCES_WORDS.addFiles);
+    await press("menuitem", "Upload files");
+    expect(await screen.findByText("Roster.pdf")).toBeInTheDocument();
+    expect(screen.getByText(TOP)).toBeInTheDocument();
+    expect(pickedFiles()).toBe(1);
+  });
+
+  it("lets go of them where the member may add a file nowhere else", async () => {
+    await openUpload();
+    await goBack();
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    act(() =>
+      reread(
+        withFolders([{ ...KITCHEN, my_can_add: false }], {
+          viewer: { manages: false, uploads: false },
+        }),
+      ),
+    );
+    expect(pickedFiles()).toBe(0);
+  });
+
+  it("has nothing to say of it the next time, when there was nothing in it", async () => {
+    state.folderWritten = () => reread(withFolders([KITCHEN]));
+    await openUpload();
+    await press("button", "Remove Roster.pdf");
+    await remove();
+    expect(await screen.findByText(TOP)).toBeInTheDocument();
+    await press("button", "Import a folder");
+    await press("button", "Close Import");
+    await waitFor(() => expect(pane("Import")).toBeNull());
+    await press("button", RESOURCES_WORDS.addFiles);
+    await press("menuitem", "Upload files");
+    await waitFor(() => expect(pane("Upload")).toBe("side"));
+    expect(screen.queryByText(TOP)).toBeNull();
+  });
+
+  it("takes down the offer to try again with the files it was for", async () => {
+    state.confirmUpload.mockRejectedValue(new Error("no"));
+    await openUpload();
+    await press("button", "Upload 1 file");
+    await press("button", "Done");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    expect(state.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "1 file not uploaded" }),
+    );
+    expect(state.clearFailure).toHaveBeenLastCalledWith(
+      "resource-upload: not uploaded",
+    );
+    expect(state.clearFailure.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      state.toast.mock.invocationCallOrder.at(-1)!,
+    );
+  });
+
+  it("says a Drive link wasn't added after it was left, and why", async () => {
+    const late = { errorToast: vi.fn(() => 1), clearFailure: vi.fn() };
+    sayLateFailuresWith(late);
+    let refuse: () => void = () => {};
+    state.addLink.mockImplementationOnce(
+      () =>
+        new Promise((_, fail) => {
+          refuse = () =>
+            fail({ statusCode: 400, message: "Share it with Frapp first." });
+        }),
+    );
+    open("/documents?folder=House&panel=upload");
+    await userEvent.type(
+      screen.getByRole("textbox", { name: UPLOAD_WORDS.driveLink }),
+      "https://docs.google.com/document/d/1",
+    );
+    await press("button", "Add");
+    await waitFor(() => expect(state.addLink).toHaveBeenCalledOnce());
+    await press("button", "Close Upload");
+    await press("button", "Discard");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    await act(async () => refuse());
+    expect(late.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't add that file. Share it with Frapp first.",
+        retry: undefined,
+      }),
+    );
+    sayLateFailuresWith(null);
   });
 });
 

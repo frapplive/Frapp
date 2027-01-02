@@ -37,6 +37,9 @@ export type FolderChoice = {
   path: string | null;
 };
 
+/** One with its id, which a rename leaves as it is; `null` for the top. */
+export type UploadFolderChoice = FolderChoice & { id: string | null };
+
 const SEPARATOR = DOCUMENT_FOLDER_PATH_SEPARATOR;
 
 /** A folder's label and the path above it, as its place in Resources says them. */
@@ -100,11 +103,14 @@ export function uploadFolderChoices(
   viewer: Pick<ResourceViewer, "manages" | "uploads">,
   top: string,
   named?: FolderNamer,
-): FolderChoice[] {
-  const choices: FolderChoice[] = [];
-  if (viewer.manages || viewer.uploads) choices.push(folderChoice(null, top));
+): UploadFolderChoice[] {
+  const choices: UploadFolderChoice[] = [];
+  if (viewer.manages || viewer.uploads) {
+    choices.push({ id: null, ...folderChoice(null, top) });
+  }
   for (const folder of [...folders].sort(byName)) {
-    if (folder.my_can_add) choices.push(folderChoice(folder.name, top, named));
+    if (!folder.my_can_add) continue;
+    choices.push({ id: folder.id, ...folderChoice(folder.name, top, named) });
   }
   return choices;
 }

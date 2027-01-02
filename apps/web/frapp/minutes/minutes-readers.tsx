@@ -204,7 +204,7 @@ function ReadersList({
               onClick={() => {
                 // The minutes stay on screen beside the folder's page.
                 onClose();
-                router.push(accessPath(folder.id, folder.name));
+                router.push(accessPath(folder.id));
               }}
             />
           </div>

@@ -943,11 +943,7 @@ describe("who can read them (#7891)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: MINUTES_READERS_COPY.editFolder }),
     );
-    expect(
-      spotOf(
-        screen.getByText(accessPath("f-minutes", "Minutes / Chapter Meeting")),
-      ),
-    ).toBe("side");
+    expect(spotOf(screen.getByText(accessPath("f-minutes")))).toBe("side");
     expect(spotOf(decisionField())).toBe("middle");
     // The card closes with the press, and isn't open again after Back.
     const card = { name: MINUTES_READERS_COPY.permissions };

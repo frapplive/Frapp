@@ -372,7 +372,9 @@ function FolderImportForm({
   const empty = view.rows.length === 0 && view.leftOut.length === 0;
   const unsent = pending === 0 && unsentFiles(view) > 0;
   const drop = () => {
-    if (run && pending === 0) setFolderImport(chapterId, null);
+    if (!run || pending > 0) return;
+    clearFailure(NOT_IMPORTED);
+    setFolderImport(chapterId, null);
   };
 
   // Left once every file is in, however it is left: it goes. One uploading

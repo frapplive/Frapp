@@ -403,6 +403,10 @@ beforeEach(() => {
   state.startMinutes.mockReset();
 });
 
+/** The address of a folder the page has, by its full name. */
+const folderAt = (name: string) =>
+  `/documents?folder=${(state.data as ResourcesData).folderRows!.find((row) => row.name === name)!.id}`;
+
 /** What is under a heading. */
 const section = (title: string) =>
   screen.getByRole("heading", { name: title }).closest("section")!;
@@ -615,14 +619,14 @@ describe("Resources' own page", () => {
     state.permissions = ["backwork:upload"];
     render(<ResourcesPage />);
     for (const [name, href] of [
-      ["All meetings", "/documents?folder=Minutes"],
+      ["All meetings", folderAt("Minutes")],
       ["All classes", "/documents?view=backwork"],
       [
         "MATH 1010, Mathematics, 1 file",
         "/documents?view=backwork&class=MATH%201010",
       ],
-      // By name, so an older link lands here too.
-      [/^House/, "/documents?folder=House"],
+      // By its id, which a rename leaves as it is.
+      [/^House/, folderAt("House")],
     ] as const) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
     }
@@ -651,7 +655,7 @@ describe("Resources' own page", () => {
     expect(screen.queryByRole("heading", { name: "Last meeting" })).toBeNull();
     expect(screen.getByRole("link", { name: /^Minutes/ })).toHaveAttribute(
       "href",
-      "/documents?folder=Minutes",
+      folderAt("Minutes"),
     );
   });
 
@@ -798,7 +802,7 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Stewardship/ })).toHaveAttribute(
       "href",
-      "/documents?folder=Chapter%20files%20%2F%20Committees%20%2F%20Stewardship",
+      folderAt("Chapter files / Committees / Stewardship"),
     );
     expect(
       within(path).getByRole("link", { name: "Resources" }),
@@ -1278,7 +1282,7 @@ describe("the one menu (R4Menus)", () => {
       screen.getByRole("menuitem", { name: "Permissions" }),
     );
     expect(state.push).toHaveBeenCalledWith(
-      "/documents?folder=House&access=doc-8",
+      `${folderAt("House")}&access=doc-8`,
     );
     fireEvent.contextMenu(screen.getByRole("link", { name: /^Rush budget/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
@@ -1351,9 +1355,7 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "New folder" }),
     );
-    expect(state.push).toHaveBeenCalledWith(
-      "/documents?folder=House%20%2F%20Flyers",
-    );
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=f-flyers");
   });
 
   it("opens Permissions on a top-level folder its maker manages (#7891)", async () => {
@@ -1373,7 +1375,7 @@ describe("the one menu (R4Menus)", () => {
       expect.anything(),
     );
     expect(state.push).toHaveBeenCalledWith(
-      "/documents?folder=Rush&access=f-rush",
+      "/documents?folder=f-rush&access=f-rush",
     );
   });
 
@@ -1389,7 +1391,7 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "New folder" }),
     );
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush");
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=f-rush");
   });
 
   it("opens Upload here over the folder", async () => {
@@ -1402,7 +1404,7 @@ describe("the one menu (R4Menus)", () => {
       screen.getByRole("menuitem", { name: "Upload here" }),
     );
     expect(state.push).toHaveBeenCalledWith(
-      "/documents?folder=House&panel=upload",
+      `${folderAt("House")}&panel=upload`,
     );
   });
 
@@ -1996,7 +1998,7 @@ describe("Show all", () => {
     ).toBeLessThan(9);
     expect(screen.getByRole("link", { name: "Show all 9" })).toHaveAttribute(
       "href",
-      "/documents?folder=House",
+      folderAt("House"),
     );
   });
 
@@ -2052,7 +2054,7 @@ describe("the meetings", () => {
     const { unmount } = render(<ResourcesPage />);
     expect(screen.getByRole("link", { name: "All meetings" })).toHaveAttribute(
       "href",
-      "/documents?folder=Minutes",
+      folderAt("Minutes"),
     );
     unmount();
     state.params = new URLSearchParams("folder=Minutes");

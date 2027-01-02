@@ -11,6 +11,7 @@ import {
   useRequestDocumentVersionUploadUrl,
   useReplaceDocumentFile,
   useDocuments,
+  useFolderNameNow,
   useHeldDocument,
   useRereadFolders,
   useDocumentChannelReach,
@@ -943,6 +944,36 @@ describe("a file the lists don't carry (#7680)", () => {
     });
     expect(await result.current()).toEqual({ data: [{ id: "f1" }] });
     expect(GET.mock.calls[0]![0]).toBe("/v1/documents/summary");
+  });
+
+  it("says what a folder is called once it was renamed, and that one has gone", async () => {
+    const folders = (names: object[]) => ({ folders: names, documents: [] });
+    queryClient.setQueryData(summaryKey, folders([{ id: "f1", name: "Fees" }]));
+    const GET = vi.fn().mockResolvedValue({
+      data: folders([{ id: "f1", name: "Dues" }]),
+    });
+    const { result } = renderHook(() => useFolderNameNow(), {
+      wrapper: wrap({ GET }),
+    });
+    await queryClient.invalidateQueries({ queryKey: summaryKey });
+    expect(await result.current("f1")).toBe("Dues");
+    expect(await result.current("f2")).toBeUndefined();
+    expect(await result.current(null)).toBeNull();
+  });
+
+  it("goes by the folders already read when they can't be read again, and never calls one gone for that", async () => {
+    const wrapper = wrap({
+      GET: vi.fn().mockRejectedValue(new Error("offline")),
+    });
+    const { result } = renderHook(() => useFolderNameNow(), { wrapper });
+    queryClient.setQueryData(summaryKey, {
+      folders: [{ id: "f1", name: "Dues" }],
+      documents: [],
+    });
+    await queryClient.invalidateQueries({ queryKey: summaryKey });
+    expect(await result.current("f1")).toBe("Dues");
+    queryClient.removeQueries({ queryKey: summaryKey });
+    await expect(result.current("f1")).rejects.toThrow("offline");
   });
 });
 

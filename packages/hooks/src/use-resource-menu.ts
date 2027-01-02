@@ -255,9 +255,8 @@ export function useResourceMenuState({
         else openPage(driveFolderUrl(folder.drive_folder_id));
         return;
       case "copy-link":
-        // By its full name, which today's page opens too: most of the
-        // chapter is still on it. The new page reads either.
-        copyLink(documentsFolderWebHref(folder?.name ?? place.key));
+        // By its id, so the link still opens it once it is renamed.
+        copyLink(documentsFolderWebHref(place.key));
         return;
       case "pin":
       case "unpin":

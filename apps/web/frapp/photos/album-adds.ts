@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { keptKey } from "@repo/hooks/kept-drafts";
-import { keptPickedFiles } from "@repo/hooks/picked-files";
+import { keptPickedFiles, useDropGonePicks } from "@repo/hooks/picked-files";
 import { useClientScopeIfAny } from "@repo/hooks";
 import type { PickedUpload } from "./use-add-to-album";
 
@@ -111,6 +111,25 @@ const keptAdds = keptPickedFiles(makeAlbumAdds);
 /** An album's picks and what is on its way, the same wherever it is open. */
 export function useAlbumAdds(albumId: string) {
   const { userId, chapterId } = useClientScopeIfAny();
-  const adds = keptAdds(keptKey(userId, chapterId, `album-photos:${albumId}`));
+  const adds = keptAdds.of(
+    keptKey(userId, chapterId, `album-photos:${albumId}`),
+  );
   return { adds, ...useSyncExternalStore(adds.follow, adds.now, adds.now) };
+}
+
+/**
+ * Picks go with the album they were for, and so does what is on its way:
+ * there is no other album they were meant for, and the files are still where
+ * they were picked. `albums` is every album's id, null until they are read;
+ * `onGone` is called for one that held something.
+ */
+export function useDropGoneAlbumAdds(
+  albums: readonly string[] | null,
+  onGone: () => void,
+): void {
+  useDropGonePicks(keptAdds, "album-photos", albums, {
+    takeOver: (adds) => {
+      if (adds.unsaved()) onGone();
+    },
+  });
 }
