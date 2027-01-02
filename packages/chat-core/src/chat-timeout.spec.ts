@@ -25,14 +25,30 @@ describe("timeLeftWords", () => {
   const plus = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
   const MIN = 60_000;
 
-  it("rounds up to whole minutes under an hour, hours under a day, else days", () => {
+  it("says whole minutes under an hour, then hours and days rounded up", () => {
     expect(timeLeftWords(THREE_FORTY, NOW)).toBe("4 hours left");
-    expect(timeLeftWords(plus(41 * MIN + 1), NOW)).toBe("42 minutes left");
+    expect(timeLeftWords(plus(41 * MIN + 40_000), NOW)).toBe("42 minutes left");
     expect(timeLeftWords(plus(MIN), NOW)).toBe("1 minute left");
     expect(timeLeftWords(plus(59 * MIN + 30_000), NOW)).toBe("1 hour left");
-    expect(timeLeftWords(plus(23 * 60 * MIN + 1), NOW)).toBe("1 day left");
-    expect(timeLeftWords(plus(6 * 24 * 60 * MIN + 1), NOW)).toBe("7 days left");
+    expect(timeLeftWords(plus(23 * 60 * MIN + MIN), NOW)).toBe("1 day left");
+    expect(timeLeftWords(plus(6 * 24 * 60 * MIN + MIN), NOW)).toBe(
+      "7 days left",
+    );
   });
+
+  it.each([
+    [5, "5 minutes left"],
+    [60, "1 hour left"],
+    [24 * 60, "1 day left"],
+    [7 * 24 * 60, "7 days left"],
+  ])(
+    "says what was picked as it starts, on a clock up to half a minute behind (%i minutes)",
+    (picked, words) => {
+      for (const behind of [0, 1000, 29_000]) {
+        expect(timeLeftWords(plus(picked * MIN + behind), NOW)).toBe(words);
+      }
+    },
+  );
 
   it("says less than a minute at the end, and nothing once it is over", () => {
     expect(timeLeftWords(plus(59_000), NOW)).toBe("Less than a minute left");
