@@ -227,9 +227,10 @@ export function usePanelEscape(
 
 /**
  * That Escape for a Radix dialog that holds whole pages (Settings'), spread on
- * its `Content`. Radix hears the key on its way down, before the field it was
- * pressed in, so a field typed in holds the dialog open; then the field puts
- * its saved words back, or has none and the dialog takes its cursor.
+ * its `Content`, and for a `Popover` with a field that saves on its own (the
+ * chapter's colors). Radix hears the key on its way down, before the field it
+ * was pressed in, so a field typed in holds the dialog open; then the field
+ * puts its saved words back, or has none and the dialog takes its cursor.
  */
 export function useWindowEscape(): {
   onEscapeKeyDown: (event: KeyboardEvent) => void;

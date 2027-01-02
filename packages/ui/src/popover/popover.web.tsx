@@ -121,6 +121,7 @@ export function Popover({
   focusPanel = false,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onKeyDown,
   track,
   children,
 }: {
@@ -166,6 +167,8 @@ export function Popover({
   onCloseAutoFocus?: (event: Event) => void;
   /** Escape, before it closes: a panel that saves as it closes skips it then. */
   onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+  /** A key in it that nothing in it has used. */
+  onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
   /**
    * The name it is recorded under when it opens and closes (#8313), when
    * its title or label is built at runtime. Fixed wording needs none.
@@ -223,7 +226,10 @@ export function Popover({
             onEscapeKeyDown?.(event);
             if (!event.defaultPrevented) closeHowRef.current = "back";
           }}
-          onKeyDown={holdTab}
+          onKeyDown={(event) => {
+            holdTab(event);
+            onKeyDown?.(event);
+          }}
           className={floatPanelClass(
             [
               layerClass,
