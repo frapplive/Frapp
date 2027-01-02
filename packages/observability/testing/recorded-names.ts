@@ -59,15 +59,15 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   council-chapters council-check-in council-event council-event-chapter
   council-event-new council-events council-review day department
   desktop-sign-in devices
-   directory document documents duplicate edit edit-profile entry event event-code
-   event-edit event-new events extension field file focus folder form found from
+  directory document documents duplicate edit edit-profile entry event event-code
+  event-edit event-new events extension field file focus folder form found from
   full gallery glass-test group groups hours id in-space index intelligence item
   join
   kind linked-apps list logs meeting meetings member member-points members
   message message-request messages
   minutes minutes-new minutes-part missing module needs-you new new-message notes
   notifications number office open other-chapter other-chapters other-person others page pane
-  panel part photo photo-album photos points
+  panel part photo photo-album photos points question
   points-and-hours posting profile reports request resource-access resource-file
   resource-upload resources responses review role roles search season section
   semester service-entry service-review setting settings settings-page setup sign-in sort
