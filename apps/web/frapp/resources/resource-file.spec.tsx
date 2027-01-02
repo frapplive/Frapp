@@ -36,6 +36,8 @@ import { useNoteFoundFile } from "./file-from";
 
 const state = vi.hoisted(() => ({
   data: null as unknown,
+  /** Sends the page to Google to link it. */
+  link: vi.fn(async () => {}),
   params: new URLSearchParams(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -85,6 +87,10 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   useReadOnlyNotice: () => null,
 }));
 vi.mock("../ui/pdf", () => pdf);
+vi.mock("../settings/use-link-sign-in", () => ({
+  useLinkSignIn: () => ({ link: state.link, linking: null, unmet: null }),
+  useLinkSignInReturn: () => {},
+}));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/observability/identified-posthog")
@@ -873,6 +879,25 @@ describe("other files", () => {
         type: "xlsx",
       }),
     ]);
+  });
+
+  it("asks a member with no Google account to link one before Drive (#6598)", async () => {
+    open("d-sheet");
+    state.data = { ...(state.data as ResourcesData), linkGoogle: true };
+    draw();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Open in Google Drive" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Link a Google account to open this in Drive",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Link Google" }),
+    );
+    expect(state.link).toHaveBeenCalledWith("google");
+    await user.click(within(dialog).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("offers Download for a file that isn't on Drive and can't be previewed, and asks for no link", () => {

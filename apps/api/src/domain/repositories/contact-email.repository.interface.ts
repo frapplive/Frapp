@@ -4,6 +4,8 @@ export const CONTACT_EMAIL_REPOSITORY = 'CONTACT_EMAIL_REPOSITORY';
 
 export interface StartContactEmailCodeInput {
   userId: string;
+  /** The role the address is for (`role_emails`); null for the person's own. */
+  roleId: string | null;
   email: string;
   codeSalt: string;
   codeHash: string;
@@ -32,20 +34,22 @@ export interface ConfirmContactEmailCodeResult extends Partial<ContactEmails> {
 }
 
 /**
- * The emails a person adds (`users.contact_emails`, #8944) and the codes that
- * prove them. Everything is scoped by the person's user id.
+ * The emails a person adds (`users.contact_emails`, #8944), and the codes that
+ * prove them and a role's (`role_emails`, #6598). Everything is scoped by the person's user id.
  */
 export interface IContactEmailRepository {
   startCode(
     input: StartContactEmailCodeInput,
   ): Promise<StartContactEmailCodeResult>;
   /**
-   * The person's newest code, open or closed, or null. Only the newest is
-   * ever checked, and a closed one answers why it no longer works.
+   * The person's newest code for a role's address, or with null for one of
+   * their own, open or closed. Only the newest is ever checked, and a closed
+   * one answers why it no longer works.
    */
   findLatestCode(
     userId: string,
-  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt'> | null>;
+    roleId: string | null,
+  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt' | 'email'> | null>;
   confirmCode(input: {
     userId: string;
     codeId: string;

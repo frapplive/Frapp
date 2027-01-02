@@ -1319,13 +1319,15 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     });
   });
 
-  it("goes down to a tab, rather than stacking it", () => {
+  it.each([
+    ["points", "/profile?open=points"],
+    // A role they have now, whose page they can't open (#6598).
+    ["roles", "/profile"],
+  ])("goes down to a tab for %s, rather than stacking it", (target, path) => {
     mockState.pathname = "/channel";
-    mockState.launchResponse = tapOf({ screen: "points" });
+    mockState.launchResponse = tapOf({ screen: target });
     renderHook(() => usePushRuntime());
-    expect(mockState.router.dismissTo).toHaveBeenCalledWith(
-      "/profile?open=points",
-    );
+    expect(mockState.router.dismissTo).toHaveBeenCalledWith(path);
     expect(mockState.router.push).not.toHaveBeenCalled();
   });
 
@@ -1346,6 +1348,10 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     [{ screen: "tasks", taskId: "t1", view: "extension" }, "/task?id=t1"],
     // These name the new screen already, so the flip map has no line for them.
     [{ screen: "billing" }, "/settings-page?page=billing"],
+    [
+      { screen: "roles", roleId: "r1" },
+      "/settings-page?page=roles&view=role&item=r1",
+    ],
     [{ screen: "suggestions", suggestionId: "s1" }, "/suggestion?id=s1"],
     [{ screen: "bid_vote", voteId: "v1" }, "/bid-vote?vote=v1"],
   ])(
@@ -1611,6 +1617,11 @@ describe("usePushRuntime tells what became of each push", () => {
       "settings-page/points-and-hours/view",
     ],
     ["billing", { screen: "billing" }, "settings-page/billing"],
+    [
+      "admin",
+      { screen: "roles", roleId: "r1" },
+      "settings-page/roles/item/view",
+    ],
     [
       "council",
       { screen: "council_link" },

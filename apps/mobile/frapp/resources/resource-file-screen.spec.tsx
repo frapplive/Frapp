@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
     error: null as unknown,
   },
   refetch: vi.fn(async () => ({}) as { data?: unknown }),
+  link: vi.fn(async () => {}),
   inject: vi.fn(),
   html: null as string | null,
   /** What each piece asked for comes back as. */
@@ -74,6 +75,9 @@ vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
       refetch: state.refetch,
     };
   },
+}));
+vi.mock("@/lib/settings/sign-in-link", () => ({
+  useSignInMethodLinking: () => ({ link: state.link, busy: null }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => {
   const mutation = () => ({
@@ -540,6 +544,19 @@ describe("the phone's file viewer", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
       "https://docs.google.com/spreadsheets/d/drive-1",
     );
+  });
+
+  it("asks a member with no Google account to link one before Drive (#6598)", async () => {
+    state.data = resources({ linkGoogle: true });
+    await draw("budget");
+    await press("Open in Google Drive");
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(
+      "Link a Google account to open this in Drive",
+    );
+    await press("Link Google");
+    expect(state.link).toHaveBeenCalledWith("google");
+    expect(screenText(tree!)).not.toContain("Link a Google account");
   });
 
   it("asks for no link for a file it doesn't draw", async () => {

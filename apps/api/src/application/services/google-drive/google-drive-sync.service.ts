@@ -308,14 +308,22 @@ export class GoogleDriveSyncService implements OnModuleDestroy {
       throw new GoogleDriveApiError('not_found', null, 'not_a_folder');
     }
 
+    // A folder two chapters' trees hold is the first's to connect it (#5185).
+    // One connected after this chapter's was moved in here in Drive since.
+    const theirs = new Set<string>();
+    const movedIn = new Set<string>();
+    const connectedAt = Date.parse(connection.created_at);
+    for (const other of await this.connections.foldersConnectedElsewhere(
+      chapterId,
+    )) {
+      const first = Date.parse(other.created_at) < connectedAt;
+      (first ? theirs : movedIn).add(other.folder_id);
+    }
     const tree = await readDriveTree(
       root,
       (id) => this.patiently(signal, () => this.drive.listChildren(id)),
       {
-        folders: await this.connections.folderIdsConnectedEarlierElsewhere(
-          chapterId,
-          connection.created_at,
-        ),
+        folders: theirs,
         files: await this.documents.findLinkedDriveFileIds(chapterId),
       },
     );
@@ -440,6 +448,9 @@ export class GoogleDriveSyncService implements OnModuleDestroy {
       synced_count: filed,
       skipped_count: tree.skipped + unreadable,
       folders_left_out: tree.unopened.size,
+      folders_elsewhere:
+        tree.elsewhere +
+        tree.folders.filter((folder) => movedIn.has(folder.driveId)).length,
       // Due from now, not from when it was claimed: chapters that came due
       // while this one copied go first.
       ...(more ? { sync_due_at: this.in(0) } : {}),
@@ -525,8 +536,15 @@ export class GoogleDriveSyncService implements OnModuleDestroy {
         folder.parentDriveId === null ? null : out.get(folder.parentDriveId);
       if (parent === undefined) continue;
       const wanted = folderPath(parent?.name ?? null, folder.path);
-      const existing = byDrive.get(folder.driveId);
+      let existing = byDrive.get(folder.driveId);
       if (existing) {
+        // Moved in Drive, or synced before Frapp kept where a folder sits:
+        // who can open it there follows from this (#6598).
+        if (existing.drive_parent_id !== folder.parentDriveId) {
+          existing = await this.folders.update(existing.id, chapterId, {
+            drive_parent_id: folder.parentDriveId,
+          });
+        }
         taken.delete(existing.name);
         const name = freeName(wanted, taken);
         taken.add(name);

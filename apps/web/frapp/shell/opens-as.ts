@@ -51,6 +51,7 @@ export type RecordKind =
   | "upload"
   | "import-folder"
   | "drive-settings"
+  | "drive-access"
   | "new-minutes"
   | "album"
   | "conversation"
@@ -223,7 +224,7 @@ const inCalendar: Rows = (query, address) => {
 const RESOURCE_FORMS: ReadonlyMap<string, RecordKind> = new Map([
   [DOCKED_PANELS.documents.upload, "upload"],
   [DOCKED_PANELS.documents.import, "import-folder"],
-  ["drive", "drive-settings"],
+  [DOCKED_PANELS.documents.drive, "drive-settings"],
 ]);
 
 /** Resources: a file, its forms, and every folder, meeting list and class. */
@@ -245,6 +246,17 @@ const inResources: Rows = (query, address) => {
       id: access,
       at: "side",
       home: closed(documents.access),
+    };
+  }
+  if (id(documents.panel) === DOCKED_PANELS.documents.driveAccess) {
+    return {
+      kind: "drive-access",
+      id: "",
+      at: "middle",
+      // Drive's settings, which it is opened from.
+      home: addressWith(address, {
+        [documents.panel]: DOCKED_PANELS.documents.drive,
+      }),
     };
   }
   const form = RESOURCE_FORMS.get(id(documents.panel) ?? "");

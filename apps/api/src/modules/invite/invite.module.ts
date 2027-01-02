@@ -21,6 +21,9 @@ import { SchoolModule } from '../school/school.module';
 // RushMarkModule → RushMarkService: an invite sent from a prospect marks them
 // joined when it is redeemed.
 import { RushMarkModule } from '../rush-mark/rush-mark.module';
+// RoleEmailModule → RoleEmailService: someone who joins into a role that keeps
+// an email is told to change its password (#6598).
+import { RoleEmailModule } from '../role-email/role-email.module';
 
 @Module({
   imports: [
@@ -33,6 +36,7 @@ import { RushMarkModule } from '../rush-mark/rush-mark.module';
     AnalyticsModule,
     SchoolModule,
     RushMarkModule,
+    RoleEmailModule,
   ],
   controllers: [InviteController],
   providers: [

@@ -5,8 +5,12 @@ import {
   type GoogleDriveServiceAccount,
 } from '../../config/google-drive-config';
 import {
+  GOOGLE_DRIVE_ROLES,
   GoogleDriveApiError,
+  type GoogleDriveAccessEntry,
+  type GoogleDriveFolderAccess,
   type GoogleDriveItem,
+  type GoogleDriveRole,
   type IGoogleDriveApi,
 } from '#domain/adapters/google-drive.interface';
 import { CROCKFORD } from '#domain/utils/check-in-token';
@@ -19,7 +23,15 @@ const METADATA_TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 const IAM_CREDENTIALS_API = 'https://iamcredentials.googleapis.com/v1';
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
-const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+/**
+ * Reading files asks only to read. Changing who opens a folder (#6598) needs
+ * the whole of Drive's scope, so only those calls carry it.
+ */
+const SCOPES = {
+  read: 'https://www.googleapis.com/auth/drive.readonly',
+  share: 'https://www.googleapis.com/auth/drive',
+} as const;
+type Scope = keyof typeof SCOPES;
 /** A metadata call gives up after this long. */
 const TIMEOUT_MS = 10_000;
 /** A download or export gives up after this long (25 MB on a slow link). */
@@ -39,6 +51,12 @@ const TOKEN_MARGIN_MS = 5 * 60 * 1000;
 const ITEM_FIELDS = 'id,name,mimeType,modifiedTime,size,webViewLink';
 /** One item read on its own also brings what the connect check reads. */
 const GET_ITEM_FIELDS = `${ITEM_FIELDS},description,parents,permissionIds,trashed,resourceKey`;
+const ACCESS_FIELDS =
+  'mimeType,trashed,driveId,inheritedPermissionsDisabled,capabilities(canShare,canDisableInheritedPermissions,canEnableInheritedPermissions)';
+const PERMISSION_FIELDS =
+  'nextPageToken,permissions(id,type,role,emailAddress,domain,deleted,view,permissionDetails(role,inherited))';
+/** Google's own page size cap for permissions.list. */
+const PERMISSION_PAGE_SIZE = 100;
 /** 8 characters, 40 bits. */
 const CODE_LENGTH = 8;
 const CONFIG_REASONS = new Set(['accessNotConfigured', 'SERVICE_DISABLED']);
@@ -47,6 +65,8 @@ const RATE_LIMIT_REASONS = new Set([
   'userRateLimitExceeded',
   'quotaExceeded',
   'dailyLimitExceeded',
+  // Too many changes to who can open things, in a row or at once.
+  'sharingRateLimitExceeded',
 ]);
 
 /**
@@ -62,8 +82,11 @@ const RATE_LIMIT_REASONS = new Set([
 @Injectable()
 export class GoogleDriveApiClient implements IGoogleDriveApi {
   private readonly account: GoogleDriveServiceAccount | null;
-  private token: { value: string; expiresAt: number } | null = null;
-  private pendingToken: Promise<string> | null = null;
+  private readonly tokens = new Map<
+    Scope,
+    { value: string; expiresAt: number }
+  >();
+  private readonly pendingTokens = new Map<Scope, Promise<string>>();
   private nextListAt = 0;
 
   constructor(account?: GoogleDriveServiceAccount | null) {
@@ -232,7 +255,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
         method: 'POST',
         body: JSON.stringify({
           type: 'user',
-          role: 'reader',
+          role: 'writer',
           emailAddress: email,
         }),
       },
@@ -260,6 +283,119 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
     if (!response.ok) throw await apiError(response);
   }
 
+  async readAccess(folderId: string): Promise<GoogleDriveFolderAccess> {
+    const file = (await this.json(
+      `/files/${encodeURIComponent(folderId)}?${new URLSearchParams({
+        fields: ACCESS_FIELDS,
+        supportsAllDrives: 'true',
+      }).toString()}`,
+      {},
+      { scope: 'share' },
+    )) as Record<string, unknown>;
+    const may = isRecord(file.capabilities) ? file.capabilities : {};
+    const limited = file.inheritedPermissionsDisabled === true;
+    const access = {
+      limited,
+      canShare: may.canShare === true,
+      canLimit: limited
+        ? may.canEnableInheritedPermissions === true
+        : may.canDisableInheritedPermissions === true,
+      inSharedDrive: typeof file.driveId === 'string' && file.driveId !== '',
+      trashed: file.trashed === true,
+    };
+    // Google names who can open a folder only to those who may change it.
+    if (!access.canShare) return { ...access, entries: [] };
+    const entries: GoogleDriveAccessEntry[] = [];
+    let pageToken: string | null = null;
+    do {
+      const query = new URLSearchParams({
+        fields: PERMISSION_FIELDS,
+        pageSize: String(PERMISSION_PAGE_SIZE),
+        supportsAllDrives: 'true',
+      });
+      if (pageToken) query.set('pageToken', pageToken);
+      const body = (await this.json(
+        `/files/${encodeURIComponent(folderId)}/permissions?${query.toString()}`,
+        {},
+        { scope: 'share' },
+      )) as { permissions?: unknown[]; nextPageToken?: unknown };
+      for (const raw of body.permissions ?? []) entries.push(...toEntries(raw));
+      pageToken =
+        typeof body.nextPageToken === 'string' && body.nextPageToken !== ''
+          ? body.nextPageToken
+          : null;
+    } while (pageToken);
+    return { ...access, entries };
+  }
+
+  async giveAccess(
+    folderId: string,
+    email: string,
+    role: 'reader' | 'writer',
+  ): Promise<string> {
+    const body = await this.json(
+      `/files/${encodeURIComponent(folderId)}/permissions?${new URLSearchParams(
+        {
+          sendNotificationEmail: 'false',
+          supportsAllDrives: 'true',
+          fields: 'id',
+        },
+      ).toString()}`,
+      { 'Content-Type': 'application/json' },
+      {
+        scope: 'share',
+        method: 'POST',
+        body: JSON.stringify({ type: 'user', role, emailAddress: email }),
+      },
+    );
+    const id = (body as { id?: unknown }).id;
+    if (typeof id !== 'string' || id === '') {
+      throw new GoogleDriveApiError('failed', null, 'no_permission_id');
+    }
+    return id;
+  }
+
+  async changeAccess(
+    folderId: string,
+    permissionId: string,
+    role: 'reader' | 'writer',
+  ): Promise<void> {
+    await this.json(
+      `/files/${encodeURIComponent(folderId)}/permissions/${encodeURIComponent(permissionId)}?${new URLSearchParams(
+        { supportsAllDrives: 'true', fields: 'id' },
+      ).toString()}`,
+      { 'Content-Type': 'application/json' },
+      { scope: 'share', method: 'PATCH', body: JSON.stringify({ role }) },
+    );
+  }
+
+  async takeAccess(folderId: string, permissionId: string): Promise<void> {
+    const response = await this.send(
+      `${DRIVE_API}/files/${encodeURIComponent(folderId)}/permissions/${encodeURIComponent(permissionId)}?supportsAllDrives=true`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${await this.accessToken('share')}` },
+      },
+      TIMEOUT_MS,
+    );
+    if (!response.ok) throw await apiError(response);
+  }
+
+  async setLimited(folderId: string, limited: boolean): Promise<void> {
+    await this.json(
+      `/files/${encodeURIComponent(folderId)}?${new URLSearchParams({
+        supportsAllDrives: 'true',
+        fields: 'id',
+      }).toString()}`,
+      { 'Content-Type': 'application/json' },
+      {
+        scope: 'share',
+        method: 'PATCH',
+        body: JSON.stringify({ inheritedPermissionsDisabled: limited }),
+      },
+    );
+  }
+
   /**
    * One Drive call that answers JSON: as the service account, or with
    * `as.token`, as the member whose own sign-in it is (#5583).
@@ -267,7 +403,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
   private async json(
     path: string,
     extra: Record<string, string> = {},
-    as: { token?: string; method?: string; body?: string } = {},
+    as: { token?: string; scope?: Scope; method?: string; body?: string } = {},
   ): Promise<unknown> {
     const response = await this.send(
       `${DRIVE_API}${path}`,
@@ -275,7 +411,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
         method: as.method ?? 'GET',
         headers: {
           ...extra,
-          Authorization: `Bearer ${as.token ?? (await this.accessToken())}`,
+          Authorization: `Bearer ${as.token ?? (await this.accessToken(as.scope))}`,
         },
         ...(as.body !== undefined ? { body: as.body } : {}),
       },
@@ -334,27 +470,36 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
     return out;
   }
 
-  /** One token for the whole service account, shared and renewed early. */
-  private async accessToken(): Promise<string> {
-    if (this.token && this.token.expiresAt - TOKEN_MARGIN_MS > Date.now()) {
-      return this.token.value;
+  /** One token per scope for the whole service account, renewed early. */
+  private async accessToken(scope: Scope = 'read'): Promise<string> {
+    const token = this.tokens.get(scope);
+    if (token && token.expiresAt - TOKEN_MARGIN_MS > Date.now()) {
+      return token.value;
     }
-    this.pendingToken ??= this.fetchToken().finally(() => {
-      this.pendingToken = null;
-    });
-    return this.pendingToken;
+    let pending = this.pendingTokens.get(scope);
+    if (!pending) {
+      pending = this.fetchToken(scope).finally(() => {
+        this.pendingTokens.delete(scope);
+      });
+      this.pendingTokens.set(scope, pending);
+    }
+    return pending;
   }
 
-  private async fetchToken(): Promise<string> {
+  private async fetchToken(scope: Scope): Promise<string> {
     const account = this.account;
     if (!account) {
       throw new GoogleDriveApiError('failed', null, 'not_configured');
     }
     const token =
       account.privateKey !== null
-        ? await this.keyFileToken(account.clientEmail, account.privateKey)
-        : await this.actAsToken(account.clientEmail);
-    this.token = token;
+        ? await this.keyFileToken(
+            account.clientEmail,
+            account.privateKey,
+            SCOPES[scope],
+          )
+        : await this.actAsToken(account.clientEmail, SCOPES[scope]);
+    this.tokens.set(scope, token);
     return token.value;
   }
 
@@ -362,13 +507,14 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
   private async keyFileToken(
     clientEmail: string,
     privateKey: string,
+    scope: string,
   ): Promise<{ value: string; expiresAt: number }> {
     const now = Math.floor(Date.now() / 1000);
     const assertion = signJwt(
       { clientEmail, privateKey },
       {
         iss: clientEmail,
-        scope: SCOPE,
+        scope,
         aud: TOKEN_URL,
         iat: now,
         exp: now + 3600,
@@ -402,6 +548,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
    */
   private async actAsToken(
     clientEmail: string,
+    scope: string,
   ): Promise<{ value: string; expiresAt: number }> {
     const runtime = await this.send(
       METADATA_TOKEN_URL,
@@ -429,7 +576,7 @@ export class GoogleDriveApiClient implements IGoogleDriveApi {
           Authorization: `Bearer ${own.value}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ scope: [SCOPE], lifetime: '3600s' }),
+        body: JSON.stringify({ scope: [scope], lifetime: '3600s' }),
       },
       TIMEOUT_MS,
     );
@@ -558,6 +705,41 @@ function toItem(raw: unknown): GoogleDriveItem {
       ? file.permissionIds.filter((id): id is string => typeof id === 'string')
       : [],
   };
+}
+
+const ENTRY_TYPES = new Set(['user', 'group', 'domain', 'anyone']);
+
+/**
+ * One of Google's permissions as the ways in it stands for: one person can be
+ * on a folder and come from the one above it, which Google lists once with both
+ * in `permissionDetails`. On a folder with limited access, a permission from
+ * above is still listed and opens nothing (`view` is then `metadata`), so it
+ * counts as from above whatever its details say. A deleted account opens
+ * nothing and is left out.
+ */
+function toEntries(raw: unknown): GoogleDriveAccessEntry[] {
+  if (!isRecord(raw) || raw.deleted === true) return [];
+  const { id, type } = raw;
+  if (typeof id !== 'string' || id === '') return [];
+  if (typeof type !== 'string' || !ENTRY_TYPES.has(type)) return [];
+  const address = type === 'domain' ? raw.domain : raw.emailAddress;
+  const details =
+    Array.isArray(raw.permissionDetails) && raw.permissionDetails.length > 0
+      ? raw.permissionDetails.filter(isRecord)
+      : [{ role: raw.role, inherited: false }];
+  return details.flatMap((detail) => {
+    const role = (detail.role ?? raw.role) as GoogleDriveRole;
+    if (!GOOGLE_DRIVE_ROLES.includes(role)) return [];
+    return [
+      {
+        id,
+        type: type as GoogleDriveAccessEntry['type'],
+        role,
+        address: typeof address === 'string' && address !== '' ? address : null,
+        inherited: detail.inherited === true || raw.view === 'metadata',
+      },
+    ];
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

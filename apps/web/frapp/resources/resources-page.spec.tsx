@@ -42,7 +42,7 @@ import {
 } from "@repo/hooks/kept-shell";
 import { buildResourceIndex } from "@repo/hooks/resources-browse";
 import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
-import { DriveRecord } from "./drive-settings";
+import { DriveAccessRecord, DriveRecord } from "./drive-settings";
 import { PermissionsRecord } from "./resource-access";
 import { UploadRecord } from "./resource-upload";
 import { ResourcesPage } from "./resources-page";
@@ -149,6 +149,14 @@ vi.mock("../chat/chapter-modules", () => ({
     loading: false,
     chatOnly: state.chatOnly,
   }),
+}));
+// Access in Drive has its own spec (`drive-access.spec.tsx`): here, only
+// which address opens the review, and for whom.
+vi.mock("@repo/hooks/use-drive-access", () => ({
+  useDriveAccessSwitch: () => ({ shown: false, askingForEditor: false }),
+}));
+vi.mock("./drive-access-review", () => ({
+  DriveAccessReview: () => <p>The review</p>,
 }));
 // The clean-up list has its own spec (`backwork/backwork-cleanup.spec.tsx`):
 // here, only which address draws it.
@@ -1779,6 +1787,26 @@ describe("Permissions (3C9)", () => {
       who_can_see: ["tier:officers", "role:treasurer"],
     });
   });
+
+  it("keeps a Drive file to its folder while Drive follows Frapp (#6598)", () => {
+    const library = officerLibrary();
+    const file = library.documents.find((row) => row.drive_file_id)!;
+    state.data = { ...resources(library), driveFollows: true };
+    state.accessOptions = {
+      options: [],
+      always: [],
+      kept_tiers: [],
+      outranking: [],
+    };
+    state.params = new URLSearchParams(`access=${file.id}`);
+    render(<PermissionsRecord />);
+    expect(
+      screen.getByText(
+        "Google Drive opens this file for everyone who can open its folder.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Only these/ })).toBeNull();
+  });
 });
 
 describe("Google Drive (3C11)", () => {
@@ -1902,6 +1930,16 @@ describe("Google Drive (3C11)", () => {
     expect(
       screen.queryByRole("button", { name: "More for Chapter files" }),
     ).toBeNull();
+  });
+
+  it("opens who would lose access at ?panel=drive-access, only for a manager", () => {
+    state.params = new URLSearchParams("panel=drive-access");
+    const view = render(<DriveAccessRecord />);
+    expect(screen.getByText("The review")).toBeInTheDocument();
+    view.unmount();
+    state.data = resources({ ...officerLibrary(), manages: false });
+    render(<DriveAccessRecord />);
+    expect(screen.queryByText("The review")).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {

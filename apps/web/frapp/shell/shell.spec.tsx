@@ -287,6 +287,8 @@ describe("the notifications panel's pages, by kind", () => {
     recruitment: "/rush",
     // An invite; a request opens the council's Chapters (#8916).
     council: "/settings/chapter/profile?view=type",
+    // The role someone just got, where its email is (#6598).
+    role: "/settings/chapter/roles?view=role&item=role-1",
     // Went nowhere until the reminders needed it (#8877).
     billing: settingsPagePath(settingsPageById("billing")),
     // A new report opens Settings' report queue since 3F10 (#7452).
@@ -320,6 +322,7 @@ describe("the notifications panel's pages, by kind", () => {
     "bid-vote": { target: { screen: "bid_vote", voteId: "vote-1" } },
     recruitment: screen("rush"),
     council: screen("council_link"),
+    role: { target: { screen: "roles", roleId: "role-1" } },
     billing: screen("billing"),
     reports: screen("chat_reports"),
     suggestions: screen("suggestions"),

@@ -794,57 +794,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/roles/transfer-presidency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Transfer presidency to another member */
-        post: operations["RbacController_transferPresidency_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/roles/presidency-claim-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether the caller may claim the chapter's vacant presidency */
-        get: operations["RbacController_presidencyClaimStatus_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/roles/claim-presidency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Claim the chapter's vacant presidency */
-        post: operations["RbacController_claimPresidency_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/role-tiers": {
         parameters: {
             query?: never;
@@ -3116,6 +3065,115 @@ export interface paths {
          * @description Not found (404) for an invite the list leaves out for the caller (#4546).
          */
         delete: operations["InviteController_revoke_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The email each role has for the chapter’s Google Drive */
+        get: operations["RoleEmailController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to an email for a role
+         * @description For whoever may edit the role; the President’s is only the President’s to set. Refused as `POST /v1/users/me/contact-emails` is, under the same limits.
+         */
+        post: operations["RoleEmailController_sendCode_v1"];
+        /** Take a role’s email off it */
+        delete: operations["RoleEmailController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/{id}/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a role’s email with its code
+         * @description Keeps the address the caller’s newest code for this role went to, in place of any before it. Refused as `POST /v1/users/me/contact-emails/confirm` is.
+         */
+        post: operations["RoleEmailController_confirm_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/transfer-presidency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer presidency to another member */
+        post: operations["PresidencyController_transferPresidency_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/presidency-claim-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller may claim the chapter's vacant presidency */
+        get: operations["PresidencyController_presidencyClaimStatus_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/roles/claim-presidency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim the chapter's vacant presidency */
+        post: operations["PresidencyController_claimPresidency_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10238,6 +10296,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/google-drive/access/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who would lose and get access in Google Drive if it followed Frapp. Answers 404 with no review going, and 409 `google_drive.access_changed` when it has to be read again. */
+        get: operations["GoogleDriveController_accessReview_v1"];
+        put?: never;
+        /** Start reading who can open each folder in Google Drive, before turning access on. Changes nothing in Drive. Asking again shows the reading already going, or one just done. Answers 409 `google_drive.make_editor` while Frapp is only a Viewer on the folder, and `google_drive.shared_drive` for a folder in a shared drive. */
+        post: operations["GoogleDriveController_startAccessReview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google-drive/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when it would do anything by now that the review didn’t show. */
+        post: operations["GoogleDriveController_turnAccessOn_v1"];
+        /** Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there. */
+        delete: operations["GoogleDriveController_turnAccessOff_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-drive-links": {
         parameters: {
             query?: never;
@@ -12429,18 +12523,6 @@ export interface components {
             /** @description The caller's role ids after the change, the role added (join) or taken off (leave). */
             role_ids: string[];
         };
-        TransferPresidencyDto: {
-            /** Format: uuid */
-            target_member_id: string;
-        };
-        PresidencyClaimStatusDto: {
-            /** @description Whether the chapter currently has no President. */
-            needs_president: boolean;
-            /** @description Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now. */
-            eligible: boolean;
-            /** @description Name of the eligible role, or null when no role below President has any member at all (the "Frapp support intervenes" case). */
-            next_role_name: string | null;
-        };
         RoleTierDto: {
             /** Format: uuid */
             id: string;
@@ -14479,6 +14561,30 @@ export interface components {
             waiting: components["schemas"]["InvitedRowDto"][];
             /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
             recent: components["schemas"]["InvitedRowDto"][];
+        };
+        RoleEmailDto: {
+            /** Format: uuid */
+            role_id: string;
+            email: string;
+            /** @description Whether Google won’t share with the address, so it opens nothing in Drive. Most often it is no Google account. */
+            refused: boolean;
+        };
+        RoleEmailsDto: {
+            /** @description Whether roles can have an email here: once the chapter has connected a Google Drive folder */
+            offered: boolean;
+            emails: components["schemas"]["RoleEmailDto"][];
+        };
+        TransferPresidencyDto: {
+            /** Format: uuid */
+            target_member_id: string;
+        };
+        PresidencyClaimStatusDto: {
+            /** @description Whether the chapter currently has no President. */
+            needs_president: boolean;
+            /** @description Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now. */
+            eligible: boolean;
+            /** @description Name of the eligible role, or null when no role below President has any member at all (the "Frapp support intervenes" case). */
+            next_role_name: string | null;
         };
         InviteSharerDto: {
             /** @description Their first name, or null when they have set none. */
@@ -20026,6 +20132,10 @@ export interface components {
             folders: components["schemas"]["CountedDocumentFolderDto"][];
             /** @description Not every file: those in no folder, pinned, starred by the caller, that file a meeting's minutes, or that have a who-can-see list of their own, and the last few to change under each folder of the first level. `GET /v1/documents?folder=` has all of a folder's. */
             documents: components["schemas"]["ChapterDocumentDto"][];
+            /** @description Whether who opens the connected Google Drive folder's files in Drive follows who sees their folders here (#6598). While it does, one of those files can't have a who-can-see list of its own. */
+            drive_follows: boolean;
+            /** @description Whether the caller has to link a Google account before those files open for them in Google Drive */
+            link_google: boolean;
         };
         DocumentsAnyDto: {
             /** @description True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list */
@@ -23208,6 +23318,44 @@ export interface components {
             /** @description Who sees what it brings in (#5220): the list its top folder in Documents started with. Null for everyone who can open Documents. The folder's own list counts from then on. */
             who_can_see: string[] | null;
         };
+        /**
+         * @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).
+         * @enum {string}
+         */
+        GoogleDriveAccessProblem: "make_editor" | "shared_drive" | "no_access" | "folder" | "nobody" | "waiting" | "google";
+        GoogleDriveAccessNoAccountDto: {
+            /** Format: uuid */
+            user_id: string | null;
+            /** Format: uuid */
+            role_id: string | null;
+            /** @description Their highest role, or the role whose email it is */
+            role_name: string | null;
+            /** @description The address Google won’t share with, most often because it is no Google account */
+            address: string | null;
+        };
+        GoogleDriveAccessDto: {
+            /**
+             * @description `review` while an officer looks at who would lose access; nothing has changed in Drive yet.
+             * @enum {string}
+             */
+            state: "off" | "review" | "on";
+            /** @description Whether Frapp is changing who can open folders now */
+            updating: boolean;
+            /** @description Folders that are read, or already match */
+            folders_done: number;
+            folders_total: number;
+            /**
+             * Format: date-time
+             * @description When every folder last matched Frapp. Null before that.
+             */
+            checked_at: string | null;
+            /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
+            problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
+            /** @description The folder Google refuses, for `folder`. Null too when the caller can’t see it. */
+            problem_folder: string | null;
+            /** @description Members and roles whose only address Google won’t share with, so they open nothing in Drive */
+            refused: components["schemas"]["GoogleDriveAccessNoAccountDto"][];
+        };
         GoogleDriveStatusDto: {
             /** @description Whether this server offers Google Drive. False until its service account is set; clients then hide the option. */
             available: boolean;
@@ -23216,6 +23364,8 @@ export interface components {
             /** @description Google's folder picker, when this server offers it: the officer signs in with Google and picks the folder, and Frapp shares it with itself, or (Google allows that only for an empty folder) the officer shares it by hand. Null, the folder is connected by its link. */
             picker: components["schemas"]["GoogleDrivePickerDto"] | null;
             connection: components["schemas"]["GoogleDriveConnectionDto"] | null;
+            /** @description Whether who can open the folder in Google Drive follows Frapp (#6598). Null with no folder connected. */
+            access: components["schemas"]["GoogleDriveAccessDto"] | null;
         };
         ConnectGoogleDriveDto: {
             /**
@@ -23236,6 +23386,74 @@ export interface components {
             access_token: string;
             /** @description Who sees what the folder brings in (#5220), as when connecting by link. Ignored when the folder is the one already connected, picked again to share it with Frapp again. */
             who_can_see?: string[] | null;
+        };
+        GoogleDriveAccessFolderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Its path below the connected folder, as Documents shows it */
+            name: string;
+            /**
+             * @description Can view, or can edit
+             * @enum {string}
+             */
+            can: "reader" | "writer";
+        };
+        GoogleDriveAccessLosingDto: {
+            /**
+             * @description `account` is a Google account nobody in the chapter signs in with; `link` is anyone with the link.
+             * @enum {string}
+             */
+            kind: "member" | "role" | "account" | "group" | "domain" | "link";
+            /** Format: uuid */
+            user_id: string | null;
+            /**
+             * Format: uuid
+             * @description The role whose email it is
+             */
+            role_id: string | null;
+            role_name: string | null;
+            /** @description The address Google lists; null for a link */
+            address: string | null;
+            /** @description Loses every folder */
+            every_folder: boolean;
+            /** @description Folders they can’t open any more, without those inside one of them */
+            folders: components["schemas"]["GoogleDriveAccessFolderDto"][];
+            /** @description Folders they can still open and no longer change */
+            view_only: components["schemas"]["GoogleDriveAccessFolderDto"][];
+        };
+        GoogleDriveAccessGettingDto: {
+            /** @enum {string} */
+            kind: "role" | "group" | "everyone";
+            /**
+             * Format: uuid
+             * @description The role’s or pledge class’s id; null for everyone
+             */
+            id: string | null;
+            name: string;
+            color: string | null;
+            /** @description The members who get a folder they can’t open now */
+            user_ids: string[];
+            /** @description The role’s own email, when it gets one */
+            email: string | null;
+            every_folder: boolean;
+            folders: components["schemas"]["GoogleDriveAccessFolderDto"][];
+        };
+        GoogleDriveAccessReviewDto: {
+            /** @description False while folders are being read; the lists are then empty */
+            ready: boolean;
+            folders_done: number;
+            folders_total: number;
+            /** @description What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying). */
+            problem: components["schemas"]["GoogleDriveAccessProblem"] | null;
+            /** @description Sent back to turn access on, so it does only what these lists say. Null until ready. */
+            seen: string | null;
+            losing: components["schemas"]["GoogleDriveAccessLosingDto"][];
+            getting: components["schemas"]["GoogleDriveAccessGettingDto"][];
+            no_account: components["schemas"]["GoogleDriveAccessNoAccountDto"][];
+        };
+        TurnOnGoogleDriveAccessDto: {
+            /** @description The review’s `seen` */
+            seen: string;
         };
         GoogleDriveLinkInfoDto: {
             /** @description Whether this server offers Google Drive. False until its service account is set; clients then hide the link field. */
@@ -26530,90 +26748,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SelfAssignRoleResultDto"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_transferPresidency_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferPresidencyDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_presidencyClaimStatus_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresidencyClaimStatusDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    RbacController_claimPresidency_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -31448,6 +31582,214 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleEmailsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_sendCode_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendContactEmailCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentContactEmailCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RoleEmailController_confirm_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmContactEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_transferPresidency_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferPresidencyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_presidencyClaimStatus_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresidencyClaimStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PresidencyController_claimPresidency_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46869,6 +47211,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GoogleDriveStatusDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_accessReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_startAccessReview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_turnAccessOn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnOnGoogleDriveAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveAccessDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveController_turnAccessOff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

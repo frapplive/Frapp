@@ -67,6 +67,7 @@ describe('DocumentChannelService', () => {
     can_edit: [],
     can_manage: [],
     drive_folder_id: null,
+    drive_parent_id: null,
     minutes_series_key: null,
   };
 
@@ -142,6 +143,7 @@ describe('DocumentChannelService', () => {
         findVisibleByIds: jest.fn().mockResolvedValue([]),
       } as unknown as EventService,
       { findById: jest.fn() } as never,
+      {} as never,
     );
     service = new DocumentChannelService(
       documents,

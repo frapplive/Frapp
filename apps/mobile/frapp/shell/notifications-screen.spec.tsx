@@ -497,6 +497,22 @@ describe("the phone's notifications", () => {
     expect(router.push).toHaveBeenCalledWith("/settings-page?page=billing");
   });
 
+  it("opens the role's page from a new role's notice (#6598)", async () => {
+    await draw([
+      row("a", {
+        title: "You’re now Treasurer",
+        body: "Change treasurer@example.com’s password",
+        data: { target: { screen: "roles", roleId: "r-1" } },
+      }),
+    ]);
+    expect(tree!.root.findAllByProps({ name: "roles" })).not.toEqual([]);
+    await open("You’re now Treasurer");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      ["/settings-page?page=roles&view=role&item=r-1"],
+    ]);
+  });
+
   it("puts the kind's badge on a person's face, and draws a notice as a round tile (#6672)", async () => {
     await draw([
       row("a", {

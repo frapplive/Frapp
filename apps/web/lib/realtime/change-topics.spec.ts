@@ -82,9 +82,17 @@ const SUBSTRATE = `
   -- The columns of Auth's own accounts that migrations read.
   create table auth.users (
     id uuid primary key,
+    email text,
     encrypted_password text,
     email_confirmed_at timestamptz,
     confirmation_sent_at timestamptz
+  );
+  -- And of its ways to sign in, which a trigger watches (#6598).
+  create table auth.identities (
+    id uuid primary key,
+    user_id uuid not null,
+    provider text not null,
+    identity_data jsonb not null
   );
   -- The columns of Auth's own table that migrations read (#6564's
   -- member_devices references it and its functions read these).

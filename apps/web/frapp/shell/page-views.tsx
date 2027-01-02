@@ -99,6 +99,9 @@ const importFolder = record(() =>
 const driveSettings = record(() =>
   import("../resources/drive-settings").then((page) => page.DriveRecord),
 );
+const driveAccess = record(() =>
+  import("../resources/drive-settings").then((page) => page.DriveAccessRecord),
+);
 const newMinutes = record(() =>
   import("../resources/new-minutes").then((page) => page.NewMinutesRecord),
 );
@@ -235,6 +238,7 @@ const RECORDS: Readonly<
   upload: drawnBy(upload),
   "import-folder": drawnBy(importFolder),
   "drive-settings": drawnBy(driveSettings),
+  "drive-access": drawnBy(driveAccess),
   "new-minutes": drawnBy(newMinutes),
   "form-responses": drawnBy(formResponses),
   profile: drawnBy(profile),

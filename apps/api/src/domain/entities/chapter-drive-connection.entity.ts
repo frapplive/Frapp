@@ -40,6 +40,8 @@ export interface ChapterDriveConnection {
    * them aren't in Documents.
    */
   folders_left_out: number;
+  /** Folders in it that are another chapter's connected folder. */
+  folders_elsewhere: number;
   created_at: string;
   /**
    * The list the connection's top folder starts with (#5220): `null` is

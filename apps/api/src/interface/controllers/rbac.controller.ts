@@ -26,16 +26,12 @@ import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
-  CurrentMember,
   CurrentUser,
 } from '../decorators/current-user.decorator';
-import type { MemberContext } from '../types/request-context.types';
 import {
   CreateRoleDto,
   UpdateRoleDto,
   ReorderRolesDto,
-  TransferPresidencyDto,
-  PresidencyClaimStatusDto,
   PermissionCatalogEntryDto,
   SelfAssignRoleResultDto,
 } from '../dtos/rbac.dto';
@@ -220,48 +216,6 @@ export class RbacController {
     @CurrentUser('id') userId: string,
   ) {
     await this.rbacService.deleteAsMember(id, chapterId, userId);
-    return { success: true };
-  }
-
-  @Post('transfer-presidency')
-  @RequirePermissions(SystemPermissions.WILDCARD)
-  @ApiOperation({ summary: 'Transfer presidency to another member' })
-  async transferPresidency(
-    @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: MemberContext,
-    @Body() dto: TransferPresidencyDto,
-  ) {
-    await this.rbacService.transferPresidency(
-      chapterId,
-      member.id,
-      dto.target_member_id,
-    );
-    return { success: true };
-  }
-
-  // No RequirePermissions beyond the controller-level `members:view`: the
-  // eligible claimant is by definition not the (now-vacant) President and is
-  // often not a `roles:manage` holder either, so this must be readable by
-  // every chapter member — the service enforces actual eligibility.
-  @Get('presidency-claim-status')
-  @ApiOperation({
-    summary: "Whether the caller may claim the chapter's vacant presidency",
-  })
-  @ApiOkResponse({ type: PresidencyClaimStatusDto })
-  async presidencyClaimStatus(
-    @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: MemberContext,
-  ) {
-    return this.rbacService.getPresidencyClaimStatus(chapterId, member.id);
-  }
-
-  @Post('claim-presidency')
-  @ApiOperation({ summary: "Claim the chapter's vacant presidency" })
-  async claimPresidency(
-    @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: MemberContext,
-  ) {
-    await this.rbacService.claimPresidency(chapterId, member.id);
     return { success: true };
   }
 }

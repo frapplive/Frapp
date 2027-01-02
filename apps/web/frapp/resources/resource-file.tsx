@@ -138,7 +138,13 @@ function ResourceFile({ id }: { id: string }) {
     body = (
       <>
         {listFailed}
-        <DocumentPreview doc={doc} onDownload={() => menu.download(doc)} />
+        <DocumentPreview
+          doc={doc}
+          onDownload={() => menu.download(doc)}
+          onOpenInDrive={
+            menu.asksForGoogle(doc) ? () => menu.openInDrive(doc) : null
+          }
+        />
       </>
     );
   } else if (listFailed) {
@@ -197,18 +203,17 @@ function ResourceFile({ id }: { id: string }) {
 
 function DocumentPreview({
   doc,
-  onDownload,
+  ...presses
 }: {
   doc: ResourceDocumentRow;
-  onDownload: () => void;
-}) {
+} & Pick<ComponentProps<typeof FilePreview>, "onDownload" | "onOpenInDrive">) {
   return (
     <FilePreview
       file={doc}
       link={useFileLink(doc)}
       drive={driveLink(doc)}
       from={useFileFrom(doc.id)}
-      onDownload={onDownload}
+      {...presses}
     />
   );
 }

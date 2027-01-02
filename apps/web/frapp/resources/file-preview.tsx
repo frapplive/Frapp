@@ -23,6 +23,7 @@ export function FilePreview({
   drive = null,
   from,
   onDownload,
+  onOpenInDrive = null,
 }: {
   file: { title: string; storage_path?: string | null };
   /**
@@ -35,6 +36,8 @@ export function FilePreview({
   drive?: string | null;
   from: FileFrom;
   onDownload: () => void;
+  /** In place of `drive`'s own link, while something has to come first. */
+  onOpenInDrive?: (() => void) | null;
 }) {
   const { as: kind, url, refetch, freshUrl } = link;
   // Bumped once a retry's refetch has landed, so the remounted file reads
@@ -60,13 +63,21 @@ export function FilePreview({
     <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
       {drive ? (
         <>
-          <ButtonLink
-            label={RESOURCE_MENU_LABELS["open-in-drive"]}
-            href={drive}
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="main"
-          />
+          {onOpenInDrive ? (
+            <Button
+              label={RESOURCE_MENU_LABELS["open-in-drive"]}
+              variant="main"
+              onClick={onOpenInDrive}
+            />
+          ) : (
+            <ButtonLink
+              label={RESOURCE_MENU_LABELS["open-in-drive"]}
+              href={drive}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="main"
+            />
+          )}
           <Button label={RESOURCE_MENU_LABELS.download} onClick={onDownload} />
         </>
       ) : (

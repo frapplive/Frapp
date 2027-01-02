@@ -21,12 +21,12 @@ function reportCallbackFailure(failure: { error?: unknown; code?: string }): voi
 }
 
 /**
- * Send a member who just signed in on to `next`, in this browser.
+ * Send a member back from a provider on to `next`, in this browser.
  *
  * A page that moves on by itself, not a redirect: when the address bar still
  * shows Google's or Apple's site, Safari hands a redirect to one of the
  * app's own addresses (`APP_LINK_PATHS`, `/chat` among them) to the phone app,
- * and the tab the member signed in from is left on the provider's page. WebKit
+ * and the tab the member started from is left on the provider's page. WebKit
  * compares the address with the page it is on (`shouldOpenAppLinks` in
  * `WebPageProxy.cpp`), so once a page of this origin has loaded, the next one
  * opens here. Every browser gets the same page: an iPad and a Mac can have the
@@ -71,10 +71,10 @@ function landInThisBrowser(next: URL): NextResponse {
  * `next` preserved as `redirectTo` and `authError` set so the page can say
  * what happened. Nothing is signed in on failure.
  *
- * A Google or Apple link from Settings → Account (`intent=link`, #2223) is
- * the same `?code=` exchange, for a member who is already signed in, so its
- * failure goes back to `next` with `linkError` set (GoTrue's code, or this
- * route's own) instead of to `/sign-in`: the settings page says what happened.
+ * A Google or Apple link (`intent=link`, #2223) is the same `?code=` exchange,
+ * for a member who is already signed in, so its failure goes back to `next`, the
+ * page Link was pressed on, with `linkError` set (GoTrue's code, or this route's
+ * own) instead of to `/sign-in`: that page says what happened.
  *
  * `next` is re-validated with the same open-redirect guard the proxy applies
  * (a same-origin path or `/chat`), so tampering with the return cannot send a
@@ -101,7 +101,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       LINK_ERROR_PARAM,
       linkError ?? (code ? "exchange_failed" : "missing_code"),
     );
-    return NextResponse.redirect(back);
+    return landInThisBrowser(back);
   }
   const signIn = new URL(signInPath(next), url.origin);
   signIn.searchParams.set("authError", linkError ?? (code ? "exchange_failed" : "missing_code"));

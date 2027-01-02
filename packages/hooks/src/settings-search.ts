@@ -138,6 +138,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "event-types",
   "sections",
   "drive",
+  // #6598: who would lose access in Drive, before it follows Frapp.
+  "drive-access",
   // 3F9 (#7451): Points and hours' tools, Recruitment's lists.
   "ledger",
   "service-history",
@@ -1476,7 +1478,15 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Documents",
     home: { page: "resources", tab: "documents", view: "drive" },
     newSettingsOnly: true,
-    keywords: ["google drive", "drive", "folder", "connect drive", "sync"],
+    keywords: [
+      "google drive",
+      "drive",
+      "folder",
+      "connect drive",
+      "sync",
+      "drive access",
+      "sharing",
+    ],
     // `google-drive.controller.ts` carries `chapter_docs:manage`.
     requires: ["chapter_docs:manage"],
     module: "documents",

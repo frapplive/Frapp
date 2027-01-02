@@ -19,6 +19,7 @@ import { BootstrapModule } from './modules/bootstrap/bootstrap.module';
 import { ChapterModule } from './modules/chapter/chapter.module';
 import { MemberModule } from './modules/member/member.module';
 import { RbacModule } from './modules/rbac/rbac.module';
+import { RoleEmailModule } from './modules/role-email/role-email.module';
 import { InviteModule } from './modules/invite/invite.module';
 import { InviteCardModule } from './modules/invite-card/invite-card.module';
 import { EventModule } from './modules/event/event.module';
@@ -128,6 +129,7 @@ import { validateEnv } from './config/env.validation';
     ChapterModule,
     MemberModule,
     RbacModule,
+    RoleEmailModule,
     InviteModule,
     InviteCardModule,
     EventModule,

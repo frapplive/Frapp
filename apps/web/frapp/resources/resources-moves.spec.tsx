@@ -271,6 +271,8 @@ function Drawn({ address }: { address: string }) {
       return <UploadRecord />;
     case "drive-settings":
       return <DriveRecord />;
+    case "drive-access":
+      return <Other name="Review access in Drive" />;
     case "new-minutes":
       return <NewMinutesRecord />;
     case "import-folder":
@@ -615,6 +617,15 @@ describe("the forms", () => {
       address: "/documents?folder=House",
       over: null,
     });
+  });
+
+  it("Review access in Drive stands between them, and Back is the settings", async () => {
+    open("/documents?panel=drive-access");
+    expect(pane("Review access in Drive")).toBe("middle");
+    await press("button", "Back to Google Drive");
+    await waitFor(() => expect(pane("Google Drive")).toBe("side"));
+    expect(shown().address).toBe("/documents?panel=drive");
+    expect(list(/^House/)).toBe("middle");
   });
 
   it("Drive settings open in Settings, over the folder, for who has its page", async () => {

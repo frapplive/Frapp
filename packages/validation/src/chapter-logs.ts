@@ -53,6 +53,9 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   role_tier_deleted: "removed a tier",
   role_tiers_reordered: "reordered the tiers",
   roles_reordered: "reordered roles",
+  // The Google account a role hands on with itself (#6598).
+  role_email_set: "set a role's email",
+  role_email_removed: "removed a role's email",
   chapter_group_created: "added a group",
   // A manual group's edit, before #6290 removed them; kept as it was so
   // those rows still say what happened.
@@ -83,6 +86,9 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   president_orphaned: "left the chapter without a president",
   ai_settings_updated: "changed the AI settings",
   chapter_goals_updated: "changed the chapter's goals",
+  // Who can open each folder in Google Drive (#6598).
+  drive_access_on: "turned on Access in Drive follows Frapp",
+  drive_access_off: "turned off Access in Drive follows Frapp",
 };
 
 /**
@@ -95,6 +101,8 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
 const PHRASES_BEFORE_A_NAME: Readonly<Record<string, string>> = {
   role_self_joined: "joined",
   role_self_left: "left",
+  role_email_set: "set the email of",
+  role_email_removed: "removed the email of",
   member_removed: "removed",
   member_profile_corrected: "edited the profile of",
   member_release_ring_set: "changed the app version of",
@@ -176,6 +184,8 @@ export const CHAPTER_LOG_KINDS = [
       "role_tier_deleted",
       "role_tiers_reordered",
       "roles_reordered",
+      "role_email_set",
+      "role_email_removed",
       // Manual groups are gone (#6290); their old rows stay findable under
       // Roles, the page that held them, rather than under "Any kind" only.
       "chapter_group_created",
@@ -219,6 +229,8 @@ export const CHAPTER_LOG_KINDS = [
       "chapter_custom_field_deleted",
       "chapter_goals_updated",
       "ai_settings_updated",
+      "drive_access_on",
+      "drive_access_off",
     ],
   },
 ] as const satisfies readonly {

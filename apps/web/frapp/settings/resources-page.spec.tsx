@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render as draw, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +29,8 @@ vi.mock("./who-can", () => ({
   WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
-vi.mock("../resources/drive-connect", () => ({
+vi.mock("../resources/drive-connect", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   ConnectDriveDialog: ({ open }: { open: boolean }) =>
     open ? <p>The connect form</p> : null,
 }));
@@ -76,7 +77,21 @@ vi.mock("@repo/hooks/use-google-drive", async (importOriginal) => ({
   }),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
+import type { ReactNode } from "react";
 import { ResourcesPage } from "./resources-page";
+
+const render = (ui: ReactNode) =>
+  draw(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never} chapterId="c1">
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+  });
 
 const CONNECTED = {
   available: true,
@@ -94,6 +109,7 @@ const CONNECTED = {
     folders_left_out: 0,
     syncing: false,
   },
+  access: null,
 };
 
 describe("Settings › Chapter › Resources", () => {

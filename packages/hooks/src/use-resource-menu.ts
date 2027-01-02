@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   documentsFolderWebHref,
   documentWebHref,
+  isDriveFolderCopy,
   minutesWebHref,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
@@ -52,6 +53,7 @@ export type ResourceMenuDialog =
       onMoved?: () => void;
     }
   | { kind: "new-folder"; target: NewFolderTarget }
+  | { kind: "link-google" }
   | null;
 
 /**
@@ -108,12 +110,13 @@ export function starredOf(
   target: { kind: "folder" | "document"; id: string } | null,
 ): boolean | undefined {
   if (!stars || !target) return undefined;
-  return (target.kind === "folder" ? stars.folder_ids : stars.document_ids).includes(
-    target.id,
-  );
+  return (
+    target.kind === "folder" ? stars.folder_ids : stars.document_ids
+  ).includes(target.id);
 }
 
 export function useResourceMenuState({
+  linkGoogle,
   minutes,
   setPin,
   setStar,
@@ -121,6 +124,8 @@ export function useResourceMenuState({
   copyLink,
   toasts,
 }: {
+  /** `ResourcesData.linkGoogle`. */
+  linkGoogle: boolean;
   /** `useMinutesMeetings({ enabled: libraryHasMinutes(data) })`. */
   minutes: ReturnType<typeof useMinutesMeetings>;
   /** `useSetDocumentPin()`. */
@@ -139,6 +144,16 @@ export function useResourceMenuState({
   const minutesOf = (meetingId: string): MinutesOpening =>
     minutesOpening(meetingId, minutes.byId.get(meetingId));
 
+  // Drive would only turn them away, so they are asked for the account first
+  // (Paul, 2026-11-29). A file added by its link is shared by whoever owns it.
+  const asksForGoogle = (doc: ResourceDocumentRow) =>
+    linkGoogle && isDriveFolderCopy(doc);
+
+  const openInDrive = (doc: ResourceDocumentRow) => {
+    if (asksForGoogle(doc)) setDialog({ kind: "link-google" });
+    else if (doc.drive_url) openPage(doc.drive_url);
+  };
+
   const pin = (
     target: { kind: "folder" | "document"; id: string },
     pinned: boolean,
@@ -147,7 +162,9 @@ export function useResourceMenuState({
       { target, pinned },
       {
         onSuccess: () =>
-          toasts.say(pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned),
+          toasts.say(
+            pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned,
+          ),
         onError: (error) =>
           toasts.sayFailed(RESOURCES_WORDS.cantPin, errorCopy(error)),
       },
@@ -177,7 +194,8 @@ export function useResourceMenuState({
         jobs.open(doc);
         return;
       case "open-in-drive":
-        if (doc.drive_url) openPage(doc.drive_url);
+      case "rename-in-drive":
+        openInDrive(doc);
         return;
       case "download":
         jobs.download(doc);
@@ -186,7 +204,9 @@ export function useResourceMenuState({
         // Minutes by their own address, which names them whatever has
         // loaded and opens on either app.
         copyLink(
-          doc.meeting_id ? minutesWebHref(doc.meeting_id) : documentWebHref(doc.id),
+          doc.meeting_id
+            ? minutesWebHref(doc.meeting_id)
+            : documentWebHref(doc.id),
         );
         return;
       case "details":
@@ -200,9 +220,6 @@ export function useResourceMenuState({
       case "star":
       case "unstar":
         star({ kind: "document", id: doc.id }, action === "star");
-        return;
-      case "rename-in-drive":
-        if (doc.drive_url) openPage(doc.drive_url);
         return;
       case "rename":
       case "delete":
@@ -233,9 +250,9 @@ export function useResourceMenuState({
         jobs.open(place);
         return;
       case "open-in-drive":
-        if (folder?.drive_folder_id) {
-          openPage(driveFolderUrl(folder.drive_folder_id));
-        }
+        if (!folder?.drive_folder_id) return;
+        if (linkGoogle) setDialog({ kind: "link-google" });
+        else openPage(driveFolderUrl(folder.drive_folder_id));
         return;
       case "copy-link":
         // By its full name, which today's page opens too: most of the
@@ -281,11 +298,15 @@ export function useResourceMenuState({
       details: dialog?.kind === "details" ? dialog.doc : null,
       /** Send in chat's picker is asking where this file goes (#8187). */
       sendInChat: dialog?.kind === "send-in-chat" ? dialog.doc : null,
+      linkGoogle: dialog?.kind === "link-google",
     },
     close: () => setDialog(null),
     minutesOf,
     fileAction,
     folderAction,
+    asksForGoogle,
+    /** Opens a Drive file there, or asks for a Google account first. */
+    openInDrive,
     /** Move several files at once: a folder's selection. */
     moveFiles: (files: readonly ResourceDocumentRow[], onMoved?: () => void) =>
       setDialog({ kind: "move", files, onMoved }),

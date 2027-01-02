@@ -36,6 +36,7 @@ Don't break these in the loader:
 - Changing the default roles in `apps/api/src/domain/constants/permissions.ts` changes only chapters created afterwards. To give a permission to existing chapters, write a migration that updates their roles.
 - Writes to several tables that must all succeed or all fail go in one `plpgsql` function, called with `supabase.rpc(...)` from a repository.
 - Never edit a migration that is on `main`. Hosted databases already ran it and will skip the change. Write a new one.
+- A migration that changes rows of a table and then alters it runs `set constraints all immediate;` in between when the table has a deferred trigger (`members`, `roles` and `chapter_document_folders` do). Without it Postgres refuses with "pending trigger events", and only on a database with rows in it, so CI stays green.
 - A new function in `public` sets `search_path = public, pg_temp`. A `security definer` one also revokes EXECUTE from `public`, `anon` and `authenticated`, then grants `service_role`. Revoking from `public` alone is not enough, because Supabase grants each client role directly (why, and the accepted exceptions: `frapp-internal/security/database-policies.mdx` § Who may call a SECURITY DEFINER function).
 
 ## 5. RLS and security

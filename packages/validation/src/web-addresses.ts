@@ -249,7 +249,14 @@ export function memberWebHref(userId: string): string {
  * reopens it empty.
  */
 export const DOCKED_PANELS = {
-  documents: { upload: "upload", import: "import" },
+  documents: {
+    upload: "upload",
+    import: "import",
+    // Google Drive's settings over Resources (#7505), and the list an officer
+    // reads before access in Drive follows Frapp (#6598).
+    drive: "drive",
+    driveAccess: "drive-access",
+  },
   backwork: { upload: "upload", cleanup: "cleanup" },
   photos: { add: "add" },
   suggestions: { new: "new" },

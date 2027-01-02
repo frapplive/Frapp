@@ -123,6 +123,10 @@ export const RESOURCES_WORDS = {
     "Its files move to the top of Resources. This can't be undone.",
   deleted: "Deleted",
   cantDelete: "Couldn't delete it",
+  /** Asked before Google Drive, which would only turn them away. */
+  linkGoogleFirst: "Link a Google account to open this in Drive",
+  linkGoogle: "Link Google",
+  notNow: "Not now",
   details: "Details",
   loadingDetails: "Loading the details",
   detailsEvent: "Event",
@@ -272,6 +276,10 @@ export type ResourcesData = {
    * What each opens asks the server.
    */
   buttonsFor: ResourceViewer;
+  /** Who opens the connected Drive folder there follows who sees it here. */
+  driveFollows: boolean;
+  /** The viewer needs a Google account before that opens anything for them. */
+  linkGoogle: boolean;
   /** Who sees a folder, in a word or two ("Actives", "Everyone in the chapter"). */
   audience: (whoCanSee: readonly string[] | null | undefined) => string;
   loading: boolean;
@@ -358,6 +366,8 @@ export function useResourcesData(options?: {
     folderRows: folders ?? null,
     viewer,
     buttonsFor,
+    driveFollows: summary.data?.drive_follows ?? false,
+    linkGoogle: summary.data?.link_google ?? false,
     audience,
     loading: enabled && !index && !failed,
     failed,

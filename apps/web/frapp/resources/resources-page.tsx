@@ -6,6 +6,7 @@ import { useShellLook } from "@repo/hooks/shell-look";
 import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { FrappLoading } from "../shell/system-pages";
+import { useLinkSignInReturn } from "../settings/use-link-sign-in";
 import { useShellAccess } from "../shell/use-shell-access";
 import { BackworkCleanupPane } from "./backwork/backwork-cleanup";
 import { BackworkPage } from "./backwork/backwork-page";
@@ -31,6 +32,8 @@ export function ResourcesPage() {
   // in, so none lands over the files later.
   const views = resourcesViews(useShellLook().access);
   const checked = useGateOpen();
+  // Open in Google Drive can send a member to link Google first.
+  useLinkSignInReturn();
   const inResources = views.includes("documents");
   const viewer = views.includes("backwork")
     ? backworkViewer(access.permissions)
