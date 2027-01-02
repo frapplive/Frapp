@@ -93,6 +93,7 @@ function IntelligenceRows({
             setting="frapp-ai"
             title={FRAPP_AI_COPY.settingsSwitch}
             meta={FRAPP_AI_COPY.settingsCaption}
+            wrap="whole"
             trailing={
               <Switch
                 label={FRAPP_AI_COPY.settingsSwitch}

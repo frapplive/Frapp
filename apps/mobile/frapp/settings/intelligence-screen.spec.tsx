@@ -163,6 +163,17 @@ describe("the phone's Frapp Intelligence settings", () => {
     await act(async () => node.at(-1)!.props.onPress());
   };
 
+  it("says the whole line under the switch, as web does", async () => {
+    await draw();
+    const line = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.children ===
+          "Ask questions, catch up on channels and draft minutes.",
+    )[0]!;
+    expect(line.props.numberOfLines).toBeUndefined();
+  });
+
   it("is one row while off, and turning it on opens Meet Frapp Intelligence", async () => {
     state.consent = { answer: "no" };
     await draw();
