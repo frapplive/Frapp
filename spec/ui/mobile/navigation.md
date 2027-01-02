@@ -111,4 +111,5 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - The `UserDefaults` row doesn't cover the app-group case (`1C8F.1`), so a share extension must declare it rather than assume the row covers it.
 - A photo is transcoded only when its type isn't allowlisted, because the bucket checks the declared `Content-Type`, never the bytes, and re-encoding everything would flatten a transparent PNG and an animated GIF.
 - Every JPEG is re-encoded, so a library photo never carries its EXIF location into a channel. PNG, GIF and WebP upload untouched, and the API strips their metadata.
+- No screen asks to read the photo library. Every pick goes through the phone's own picker, which hands over only what was picked. Saving a photo asks to add to the library, and nothing more.
 - An upload's PUT runs in a foreground session for speed, so iOS cuts it off seconds after the app is left. It starts over by itself when the member comes back, and only a failure with the app in front is reported to retry.

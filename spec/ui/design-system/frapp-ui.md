@@ -1015,12 +1015,14 @@ The bar's shape on a page for writing (`ui/drop-foot.tsx`, `DropWords` in `ui/dr
 It rides on the keyboard frame by frame and grows upward over the messages, six lines at most, and Send stays at its foot.
 Words that don't fit on a line beside Send take the whole width, with the plus and Send in a row under them, until they are sent or emptied (Paul, 2026-12-10, [#7627](https://github.com/frapplive/Frapp/issues/7627): two rows while writing; ChatGPT and Claude do the same).
 
-- The well holds the plus, the words and the mic. While there is nothing to send the mic is there and Send isn't; once there is, Send takes its place, and dictation is the plus's Dictate row. Where there is no plus to hold that row (changing a message, a new one, a thread offline) the mic stays beside Send. Dictated words land where the cursor was.
+- The well holds the plus, the words and the mic. The mic stays beside Send while something is written. Dictated words land where the cursor was.
 - While it listens, an X before the well throws the words away, and the well shows what is heard, the level and Stop.
 - What the words go with stands over them, inside the glass: what is being replied to or changed, photos on their way, a card, the `@` list, what is scheduled. A refusal stands there too.
 - A place nobody can write in just now says why in the well ("Only officers can post here"), with no plus, mic or Send.
 - With larger text its six lines take more of the screen, up to one and a half times.
-- Taking a photo is a row of the plus.
+- The plus opens the phone's photo library where the keyboard is, and turns into an X (Paul, 2027-01-01, [#9544](https://github.com/frapplive/Frapp/issues/9544); Discord, WhatsApp and Claude were the comparables). The words stay where they are as the one takes the other's place. Camera and GIF sit on it, its arrow or a pull makes it the whole screen, and Done brings it back. Poll, Event, Find a time and Task are pills over the bar while it is open, and only then.
+- The library is drawn by the phone, in its own process, so Frapp never sees a photo that wasn't picked and asks for no access. A phone too old for that gets a Photos button beside Camera and GIF, which opens the phone's full-screen picker.
+- Each tap in the library puts its picture in the bar at once, before the file has been read, with a count of up to 10. Taking it off in either place takes it off in both.
 
 A meeting's note opens in the same box over the recorder, and an X before the well closes it.
 

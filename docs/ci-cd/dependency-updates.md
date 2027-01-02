@@ -54,7 +54,7 @@ React, React Native and the Expo packages move together in a planned Expo SDK up
 - `npm run check:expo-sdk-line` fails when the list and `apps/mobile/package.json` disagree, or when an Expo package is off the SDK's version line.
 - Don't shorten the list to `expo-*`. That also freezes `expo-server-sdk`, the API's push library.
 - `expo-speech-recognition` isn't Expo's own package, so nothing checks its version. Move it by hand with each SDK upgrade.
-- `@sentry/react-native` and `@stripe/stripe-react-native` have native code but still get updates. They run ahead of the SDK's versions on purpose, and the check skips them.
+- `@sentry/react-native` has native code but still gets updates. It runs ahead of the SDK's version on purpose, and the check skips it.
 
 Root `overrides` in `package.json` are a manual job: Dependabot doesn't bump them for packages we don't depend on directly. When a package is both an override and a direct dependency, as `undici` is, move the two together. Otherwise the override silently keeps the old version installed.
 
@@ -74,15 +74,6 @@ Two things have to be true before the two ignore entries go ([#2445](https://git
 2. `apps/mobile/lib/theme.spec.tsx` stops looking for a `Platform.select` call made while the module loads. vitest 5 doesn't keep that call. Until the test is rewritten, leave `clearMocks` unset in `apps/mobile/vitest.config.ts`.
 
 Keep the `vitest` group when the hold goes. `vitest` and `@vitest/coverage-v8` require each other's exact version, and moving one alone installs a second vitest instead of failing.
-
-## `@stripe/stripe-react-native` 0.78 is held on Stripe's Swift Package path
-
-From 0.78 the package takes Stripe's iOS SDK from Swift Package Manager, which needs dynamic frameworks. Our app links its pods statically, so `pod install` stops in the iOS build after the merge. `npm run check:mobile-native-declarations` catches a bump made by hand.
-
-Lifting it is a choice of linkage, and either way needs an EAS iOS build that finishes before the merge ([#3130](https://github.com/frapplive/Frapp/issues/3130)):
-
-- `useFrameworks: "dynamic"` through `expo-build-properties` is the path Stripe supports. It changes how every pod links.
-- `$StripeDisableSPM = true` in the generated Podfile keeps static linking, but Stripe has marked it deprecated. The check can't see it, so teach the check about it in the same pull request.
 
 ## A group regeneration can drop `jsdom`, and vitest resolves it from the root
 
