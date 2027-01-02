@@ -217,7 +217,7 @@ export function ProfilePage() {
         />
         <PaneBody>
           {shownTab === "points" ? (
-            <PointsPage />
+            <PointsPage hoursOpen={hoursOn} />
           ) : (
             <HoursPage
               view={hoursView ?? "service"}

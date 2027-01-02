@@ -14,15 +14,15 @@ import { taskPagePath } from "../tasks/task-paths";
 
 /**
  * Every line behind someone's points: its day on its kind's color, its amount,
- * and a way to what it was for. `own`: a service entry opens only for the
- * member who logged it.
+ * and a way to what it was for. `opensService`: a service entry opens only for
+ * the member who logged it, while the chapter has hours on.
  */
 export function PointLines({
   lines,
-  own = false,
+  opensService = false,
 }: {
   lines: readonly PointLine[];
-  own?: boolean;
+  opensService?: boolean;
 }) {
   return (
     <Group aria-label={WORDS.history}>
@@ -35,7 +35,7 @@ export function PointLines({
           meta={line.meta || undefined}
           label={line.spoken}
           track="Points line"
-          href={hrefOf(line.source, own)}
+          href={hrefOf(line.source, opensService)}
           trailing={
             <span
               aria-hidden="true"
@@ -50,13 +50,18 @@ export function PointLines({
   );
 }
 
-function hrefOf(source: PointSource | null, own: boolean): string | undefined {
+function hrefOf(
+  source: PointSource | null,
+  opensService: boolean,
+): string | undefined {
   switch (source?.kind) {
     case "event":
       return eventWebHref(source.id);
     case "task":
       return taskPagePath(source.id);
     case "service":
-      return own ? serviceEntryAddress(source.id, "points") : undefined;
+      return opensService
+        ? serviceEntryAddress(source.id, "points")
+        : undefined;
   }
 }

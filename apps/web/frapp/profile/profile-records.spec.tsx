@@ -439,7 +439,7 @@ describe("Points", () => {
     ).toBeTruthy();
     const history = screen.getByRole("list", { name: "History" });
     const rows = within(history).getAllByRole("listitem");
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText("Chapter meeting")).toBeTruthy();
     expect(within(rows[0]!).getByText("Attendance")).toBeTruthy();
     expect(within(rows[0]!).getByText("29")).toBeTruthy();
@@ -464,6 +464,18 @@ describe("Points", () => {
     expect(
       screen.queryByRole("link", { name: /^Missed house cleanup/ }),
     ).toBeNull();
+  });
+
+  it("opens the service a line was for only while the chapter has hours on", async () => {
+    const line = /^Food bank shift, /;
+    const { unmount } = open("/profile?open=points");
+    await userEvent.click(screen.getByRole("link", { name: line }));
+    expect(shown().address).toBe("/profile?open=points&entry=ok");
+    unmount();
+    state.modules = new Set(["points"]);
+    open("/profile?open=points");
+    expect(screen.getByText("Food bank shift")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: line })).toBeNull();
   });
 });
 
