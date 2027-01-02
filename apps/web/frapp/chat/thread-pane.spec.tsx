@@ -325,11 +325,11 @@ afterEach(() => {
 });
 
 type PaneProps = Partial<Parameters<typeof ThreadPane>[0]> &
-  Pick<Parameters<typeof InSidePane>[0], "onClose" | "over">;
+  Pick<Parameters<typeof InSidePane>[0], "onClose" | "over" | "cameBack">;
 
-function drawn({ onClose, over, ...props }: PaneProps) {
+function drawn({ onClose, over, cameBack, ...props }: PaneProps) {
   return (
-    <InSidePane onClose={onClose} over={over}>
+    <InSidePane onClose={onClose} over={over} cameBack={cameBack}>
       <ThreadPane
         channelId="c1"
         name="Brothers"
@@ -1743,6 +1743,57 @@ describe("the newest reply, as the rows change height", () => {
     fireEvent.scroll(list);
     grow(1040);
     expect(list.scrollTop).toBe(200);
+  });
+});
+
+describe("a thread drawn afresh", () => {
+  // jsdom lays nothing out: each message here is 500 tall, in a list 400 tall.
+  const list = () => screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+  const rows = () => [...list().querySelectorAll("[data-message-id]")];
+  let top = 0;
+  beforeEach(() => {
+    top = 0;
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(proto, "clientWidth", "get").mockReturnValue(380);
+    vi.spyOn(proto, "scrollHeight", "get").mockImplementation(
+      () => rows().length * 500,
+    );
+    Object.defineProperty(proto, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (to: number) => {
+        top = Math.max(0, Math.min(to, rows().length * 500 - 400));
+      },
+    });
+    vi.spyOn(proto, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = rows().indexOf(this);
+      const from = at === -1 ? 0 : at * 500 - top;
+      const height = at === -1 ? 0 : 500;
+      return { top: from, height, bottom: from + height } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTop");
+  });
+
+  it("is where it was left when it is come back to, and at its newest when it is opened", () => {
+    const view = pane();
+    const end = rows().length * 500 - 400;
+    expect(end).toBeGreaterThan(300);
+    expect(top).toBe(end);
+    top = 150;
+    fireEvent.scroll(list());
+    view.unmount();
+    top = 0;
+    const back = pane({ cameBack: true });
+    expect(top).toBe(150);
+    back.unmount();
+    pane();
+    expect(top).toBe(end);
   });
 });
 

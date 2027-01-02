@@ -168,12 +168,13 @@ The parameter names live in [`@repo/validation` `web-addresses.ts`](../../../pac
 Going back to a page finds it as it was left: its view, month, filters, search, what is unfolded, and where it was scrolled (Paul, 2026-12-22, [#8644](https://github.com/frapplive/Frapp/issues/8644)).
 
 - **The page under what is open is never left,** so closing shows it exactly as it was, typing included. One under several that were opened on top of it is drawn again from what it kept.
+- **A conversation or a thread goes back to the message that was at its top,** however many have arrived since, and one left at its newest is at its newest. Opened any other way it starts at what is new.
 - **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the place, never what was read over it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
 - **Files that were picked are kept too,** for the folder or album they were picked for, until they are sent or discarded. Once sent they go on uploading wherever the member goes, and a toast there says what didn't go up, with Try again.
 - **Kept in memory, for this tab.** A reload keeps only the address and what was under it. Signing out, another account or another chapter drops all of it. While picked files aren't uploaded, closing or reloading the tab, signing out and switching chapters each ask first.
 
-A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen` (a record's `PaneBody` needs none: it opens at its top, and where it was left once gone back to); where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).
+A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen` (a record's `PaneBody` needs none: it opens at its top, and where it was left once gone back to; a list of messages has [`useAtNewest`](../../../apps/web/frapp/chat/at-newest.ts)); where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).
 
 ### The table
 
