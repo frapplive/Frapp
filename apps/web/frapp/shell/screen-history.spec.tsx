@@ -22,6 +22,7 @@ vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
  */
 const CALENDAR = "/events";
 const DAY_2 = "/events?day=2026-04-02";
+const TASKS = "/events?view=tasks";
 const EVENT = "/events?event=e1";
 const EVENT_2 = "/events?event=e2";
 const TASK = "/events?task=t1";
@@ -39,7 +40,16 @@ const moves = new Map<
 >();
 const of = (address: string) => moves.get(address)!;
 
-const LINKS = [CALENDAR, EVENT, EVENT_2, TASK, FORM, "/chat", "/documents"];
+const LINKS = [
+  CALENDAR,
+  TASKS,
+  EVENT,
+  EVENT_2,
+  TASK,
+  FORM,
+  "/chat",
+  "/documents",
+];
 
 function Page({ at }: { at: string }) {
   const address = useAddress();
@@ -346,6 +356,41 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
       await settled();
       expect(chain()).toEqual(["/photos"]);
     });
+  });
+
+  describe("a page that came under what was open already", () => {
+    it.each([
+      ["pressed on the page before it", CALENDAR],
+      ["that a link opened", EVENT],
+    ])(
+      "is there by itself under what takes the place of an event %s",
+      async (_name, at) => {
+        for (const part of [false, true]) {
+          for (const way of [goBack, arrow]) {
+            cleanup();
+            open(at, room);
+            if (at === CALENDAR) await press(`${CALENDAR} to ${EVENT}`);
+            await press(`${CALENDAR} to ${TASKS}`);
+            expect(chain()).toEqual([EVENT, TASKS]);
+            if (part) {
+              await move(() => of(EVENT).address.push({ tab: "people" }));
+            }
+            // Tasks is drawn in Calendar's own pane.
+            await press(`${CALENDAR} to ${TASK}`);
+            await settled();
+            expect(chain()).toEqual([TASK, TASKS]);
+            await way();
+            await settled();
+            expect(chain()).toEqual([TASKS]);
+            await goForward();
+            expect(chain()).toEqual([TASK, TASKS]);
+            await goBack();
+            await goBack();
+            expect(chain()).toEqual([EVENT, CALENDAR]);
+          }
+        }
+      },
+    );
   });
 
   describe("whether a page was come back to", () => {

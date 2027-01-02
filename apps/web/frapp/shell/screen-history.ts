@@ -589,18 +589,31 @@ function closeTo(to: Screen): void {
 
 /**
  * Opens `to` in the place of everything opened over `base`: Back to the entry
- * that shows `base`, and on from there. From a link there is no such entry,
- * and it takes this one's place.
+ * that shows `base`, and on from there. A page that came under what was open
+ * already (Tasks, with an event at the side) has no entry of its own, so the
+ * first that has it under something becomes one. Of a page a link came over
+ * there is none to go back to, and `to` takes this one's place.
  */
 function openInstead(base: Screen, to: Screen): void {
   const entries = under();
   const at = lastUnder(entries, (entry) => sameEntry(entry, entryOf(base)));
-  if (at === -1 || at === entries.length - 1) {
+  const shown = at !== -1;
+  let step = shown ? at : entries.length;
+  while (!shown && entries[step - 1]?.[1] === base.address) step -= 1;
+  if (shown ? at === entries.length - 1 : step === 0) {
     replace(to);
     return;
   }
-  arriving = () => push(to);
-  window.history.go(at - entries.length);
+  const open = () => {
+    if (!shown) write("replace", base, under());
+    push(to);
+  };
+  if (step === entries.length) {
+    open();
+    return;
+  }
+  arriving = open;
+  window.history.go(step - entries.length);
 }
 
 /** What the page shown, just opened from another of its window's, came from. */
