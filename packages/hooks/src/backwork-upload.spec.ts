@@ -1,102 +1,315 @@
 import { describe, expect, it } from "vitest";
+import type { BackworkItem } from "./backwork-batch";
 import {
-  BACKWORK_UPLOAD_WORDS,
-  draftNeedsCopy,
-  draftRowMeta,
-  draftRowState,
-  publishUnmet,
-  queueRowState,
+  backworkAgreed,
+  backworkDetail,
+  backworkDetailFields,
+  backworkDetailOptions,
+  backworkPublishUnmet,
+  backworkShared,
+  backworkUploadView,
+  forAll,
 } from "./backwork-upload";
-import type { BackworkDraft } from "./use-backwork";
 
-function draft(
-  fields: BackworkDraft["draft_fields"],
-  isRedacted = true,
-): BackworkDraft {
+const ITWS = { department_code: "ITWS", course_number: "4310" };
+const FALL = { semester: "Fall", year: 2026 } as const;
+const SLIDES = { ...ITWS, ...FALL, assignment_type: "Slides" } as const;
+const EXAM = {
+  ...ITWS,
+  ...FALL,
+  assignment_type: "Exam",
+  document_variant: "Answer Key",
+} as const;
+
+let made = 0;
+function item(
+  fields: BackworkItem["fields"],
+  rest: Partial<BackworkItem> = {},
+): BackworkItem {
+  const id = rest.id ?? `i${++made}`;
   return {
-    id: "d1",
-    storage_path: "chapters/c/backwork/d1/exam.pdf",
-    is_redacted: isRedacted,
-    created_at: "2026-12-01T00:00:00Z",
-    draft_fields: fields,
+    id,
+    file: {
+      name: `${id}.pdf`,
+      path: `${id}.pdf`,
+      size: 1,
+      contentType: "application/pdf",
+    },
+    stage: "saved",
+    reason: null,
+    retryable: true,
+    fields: { title: id, ...fields },
+    unsure: [],
+    coverable: true,
+    pages: 1,
+    boxes: {},
+    look: false,
+    lookAt: null,
+    covered: false,
+    covering: false,
+    draftId: `d-${id}`,
+    refusal: null,
+    ...rest,
   };
 }
+const view = (items: BackworkItem[]) =>
+  backworkUploadView({ items, turnedAway: [] });
+const doubts = (items: BackworkItem[]) =>
+  view(items).check.map(({ title, doubts: asked, page }) => [
+    title,
+    ...asked.map(({ detail, value }) => `${detail}: ${value}`),
+    ...(page ? ["page"] : []),
+  ]);
 
-describe("a file not saved yet", () => {
-  it("reads as the board's states", () => {
-    expect(queueRowState("queued", null)).toEqual({ meta: "Loading", symbol: "waiting" });
-    expect(queueRowState("ready", null)).toEqual({
-      meta: "Needs its details",
-      symbol: "waiting",
-    });
-    expect(queueRowState("finishing", null).meta).toBe("Uploading");
-    expect(queueRowState("failed", "finish")).toEqual({
-      meta: "Upload failed",
-      symbol: "absent",
-    });
-    expect(queueRowState("failed", "prepare").meta).toBe("Couldn't open it");
-  });
-});
-
-describe("a saved draft", () => {
-  it("says its course, type and term, as the board's done row does", () => {
+describe("the files of one class", () => {
+  it("are listed by kind, each in the order its name counts", () => {
+    const { groups, check, ready, order } = view([
+      item({ ...EXAM, title: "Exam 1" }),
+      item({ ...SLIDES, title: "Lecture 10" }),
+      item({ ...SLIDES, title: "Lecture 2" }),
+      item({ ...SLIDES, title: "Notes", assignment_type: "Notes" }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.code).toBeNull();
     expect(
-      draftRowMeta(
-        draft({
-          department_code: "CHEM",
-          course_number: "101",
-          assignment_type: "Exam",
-          assignment_number: 2,
-          semester: "Fall",
-          year: 2025,
-        }),
+      groups[0]!.sections.map(({ heading, rows }) => [
+        heading,
+        ...rows.map(({ title }) => title),
+      ]),
+    ).toEqual([
+      ["Slides", "Lecture 2", "Lecture 10"],
+      ["Notes", "Notes"],
+      ["Exams", "Exam 1"],
+    ]);
+    expect(check).toEqual([]);
+    expect(ready).toHaveLength(4);
+    expect(order.map(({ fields }) => fields.title)).toEqual([
+      "Lecture 2",
+      "Lecture 10",
+      "Notes",
+      "Exam 1",
+    ]);
+  });
+
+  it("say what sets one apart, and how many names are covered on it", () => {
+    const box = { x: 1, y: 1, width: 1, height: 1 };
+    const rows = view([
+      item(SLIDES),
+      item(SLIDES),
+      item({ ...SLIDES, semester: "Spring", year: 2025, title: "old" }),
+      item(EXAM, { boxes: { 1: [box], 2: [box] } }),
+      item(
+        { ...EXAM, document_variant: "Student Copy", title: "before" },
+        { covered: true },
       ),
-    ).toBe("CHEM 101 · Exam 2 · Fall 2025");
-    expect(draftRowMeta(draft({}))).toBe("Needs its details");
-  });
-
-  it("waits for its page check, is held by a refusal, or is ready", () => {
-    expect(draftRowState(draft({ pages_unchecked: true }), null).symbol).toBe(
-      "waiting",
-    );
-    expect(
-      draftRowState(draft({ document_variant: "Student Copy" }, false), null),
-    ).toEqual({
-      symbol: "absent",
-      word: "Uploaded as-is, so it can't be a Student copy.",
-      mark: "Can't publish",
-    });
-    expect(draftRowState(draft({}), "Already in the library.")).toEqual({
-      symbol: "absent",
-      word: "Already in the library.",
-      mark: "Can't publish",
-    });
-    expect(draftRowState(draft({}), null)).toEqual({
-      symbol: "done",
-      word: "Ready to publish",
-      mark: "Ready to publish",
-    });
-  });
-
-  it("holds a draft saved as it is with no copy until one is picked (#7835)", () => {
-    expect(draftNeedsCopy(draft({}, false))).toBe(true);
-    expect(draftRowState(draft({}, false), null)).toEqual({
-      symbol: "waiting",
-      word: "Copy not picked",
-      mark: "Copy not picked",
-    });
-    expect(draftNeedsCopy(draft({ document_variant: "Blank Copy" }, false))).toBe(false);
-    // A flattened draft was redacted whatever its copy, so it isn't held.
-    expect(draftNeedsCopy(draft({}))).toBe(false);
+    ]).groups[0]!.sections.flatMap((section) => section.rows);
+    const row = (title: string) => rows.find((one) => one.title === title)!;
+    expect(row("old").notes).toEqual(["Spring 2025"]);
+    expect(rows.find(({ covered }) => covered === 2)!.notes).toEqual([
+      "Answer key",
+    ]);
+    expect(row("before")).toMatchObject({ notes: [], covered: 0 });
   });
 });
 
-describe("Publish", () => {
-  it("is greyed with its reason until a draft can be published", () => {
-    expect(publishUnmet(0, 0)).toBe(BACKWORK_UPLOAD_WORDS.nothingToPublish);
-    expect(publishUnmet(3, 0)).toBe(BACKWORK_UPLOAD_WORDS.checkFirst);
-    expect(publishUnmet(3, 2)).toBeNull();
-    expect(BACKWORK_UPLOAD_WORDS.publish(5)).toBe("Publish 5 documents");
-    expect(BACKWORK_UPLOAD_WORDS.publish(1)).toBe("Publish 1 document");
+describe("what a person is asked", () => {
+  it("is each detail nobody is sure of, and nothing that is shared", () => {
+    expect(
+      doubts([
+        item(
+          { ...SLIDES, professor_name: "Dana Ito" },
+          {
+            unsure: ["professor_name", "semester"],
+          },
+        ),
+        item(
+          { ...SLIDES, professor_name: "Dana Ito" },
+          {
+            unsure: ["professor_name"],
+          },
+        ),
+        item(
+          { ...SLIDES, title: "term", semester: "Spring" },
+          { unsure: ["semester"] },
+        ),
+        item({ ...SLIDES, title: "kind" }, { unsure: ["assignment_type"] }),
+        item({ ...ITWS, ...FALL, title: "no kind" }),
+        item({ ...EXAM, title: "no copy", document_variant: null }),
+        item(
+          { ...EXAM, title: "student?", document_variant: "Student Copy" },
+          { unsure: ["document_variant"], look: true, lookAt: 2 },
+        ),
+      ]),
+    ).toEqual([
+      ["kind", "kind: Slides"],
+      ["no copy", "copy: null"],
+      ["no kind", "kind: null"],
+      ["student?", "copy: Student Copy", "page"],
+      ["term", "term: Spring 2026"],
+    ]);
   });
+
+  it("offers a file with no class the class of the rest", () => {
+    expect(
+      doubts([
+        item(SLIDES),
+        item({ title: "stray", assignment_type: "Slides", ...FALL }),
+      ]),
+    ).toEqual([["stray", "class: ITWS 4310"]]);
+  });
+
+  it("is nothing while a file is still on its way", () => {
+    const { check, ready, groups } = view([
+      item({}, { stage: "sorting", draftId: null }),
+      item(SLIDES, { stage: "saving", draftId: null }),
+    ]);
+    expect([check, ready]).toEqual([[], []]);
+    expect(groups[0]!.sections.map(({ heading }) => heading)).toEqual([
+      "Slides",
+      "Sorting",
+    ]);
+  });
+
+  it("comes back with why, when Publish left a file behind", () => {
+    const { check, ready } = view([item(SLIDES, { refusal: "No." })]);
+    expect(check).toHaveLength(1);
+    expect(ready).toEqual([]);
+  });
+});
+
+it("keeps two classes apart, the bigger one first", () => {
+  const MATH = { department_code: "MATH", course_number: "1020" };
+  const { groups, check } = view([
+    item({ ...SLIDES, ...MATH }),
+    item(SLIDES),
+    item({ ...SLIDES, course_number: "4310" }),
+    item({ ...SLIDES, ...MATH }, { unsure: ["department_code"] }),
+    item(
+      { ...SLIDES, department_code: "PHYS", title: "guess" },
+      {
+        unsure: ["department_code"],
+      },
+    ),
+  ]);
+  expect(groups.map(({ code, items }) => [code, items.length])).toEqual([
+    ["ITWS 4310", 3],
+    ["MATH 1020", 2],
+  ]);
+  expect(check.map(({ title }) => title)).toEqual(["guess"]);
+});
+
+it("lists what wasn't added, and whether trying again could help", () => {
+  const { total, notAdded } = backworkUploadView({
+    items: [
+      item({}, { id: "a", stage: "failed", reason: "No connection." }),
+      item({}, { id: "b", stage: "failed", reason: "Twice", retryable: false }),
+    ],
+    turnedAway: [{ id: "c", name: "c.mp4", reason: "Can't be added" }],
+  });
+  expect(total).toBe(0);
+  expect(notAdded).toEqual([
+    { id: "a", name: "a.pdf", reason: "No connection.", retryable: true },
+    { id: "b", name: "b.pdf", reason: "Twice", retryable: false },
+    { id: "c", name: "c.mp4", reason: "Can't be added", retryable: false },
+  ]);
+});
+
+describe("one pick for all", () => {
+  const files = [
+    item(SLIDES),
+    item(SLIDES, { unsure: ["semester"] }),
+    item({ ...ITWS }),
+    item({ ...SLIDES, semester: "Spring", year: 2025 }),
+  ];
+
+  it("changes what the rest say, and leaves one someone set apart", () => {
+    const shared = backworkShared(files, "term");
+    expect(shared).toEqual({ value: "Fall 2026", guess: false, all: false });
+    const change = forAll("term", "Winter 2027", shared);
+    const winter = { semester: "Winter", year: 2027 };
+    expect(files.map(change)).toEqual([winter, winter, winter, null]);
+  });
+
+  it("is a guess only while most of them are", () => {
+    const unsure = { unsure: ["semester" as const] };
+    expect(
+      backworkShared(
+        [item(SLIDES, unsure), item(SLIDES, unsure), item(SLIDES)],
+        "term",
+      ).guess,
+    ).toBe(true);
+    expect(backworkShared([], "term")).toMatchObject({
+      value: null,
+      all: false,
+    });
+  });
+});
+
+describe("a detail", () => {
+  it.each([
+    ["class", "itws 4310", "ITWS 4310"],
+    ["class", "A&S 10 B", "A&S 10 B"],
+    ["class", "CHEM", "CHEM"],
+    ["class", "math1020h", "MATH 1020H"],
+    ["professor", "Dana Ito", "Dana Ito"],
+    ["term", "fall 2026", "Fall 2026"],
+    ["term", "2019", "2019"],
+    ["kind", "Final Exam", "Final Exam"],
+    ["copy", "Blank Copy", "Blank Copy"],
+  ] as const)("%s typed as %s reads %s", (detail, typed, says) => {
+    expect(backworkDetail(backworkDetailFields(detail, typed), detail)).toBe(
+      says,
+    );
+  });
+
+  it("agreed with is set to what it already says", () => {
+    expect(backworkAgreed(item(SLIDES), "term")).toEqual(FALL);
+    expect(backworkAgreed(item(SLIDES), "class")).toEqual(ITWS);
+  });
+
+  it("offers what the library and these files say, and what is typed", () => {
+    const now = new Date(2027, 0, 2);
+    const classes = backworkDetailOptions("class", {
+      items: [item(SLIDES)],
+      known: ["MATH 1020", "ITWS 4310", "MATH 220"],
+      now,
+    });
+    expect(classes.options.map(({ value }) => value)).toEqual([
+      "ITWS 4310",
+      "MATH 220",
+      "MATH 1020",
+    ]);
+    expect(classes.adds!("phys 1100")).toEqual({
+      value: "PHYS 1100",
+      label: "Add PHYS 1100",
+    });
+    expect(classes.adds!("math 220")).toBeNull();
+    const terms = backworkDetailOptions("term", { items: [], now });
+    expect(terms.options[0]!.value).toBe("Winter 2027");
+    expect(terms.options).toContainEqual({
+      value: "Fall 2026",
+      label: "Fall 2026",
+    });
+    expect(terms.adds!("Fall 2004")?.value).toBe("Fall 2004");
+    expect(terms.adds!("Fall 204")).toBeNull();
+  });
+
+  it("never offers Student copy where no name can be covered", () => {
+    const copies = (coverable: boolean) =>
+      backworkDetailOptions("copy", {
+        items: [item(EXAM, { coverable })],
+        now: new Date(),
+      }).options.map(({ label }) => label);
+    expect(copies(true)).toContain("Student copy");
+    expect(copies(false)).toEqual(["Blank", "Answer key"]);
+  });
+});
+
+it("says why nothing can be published yet", () => {
+  const says = (items: BackworkItem[], reading = false) =>
+    backworkPublishUnmet(view(items), reading);
+  expect(says([])).toBe("No files added");
+  expect(says([item({})])).toBe("Check these first");
+  expect(says([item(SLIDES)], true)).toBe("Still reading the files");
+  expect(says([item(SLIDES), item({})])).toBeNull();
 });

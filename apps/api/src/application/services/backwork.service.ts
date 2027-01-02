@@ -507,6 +507,21 @@ export class BackworkService {
     });
   }
 
+  /** `updateDrafts` for drafts that each change their own way. */
+  async editDrafts(
+    chapterId: string,
+    uploaderId: string,
+    edits: { id: string; fields: BackworkFieldsInput }[],
+  ): Promise<BackworkResource[]> {
+    const rows = await mapWithConcurrency(
+      edits,
+      CONFIRM_CONCURRENCY,
+      ({ id, fields }) =>
+        this.updateDrafts(chapterId, uploaderId, [id], fields),
+    );
+    return rows.flat();
+  }
+
   /** One of the caller's drafts, or null when it isn't theirs or is gone. */
   async findOwnDraft(
     id: string,
@@ -668,7 +683,12 @@ export class BackworkService {
     id: string,
     chapterId: string,
     uploaderId: string,
-    replacement?: { storage_path: string; file_hash: string },
+    replacement?: {
+      storage_path: string;
+      file_hash: string;
+      /** Covered without the uploader looking: still waits for that. */
+      unseen?: boolean;
+    },
   ): Promise<BackworkResource> {
     const draft = await this.findOwnDraft(id, chapterId, uploaderId);
     if (!draft) throw new NotFoundError('Draft not found');
@@ -713,7 +733,14 @@ export class BackworkService {
       draft.storage_path,
       `Replaced backwork draft ${id}'s file`,
     );
-    return row;
+    if (!replacement.unseen) return row;
+    const [waiting] = await this.resourceRepo.editDraftFields(
+      [id],
+      chapterId,
+      uploaderId,
+      { set: { pages_unchecked: true }, clear: [] },
+    );
+    return waiting ?? row;
   }
 
   /**

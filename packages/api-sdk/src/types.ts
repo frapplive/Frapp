@@ -4296,6 +4296,23 @@ export interface paths {
         patch: operations["BackworkController_updateDrafts_v1"];
         trace?: never;
     };
+    "/v1/backwork/drafts/each": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit several of the caller's drafts, each its own way */
+        patch: operations["BackworkController_editDrafts_v1"];
+        trace?: never;
+    };
     "/v1/backwork/drafts/publish": {
         parameters: {
             query?: never;
@@ -16269,6 +16286,15 @@ export interface components {
             /** @description Fields to set on every listed draft. Fields left out keep their value; a field sent as null clears it. */
             fields: components["schemas"]["BackworkFieldsDto"];
         };
+        EditBackworkDraftDto: {
+            id: string;
+            /** @description Fields to set on this draft. Fields left out keep their value; a field sent as null clears it. */
+            fields: components["schemas"]["BackworkFieldsDto"];
+        };
+        EditBackworkDraftsDto: {
+            /** @description The caller's drafts. Other ids are left out. */
+            drafts: components["schemas"]["EditBackworkDraftDto"][];
+        };
         PublishBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */
             ids: string[];
@@ -16301,6 +16327,11 @@ export interface components {
             storage_path?: string;
             /** @description SHA-256 hash of that file. Required with storage_path. */
             file_hash?: string;
+            /**
+             * @description False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published.
+             * @default true
+             */
+            pages_checked: boolean;
         };
         BackworkDownloadUrlDto: {
             /** Format: uuid */
@@ -33883,6 +33914,36 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateBackworkDraftsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_editDrafts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBackworkDraftsDto"];
             };
         };
         responses: {

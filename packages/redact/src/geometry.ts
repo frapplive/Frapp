@@ -12,6 +12,9 @@ export type Box = { x: number; y: number; width: number; height: number };
 /** Boxes keyed by 1-based page number, the way pdf.js numbers pages. */
 export type BoxesByPage = Record<number, Box[]>;
 
+/** A box found for the uploader. `member` is the full name of someone in the chapter. */
+export type FoundBox = Box & { why: "member" | "other" };
+
 /** Smallest box the editor keeps; a click without a drag draws nothing. */
 export const MIN_BOX_SIZE = 4;
 

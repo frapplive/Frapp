@@ -96,7 +96,7 @@ describe("assembleFlatPdf", () => {
     const meta = await doc.getMetadata();
     expect(meta.info).not.toHaveProperty("Author");
     expect(meta.info).not.toHaveProperty("Title");
-    });
+  });
 
   it("assembles the same page images to the same bytes", async () => {
     const source = await examPdf();

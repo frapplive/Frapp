@@ -38,6 +38,17 @@ export type PickerSaid<T extends string> = {
   disabled?: boolean;
 };
 
+/** What a picker of one value may also be given. */
+export type PickerOneSaid<T extends string> = PickerSaid<T> & {
+  value: T | null;
+  onChange: (value: T) => void;
+  /**
+   * The value is a guess nobody has agreed with: the pill asks it ("Fall
+   * 2026?"), with a check beside it that agrees.
+   */
+  onAgree?: () => void;
+} & Pick<PickerListSaid<T>, "search" | "adds">;
+
 /** What a list of options is given, whatever opened it. */
 export type PickerListSaid<T extends string> = {
   value: T | null;
@@ -47,6 +58,8 @@ export type PickerListSaid<T extends string> = {
   checked?: (value: T) => boolean;
   /** The search line's words, shown whatever the list's length. */
   search?: string;
+  /** What was typed, as a value to pick that isn't listed; null for no such. */
+  adds?: (typed: string) => PickerOption<T> | null;
   /**
    * What the list says when it holds nothing at all; empty while what it
    * holds is still on its way.
@@ -84,16 +97,25 @@ export const pickOne =
   <T extends string>({
     value,
     onChange,
+    onAgree,
     close,
   }: {
     value: T | null;
     onChange: (value: T) => void;
+    onAgree?: () => void;
     close: () => void;
   }) =>
   (next: T) => {
     close();
     if (next !== value) onChange(next);
+    else onAgree?.();
   };
+
+/** How a pill shows its value: plainly, or as a guess to agree with. */
+export const pillSays = (shown: string | null, guess: boolean) =>
+  shown && guess ? { shown: `${shown}?`, dashed: true, warn: true } : { shown };
+/** What the check beside a guess says. */
+export const AGREE_WORD = "That's right";
 
 /** The options in runs of one group each, in their order. */
 export function runsOf<T extends string>(
@@ -110,11 +132,23 @@ export function runsOf<T extends string>(
 
 /** What a list shows for what was typed, worked out once for both drawings. */
 export function pickerListOf<T extends string>(
-  { value, options, checked, search, empty }: Omit<PickerListSaid<T>, "onPick">,
+  {
+    value,
+    options,
+    checked,
+    search,
+    adds,
+    empty,
+  }: Omit<PickerListSaid<T>, "onPick">,
   /** What was typed, and the held option that was pressed. */
   { query, asked }: { query: string; asked: T | null },
 ) {
-  const shown = matchingOptions(options, query);
+  const matching = matchingOptions(options, query);
+  const typed = query.trim() && adds ? adds(query.trim()) : null;
+  const shown =
+    typed && !options.some(({ value }) => value === typed.value)
+      ? [...matching, typed]
+      : matching;
   // The check's room is kept, so counts line up down the list.
   const keepsRoom = options.some(({ count }) => count !== undefined);
   return {

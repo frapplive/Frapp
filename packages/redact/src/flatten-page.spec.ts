@@ -38,8 +38,19 @@ async function examPdf(): Promise<Uint8Array> {
   const page = doc.addPage([612, 792]);
   page.drawText("Jane Doe", { x: 120, y: 720, size: 12, font });
   page.drawText("RIN 661234567", { x: 300, y: 720, size: 12, font });
-  page.drawRectangle({ x: 296, y: 714, width: 100, height: 18, color: rgb(0, 0, 0) });
-  page.drawText("Question 1. Prove the loop invariant.", { x: 72, y: 600, size: 12, font });
+  page.drawRectangle({
+    x: 296,
+    y: 714,
+    width: 100,
+    height: 18,
+    color: rgb(0, 0, 0),
+  });
+  page.drawText("Question 1. Prove the loop invariant.", {
+    x: 72,
+    y: 600,
+    size: 12,
+    font,
+  });
   return doc.save();
 }
 
@@ -54,7 +65,13 @@ async function partlyHiddenPdf(): Promise<{ bytes: Uint8Array; bar: Box }> {
   page.drawText("Student: Jane Doe", { x: 72, y: 720, size: 12, font });
   const nameX = 72 + font.widthOfTextAtSize("Student: ", 12);
   const nameWidth = font.widthOfTextAtSize("Jane Doe", 12) + 4;
-  page.drawRectangle({ x: nameX - 1, y: 714, width: nameWidth, height: 18, color: rgb(0, 0, 0) });
+  page.drawRectangle({
+    x: nameX - 1,
+    y: 714,
+    width: nameWidth,
+    height: 18,
+    color: rgb(0, 0, 0),
+  });
   page.drawText("Off the edge", { x: -200, y: 650, size: 12, font });
   page.drawText("Question 2.", { x: 72, y: 600, size: 12, font });
   return {
@@ -72,7 +89,9 @@ describe("pageTextLayer", () => {
     const { page, base } = await firstPage(await examPdf());
     const kept = await pageTextLayer(page, base, [NAME_BOX]);
     expect(kept.map((t) => t.str)).not.toContain("Jane Doe");
-    expect(kept.map((t) => t.str)).toContain("Question 1. Prove the loop invariant.");
+    expect(kept.map((t) => t.str)).toContain(
+      "Question 1. Prove the loop invariant.",
+    );
   });
 
   it("drops text the page itself hides, even with no box over it", async () => {
@@ -120,7 +139,11 @@ function renderedExam(scale: number, bars: readonly Box[] = [DRAWN_BAR]) {
             const px = x + col;
             const py = y + row;
             const underBar = flat.some(
-              (bar) => px >= bar.left && px < bar.right && py >= bar.top && py < bar.bottom,
+              (bar) =>
+                px >= bar.left &&
+                px < bar.right &&
+                py >= bar.top &&
+                py < bar.bottom,
             );
             const v = underBar || px % 4 === 0 ? 0 : 255;
             data.set([v, v, v, 255], (row * w + col) * 4);
@@ -139,7 +162,9 @@ describe("redactRenderedPage", () => {
     const { canvas } = renderedExam(2);
     const kept = await redactRenderedPage(page, base, [NAME_BOX], 2, canvas);
     expect(kept.map((t) => t.str)).not.toContain("Jane Doe");
-    expect(kept.map((t) => t.str)).toContain("Question 1. Prove the loop invariant.");
+    expect(kept.map((t) => t.str)).toContain(
+      "Question 1. Prove the loop invariant.",
+    );
   });
 
   it("reads the page at render scale and drops what the page itself covers", async () => {
@@ -161,7 +186,13 @@ describe("redactRenderedPage", () => {
   it("drops a whole run when the page hides only part of it", async () => {
     const { bytes, bar } = await partlyHiddenPdf();
     const { page, base } = await firstPage(bytes);
-    const kept = await redactRenderedPage(page, base, [], 2, renderedExam(2, [bar]).canvas);
+    const kept = await redactRenderedPage(
+      page,
+      base,
+      [],
+      2,
+      renderedExam(2, [bar]).canvas,
+    );
     expect(kept.map((t) => t.str)).not.toContain("Student: Jane Doe");
     expect(kept.map((t) => t.str)).toContain("Question 2.");
   });
@@ -172,7 +203,13 @@ describe("redactRenderedPage", () => {
   it("never carries a run placed wholly off the page", async () => {
     const { bytes } = await partlyHiddenPdf();
     const { page, base } = await firstPage(bytes);
-    const kept = await redactRenderedPage(page, base, [], 2, renderedExam(2, []).canvas);
+    const kept = await redactRenderedPage(
+      page,
+      base,
+      [],
+      2,
+      renderedExam(2, []).canvas,
+    );
     expect(kept.map((t) => t.str)).not.toContain("Off the edge");
     expect(kept.map((t) => t.str)).toContain("Student: Jane Doe");
   });
@@ -180,7 +217,9 @@ describe("redactRenderedPage", () => {
   it("still burns the boxes when the text layer is off", async () => {
     const { page, base } = await firstPage(await examPdf());
     const { canvas, events } = renderedExam(2);
-    expect(await redactRenderedPage(page, base, [NAME_BOX], 2, canvas, false)).toEqual([]);
+    expect(
+      await redactRenderedPage(page, base, [NAME_BOX], 2, canvas, false),
+    ).toEqual([]);
     expect(events).toEqual(["fill"]);
   });
 });
@@ -204,13 +243,16 @@ describe("inkCells", () => {
       upright: { x: 100, baseline: 62, size: 12, width: 170 },
     };
     const bar = { x: 190, width: 80 };
-    const visible = (rect: Box) => rect.x + rect.width <= bar.x || rect.x >= bar.x + bar.width;
+    const visible = (rect: Box) =>
+      rect.x + rect.width <= bar.x || rect.x >= bar.x + bar.width;
     expect(inkCells(item).every(visible)).toBe(false);
   });
 
   it("checks a rotated item as one area", () => {
     const rect = { x: 0, y: 0, width: 12, height: 90 };
-    expect(inkCells({ str: "RIN 661234567", rect })).toEqual([inkSampleRect(rect)]);
+    expect(inkCells({ str: "RIN 661234567", rect })).toEqual([
+      inkSampleRect(rect),
+    ]);
   });
 });
 
@@ -228,14 +270,22 @@ describe("inkSampleRect", () => {
 describe("burnBoxes", () => {
   it("fills each box at the render scale, rounded outward", () => {
     const calls: number[][] = [];
-    const ctx = { fillStyle: "", fillRect: (...args: number[]) => calls.push(args) };
+    const ctx = {
+      fillStyle: "",
+      fillRect: (...args: number[]) => calls.push(args),
+    };
     burnBoxes(ctx, [{ x: 10.4, y: 20.6, width: 30.2, height: 5.1 }], 2);
     expect(ctx.fillStyle).toBe("#000000");
     expect(calls).toEqual([[20, 41, 62, 12]]);
   });
 });
 
-function region(pixels: number, inked: number, paper = 255, ink = 0): Uint8ClampedArray {
+function region(
+  pixels: number,
+  inked: number,
+  paper = 255,
+  ink = 0,
+): Uint8ClampedArray {
   const data = new Uint8ClampedArray(pixels * 4);
   for (let i = 0; i < pixels; i += 1) {
     const v = i < inked ? ink : paper;

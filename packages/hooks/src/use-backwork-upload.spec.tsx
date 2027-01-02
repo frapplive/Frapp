@@ -1,0 +1,185 @@
+/** @vitest-environment jsdom */
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+  BackworkBatch,
+  type BackworkCalls,
+  type BackworkDevice,
+  type BackworkFile,
+} from "./backwork-batch";
+import { createHookWrapper } from "./test-utils";
+import type { BackworkDraft } from "./use-backwork";
+import { useBackworkUpload } from "./use-backwork-upload";
+
+const FALL = { semester: "Fall", year: 2026 } as const;
+const SLIDES = {
+  department_code: "ITWS",
+  course_number: "4310",
+  assignment_type: "Slides",
+} as const;
+const draft = (
+  id: string,
+  draft_fields: BackworkDraft["draft_fields"],
+): BackworkDraft => ({
+  id,
+  storage_path: `chapters/c/backwork/${id}/${id}.pdf`,
+  is_redacted: false,
+  created_at: "2027-01-01T00:00:00Z",
+  draft_fields: { title: id, ...draft_fields },
+});
+
+const edit = vi.fn(async () => undefined);
+const publish = vi.fn();
+const tell = vi.fn();
+const onSeeThem = vi.fn();
+
+async function setUp(drafts: BackworkDraft[]) {
+  const reads: Record<string, unknown> = { "/v1/backwork/drafts": drafts };
+  const batch = new BackworkBatch<BackworkFile>({
+    device: {
+      stored: ({
+        id,
+        name,
+        contentType,
+      }: Parameters<BackworkDevice<BackworkFile>["stored"]>[0]) => ({
+        name,
+        path: id,
+        size: 0,
+        contentType,
+      }),
+      read: () => new Promise(() => undefined),
+      forget: () => undefined,
+    } as unknown as BackworkDevice<BackworkFile>,
+    calls: () => ({ edit }) as unknown as BackworkCalls,
+    guard: () => undefined,
+    onChangeLost: vi.fn(),
+    onSaved: vi.fn(),
+  });
+  const ok = { response: new Response(null, { status: 200 }) };
+  const { result } = renderHook(
+    () =>
+      useBackworkUpload({
+        batch,
+        access: {
+          permissions: ["backwork:upload"],
+          enabledModules: null,
+        } as unknown as Parameters<typeof useBackworkUpload>[0]["access"],
+        tell,
+        onSeeThem,
+      }),
+    {
+      wrapper: createHookWrapper({
+        client: {
+          GET: async (path: string) => ({ ...ok, data: reads[path] ?? [] }),
+          POST: async (_: string, { body }: { body: { ids: string[] } }) => ({
+            ...ok,
+            data: publish(body.ids),
+          }),
+        },
+        chapterId: "c",
+      }),
+    },
+  );
+  await waitFor(() => expect(result.current.view.total).toBe(drafts.length));
+  return result;
+}
+
+beforeEach(() => void vi.clearAllMocks());
+
+it("sets a term for all, says for how many, and puts it back", async () => {
+  const page = await setUp([
+    draft("a", { ...SLIDES, ...FALL }),
+    draft("b", SLIDES),
+    draft("c", { ...SLIDES, semester: "Spring", year: 2025 }),
+  ]);
+  const terms = () =>
+    page.current.view.groups[0]!.items.map(({ fields }) => fields.semester);
+  const term = page.current
+    .shared(page.current.view.groups[0]!.items)
+    .find(({ detail }) => detail === "term")!;
+  expect(term).toMatchObject({ value: "Fall 2026", onAgree: undefined });
+  act(() => term.onPick("Winter 2027"));
+  expect(terms()).toEqual(["Winter", "Winter", "Spring"]);
+  expect(tell).toHaveBeenCalledWith({
+    line: "Winter 2027 for all 2",
+    action: { label: "Undo", onAction: expect.any(Function) },
+  });
+  act(() => tell.mock.calls[0]![0].action.onAction());
+  expect(terms()).toEqual(["Fall", undefined, "Spring"]);
+});
+
+it("sets the picked files, whatever each said", async () => {
+  const page = await setUp([
+    draft("a", SLIDES),
+    draft("b", { ...SLIDES, assignment_type: "Notes" }),
+    draft("c", SLIDES),
+  ]);
+  act(() => page.current.pick(["draft-a", "draft-b"], true));
+  const kind = page.current
+    .selectedPills()
+    .find(({ detail }) => detail === "kind")!;
+  expect(kind.value).toBeNull();
+  act(() => kind.onPick("Activity"));
+  expect(
+    page.current.view.groups[0]!.items.map(
+      ({ fields }) => fields.assignment_type,
+    ),
+  ).toEqual(["Activity", "Activity", "Slides"]);
+  expect(tell.mock.calls[0]![0].line).toBe("Activity for 2 files");
+});
+
+it("agrees with a guess on one file", async () => {
+  const page = await setUp([
+    draft("a", { ...SLIDES, ...FALL }),
+    draft("b", { ...SLIDES, ...FALL }),
+    draft("c", {
+      ...SLIDES,
+      semester: "Spring",
+      year: 2025,
+      unsure: ["semester"],
+    }),
+  ]);
+  const [asked] = page.current.view.check;
+  expect(asked!.doubts).toEqual([{ detail: "term", value: "Spring 2025" }]);
+  act(() => page.current.filePill(asked!.item, "term").onAgree!());
+  expect(page.current.view.check).toEqual([]);
+  expect(page.current.view.ready).toHaveLength(3);
+});
+
+it("publishes what is ready, and leaves the rest here with why", async () => {
+  const page = await setUp([
+    draft("a", SLIDES),
+    draft("b", SLIDES),
+    draft("c", { ...SLIDES, assignment_type: undefined }),
+  ]);
+  publish.mockImplementation(() => ({
+    published: [{ id: "a" }],
+    failed: [{ id: "b", message: "It's already in Backwork." }],
+  }));
+  act(() => page.current.publish());
+  await waitFor(() => expect(page.current.publishing).toBe(false));
+  expect(publish).toHaveBeenCalledWith(["a", "b"]);
+  expect(
+    page.current.view.check.map(({ title, item }) => [title, item.refusal]),
+  ).toEqual([
+    ["b", "It's already in Backwork."],
+    ["c", null],
+  ]);
+  expect(tell.mock.calls[0]![0].line).toBe("1 published");
+  tell.mock.calls[0]![0].action.onAction();
+  expect(onSeeThem).toHaveBeenCalledWith("ITWS 4310");
+});
+
+it("says so when nothing could be published, and can try again", async () => {
+  const page = await setUp([draft("a", SLIDES)]);
+  publish.mockImplementation(() => {
+    throw new TypeError("Failed to fetch");
+  });
+  act(() => page.current.publish());
+  await waitFor(() => expect(tell).toHaveBeenCalled());
+  expect(tell.mock.calls[0]![0]).toMatchObject({
+    failed: true,
+    again: expect.any(Function),
+  });
+  expect(page.current.view.ready).toHaveLength(1);
+});

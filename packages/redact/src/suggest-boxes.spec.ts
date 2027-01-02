@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { boxesIntersect, type Box } from "./geometry";
-import { placeTextItems, textOutsideBoxes, type RawTextItem } from "./text-layer";
 import {
-  dropContained,
-  namePatterns,
-  suggestPageBoxes,
-  suggestionNote,
-} from "./suggest-boxes";
+  placeTextItems,
+  textOutsideBoxes,
+  type RawTextItem,
+} from "./text-layer";
+import { dropContained, namePatterns, suggestPageBoxes } from "./suggest-boxes";
 
 /** A letter page's flip from PDF space (origin bottom-left) to top-left. */
 const flip = (x: number, y: number) => [x, 792 - y];
 
 /** One run of 12-point text at (x, y) in PDF space, 6 points per character. */
 function run(str: string, x: number, y: number): RawTextItem {
-  return { str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 };
+  return {
+    str,
+    transform: [12, 0, 0, 12, x, y],
+    width: str.length * 6,
+    height: 12,
+  };
 }
 
 function page(items: RawTextItem[]) {
@@ -46,10 +50,16 @@ describe("suggested redaction boxes", () => {
   });
 
   it("covers a name typed after the label, in the same run or the next", () => {
-    expect(dropped([run("Name: Jane Doe", 72, 720)], suggest([run("Name: Jane Doe", 72, 720)]))).toEqual([
-      "Name: Jane Doe",
-    ]);
-    const items = [run("Student Name:", 72, 720), run("Alexandria Montgomery-Fitzgerald III", 160, 720)];
+    expect(
+      dropped(
+        [run("Name: Jane Doe", 72, 720)],
+        suggest([run("Name: Jane Doe", 72, 720)]),
+      ),
+    ).toEqual(["Name: Jane Doe"]);
+    const items = [
+      run("Student Name:", 72, 720),
+      run("Alexandria Montgomery-Fitzgerald III", 160, 720),
+    ];
     const [box] = suggest(items);
     expect(box!.x + box!.width).toBeGreaterThanOrEqual(160 + 36 * 6);
   });
@@ -73,11 +83,15 @@ describe("suggested redaction boxes", () => {
   });
 
   it("never matches the word name in a question", () => {
-    expect(suggest([run("1. Name the enzyme that unwinds DNA.", 72, 720)])).toEqual([]);
+    expect(
+      suggest([run("1. Name the enzyme that unwinds DNA.", 72, 720)]),
+    ).toEqual([]);
   });
 
   it("boxes an email address and a student ID number, not the rest of the line", () => {
-    const items = [run("Contact jdoe3@school.edu or ID 901234567 for 2024 grades", 72, 600)];
+    const items = [
+      run("Contact jdoe3@school.edu or ID 901234567 for 2024 grades", 72, 600),
+    ];
     const boxes = suggest(items);
     expect(boxes).toHaveLength(2);
     const [email, id] = boxes;
@@ -85,12 +99,16 @@ describe("suggested redaction boxes", () => {
     expect(email!.width).toBeLessThan(20 * 6);
     expect(id!.x).toBeGreaterThan(email!.x + email!.width);
     // A four-digit year or course number is not an ID.
-    expect(suggest([run("CHEM 1010, Spring 2024, 100 points", 72, 600)])).toEqual([]);
+    expect(
+      suggest([run("CHEM 1010, Spring 2024, 100 points", 72, 600)]),
+    ).toEqual([]);
   });
 
   it("boxes a chapter member's full name in either order, and never a lone first name", () => {
     const names = ["Jordan Ellis", "Sam"];
-    expect(suggest([run("Graded by Jordan Ellis", 72, 600)], names)).toHaveLength(1);
+    expect(
+      suggest([run("Graded by Jordan Ellis", 72, 600)], names),
+    ).toHaveLength(1);
     expect(suggest([run("ELLIS, JORDAN", 72, 600)], names)).toHaveLength(1);
     expect(suggest([run("Jordan R. Ellis", 72, 600)], names)).toHaveLength(1);
     expect(suggest([run("Sam said Jordan won", 72, 600)], names)).toEqual([]);
@@ -102,11 +120,21 @@ describe("suggested redaction boxes", () => {
 
   it("boxes a rotated run whole", () => {
     const rotated = placeTextItems(
-      [{ str: "Name: Jane Doe", transform: [0, 12, -12, 0, 40, 400], width: 84, height: 12 }],
+      [
+        {
+          str: "Name: Jane Doe",
+          transform: [0, 12, -12, 0, 40, 400],
+          width: 84,
+          height: 12,
+        },
+      ],
       flip,
       0,
     );
-    const boxes = suggestPageBoxes({ width: 612, height: 792, items: rotated }, []);
+    const boxes = suggestPageBoxes(
+      { width: 612, height: 792, items: rotated },
+      [],
+    );
     expect(boxes).toHaveLength(1);
     expect(boxesIntersect(boxes[0]!, rotated[0]!.rect)).toBe(true);
   });
@@ -117,14 +145,29 @@ describe("suggested redaction boxes", () => {
   });
 
   it("leaves out a box inside another, and keeps overlapping fields apart", () => {
-    const outer = { x: 0, y: 0, width: 10, height: 10 };
-    const inner = { x: 2, y: 2, width: 3, height: 3 };
-    const overlapping = { x: 5, y: 5, width: 10, height: 10 };
-    expect(dropContained([inner, outer, overlapping, { ...outer }])).toEqual([outer, overlapping]);
+    const why = "other" as const;
+    const outer = { x: 0, y: 0, width: 10, height: 10, why };
+    const inner = { x: 2, y: 2, width: 3, height: 3, why };
+    const overlapping = { x: 5, y: 5, width: 10, height: 10, why };
+    expect(dropContained([inner, outer, overlapping, { ...outer }])).toEqual([
+      outer,
+      overlapping,
+    ]);
+  });
+
+  it("keeps a field as a member's when their name is typed in it", () => {
+    const names = ["Jordan Ellis"];
+    const found = (text: string) =>
+      suggestPageBoxes(page([run(text, 72, 720)]), namePatterns(names));
+    expect(found("Name: Jordan Ellis")).toMatchObject([{ why: "member" }]);
+    expect(found("Name: Casey Doe")).toMatchObject([{ why: "other" }]);
   });
 
   it("never reaches over the printed line above a field", () => {
-    const items = [run("Answer all questions in pen.", 72, 734), run("Name:", 72, 720)];
+    const items = [
+      run("Answer all questions in pen.", 72, 734),
+      run("Name:", 72, 720),
+    ];
     const [box] = suggest(items);
     // The line above sits at baseline 58; the field stays below its descenders.
     expect(box!.y).toBeGreaterThan(58 + 12 * 0.3 + 2);
@@ -132,11 +175,17 @@ describe("suggested redaction boxes", () => {
   });
 
   it("never reaches down over the printed line below a field", () => {
-    const items = [run("Name:", 72, 720), run("Answer all questions in pen.", 72, 702)];
+    const items = [
+      run("Name:", 72, 720),
+      run("Answer all questions in pen.", 72, 702),
+    ];
     const [box] = suggest(items);
     expect(dropped(items, [box!])).toEqual([]);
     // Lines set closer than that still get a field that covers the line.
-    const [tight] = suggest([run("Name:", 72, 720), run("Answer all questions.", 72, 708)]);
+    const [tight] = suggest([
+      run("Name:", 72, 720),
+      run("Answer all questions.", 72, 708),
+    ]);
     expect(tight!.y + tight!.height).toBeGreaterThan(72);
     expect(tight!.y).toBeLessThanOrEqual(72 - 12 * 0.6);
   });
@@ -150,7 +199,10 @@ describe("suggested redaction boxes", () => {
   });
 
   it("ends a field with its underscores, and at a field right beside it", () => {
-    const [blank] = suggest([run("Name: ________", 72, 720), run("Exam 2", 300, 720)]);
+    const [blank] = suggest([
+      run("Name: ________", 72, 720),
+      run("Exam 2", 300, 720),
+    ]);
     expect(blank!.x + blank!.width).toBeLessThan(72 + 14 * 6 + 6);
     const [short] = suggest([run("Name:", 72, 720), run("Date:", 140, 720)]);
     expect(short!.x + short!.width).toBeLessThan(140);
@@ -158,12 +210,22 @@ describe("suggested redaction boxes", () => {
 
   it("matches a label with a note in brackets", () => {
     expect(suggest([run("Name (Last, First):", 72, 720)])).toHaveLength(1);
-    expect(suggest([run("Student ID (9 digits) ________", 72, 720)])).toHaveLength(1);
+    expect(
+      suggest([run("Student ID (9 digits) ________", 72, 720)]),
+    ).toHaveLength(1);
   });
 
   it("isn't cut short by rotated text beside it", () => {
     const items = placeTextItems(
-      [run("Name:", 72, 720), { str: "DRAFT DRAFT", transform: [0, 40, -40, 0, 200, 730], width: 300, height: 40 }],
+      [
+        run("Name:", 72, 720),
+        {
+          str: "DRAFT DRAFT",
+          transform: [0, 40, -40, 0, 200, 730],
+          width: 300,
+          height: 40,
+        },
+      ],
       flip,
       0,
     );
@@ -177,23 +239,14 @@ describe("suggested redaction boxes", () => {
     expect(suggest([run("Graded: Alex Kim", 72, 600)], names)).toHaveLength(1);
     expect(suggest([run("John Smith", 72, 600)], names)).toHaveLength(1);
     expect(suggest([run("Sean O\u2019Brien", 72, 600)], names)).toHaveLength(1);
-    expect(namePatterns(["Alex Kim (he/him)"])[0]).toMatchObject({ first: "alex", last: "kim" });
+    expect(namePatterns(["Alex Kim (he/him)"])[0]).toMatchObject({
+      first: "alex",
+      last: "kim",
+    });
   });
 
   it("covers an ID number inside its field once", () => {
     const boxes = suggest([run("Student ID: 901234567", 72, 720)]);
     expect(boxes).toHaveLength(1);
-  });
-
-  it("says what was boxed and what is still the person's to find", () => {
-    const box = { x: 0, y: 0, width: 5, height: 5 };
-    expect(suggestionNote(null)).toMatch(/Looking/);
-    expect(suggestionNote({ id: "a", boxes: { 1: [box], 3: [box, box] }, textLength: 900 })).toMatch(
-      /^Boxed 3 spots on pages 1 and 3:/,
-    );
-    expect(suggestionNote({ id: "a", boxes: { 2: [box] }, textLength: 900 })).toMatch(/^Boxed 1 spot on page 2:/);
-    expect(suggestionNote({ id: "a", boxes: {}, textLength: 3 })).toMatch(/scan/);
-    expect(suggestionNote({ id: "a", boxes: {}, textLength: 900 })).toMatch(/^Found no/);
-    expect(suggestionNote({ id: "a", boxes: {}, textLength: -1 })).toMatch(/^Couldn't search/);
   });
 });

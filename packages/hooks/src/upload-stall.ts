@@ -1,12 +1,12 @@
-import { MemberFacingError } from "@repo/hooks/error-copy";
-import { UPLOAD_TIMED_OUT_COPY } from "@repo/hooks/put-signed-upload";
+import { MemberFacingError } from "./error-copy";
+import { UPLOAD_TIMED_OUT_COPY } from "./put-signed-upload";
 
 /**
  * A bulk upload step that stopped answering. Without a bound, a request
  * the network never answers, or a sign-in check stuck behind one, left the
  * item on "Uploading" for as long as the tab stayed open, with no error and
  * no Retry (staging, 2026-11-17). Its message is written for members: the
- * queue shows it on the item beside Retry.
+ * file's row shows it beside Try again.
  */
 export class UploadStalledError extends MemberFacingError {
   constructor(message = UPLOAD_TIMED_OUT_COPY) {

@@ -13534,6 +13534,46 @@
         ]
       }
     },
+    "/v1/backwork/drafts/each": {
+      "patch": {
+        "operationId": "BackworkController_editDrafts_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBackworkDraftsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit several of the caller's drafts, each its own way",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
     "/v1/backwork/drafts/publish": {
       "post": {
         "operationId": "BackworkController_publishDrafts_v1",
@@ -49246,6 +49286,42 @@
           "fields"
         ]
       },
+      "EditBackworkDraftDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "Fields to set on this draft. Fields left out keep their value; a field sent as null clears it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BackworkFieldsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fields"
+        ]
+      },
+      "EditBackworkDraftsDto": {
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "maxItems": 50,
+            "description": "The caller's drafts. Other ids are left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditBackworkDraftDto"
+            }
+          }
+        },
+        "required": [
+          "drafts"
+        ]
+      },
       "PublishBackworkDraftsDto": {
         "type": "object",
         "properties": {
@@ -49346,6 +49422,11 @@
           "file_hash": {
             "type": "string",
             "description": "SHA-256 hash of that file. Required with storage_path."
+          },
+          "pages_checked": {
+            "type": "boolean",
+            "default": true,
+            "description": "False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published."
           }
         }
       },

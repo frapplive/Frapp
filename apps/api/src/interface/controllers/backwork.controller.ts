@@ -57,6 +57,7 @@ import {
   BackworkDownloadUrlsResponseDto,
   BackworkCourseDto,
   UpsertBackworkCourseDto,
+  EditBackworkDraftsDto,
   UpdateBackworkDraftsDto,
   PublishBackworkDraftsDto,
   PublishBackworkDraftsResponseDto,
@@ -281,6 +282,19 @@ export class BackworkController {
     );
   }
 
+  @Patch('drafts/each')
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary: "Edit several of the caller's drafts, each its own way",
+  })
+  async editDrafts(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: EditBackworkDraftsDto,
+  ) {
+    return this.backworkService.editDrafts(chapterId, userId, dto.drafts);
+  }
+
   @Post('drafts/publish')
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
   @ApiOperation({
@@ -360,7 +374,11 @@ export class BackworkController {
       chapterId,
       userId,
       dto.storage_path !== undefined && dto.file_hash !== undefined
-        ? { storage_path: dto.storage_path, file_hash: dto.file_hash }
+        ? {
+            storage_path: dto.storage_path,
+            file_hash: dto.file_hash,
+            unseen: dto.pages_checked === false,
+          }
         : undefined,
     );
   }

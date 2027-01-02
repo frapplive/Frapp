@@ -1,26 +1,21 @@
 import { escapeRegExp } from "@repo/validation";
-import { clampBox, type Box, type BoxesByPage } from "./geometry";
+import { clampBox, type Box, type FoundBox } from "./geometry";
 import type { PlacedText } from "./text-layer";
 
 /**
- * Suggested redaction boxes for backwork bulk upload (#5245).
- *
- * When a document opens in the editor, its own text layer is searched for what
- * a box is usually drawn over, and boxes go there before the person looks:
+ * Finding the names on a page from its own text (#5245). A page's text layer
+ * is searched for what identifies a student, on their device:
  *
  * - the space after a "Name:", "Student ID:", "NetID:" or "Signature:" label,
- *   where a typed or handwritten name sits (a printed exam that a student filled
- *   in by hand has the label as text and the name as ink, so the box covers the
- *   area, not a word);
+ *   where a typed or handwritten name sits (a printed exam filled in by hand
+ *   has the label as text and the name as ink, so the box covers the area, not
+ *   a word);
  * - an email address;
  * - a long run of digits, the shape of a student ID;
  * - the full name of anyone in the chapter, "First Last" or "Last, First".
  *
- * This runs on the device and is plain matching: no model reads the original
- * file (Paul, 2026-11-16: the upload AI sees only redacted pages). The person
- * still checks every page, moves or deletes a box, and draws what this missed,
- * above all a name written somewhere with no label, and any scanned page,
- * which has no text to search.
+ * A scan has no text to search, and a name written with no label isn't found:
+ * `spec/behavior/backwork.md` § Names on scans covers those.
  */
 
 /** A chapter member's name, as the roster spells it. */
@@ -61,10 +56,10 @@ const LABEL =
 /** What ends a label's field: the next "Word:" on the line (another field, such as "Section:" or "Date:"). */
 const FIELD_END = /[\p{L}#.]+\s*:/gu;
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+export const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 /** Seven to ten digits, optionally after one letter: most school ID shapes. */
-const ID_NUMBER = /\b[A-Za-z]?\d{7,10}\b/g;
+export const ID_NUMBER = /\b[A-Za-z]?\d{7,10}\b/g;
 
 type Line = {
   text: string;
@@ -95,13 +90,19 @@ function buildLines(items: readonly PlacedText[]): Line[] {
     lines.push(line);
   });
 
-  upright.sort((a, b) => items[a]!.upright!.baseline - items[b]!.upright!.baseline);
+  upright.sort(
+    (a, b) => items[a]!.upright!.baseline - items[b]!.upright!.baseline,
+  );
   const groups: number[][] = [];
   for (const index of upright) {
     const { baseline, size } = items[index]!.upright!;
     const group = groups.at(-1);
     const head = group ? items[group[0]!]!.upright! : null;
-    if (group && head && Math.abs(head.baseline - baseline) <= Math.min(head.size, size) * 0.4) {
+    if (
+      group &&
+      head &&
+      Math.abs(head.baseline - baseline) <= Math.min(head.size, size) * 0.4
+    ) {
       group.push(index);
     } else {
       groups.push([index]);
@@ -110,7 +111,13 @@ function buildLines(items: readonly PlacedText[]): Line[] {
   for (const group of groups) {
     group.sort((a, b) => items[a]!.upright!.x - items[b]!.upright!.x);
     const head = items[group[0]!]!.upright!;
-    const line: Line = { text: "", map: [], items: [], baseline: head.baseline, size: head.size };
+    const line: Line = {
+      text: "",
+      map: [],
+      items: [],
+      baseline: head.baseline,
+      size: head.size,
+    };
     group.forEach((index, n) => {
       if (n > 0) {
         line.text += " ";
@@ -169,7 +176,10 @@ function spanBoxes(
 }
 
 /** The last character from an item before position `end` of a line. */
-function lastRef(line: Line, end: number): { item: number; index: number } | null {
+function lastRef(
+  line: Line,
+  end: number,
+): { item: number; index: number } | null {
   for (let at = end - 1; at >= 0; at -= 1) {
     const ref = line.map[at];
     if (ref) return ref;
@@ -178,7 +188,11 @@ function lastRef(line: Line, end: number): { item: number; index: number } | nul
 }
 
 /** Where on the page the character at `at` of an upright line starts, in page units. */
-function charX(line: Line, at: number, items: readonly PlacedText[]): number | null {
+function charX(
+  line: Line,
+  at: number,
+  items: readonly PlacedText[],
+): number | null {
   for (let i = at; i < line.map.length; i += 1) {
     const ref = line.map[i];
     if (!ref) continue;
@@ -203,38 +217,50 @@ function wordsOf(text: string): string[] {
 }
 
 /**
- * Patterns for the chapter's full names: "First Last", with an optional middle
- * name or initial, and "Last, First". A one-word name is never matched alone,
- * since it is too often an ordinary word. A note in brackets ("(he/him)") and a
+ * A name's first and last word, or null for a name of one word, which is too
+ * often an ordinary word to look for. A note in brackets ("(he/him)") and a
  * suffix ("Jr.", "III") are left off, so the surname is the surname.
+ */
+export function firstAndLast(
+  name: RosterName,
+): { first: string; last: string } | null {
+  const words = name
+    .normalize("NFKC")
+    .replace(APOSTROPHES, "'")
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    .split(/[\s,]+/)
+    .map((word) => word.replace(/^[^\p{L}]+|[^\p{L}'.-]+$/gu, ""))
+    .filter((word) => word.length >= 2);
+  while (words.length > 2 && SUFFIX.test(words[words.length - 1]!)) words.pop();
+  if (words.length < 2) return null;
+  return {
+    first: words[0]!,
+    last: words[words.length - 1]!.replace(/\.$/, ""),
+  };
+}
+
+/**
+ * Patterns for the chapter's full names: "First Last", with an optional middle
+ * name or initial, and "Last, First".
  */
 export function namePatterns(names: readonly RosterName[]): NameMatcher[] {
   const matchers: NameMatcher[] = [];
   const seen = new Set<string>();
   for (const name of names) {
-    const words = name
-      .normalize("NFKC")
-      .replace(APOSTROPHES, "'")
-      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-      .split(/[\s,]+/)
-      .map((word) => word.replace(/^[^\p{L}]+|[^\p{L}'.-]+$/gu, ""))
-      .filter((word) => word.length >= 2);
-    while (words.length > 2 && SUFFIX.test(words[words.length - 1]!)) words.pop();
-    if (words.length < 2) continue;
-    const firstWord = words[0]!;
-    const lastWord = words[words.length - 1]!.replace(/\.$/, "");
-    const key = `${firstWord} ${lastWord}`.toLowerCase();
+    const parts = firstAndLast(name);
+    if (!parts) continue;
+    const key = `${parts.first} ${parts.last}`.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const first = escapeRegExp(firstWord);
-    const last = escapeRegExp(lastWord);
+    const first = escapeRegExp(parts.first);
+    const last = escapeRegExp(parts.last);
     matchers.push({
       pattern: new RegExp(
         `(?<![\\p{L}])(?:${first}(?:\\s+[\\p{L}]+\\.?)?\\s+${last}|${last}\\s*,\\s*${first})(?![\\p{L}])`,
         "giu",
       ),
-      first: wordsOf(firstWord)[0] ?? firstWord.toLowerCase(),
-      last: wordsOf(lastWord).at(-1) ?? lastWord.toLowerCase(),
+      first: wordsOf(parts.first)[0] ?? parts.first.toLowerCase(),
+      last: wordsOf(parts.last).at(-1) ?? parts.last.toLowerCase(),
     });
   }
   return matchers;
@@ -257,19 +283,26 @@ function unionBox(boxes: readonly Box[]): Box {
  * joining two fields on neighbouring lines would black out the printed text
  * between them.
  */
-export function dropContained(boxes: readonly Box[]): Box[] {
+export function dropContained(boxes: readonly FoundBox[]): FoundBox[] {
   const inside = (a: Box, b: Box) =>
     a.x >= b.x - 1 &&
     a.y >= b.y - 1 &&
     a.x + a.width <= b.x + b.width + 1 &&
     a.y + a.height <= b.y + b.height + 1;
-  return boxes.filter(
-    (box, index) =>
-      !boxes.some(
-        (other, at) =>
-          at !== index && inside(box, other) && (!inside(other, box) || at < index),
-      ),
-  );
+  return boxes.flatMap((box, index) => {
+    const covered = boxes.some(
+      (other, at) =>
+        at !== index &&
+        inside(box, other) &&
+        (!inside(other, box) || at < index),
+    );
+    if (covered) return [];
+    // The field around a member's name is that member's too.
+    const member = boxes.some(
+      (other) => other.why === "member" && inside(other, box),
+    );
+    return [{ ...box, why: member ? ("member" as const) : box.why }];
+  });
 }
 
 /**
@@ -293,17 +326,24 @@ function fieldBox(
   const lastChar = lastRef(line, end);
   if (!lastChar) return null;
   const labelItem = items[lastChar.item]!;
-  const cell = labelItem.rect.width / Math.max(Array.from(labelItem.str).length, 1);
+  const cell =
+    labelItem.rect.width / Math.max(Array.from(labelItem.str).length, 1);
   const start = labelItem.rect.x + cell * (lastChar.index + 1) + LABEL_GAP;
   const stopX = stop === null ? null : charX(line, stop, items);
   const beforeStop = stopX === null ? Infinity : stopX - cell;
-  let limit = Math.min(start + LABEL_FIELD_WIDTH, page.width - PAGE_MARGIN, beforeStop);
+  let limit = Math.min(
+    start + LABEL_FIELD_WIDTH,
+    page.width - PAGE_MARGIN,
+    beforeStop,
+  );
 
   // Text after the label, left to right: what runs straight on is the field's
   // content; the first piece after a gap ends the field.
   let covered = start;
   let ran = false;
-  for (const box of spanBoxes(line, end, stop ?? line.text.length, items).sort((p, q) => p.x - q.x)) {
+  for (const box of spanBoxes(line, end, stop ?? line.text.length, items).sort(
+    (p, q) => p.x - q.x,
+  )) {
     if (box.x > covered + line.size * 1.5) {
       limit = Math.min(limit, box.x - cell);
       break;
@@ -327,7 +367,10 @@ function fieldBox(
     if (other.baseline < line.baseline - line.size * 0.4) {
       top = Math.max(top, other.baseline + other.size * DESCENT + LABEL_GAP);
     } else if (other.baseline > line.baseline + line.size * 0.4) {
-      bottom = Math.min(bottom, other.baseline - other.size * ASCENT - LABEL_GAP);
+      bottom = Math.min(
+        bottom,
+        other.baseline - other.size * ASCENT - LABEL_GAP,
+      );
     }
   }
   // Lines set too tight for that still get a field that covers most of a
@@ -337,10 +380,23 @@ function fieldBox(
   return { x: start, y: top, width: right - start, height: bottom - top };
 }
 
-/** Suggested boxes for one page. */
-export function suggestPageBoxes(page: SuggestPage, names: readonly NameMatcher[]): Box[] {
+/** A page's text as it reads, top to bottom, one line each. */
+export function pageLines(items: readonly PlacedText[]): string[] {
+  return buildLines(items)
+    .sort((a, b) => a.baseline - b.baseline)
+    .map((line) => line.text.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** The boxes for one page. */
+export function suggestPageBoxes(
+  page: SuggestPage,
+  names: readonly NameMatcher[],
+): FoundBox[] {
   const { items } = page;
-  const found: Box[] = [];
+  const found: FoundBox[] = [];
+  const add = (boxes: readonly Box[], why: FoundBox["why"]) =>
+    found.push(...boxes.map((box) => ({ ...box, why })));
   const lines = buildLines(items);
   for (const line of lines) {
     const upright = line.items.every((index) => items[index]!.upright);
@@ -356,67 +412,44 @@ export function suggestPageBoxes(page: SuggestPage, names: readonly NameMatcher[
       if (!upright) {
         // Rotated text: the label's own run after it, whole. A blank field
         // there isn't found (#5250).
-        found.push(...spanBoxes(line, end, stopIndex ?? line.text.length, items));
+        add(
+          spanBoxes(line, end, stopIndex ?? line.text.length, items),
+          "other",
+        );
         return;
       }
       const box = fieldBox(page, lines, line, end, stopIndex);
-      if (box) found.push(box);
+      if (box) add([box], "other");
     });
 
     const words = new Set(wordsOf(line.text));
     const patterns = [
-      EMAIL,
-      ID_NUMBER,
+      { pattern: EMAIL, why: "other" as const },
+      { pattern: ID_NUMBER, why: "other" as const },
       ...names
         .filter((name) => words.has(name.first) && words.has(name.last))
-        .map((name) => name.pattern),
+        .map((name) => ({ pattern: name.pattern, why: "member" as const })),
     ];
-    for (const pattern of patterns) {
+    for (const { pattern, why } of patterns) {
       for (const match of line.text.matchAll(pattern)) {
-        const spans = spanBoxes(line, match.index, match.index + match[0].length, items);
+        const spans = spanBoxes(
+          line,
+          match.index,
+          match.index + match[0].length,
+          items,
+        );
         // A match across runs on one line is one box, gaps included.
-        found.push(...(upright ? [unionBox(spans)] : spans));
+        add(upright ? [unionBox(spans)] : spans, why);
       }
     }
   }
   return dropContained(
     found
       .filter((box) => box.width > 0 && box.height > 0)
-      .map((box) => clampBox(box, page.width, page.height))
+      .map((box) => ({
+        ...clampBox(box, page.width, page.height),
+        why: box.why,
+      }))
       .filter((box) => box.width > 0 && box.height > 0),
   );
-}
-
-/** What the search found for one document in the queue. */
-export type BoxSuggestion = {
-  id: string;
-  boxes: BoxesByPage;
-  /** Characters of text in the file; -1 when its text couldn't be read. */
-  textLength: number;
-};
-
-/** "page 2", "pages 1 and 3", "pages 1, 2 and 4", or "9 pages" past five. */
-function pageList(pages: number[]): string {
-  if (pages.length === 1) return `page ${pages[0]}`;
-  if (pages.length > 5) return `${pages.length} pages`;
-  return `pages ${pages.slice(0, -1).join(", ")} and ${pages.at(-1)}`;
-}
-
-/** The line above the editor saying what was boxed for the person, and what is still theirs to find. */
-export function suggestionNote(suggestion: BoxSuggestion | null): string {
-  if (!suggestion) return "Looking for names and IDs to box…";
-  if (suggestion.textLength < 0) {
-    return "Couldn't search this file for names. Box every name and ID by hand.";
-  }
-  const pages = Object.keys(suggestion.boxes)
-    .map(Number)
-    .sort((a, b) => a - b);
-  const count = Object.values(suggestion.boxes).reduce((sum, list) => sum + list.length, 0);
-  if (count > 0) {
-    return `Boxed ${count} ${count === 1 ? "spot" : "spots"} on ${pageList(pages)}: a Name or ID line, an email, or a member's name. Check every page. A name written with no label isn't found.`;
-  }
-  if (suggestion.textLength < 40) {
-    return "This file has no text to search, likely a scan, so nothing was boxed for you. Box every name and ID by hand.";
-  }
-  return "Found no Name line, ID or member's name to box. Check every page for handwriting.";
 }

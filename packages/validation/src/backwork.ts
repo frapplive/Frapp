@@ -20,6 +20,22 @@ export const ASSIGNMENT_TYPES = [
 
 export type BackworkKind = (typeof ASSIGNMENT_TYPES)[number];
 
+/** The kinds as a class's files are listed by them: what is taught, then set. */
+export const BACKWORK_KINDS_IN_ORDER: readonly BackworkKind[] = [
+  "Slides",
+  "Notes",
+  "Study Guide",
+  "Exam",
+  "Midterm",
+  "Final Exam",
+  "Quiz",
+  "Homework",
+  "Lab",
+  "Project",
+  "Activity",
+  "Other",
+];
+
 export const DOCUMENT_VARIANTS = [
   "Student Copy",
   "Blank Copy",

@@ -157,7 +157,11 @@ describe('BackworkController', () => {
         'd1',
         'ch-1',
         'user-1',
-        { storage_path: 'chapters/ch-1/backwork/r2/a.pdf', file_hash: hash },
+        {
+          storage_path: 'chapters/ch-1/backwork/r2/a.pdf',
+          file_hash: hash,
+          unseen: false,
+        },
       );
     });
 

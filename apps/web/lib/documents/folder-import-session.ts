@@ -27,7 +27,7 @@ import {
   type QueueItem,
   type QueueSnapshot,
 } from "@/lib/bulk-upload/queue";
-import { createBatcher } from "@/lib/bulk-upload/batcher";
+import { createBatcher } from "@repo/hooks/upload-batcher";
 import { relativePath } from "@/lib/bulk-upload/collect-files";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import {

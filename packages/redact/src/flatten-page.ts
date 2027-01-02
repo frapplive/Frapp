@@ -75,7 +75,11 @@ export function inkCells(item: PlacedText): Box[] {
   chars.forEach((char, index) => {
     if (char.trim() === "") return;
     cells.push(
-      inkSampleRect({ ...item.rect, x: item.rect.x + index * cell, width: cell }),
+      inkSampleRect({
+        ...item.rect,
+        x: item.rect.x + index * cell,
+        width: cell,
+      }),
     );
   });
   return cells.length > 0 ? cells : [inkSampleRect(item.rect)];
@@ -100,7 +104,10 @@ export function inkSampleRect(rect: Box): Box {
 
 /** Burns the boxes (page units) into a canvas rendered at `scale`. */
 export function burnBoxes(
-  ctx: { fillStyle: unknown; fillRect: (x: number, y: number, w: number, h: number) => void },
+  ctx: {
+    fillStyle: unknown;
+    fillRect: (x: number, y: number, w: number, h: number) => void;
+  },
   boxes: readonly Box[],
   scale: number,
 ): void {
@@ -126,7 +133,12 @@ export type RenderedPage = {
   ctx: {
     fillStyle: unknown;
     fillRect: (x: number, y: number, w: number, h: number) => void;
-    getImageData: (x: number, y: number, w: number, h: number) => { data: ArrayLike<number> };
+    getImageData: (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+    ) => { data: ArrayLike<number> };
   };
 };
 
@@ -150,10 +162,18 @@ export async function redactRenderedPage(
         // the page has nothing visible there, so it is dropped.
         const left = Math.max(0, Math.floor(rect.x * scale));
         const top = Math.max(0, Math.floor(rect.y * scale));
-        const right = Math.min(canvas.width, Math.ceil((rect.x + rect.width) * scale));
-        const bottom = Math.min(canvas.height, Math.ceil((rect.y + rect.height) * scale));
+        const right = Math.min(
+          canvas.width,
+          Math.ceil((rect.x + rect.width) * scale),
+        );
+        const bottom = Math.min(
+          canvas.height,
+          Math.ceil((rect.y + rect.height) * scale),
+        );
         if (right <= left || bottom <= top) return false;
-        return hasInk(canvas.ctx.getImageData(left, top, right - left, bottom - top).data);
+        return hasInk(
+          canvas.ctx.getImageData(left, top, right - left, bottom - top).data,
+        );
       })
     : [];
   burnBoxes(canvas.ctx, boxes, scale);

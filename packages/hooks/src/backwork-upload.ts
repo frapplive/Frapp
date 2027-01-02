@@ -1,176 +1,94 @@
+import { countBoxes } from "@repo/redact/geometry";
 import {
+  ASSIGNMENT_TYPES,
+  BACKWORK_KINDS_IN_ORDER,
+  DOCUMENT_VARIANTS,
+  MAX_BACKWORK_UPLOAD_LABEL,
+  SEMESTERS,
+  YEAR_MAX,
+  backworkAsksCopy,
   backworkCourseCode,
   backworkTerm,
-  isUnredactedStudentCopy,
+  type BackworkKind,
+  type BackworkUnsureKey,
 } from "@repo/validation";
-import type { BackworkDraft } from "./use-backwork";
+import {
+  UNSURE_FIELDS,
+  type BackworkBatchState,
+  type BackworkFile,
+  type BackworkItem,
+} from "./backwork-batch";
+import { KIND_HEADINGS } from "./backwork-classes";
+import { BACKWORK_COPY_LABELS, BACKWORK_YEAR_MIN } from "./backwork-fields";
+import type { BackworkDraftFields } from "./use-backwork";
 
 /**
- * Backwork's bulk upload in the new look (3C13, #7305; board
- * P3HBackworkUpload): the files with a state each, the one in hand described
- * beside them, and Publish greyed until something can be published. The
- * behaviour is today's (`spec/behavior/backwork.md` § PDF Redaction, § Drafts
- * and the Review Table, § AI Fill); this module holds its words and how a
- * row reads, so they are tested apart from the page.
+ * How Backwork's Upload page reads, on web and the phone
+ * (`spec/behavior/backwork.md` § Sorting an upload): what every file shares in
+ * one place, the files that need a person first, and the rest by kind.
  */
 
+const count = (n: number) => n.toLocaleString("en-US");
+const files = (n: number) => `${count(n)} ${n === 1 ? "file" : "files"}`;
+
 export const BACKWORK_UPLOAD_WORDS = {
-  title: "Upload backwork",
+  title: "Add to Backwork",
   back: "Backwork",
-  files: "Files",
-  /** "5 · 1 ready" (the board's count). */
-  fileCount: (total: number, ready: number) =>
-    `${total.toLocaleString("en-US")} · ${ready.toLocaleString("en-US")} ready`,
+  files,
   addFiles: "Add files",
   addFolder: "Add a folder",
+  addPhotos: "Add photos",
   dropHere: "Drop files or folders here",
-  dropLine: "Saved as drafts only you can see.",
   chooseFiles: "Choose files",
-  /** A queue item's state, as its row's meta line and symbol's word. */
-  loading: "Loading",
-  needsDetails: "Needs its details",
-  uploading: "Uploading",
-  saving: "Saving",
-  couldntUpload: "Couldn't upload.",
-  /** A failed file's status mark; the reason stays on its line. */
-  uploadFailed: "Upload failed",
-  /** A file that isn't a PDF failed after Upload closed, so its row is gone (#7835). */
-  otherFailedOffPage: "A backwork file didn't upload. Drop it on Upload again.",
-  couldntOpen: "Couldn't open it",
+  forAll: "For all",
+  forClass: (code: string) => `For ${code}`,
+  forSelected: (n: number) => `For ${count(n)} selected`,
+  clearSelected: "Clear selection",
+  checkThese: "Check these",
+  sorting: "Sorting",
+  sort: "Sort with Frapp Intelligence",
+  progress: (done: number, total: number) =>
+    `${count(done)} of ${count(total)}`,
+  select: (title: string) => `Select ${title}`,
+  selectAll: (heading: string) => `Select all ${heading}`,
+  showMore: (n: number) => `Show ${count(n)} more`,
+  showFewer: "Show fewer",
+  notAdded: (n: number) => `${files(n)} not added`,
   tryAgain: "Try again",
-  remove: "Remove from upload",
-  skip: "Skip",
-  saveAndNext: "Save and next",
-  saveTheRest: "Save all the rest",
-  saveTheRestLine:
-    "Saves this and every document left with the boxes found for it and these details. Each one waits for you to check its pages.",
-  savingTheRest: (left: number) =>
-    `Saving the rest: ${left.toLocaleString("en-US")} left`,
-  savingTheRestLine:
-    "Each is boxed where names and IDs were found and saved as a draft only you can see.",
-  stoppedAt: (name: string) => `Stopped at ${name}`,
-  skipAndGoOn: "Skip it and go on",
-  stop: "Stop and open them one by one",
-  allCaughtUp: "All caught up",
-  allCaughtUpLine: "Check the drafts and publish them, or add more files.",
-  finishing: "Finishing the last uploads",
-  finishingLine: "You can add more files while these finish.",
-  /**
-   * A file that isn't a PDF (#7835): it can't be boxed in the browser, so
-   * it is saved as it is, a draft that can't be a Student copy, as today's
-   * one-file upload files it.
-   */
-  notPdfMeta: "Saved as it is, without boxes",
-  notPdfRefused: (reason: "type" | "size", limit: string) =>
-    reason === "size"
-      ? `Over ${limit}, the most Backwork takes`
-      : "Unsupported file type",
-  /** What happens to the file, under the details. */
-  flattens:
-    "Only this copy is uploaded. Make sure the title doesn't name a student.",
-  asIs: "Uploads as it is. Add a box or mark it a Student copy to flatten it.",
-  /** The editor. */
-  pages: "Pages",
-  pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
-  previousPage: "Previous page",
-  nextPage: "Next page",
-  undo: "Undo",
-  deleteBox: "Delete box",
-  copyBoxes: "Copy boxes to every page",
-  pageImage: (page: number) => `Page ${page}`,
-  overlay:
-    "Drag to cover a name or ID. Select a box to move, resize or delete it.",
-  pageFailed: "This page couldn't be shown.",
-  loadingPdf: "Loading the PDF",
-  searching: "Looking for names and IDs to box",
-  boxCount: (total: number, onPage: number) =>
-    total === 0
-      ? "No boxes yet. Drag over a name, student ID or anything else to hide."
-      : `${total} ${total === 1 ? "box" : "boxes"} in this document, ${onPage} on this page.`,
-  /** The details, as the board names them. */
-  titleField: "Title",
-  department: "Department",
-  courseNumber: "Course number",
-  professor: "Professor",
-  semester: "Semester",
-  year: "Year",
-  kind: "Kind",
-  number: "Number",
-  copy: "Copy",
-  tags: "Tags",
-  tagsHint: "Comma separated",
-  none: "None",
-  pick: "Pick",
-  /** A draft, open beside the list. */
-  aiFilled: (label: string) => `${label}, filled in by AI`,
-  redactedLine: "Names blacked out on your device",
-  asIsLine: "Uploaded as it is",
-  readingFile: "Reading the file",
-  unreadable: "Couldn't read this file. Fill it in by hand.",
-  checkPages: "Check pages",
-  checkPagesTitle: (label: string) => `Check pages: ${label}`,
-  checkPagesLine: (redacted: boolean) =>
-    `${
-      redacted
-        ? "This is the file as your chapter would get it, with the suggested boxes already burned in."
-        : "No names or IDs were found to box, so this is your original file."
-    } Page through it and box any name, ID or signature that still shows.`,
-  checkAdded: (added: number, redacted: boolean) =>
-    added === 0
-      ? redacted
-        ? "Nothing to add? It's ready for the AI fill and to publish."
-        : "Nothing to add? It's ready to publish as it is."
-      : `${added} new ${added === 1 ? "box" : "boxes"}.`,
+  remove: "Remove",
+  check: (page: number | null) => (page ? `Check page ${page}` : "Check pages"),
   looksRight: "Looks right",
-  saveBoxes: "Save boxes",
-  cancel: "Cancel",
-  close: "Close",
-  deleteDraft: "Delete draft",
-  cantOpenDraft: "Couldn't open this draft's file. Close it and try again.",
-  /** Select mode over the drafts, to set one field on several. */
-  select: "Select",
-  doneSelecting: "Done",
-  selectDraft: (label: string) => `Select ${label}`,
-  selected: (count: number) => `${count.toLocaleString("en-US")} selected`,
-  setFor: "Set for selected",
-  setField: "Field",
-  setValue: "To",
-  blankClears: "Blank clears it",
-  apply: "Apply",
-  /** Publish, in the header (the board's "Publish 5 documents"). */
-  publish: (count: number) =>
-    count === 0
-      ? "Publish"
-      : `Publish ${count.toLocaleString("en-US")} ${count === 1 ? "document" : "documents"}`,
-  publishSelected: (count: number) =>
-    `Publish ${count.toLocaleString("en-US")} selected`,
-  nothingToPublish: "No saved documents",
-  checkFirst: "Drafts not checked",
-  pickCopyFirst: "Copy not picked",
-  /** The phone's one file: it has no page to cover a name on. */
-  upload: "Upload",
-  chooseFile: "Choose a file",
-  choosePhoto: "Choose a photo",
-  removeFile: "Remove file",
-  pickFileFirst: "No file picked",
-  studentCopyOnWeb: "Student copies need web",
-  studentCopyOnWebLine:
-    "Student copies upload on web, where you cover the names.",
-  uploaded: (title: string) => `Uploaded ${title}`,
-  draftsOnlyYou: (count: number) =>
-    `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
-  aiConsent:
-    "Turn on Frapp Intelligence to have drafts filled in from their pages.",
-  aiChapterOff:
-    "Frapp Intelligence is off for your chapter, so drafts aren't filled in for you.",
-  aiFilling: (count: number) =>
-    `Filling in ${count === 1 ? "1 draft" : `${count.toLocaleString("en-US")} drafts`} from ${count === 1 ? "its" : "their"} pages. Check what it fills before you publish.`,
-  aiMarked: "Check the fields filled in by AI.",
-  uncheckedLine: (count: number) =>
-    count === 1
-      ? "1 draft was saved without opening it. Check its pages."
-      : `${count.toLocaleString("en-US")} drafts were saved without opening them. Check their pages.`,
-  cantLoadDrafts: "Your drafts didn't load",
+  covered: (names: number) =>
+    names === 0
+      ? "Names covered"
+      : `${count(names)} ${names === 1 ? "name" : "names"} covered`,
+  covering: "Covering names",
+  uncover: "Uncover",
+  previousFile: "Previous file",
+  nextFile: "Next file",
+  next: "Next",
+  place: (at: number, total: number) => `${count(at)} of ${count(total)}`,
+  zoomIn: "Zoom in",
+  fit: "Fit",
+  titleField: "Title",
+  cantShow: "No preview of this file",
+  preparing: "Preparing pages",
+  setForAll: (says: string, n: number) => `${says} for all ${count(n)}`,
+  setFor: (says: string, n: number) => `${says} for ${files(n)}`,
+  changeLost: "Couldn't save that change",
+  publish: (n: number) => (n === 0 ? "Publish" : `Publish ${count(n)}`),
+  published: (n: number) => `${count(n)} published`,
+  seeThem: "See them",
+  cantPublish: "Couldn't publish",
+  stillReading: "Still reading the files",
+  nothingYet: "No files added",
+  checkFirst: "Check these first",
+  cantLoadDrafts: "Your files didn't load",
+  turnedAway: (reason: "type" | "size") =>
+    reason === "size"
+      ? `Over ${MAX_BACKWORK_UPLOAD_LABEL}`
+      : "This kind of file can't be added",
+  offPage: "A backwork file didn't upload",
   /** Asked before a chapter switch or sign-out drops what isn't uploaded. */
   dropTitle: "Drop documents that aren't uploaded?",
   dropSwitch: "Switch chapters",
@@ -180,129 +98,438 @@ export const BACKWORK_UPLOAD_WORDS = {
   noRole: "Your role can't upload backwork. Ask an officer who manages roles.",
 } as const;
 
-/** How a queue item's row reads: its line and its symbol. */
-export type BackworkUploadRowState = {
-  meta: string;
-  symbol: "done" | "waiting" | "absent";
+/** What a file's pills set, a class and a term being one pick each. */
+export type BackworkDetail = "class" | "professor" | "term" | "kind" | "copy";
+
+const UNSURE_KEY: Record<BackworkDetail, BackworkUnsureKey> = {
+  class: "department_code",
+  professor: "professor_name",
+  term: "semester",
+  kind: "assignment_type",
+  copy: "document_variant",
 };
 
-/**
- * A file not yet saved, by the queue's status (`lib/bulk-upload/queue.ts`):
- * the board's "Needs its details", "Uploading" and "Couldn't upload. Try it
- * again.", with a clock while it waits and a cross when it failed.
- */
-export function queueRowState(
-  status:
-    | "queued"
-    | "preparing"
-    | "ready"
-    | "waiting"
-    | "finishing"
-    | "done"
-    | "failed",
-  failedStage: "prepare" | "finish" | null | undefined,
-): BackworkUploadRowState {
-  switch (status) {
-    case "queued":
-    case "preparing":
-      return { meta: BACKWORK_UPLOAD_WORDS.loading, symbol: "waiting" };
-    case "ready":
-      return { meta: BACKWORK_UPLOAD_WORDS.needsDetails, symbol: "waiting" };
-    case "waiting":
-    case "finishing":
-      return { meta: BACKWORK_UPLOAD_WORDS.uploading, symbol: "waiting" };
-    case "done":
-      return { meta: BACKWORK_UPLOAD_WORDS.saving, symbol: "done" };
-    case "failed":
+export const BACKWORK_DETAIL_WORDS: Record<
+  BackworkDetail,
+  { label: string; add: string; search?: string }
+> = {
+  class: {
+    label: "Class",
+    add: "Add a class",
+    search: "Find or add a class",
+  },
+  professor: {
+    label: "Professor",
+    add: "Add a professor",
+    search: "Find or add a professor",
+  },
+  term: { label: "Term", add: "Add a term", search: "Find or add a term" },
+  kind: { label: "Kind", add: "Add a kind" },
+  copy: { label: "Copy", add: "Which copy?" },
+};
+
+/** What a file says of a detail, as its pill shows it. */
+export function backworkDetail(
+  fields: BackworkDraftFields,
+  detail: BackworkDetail,
+): string | null {
+  switch (detail) {
+    case "class":
+      return backworkCourseCode(fields.department_code, fields.course_number);
+    case "professor":
+      return fields.professor_name ?? null;
+    case "term":
+      return backworkTerm({
+        semester: fields.semester ?? null,
+        year: fields.year ?? null,
+      });
+    case "kind":
+      return fields.assignment_type ?? null;
+    case "copy":
+      return fields.document_variant ?? null;
+  }
+}
+
+const same = (a: string | null, b: string | null) =>
+  a?.toLowerCase() === b?.toLowerCase();
+
+const TERM = new RegExp(`^(?:(${SEMESTERS.join("|")})\\b)?\\s*(\\d{4})?$`, "i");
+
+/** A term as it is typed, or null for anything that isn't one. */
+function termFields(typed: string): BackworkDraftFields | null {
+  const [, semester, digits] = TERM.exec(typed.trim()) ?? [];
+  const year = digits ? Number(digits) : null;
+  if (!semester && !year) return null;
+  if (year && (year < BACKWORK_YEAR_MIN || year > YEAR_MAX)) return null;
+  return {
+    semester: SEMESTERS.find((name) => same(name, semester ?? null)) ?? null,
+    year,
+  };
+}
+
+/** "CHEM 1010": its letters are the department, and the rest its number. */
+function classFields(code: string): BackworkDraftFields {
+  const [, department, number] = /^(\D*?)[\s-]*(\d.*)?$/.exec(code.trim())!;
+  return {
+    department_code: department?.toUpperCase() || null,
+    course_number: number?.toUpperCase() || null,
+    // The name that came with it was the other class's.
+    course_name: null,
+  };
+}
+
+/** The fields a pick of a detail sets. */
+export function backworkDetailFields(
+  detail: BackworkDetail,
+  value: string,
+): BackworkDraftFields {
+  switch (detail) {
+    case "class":
+      return classFields(value);
+    case "professor":
+      return { professor_name: value };
+    case "term":
+      return termFields(value) ?? {};
+    case "kind":
       return {
-        meta:
-          failedStage === "finish"
-            ? BACKWORK_UPLOAD_WORDS.uploadFailed
-            : BACKWORK_UPLOAD_WORDS.couldntOpen,
-        symbol: "absent",
+        assignment_type: ASSIGNMENT_TYPES.find((kind) => kind === value),
+      };
+    case "copy":
+      return {
+        document_variant: DOCUMENT_VARIANTS.find((copy) => copy === value),
       };
   }
 }
 
-/**
- * A saved draft's line: its course, type and number, and term (the board's
- * "Chemistry 101 · Exam 2 · Fall 2025"), or "Needs its details" while it has
- * none of them.
- */
-export function draftRowMeta(draft: BackworkDraft): string {
-  const f = draft.draft_fields ?? {};
-  const course = backworkCourseCode(
-    f.department_code ?? null,
-    f.course_number ?? null,
+/** Agreeing with a guess sets what it already says. */
+export const backworkAgreed = (
+  { fields }: Pick<BackworkItem, "fields">,
+  detail: BackworkDetail,
+): BackworkDraftFields =>
+  Object.fromEntries(
+    UNSURE_FIELDS[UNSURE_KEY[detail]].map((key) => [key, fields[key] ?? null]),
   );
-  const type = f.assignment_type
-    ? f.assignment_number != null
-      ? `${f.assignment_type} ${f.assignment_number}`
-      : f.assignment_type
-    : null;
-  const term = backworkTerm({
-    semester: f.semester ?? null,
-    year: f.year ?? null,
-  });
-  const line = [course, type, term].filter(Boolean).join(" · ");
-  return line || BACKWORK_UPLOAD_WORDS.needsDetails;
+
+export const isGuess = (
+  { unsure }: Pick<BackworkItem, "unsure">,
+  detail: BackworkDetail,
+) => unsure.includes(UNSURE_KEY[detail]);
+
+export type BackworkShared = {
+  /** What most of them say, or null where none says. */
+  value: string | null;
+  /** Nobody has agreed with it yet. */
+  guess: boolean;
+  /** Every one of them says it. */
+  all: boolean;
+};
+
+/** What a run of files says together of one detail. */
+export function backworkShared(
+  items: readonly BackworkItem[],
+  detail: BackworkDetail,
+): BackworkShared {
+  const said = new Map<string, { value: string; n: number; guesses: number }>();
+  for (const item of items) {
+    const value = backworkDetail(item.fields, detail);
+    if (!value) continue;
+    const key = value.toLowerCase();
+    const at = said.get(key) ?? { value, n: 0, guesses: 0 };
+    at.n += 1;
+    if (isGuess(item, detail)) at.guesses += 1;
+    said.set(key, at);
+  }
+  const top = [...said.values()].sort((a, b) => b.n - a.n)[0];
+  return top
+    ? {
+        value: top.value,
+        guess: top.guesses * 2 > top.n,
+        all: top.n === items.length,
+      }
+    : { value: null, guess: false, all: items.length > 0 };
 }
 
-/**
- * Whether a draft waits for its copy to be picked before it can be published:
- * one uploaded as it is (a file that isn't a PDF, #7835) with no copy yet.
- * A blank copy could be an unmarked Student copy, filed unredacted, so it is
- * never published as one; today's one-file sheet refused it the same way
- * (#3509). Publishing leaves it out, as it does a draft whose pages wait.
- */
-export function draftNeedsCopy(draft: BackworkDraft): boolean {
-  return !draft.is_redacted && !draft.draft_fields?.document_variant;
+/** Something on a file's row for a person to settle. */
+export type BackworkDoubt = { detail: BackworkDetail; value: string | null };
+
+export type BackworkUploadRow<F extends BackworkFile = BackworkFile> = {
+  item: BackworkItem<F>;
+  title: string;
+  doubts: readonly BackworkDoubt[];
+  /** Its pages wait for a look. */
+  page: boolean;
+  /** What it says apart from the rest: its copy, and a term of its own. */
+  notes: readonly string[];
+  /** Names covered on it, or null while it has none. */
+  covered: number | null;
+};
+
+export type BackworkUploadSection<F extends BackworkFile = BackworkFile> = {
+  key: string;
+  heading: string;
+  rows: BackworkUploadRow<F>[];
+};
+
+export type BackworkUploadGroup<F extends BackworkFile = BackworkFile> = {
+  key: string;
+  /** Its class, where there is more than one. */
+  code: string | null;
+  items: readonly BackworkItem<F>[];
+  sections: BackworkUploadSection<F>[];
+};
+
+export type BackworkUploadView<F extends BackworkFile = BackworkFile> = {
+  /** How many files are on the page, without the ones that weren't added. */
+  total: number;
+  groups: BackworkUploadGroup<F>[];
+  check: BackworkUploadRow<F>[];
+  /** What Publish sends. */
+  ready: readonly BackworkItem<F>[];
+  /** Each file in the order it is listed, for Next and Previous. */
+  order: readonly BackworkItem<F>[];
+  notAdded: readonly {
+    id: string;
+    name: string;
+    reason: string;
+    retryable: boolean;
+  }[];
+};
+
+const BY_TITLE = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+/** Each class the files name for sure, the one with most files first. */
+function classesIn(items: readonly BackworkItem[]): string[] {
+  const found = new Map<string, { code: string; n: number }>();
+  for (const item of items) {
+    const code = backworkDetail(item.fields, "class");
+    if (!code || isGuess(item, "class")) continue;
+    const at = found.get(code.toLowerCase()) ?? { code, n: 0 };
+    at.n += 1;
+    found.set(code.toLowerCase(), at);
+  }
+  return [...found.values()].sort((a, b) => b.n - a.n).map(({ code }) => code);
 }
 
-/**
- * A draft's state: ready to publish, waiting for its page check (#5252), or
- * held by why it can't be published (`failure` is the reason its last
- * publish was refused). `word` is the row's line; `mark` is its status
- * symbol's hover word, which names the state and leaves the why to the line
- * (spec/ui/design-system/frapp-ui.md § HoverWord).
- */
-export function draftRowState(
-  draft: BackworkDraft,
-  failure: string | null,
-): { symbol: "done" | "waiting" | "absent"; word: string; mark: string } {
-  if (draft.draft_fields?.pages_unchecked) {
+function rowOf<F extends BackworkFile>(
+  item: BackworkItem<F>,
+  shared: Record<"class" | "term" | "professor", string | null>,
+): BackworkUploadRow<F> {
+  const { fields } = item;
+  // A guess still on its way is nothing to answer yet.
+  const known = item.stage === "saving" || item.stage === "saved";
+  const doubts: BackworkDoubt[] = [];
+  const kind = backworkDetail(fields, "kind");
+  const asksKind = !kind || isGuess(item, "kind");
+  const copy = backworkDetail(fields, "copy");
+  if (asksKind) doubts.push({ detail: "kind", value: kind });
+  else if (backworkAsksCopy(kind) && (!copy || isGuess(item, "copy"))) {
+    doubts.push({ detail: "copy", value: copy });
+  }
+  const course = backworkDetail(fields, "class");
+  if (
+    course
+      ? isGuess(item, "class") && !same(course, shared.class)
+      : shared.class
+  ) {
+    doubts.push({ detail: "class", value: course ?? shared.class });
+  }
+  for (const detail of ["term", "professor"] as const) {
+    const value = backworkDetail(fields, detail);
+    if (value && isGuess(item, detail) && !same(value, shared[detail])) {
+      doubts.push({ detail, value });
+    }
+  }
+  const term = backworkDetail(fields, "term");
+  const names = countBoxes(item.boxes);
+  return {
+    item,
+    title: fields.title || item.file.name,
+    doubts: known ? doubts : [],
+    page: known && item.look,
+    notes: [
+      copy && copy !== "Student Copy" && !isGuess(item, "copy")
+        ? BACKWORK_COPY_LABELS[copy as keyof typeof BACKWORK_COPY_LABELS]
+        : null,
+      term && !isGuess(item, "term") && !same(term, shared.term) ? term : null,
+    ].filter((note): note is string => !!note),
+    covered: names > 0 ? names : item.covered ? 0 : null,
+  };
+}
+
+export function backworkUploadView<F extends BackworkFile>({
+  items,
+  turnedAway,
+}: Pick<BackworkBatchState<F>, "items" | "turnedAway">): BackworkUploadView<F> {
+  const here = items.filter((item) => item.stage !== "failed");
+  const classes = classesIn(here);
+  const inClass = new Map<string, BackworkItem<F>[]>(
+    (classes.length > 1 ? classes : [""]).map((code) => [code, []]),
+  );
+  const [first] = inClass.keys();
+  for (const item of here) {
+    const said = backworkDetail(item.fields, "class");
+    const code = classes.find((one) => same(one, said));
+    (inClass.get(code ?? first!) ?? inClass.get(first!)!).push(item);
+  }
+
+  const check: BackworkUploadRow<F>[] = [];
+  const ready: BackworkItem<F>[] = [];
+  const groups = [...inClass].map(([code, inIt]): BackworkUploadGroup<F> => {
+    const shared = {
+      class: code || backworkShared(inIt, "class").value,
+      term: backworkShared(inIt, "term").value,
+      professor: backworkShared(inIt, "professor").value,
+    };
+    const byKind = new Map<BackworkKind | null, BackworkUploadRow<F>[]>();
+    for (const item of inIt) {
+      const row = rowOf(item, shared);
+      if (row.doubts.length > 0 || row.page || item.refusal) {
+        check.push(row);
+        continue;
+      }
+      if (item.stage === "saved") ready.push(item);
+      const kind = item.fields.assignment_type ?? null;
+      byKind.set(kind, [...(byKind.get(kind) ?? []), row]);
+    }
     return {
-      symbol: "waiting",
-      word: "Check its pages before you publish it.",
-      mark: "Pages not checked",
+      key: code || "all",
+      code: code || null,
+      items: inIt,
+      sections: [...BACKWORK_KINDS_IN_ORDER, null].flatMap((kind) => {
+        const rows = byKind.get(kind);
+        if (!rows) return [];
+        rows.sort((a, b) => BY_TITLE.compare(a.title, b.title));
+        return [
+          {
+            key: `${code}:${kind ?? "sorting"}`,
+            heading: kind ? KIND_HEADINGS[kind] : BACKWORK_UPLOAD_WORDS.sorting,
+            rows,
+          },
+        ];
+      }),
+    };
+  });
+  check.sort((a, b) => BY_TITLE.compare(a.title, b.title));
+  return {
+    total: here.length,
+    groups,
+    check,
+    ready,
+    order: [
+      ...check,
+      ...groups.flatMap(({ sections }) => sections.flatMap(({ rows }) => rows)),
+    ].map(({ item }) => item),
+    notAdded: [
+      ...items.flatMap((item) =>
+        item.stage === "failed"
+          ? [
+              {
+                id: item.id,
+                name: item.file.name,
+                reason: item.reason ?? "",
+                retryable: item.retryable,
+              },
+            ]
+          : [],
+      ),
+      ...turnedAway.map((file) => ({ ...file, retryable: false })),
+    ],
+  };
+}
+
+/**
+ * What picking a detail for a whole run of files changes: the ones that say
+ * what the run says, and the ones that say nothing for sure. One someone set
+ * apart stays as it is.
+ */
+export function forAll(
+  detail: BackworkDetail,
+  value: string,
+  { value: was }: Pick<BackworkShared, "value">,
+): (item: BackworkItem) => BackworkDraftFields | null {
+  const fields = backworkDetailFields(detail, value);
+  return (item) => {
+    const says = backworkDetail(item.fields, detail);
+    return !says || same(says, was) || isGuess(item, detail) ? fields : null;
+  };
+}
+
+/** Why Publish can't be pressed, or null. */
+export function backworkPublishUnmet(
+  { total, ready }: Pick<BackworkUploadView, "total" | "ready">,
+  reading: boolean,
+): string | null {
+  if (reading) return BACKWORK_UPLOAD_WORDS.stillReading;
+  if (total === 0) return BACKWORK_UPLOAD_WORDS.nothingYet;
+  return ready.length === 0 ? BACKWORK_UPLOAD_WORDS.checkFirst : null;
+}
+
+export type BackworkOption = { value: string; label: string };
+
+const option = (value: string): BackworkOption => ({ value, label: value });
+
+/** How many years back the list of terms goes; an older one can be typed. */
+const TERM_YEARS = 6;
+
+/**
+ * What a detail's list offers: what the chapter's library and these files
+ * already say, and for a class, a professor or a term whatever is typed.
+ */
+export function backworkDetailOptions(
+  detail: BackworkDetail,
+  {
+    items,
+    known = [],
+    now,
+  }: {
+    /** The files it would change. */
+    items: readonly BackworkItem[];
+    /** The library's classes or professors. */
+    known?: readonly string[];
+    now: Date;
+  },
+): {
+  options: BackworkOption[];
+  adds?: (typed: string) => BackworkOption | null;
+} {
+  if (detail === "kind") {
+    return { options: BACKWORK_KINDS_IN_ORDER.map(option) };
+  }
+  if (detail === "copy") {
+    return {
+      options: DOCUMENT_VARIANTS.filter(
+        (copy) =>
+          copy !== "Student Copy" || items.every(({ coverable }) => coverable),
+      ).map((copy) => ({ value: copy, label: BACKWORK_COPY_LABELS[copy] })),
     };
   }
-  if (draftNeedsCopy(draft)) {
-    const word = BACKWORK_UPLOAD_WORDS.pickCopyFirst;
-    return { symbol: "waiting", word, mark: word };
-  }
-  const blocker =
-    failure ??
-    (isUnredactedStudentCopy(
-      draft.draft_fields?.document_variant,
-      draft.is_redacted,
-    )
-      ? "Uploaded as-is, so it can't be a Student copy."
-      : null);
-  if (blocker)
-    return { symbol: "absent", word: blocker, mark: "Can't publish" };
-  return { symbol: "done", word: "Ready to publish", mark: "Ready to publish" };
-}
-
-/**
- * Why Publish can't be pressed, or null: nothing saved yet, or every draft
- * still waits for its page check.
- */
-export function publishUnmet(
-  draftCount: number,
-  publishable: number,
-): string | null {
-  if (draftCount === 0) return BACKWORK_UPLOAD_WORDS.nothingToPublish;
-  if (publishable === 0) return BACKWORK_UPLOAD_WORDS.checkFirst;
-  return null;
+  const here = items.flatMap(
+    (item) => backworkDetail(item.fields, detail) ?? [],
+  );
+  const listed =
+    detail === "term"
+      ? Array.from({ length: TERM_YEARS + 1 }, (_, back) =>
+          [...SEMESTERS]
+            .reverse()
+            .map((semester) => `${semester} ${now.getFullYear() - back}`),
+        ).flat()
+      : known;
+  const seen = new Map(
+    [...here, ...listed].map((value) => [value.toLowerCase(), value]),
+  );
+  const values = [...seen.values()];
+  if (detail !== "term") values.sort(BY_TITLE.compare);
+  return {
+    options: values.map(option),
+    adds: (typed) => {
+      const fields = backworkDetailFields(detail, typed);
+      const value = backworkDetail(fields, detail);
+      return value && !seen.has(value.toLowerCase())
+        ? { value, label: `Add ${value}` }
+        : null;
+    },
+  };
 }

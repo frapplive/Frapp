@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBatcher } from "./batcher";
+import { createBatcher } from "./upload-batcher";
 
 const tick = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -40,4 +40,23 @@ describe("createBatcher", () => {
     await batcher.add(2);
     expect(run).toHaveBeenCalledTimes(2);
   });
+});
+
+it("gathers what comes while one is running, when one runs at a time", async () => {
+  const answers: (() => void)[] = [];
+  const run = vi.fn(
+    (items: number[]) =>
+      new Promise<number[]>((resolve) => answers.push(() => resolve(items))),
+  );
+  const batcher = createBatcher(run, { waitMs: 0, atOnce: 1 });
+  const first = batcher.add(1);
+  await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  const rest = [2, 3, 4].map((n) => batcher.add(n));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(run).toHaveBeenCalledTimes(1);
+  answers[0]!();
+  await expect(first).resolves.toBe(1);
+  await vi.waitFor(() => expect(run).toHaveBeenLastCalledWith([2, 3, 4]));
+  answers[1]!();
+  await expect(Promise.all(rest)).resolves.toEqual([2, 3, 4]);
 });

@@ -267,6 +267,15 @@ export class CheckBackworkDraftDto {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   file_hash?: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'False when the new file was covered without the uploader looking at it, so it still waits for that before it can be published.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  pages_checked?: boolean;
 }
 
 export class BackworkDraftFileUrlDto {
@@ -302,6 +311,37 @@ export class UpdateBackworkDraftsDto extends BackworkDraftIdsDto {
   @ValidateNested()
   @Type(() => BackworkFieldsDto)
   fields: BackworkFieldsDto;
+}
+
+export class EditBackworkDraftDto {
+  @ApiProperty()
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({
+    type: BackworkFieldsDto,
+    description:
+      'Fields to set on this draft. Fields left out keep their value; a field sent as null clears it.',
+  })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => BackworkFieldsDto)
+  fields: BackworkFieldsDto;
+}
+
+export class EditBackworkDraftsDto {
+  @ApiProperty({
+    type: [EditBackworkDraftDto],
+    maxItems: MAX_BACKWORK_DRAFT_BATCH,
+    description: "The caller's drafts. Other ids are left out.",
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BACKWORK_DRAFT_BATCH)
+  @ValidateNested({ each: true })
+  @Type(() => EditBackworkDraftDto)
+  drafts: EditBackworkDraftDto[];
 }
 
 export class PublishBackworkDraftsDto extends BackworkDraftIdsDto {}

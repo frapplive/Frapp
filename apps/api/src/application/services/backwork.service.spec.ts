@@ -1727,6 +1727,29 @@ describe('BackworkService', () => {
       expect(rows.map((row) => row.id)).toEqual(['a', 'b']);
     });
 
+    it('edits several drafts, each its own way', async () => {
+      mockResourceRepo.editDraftFields.mockImplementation(
+        ([id], _chapter, _user, { set }) =>
+          Promise.resolve([draftRow({ id, draft_fields: set })]),
+      );
+
+      const rows = await service.editDrafts('ch-1', 'user-1', [
+        { id: 'a', fields: { title: 'Exam 1' } },
+        { id: 'b', fields: { title: 'Exam 2', year: null } },
+      ]);
+
+      expect(rows).toMatchObject([
+        { id: 'a', draft_fields: { title: 'Exam 1' } },
+        { id: 'b', draft_fields: { title: 'Exam 2' } },
+      ]);
+      expect(mockResourceRepo.editDraftFields).toHaveBeenLastCalledWith(
+        ['b'],
+        'ch-1',
+        'user-1',
+        { set: { title: 'Exam 2' }, clear: ['year'] },
+      );
+    });
+
     it('an edit sends a blank value as a clear and leaves unsent fields out', async () => {
       mockResourceRepo.editDraftFields.mockResolvedValue([]);
 
@@ -2257,6 +2280,26 @@ describe('BackworkService', () => {
           [baseResource.storage_path, COPY_PATH],
         );
         expect(calls).toEqual(['row', 'file']);
+      });
+
+      it('a file covered without its uploader looking still waits for them', async () => {
+        mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
+        mockResourceRepo.findByFileHash.mockResolvedValue(null);
+        mockResourceRepo.replaceDraftFile.mockResolvedValue(draftRow());
+        mockResourceRepo.editDraftFields.mockResolvedValue([unchecked()]);
+
+        const row = await service.checkDraft('draft-1', 'ch-1', 'user-1', {
+          ...replacement,
+          unseen: true,
+        });
+
+        expect(mockResourceRepo.editDraftFields).toHaveBeenCalledWith(
+          ['draft-1'],
+          'ch-1',
+          'user-1',
+          { set: { pages_unchecked: true }, clear: [] },
+        );
+        expect(row.draft_fields?.pages_unchecked).toBe(true);
       });
 
       it("keeps the check when the old file won't delete", async () => {
