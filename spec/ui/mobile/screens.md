@@ -137,7 +137,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 
 - Mint, PUT and confirm all run on Upload, so a sheet cancelled before Upload leaves no object behind.
 - A retry after a failed confirm files the bytes already sent rather than uploading a second copy.
-- A kept folder that has since gone falls back to a folder a chip shows, or None, so Upload never files into a folder no chip shows as selected, since the API would create it again.
+- What was picked and not sent is kept for the folder Upload was opened for. Once that folder is deleted it waits where Upload opens without one, and Upload says that is where it goes, never to the old name, since the API would create the folder again.
 - The documents screen mounts a fresh sheet per chapter, since a held upload path was minted under that chapter.
 
 ## Renames

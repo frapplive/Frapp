@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useRef, type FormEvent } from "react";
 import {
   DOCUMENT_TYPES_WORDS,
   NO_DOCUMENT_TYPE,
-  RESOURCES_WORDS,
   TOP_FOLDER_VALUE,
   documentTypeChoices,
   documentTypeRows,
@@ -18,15 +11,11 @@ import {
   UPLOAD_WORDS,
   mayUploadDocuments,
   placeFromAddress,
-  placeNamer,
-  uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
   useDocumentTypes,
-  useFolderNameNow,
   useGoogleDriveLinkInfo,
   useRequestDocumentUploadUrl,
-  useResourceUploadQueue,
   useResourcesData,
   type ResourcesData,
   type UploadRow,
@@ -38,21 +27,16 @@ import {
 } from "@repo/hooks/document-file-upload";
 import { fileKind } from "@repo/hooks/document-library";
 import {
-  MemberFacingError,
-  errorCopy,
-  failureLine,
-} from "@repo/hooks/error-copy";
-import {
-  actionFailure,
-  useFieldFailure,
-  useSaveFailure,
-} from "@repo/hooks/use-failure-line";
+  useBringUploadsHome,
+  useDriveLinkForm,
+  useResourceUploadForm,
+} from "@repo/hooks/resource-upload-form";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { localIsoDate } from "@repo/formatting";
 import {
   CONTROL_WORDS,
   WEB_ADDRESS_PARAMS,
   acceptAttribute,
-  toastLine,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
@@ -64,7 +48,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
+import { clearFailure, errorToast, tellAs } from "@repo/ui/web/toast";
 import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
@@ -73,14 +57,6 @@ import { importPath } from "./resource-paths";
 import { FileLead } from "./resource-rows";
 import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
 import { useLeaveFiles } from "../ui/use-leave-files";
-import {
-  NOTHING_SET,
-  NOT_UPLOADED,
-  useBringUploadsHome,
-  useLeaveGoneFolder,
-  useUploadSettings,
-  type UploadSettings,
-} from "./upload-settings";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.documents;
@@ -103,7 +79,7 @@ function OpenUpload() {
   const { finish, replace } = useAddress();
   const { chatOnly } = usePaidWriteHold();
   const data = useResourcesData();
-  useBringUploadsHome(data);
+  useBringUploadsHome(data, clearFailure);
   const uploads = mayUploadDocuments(data.viewer);
   const opens =
     uploads ||
@@ -131,6 +107,9 @@ function OpenUpload() {
     />
   );
 }
+
+const tell = tellAs("resource-upload: line");
+const tellLink = tellAs("resource-upload: drive link added");
 
 /**
  * Upload and Upload here (3C6, #7298): a row per file saying how far it got (Delphi's and AirOps' uploads
@@ -169,85 +148,60 @@ function ResourceUploadPane({
    */
   onImportFolder?: () => void;
 }) {
-  const named = data.index ? placeNamer(data.index) : undefined;
-  const choices = uploadFolderChoices(
-    data.folderRows ?? [],
-    data.viewer,
-    RESOURCES_WORDS.top,
-    named,
-  );
-  const offered = (id: string | null) =>
-    choices.find((choice) => choice.id === id);
-  const gone = (id: string | null) =>
-    id !== null && !data.folderRows?.some((row) => row.id === id);
-  const [kept, setKept] = useUploadSettings(opened ?? "");
-  const settings = kept ?? NOTHING_SET;
-  const { documentType, link } = settings;
-  const wanted = settings.folder === undefined ? opened : settings.folder;
-  const into = offered(wanted) ?? offered(opened) ?? choices[0];
-  const folder = into?.id ?? null;
-  const set = (change: Partial<UploadSettings>) =>
-    setKept((now) => ({ ...(now ?? NOTHING_SET), ...change }));
   // The chapter's type, picked for every file this run sends (#7900 row 5);
   // the list is kept in Settings › Resources › Document types.
   const types = documentTypeRows(useDocumentTypes().data);
   const requestUrl = useRequestDocumentUploadUrl();
   const confirm = useConfirmDocumentUpload();
-  const folderNameNow = useFolderNameNow();
-  const queue = useResourceUploadQueue<File>(async (file, folderId) => {
-    const inspected = inspectDocumentFile(file);
-    if (!inspected.ok) return inspected.description;
-    try {
-      const storagePath = await putDocumentFile(
-        file,
-        inspected.contentType,
-        () =>
-          requestUrl.mutateAsync({
-            filename: file.name,
-            content_type: inspected.contentType,
-            size_bytes: file.size,
-          }),
-      );
-      const name = await folderNameNow(folderId);
-      if (name === undefined) return UPLOAD_WORDS.folderGone;
-      await confirm.mutateAsync({
-        storage_path: storagePath,
-        title: titleFromFilename(file.name),
-        content_type: inspected.contentType,
-        byte_size: file.size,
-        effective_date: localIsoDate(new Date()),
-        ...(name ? { folder: name } : {}),
-        ...(documentType ? { document_type: documentType } : {}),
-      });
-      return null;
-    } catch (error) {
-      return errorCopy(error, undefined, { serverWritesForMembers: true });
-    }
-  }, opened ?? "");
-  useLeaveGoneFolder(data, gone(opened) && !queue.sending, onGone);
-  const unsent = !queue.sending && (queue.unsent || link.trim() !== "");
-  const [restored, setRestored] = useState(unsent);
-  const drop = () => {
-    setRestored(false);
-    clearFailure(NOT_UPLOADED);
-    queue.clear();
-    setKept(null);
-  };
-  // Left with nothing in it, by its X or by something in its place, it opens
-  // next time with no word of a folder that had gone.
-  const onLeft = useEffectEvent(() => {
-    if (settings.gone && !unsent && !queue.sending) setKept(null);
+  const form = useResourceUploadForm<File>({
+    data,
+    opened,
+    onGone,
+    onDone,
+    tell,
+    errorToast,
+    clearFailure,
+    send: async (file, { folderNow, documentType }) => {
+      const inspected = inspectDocumentFile(file);
+      if (!inspected.ok) return inspected.description;
+      try {
+        const storagePath = await putDocumentFile(
+          file,
+          inspected.contentType,
+          () =>
+            requestUrl.mutateAsync({
+              filename: file.name,
+              content_type: inspected.contentType,
+              size_bytes: file.size,
+            }),
+        );
+        const name = await folderNow();
+        if (name === undefined) return UPLOAD_WORDS.folderGone;
+        await confirm.mutateAsync({
+          storage_path: storagePath,
+          title: titleFromFilename(file.name),
+          content_type: inspected.contentType,
+          byte_size: file.size,
+          effective_date: localIsoDate(new Date()),
+          ...(name ? { folder: name } : {}),
+          ...(documentType ? { document_type: documentType } : {}),
+        });
+        return null;
+      } catch (error) {
+        return errorCopy(error, undefined, { serverWritesForMembers: true });
+      }
+    },
   });
-  useEffect(() => () => onLeft(), []);
+  const { folder, sending, summary } = form;
   const leaving = useLeaveFiles({
-    unsent,
-    sending: queue.sending,
-    onDrop: drop,
+    unsent: form.unsent,
+    sending,
+    onDrop: form.drop,
   });
   const input = useRef<HTMLInputElement>(null);
   const add = (files: FileList | null) => {
     if (!files) return;
-    queue.add(
+    form.add(
       [...files].map((file) => {
         const inspected = inspectDocumentFile(file);
         return {
@@ -259,31 +213,6 @@ function ResourceUploadPane({
     );
   };
 
-  // Once every row has been tried, the main button is Done. What came of a
-  // run is said as it ends, as the member may have left this pane by then.
-  const send = async (retry = false) => {
-    if (queue.summary.finished && !retry) {
-      drop();
-      onDone();
-      return;
-    }
-    setRestored(false);
-    clearFailure(NOT_UPLOADED);
-    const run = await queue.start(folder, { retry });
-    if (run?.failed) {
-      // Trying again can't bring the folder back: what is left of them waits
-      // in Upload, where it says they go instead.
-      const left = (await folderNameNow(folder)) === undefined;
-      errorToast({
-        line: left ? toastLine(run.line, UPLOAD_WORDS.folderGone) : run.line,
-        track: NOT_UPLOADED,
-        retry: left ? undefined : () => void send(true),
-      });
-    } else if (run) {
-      toast({ line: run.line, track: "resource-upload: line" });
-    }
-  };
-
   return (
     <Pane aria-label={UPLOAD_WORDS.title}>
       <PaneHeader
@@ -293,21 +222,23 @@ function ResourceUploadPane({
         onLeave={leaving.onLeave}
         action={
           <Button
-            label={queue.summary.button}
+            label={summary.button}
             track="resource-upload: done"
             variant="main"
             size="small"
-            unmet={queue.summary.unmet}
-            pending={queue.sending}
-            onClick={() => void send()}
+            unmet={summary.unmet}
+            pending={sending}
+            onClick={form.submit}
           />
         }
       />
       <PaneBody className="fr:gap-4">
-        {restored && unsent ? <DraftRestored onDiscard={drop} /> : null}
-        {settings.gone || gone(wanted) ? (
+        {form.restored ? <DraftRestored onDiscard={form.drop} /> : null}
+        {form.folderGone ? (
           <p role="status" className="fr:m-0 fr:text-label fr:text-text-muted">
-            {UPLOAD_WORDS.folderGoneTo(folder === null ? null : into!.label)}
+            {UPLOAD_WORDS.folderGoneTo(
+              folder === null ? null : form.into!.label,
+            )}
           </p>
         ) : null}
         <Group>
@@ -318,20 +249,16 @@ function ResourceUploadPane({
             <Picker
               label={UPLOAD_WORDS.folder}
               value={folder ?? TOP_FOLDER_VALUE}
-              disabled={queue.sending}
+              disabled={sending}
               align="end"
-              options={choices.map((choice) => ({
+              options={form.choices.map((choice) => ({
                 value: choice.id ?? TOP_FOLDER_VALUE,
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) => {
-                clearFailure(NOT_UPLOADED);
-                set({
-                  folder: value === TOP_FOLDER_VALUE ? null : value,
-                  gone: false,
-                });
-              }}
+              onChange={(value) =>
+                form.setFolder(value === TOP_FOLDER_VALUE ? null : value)
+              }
             />
           </div>
           {types.length > 0 ? (
@@ -341,32 +268,25 @@ function ResourceUploadPane({
               </span>
               <Picker
                 label={DOCUMENT_TYPES_WORDS.type}
-                value={documentType ?? NO_DOCUMENT_TYPE}
-                disabled={queue.sending}
+                value={form.documentType ?? NO_DOCUMENT_TYPE}
+                disabled={sending}
                 align="end"
                 options={documentTypeChoices(types)}
-                onChange={(value) => {
-                  clearFailure(NOT_UPLOADED);
-                  set({
-                    documentType: value === NO_DOCUMENT_TYPE ? null : value,
-                  });
-                }}
+                onChange={(value) =>
+                  form.setDocumentType(
+                    value === NO_DOCUMENT_TYPE ? null : value,
+                  )
+                }
               />
             </div>
           ) : null}
         </Group>
         <Group>
-          {queue.rows.map((row) => (
+          {form.rows.map((row) => (
             <UploadFileRow
               key={row.key}
               row={row}
-              onRemove={() => {
-                // With the last one that could be tried again goes the offer.
-                if (row.retryable && queue.summary.retryable === 1) {
-                  clearFailure(NOT_UPLOADED);
-                }
-                queue.remove(row.key);
-              }}
+              onRemove={() => form.remove(row)}
             />
           ))}
           <div className="fr:flex fr:flex-wrap fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
@@ -384,12 +304,12 @@ function ResourceUploadPane({
                 onClick={onImportFolder}
               />
             ) : null}
-            {queue.summary.finished && queue.summary.retryable > 0 ? (
+            {summary.finished && summary.retryable > 0 ? (
               <Button
                 label={UPLOAD_WORDS.tryAgain}
                 size="small"
-                pending={queue.sending}
-                onClick={() => void send(true)}
+                pending={sending}
+                onClick={form.tryAgain}
               />
             ) : null}
           </div>
@@ -407,17 +327,14 @@ function ResourceUploadPane({
         />
         <DriveLinkField
           folder={folder}
-          link={link}
-          onLink={(next) => set({ link: next })}
+          link={form.link}
+          onLink={form.setLink}
         />
       </PaneBody>
       {leaving.dialog}
     </Pane>
   );
 }
-
-/** A link that wasn't added, said wherever the member is by then. */
-const LINK_NOT_ADDED = "resource-upload: drive link not added";
 
 function UploadFileRow({
   row,
@@ -454,11 +371,7 @@ function UploadFileRow({
   );
 }
 
-/**
- * A Google Drive file by its link (`chapter-docs.md` § Google Drive file by
- * link): Frapp copies it in now and keeps it matching Drive. Shown only
- * where the server offers Drive.
- */
+/** A Google Drive file by its link, shown only where the server offers Drive. */
 function DriveLinkField({
   folder,
   link,
@@ -470,50 +383,14 @@ function DriveLinkField({
   onLink: (link: string) => void;
 }) {
   const info = useGoogleDriveLinkInfo();
-  const addLink = useAddGoogleDriveLink();
-  const folderNameNow = useFolderNameNow();
-  const problem = useFieldFailure();
-  const late = useSaveFailure(LINK_NOT_ADDED);
-  const [adding, setAdding] = useState(false);
-
-  // Awaited, not told by callbacks: those go with the pane, and a link that
-  // was added would be offered again.
-  const add = async () => {
-    const trimmed = link.trim();
-    if (!trimmed || adding) return;
-    setAdding(true);
-    problem.clear();
-    late.clear();
-    try {
-      const name = await folderNameNow(folder);
-      if (name === undefined) {
-        throw new MemberFacingError(UPLOAD_WORDS.folderGone);
-      }
-      const doc = await addLink.mutateAsync({ link: trimmed, folder: name });
-      onLink("");
-      toast({
-        line: UPLOAD_WORDS.driveLinkAdded(doc.title),
-        track: "resource-upload: drive link added",
-      });
-    } catch (error) {
-      const words = { serverWritesForMembers: true };
-      const what = UPLOAD_WORDS.cantAddLink;
-      if (late.here.current) {
-        problem.say(error, errorCopy(error, what, words), what);
-      } else {
-        late.say(
-          actionFailure(error, failureLine(error, what, words)),
-          () => void add(),
-        );
-      }
-    } finally {
-      setAdding(false);
-    }
-  };
-  useFailureToast(problem.failure, {
-    track: LINK_NOT_ADDED,
-    retry: () => void add(),
+  const form = useDriveLinkForm({
+    folder,
+    link,
+    onLink,
+    addLink: useAddGoogleDriveLink(),
+    tell: tellLink,
   });
+  useFailureToast(form.failure, { track: form.track, retry: form.add });
 
   if (!info.data?.available) return null;
   const email = info.data.service_account_email;
@@ -522,26 +399,23 @@ function DriveLinkField({
     <form
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        void add();
+        form.add();
       }}
       className="fr:flex fr:flex-col fr:gap-2"
     >
-      <Field label={UPLOAD_WORDS.driveLink} error={problem.error}>
+      <Field label={UPLOAD_WORDS.driveLink} error={form.error}>
         <div className="fr:flex fr:gap-2">
           <TextField
             size="base"
             value={link}
             placeholder={UPLOAD_WORDS.driveLinkPlaceholder}
-            onChange={(event) => {
-              onLink(event.target.value);
-              problem.clear();
-            }}
+            onChange={(event) => form.type(event.target.value)}
           />
           <Button
             label={UPLOAD_WORDS.driveLinkAdd}
             type="submit"
             size="base"
-            pending={adding}
+            pending={form.adding}
             unmet={link.trim() ? null : UPLOAD_WORDS.driveLinkUnmet}
           />
         </div>

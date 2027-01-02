@@ -10,6 +10,11 @@ import {
   useUploadsOfGoneFolders,
 } from "./resource-upload";
 
+afterEach(() => {
+  cleanup();
+  dropAllKeptDrafts();
+});
+
 describe("useResourceUploadQueue", () => {
   it("sends each waiting file in order and keeps a refusal's words on its row", async () => {
     const sent: string[] = [];
@@ -17,7 +22,7 @@ describe("useResourceUploadQueue", () => {
       useResourceUploadQueue<string>(async (file, folder) => {
         sent.push(`${file}@${folder}`);
         return file === "b" ? "That file type is not allowed." : null;
-      }),
+      }, ""),
     );
     act(() =>
       result.current.add([
@@ -47,7 +52,7 @@ describe("useResourceUploadQueue", () => {
       useResourceUploadQueue<string>(async (file) => {
         sent.push(file);
         return null;
-      }),
+      }, ""),
     );
     act(() =>
       result.current.add([
@@ -66,7 +71,7 @@ describe("useResourceUploadQueue", () => {
 
   it("says so when none of them went up, and nothing when there was none to send", async () => {
     const { result } = renderHook(() =>
-      useResourceUploadQueue<string>(async () => "Too slow"),
+      useResourceUploadQueue<string>(async () => "Too slow", ""),
     );
     const start = async () => {
       let run: UploadRun | null = null;
@@ -96,7 +101,7 @@ describe("useResourceUploadQueue", () => {
         sent.push(file);
         if (file === "a") await new Promise<void>((done) => (release = done));
         return null;
-      }),
+      }, ""),
     );
     act(() =>
       result.current.add([
@@ -124,7 +129,7 @@ describe("useResourceUploadQueue", () => {
         return file === "photo"
           ? { reason: "Try again in a moment.", file: "photo+sent" }
           : null;
-      }),
+      }, ""),
     );
     act(() => result.current.add([{ name: "photo", file: "photo" }]));
     await act(async () => {
@@ -171,7 +176,7 @@ describe("uploadSummary", () => {
 it("counts as unsaved while a picked file isn't up yet, and not for one it won't take", async () => {
   const answers: (string | null)[] = ["Too slow", null];
   const { result } = renderHook(() =>
-    useResourceUploadQueue<string>(async () => answers.shift() ?? null),
+    useResourceUploadQueue<string>(async () => answers.shift() ?? null, ""),
   );
   act(() =>
     result.current.add([{ name: "c", file: "c", refusal: "Too large" }]),
@@ -188,12 +193,7 @@ it("counts as unsaved while a picked file isn't up yet, and not for one it won't
   expect(hasUnsavedWork()).toBe(false);
 });
 
-describe("a kept queue", () => {
-  afterEach(() => {
-    cleanup();
-    dropAllKeptDrafts();
-  });
-
+describe("what was picked", () => {
   const open = (
     place: string,
     send: (file: string) => Promise<string | null> = async () => null,
