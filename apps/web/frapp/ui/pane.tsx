@@ -9,9 +9,10 @@ import {
   type ComponentPropsWithRef,
 } from "react";
 import { MainActionPlace } from "@repo/hooks/main-action";
+import { PageAddressContext } from "@repo/ui/web/page-move";
 import { cn } from "./cn";
 import { PaneFrameContext, usePaneFrame } from "./pane-frame";
-import { useFocusBack } from "./use-focus-back";
+import { focused, useFocusBack, useFocusOnReturn } from "./use-focus-back";
 import { useKeptScroll, useScrollOnReturn } from "./use-kept-scroll";
 
 const PANE_WIDTH_CLASSES = {
@@ -93,9 +94,19 @@ export function Pane({
   const box = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
   const frame = usePaneFrame();
-  useFocusBack(box, { cameBack: frame?.cameBack });
   const width = own ?? (frame?.spot === "side" ? "side" : "fill");
   const apart = own !== undefined && own !== "fill";
+  const at = useContext(PageAddressContext);
+  // A pane the page opened itself has the page's address too.
+  const shows =
+    frame && at && `${at.pathname}?${at.search} ${props["aria-label"] ?? ""}`;
+  useFocusBack(box, { name: shows, cameBack: frame?.cameBack });
+  // A form, or a part of the page, takes the page's place, and what it was
+  // pressed on is drawn afresh after it. Only the page opened last asks for the
+  // focus, and only where nothing else has it.
+  useFocusOnReturn(box, apart ? null : shows, () =>
+    Boolean(frame?.top && frame.cameBack() && !focused()),
+  );
   // Under a pane the page drew over it, it leaves Escape to that one.
   const inside = useMemo(
     () =>

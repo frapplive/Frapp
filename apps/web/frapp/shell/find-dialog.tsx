@@ -132,7 +132,7 @@ export function FindDialog({
   onOpenChannel: (channelId: string, messageId?: string) => void;
 }) {
   const host = useLayerHost();
-  const layer = useLayerFocusBack(() => button?.current ?? null);
+  const layer = useLayerFocusBack({ orElse: () => button?.current ?? null });
   const chapterId = useActiveChapterId();
   const chapter = useCurrentChapter().data as { name?: string } | undefined;
   const { access } = useShellAccess();

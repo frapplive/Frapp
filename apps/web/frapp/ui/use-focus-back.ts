@@ -14,7 +14,7 @@ import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { lastInputWasPointer } from "@repo/ui/web/last-input";
 
 /** What holds the focus now, or `null` when nothing does. */
-function focused(): HTMLElement | null {
+export function focused(): HTMLElement | null {
   if (typeof document === "undefined") return null;
   const active = document.activeElement;
   return active instanceof HTMLElement && active !== document.body
@@ -112,6 +112,21 @@ type Gone = Opened & { drawn: HTMLElement | null; over: Opened | null };
 let gone: Gone | null = null;
 
 /**
+ * What opened the panes left lately, by what each showed, for one drawn afresh
+ * on the way back. A few, as one holds the page it is on in memory.
+ */
+const openers = new Map<string, HTMLElement>();
+const OPENERS_KEPT = 24;
+
+function keepOpener(name: string, opener: HTMLElement | null): void {
+  openers.delete(name);
+  if (!opener) return;
+  openers.set(name, opener);
+  const [oldest] = openers.keys();
+  if (openers.size > OPENERS_KEPT) openers.delete(oldest!);
+}
+
+/**
  * Whether `opener` can't be gone back to from the pane that takes the place of
  * `was`: it was in `was`, or is what opened that one too. One that went for
  * another reason (the pane under a form at its side puts its buttons away)
@@ -133,35 +148,53 @@ const wentWith = (was: Gone, opener: HTMLElement | null): boolean =>
  * on a page that was come back to (`cameBack`). Any other (a task's Edit, the
  * next page) has taken its place: the focus goes back to no one, and the new
  * pane keeps what opened the first, for its own close.
+ *
+ * `name` says what the pane shows (`useFocusOnReturn`), so that one drawn
+ * afresh still gives the focus back to what opened it the first time.
  */
 export function useFocusBack(
   pane: RefObject<HTMLElement | null>,
   {
+    name = null,
     orElse,
     cameBack = () => false,
-  }: { orElse?: () => HTMLElement | null; cameBack?: () => boolean } = {},
-): HTMLElement | null {
+  }: {
+    name?: string | null;
+    orElse?: () => HTMLElement | null;
+    cameBack?: () => boolean;
+  } = {},
+): RefObject<HTMLElement | null> {
   // As the pane is first drawn, before a field in it takes the focus.
   const [first] = useState(() => pressedNow() ?? orElse?.() ?? null);
+  const opened = useRef(first);
   const isBack = useEffectEvent(cameBack);
+  const openedBefore = useEffectEvent(() =>
+    name === null ? null : (openers.get(name) ?? null),
+  );
+  const keep = useEffectEvent((opener: HTMLElement | null) => {
+    if (name !== null) keepOpener(name, opener);
+  });
   useLayoutEffect(() => {
     const drawn = pane.current;
     const label = () => drawn?.getAttribute("aria-label") ?? null;
     let opener = first;
     let over: Opened | null = null;
-    if (gone?.over && gone.over.label === label()) {
+    // Most pages have no label, and say what they show by `name`.
+    if (gone?.over?.label && gone.over.label === label()) {
       opener = gone.over.opener;
-    } else if (gone && !opener?.isConnected && isBack()) {
-      // What was pressed went with the one that closed, which gives the focus
-      // to what opened it.
-      opener = null;
+    } else if (isBack() && (!opener?.isConnected || opener === gone?.opener)) {
+      // What was pressed went with the one that closed, or opened that one,
+      // which gives it the focus. This one was opened before.
+      opener = openedBefore() ?? (gone ? null : opener);
     } else if (gone) {
       if (wentWith(gone, opener)) ({ opener, over } = gone);
       else over = { label: gone.label, opener: gone.opener };
       gone = null;
     }
+    opened.current = opener;
     return () => {
       const back = opener && !drawn?.contains(opener) ? opener : null;
+      keep(back);
       const closed = { label: label(), opener: back, drawn, over };
       gone = closed;
       // Once the pane is gone and what it covered shows again.
@@ -172,7 +205,7 @@ export function useFocusBack(
       });
     };
   }, [pane, first]);
-  return first;
+  return opened;
 }
 
 /**
@@ -181,16 +214,16 @@ export function useFocusBack(
  * does; `orElse` is that when nothing had the focus, as a key opened it.
  */
 export function useLayerFocusBack(
-  orElse?: () => HTMLElement | null,
+  how?: Parameters<typeof useFocusBack>[1],
 ): RefCallback<HTMLElement> {
   const box = useRef<HTMLElement>(null);
-  const opener = useFocusBack(box, { orElse });
+  const opened = useFocusBack(box, how);
   return useCallback(
     (layer) => {
       box.current = layer;
-      if (layer && opener) before.set(layer, opener);
+      if (layer && opened.current) before.set(layer, opened.current);
     },
-    [opener],
+    [opened],
   );
 }
 
@@ -251,20 +284,23 @@ type Left = {
  * same (two lines of a log); or, where a save changed its words (a nickname),
  * by its place among its own sort.
  *
- * `name` says what the window shows, so a page in it gets its own back too.
+ * `name` says what the window shows, so a page in it gets its own back too;
+ * `null` keeps nothing.
  */
 export function useFocusOnReturn(
-  box: HTMLElement | null,
-  name: string,
+  at: HTMLElement | RefObject<HTMLElement | null> | null,
+  name: string | null,
   cameBack: () => boolean,
 ): void {
   const { read, write } = useKeptMemory();
+  const isBack = useEffectEvent(cameBack);
   useLayoutEffect(() => {
-    if (!box) return;
+    const box = at && "current" in at ? at.current : at;
+    if (!box || name === null) return;
     const key = `focus:${name}`;
     const left = read<Left>(key);
-    const at = document.activeElement;
-    if (left && cameBack() && (at === box || !box.contains(at))) {
+    const active = document.activeElement;
+    if (left && isBack() && (active === box || !box.contains(active))) {
       const control =
         saying(box, left.words)[left.nth] ??
         pressedAs(box, left.press)[left.at];
@@ -281,5 +317,5 @@ export function useFocusOnReturn(
     };
     box.addEventListener("focusin", keep);
     return () => box.removeEventListener("focusin", keep);
-  }, [box, name, cameBack, read, write]);
+  }, [at, name, read, write]);
 }

@@ -294,7 +294,7 @@ export function SettingsWindow(props: {
   useKeptScroll(column, showsPage && !found ? place : undefined);
   // The same for the focus: back on what was pressed, and, once the window
   // closes, on what opened it.
-  const layer = useLayerFocusBack();
+  const layer = useLayerFocusBack({ name: place, cameBack: wasCameBackTo });
   const [frame, setFrame] = useState<HTMLElement | null>(null);
   const takeFrame = useCallback(
     (taken: HTMLElement | null) => {
