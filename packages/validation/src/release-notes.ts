@@ -75,6 +75,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Resources shows when Google Drive stops syncing.",
       "Add backwork, files and minutes from a plus beside each heading and folder in Resources.",
       "Send a chat message with photos right away, and they finish uploading after it.",
+      "Add a stack of backwork files at once. They're sorted and names are covered for you.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",
