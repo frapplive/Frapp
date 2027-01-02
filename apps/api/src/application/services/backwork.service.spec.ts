@@ -272,6 +272,46 @@ describe('BackworkService', () => {
       );
     });
 
+    it('accepts Markdown, which class notes often are, and no page a browser runs', async () => {
+      await expect(
+        service.requestUploadUrl({
+          chapterId: 'ch-1',
+          filename: 'week 3.md',
+          contentType: 'text/markdown',
+        }),
+      ).resolves.toHaveProperty('storagePath');
+      for (const [filename, contentType] of [
+        ['notes.html', 'text/html'],
+        ['figure.svg', 'image/svg+xml'],
+      ]) {
+        await expect(
+          service.requestUploadUrl({
+            chapterId: 'ch-1',
+            filename,
+            contentType,
+          }),
+        ).rejects.toThrow(InvalidInputError);
+      }
+    });
+
+    it('signs several at once, in the order asked, and names the file it refuses', async () => {
+      const file = (filename: string) => ({
+        filename,
+        contentType: 'application/pdf',
+      });
+      const tickets = await service.requestUploadUrls('ch-1', [
+        file('a.pdf'),
+        file('b.pdf'),
+      ]);
+      expect(tickets.map((ticket) => ticket.storagePath)).toEqual([
+        expect.stringMatching(/\/a\.pdf$/),
+        expect.stringMatching(/\/b\.pdf$/),
+      ]);
+      await expect(
+        service.requestUploadUrls('ch-1', [file('a.pdf'), file('b.exe')]),
+      ).rejects.toThrow('File 2 (b.exe)');
+    });
+
     it('accepts image/gif (same document kind as chapter files and chat)', async () => {
       mockStorageProvider.getSignedUploadUrl.mockResolvedValue(
         'https://storage.supabase.co/upload/signed',
@@ -800,6 +840,61 @@ describe('BackworkService', () => {
       expect(mockResourceRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ department_id: 'dept-1' }),
       );
+    });
+  });
+
+  describe('confirmUploads', () => {
+    const file = (name: string, hash: string) => ({
+      chapter_id: 'ch-1',
+      uploader_id: 'user-1',
+      storage_path: `chapters/ch-1/backwork/res-1/${name}`,
+      file_hash: hash,
+      draft: true,
+    });
+
+    it('saves every file it can and says why it could not save the rest', async () => {
+      const saved = new Set(['already-here']);
+      mockResourceRepo.findByFileHash.mockImplementation((_chapter, hash) =>
+        Promise.resolve(saved.has(hash) ? baseResource : null),
+      );
+      mockResourceRepo.create.mockImplementation((row) => {
+        saved.add(row.file_hash as string);
+        return Promise.resolve({ ...baseResource, ...row });
+      });
+      const results = await service.confirmUploads([
+        file('a.pdf', 'one'),
+        file('same.pdf', 'already-here'),
+        // The same file twice in one folder: the second is told about the first.
+        file('midterm1.pdf', 'two'),
+        file('file.pdf', 'two'),
+      ]);
+      expect(
+        results.map((result) => [
+          result.storage_path,
+          Boolean(result.resource),
+          result.error,
+        ]),
+      ).toEqual([
+        ['chapters/ch-1/backwork/res-1/a.pdf', true, undefined],
+        [
+          'chapters/ch-1/backwork/res-1/same.pdf',
+          false,
+          'A file with the same hash already exists in this chapter',
+        ],
+        ['chapters/ch-1/backwork/res-1/midterm1.pdf', true, undefined],
+        [
+          'chapters/ch-1/backwork/res-1/file.pdf',
+          false,
+          'A file with the same hash already exists in this chapter',
+        ],
+      ]);
+    });
+
+    it('fails the call for anything that is not a refusal', async () => {
+      mockResourceRepo.findByFileHash.mockRejectedValue(new Error('db down'));
+      await expect(
+        service.confirmUploads([file('a.pdf', 'one')]),
+      ).rejects.toThrow('db down');
     });
   });
 
@@ -2147,13 +2242,19 @@ describe('BackworkService', () => {
         expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
       });
 
-      it('takes a new file only while the draft waits for its check', async () => {
+      it('takes a new file for a draft already checked, so a wrong box can be fixed', async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
+        mockResourceRepo.findByFileHash.mockResolvedValue(null);
+        mockResourceRepo.replaceDraftFile.mockResolvedValue(draftRow());
 
-        await expect(
-          service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
-        ).rejects.toThrow(ConflictError);
-        expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
+        await service.checkDraft('draft-1', 'ch-1', 'user-1', replacement);
+
+        expect(mockResourceRepo.replaceDraftFile).toHaveBeenCalledWith(
+          'draft-1',
+          'ch-1',
+          'user-1',
+          replacement,
+        );
       });
 
       it('keeps the old file when another row still uses it', async () => {

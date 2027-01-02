@@ -8,40 +8,46 @@ import {
   uploadMimeList,
 } from "./upload-allowlists";
 
-const MIGRATION = join(
-  __dirname,
-  "../../../supabase/migrations/20260823124000_chat_archive_bucket.sql",
-);
-
 /**
- * The `archive` kind and the `chat-archive` bucket must agree.
+ * An upload kind with a bucket of its own must agree with that bucket.
  *
- * This file's own header says bucket policies "must keep mirroring these MIME
- * lists", which until now was a promise with nothing behind it. Drift here is
- * not cosmetic in either direction: a type in the TypeScript list but not the
- * bucket lets the API mint a signed URL for an upload storage then rejects,
- * with an error the admin cannot act on, and a type in the bucket but not here
- * is an archive file the wizard refuses for no reason the admin can see.
+ * Drift here is not cosmetic in either direction: a type in the TypeScript
+ * list but not the bucket lets the API mint a signed URL for an upload storage
+ * then rejects, with an error nobody can act on, and a type in the bucket but
+ * not here is a file the app refuses for no reason anyone can see.
  */
-function bucketMimeTypes(): string[] {
-  const sql = readFileSync(MIGRATION, "utf8");
+function bucketMimeTypes(migration: string): string[] {
+  const sql = readFileSync(
+    join(__dirname, "../../../supabase/migrations", migration),
+    "utf8",
+  );
   const start = sql.indexOf("array[");
   const end = sql.indexOf("]", start);
   expect(start).toBeGreaterThan(-1);
   return [...sql.slice(start, end).matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
+describe("backwork upload kind mirrors the backwork bucket", () => {
+  it("allows exactly the bucket's MIME types", () => {
+    expect([...uploadMimeList("backwork")].sort()).toEqual(
+      bucketMimeTypes("20270102010318_backwork_upload_sort.sql").sort(),
+    );
+  });
+});
+
+const ARCHIVE = "20260823124000_chat_archive_bucket.sql";
+
 describe("archive upload kind mirrors the chat-archive bucket", () => {
   it("allows exactly the bucket's MIME types", () => {
     expect([...uploadMimeList("archive")].sort()).toEqual(
-      bucketMimeTypes().sort(),
+      bucketMimeTypes(ARCHIVE).sort(),
     );
   });
 
   it("never allows SVG, which is script-bearing markup", () => {
     // Blocked on every other upload surface in the repo; an archive is not a
     // reason to make an exception.
-    expect(bucketMimeTypes()).not.toContain("image/svg+xml");
+    expect(bucketMimeTypes(ARCHIVE)).not.toContain("image/svg+xml");
     expect(isAllowedUploadMime("archive", "image/svg+xml")).toBe(false);
   });
 

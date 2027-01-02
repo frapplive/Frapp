@@ -52,6 +52,7 @@ import {
   applyNicknameEdit,
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
+import { mapWithConcurrency } from './email-send-pool';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 import {
   ConflictError,
@@ -59,6 +60,7 @@ import {
   NotAllowedError,
   NotFoundError,
   ServerError,
+  isRefusal,
 } from '#domain/errors/domain-error';
 
 const BACKWORK_BUCKET = 'backwork';
@@ -104,6 +106,8 @@ export interface BackworkFieldsInput {
   assignment_number?: number | null;
   document_variant?: string | null;
   tags?: string[] | null;
+  /** For a draft: the details above that are guesses (`BACKWORK_UNSURE_KEYS`). */
+  unsure?: string[] | null;
 }
 
 const DRAFT_FIELD_KEYS = [
@@ -118,6 +122,7 @@ const DRAFT_FIELD_KEYS = [
   'assignment_number',
   'document_variant',
   'tags',
+  'unsure',
 ] as const satisfies ReadonlyArray<keyof BackworkFieldsInput>;
 
 export interface ConfirmUploadInput extends BackworkFieldsInput {
@@ -127,8 +132,8 @@ export interface ConfirmUploadInput extends BackworkFieldsInput {
   file_hash: string;
   is_redacted?: boolean;
   /**
-   * For a draft: false when it was saved without anyone looking at its
-   * pages (#5252), so it waits for the uploader's check.
+   * For a draft: false when one of its pages may still show a name, so it
+   * waits for the uploader to look (#5252).
    */
   pages_checked?: boolean;
   /**
@@ -137,6 +142,16 @@ export interface ConfirmUploadInput extends BackworkFieldsInput {
    */
   draft?: boolean;
 }
+
+/** How one file of a batch ended: filed as `resource`, or why it wasn't. */
+export interface ConfirmUploadResult {
+  storage_path: string;
+  resource?: BackworkResource;
+  error?: string;
+}
+
+/** Files of one batch confirmed side by side: each is a few queries. */
+const CONFIRM_CONCURRENCY = 5;
 
 export interface PublishDraftsResult {
   published: BackworkResource[];
@@ -225,7 +240,7 @@ export class BackworkService {
   ) {}
 
   async requestUploadUrl(input: RequestUploadUrlInput) {
-    assertUploadRequestAllowed('document', input, {
+    assertUploadRequestAllowed('backwork', input, {
       limit: {
         bytes: MAX_BACKWORK_UPLOAD_BYTES,
         label: MAX_BACKWORK_UPLOAD_LABEL,
@@ -239,6 +254,32 @@ export class BackworkService {
       input,
     );
     return { signedUrl, storagePath, resourceId: uploadId };
+  }
+
+  /**
+   * Upload links for several files at once. One refused file refuses the
+   * call, naming which, since the client checked them all first.
+   */
+  async requestUploadUrls(
+    chapterId: string,
+    files: Omit<RequestUploadUrlInput, 'chapterId'>[],
+  ) {
+    return mapWithConcurrency(
+      files,
+      CONFIRM_CONCURRENCY,
+      async (file, index) => {
+        try {
+          return await this.requestUploadUrl({ chapterId, ...file });
+        } catch (error) {
+          if (error instanceof InvalidInputError) {
+            throw new InvalidInputError(
+              `File ${index + 1} (${file.filename}): ${error.message}`,
+            );
+          }
+          throw error;
+        }
+      },
+    );
   }
 
   /**
@@ -319,6 +360,48 @@ export class BackworkService {
         error,
       });
     }
+  }
+
+  /**
+   * Confirms several uploads, each as {@link confirmUpload} does one. A
+   * refusal (the file is already in the library, a bad path) is that file's
+   * alone and the rest are still saved, since their bytes are already in
+   * storage; any other failure fails the call. Two copies of one file are
+   * confirmed one after the other, so the second is told about the first.
+   */
+  async confirmUploads(
+    inputs: ConfirmUploadInput[],
+  ): Promise<ConfirmUploadResult[]> {
+    const results: ConfirmUploadResult[] = new Array<ConfirmUploadResult>(
+      inputs.length,
+    );
+    const byHash = new Map<string, number[]>();
+    inputs.forEach((input, index) => {
+      byHash.set(input.file_hash, [
+        ...(byHash.get(input.file_hash) ?? []),
+        index,
+      ]);
+    });
+    await mapWithConcurrency(
+      [...byHash.values()],
+      CONFIRM_CONCURRENCY,
+      async (indexes) => {
+        for (const index of indexes) {
+          const input = inputs[index];
+          const { storage_path } = input;
+          try {
+            results[index] = {
+              storage_path,
+              resource: await this.confirmUpload(input),
+            };
+          } catch (error) {
+            if (!isRefusal(error) || error.getStatus() >= 500) throw error;
+            results[index] = { storage_path, error: error.message };
+          }
+        }
+      },
+    );
+    return results;
   }
 
   async confirmUpload(input: ConfirmUploadInput): Promise<BackworkResource> {
@@ -531,11 +614,12 @@ export class BackworkService {
   }
 
   /**
-   * Records that the uploader has looked at a draft's pages (#5252), so the AI
-   * fill may read it and it can be published. When they added boxes, the
-   * browser flattened the file again and uploaded it to a new path, which
-   * replaces the stored file here; the old object is deleted after the row
-   * points away from it.
+   * Records that the uploader has looked at a draft's pages (#5252), so it can
+   * be published. When they changed its boxes, their device made the file
+   * again from the original and uploaded it to a new path, which replaces the
+   * stored file here; the old object is deleted after the row points away from
+   * it. Any of their drafts takes a new file: a box drawn over the wrong thing
+   * is fixed the same way as a name that was missed.
    */
   async checkDraft(
     id: string,
@@ -557,11 +641,6 @@ export class BackworkService {
       return row;
     }
 
-    // Only a draft still waiting for its check takes a new file: the check
-    // is the one flow that flattens the file again (#5252).
-    if (!draft.draft_fields?.pages_unchecked) {
-      throw new ConflictError("This draft's pages are already checked.");
-    }
     await this.claimUnusedStoragePath(chapterId, replacement.storage_path);
     const existing = await this.resourceRepo.findByFileHash(
       chapterId,
@@ -573,10 +652,9 @@ export class BackworkService {
         existingResourceId: existing.id,
       });
     }
-    // The new file has every box the old one had and more, so whatever an
-    // earlier fill read is stale: it may read the file again. The swap clears
-    // `pages_unchecked` and `ai_fill` in SQL and keeps every other key as it
-    // stands, so an edit landing meanwhile stays (#5237).
+    // Whatever an earlier fill read is stale: it may read the file again. The
+    // swap clears `pages_unchecked` and `ai_fill` in SQL and keeps every other
+    // key as it stands, so an edit landing meanwhile stays (#5237).
     const row = await this.resourceRepo.replaceDraftFile(
       id,
       chapterId,

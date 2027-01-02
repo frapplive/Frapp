@@ -17,6 +17,8 @@ import { AskDictationOutputSchema } from './application/services/ask/ask-dictati
 import { TaskExtensionReasonOutputSchema } from './application/services/task-extension/task-extension-reason-prompt';
 import { AgendaSuggestOutputSchema } from '#domain/utils/agenda-suggestions';
 import { BackworkFillOutputSchema } from '#domain/utils/backwork-fill';
+import { BackworkNamesOutputSchema } from '#domain/utils/backwork-names';
+import { BackworkSortOutputSchema } from '#domain/utils/backwork-sort';
 import { CatchUpOutputSchema } from '#domain/utils/chat-catch-up';
 import { ReviewedMinutesSchema } from '#domain/utils/minutes-draft-review';
 import { MinutesNotesOutputSchema } from '#domain/utils/minutes-notes';
@@ -47,6 +49,8 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   AgendaSuggestOutputSchema,
   AskDictationOutputSchema,
   BackworkFillOutputSchema,
+  BackworkNamesOutputSchema,
+  BackworkSortOutputSchema,
   CatchUpOutputSchema,
   MeetingDraftOutputSchema,
   MinutesNotesOutputSchema,

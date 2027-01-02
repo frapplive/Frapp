@@ -279,7 +279,27 @@ export const FEATURE_EVENTS = {
   },
   // A channel's "Keep a photo album" switch (#6438): on or off, nothing else.
   'channel-album-set': { feature: 'chat', properties: ['following'] },
-  // One per publish call from the drafts table (#5208): counts only.
+  // The upload page (#9546), one event a request: counts only. `status` is
+  // the closed list of how an AI call ended.
+  'backwork-files-added': {
+    feature: 'backwork',
+    properties: [
+      'count',
+      'refused_count',
+      'redacted_count',
+      'unsure_count',
+      'pages_unchecked_count',
+    ],
+  },
+  'backwork-files-sorted': {
+    feature: 'backwork',
+    properties: ['status', 'count', 'sorted_count', 'unsure_count'],
+  },
+  'backwork-names-looked-for': {
+    feature: 'backwork',
+    properties: ['status', 'page_count', 'name_count', 'unsure_count'],
+  },
+  // One per publish call from the drafts (#5208): counts only.
   'backwork-drafts-published': {
     feature: 'backwork',
     properties: ['count', 'failed_count'],

@@ -254,6 +254,85 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'BackworkController.confirmUploads': {
+    'backwork-files-added': [
+      [
+        'one clean, one unsure and covered, one refused',
+        {
+          result: {
+            results: [
+              { resource: { is_redacted: false, draft_fields: {} } },
+              {
+                resource: {
+                  is_redacted: true,
+                  draft_fields: { unsure: ['semester'], pages_unchecked: true },
+                },
+              },
+              { error: 'no' },
+            ],
+          },
+        },
+        {
+          count: 2,
+          refused_count: 1,
+          redacted_count: 1,
+          unsure_count: 1,
+          pages_unchecked_count: 1,
+        },
+      ],
+      [
+        'no response',
+        {},
+        {
+          count: 0,
+          refused_count: 0,
+          redacted_count: 0,
+          unsure_count: 0,
+          pages_unchecked_count: 0,
+        },
+      ],
+    ],
+  },
+  'BackworkSortController.sort': {
+    'backwork-files-sorted': [
+      [
+        'two asked, one answered as a guess',
+        {
+          body: { files: [{}, {}] },
+          result: { status: 'ok', files: [{ unsure: ['semester'] }] },
+        },
+        { status: 'ok', count: 2, sorted_count: 1, unsure_count: 1 },
+      ],
+      [
+        'no response',
+        {},
+        { status: null, count: 0, sorted_count: 0, unsure_count: 0 },
+      ],
+    ],
+  },
+  'BackworkSortController.findNames': {
+    'backwork-names-looked-for': [
+      [
+        'two names on one page, a second page unsure',
+        {
+          body: { pages: [{}, {}] },
+          result: {
+            status: 'ok',
+            pages: [
+              { boxes: [{}, {}], sure: true },
+              { boxes: [], sure: false },
+            ],
+          },
+        },
+        { status: 'ok', page_count: 2, name_count: 2, unsure_count: 1 },
+      ],
+      [
+        'no response',
+        {},
+        { status: null, page_count: 0, name_count: 0, unsure_count: 0 },
+      ],
+    ],
+  },
   'BackworkController.publishDrafts': {
     'backwork-drafts-published': [
       [

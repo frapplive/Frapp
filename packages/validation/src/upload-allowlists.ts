@@ -196,7 +196,13 @@ export const MAX_BACKWORK_DRAFT_BATCH = 50;
  */
 
 export type UploadKind =
-  "image" | "proof" | "task_photo" | "document" | "video" | "archive";
+  | "image"
+  | "proof"
+  | "task_photo"
+  | "document"
+  | "backwork"
+  | "video"
+  | "archive";
 
 /**
  * Surfaces that must share the `document` kind. Adding a fourth member-upload
@@ -205,7 +211,6 @@ export type UploadKind =
  */
 export const DOCUMENT_UPLOAD_SURFACES = [
   "documents",
-  "backwork",
   "chat",
   // A meeting's uploaded minutes (#6313), stored in the documents bucket.
   "minutes",
@@ -330,6 +335,14 @@ const KINDS: Record<UploadKind, KindTable> = {
     ...IMAGE_BINDINGS,
     PDF_BINDING,
     ...OFFICE_AND_TEXT_BINDINGS,
+  ]),
+  // Class notes are often Markdown, which Documents doesn't take. Mirrored by
+  // the `backwork` bucket (20270102010318_backwork_upload_sort.sql).
+  backwork: freezeKind([
+    ...IMAGE_BINDINGS,
+    PDF_BINDING,
+    ...OFFICE_AND_TEXT_BINDINGS,
+    { mime: "text/markdown", extensions: ["md", "markdown"] },
   ]),
   // Mirrored, with `document`, by the `chat` bucket (20261208092804_chat_video.sql).
   video: freezeKind(VIDEO_BINDINGS),

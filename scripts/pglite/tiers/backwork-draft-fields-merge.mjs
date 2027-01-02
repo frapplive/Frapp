@@ -130,6 +130,30 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
       await fields(DRAFT),
     );
 
+    // `unsure` (20270102010318): what the sort guessed at. Setting a detail, or
+    // agreeing with it (the same value sent again), takes it off the list.
+    await edit([DRAFT], { year: 2022, semester: "Fall", unsure: ["semester", "assignment_type"] }, []);
+    const guessed = await fields(DRAFT);
+    await edit([DRAFT], { semester: "Fall" }, []);
+    const agreed = await fields(DRAFT);
+    await edit([DRAFT], {}, ["assignment_type"]);
+    check(
+      "an edit takes its own keys off unsure, keeps the rest, and sets the list when it sends one",
+      same(guessed?.unsure, ["semester", "assignment_type"]) &&
+        same(agreed?.unsure, ["assignment_type"]) &&
+        agreed?.semester === "Fall" &&
+        !("unsure" in ((await fields(DRAFT)) ?? {})),
+      { guessed, agreed, after: await fields(DRAFT) },
+    );
+    await edit([DRAFT], { unsure: ["semester"] }, []);
+    await edit([DRAFT], {}, ["unsure"]);
+    check(
+      "clearing unsure removes the list",
+      !("unsure" in ((await fields(DRAFT)) ?? {})),
+      await fields(DRAFT),
+    );
+    await edit([DRAFT], { year: 2023, semester: "Spring" }, []);
+
     await fill(DRAFT, {}, "nothing_found");
     check(
       "a fill that finds nothing records its outcome and changes no field",

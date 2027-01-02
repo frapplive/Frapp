@@ -178,7 +178,17 @@ export const LARGE_JSON_BODY_PATHS = [
   '/v1/ai/reports',
   '/v1/channels/:id/messages',
   '/v1/channels/messages/:messageId/form-response',
+  // 50 files' names and opening words (`MAX_BACKWORK_SORT_FILES`).
+  '/v1/backwork/sort',
 ];
+
+/**
+ * A few scanned pages as JPEGs, so their names can be found
+ * (`MAX_BACKWORK_NAME_PAGES` of `MAX_BACKWORK_NAME_PAGE_CHARS`). This one
+ * route, for the reason above.
+ */
+const PAGE_PICTURES_BODY_LIMIT = '3mb';
+export const PAGE_PICTURES_BODY_PATH = '/v1/backwork/find-names';
 
 /**
  * `environment` defaults to this process's own (`NODE_ENV`). Tests pass one to
@@ -248,6 +258,7 @@ export function configureApp(
   // (malformed, or over the limit) must still answer with an id. The larger
   // parser goes first; a body it has read is marked read, and the general
   // parser after it passes over that request.
+  app.use(PAGE_PICTURES_BODY_PATH, json({ limit: PAGE_PICTURES_BODY_LIMIT }));
   app.use(LARGE_JSON_BODY_PATHS, json({ limit: LARGE_JSON_BODY_LIMIT }));
   (app as NestExpressApplication).useBodyParser('json', {
     limit: JSON_BODY_LIMIT,

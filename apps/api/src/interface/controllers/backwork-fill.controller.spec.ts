@@ -21,10 +21,7 @@ const DRAFT = '0a000000-0000-4000-8000-0000000000d1';
 
 /**
  * The fill's rate limit, through the app's real throttler guard and its
- * buckets as `AppModule` registers them. An officer's bulk upload of 200
- * files lands drafts no faster than 10 upload URLs a minute, and the review
- * table fills them as they land, so the fill is held to the same 10 and waits
- * out a 429 (`use-draft-autofill.ts`). The other guards are let through:
+ * buckets as `AppModule` registers them. The other guards are let through:
  * they have their own specs, and this one is about the count.
  */
 describe('POST /v1/backwork/drafts/:id/fill throttling', () => {

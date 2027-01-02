@@ -11,16 +11,68 @@ export const ASSIGNMENT_TYPES = [
   "Homework",
   "Lab",
   "Project",
+  "Activity",
   "Study Guide",
   "Notes",
+  "Slides",
   "Other",
 ] as const;
+
+export type BackworkKind = (typeof ASSIGNMENT_TYPES)[number];
 
 export const DOCUMENT_VARIANTS = [
   "Student Copy",
   "Blank Copy",
   "Answer Key",
 ] as const;
+
+/** The kinds that get handed in and marked, so one may be a student's own. */
+const HANDED_IN: ReadonlySet<string> = new Set<BackworkKind>([
+  "Exam",
+  "Midterm",
+  "Final Exam",
+  "Quiz",
+  "Homework",
+  "Lab",
+]);
+
+/**
+ * Whether a file of this kind may be a student's own work, so it says which
+ * copy it is before it can be published. One of no known kind may be. Lecture
+ * slides and notes are nobody's answers.
+ */
+export function backworkAsksCopy(kind: string | null | undefined): boolean {
+  return !kind || HANDED_IN.has(kind);
+}
+
+/**
+ * The details a draft can be unsure of, each by the field that stands for it:
+ * `department_code` is the whole class and `semester` the whole term. The
+ * uploader setting the field, or agreeing with the guess, settles it.
+ */
+export const BACKWORK_UNSURE_KEYS = [
+  "department_code",
+  "professor_name",
+  "semester",
+  "assignment_type",
+  "document_variant",
+] as const;
+export type BackworkUnsureKey = (typeof BACKWORK_UNSURE_KEYS)[number];
+
+/** Files one `upload-urls` or `batch` call takes, as Documents' import does. */
+export const MAX_BACKWORK_UPLOAD_BATCH = 25;
+
+/** What one `POST /v1/backwork/sort` call takes. */
+export const MAX_BACKWORK_SORT_FILES = 50;
+export const MAX_BACKWORK_SORT_TEXT = 1_500;
+export const MAX_BACKWORK_SORT_PATH = 400;
+
+/**
+ * What one `POST /v1/backwork/find-names` call takes: pages as JPEG, base64.
+ * The API's body limit for the route holds this many at this size.
+ */
+export const MAX_BACKWORK_NAME_PAGES = 4;
+export const MAX_BACKWORK_NAME_PAGE_CHARS = 700_000;
 
 function joinNonEmpty(
   parts: readonly (string | number | null | undefined)[],
