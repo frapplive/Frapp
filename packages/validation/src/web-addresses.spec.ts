@@ -115,6 +115,10 @@ describe("web addresses", () => {
       pathname: "/photo-album",
       params: { id: "a1" },
     });
+    expect(phoneAddressFor("/photos", "?album=a1&photo=p1")).toEqual({
+      pathname: "/photo-album",
+      params: { id: "a1" },
+    });
     expect(phoneAddressFor("/photos", "")).toEqual({
       pathname: "/photos",
       params: {},
@@ -186,7 +190,6 @@ describe("new-look phone screens (#7609)", () => {
       "view",
       "whose",
       "who",
-      "full",
     ],
     "/activity": ["view"],
     "/members": ["tab", "sort", "points", "office", "asks"],
@@ -198,6 +201,7 @@ describe("new-look phone screens (#7609)", () => {
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
     "/backwork": ["panel"],
     "/council-events": ["edit", "day"],
+    "/meetings/[id]": ["part"],
     "/suggestions": ["view", "edit", "panel"],
   };
 

@@ -62,7 +62,7 @@ export function useProfileOpening(
  * (`/profile?open=&new=`, `directory-page.tsx`) and the phone (the Profile
  * tab's route): the tab it opens, and the writes that keep the address
  * true to it. `read` gets a parameter's one value; `write` sets parameters
- * in place (`null` removes one): `replaceAddress` on web, `setParams` on
+ * in place (`null` removes one): `useAddress` on web, `setParams` on
  * the phone.
  */
 export function profileAddressProps(

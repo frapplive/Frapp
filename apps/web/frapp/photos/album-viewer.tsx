@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAlbumReadTo, type AlbumPhoto, type AlbumRead } from "@repo/hooks";
-import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import {
+  MESSAGE_WORDS,
+  PHOTOS_COPY,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
@@ -19,7 +23,7 @@ export const ALBUM_TILE_ATTRIBUTE = "data-album-photo";
 const READ_AHEAD = 10;
 
 /** The open photo's id, in the album's address. */
-const PHOTO_PARAM = "photo";
+const PHOTO_PARAM = WEB_ADDRESS_PARAMS.photos.photo;
 
 /**
  * Which photo is open, by its place in the album. The address holds it, so

@@ -21,12 +21,11 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
-import { useKeptMemory } from "@repo/hooks/kept-view";
 import { landsAs, opened, paneKeyOf } from "../shell/screen";
 import { PaneKeyContext, ScreenContext } from "../shell/use-address";
 import { FileDidntArrive } from "../ui/pdf-pieces";
 import { FileRecord } from "./resource-file";
-import { FOUND_FILE_KEY } from "./resource-paths";
+import { useNoteFoundFile } from "./file-from";
 
 /**
  * The file viewer (3C7, #7299; boards R4File, R4FileWide): a file opened by
@@ -795,8 +794,8 @@ describe("the record of a file opened", () => {
   });
 
   it("says it was opened from Search, over whatever page that was", async () => {
-    const { result } = renderHook(() => useKeptMemory());
-    act(() => result.current.write(FOUND_FILE_KEY, "d-bylaws"));
+    const { result } = renderHook(() => useNoteFoundFile());
+    act(() => result.current("d-bylaws"));
     open("d-bylaws");
     drawOver("/chat?channel=c1");
     await waitFor(() =>

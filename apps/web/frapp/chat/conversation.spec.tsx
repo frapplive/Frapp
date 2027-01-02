@@ -1452,9 +1452,8 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
   it("opens the other person's card from their name", async () => {
     render(<Conversation channel={DIRECT} />);
     await press("Maya Kim");
-    expect(screen.getByText("card of u2")).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByText("card of u2")).toBeNull();
+    expect(readBox()).toMatchObject({ kind: "person", userId: "u2" });
+    closeBox();
   });
 
   it("gives a direct conversation Search and its own three dots, a menu (R6DMs, R15Messages)", () => {

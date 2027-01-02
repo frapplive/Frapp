@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   IDENTITY_COLLISION_COPY,
   isIdentityCollisionError,
@@ -11,6 +10,7 @@ import {
   DESKTOP_AUTH_ERROR_PARAM,
   desktopAuthLink,
 } from "@/lib/desktop/bridge";
+import { useSearchParams } from "@repo/ui/web/page-move";
 import { ButtonLink } from "@repo/ui/web/button";
 import { Stage } from "./stage";
 import { Says } from "./words";

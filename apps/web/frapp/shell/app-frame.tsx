@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import {
   useEffect,
   useLayoutEffect,
@@ -44,7 +43,7 @@ import {
 } from "./sidebar-look";
 import { NotePane, START_NOTES_CSS, StartNotes } from "./start-notes";
 import { FrappLoading } from "./system-pages";
-import { Link } from "@repo/ui/web/page-move";
+import { Link, usePathname } from "@repo/ui/web/page-move";
 
 /**
  * The app before the gate has opened: the window, the sidebar's fixed rows

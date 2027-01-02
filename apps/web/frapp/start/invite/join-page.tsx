@@ -1,7 +1,7 @@
 "use client";
 
+import { useSearchParams } from "@repo/ui/web/page-move";
 import { Suspense, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { extractInviteTokenFromQuery } from "@repo/validation";
 import { InviteFlow } from "./invite-flow";
 

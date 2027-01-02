@@ -124,6 +124,10 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCreateServiceEntry: () => ({ mutateAsync: state.create }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
+  useGetServiceProofUrl: () => ({
+    mutateAsync: state.proofUrl,
+    isPending: false,
+  }),
 }));
 // Your study sessions and timer (#8758), whose own spec is `study-list.spec.tsx`.
 vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => ({

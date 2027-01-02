@@ -1,7 +1,6 @@
 "use client";
 
 import { useContext, useEffect, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { yourFrame } from "@repo/hooks/start-house";
 import { searchAgain } from "@repo/hooks/use-find-flow";
 import {
@@ -44,7 +43,7 @@ import {
   OtherLink,
   PasteStep,
 } from "./invite-steps";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /** What the shared flow is told of who is here. */
 const SESSIONS = {

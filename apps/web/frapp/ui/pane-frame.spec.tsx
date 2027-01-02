@@ -69,14 +69,15 @@ describe("useOwnPane", () => {
 
   it("closes what stands at the side when it is opened after it, and only then", () => {
     const at = frame({ taken: true });
+    // The page came with it open, so it waits under what was opened since.
     const { rerender } = place(at, "one thread");
-    expect(at.onClearSide).toHaveBeenCalledTimes(1);
-    rerender("one thread");
-    expect(at.onClearSide).toHaveBeenCalledTimes(1);
+    expect(at.onClearSide).not.toHaveBeenCalled();
     rerender("another thread");
-    expect(at.onClearSide).toHaveBeenCalledTimes(2);
+    expect(at.onClearSide).toHaveBeenCalledTimes(1);
+    // The side closes by going Back, which lands later.
+    rerender("a third thread");
     rerender(null);
-    expect(at.onClearSide).toHaveBeenCalledTimes(2);
+    expect(at.onClearSide).toHaveBeenCalledTimes(1);
   });
 });
 

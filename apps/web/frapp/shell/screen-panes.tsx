@@ -1,10 +1,6 @@
 "use client";
 
 import {
-  usePathname as useNextPathname,
-  useSearchParams as useNextSearchParams,
-} from "next/navigation";
-import {
   memo,
   startTransition,
   useContext,
@@ -21,6 +17,8 @@ import {
 import {
   PageAddressContext,
   PageMovesContext,
+  usePathname,
+  useSearchParams,
   type PageMoves,
 } from "@repo/ui/web/page-move";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
@@ -127,8 +125,9 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState(() =>
     typeof window === "undefined" ? null : readScreen(),
   );
-  const pathname = useNextPathname();
-  const search = useNextSearchParams();
+  // Over every pane, so the browser's own.
+  const pathname = usePathname();
+  const search = useSearchParams();
 
   const held = useRef<unknown>(undefined);
   useEffect(() => {
@@ -274,10 +273,11 @@ const PaneHost = memo(
     );
   },
   // The browser hands back a copy of the screen each time.
-  ({ screen, ...was }, { screen: next, ...is }) =>
-    sameScreen(screen, next) &&
-    (Object.keys(is) as (keyof typeof is)[]).every(
-      (name) => is[name] === was[name],
+  (was, is) =>
+    (Object.keys(is) as (keyof Standing)[]).every((name) =>
+      name === "screen"
+        ? sameScreen(was.screen, is.screen)
+        : is[name] === was[name],
     ),
 );
 
@@ -297,7 +297,7 @@ function PageHost({
     const { pathname, query } = partsOf(address);
     return {
       pathname,
-      search: query as ReturnType<typeof useNextSearchParams>,
+      search: query as ReturnType<typeof useSearchParams>,
     };
   }, [address]);
   const moves = useMemo(() => movesFrom(paneKey), [paneKey]);

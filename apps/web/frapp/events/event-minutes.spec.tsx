@@ -2115,7 +2115,7 @@ describe("where a press in the minutes opens", () => {
       "Create event",
       () => card({ kind: "event", eventName: "Rush postering night" }),
       () => userEvent.click(row("Create event")),
-      () => screen.getByText("New event on suggestion-event:s1 as a pane"),
+      () => screen.getByText("New event on suggestion-event:s1"),
       // Its form is a stand-in, which says where it was put.
       () => expect(screen.getByText("beside")).toBeTruthy(),
     ],

@@ -7,7 +7,15 @@ import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { meetingAt, partsOf } from "../shell/opens-as";
 import { CHAT_PATH, PLACE_PATHS } from "../shell/pages";
 import { useOpenedOver } from "../shell/use-address";
-import { FOUND_FILE_KEY } from "./resource-paths";
+
+/** The file Search has just opened, kept until its viewer says so. */
+const FOUND_FILE_KEY = "found-file";
+
+/** Says that Search is opening this file, for the record of how that went. */
+export function useNoteFoundFile(): (fileId: string) => void {
+  const { write } = useKeptMemory();
+  return (fileId) => write(FOUND_FILE_KEY, fileId);
+}
 
 /** Which of the places files are opened from an address is. */
 function fromAddress(address: string): FileFrom {

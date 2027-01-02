@@ -19,10 +19,10 @@ import { isOnOneOfOrigins } from "./native-app";
  * Every web shell screen's address, and the phone screen it opens (#6034).
  *
  * The approved scheme (Paul, 2026-11-25; `spec/ui/web-dashboard/README.md`
- * § Addresses owns it): the **path** is the page whose sidebar row is lit,
- * and the **query** is anything that draws its own back arrow or X in place
- * of that page (a folder, a record, an editor, a Settings page, a named
- * view). Typing, filter chips, menus and dialogs are never in the address.
+ * § Addresses owns it): the **path** is the thing's own place, and the
+ * **query** is anything that draws its own way out (a folder, a record, an
+ * editor, a Settings page, a named view). Typing, filter chips, menus and
+ * dialogs are never in the address.
  *
  * The parameter names live here, not in `apps/web`: the web's own names
  * (`EVENT_PARAM`, `TASKS_TASK_PARAM` and the rest) are read from here, and
@@ -70,11 +70,11 @@ export const WEB_ADDRESS_PARAMS = {
     type: DOCUMENTS_TYPE_PARAM,
     panel: "panel",
     /**
-     * Resources' Backwork pages (#7304): `view=backwork`, one of its files
-     * with `document=`,
+     * Resources' Backwork pages (#7304): `view=backwork`, and one of its
+     * files with `document=`.
      */
     view: DOCUMENTS_VIEW_PARAM,
-    /** and one class's: `view=backwork&class=MATH 2010`. */
+    /** One class in Backwork: `view=backwork&class=MATH 2010`. */
     class: "class",
   },
   backwork: { panel: "panel" },
@@ -90,8 +90,7 @@ export const WEB_ADDRESS_PARAMS = {
     // of a meeting on its own page (`&part=transcript`), #7287.
     tab: "tab",
     part: "part",
-    // Minutes open in the one-page editor in Calendar's place
-    // (`?minutes=<id>`), #7288.
+    // Minutes open in the one-page editor (`?minutes=<id>`), #7288.
     minutes: MINUTES_EDITOR_PARAM,
     // An old address of posted minutes with no event (`?meeting=<id>`),
     // which the web sends on to `/meetings/<id>`.
@@ -100,8 +99,7 @@ export const WEB_ADDRESS_PARAMS = {
     task: "task",
     view: "view",
     whose: "whose",
-    // A task up for grabs, picked out on the Tasks page under All
-    // (#7713).
+    // A task up for grabs, beside the Tasks page's Everyone's (#7713).
     posting: "posting",
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
@@ -169,9 +167,9 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     day: "day",
   },
-  // Photos (#6263): the album open in place of the grid, and its Add photos
-  // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
-  photos: { album: "album", panel: "panel" },
+  // Photos (#6263): an album, its Add photos (`panel=add`,
+  // `DOCKED_PANELS.photos`), and the photo open over it.
+  photos: { album: "album", panel: "panel", photo: "photo" },
   // The suggestions board (#8869): its list, the suggestion beside it, that
   // one's Edit (`edit=1`), and New suggestion (`panel=new`).
   suggestions: {
@@ -182,6 +180,8 @@ export const WEB_ADDRESS_PARAMS = {
   },
   // `entry` is one of your service entries, over your hours.
   profile: { open: "open", entry: "entry" },
+  // A part of posted minutes, in their own pane (`&part=transcript`).
+  meetings: { part: "part" },
   // The reports waiting on one channel, beside its conversation.
   channelReports: { channel: CHAT_LINK_CHANNEL_PARAM },
   preferences: { section: "section" },
@@ -218,10 +218,9 @@ export function memberWebHref(userId: string): string {
 }
 
 /**
- * `panel=`: the docked panel open in place of the page, a create panel or a
- * tool like Backwork's clean-up (#6157, Paul's option A on #6172). Opening
- * one pushes it, so Back closes it; New's `?new=1` is replaced by it once
- * acted on, and a reload reopens it empty.
+ * `panel=`: a create panel or a tool like Backwork's clean-up (#6157, Paul's
+ * option A on #6172). Opening one pushes it, so Back closes it, and a reload
+ * reopens it empty.
  */
 export const DOCKED_PANELS = {
   documents: { upload: "upload", import: "import" },
@@ -829,16 +828,20 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/photos",
     params: Object.values(P.photos),
-    ids: [P.photos.album],
+    ids: [P.photos.album, P.photos.photo],
     frapp: [
       // An album (3H, #7694); its Add photos is opened from the album.
       {
         when: [P.photos.album],
         pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
-        implied: [P.photos.panel],
+        implied: [P.photos.panel, P.photos.photo],
       },
     ],
+    frappMissing: {
+      [P.photos.photo]:
+        "A photo opens over its album there, and a link to one opens the album.",
+    },
     phone: [
       // `panel=add` is web's Add photos over the album, which the phone
       // opens from the album's own +: implied, so the link still lands.
@@ -846,7 +849,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.photos.album],
         pathname: "/photo-album",
         params: { [P.photos.album]: "id" },
-        implied: [P.photos.panel],
+        implied: [P.photos.panel, P.photos.photo],
       },
       { pathname: "/photos", implied: [P.photos.panel] },
     ],
@@ -953,12 +956,24 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     ],
   },
   { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },
-  { path: "/meetings/[id]", params: [], phone: null },
+  { path: "/meetings/[id]", params: Object.values(P.meetings), phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },
   { path: "/backwork", params: Object.values(P.backwork), phone: null },
   { path: "/backwork/upload", params: [], phone: null },
   { path: "/affiliations", params: [], phone: null },
+  // Pages of Settings on the phone, which no link opens there.
+  { path: "/service-review", params: [], phone: null },
+  {
+    path: "/channel-reports",
+    params: Object.values(P.channelReports),
+    ids: [P.channelReports.channel],
+    frappMissing: {
+      [P.channelReports.channel]:
+        "A channel's reports open from Settings there, which no link opens.",
+    },
+    phone: null,
+  },
   {
     path: "/chapters",
     params: Object.values(P.councilChapters),

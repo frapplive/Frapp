@@ -124,7 +124,7 @@ export function useChapterLogs(
  * What a line is about, where there is still somewhere to read it: a member,
  * or the page of Settings that holds it.
  */
-export type ChapterLogAbout =
+type ChapterLogAbout =
   | { to: "member"; userId: string }
   | { to: "page"; home: SettingHome; item?: string };
 

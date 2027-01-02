@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
@@ -132,6 +138,7 @@ vi.mock(
 
 import { buildResourceIndex } from "@repo/hooks";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { useFileFrom } from "../resources/file-from";
 import { FindDialog } from "./find-dialog";
 
 /** A library of one folder and one file, as Resources reads it. */
@@ -233,6 +240,9 @@ describe("the search dialog", () => {
     expect(option).toHaveTextContent("PDF · Rush · October 25");
     await user.click(option);
     expect(onNavigate).toHaveBeenCalledWith("/documents?document=d1");
+    // Its viewer records that it was opened from here.
+    const { result } = renderHook(() => useFileFrom("d1"));
+    expect(result.current).toBe("find");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {

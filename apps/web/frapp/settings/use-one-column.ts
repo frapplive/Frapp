@@ -17,7 +17,7 @@ const LISTS: Readonly<Record<SettingsArea, string>> = {
 };
 
 /** Whether an address is the list itself, with no page picked from it. */
-export function isSettingsList(address: string): boolean {
+function isSettingsList(address: string): boolean {
   const { pathname } = new URL(address, window.location.href);
   const at = settingsAddress(pathname);
   return at !== undefined && at.slug === undefined;

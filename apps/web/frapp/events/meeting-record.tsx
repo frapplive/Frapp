@@ -38,7 +38,7 @@ export function MeetingRecord() {
 function Minutes({ meetingId, part: page }: MeetingAddress) {
   const router = useRouter();
   const meeting = useMeeting(meetingId).data;
-  const own = useSearchParams()?.get(WEB_ADDRESS_PARAMS.events.part) ?? null;
+  const own = useSearchParams()?.get(WEB_ADDRESS_PARAMS.meetings.part) ?? null;
   const part = page === "transcript" ? page : own;
   const eventId = meeting?.event_id;
   // A chat only chapter's draft reads here, as nothing writes it (#8877).

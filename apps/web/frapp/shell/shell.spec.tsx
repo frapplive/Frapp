@@ -24,7 +24,6 @@ import {
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
-  CHAT_PATH,
   PAGE_PATHS,
   PLACE_PATHS,
   SHELL_PAGES,
@@ -167,11 +166,7 @@ describe("the shell's pages", () => {
     expect(shellPage("/rush").row).toBe("more");
   });
 
-  it("closes every page but the shell's own two, back to chat", () => {
-    const stays = SHELL_PAGES.filter((page) => !page.closes).map(
-      (page) => page.path,
-    );
-    expect(stays.sort()).toEqual([CHAT_PATH, "/messages"].sort());
+  it("names no page the app doesn't have", () => {
     expect(() => shellPage("/nowhere")).toThrow();
   });
 

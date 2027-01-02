@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import {
   isOutsideSpace,
   isUnderRoute,
@@ -52,7 +51,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { NoAccessPage } from "./no-access-page";
 import { useSpaceFromLink } from "./use-space-from-link";
-import { useRouter } from "@repo/ui/web/page-move";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * Where the gate takes an account the shell will not show a page to:

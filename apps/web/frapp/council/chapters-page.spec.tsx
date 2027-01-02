@@ -15,7 +15,7 @@ import {
   nothingMatchesLine,
 } from "@repo/validation";
 import { inShell, shown, spotOf } from "@/tests/in-shell";
-import { memberAddress } from "../shell/pages";
+import { readBox } from "../shell/box";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
@@ -821,7 +821,7 @@ describe("a council's Officers (#8921)", () => {
     ).toBeNull();
     // A name is the way to their card.
     await userEvent.click(within(people).getByText("Jordan Ellis"));
-    expect(shown().address).toBe(memberAddress("u1"));
+    expect(readBox()).toMatchObject({ kind: "person", userId: "u1" });
   });
 
   it("is not there for a delegate, or before Frapp approves the council", () => {

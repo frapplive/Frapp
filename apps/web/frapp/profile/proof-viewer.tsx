@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { PROFILE_RECORDS_WORDS as WORDS } from "@repo/hooks/profile-records";
+import { useGetServiceProofUrl } from "@repo/hooks";
+import {
+  SERVICE_HISTORY_WORDS as WORDS,
+  proofUrlOf,
+} from "@repo/hooks/points-tools";
 import { PHOTOS_COPY } from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PhotoViewer } from "@repo/ui/web/photo-viewer";
@@ -11,54 +15,54 @@ import { PdfFile } from "../resources/file-view";
 import { FileViewer } from "../ui/file-viewer";
 
 /** A service entry's proof, with the link that reads it. */
-export type Proof = {
-  /** What was done, which the viewer is named for. */
-  title: string;
-  /** Where it is kept, whose ending says whether it is a photo or a PDF. */
-  path: string;
-  url: string;
-};
+export type Proof = { entryId: string; url: string };
 
-const endingOf = (path: string) =>
-  path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+/** What kind of file it is, from the name it is stored under. */
+const extensionOf = (url: string) =>
+  new URL(url).pathname.split(".").at(-1)?.toLowerCase() ?? "";
 
 /**
  * A service entry's proof, large over the page: a photo in the viewer every
- * photo opens in, a PDF in the one chat's open in. Its link is read as it is
- * pressed, so it is new whenever this opens.
+ * photo opens in, a PDF in the one chat's open in. Your own hours, the
+ * service history and Waiting for review open it. Its link is signed as it is
+ * pressed (`useProofOpener`), and again when this one has run out.
  */
 export function ProofViewer({
   proof,
-  freshUrl,
+  title,
   onClose,
 }: {
   /** The one shown, or null while the viewer is closed. */
   proof: Proof | null;
-  /** A newly signed link, for when this one stops working. */
-  freshUrl: () => Promise<string | null>;
+  /** What was done, or whose it is, which the viewer is named for. */
+  title: string;
   onClose: () => void;
 }) {
-  const [attempt, setAttempt] = useState(0);
+  const sign = useGetServiceProofUrl();
   const [saving, setSaving] = useState(false);
+  const freshUrl = async () =>
+    proof && proofUrlOf(await sign.mutateAsync(proof.entryId));
+  // The link is served inline, so following it would leave the page: the
+  // bytes are fetched and saved.
   const save = async () => {
     if (!proof || saving) return;
     setSaving(true);
     try {
       const response = await fetch(proof.url);
       if (!response.ok) throw new Error(String(response.status));
-      downloadBlob(await response.blob(), `proof.${endingOf(proof.path)}`);
+      downloadBlob(await response.blob(), `proof.${extensionOf(proof.url)}`);
     } catch {
       errorToast({ line: WORDS.proofFailed });
     } finally {
       setSaving(false);
     }
   };
-  const isPdf = proof !== null && endingOf(proof.path) === "pdf";
+  const isPdf = proof !== null && extensionOf(proof.url) === "pdf";
   const photo = isPdf ? null : proof;
   return (
     <>
       <FileViewer
-        name={isPdf ? proof.title : null}
+        name={isPdf ? title : null}
         onClose={onClose}
         actions={
           <IconButton
@@ -69,30 +73,21 @@ export function ProofViewer({
           />
         }
       >
-        {isPdf ? (
-          <PdfFile
-            key={attempt}
-            url={proof.url}
-            title={proof.title}
-            onRetry={() => setAttempt((count) => count + 1)}
-            freshUrl={freshUrl}
-            from="hours"
-            fillsWindow
-          />
-        ) : null}
+        {isPdf ? <ProofPages url={proof.url} freshUrl={freshUrl} /> : null}
       </FileViewer>
       <PhotoViewer
         photos={
           photo
-            ? [{ id: photo.path, label: WORDS.proof, original: photo.url }]
+            ? [{ id: photo.entryId, label: WORDS.proof, original: photo.url }]
             : []
         }
-        openId={photo?.path ?? null}
+        openId={photo?.entryId ?? null}
         onShow={() => undefined}
         onClose={onClose}
-        title={photo?.title ?? ""}
-        label={photo?.title}
+        title={title}
+        label={title}
         refresh={freshUrl}
+        // No row marks itself: the focus goes back to what was pressed.
         tileAttribute="data-proof"
         actions={[
           {
@@ -104,5 +99,31 @@ export function ProofViewer({
         ]}
       />
     </>
+  );
+}
+
+/** A PDF's pages, read again from a new link when asked to try again. */
+function ProofPages({
+  url,
+  freshUrl,
+}: {
+  url: string;
+  freshUrl: () => Promise<string | null>;
+}) {
+  const [link, setLink] = useState({ url, attempt: 0 });
+  const retry = async () => {
+    const fresh = await freshUrl().catch(() => null);
+    setLink((was) => ({ url: fresh ?? was.url, attempt: was.attempt + 1 }));
+  };
+  return (
+    <PdfFile
+      key={link.attempt}
+      url={link.url}
+      title={WORDS.proof}
+      onRetry={() => void retry()}
+      freshUrl={freshUrl}
+      from="service"
+      fillsWindow
+    />
   );
 }

@@ -13,7 +13,6 @@ import {
   scoreSetting,
   scoreWords,
   searchSettings,
-  settingEntryById,
   settingWebPath,
   type SettingEntry,
   type SettingMatch,

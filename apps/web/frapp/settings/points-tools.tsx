@@ -51,11 +51,7 @@ import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { tellAs } from "@repo/ui/web/toast";
 import { Footnote } from "./footnote";
-import {
-  ServiceProofViewer,
-  useServiceProof,
-  type ServiceProof,
-} from "./service-proof";
+import { ProofViewer, type Proof } from "../profile/proof-viewer";
 
 /**
  * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the
@@ -345,8 +341,8 @@ export function ServiceHistoryRow({ onOpen }: { onOpen: () => void }) {
 }
 
 export function ServiceHistoryView() {
-  const proof = useServiceProof();
-  const history = useServiceHistory({ openUrl: proof.open, tell });
+  const [proof, setProof] = useState<Proof | null>(null);
+  const history = useServiceHistory({ openProof: setProof, tell });
   const { query, words } = history;
 
   if (!history.canView)
@@ -439,10 +435,10 @@ export function ServiceHistoryView() {
           })}
         </Group>
       )}
-      <ServiceProofViewer
-        proof={proof.proof}
-        title={whoseProof(history.reviewed, proof.proof, history.nameOf)}
-        onClose={proof.close}
+      <ProofViewer
+        proof={proof}
+        title={whoseProof(history.reviewed, proof, history.nameOf)}
+        onClose={() => setProof(null)}
       />
     </div>
   );
@@ -451,7 +447,7 @@ export function ServiceHistoryView() {
 /** Whose entry the proof shown is of. */
 function whoseProof(
   entries: readonly { id: string; userId: string }[],
-  proof: ServiceProof | null,
+  proof: Proof | null,
   nameOf: (userId: string) => string,
 ): string {
   const entry = entries.find(({ id }) => id === proof?.entryId);
@@ -465,7 +461,7 @@ function whoseProof(
  * (`service:approve`), with how many wait (#7897 row 12).
  */
 export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
-  const queue = useServiceReviewQueue({ openUrl: () => undefined, tell });
+  const queue = useServiceReviewQueue({ openProof: () => undefined, tell });
   if (!queue.canReview) return null;
   return (
     <Row
@@ -489,8 +485,8 @@ export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
  * `ServiceReviewScreen` is this view.
  */
 export function ServiceReviewView() {
-  const proof = useServiceProof();
-  const queue = useServiceReviewQueue({ openUrl: proof.open, tell });
+  const [proof, setProof] = useState<Proof | null>(null);
+  const queue = useServiceReviewQueue({ openProof: setProof, tell });
   const [rejecting, setRejecting] = useState<PendingEntry | null>(null);
   const [approving, setApproving] = useState<string | null>(null);
   const { query } = queue;
@@ -595,10 +591,10 @@ export function ServiceReviewView() {
           failed={SERVICE_REVIEW_WORDS.rejectFailed}
         />
       ) : null}
-      <ServiceProofViewer
-        proof={proof.proof}
-        title={whoseProof(queue.pending, proof.proof, queue.nameOf)}
-        onClose={proof.close}
+      <ProofViewer
+        proof={proof}
+        title={whoseProof(queue.pending, proof, queue.nameOf)}
+        onClose={() => setProof(null)}
       />
     </div>
   );

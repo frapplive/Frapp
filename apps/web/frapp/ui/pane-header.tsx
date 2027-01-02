@@ -270,7 +270,7 @@ function useFold<T extends HTMLElement>() {
 }
 
 /** A way out of a page, which its guard may ask about first. */
-export type Leaving = (go: () => void, way: "back" | "close") => void;
+type Leaving = (go: () => void, way: "back" | "close") => void;
 
 const goAtOnce: Leaving = (go) => go();
 

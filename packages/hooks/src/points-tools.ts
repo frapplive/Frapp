@@ -672,14 +672,17 @@ export function proofUrlOf(data: unknown): string | null {
 }
 
 /** Shows a proof from its link: large on web, in the system browser on the phone. */
-type OpenProof = (url: string, entryId: string) => void | Promise<unknown>;
+type OpenProof = (proof: {
+  entryId: string;
+  url: string;
+}) => void | Promise<unknown>;
 
 /**
  * View proof: a link signed at that moment, opened by the app's own opener,
- * or said that it didn't open. The service history and Waiting for review
- * share it.
+ * or said that it didn't open. Your own hours, the service history and Waiting
+ * for review share it.
  */
-function useProofOpener(openUrl: OpenProof, tell: Tell) {
+export function useProofOpener(openProof: OpenProof, tell: Tell) {
   const proof = useGetServiceProofUrl();
   return {
     opening: proof.isPending,
@@ -687,7 +690,7 @@ function useProofOpener(openUrl: OpenProof, tell: Tell) {
       try {
         const url = proofUrlOf(await proof.mutateAsync(entryId));
         if (!url) throw new Error("No proof link");
-        await openUrl(url, entryId);
+        await openProof({ entryId, url });
       } catch (error) {
         tell(failureLine(error, SERVICE_HISTORY_WORDS.proofFailed), "failed");
       }
@@ -701,10 +704,10 @@ function useProofOpener(openUrl: OpenProof, tell: Tell) {
  * inside the app as a page (`spec/behavior/chapter-docs.md` § Two links).
  */
 export function useServiceHistory({
-  openUrl,
+  openProof,
   tell,
 }: {
-  openUrl: OpenProof;
+  openProof: OpenProof;
   tell: Tell;
 }) {
   const words = usePointWords();
@@ -712,7 +715,7 @@ export function useServiceHistory({
   // Unscoped on purpose: a `service:approve` holder's read is the chapter's.
   const query = useServiceEntries(undefined, undefined, { enabled: canView });
   const { nameFor } = useMemberDisplayNames();
-  const proof = useProofOpener(openUrl, tell);
+  const proof = useProofOpener(openProof, tell);
   const [member, setMember] = useState("ALL");
   const [outcome, setOutcome] = useState<ReviewedOutcome>("ALL");
   const reviewed = useMemo(() => reviewedEntries(query.data), [query.data]);
@@ -842,10 +845,10 @@ export function pendingEntryMeta(
  * entry up.
  */
 export function useServiceReviewQueue({
-  openUrl,
+  openProof,
   tell,
 }: {
-  openUrl: OpenProof;
+  openProof: OpenProof;
   tell: Tell;
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
@@ -860,7 +863,7 @@ export function useServiceReviewQueue({
   );
   const { nameFor } = useMemberDisplayNames();
   const review = useReviewServiceEntry();
-  const proof = useProofOpener(openUrl, tell);
+  const proof = useProofOpener(openProof, tell);
   // Until the viewer is known their own entry can't be told apart, so
   // nothing is listed yet.
   const pending = useMemo(

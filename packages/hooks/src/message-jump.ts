@@ -56,7 +56,7 @@ function jumpNotice(move: JumpMove | null): JumpNotice | null {
  * `message=` is a one-shot: `consumeNamed` takes it off the address once the
  * jump has landed or been found out of reach, so a reload, or coming back to
  * the screen, doesn't jump again. That read and clear is the only part the
- * two platforms do differently (web: `consumeAddressParam`; the phone: the
+ * two platforms do differently (web: `useAddress`; the phone: the
  * route's own), so each passes its own in (#7585).
  *
  * Nothing here is set from an effect. What the jump does next is worked out

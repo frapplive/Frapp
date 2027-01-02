@@ -16,9 +16,6 @@ import { newIntentPath, PLACE_PATHS } from "../shell/pages";
  */
 export const folderPath = documentsFolderWebHref;
 
-/** The file Search has just opened, kept until its viewer says so (`file-from.ts`). */
-export const FOUND_FILE_KEY = "found-file";
-
 /**
  * A place's own address: by the folder's full name, as an older link has it,
  * and the "…" row, which no name opens, by its key.

@@ -710,15 +710,23 @@ test("new tree: a symbol is drawn by its meaning, never from an icon set (#7952)
   ]);
 });
 
-test("web new tree: a link and a router are the shared ones, which stay in the app (#9423)", async () => {
+test("web new tree: a link, a router and an address are the shared ones, which know the page they are in (#9423)", async () => {
   await expectEach("web", NEW_WEB_FILES, [
     [
       'import Link from "next/link"; export const A = () => <Link href="/chat">Chat</Link>;',
       "Link comes from @repo/ui/web/page-move",
     ],
     [
-      'import { usePathname, useRouter } from "next/navigation"; export const useA = () => [usePathname(), useRouter()];',
+      'import { useRouter } from "next/navigation"; export const useA = () => useRouter();',
       "useRouter comes from @repo/ui/web/page-move",
+    ],
+    [
+      'import { usePathname } from "next/navigation"; export const useA = () => usePathname();',
+      "usePathname and useSearchParams come from @repo/ui/web/page-move",
+    ],
+    [
+      'import { useSearchParams } from "next/navigation"; export const useA = () => useSearchParams();',
+      "usePathname and useSearchParams come from @repo/ui/web/page-move",
     ],
   ]);
 });

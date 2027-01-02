@@ -55,12 +55,6 @@ export type ShellPage = {
    */
   row: ShellRowId | null;
   /**
-   * Whether its header draws a close. A page beside chat closes back to
-   * chat; chat and Messages are the shell's own pages, as today, and have
-   * nothing to close to.
-   */
-  closes: boolean;
-  /**
    * Whose reads it opens on (`PLACE_READS` in `@repo/hooks`). They load
    * before anyone presses its row and stay while the app is open, so a new
    * page names them here or says why it has none.
@@ -230,49 +224,42 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     path: CHAT_PATH,
     title: SHELL_WORDS.chat,
     row: null,
-    closes: false,
     reads: { none: "the shell already holds them" },
   },
   {
     path: PLACE_PATHS.messages,
     title: SHELL_PLACE_NAMES.messages,
     row: "messages",
-    closes: false,
     reads: { none: "the shell already holds them" },
   },
   {
     path: PAGE_PATHS.councilCalendar,
     title: SHELL_PLACE_NAMES.calendar,
     row: "council-calendar",
-    closes: true,
     reads: "councilCalendar",
   },
   {
     path: PAGE_PATHS.councilRecruitment,
     title: SHELL_PLACE_NAMES.recruitment,
     row: "council-recruitment",
-    closes: true,
     reads: { none: "each read is logged as someone looking" },
   },
   {
     path: PAGE_PATHS.chapters,
     title: COUNCIL_CHAPTERS_COPY.title,
     row: "chapters",
-    closes: true,
     reads: "councilChapters",
   },
   {
     path: PLACE_PATHS.calendar,
     title: SHELL_PLACE_NAMES.calendar,
     row: "calendar",
-    closes: true,
     reads: "calendar",
   },
   {
     path: PLACE_PATHS.resources,
     title: SHELL_PLACE_NAMES.resources,
     row: "resources",
-    closes: true,
     reads: "resources",
   },
   // Backwork's bulk upload (3C13, #7305), under the Resources row:
@@ -281,42 +268,36 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     path: "/backwork/upload",
     title: SHELL_WORDS.uploadBackwork,
     row: "resources",
-    closes: true,
     reads: { none: "it opens on what this device holds" },
   },
   {
     path: PLACE_PATHS.directory,
     title: SHELL_PLACE_NAMES.directory,
     row: "more",
-    closes: true,
     reads: "directory",
   },
   {
     path: PLACE_PATHS.recruitment,
     title: SHELL_PLACE_NAMES.recruitment,
     row: "more",
-    closes: true,
     reads: "recruitment",
   },
   {
     path: PLACE_PATHS.photos,
     title: SHELL_PLACE_NAMES.photos,
     row: "more",
-    closes: true,
     reads: "photos",
   },
   {
     path: PAGE_PATHS.profile,
     title: SHELL_WORDS.profile,
     row: null,
-    closes: true,
     reads: "profile",
   },
   {
     path: PAGE_PATHS.settings,
     title: SHELL_WORDS.settings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   // The window's pages, by their route: a page of either group is named in
@@ -325,63 +306,54 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     path: "/settings/[page]",
     title: SHELL_WORDS.settings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PLACE_PATHS.chapterSettings,
     title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: "/settings/chapter/[page]",
     title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PAGE_PATHS.appearance,
     title: SHELL_WORDS.appearance,
     row: null,
-    closes: true,
     reads: { none: "its own window loads them" },
   },
   {
     path: PAGE_PATHS.whatsNew,
     title: SHELL_WORDS.whatsNew,
     row: null,
-    closes: true,
     reads: { none: "it is drawn from the app" },
   },
   {
     path: PAGE_PATHS.suggestions,
     title: SUGGESTION_WORDS.title,
     row: null,
-    closes: true,
     reads: "suggestions",
   },
   {
     path: PAGE_PATHS.serviceReview,
     title: SHELL_WORDS.serviceReview,
     row: null,
-    closes: true,
     reads: { none: "only the few who review open it" },
   },
   {
     path: PAGE_PATHS.channelReports,
     title: SHELL_WORDS.reports,
     row: null,
-    closes: true,
     reads: { none: "only the few who review open it" },
   },
   {
     path: PAGE_PATHS.setup,
     title: SHELL_WORDS.setup,
     row: null,
-    closes: true,
     reads: { none: "the shell already holds them" },
   },
 ];

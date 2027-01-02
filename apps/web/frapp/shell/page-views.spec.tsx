@@ -354,20 +354,23 @@ describe("getting pages ready", () => {
       window.setTimeout(run),
     );
     renderHook(() => useKeepPagesReady());
-    await waitFor(() =>
-      expect([...fetched].sort()).toEqual([
-        "BackworkUploadPage",
-        "ChaptersPage",
-        "CouncilEventsPage",
-        "CouncilRecruitmentPage",
-        "RecruitmentPage",
-        "ResourcesPage",
-        "SetupPage",
-        "SuggestionsPage",
-        "WhatsNewPage",
-      ]),
+    await waitFor(
+      () =>
+        expect([...fetched].sort()).toEqual([
+          "BackworkUploadPage",
+          "ChaptersPage",
+          "CouncilEventsPage",
+          "CouncilRecruitmentPage",
+          "RecruitmentPage",
+          "ResourcesPage",
+          "SetupPage",
+          "SuggestionsPage",
+          "WhatsNewPage",
+        ]),
+      // The records' own code is the real one here, and slow to read.
+      { timeout: 30_000 },
     );
     // Settings' own pages come once every place is here.
     await waitFor(() => expect(settingsCode.rest).toHaveBeenCalled());
-  });
+  }, 40_000);
 });

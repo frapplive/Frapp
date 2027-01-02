@@ -246,7 +246,7 @@ describe("Chapter › Reports and data", () => {
       screen.getByRole("button", { name: /Reports and data/ }),
     );
     expect(
-      screen.getByRole("switch", { name: "Chapter analytics" }),
+      await screen.findByRole("switch", { name: "Chapter analytics" }),
     ).toBeInTheDocument();
   });
 

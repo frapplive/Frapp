@@ -80,6 +80,14 @@ const LINKS = {
   "a day": "/events?day=2026-11-02",
   "New event": "/events?new=1",
   "the channel": "/chat?channel=c1",
+  "a folder": "/documents?folder=f1",
+  "a file": "/documents?folder=f1&document=d1",
+  "another file": "/documents?document=d2",
+  "the minutes": "/meetings/m1",
+  "your Profile": "/profile",
+  "someone's points": "/members?member=u2&points=1",
+  Alumni: "/members?tab=alumni",
+  Settings: "/settings",
 };
 
 function Page() {
@@ -108,6 +116,8 @@ function Sidebar() {
     <>
       <PlaceRow path="/events" />
       <PlaceRow path="/chat" />
+      <PlaceRow path="/documents" />
+      <PlaceRow path="/members" />
     </>
   );
 }
@@ -234,6 +244,32 @@ describe("Calendar is as it was left (#8644)", () => {
   });
 });
 
+describe("a place's row opens it where it was left, never what was read over it", () => {
+  it("the folder a file was read from", async () => {
+    open("/documents");
+    await follow("page: a folder");
+    await follow("page: a file");
+    await pressRow("/chat");
+    await pressRow("/documents");
+    expect(shown()).toMatchObject({
+      address: "/documents?folder=f1",
+      over: null,
+    });
+  });
+
+  it("the Directory's list, without what stood beside it", async () => {
+    open("/members");
+    await follow("page: Alumni");
+    await follow("page: someone's points");
+    await pressRow("/chat");
+    await pressRow("/members");
+    expect(shown()).toMatchObject({
+      address: "/members?tab=alumni",
+      over: null,
+    });
+  });
+});
+
 describe("what another page opened closes to it (#8669)", () => {
   const CHANNEL = "/chat?channel=c1";
 
@@ -277,6 +313,69 @@ describe("what another page opened closes to it (#8669)", () => {
     open("/events?event=e1");
     await press("Close event");
     await closedTo("/events");
+  });
+
+  it.each([
+    ["your Profile", "profile"],
+    ["someone's points", "member-points"],
+  ])("%s closes to the page it was opened from", async (words, kind) => {
+    for (const from of [CHANNEL, "/members?tab=alumni"]) {
+      open(from);
+      await follow(`page: ${words}`);
+      await press(`Close ${kind}`);
+      await closedTo(from);
+      cleanup();
+    }
+  });
+
+  it("minutes opened from an event go back to it, where it was", async () => {
+    open(CHANNEL);
+    await follow("page: an event");
+    await follow("event: the minutes");
+    const standing = (name: string) =>
+      spotOf(screen.getByRole("heading", { name }));
+    expect(standing("minutes")).toBe("middle");
+    expect(standing("event")).toBe("side");
+    await press(/^Back to/);
+    await waitFor(() => expect(standing("event")).toBe("side"));
+    expect(standing("page")).toBe("middle");
+    await press("Close event");
+    await closedTo(CHANNEL);
+  });
+
+  it("a file read after another goes back to the first, and that one to the channel", async () => {
+    open(CHANNEL);
+    await follow("page: a file");
+    await follow("file: another file");
+    await press(/^Back to/);
+    await waitFor(() =>
+      expect(shown().address).toBe("/documents?folder=f1&document=d1"),
+    );
+    await press(/^Back to/);
+    await closedTo(CHANNEL);
+  });
+
+  it("a record opened again from elsewhere goes back there", async () => {
+    open(CHANNEL);
+    await follow("page: a file");
+    await pressRow("/members");
+    await follow("page: a file");
+    await press(/^Back to/);
+    await closedTo("/members");
+  });
+
+  it("Settings closes to the file it was opened over, still over the channel", async () => {
+    open(CHANNEL);
+    await follow("page: a file");
+    await follow("file: Settings");
+    expect(shown().address).toBe("/settings");
+    await goBack();
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/documents?folder=f1&document=d1",
+        over: { address: CHANNEL },
+      }),
+    );
   });
 
   it("its parts, its full page and a task opened from it still lead back to the channel", async () => {

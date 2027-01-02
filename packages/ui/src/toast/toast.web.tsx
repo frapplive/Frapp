@@ -1,8 +1,8 @@
 "use client";
 
 import * as RadixToast from "@radix-ui/react-toast";
-import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
+import { usePathname } from "../page-move/page-move.web";
 import { useFailureOver } from "@repo/hooks/use-failure-over";
 import { useSecondMove } from "@repo/hooks/use-second-move";
 import { timing } from "@repo/theme/tokens";

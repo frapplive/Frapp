@@ -5,7 +5,6 @@ import {
   useChatOnly,
   useActivityStanding,
   useDeleteServiceEntry,
-  useGetServiceProofUrl,
   useMemberDisplayNames,
   usePermissionList,
   useServiceEntries,
@@ -13,7 +12,7 @@ import {
 } from "@repo/hooks";
 import { onFirstTry } from "@repo/hooks/first-try";
 import { failureLine } from "@repo/hooks/error-copy";
-import { proofUrlOf } from "@repo/hooks/points-tools";
+import { useProofOpener } from "@repo/hooks/points-tools";
 import {
   durationWords,
   hoursHeadlines,
@@ -57,6 +56,7 @@ import { StudyList } from "./study-list";
 import { Symbol } from "@repo/ui/web/symbol";
 
 const tell = tellAs("hours-page: study line");
+const tellProof = tellAs("hours-page: proof failed");
 
 /**
  * Your hours: approved service hours this semester (against the chapter's
@@ -247,7 +247,6 @@ function useEntryActions(
   /** What they open over the page: the question, and the proof. */
   over: ReactNode;
 } {
-  const proofUrl = useGetServiceProofUrl();
   const remove = useDeleteServiceEntry();
   const permissions = usePermissionList();
   // The API withdraws for `service:log` or `service:approve`
@@ -256,28 +255,16 @@ function useEntryActions(
     can("service:log", permissions) || can("service:approve", permissions);
   const [asking, setAsking] = useState(false);
   const [proof, setProof] = useState<Proof | null>(null);
-  /** A newly signed link, as one lasts only so long. */
-  const freshUrl = async () => proofUrlOf(await proofUrl.mutateAsync(entry.id));
-  const viewProof = async () => {
-    const path = entry.proofPath;
-    if (!path || proofUrl.isPending) return;
-    try {
-      const url = await freshUrl();
-      if (url) setProof({ path, url, title: serviceEntryTitle(entry) });
-      else errorToast({ line: WORDS.proofFailed });
-    } catch (error) {
-      errorToast({
-        line: failureLine(error, WORDS.proofFailed),
-        track: "hours-page: proof failed",
-      });
-    }
+  const { opening, viewProof } = useProofOpener(setProof, tellProof);
+  const view = () => {
+    if (entry.proofPath && !opening) void viewProof(entry.id);
   };
   const entries: MenuEntry[] = [];
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
       icon: "document",
-      onSelect: () => void viewProof(),
+      onSelect: view,
     });
   }
   if (entry.status === "PENDING" && mayWithdraw) {
@@ -293,11 +280,7 @@ function useEntryActions(
     <>
       <ProofViewer
         proof={proof}
-        freshUrl={async () => {
-          const url = await freshUrl().catch(() => null);
-          if (url) setProof((shown) => shown && { ...shown, url });
-          return url;
-        }}
+        title={serviceEntryTitle(entry)}
         onClose={() => setProof(null)}
       />
       <Dialog
@@ -341,7 +324,7 @@ function useEntryActions(
       />
     </>
   );
-  return { entries, viewProof: () => void viewProof(), over };
+  return { entries, viewProof: view, over };
 }
 
 /**

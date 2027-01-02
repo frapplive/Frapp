@@ -36,6 +36,7 @@ import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useAskHost } from "../ask/ask-host";
+import { useNoteFoundFile } from "../resources/file-from";
 import { WithMark } from "@repo/ui/web/intelligence-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
@@ -147,6 +148,7 @@ export function FindDialog({
     debounceMs: timing.searchDebounce,
   });
 
+  const noteFoundFile = useNoteFoundFile();
   const close = () => onOpenChange(false);
   const openChannel = (channelId: string | null, messageId?: string | null) => {
     close();
@@ -179,6 +181,7 @@ export function FindDialog({
         target.eventId ? eventWebHref(target.eventId) : PLACE_PATHS.calendar,
       );
     } else if (target.type === "document") {
+      noteFoundFile(target.documentId);
       onNavigate(documentWebHref(target.documentId));
     }
   };

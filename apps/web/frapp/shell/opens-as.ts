@@ -86,7 +86,7 @@ export const isLevel = (kind: RecordKind): kind is LevelKind =>
   LEVELS.includes(kind);
 
 /** Where a record opens when the press doesn't say. */
-export type RecordAt =
+type RecordAt =
   /** Beside the page, which stays in the middle. */
   | "side"
   /** In the middle, and the page moves to the side. */
@@ -200,6 +200,13 @@ const inCalendar: Rows = (query, address) => {
     : { kind: "posting", id: posting, at: "side", home: tasks };
 };
 
+/** Resources' forms, by the panel its address names. */
+const RESOURCE_FORMS: ReadonlyMap<string, RecordKind> = new Map([
+  [DOCKED_PANELS.documents.upload, "upload"],
+  [DOCKED_PANELS.documents.import, "import-folder"],
+  ["drive", "drive-settings"],
+]);
+
 /** Resources: a file, its forms, and every folder, meeting list and class. */
 const inResources: Rows = (query, address) => {
   const closed = (...names: string[]) => without(address, [NEW, ...names]);
@@ -221,13 +228,7 @@ const inResources: Rows = (query, address) => {
       home: closed(documents.access),
     };
   }
-  const form = (
-    {
-      [DOCKED_PANELS.documents.upload]: "upload",
-      [DOCKED_PANELS.documents.import]: "import-folder",
-      drive: "drive-settings",
-    } as const satisfies Record<string, RecordKind>
-  )[id(documents.panel) ?? ""];
+  const form = RESOURCE_FORMS.get(id(documents.panel) ?? "");
   if (form) {
     return { kind: form, id: "", at: "side", home: closed(documents.panel) };
   }
