@@ -177,7 +177,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Recording notice
 
-- The recording indicator stays visible the whole time, because App Review guideline 2.5.14 requires it.
+- The recording indicator stays visible the whole time, because App Review guideline 2.5.14 requires it. On the web that is the meeting's own controls while its page can be seen, and the row for the recording in the sidebar, or in Settings, while it can't.
 - The notice's wording and what each state's law needs are for counsel (#3297). Don't reword it as copy polish.
 
 ## Voices

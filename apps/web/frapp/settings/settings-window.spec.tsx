@@ -27,9 +27,17 @@ const state = vi.hoisted(() => ({
   scrollWithin: vi.fn(),
   ring: undefined as string | undefined,
   chatOnly: false,
+  /** A meeting is being recorded in this window. */
+  recording: false,
 }));
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("../shell/recording-row", () => ({
+  RecordingRow: ({ onOpen }: { onOpen: (href: string) => void }) =>
+    state.recording ? (
+      <button onClick={() => onOpen("/events?event=e1")}>Recording</button>
+    ) : null,
+}));
 // The window reads where it is from the address (#7605): here, jsdom's own,
 // which the router moves as Next's would.
 vi.mock("next/navigation", () => ({
@@ -274,6 +282,7 @@ describe("the Settings window", () => {
     state.failed = undefined;
     state.ring = undefined;
     state.chatOnly = false;
+    state.recording = false;
     vi.unstubAllEnvs();
     state.retry.mockReset();
     state.warm.mockReset();
@@ -783,6 +792,20 @@ describe("the Settings window", () => {
       expect(list().getByRole("button", { name: "Account" })).toHaveFocus();
     });
 
+    it("has the recording under way at the foot of the list, and of a page", () => {
+      state.recording = true;
+      const recording = { name: "Recording" };
+      const { unmount } = at("/settings");
+      expect(list().getByRole("button", recording)).toBeVisible();
+      unmount();
+      at("/settings/account");
+      expect(theList()).toBeNull();
+      // Outside what scrolls, so no length of page takes it off the screen.
+      expect(
+        screen.getByRole("button", recording).closest("[data-scroll-gutter]"),
+      ).toBeNull();
+    });
+
     it("opens the page a link names, the arrow still leading to the list", async () => {
       const { rerender } = at("/settings/chapter/billing");
       expect(theList()).toBeNull();
@@ -1022,6 +1045,14 @@ describe("the Settings window", () => {
       const user = await over();
       await user.click(screen.getByRole("button", { name: "Close settings" }));
       await closed();
+    });
+
+    it("goes to the meeting being recorded, from its row in the list", async () => {
+      state.recording = true;
+      const user = await over();
+      await user.click(screen.getByRole("button", { name: "Recording" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.search).toBe("?event=e1");
     });
 
     it("closes to that page by Escape", async () => {

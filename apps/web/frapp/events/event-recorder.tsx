@@ -12,6 +12,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useShowsRecorder } from "@/frapp/recorder/recorder-on-page";
 import { useMeetGate } from "../ask/meet-dialog";
+import { useInSight } from "../chat/use-in-sight";
 import { RecordingNotes } from "../minutes/notes";
 import {
   RecordAsk,
@@ -125,6 +126,7 @@ export function useEventRecorder({
     toasts,
   });
   const { view, status } = page;
+  const inSight = useInSight();
   // The microphone's own refusal is a toast here (`useRecorderPage`).
   const shown = view && view.kind !== "mic_off" ? view : null;
 
@@ -192,7 +194,7 @@ export function useEventRecorder({
     ) : undefined,
     dialogs: (
       <>
-        {page.here ? <OnThisPage /> : null}
+        {page.here && inSight ? <OnThisPage /> : null}
         <RecordAsk
           open={page.notice.open}
           onClose={page.notice.close}
@@ -208,7 +210,8 @@ export function useEventRecorder({
 
 /**
  * While it is drawn, the sidebar's row for the recording steps aside: this
- * page has all of it, the seconds End meeting's Undo is up included.
+ * page has all of it, the seconds End meeting's Undo is up included. Only
+ * while the page can be seen, as one of the two always has to be.
  */
 function OnThisPage() {
   useShowsRecorder();
