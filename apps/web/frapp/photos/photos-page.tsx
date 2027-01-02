@@ -24,19 +24,15 @@ import {
   searchAlbumsLabel,
   toastLine,
 } from "@repo/validation";
-import {
-  closeAddress,
-  pushAddress,
-  replaceAddress,
-} from "@/lib/address/address";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useRecordBack } from "../shell/place-address";
+import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { FrappLoading } from "../shell/system-pages";
+import { useAddress } from "../shell/use-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -46,7 +42,7 @@ import type { AlbumTitleAsk } from "@repo/hooks/use-album-title-form";
 import { AlbumTitleDialog, ConfirmDialog } from "./album-dialogs";
 import { AlbumPane } from "./album-pane";
 import { ALBUM_GRID_CLASS, AlbumTile } from "./album-tile";
-import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 const A = WEB_ADDRESS_PARAMS.photos;
 const ADD_PANEL = DOCKED_PANELS.photos.add;
@@ -60,14 +56,13 @@ const ADD_PANEL = DOCKED_PANELS.photos.add;
  * The header holds search over the titles and **New album**, which asks for a
  * title and goes straight into the new album's Add photos, as today.
  *
- * An album opens in place of the grid at `?album=<id>` (`AlbumPane`), and its
- * Add photos turns that pane to the add flow at `&panel=add`
- * (`AddPhotosPane`): today's addresses (`spec/ui/web-dashboard/README.md`
- * § Addresses), so a link, a chat's album offer and Back all keep working.
- * Opening pushes the address and the back crumb goes Back over it
- * (`@/lib/address/address`). An address the read in hand doesn't hold is read
- * again once before it is called gone (`useGoneAfterRecheck`); a gone album
- * says so in one line where the covers are.
+ * An album is a level of Photos at `?album=<id>` (`AlbumPane`), with an arrow
+ * to the covers; opened from another page (a chat's album offer) it is over
+ * that page, and the shell's arrow goes back to it. Its Add photos is at
+ * `&panel=add` (`AddPhotosPane`), with an arrow to the album wherever it
+ * stands. An address the read in hand doesn't hold is read again once before
+ * it is called gone (`useGoneAfterRecheck`); a gone album says so in one line
+ * where the covers are.
  *
  * Every member may make an album, and reads every one but those of the locked
  * channels they aren't in. The album's maker or
@@ -83,9 +78,8 @@ export function PhotosPage() {
 }
 
 function AlbumsPage() {
-  const router = useRouter();
+  const { push, replace, close, closeTo, finish } = useAddress();
   const page = shellPage(PLACE_PATHS.photos);
-  const onClose = page.closes ? () => router.push(CHAT_PATH) : undefined;
   const { access } = useShellAccess();
   const albumsQuery = usePhotoAlbums({ enabled: access.kind !== "council" });
   const deleteAlbum = useDeletePhotoAlbum();
@@ -100,16 +94,12 @@ function AlbumsPage() {
   const params = useSearchParams();
   const openId = params.get(A.album);
   const adding = openId !== null && params.get(A.panel) === ADD_PANEL;
-  // Opening pushes the address and closing goes Back over it, so Back never
-  // reopens what was closed (`@/lib/address/address`).
-  const openAlbum = (id: string) =>
-    pushAddress({ [A.album]: id, [A.panel]: null });
-  const albumBack = useRecordBack({
-    to: PHOTOS_COPY.title,
-    onBack: () => closeAddress([A.album, A.panel]),
-  });
-  const openAdd = () => pushAddress({ [A.panel]: ADD_PANEL });
-  const closeAdd = () => closeAddress([A.panel]);
+  const openAlbum = (id: string) => push({ [A.album]: id, [A.panel]: null });
+  // Over another page, the way back is that page, which the shell draws.
+  const over = Boolean(usePaneFrame()?.back);
+  const toCovers = () => closeTo(PLACE_PATHS.photos);
+  const openAdd = () => push({ [A.panel]: ADD_PANEL });
+  const closeAdd = () => close([A.panel]);
 
   // Until the albums are in, the names this device kept: a cover and what
   // may be changed come with the read.
@@ -136,8 +126,8 @@ function AlbumsPage() {
   if (dead && deadAlbum !== openId) setDeadAlbum(openId);
   if (openId !== null && !dead && deadAlbum !== null) setDeadAlbum(null);
   useEffect(() => {
-    if (dead) replaceAddress({ [A.album]: null, [A.panel]: null });
-  }, [dead]);
+    if (dead) replace({ [A.album]: null, [A.panel]: null });
+  }, [dead, replace]);
   const refetchAlbums = albumsQuery.refetch;
   const albumReadGone = useCallback(() => {
     setReadGoneId(openId);
@@ -150,7 +140,10 @@ function AlbumsPage() {
     setBusyId(album.id);
     try {
       await deleteAlbum.mutateAsync(album.id);
-      if (openId === album.id) albumBack.onBack();
+      if (openId === album.id) {
+        if (over) finish();
+        else toCovers();
+      }
     } catch (error) {
       errorToast({
         line: toastLine(
@@ -212,35 +205,32 @@ function AlbumsPage() {
     </>
   );
 
-  // An album open: it takes the page, with a crumb back to Photos.
   if (openId !== null && !dead) {
     return (
       <>
-        <Pane>
-          {adding ? (
-            <AddPhotosPane
-              key={`add-${openId}`}
-              albumId={openId}
-              albumTitle={listed?.title ?? PHOTOS_COPY.title}
-              onBack={closeAdd}
-              onDone={closeAdd}
-              onClose={onClose}
-            />
-          ) : (
-            <AlbumPane
-              key={openId}
-              albumId={openId}
-              back={albumBack}
-              onAdd={openAdd}
-              onRename={rename}
-              onDelete={(album) =>
-                setDeleting({ id: album.id, title: album.title })
-              }
-              onGone={albumReadGone}
-              onClose={onClose}
-            />
-          )}
-        </Pane>
+        {adding ? (
+          <AddPhotosPane
+            key={`add-${openId}`}
+            albumId={openId}
+            albumTitle={listed?.title ?? PHOTOS_COPY.title}
+            onBack={closeAdd}
+            onDone={closeAdd}
+          />
+        ) : (
+          <AlbumPane
+            key={openId}
+            albumId={openId}
+            back={
+              over ? undefined : { to: PHOTOS_COPY.title, onBack: toCovers }
+            }
+            onAdd={openAdd}
+            onRename={rename}
+            onDelete={(album) =>
+              setDeleting({ id: album.id, title: album.title })
+            }
+            onGone={albumReadGone}
+          />
+        )}
         {dialogs}
       </>
     );
@@ -312,7 +302,6 @@ function AlbumsPage() {
               onClick={() => setAsking({ kind: "create" })}
             />
           }
-          onClose={onClose}
         />
         <PaneBody keep="photos">
           {deadAlbum !== null ? (

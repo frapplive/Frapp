@@ -27,8 +27,9 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { PaneBody } from "../ui/pane";
+import { Pane, PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
+import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -68,8 +69,7 @@ const readFailed = (error: unknown) => {
 };
 
 /**
- * One album (`spec/behavior/photos.md` § Screens), in place of the grid with
- * a back crumb to Photos, at `?album=<id>` as today: its cover across the
+ * One album (`spec/behavior/photos.md` § Screens): its cover across the
  * pane's top with its name, "84 photos", when they are from and who added
  * them on its foot, and its photos under it, a large one every few lines
  * (`AlbumGrid`), each opening the viewer. An album with nothing in it has its
@@ -96,17 +96,15 @@ export function AlbumPane({
   onRename,
   onDelete,
   onGone,
-  onClose,
 }: {
   albumId: string;
-  /** Back to the albums, or to the page the album was opened from. */
-  back: { to: string; onBack: () => void };
+  /** Back to the albums; left out over another page, whose arrow it has. */
+  back?: { to: string; onBack: () => void };
   onAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
   /** The album's read answered 404: it is gone. */
   onGone: () => void;
-  onClose?: () => void;
 }) {
   const albumQuery = usePhotoAlbum(albumId);
   const deleted = albumQuery.isError && statusOf(albumQuery.error) === 404;
@@ -126,6 +124,7 @@ export function AlbumPane({
   // An album opens on its cover, and one being read has the cover's place.
   const onCover = album ? count > 0 : albumQuery.isPending;
 
+  const frame = usePaneFrame();
   const pane = useRef<HTMLDivElement | null>(null);
   const cancel = useRef<HTMLButtonElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -337,63 +336,70 @@ export function AlbumPane({
   }
 
   return (
-    // The cover is the pane's, behind its header and its body.
-    <div
-      ref={pane}
-      tabIndex={-1}
-      onKeyDown={step ? paneEscape(cover.back) : undefined}
-      className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:outline-none"
-    >
-      {onCover ? (
-        <AlbumCover ref={coverBox} album={album}>
-          {placing ? (
-            <CoverDrag
-              key={placing.photo.id}
-              photo={placing.photo}
-              focus={placing.focus}
-              onMoved={cover.move}
-            />
-          ) : null}
-        </AlbumCover>
-      ) : null}
-      <PaneHeader
-        {...(step
-          ? {
-              title:
-                step === "pick"
-                  ? PHOTOS_COPY.pickCover
-                  : PHOTOS_COPY.changeCover,
-            }
-          : { title: title ?? PHOTOS_COPY.title, back, more, onClose })}
-        action={action}
-        className="fr:relative fr:z-sticky"
-      />
-      <PaneBody
-        ref={scroller}
-        keep={`photos:${albumId}`}
-        // A cover being dragged is under it, and takes the pointer.
-        inert={placing !== null}
-        onScroll={({ currentTarget: { scrollTop } }) => {
-          if (coverBox.current)
-            coverBox.current.style.transform = `translateY(${-scrollTop}px)`;
-        }}
-        // What scrolls up over the cover goes as it nears the header.
-        className={cn(
-          "fr:relative",
-          onCover && "fr:mask-t-from-95% fr:mask-t-to-100%",
-        )}
+    <Pane>
+      {/* The cover is the pane's, behind its header and its body. */}
+      <div
+        ref={pane}
+        tabIndex={-1}
+        onKeyDown={step ? paneEscape(cover.back) : undefined}
+        className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:outline-none"
       >
-        {body}
-      </PaneBody>
-      <ConfirmDialog
-        words={
-          removing ? removeAlbumPhotoConfirm(removing.source === "chat") : null
-        }
-        onCancel={() => setRemoving(null)}
-        onConfirm={() => {
-          if (removing) void removePhoto(removing);
-        }}
-      />
-    </div>
+        {onCover ? (
+          <AlbumCover ref={coverBox} album={album}>
+            {placing ? (
+              <CoverDrag
+                key={placing.photo.id}
+                photo={placing.photo}
+                focus={placing.focus}
+                onMoved={cover.move}
+              />
+            ) : null}
+          </AlbumCover>
+        ) : null}
+        {/* While the cover is changed, Cancel is the one way out. */}
+        <PaneFrameContext value={step && !frame?.aside ? null : frame}>
+          <PaneHeader
+            {...(step
+              ? {
+                  title:
+                    step === "pick"
+                      ? PHOTOS_COPY.pickCover
+                      : PHOTOS_COPY.changeCover,
+                }
+              : { title: title ?? PHOTOS_COPY.title, back, more })}
+            action={action}
+            className="fr:relative fr:z-sticky"
+          />
+        </PaneFrameContext>
+        <PaneBody
+          ref={scroller}
+          keep={`photos:${albumId}`}
+          // A cover being dragged is under it, and takes the pointer.
+          inert={placing !== null}
+          onScroll={({ currentTarget: { scrollTop } }) => {
+            if (coverBox.current)
+              coverBox.current.style.transform = `translateY(${-scrollTop}px)`;
+          }}
+          // What scrolls up over the cover goes as it nears the header.
+          className={cn(
+            "fr:relative",
+            onCover && "fr:mask-t-from-95% fr:mask-t-to-100%",
+          )}
+        >
+          {body}
+        </PaneBody>
+        <ConfirmDialog
+          words={
+            removing
+              ? removeAlbumPhotoConfirm(removing.source === "chat")
+              : null
+          }
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            if (removing) void removePhoto(removing);
+          }}
+        />
+      </div>
+    </Pane>
   );
 }

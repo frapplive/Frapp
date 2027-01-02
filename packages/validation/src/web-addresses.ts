@@ -2,6 +2,7 @@ import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
   COUNCIL_EVENT_PARAM,
   COUNCIL_VISIT_PARAM,
+  DOCUMENTS_VIEW_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
   EVENT_LINK_PATH,
@@ -65,8 +66,11 @@ export const WEB_ADDRESS_PARAMS = {
     access: "access",
     type: DOCUMENTS_TYPE_PARAM,
     panel: "panel",
-    /** Resources' Backwork pages (#7304): `view=backwork`, */
-    view: "view",
+    /**
+     * Resources' Backwork pages (#7304): `view=backwork`, one of its files
+     * with `document=`,
+     */
+    view: DOCUMENTS_VIEW_PARAM,
     /** and one class's: `view=backwork&class=MATH 2010`. */
     class: "class",
   },
@@ -509,6 +513,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     params: Object.values(P.documents),
     ids: [P.documents.document, P.documents.access, P.documents.folder],
     frapp: [
+      // A Backwork file, which the phone shares from its class and has no
+      // screen for: the link opens Backwork.
+      {
+        when: [P.documents.view, P.documents.document],
+        pathname: "/resources",
+        params: { [P.documents.view]: "view" },
+        implied: [P.documents.document],
+      },
       // A file opened (3C8, #7300). Web's address may keep the folder it
       // was opened from, which the file screen doesn't need.
       {

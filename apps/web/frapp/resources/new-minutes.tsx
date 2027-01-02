@@ -10,9 +10,9 @@ import {
   useNewMinutes,
   useNewMinutesActions,
 } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { minutesEditorWebHref } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
@@ -23,6 +23,9 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { MeetingPicks, PressedMeeting } from "@repo/ui/web/day-ticket";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import { useShellAccess } from "../shell/use-shell-access";
+import { startsMinutes } from "./starts-minutes";
 import { useRouter } from "@repo/ui/web/page-move";
 
 /**
@@ -33,16 +36,25 @@ import { useRouter } from "@repo/ui/web/page-move";
  * (`useNewMinutes`, which the phone's
  * `apps/mobile/frapp/minutes/new-minutes-screen.tsx` reads too), as Granola
  * and Otter attach a note to the event it was taken in. Write minutes starts
- * them and opens the editor in this pane's place; one whose minutes this
+ * them, and the editor takes the middle in this form's place; one whose minutes this
  * member can already read has Open instead, and No meeting yet starts some
  * with none.
  *
  * A pane, not a dialog: the list grows with Show older,
- * as Upload is a pane over the same place. `new` is a
- * one-shot mark, so leaving replaces the address and Back never opens it
- * again.
+ * as Upload is a pane over the same place.
  */
-export function NewMinutesPane({ onBack }: { onBack: () => void }) {
+export function NewMinutesRecord() {
+  const checked = useGateOpen();
+  const starts = startsMinutes(useShellAccess().access);
+  useLeaveUnopened(checked && !starts);
+  return checked && starts ? (
+    <NewMinutesPane />
+  ) : (
+    <OpeningForm heading={WORDS.heading} />
+  );
+}
+
+function NewMinutesPane() {
   const router = useRouter();
   const choices = useNewMinutes();
   const [older, setOlder] = useState(false);
@@ -60,7 +72,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
     <Pane aria-label={WORDS.heading}>
       <PaneHeader
         title={WORDS.heading}
-        back={{ to: WORDS.backTo, onBack }}
+        compact
         action={
           <Button
             label={WORDS.write}
@@ -74,7 +86,6 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
         }
       />
       <PaneBody>
-        <PageName title={WORDS.heading} />
         {failed ? (
           <ErrorCard
             title={WORDS.cantLoad}

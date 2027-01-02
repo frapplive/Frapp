@@ -49,7 +49,13 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "new-minutes  side",
     "/documents?type=minutes",
   ],
+  ["/documents?folder=f1&new=1", "upload  side", "/documents?folder=f1"],
   ["/documents?view=backwork&class=MATH 2010", "folder  middle", "/documents"],
+  [
+    "/documents?view=backwork&document=b1",
+    "backwork-file b1 middle",
+    "/documents?view=backwork",
+  ],
   ["/photos?album=a1", "album  middle", "/photos"],
   ["/messages?channel=c1", "conversation c1 null", "/messages"],
   ["/profile?open=points", "profile  side", "/members"],

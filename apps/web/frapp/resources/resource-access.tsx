@@ -13,6 +13,8 @@ import {
   useDocumentAccessOptions,
   useRereadFolders,
   useFolderAccessForm,
+  useResourceFile,
+  useResourcesData,
   useSetDocumentAccess,
   useSetFolderLevels,
   type AccessRow,
@@ -39,7 +41,6 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { PageName } from "../ui/page-name";
 import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
@@ -48,54 +49,68 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { useLeaveUnopened } from "../shell/opening-form";
+import { useAddress } from "../shell/use-address";
+import { useDocumentsOpen } from "./resources-open";
 
-/** The page: its name, and the folder or file it is of once that is read. */
+const PARAMS = WEB_ADDRESS_PARAMS.documents;
+
+/**
+ * A folder's or a file's Permissions at its address (`accessPath`), for
+ * whoever may set them.
+ */
+export function PermissionsRecord() {
+  return useDocumentsOpen() ? <OpenPermissions /> : <AccessLoading />;
+}
+
+function OpenPermissions() {
+  const id = useSearchParams().get(PARAMS.access) ?? "";
+  const { finish } = useAddress();
+  const data = useResourcesData();
+  const folder = data.folderRows?.find((row) => row.id === id);
+  // Its own read only for an id that is no folder's.
+  const file = useResourceFile(folder ? "" : id, data.index);
+  const mine = folder?.my_level === "manage";
+  // A folder just made (New folder opens its Permissions straight away) isn't
+  // in the list until the folders' re-read lands: wait for it rather than say
+  // there is no such folder.
+  const reading = !data.index || (!folder && (file.waiting || data.retrying));
+  useLeaveUnopened(!reading && !mine && !file.doc && !file.failed);
+  const onSaved = () => finish();
+  if (data.failed) return <AccessFailed failed={data} />;
+  if (folder && mine && data.index) {
+    return <FolderAccessPane folder={folder} data={data} onSaved={onSaved} />;
+  }
+  if (file.doc) return <FileAccessPane doc={file.doc} onSaved={onSaved} />;
+  if (file.failed) return <AccessFailed failed={file.failed} />;
+  return <AccessLoading />;
+}
+
+/** The pane: its name, and the folder or file it is of once that is read. */
 function AccessFrame({
   of,
-  onBack,
   action,
   children,
 }: {
   of?: string;
-  onBack: () => void;
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const title = of ? `${ACCESS_WORDS.title} · ${of}` : ACCESS_WORDS.title;
+  const { title } = ACCESS_WORDS;
   return (
-    <Pane aria-label={title}>
-      <PaneHeader
-        title={title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
-        compact
-        action={action}
-      />
-      <PaneBody className="fr:gap-4">
-        <PageName title={ACCESS_WORDS.title} line={of} />
-        {children}
-      </PaneBody>
+    <Pane aria-label={of ? `${title} · ${of}` : title}>
+      <PaneHeader title={title} meta={of} stacked compact action={action} />
+      <PaneBody className="fr:gap-4">{children}</PaneBody>
     </Pane>
   );
 }
 
-/**
- * Permissions, while what it is of is still being read: a folder
- * New folder just made, before the folders' re-read holds it.
- */
-export function AccessWaitingPane({ onBack }: { onBack: () => void }) {
-  return <AccessLoading onBack={onBack} />;
-}
-
-/** Permissions, when the file it is about didn't load. */
-export function AccessFailedPane({
-  failed,
-  onBack,
-}: {
-  failed: ResourcesFailure;
-  onBack: () => void;
-}) {
+/** When what it is of didn't load. */
+function AccessFailed({ failed }: { failed: ResourcesFailure }) {
   return (
-    <AccessFrame onBack={onBack}>
+    <AccessFrame>
       <ErrorCard
         title={ACCESS_WORDS.cantLoad}
         error={failed.error}
@@ -106,9 +121,9 @@ export function AccessFailedPane({
   );
 }
 
-function AccessLoading({ of, onBack }: { of?: string; onBack: () => void }) {
+function AccessLoading({ of }: { of?: string }) {
   return (
-    <AccessFrame of={of} onBack={onBack}>
+    <AccessFrame of={of}>
       <Skeleton label={ACCESS_WORDS.loading}>
         <SkeletonRow lead="none" />
         <SkeletonRow lead="none" />
@@ -120,26 +135,26 @@ function AccessLoading({ of, onBack }: { of?: string; onBack: () => void }) {
 
 /**
  * A folder's Permissions (3C9, #7301; boards R4Access, R4Levels):
- * in place of the Resources pane, for whoever can manage the folder. One row
+ * for whoever can manage the folder. One row
  * per tier and role at No access, Can view, Can edit or Can manage, and
  * Everyone else at Can view or No access; a row the member can't change
  * says why. "Covers the N folders inside" saves the same lists on the
  * folders inside that held the folder's own. The rows are worked out once
  * for both apps (`@repo/hooks/resource-access`).
  */
-export function FolderAccessPane({
+function FolderAccessPane({
   folder,
   data,
-  onBack,
+  onSaved,
 }: {
   folder: ResourceFolderRow;
   data: ResourcesData;
-  onBack: () => void;
+  onSaved: () => void;
 }) {
   const options = useDocumentAccessOptions();
   if (options.isError && !options.data) {
     return (
-      <AccessFrame of={folder.name} onBack={onBack}>
+      <AccessFrame of={folder.name}>
         <ErrorCard
           title={ACCESS_WORDS.cantLoad}
           error={options.error}
@@ -149,7 +164,7 @@ export function FolderAccessPane({
       </AccessFrame>
     );
   }
-  if (!options.data) return <AccessLoading of={folder.name} onBack={onBack} />;
+  if (!options.data) return <AccessLoading of={folder.name} />;
   return (
     <FolderAccessForm
       key={folder.id}
@@ -157,7 +172,7 @@ export function FolderAccessPane({
       start={folderAccessStart(folder, options.data)}
       options={selectChannelAccessOptions(options.data.options)}
       inside={foldersInsideCount(folder.name, data.folderRows ?? [])}
-      onBack={onBack}
+      onSaved={onSaved}
     />
   );
 }
@@ -167,14 +182,14 @@ function FolderAccessForm({
   start,
   options,
   inside,
-  onBack,
+  onSaved,
 }: {
   folder: ResourceFolderRow;
   start: AccessState;
   /** The chapter's tiers and roles, each with who holds it, to count by. */
   options: readonly ChannelAccessOption[];
   inside: number;
-  onBack: () => void;
+  onSaved: () => void;
 }) {
   const save = useSetFolderLevels();
   const reread = useRereadFolders();
@@ -186,7 +201,7 @@ function FolderAccessForm({
     reread,
     onSaved: (line) => {
       toast({ line, track: "resource-access: line" });
-      onBack();
+      onSaved();
     },
   });
   const { state, covers } = form;
@@ -243,7 +258,6 @@ function FolderAccessForm({
   return (
     <AccessFrame
       of={folder.name}
-      onBack={onBack}
       action={
         <Button
           label={RESOURCES_WORDS.save}
@@ -303,21 +317,21 @@ function FolderAccessForm({
  * § Who can see). The tiers the member can't leave off are ticked and
  * fixed.
  */
-export function FileAccessPane({
+function FileAccessPane({
   doc,
-  onBack,
+  onSaved,
 }: {
   doc: ResourceDocumentRow;
-  onBack: () => void;
+  onSaved: () => void;
 }) {
   const query = useDocumentAccessOptions();
   const choices = documentAccessChoices(query);
   if (choices.optionsState === "loading") {
-    return <AccessLoading of={doc.title} onBack={onBack} />;
+    return <AccessLoading of={doc.title} />;
   }
   if (choices.optionsState === "error") {
     return (
-      <AccessFrame of={doc.title} onBack={onBack}>
+      <AccessFrame of={doc.title}>
         <ErrorCard
           title={ACCESS_WORDS.cantLoad}
           error={query.error}
@@ -334,7 +348,7 @@ export function FileAccessPane({
       options={fileAccessOptions(choices)}
       locked={choices.locked}
       canLimit={choices.canLimit}
-      onBack={onBack}
+      onSaved={onSaved}
     />
   );
 }
@@ -344,13 +358,13 @@ function FileAccessForm({
   options,
   locked,
   canLimit,
-  onBack,
+  onSaved,
 }: {
   doc: ResourceDocumentRow;
   options: ReturnType<typeof documentAccessChoices>["options"];
   locked: readonly string[];
   canLimit: boolean;
-  onBack: () => void;
+  onSaved: () => void;
 }) {
   const form = useFileAccessForm({
     doc,
@@ -358,7 +372,7 @@ function FileAccessForm({
     save: useSetDocumentAccess(),
     onSaved: (line) => {
       toast({ line, track: "resource-access: line" });
-      onBack();
+      onSaved();
     },
   });
   const { mode } = form;
@@ -370,7 +384,6 @@ function FileAccessForm({
   return (
     <AccessFrame
       of={doc.title}
-      onBack={onBack}
       action={
         <Button
           label={RESOURCES_WORDS.save}

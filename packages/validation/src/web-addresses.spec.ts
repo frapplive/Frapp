@@ -264,6 +264,7 @@ describe("new-look phone screens (#7609)", () => {
     ["/members?tab=alumni", "/directory?list=alumni"],
     [JOIN_REQUESTS_EMAILED, "/directory?list=actives"],
     ["/documents?view=backwork", "/resources?view=backwork"],
+    [`/documents?view=backwork&document=${ID}`, "/resources?view=backwork"],
     [
       "/documents?view=backwork&class=MATH+2010",
       "/resources?view=backwork&class=MATH%202010",

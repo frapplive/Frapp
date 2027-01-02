@@ -1,0 +1,583 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ACCESS_WORDS,
+  BACKWORK_WORDS,
+  FrappClientProvider,
+  RESOURCES_WORDS,
+  type ActivityMinutesToWrite,
+  type MeetingSummary,
+  type ResourcesData,
+} from "@repo/hooks";
+import {
+  BACKWORK_MIDTERM,
+  houseFileRow,
+  namedFolderRow,
+  r7FindLibrary,
+  r7FindMeetings,
+  r7FindToWrite,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
+import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
+import { backworkFileWebHref } from "@repo/validation";
+import { Link } from "@repo/ui/web/page-move";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { recordAt } from "../shell/opens-as";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
+import { BackworkFileRecord } from "./backwork/backwork-file-record";
+import { BackworkUploadPage } from "./backwork/backwork-upload-page";
+import { DriveRecord } from "./drive-settings";
+import { NewMinutesRecord } from "./new-minutes";
+import { PermissionsRecord } from "./resource-access";
+import { FileRecord } from "./resource-file";
+import { UploadRecord } from "./resource-upload";
+import { ResourcesPage } from "./resources-page";
+
+/**
+ * Where each thing in Resources opens and what the way back from it is, in
+ * the shell's own panes: pressed as a member would, over the page it was
+ * pressed on.
+ */
+
+const NOW = new Date(2026, 11, 8, 12, 0);
+
+const state = vi.hoisted(() => ({
+  data: null as unknown,
+  permissions: [] as string[],
+  meetings: [] as MeetingSummary[],
+  toWrite: [] as ActivityMinutesToWrite[],
+  backwork: [] as unknown[],
+  drive: undefined as unknown,
+  made: undefined as unknown,
+  rereadMinutes: () => {},
+  startMinutes: vi.fn(),
+  deleteFile: vi.fn(),
+}));
+
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("../shell/read-only-row", () => ({ ReadOnlyRow: () => null }));
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: { permissions: state.permissions, enabledModules: {} },
+    places: new Set(),
+  }),
+}));
+vi.mock("@repo/hooks/shell-look", async () => ({
+  useShellLook: (await import("../shell/use-shell-access")).useShellAccess,
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
+}));
+vi.mock("../chat/send-in-chat-picker", () => ({
+  SendInChatPicker: () => null,
+}));
+vi.mock("../ui/pdf", () => ({
+  loadPdfJs: async () => ({}),
+  openPdf: () => new Promise(() => {}),
+  drawPdfPage: vi.fn(),
+  destroyPdf: async () => {},
+  releaseCanvas: vi.fn(),
+}));
+vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
+  useKeepLastMeeting: () => () => {},
+}));
+vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u1" }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChatOnly: () => false,
+  useMeetingsOn: () => true,
+}));
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMeetings: () => ({ data: state.meetings, refetch: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEvents: () => ({ data: [], isError: false, refetch: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
+}));
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-document-reads")).documentReadMocks(state),
+}));
+vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/resources-fixtures")).backworkMocks(state),
+  useBackworkDrafts: () => ({ data: [] }),
+  useBackworkResource: () => ({
+    data: { downloadUrl: "https://files.test/m.pdf" },
+    isError: false,
+    isFetching: false,
+  }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const { minutesListMocks } = await import("@repo/hooks/resources-fixtures");
+  const done =
+    (answer: () => unknown, tell?: (body: unknown) => void) => () => ({
+      isPending: false,
+      mutate: (
+        body: unknown,
+        options?: { onSuccess?: (data: unknown) => void },
+      ) => {
+        tell?.(body);
+        options?.onSuccess?.(answer());
+      },
+    });
+  return {
+    ...(await importOriginal<object>()),
+    ...minutesListMocks(state, () => null),
+    useNowDate: () => NOW,
+    useResourcesData: () => state.data,
+    useGoogleDriveStatus: () => ({ data: state.drive }),
+    useDriveSettings: () => ({
+      manages: true,
+      rootFolder: null,
+      status: { isPending: false, isError: false },
+      available: true,
+      connection: null,
+      value: null,
+    }),
+    useDocumentAccessOptions: () => ({
+      data: {
+        options: [
+          {
+            entry: "role:treasurer",
+            kind: "role",
+            id: "treasurer",
+            name: "Treasurer",
+            color: null,
+            tier_id: null,
+            user_ids: [],
+          },
+        ],
+        always: [],
+        kept_tiers: [],
+        outranking: [],
+      },
+      isSuccess: true,
+    }),
+    useSetDocumentAccess: done(() => null),
+    useCreateDocumentFolder: done(() => state.made),
+    useDeleteDocument: done(() => null, state.deleteFile),
+    useDeleteDocumentFolder: done(() => null),
+  };
+});
+
+const HOUSE = namedFolderRow("House", { my_level: "manage", my_can_add: true });
+const KITCHEN = namedFolderRow("House / Kitchen", { my_level: "manage" });
+const BUDGET = houseFileRow("d-budget", "Rush budget", {
+  my_level: "manage",
+} as object);
+
+const library = (over: Partial<ResourcesData> = {}): ResourcesData =>
+  resourcesDataFixture({
+    folders: [HOUSE, KITCHEN],
+    documents: [BUDGET, houseFileRow("d-bylaws", "Bylaws")],
+    viewer: { manages: true, uploads: true },
+    over,
+  });
+
+/** A page of another area: its name, and what it links to. */
+function Other({ name, links = [] }: { name: string; links?: string[] }) {
+  return (
+    <Pane>
+      <PaneHeader title={name} />
+      <p>{`${name} page`}</p>
+      {links.map((href) => (
+        <Link key={href} href={href}>{`To ${href}`}</Link>
+      ))}
+    </Pane>
+  );
+}
+
+const CLASS = "/documents?view=backwork&class=MATH+1010";
+const CHAT_LINKS = [
+  "/documents?folder=House%20%2F%20Kitchen",
+  "/documents?document=d-budget",
+  backworkFileWebHref("bw-1"),
+];
+
+function Drawn({ address }: { address: string }) {
+  switch (recordAt(address)?.kind) {
+    case "file":
+      return <FileRecord />;
+    case "backwork-file":
+      return <BackworkFileRecord />;
+    case "permissions":
+      return <PermissionsRecord />;
+    case "upload":
+      return <UploadRecord />;
+    case "drive-settings":
+      return <DriveRecord />;
+    case "new-minutes":
+      return <NewMinutesRecord />;
+    case "import-folder":
+      return <Other name="Import" />;
+    case "minutes":
+      return <Other name="Minutes read" />;
+    case "edit-minutes":
+      return <Other name="Minutes editor" />;
+    case "event":
+      return <Other name="Event" />;
+  }
+  if (address.startsWith("/chat")) {
+    return <Other name="Chat" links={CHAT_LINKS} />;
+  }
+  return address.startsWith("/backwork/upload") ? (
+    <BackworkUploadPage />
+  ) : (
+    <ResourcesPage />
+  );
+}
+
+/** Nothing this spec doesn't stand in for ever answers. */
+const client = new Proxy({}, { get: () => () => new Promise(() => {}) });
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <FrappClientProvider client={client as never} chapterId="c1">
+        {children}
+      </FrappClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+const open = (at: string) =>
+  inShell({
+    at,
+    draw: ({ address }) => <Drawn address={address} />,
+    wrapper: Providers,
+  });
+
+const press = async (
+  role: "button" | "link" | "menuitem",
+  name: string | RegExp,
+) => userEvent.click(await screen.findByRole(role, { name }));
+const fromMenuOf = async (row: RegExp, item: string) => {
+  fireEvent.contextMenu(screen.getByRole("link", { name: row }));
+  await press("menuitem", item);
+};
+/** Opens More in the header of the pane with this name on top. */
+const openMenuIn = (title: string) =>
+  userEvent.click(
+    within(
+      screen.getByRole("heading", { level: 1, name: title }).closest("header")!,
+    ).getByRole("button", { name: `More for ${title}` }),
+  );
+/** Where the pane with this name on top stands. */
+const pane = (title: string) =>
+  spotOf(screen.queryByRole("heading", { level: 1, name: title }));
+const list = (row: RegExp) => spotOf(screen.queryByRole("link", { name: row }));
+
+/** Whether its row is the one held lit. */
+const lit = (row: RegExp) =>
+  screen.getByRole("link", { name: row }).closest('[aria-current="true"]') !==
+  null;
+
+beforeEach(() => {
+  state.data = library();
+  state.permissions = [];
+  state.meetings = [];
+  state.toWrite = [];
+  state.backwork = [BACKWORK_MIDTERM];
+  state.drive = undefined;
+  state.startMinutes.mockReset();
+  state.deleteFile.mockReset();
+});
+afterEach(cleanup);
+
+describe("a file", () => {
+  it("takes the middle, its folder at the side with its row lit, and an arrow named for it", async () => {
+    open("/documents?folder=House");
+    await press("link", /^Rush budget/);
+    await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    expect(list(/^Bylaws/)).toBe("side");
+    expect(lit(/^Rush budget/)).toBe(true);
+    expect(lit(/^Bylaws/)).toBe(false);
+    await press("button", "Back to House");
+    await waitFor(() => expect(pane("Rush budget")).toBeNull());
+    expect(list(/^Bylaws/)).toBe("middle");
+    expect(shown().over).toBeNull();
+  });
+
+  it("gives its place to the next one pressed beside it, so Back is still the folder", async () => {
+    open("/documents?folder=House");
+    await press("link", /^Rush budget/);
+    await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    await press("link", /^Bylaws/);
+    await waitFor(() => expect(pane("Bylaws")).toBe("middle"));
+    await goBack();
+    await waitFor(() => expect(pane("Bylaws")).toBeNull());
+    expect(shown().address).toBe("/documents?folder=House");
+  });
+
+  it("opens beside the conversation it was sent in, and goes back to it", async () => {
+    open("/chat?channel=c1");
+    await press("link", "To /documents?document=d-budget");
+    await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    expect(spotOf(screen.getByText("Chat page"))).toBe("side");
+    await press("button", "Back to Chat");
+    await waitFor(() => expect(pane("Rush budget")).toBeNull());
+  });
+
+  it("closes to the folder once it is deleted from its own menu", async () => {
+    open("/documents?folder=House");
+    await press("link", /^Rush budget/);
+    await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    await openMenuIn("Rush budget");
+    await press("menuitem", "Delete");
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    expect(state.deleteFile).toHaveBeenCalledWith("d-budget");
+    await waitFor(() => expect(pane("Rush budget")).toBeNull());
+    expect(list(/^Bylaws/)).toBe("middle");
+  });
+});
+
+describe("a folder", () => {
+  it("is a level of Resources, with no X on it or on any other", async () => {
+    state.permissions = ["backwork:upload"];
+    for (const at of ["/documents", "/documents?folder=House", CLASS]) {
+      open(at);
+      expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("opened from a chat goes up inside its pane, and its arrow goes back to the chat", async () => {
+    open("/chat?channel=c1");
+    await press("link", "To /documents?folder=House%20%2F%20Kitchen");
+    const path = await screen.findByRole("navigation", { name: "Resources" });
+    expect(spotOf(path)).toBe("middle");
+    expect(spotOf(screen.getByText("Chat page"))).toBe("side");
+    await userEvent.click(within(path).getByRole("link", { name: "House" }));
+    await waitFor(() => expect(list(/^Bylaws/)).toBe("middle"));
+    expect(spotOf(screen.getByText("Chat page"))).toBe("side");
+    await press("button", "Back to Chat");
+    await waitFor(() => expect(list(/^Bylaws/)).toBeNull());
+    expect(shown()).toMatchObject({ address: "/chat?channel=c1", over: null });
+  });
+
+  it("goes up once it is deleted", async () => {
+    open("/documents?folder=House%20%2F%20Kitchen");
+    await press("button", "More for Kitchen");
+    await press("menuitem", "Delete");
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    await waitFor(() =>
+      expect(shown().address).toBe("/documents?folder=House"),
+    );
+  });
+});
+
+describe("Permissions", () => {
+  it("stand beside the list they were opened from, and close once saved", async () => {
+    open("/documents?folder=House");
+    await fromMenuOf(/^Rush budget/, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    expect(list(/^Bylaws/)).toBe("middle");
+    await userEvent.click(screen.getByRole("radio", { name: /Only these/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Treasurer" }));
+    await press("button", RESOURCES_WORDS.save);
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    expect(shown().address).toBe("/documents?folder=House");
+  });
+
+  it("stand beside the open file they are for", async () => {
+    open("/documents?document=d-budget");
+    await openMenuIn("Rush budget");
+    await press("menuitem", "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    expect(pane("Rush budget")).toBe("middle");
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    expect(pane("Rush budget")).toBe("middle");
+  });
+
+  it("open at the side for a folder just made, and wait for the list to have it", async () => {
+    state.made = namedFolderRow("Rush", { id: "f-rush", my_level: "manage" });
+    open("/documents");
+    await press("button", "New folder");
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
+    state.data = library({ retrying: true });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    );
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    expect(
+      screen.getByRole("status", { name: ACCESS_WORDS.loading }),
+    ).toBeInTheDocument();
+    expect(list(/^House/)).toBe("middle");
+  });
+
+  it("leave for someone who can't set them", async () => {
+    state.data = library();
+    open("/documents?folder=House&access=f-gone");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/documents?folder=House",
+        over: null,
+      }),
+    );
+  });
+});
+
+describe("the forms", () => {
+  it("Upload stands beside the folder, and so does Import in its place", async () => {
+    open("/documents?folder=House");
+    await press("button", "Upload");
+    await waitFor(() => expect(pane("Upload to House")).toBe("side"));
+    expect(list(/^Bylaws/)).toBe("middle");
+    await press("button", "Import a folder");
+    await waitFor(() => expect(pane("Import")).toBe("side"));
+    await press("button", "Close Import");
+    await waitFor(() => expect(pane("Import")).toBeNull());
+    expect(shown().address).toBe("/documents?folder=House");
+  });
+
+  it("New minutes stands beside the meetings, and the editor then takes the middle over them", async () => {
+    state.data = resourcesDataFixture(r7FindLibrary());
+    state.permissions = ["meetings:record"];
+    state.startMinutes.mockResolvedValue({ id: "m-new", existing: false });
+    open("/documents?type=minutes");
+    await press("button", "New minutes");
+    await waitFor(() => expect(pane("New minutes")).toBe("side"));
+    await press("button", NEW_MINUTES_WORDS.noMeeting);
+    await waitFor(() => expect(pane("Minutes editor")).toBe("middle"));
+    expect(shown()).toMatchObject({
+      address: "/events?minutes=m-new",
+      over: { address: "/documents?type=minutes", over: null },
+    });
+  });
+
+  it("New minutes leaves for someone who doesn't record them", async () => {
+    open("/documents?type=minutes&new=minutes");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/documents?type=minutes",
+        over: null,
+      }),
+    );
+  });
+
+  it("Drive settings stand beside Resources", async () => {
+    open("/documents?panel=drive");
+    expect(pane("Google Drive")).toBe("side");
+    expect(list(/^House/)).toBe("middle");
+  });
+});
+
+describe("a meeting's ticket", () => {
+  beforeEach(() => {
+    state.data = resourcesDataFixture(r7FindLibrary());
+    state.meetings = r7FindMeetings();
+    state.toWrite = r7FindToWrite();
+  });
+
+  it.each([
+    [
+      "posted minutes to read",
+      /^Chapter, Sunday, November 29/,
+      "Minutes read",
+      "middle",
+    ],
+    [
+      "a draft to write",
+      /^Cabinet Meeting, Monday, November 30/,
+      "Minutes editor",
+      "middle",
+    ],
+    [
+      "a meeting with none to check",
+      /^Recruitment Committee, Tuesday/,
+      "Event",
+      "side",
+    ],
+  ] as const)("opens %s", async (_what, ticket, title, spot) => {
+    open("/documents?folder=Minutes");
+    await press("link", ticket);
+    await waitFor(() => expect(pane(title)).toBe(spot));
+    expect(list(ticket)).toBe(spot === "middle" ? "side" : "middle");
+    await goBack();
+    await waitFor(() => expect(pane(title)).toBeNull());
+    expect(shown().address).toBe("/documents?folder=Minutes");
+  });
+});
+
+describe("Backwork", () => {
+  beforeEach(() => {
+    state.permissions = ["backwork:admin", "backwork:upload"];
+  });
+
+  it("opens a file in the viewer, its class at the side with its row lit", async () => {
+    open(CLASS);
+    await press("link", /^Midterm 2/);
+    await waitFor(() => expect(pane("Midterm 2")).toBe("middle"));
+    expect(list(/^Midterm 2/)).toBe("side");
+    expect(lit(/^Midterm 2/)).toBe(true);
+    await openMenuIn("Midterm 2");
+    expect(
+      screen.getByRole("menuitem", { name: "Download" }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await press("button", "Back to MATH 1010");
+    await waitFor(() => expect(pane("Midterm 2")).toBeNull());
+    expect(shown()).toMatchObject({ address: CLASS, over: null });
+  });
+
+  it("opens one from a chat over that chat", async () => {
+    open("/chat?channel=c1");
+    await press("link", `To ${backworkFileWebHref("bw-1")}`);
+    await waitFor(() => expect(pane("Midterm 2")).toBe("middle"));
+    expect(spotOf(screen.getByText("Chat page"))).toBe("side");
+  });
+
+  it("goes back to Backwork whole from the clean-up list and from upload", async () => {
+    open("/documents?view=backwork");
+    await press("button", BACKWORK_WORDS.cleanUp);
+    await press("button", "Back to Backwork");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/documents?view=backwork",
+        over: null,
+      }),
+    );
+    await press("button", BACKWORK_WORDS.upload);
+    await waitFor(() => expect(shown().address).toBe("/backwork/upload"));
+    await press("button", "Back to Backwork");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/documents?view=backwork",
+        over: null,
+      }),
+    );
+  });
+});

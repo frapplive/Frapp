@@ -30,6 +30,7 @@ What someone changing backwork has to know and can't get from the code or the te
 ## Browsing and Search
 - Files are read by class, because a class is what a member comes for. A class is a department and a course number, and files that name no class are together under Other files.
 - A class's page lists its files by kind, exams first, and the newest term first in each.
+- On web a file opens in Frapp's own viewer with its class at the side, and Download is in its menu. Frapp makes no PDF copy of a Backwork file, so a Word, Excel or PowerPoint file can only be downloaded.
 - A zip is offered only on a narrowed list and only up to a set number of files, because a member must not pull the whole archive at once (Paul, 2026-11-05). The API holds the file count. The size limit is held only in the browser, because no file's size is recorded at upload.
 - The browser builds the zip, so the API never carries the files.
 

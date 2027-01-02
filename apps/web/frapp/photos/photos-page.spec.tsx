@@ -15,7 +15,12 @@ import {
   type KeptShell,
 } from "@repo/hooks/kept-shell";
 import { EMPTY_PLACES, PHOTOS_COPY } from "@repo/validation";
-import { openedFrom } from "@/tests/opened-from";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { Link } from "@repo/ui/web/page-move";
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { setAddress } from "@/tests/address-search-params";
 import { albumPhoto, listedAlbum, openedAlbum } from "@/tests/photo-albums";
 
@@ -26,7 +31,6 @@ const state = vi.hoisted(() => ({
     isError: false,
     error: null as unknown,
   },
-  replace: vi.fn(),
   refetch: vi.fn(() => Promise.resolve()),
   deleteAlbum: vi.fn(),
   create: vi.fn(),
@@ -39,7 +43,6 @@ const state = vi.hoisted(() => ({
     error: null as unknown,
   },
   kind: "chapter" as "chapter" | "council",
-  push: vi.fn(),
 }));
 
 // Where the album reads live, so the shared Change cover gets these too.
@@ -80,13 +83,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannelPhotos: () => ({ isPending: true }),
 }));
 
-vi.mock("next/navigation", async () => ({
-  usePathname: () => "/photos",
-  useSearchParams: (await import("@/tests/address-search-params"))
-    .useAddressSearchParams,
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-}));
-
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: ["*"], enabledModules: {}, kind: state.kind },
@@ -108,12 +105,22 @@ const fullAlbum = (extra: Partial<PhotoAlbum> = {}) =>
     ...extra,
   });
 
+/** The page in the shell, at the address set; a chat links to an album. */
 function renderPage() {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <PhotosPage />
-    </QueryClientProvider>,
-  );
+  return inShell({
+    at: window.location.pathname + window.location.search,
+    draw: ({ address }) =>
+      address.startsWith("/chat") ? (
+        <Link href="/photos?album=a">See the album</Link>
+      ) : (
+        <PhotosPage />
+      ),
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        {children}
+      </QueryClientProvider>
+    ),
+  });
 }
 
 beforeEach(() => {
@@ -128,7 +135,6 @@ beforeEach(() => {
   state.update.mockReset().mockResolvedValue({});
   state.remove.mockReset().mockResolvedValue({});
   state.refetch.mockClear();
-  state.push.mockClear();
   state.kind = "chapter";
   state.albumRead = {
     data: undefined,
@@ -160,7 +166,13 @@ describe("Photos from the names this device kept", () => {
         }
       >
         <QueryClientProvider client={client}>
-          <PhotosPage />
+          <PathnameContext value="/photos">
+            <SearchParamsContext
+              value={new URLSearchParams(window.location.search)}
+            >
+              <PhotosPage />
+            </SearchParamsContext>
+          </PathnameContext>
         </QueryClientProvider>
       </KeptShellContextProvider>
     </GateOpenProvider>
@@ -404,14 +416,6 @@ describe("Photos in the new Frapp (#7694)", () => {
       screen.getByRole("button", { name: "Back to Photos" }),
     ).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Search 2 albums")).toBeNull();
-  });
-
-  it("goes back to the page that opened the album, and names it (#8669)", async () => {
-    openedFrom("album=a", "/chat?channel=c1");
-    setAddress("/photos?album=a");
-    renderPage();
-    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   it("says an album the address names is gone, and drops it from the address", async () => {
@@ -676,5 +680,94 @@ describe("an album (#7694)", () => {
     fireEvent.pointerDown(surface, { clientX: 300, clientY: 100 });
     fireEvent.pointerUp(surface, { clientX: 150, clientY: 110 });
     expect(within(viewer).getByText("2 of 3")).toBeInTheDocument();
+  });
+});
+
+describe("where an album stands", () => {
+  beforeEach(() => {
+    state.albumRead = {
+      data: fullAlbum({ can_edit: true }),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+  });
+  const press = async (name: string | RegExp) =>
+    userEvent.click(await screen.findByRole("button", { name }));
+  const closing = () => screen.queryByRole("button", { name: /^Close/ });
+  const title = (name: string) =>
+    screen.findByRole("heading", { level: 1, name });
+
+  it("is a level of Photos: an arrow to the covers, one to the album from Add photos, and no X", async () => {
+    renderPage();
+    expect(closing()).toBeNull();
+    await press(/^Spring formal/);
+    await title("Spring formal");
+    expect(closing()).toBeNull();
+    await press("Add photos");
+    await title("Add photos");
+    expect(closing()).toBeNull();
+    await press("Back to Spring formal");
+    await title("Spring formal");
+    expect(shown().address).toBe("/photos?album=a");
+    await press("Back to Photos");
+    await title("Photos");
+    expect(shown()).toMatchObject({ address: "/photos", over: null });
+  });
+
+  it("takes the middle over a chat, goes back to it, and hides that while its cover is changed", async () => {
+    setAddress("/chat?channel=c1");
+    renderPage();
+    await userEvent.click(screen.getByRole("link", { name: "See the album" }));
+    expect(spotOf(await title("Spring formal"))).toBe("middle");
+    expect(spotOf(screen.getByText("See the album"))).toBe("side");
+    await press("More for Spring formal");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change cover" }),
+    );
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+    await press("Cancel");
+    await press("Back to Chat");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/chat?channel=c1",
+        over: null,
+      }),
+    );
+  });
+
+  it("goes back to the chat once it is deleted there", async () => {
+    setAddress("/chat?channel=c1");
+    state.deleteAlbum.mockResolvedValue("a");
+    renderPage();
+    await userEvent.click(screen.getByRole("link", { name: "See the album" }));
+    await title("Spring formal");
+    await press("More for Spring formal");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete album" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Delete album",
+      }),
+    );
+    await waitFor(() => expect(shown().address).toBe("/chat?channel=c1"));
+  });
+
+  it("closes only the photo on Back, however many were stepped through", async () => {
+    setAddress("/photos?album=a");
+    renderPage();
+    await press("Photo 2 of 3");
+    await screen.findByRole("dialog", { name: "Spring formal" });
+    await userEvent.keyboard("{ArrowRight}");
+    await screen.findByText("3 of 3");
+    await goBack();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Spring formal" }),
+      ).toBeNull(),
+    );
+    expect(shown().address).toBe("/photos?album=a");
+    await title("Spring formal");
   });
 });

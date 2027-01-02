@@ -1,4 +1,5 @@
 import {
+  BACKWORK_VIEW,
   DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
@@ -36,6 +37,7 @@ export type RecordKind =
   | "edit-minutes"
   | "transcript"
   | "file"
+  | "backwork-file"
   | "folder"
   | "permissions"
   | "upload"
@@ -189,8 +191,13 @@ const inCalendar: Rows = (query, address) => {
 const inResources: Rows = (query, address) => {
   const closed = (...names: string[]) => without(address, [NEW, ...names]);
   const id = (name: string) => query.get(name);
-  if (id(NEW) === NEW_MINUTES_INTENT) {
+  const intent = id(NEW);
+  if (intent === NEW_MINUTES_INTENT) {
     return { kind: "new-minutes", id: "", at: "side", home: MINUTES_PATH };
+  }
+  // New on Resources is Upload.
+  if (intent !== null) {
+    return { kind: "upload", id: "", at: "side", home: closed() };
   }
   const access = id(documents.access);
   if (access) {
@@ -214,7 +221,7 @@ const inResources: Rows = (query, address) => {
   const file = id(documents.document);
   if (file) {
     return {
-      kind: "file",
+      kind: id(documents.view) === BACKWORK_VIEW ? "backwork-file" : "file",
       id: file,
       at: "middle",
       home: closed(documents.document),

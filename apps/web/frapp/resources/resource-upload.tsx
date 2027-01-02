@@ -11,6 +11,8 @@ import {
   UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
   folderChoice,
+  mayUploadDocuments,
+  placeFromAddress,
   placeNamer,
   uploadFolderChoices,
   useAddGoogleDriveLink,
@@ -19,6 +21,7 @@ import {
   useGoogleDriveLinkInfo,
   useRequestDocumentUploadUrl,
   useResourceUploadQueue,
+  useResourcesData,
   type ResourcesData,
   type UploadRow,
 } from "@repo/hooks";
@@ -31,7 +34,11 @@ import { fileKind } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { localIsoDate } from "@repo/formatting";
-import { CONTROL_WORDS, acceptAttribute } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  WEB_ADDRESS_PARAMS,
+  acceptAttribute,
+} from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
@@ -43,31 +50,81 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { toast } from "@repo/ui/web/toast";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import { useAddress } from "../shell/use-address";
+import { importPath } from "./resource-paths";
 import { FileLead } from "./resource-rows";
+import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
+
+const P = WEB_ADDRESS_PARAMS.documents;
 
 /**
- * Upload and Upload here (3C6, #7298): the Resources pane turns into the
- * upload, a row per file saying how far it got (Delphi's and AirOps' uploads
+ * Upload at its address (`uploadPath`), for whoever may add a file anywhere:
+ * Upload documents, or Can edit in a folder.
+ */
+export function UploadRecord() {
+  return useDocumentsOpen() ? (
+    <OpenUpload />
+  ) : (
+    <OpeningForm heading={UPLOAD_WORDS.title} />
+  );
+}
+
+function OpenUpload() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { finish } = useAddress();
+  const { chatOnly } = usePaidWriteHold();
+  const data = useResourcesData();
+  const uploads = mayUploadDocuments(data.viewer);
+  const opens =
+    uploads ||
+    (!chatOnly && (data.folderRows ?? []).some((row) => row.my_can_add));
+  useLeaveUnopened(data.index !== null && !opens);
+  if (!data.index || !opens) {
+    return <WaitingForLibrary heading={UPLOAD_WORDS.title} data={data} />;
+  }
+  const folder =
+    placeFromAddress(data.index, params.get(P.folder), params.get(P.type))
+      ?.folder?.name ?? null;
+  return (
+    <ResourceUploadPane
+      data={data}
+      folder={folder}
+      onDone={() => finish()}
+      onImportFolder={
+        uploads
+          ? () => router.replace(importPath(folder ?? params.get(P.folder)))
+          : undefined
+      }
+    />
+  );
+}
+
+/**
+ * Upload and Upload here (3C6, #7298): a row per file saying how far it got (Delphi's and AirOps' uploads
  * on Mobbin), the folder preset to where the member stood, the type every
  * file is filed under (#7900), and a Google
- * Drive file added by its link under it. Back returns to that place; the
- * upload goes on while the rows show.
+ * Drive file added by its link under it. It stands beside the list, where the
+ * files land.
  *
  * Every file goes through the shared allowlist before a link is asked for
  * (`@repo/hooks/document-file-upload`), then the same signed link and
  * confirm a single upload makes, so a refusal is the API's own words on its
  * row.
  */
-export function ResourceUploadPane({
+function ResourceUploadPane({
   data,
   folder: preset,
-  onBack,
+  onDone,
   onImportFolder,
 }: {
   data: ResourcesData;
   /** The folder it opens on, by its full name; null for the top. */
   folder: string | null;
-  onBack: () => void;
+  onDone: () => void;
   /**
    * Opens Import a folder (#7900 row 6), for whoever may upload documents;
    * unset for one who may only add to a folder they can edit.
@@ -122,6 +179,9 @@ export function ResourceUploadPane({
   });
   const input = useRef<HTMLInputElement>(null);
   const where = folderChoice(folder, RESOURCES_WORDS.top, named);
+  const title = folder
+    ? UPLOAD_WORDS.uploadHere(where.label)
+    : UPLOAD_WORDS.title;
 
   const add = (files: FileList | null) => {
     if (!files) return;
@@ -141,7 +201,7 @@ export function ResourceUploadPane({
   // is said once, when it ends.
   const send = async (retry = false) => {
     if (queue.summary.finished && !retry) {
-      onBack();
+      onDone();
       return;
     }
     const line = await queue.start(folder, { retry });
@@ -149,10 +209,9 @@ export function ResourceUploadPane({
   };
 
   return (
-    <Pane aria-label={UPLOAD_WORDS.title}>
+    <Pane aria-label={title}>
       <PaneHeader
-        title={UPLOAD_WORDS.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
+        title={title}
         compact
         action={
           <Button
@@ -167,9 +226,6 @@ export function ResourceUploadPane({
         }
       />
       <PaneBody className="fr:gap-4">
-        <h2 className="fr:m-0 fr:text-title fr:font-semibold">
-          {folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title}
-        </h2>
         <Group>
           <div className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2">
             <span className="fr:text-label fr:text-text-muted">

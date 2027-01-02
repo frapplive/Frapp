@@ -39,6 +39,8 @@ A locked channel is one the whole chapter can't read: role-gated or private. Its
 
 ### Screens
 
+- On web an album is a level of Photos. Opened from another page, such as a chat's album offer, it is over that page and the arrow goes back to it. Add photos goes back to the album either way.
+- On web the browser's Back closes only an open photo, however many were stepped through, and leaves the album where it was.
 - A cover is always cropped, so it keeps the point its editor dragged into view, as percentages from its left and top. A cover nobody chose is the first photo, held at its middle.
 - The dates on an album are when its photos were posted or added, not when they were taken: a photo out of chat has no capture time.
 - Which photos are drawn large depends on their place in the album, and on whether the first is the cover, which isn't drawn large twice. Both apps read an album in pages that end on a whole repeat of that pattern, so a page landing never moves a photo already on screen.

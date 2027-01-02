@@ -70,12 +70,9 @@ vi.mock("../../shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
-vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
-  useWholeWindowForm: () => (state.narrow ? "rail" : "wide"),
-}));
-vi.mock("../../shell/use-window-form", () => ({
-  useWindowForm: () => (state.narrow ? "rail" : "wide"),
+vi.mock("../../ui/pane-frame", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ui/pane-frame")>()),
+  useOwnPane: () => (state.narrow ? "over" : "beside"),
 }));
 vi.mock("../../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
@@ -93,8 +90,9 @@ vi.mock("@/lib/backwork-bulk/session", () => ({
 vi.mock("@/lib/backwork-bulk/use-bulk-workspace", () => ({
   useBulkWorkspace: () => {
     const current =
-      (state.items as { id: string }[]).find((it) => it.id === state.currentId) ??
-      null;
+      (state.items as { id: string }[]).find(
+        (it) => it.id === state.currentId,
+      ) ?? null;
     return {
       queue: { remove: state.remove, retry: state.retry },
       snapshot: { items: state.items, currentId: state.currentId },
@@ -143,7 +141,10 @@ vi.mock("@/lib/backwork-bulk/use-check-pages", () => ({
   useCheckPages: () => ({ loaded: { status: "loading" } }),
 }));
 
-function draft(id: string, fields: BackworkDraft["draft_fields"]): BackworkDraft {
+function draft(
+  id: string,
+  fields: BackworkDraft["draft_fields"],
+): BackworkDraft {
   return {
     id,
     storage_path: `chapters/c1/backwork/${id}/${id}.pdf`,
@@ -153,7 +154,8 @@ function draft(id: string, fields: BackworkDraft["draft_fields"]): BackworkDraft
   };
 }
 
-const file = (name: string) => new File(["%PDF"], name, { type: "application/pdf" });
+const file = (name: string) =>
+  new File(["%PDF"], name, { type: "application/pdf" });
 
 beforeEach(() => {
   state.permissions = ["backwork:upload"];
@@ -165,7 +167,15 @@ beforeEach(() => {
   state.selected = new Set();
   state.narrow = false;
   state.permissionsFailed = false;
-  for (const fn of [state.push, state.submit, state.remove, state.save, state.publish, state.toggle, state.addCollected]) {
+  for (const fn of [
+    state.push,
+    state.submit,
+    state.remove,
+    state.save,
+    state.publish,
+    state.toggle,
+    state.addCollected,
+  ]) {
     fn.mockClear();
   }
   state.requestUpload.mockReset().mockResolvedValue({
@@ -184,13 +194,9 @@ describe("who may open it", () => {
   it("says so to a role that can't upload", () => {
     state.permissions = ["backwork:admin"];
     render(<BackworkUploadPage />);
-    expect(screen.getByText(/Your role can't upload backwork/)).toBeInTheDocument();
-  });
-
-  it("goes back to Backwork", async () => {
-    render(<BackworkUploadPage />);
-    await userEvent.click(screen.getByRole("button", { name: /Backwork/ }));
-    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
+    expect(
+      screen.getByText(/Your role can't upload backwork/),
+    ).toBeInTheDocument();
   });
 });
 
@@ -200,17 +206,29 @@ describe("the files", () => {
     expect(
       screen.getByRole("heading", { name: "Drop files or folders here" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose files" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
-      "No saved documents",
-    );
+    expect(
+      screen.getByRole("button", { name: "Choose files" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Publish" }),
+    ).toHaveAccessibleDescription("No saved documents");
   });
 
   it("lists each with its state, the one in hand described beside them", async () => {
     state.items = [
-      { id: "q1", file: file("CHEM 101 exam 3.pdf"), status: "ready", prepared: { pageCount: 2 } },
+      {
+        id: "q1",
+        file: file("CHEM 101 exam 3.pdf"),
+        status: "ready",
+        prepared: { pageCount: 2 },
+      },
       { id: "q2", file: file("ECON 202 final.pdf"), status: "finishing" },
-      { id: "q3", file: file("Lab report.pdf"), status: "failed", failedStage: "finish" },
+      {
+        id: "q3",
+        file: file("Lab report.pdf"),
+        status: "failed",
+        failedStage: "finish",
+      },
     ];
     state.currentId = "q1";
     state.drafts = [
@@ -227,7 +245,9 @@ describe("the files", () => {
     state.publishTargets = ["d1"];
     render(<BackworkUploadPage />);
     expect(screen.getByText("4 · 1 ready")).toBeInTheDocument();
-    const rows = within(screen.getAllByRole("list")[0]!).getAllByRole("listitem");
+    const rows = within(screen.getAllByRole("list")[0]!).getAllByRole(
+      "listitem",
+    );
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Needs its details"),
       expect.stringContaining("Uploading"),
@@ -237,14 +257,20 @@ describe("the files", () => {
     expect(rows[0]).toHaveAttribute("aria-current", "true");
     // The one in hand, beside the list, and its pages under it.
     const pane = screen.getByRole("region", { name: "CHEM 101 exam 3.pdf" });
-    expect(within(pane).getByDisplayValue("CHEM 101 exam 3")).toBeInTheDocument();
+    expect(
+      within(pane).getByDisplayValue("CHEM 101 exam 3"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Pages editor")).toBeInTheDocument();
-    await userEvent.click(within(pane).getByRole("button", { name: "Save and next" }));
+    await userEvent.click(
+      within(pane).getByRole("button", { name: "Save and next" }),
+    );
     expect(state.submit).toHaveBeenCalled();
     await userEvent.click(within(pane).getByRole("button", { name: "Skip" }));
     expect(state.remove).toHaveBeenCalledWith("q1");
     // Publish says how many.
-    await userEvent.click(screen.getByRole("button", { name: "Publish 1 document" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Publish 1 document" }),
+    );
     expect(state.publish).toHaveBeenCalledWith(["d1"]);
   });
 
@@ -252,22 +278,38 @@ describe("the files", () => {
     const held = "Payment past due";
     state.hold = held;
     state.items = [
-      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
-      { id: "q2", file: file("B.pdf"), status: "failed", failedStage: "finish" },
+      {
+        id: "q1",
+        file: file("A.pdf"),
+        status: "ready",
+        prepared: { pageCount: 1 },
+      },
+      {
+        id: "q2",
+        file: file("B.pdf"),
+        status: "failed",
+        failedStage: "finish",
+      },
     ];
     state.currentId = "q1";
     state.drafts = [draft("d1", { title: "Quiz" })];
     state.publishTargets = ["d1"];
     render(<BackworkUploadPage />);
-    expect(screen.getByRole("button", { name: "Publish 1 document" })).toHaveAccessibleDescription(held);
+    expect(
+      screen.getByRole("button", { name: "Publish 1 document" }),
+    ).toHaveAccessibleDescription(held);
     const pane = screen.getByRole("region", { name: "A.pdf" });
     const save = within(pane).getByRole("button", { name: "Save and next" });
     expect(save).toHaveAccessibleDescription(held);
     await userEvent.click(save);
     expect(state.submit).not.toHaveBeenCalled();
-    expect(within(pane).getByRole("button", { name: "Save all the rest" })).toBeDisabled();
+    expect(
+      within(pane).getByRole("button", { name: "Save all the rest" }),
+    ).toBeDisabled();
     // A retried upload is a paid write too.
-    await userEvent.click(screen.getByRole("button", { name: "More for B.pdf" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for B.pdf" }),
+    );
     expect(screen.getByRole("menuitem", { name: /Try again/ })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -276,7 +318,12 @@ describe("the files", () => {
 
   it("lets the list fill the room beside the one in hand, so no band is left on the right", () => {
     state.items = [
-      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
+      {
+        id: "q1",
+        file: file("A.pdf"),
+        status: "ready",
+        prepared: { pageCount: 1 },
+      },
     ];
     state.currentId = "q1";
     render(<BackworkUploadPage />);
@@ -291,7 +338,12 @@ describe("the files", () => {
   it("keeps the list and the pages on screen in a narrow window", () => {
     state.narrow = true;
     state.items = [
-      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
+      {
+        id: "q1",
+        file: file("A.pdf"),
+        status: "ready",
+        prepared: { pageCount: 1 },
+      },
     ];
     state.currentId = "q1";
     render(<BackworkUploadPage />);
@@ -300,7 +352,9 @@ describe("the files", () => {
     // The details are a section of the same pane, under the pages.
     const details = screen.getByRole("region", { name: "A.pdf" });
     expect(details.tagName).toBe("SECTION");
-    expect(within(details).getByRole("button", { name: "Save and next" })).toBeInTheDocument();
+    expect(
+      within(details).getByRole("button", { name: "Save and next" }),
+    ).toBeInTheDocument();
   });
 
   it("says when it can't check the role, with Try again", async () => {
@@ -318,7 +372,11 @@ describe("the files", () => {
 describe("a saved draft", () => {
   it("opens beside the list, and saves a field when it loses focus", async () => {
     state.drafts = [
-      draft("d1", { title: "Quiz 4", department_code: "MATH", ai_filled: ["department_code"] }),
+      draft("d1", {
+        title: "Quiz 4",
+        department_code: "MATH",
+        ai_filled: ["department_code"],
+      }),
     ];
     render(<BackworkUploadPage />);
     await userEvent.click(screen.getByRole("button", { name: "Quiz 4" }));
@@ -330,7 +388,9 @@ describe("a saved draft", () => {
     await userEvent.clear(department);
     await userEvent.type(department, "STAT");
     await userEvent.tab();
-    expect(state.save).toHaveBeenCalledWith(["d1"], { department_code: "STAT" });
+    expect(state.save).toHaveBeenCalledWith(["d1"], {
+      department_code: "STAT",
+    });
   });
 
   it("asks for a page check before it can be published", async () => {
@@ -339,9 +399,9 @@ describe("a saved draft", () => {
     expect(
       screen.getByText(/1 draft was saved without opening it/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Publish" })).toHaveAccessibleDescription(
-      "Drafts not checked",
-    );
+    expect(
+      screen.getByRole("button", { name: "Publish" }),
+    ).toHaveAccessibleDescription("Drafts not checked");
     await userEvent.click(screen.getByRole("button", { name: "Final" }));
     await userEvent.click(screen.getByRole("button", { name: "Check pages" }));
     expect(state.setCheckingId).toHaveBeenCalledWith("d1");
@@ -355,7 +415,9 @@ describe("Select", () => {
     state.selected = new Set(["d1"]);
     state.publishTargets = ["d1"];
     render(<BackworkUploadPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Publish 2 documents" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Publish 2 documents" }),
+    );
     expect(state.publish).toHaveBeenCalledWith(["d1", "d2"]);
   });
 
@@ -366,11 +428,15 @@ describe("Select", () => {
     render(<BackworkUploadPage />);
     await userEvent.click(screen.getByRole("button", { name: "Select" }));
     const pane = screen.getByRole("region", { name: "2 selected" });
-    await userEvent.click(within(pane).getByRole("button", { name: /^Semester/ }));
+    await userEvent.click(
+      within(pane).getByRole("button", { name: /^Semester/ }),
+    );
     await userEvent.click(screen.getByRole("option", { name: "Fall" }));
     await userEvent.click(within(pane).getByRole("button", { name: "Apply" }));
     expect(state.save).toHaveBeenCalledWith(["d1", "d2"], { semester: "Fall" });
-    expect(screen.getByRole("button", { name: "Publish 2 selected" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Publish 2 selected" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -389,7 +455,9 @@ describe("a file that isn't a PDF (#7835)", () => {
     render(<BackworkUploadPage />);
     await pick([word("Exam 2.docx"), file("Quiz.pdf")]);
     expect(state.addCollected).toHaveBeenCalledWith(
-      expect.objectContaining({ files: [expect.objectContaining({ name: "Quiz.pdf" })] }),
+      expect.objectContaining({
+        files: [expect.objectContaining({ name: "Quiz.pdf" })],
+      }),
     );
     await vi.waitFor(() =>
       expect(state.confirmUpload).toHaveBeenCalledWith(
@@ -402,7 +470,9 @@ describe("a file that isn't a PDF (#7835)", () => {
         }),
       ),
     );
-    expect(state.confirmUpload.mock.calls[0]![0].document_variant).toBeUndefined();
+    expect(
+      state.confirmUpload.mock.calls[0]![0].document_variant,
+    ).toBeUndefined();
   });
 
   it("sends them one at a time, holding each until it is saved", async () => {
@@ -417,22 +487,30 @@ describe("a file that isn't a PDF (#7835)", () => {
     state.requestUpload.mockImplementationOnce(() => first);
     render(<BackworkUploadPage />);
     await pick([word("A.docx"), word("B.docx"), word("C.docx")]);
-    await vi.waitFor(() => expect(state.requestUpload).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(state.requestUpload).toHaveBeenCalledTimes(1),
+    );
     expect(state.held.size).toBe(1);
     answer(signed);
-    await vi.waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() =>
+      expect(state.confirmUpload).toHaveBeenCalledTimes(3),
+    );
     expect(state.requestUpload).toHaveBeenCalledTimes(3);
     await vi.waitFor(() => expect(state.held.size).toBe(0));
   });
 
   it("files nothing once the chapter or account changed", async () => {
     state.guard.mockRejectedValue(
-      new MemberFacingError("You switched chapters or accounts, so this one wasn't uploaded."),
+      new MemberFacingError(
+        "You switched chapters or accounts, so this one wasn't uploaded.",
+      ),
     );
     render(<BackworkUploadPage />);
     await pick([word("Exam 2.docx")]);
     expect(
-      await screen.findByText("You switched chapters or accounts, so this one wasn't uploaded."),
+      await screen.findByText(
+        "You switched chapters or accounts, so this one wasn't uploaded.",
+      ),
     ).toBeInTheDocument();
     expect(state.requestUpload).not.toHaveBeenCalled();
     expect(state.confirmUpload).not.toHaveBeenCalled();
@@ -445,7 +523,9 @@ describe("a file that isn't a PDF (#7835)", () => {
     ];
     render(<BackworkUploadPage />);
     expect(screen.getByText("Copy not picked")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Publish 1 document" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Publish 1 document" }),
+    );
     expect(state.publish).toHaveBeenCalledWith(["d1"]);
   });
 
@@ -464,8 +544,12 @@ describe("a file that isn't a PDF (#7835)", () => {
       screen.getByRole("button", { name: "More for Exam 2.docx" }),
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Try again" }));
-    await vi.waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(screen.queryByText("Exam 2.docx")).toBeNull());
+    await vi.waitFor(() =>
+      expect(state.confirmUpload).toHaveBeenCalledTimes(2),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByText("Exam 2.docx")).toBeNull(),
+    );
   });
 
   it("turns away a type Backwork doesn't take, without sending it", async () => {
@@ -473,8 +557,12 @@ describe("a file that isn't a PDF (#7835)", () => {
     const input = screen.getByTestId("backwork-file-input") as HTMLInputElement;
     await userEvent
       .setup({ applyAccept: false })
-      .upload(input, [new File(["x"], "tool.exe", { type: "application/x-msdownload" })]);
-    expect(await screen.findByText("Unsupported file type")).toBeInTheDocument();
+      .upload(input, [
+        new File(["x"], "tool.exe", { type: "application/x-msdownload" }),
+      ]);
+    expect(
+      await screen.findByText("Unsupported file type"),
+    ).toBeInTheDocument();
     expect(state.requestUpload).not.toHaveBeenCalled();
   });
 });

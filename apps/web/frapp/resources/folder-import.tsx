@@ -3,6 +3,7 @@
 import {
   memo,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,12 +16,14 @@ import {
   RESOURCES_WORDS,
   UPLOAD_WORDS,
   documentTypeRows,
+  mayUploadDocuments,
   putSignedUpload,
   useConfirmDocumentUploads,
   useDocumentTypes,
   useDocuments,
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
+  useResourcesData,
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
@@ -49,6 +52,9 @@ import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import { useAddress } from "../shell/use-address";
+import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
@@ -142,18 +148,38 @@ const keepAll = () => true;
  * folder picker. Comparable apps: Google Drive's and Dropbox's folder
  * upload, and Box's and M-Files' review of suggested metadata in sets.
  */
-export function FolderImportPane({
+export function ImportRecord() {
+  return useDocumentsOpen() ? (
+    <OpenImport />
+  ) : (
+    <OpeningForm heading={W.title} />
+  );
+}
+
+function OpenImport() {
+  const { finish } = useAddress();
+  const data = useResourcesData();
+  const opens = mayUploadDocuments(data.viewer);
+  useLeaveUnopened(!opens);
+  return data.index && opens ? (
+    <FolderImportPane data={data} onDone={() => finish()} />
+  ) : (
+    <WaitingForLibrary heading={W.title} data={data} />
+  );
+}
+
+function FolderImportPane({
   data,
-  onBack,
+  onDone,
 }: {
   data: ResourcesData;
-  onBack: () => void;
+  onDone: () => void;
 }) {
   // It looks for copies among every file, so it opens once they are all here.
   const every = useDocuments({ minutes: true });
   if (every.data) {
     return (
-      <FolderImportForm data={data} library={every.data} onBack={onBack} />
+      <FolderImportForm data={data} library={every.data} onDone={onDone} />
     );
   }
   return (
@@ -163,11 +189,7 @@ export function FolderImportPane({
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => event.preventDefault()}
     >
-      <PaneHeader
-        title={W.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
-        compact
-      />
+      <PaneHeader title={W.title} compact />
       <PaneBody>
         {every.isError ? (
           <ErrorCard
@@ -215,12 +237,12 @@ function DropArea({
 function FolderImportForm({
   data,
   library,
-  onBack,
+  onDone,
 }: {
   data: ResourcesData;
   /** Every file, to find the likely copies by. */
   library: readonly ResourceDocumentRow[];
-  onBack: () => void;
+  onDone: () => void;
 }) {
   const { hold } = usePaidWriteHold();
   const requestUrls = useRequestDocumentUploadUrls();
@@ -317,11 +339,11 @@ function FolderImportForm({
   ).length;
   const empty = view.rows.length === 0 && view.leftOut.length === 0;
 
-  /** Done, or Back from a finished import: it goes; one uploading stays. */
-  const leave = () => {
+  // Left once it is finished, however it is left: it goes. One uploading stays.
+  const onLeft = useEffectEvent(() => {
     if (run && view.applied && pending === 0) setFolderImport(chapterId, null);
-    onBack();
-  };
+  });
+  useEffect(() => () => onLeft(), []);
   const startOver = () => {
     if (run && pending === 0) setFolderImport(chapterId, null);
   };
@@ -349,7 +371,7 @@ function FolderImportForm({
   let action = null;
   if (view.applied) {
     action = (
-      <Button label={W.done} variant="main" size="small" onClick={leave} />
+      <Button label={W.done} variant="main" size="small" onClick={onDone} />
     );
   } else if (!empty && run) {
     action = (
@@ -377,12 +399,7 @@ function FolderImportForm({
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <PaneHeader
-        title={W.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack: leave }}
-        compact
-        action={action}
-      />
+      <PaneHeader title={W.title} compact action={action} />
       <PaneBody className="fr:gap-4">
         {empty ? (
           <DropArea

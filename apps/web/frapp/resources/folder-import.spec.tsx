@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -21,6 +15,7 @@ const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
     hold: null as string | null,
     typesFailed: false,
     every: {} as object,
+    data: {} as object,
   },
 }));
 
@@ -32,6 +27,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
     useInvalidateDocuments: () => mockInvalidate,
     useDocuments: () => state.every,
+    useResourcesData: () => state.data,
     useDocumentTypes: () =>
       state.typesFailed
         ? { data: undefined, isSuccess: false, isError: true }
@@ -44,8 +40,15 @@ vi.mock("@repo/hooks", async (importOriginal) => {
           },
   };
 });
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({
+    access: { permissions: [], enabledModules: {} },
+    places: new Set(),
+  }),
 }));
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u-1" }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -63,7 +66,8 @@ vi.mock("@/lib/stores/chapter-store", () => {
   return { useChapterStore };
 });
 
-const { FolderImportPane } = await import("./folder-import");
+const { ImportRecord } = await import("./folder-import");
+const { inShell } = await import("@/tests/in-shell");
 const { setFolderImport } =
   await import("@/lib/documents/folder-import-session");
 
@@ -83,12 +87,22 @@ const DATA = resourcesDataFixture({
 
 beforeEach(() => {
   state.every = { data: [] };
+  state.data = DATA;
 });
 
-function draw(onBack = vi.fn()) {
-  render(<FolderImportPane data={DATA} onBack={onBack} />);
-  return onBack;
-}
+/** The pane beside Resources, where a link to it opens. */
+const draw = () =>
+  inShell({
+    at: "/documents?panel=import",
+    draw: ({ address }) =>
+      address === "/documents" ? <p>The files</p> : <ImportRecord />,
+  });
+const closed = () =>
+  waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Import a folder" }),
+    ).toBeNull(),
+  );
 
 function pick(files: File[]) {
   fireEvent.change(screen.getByTestId("folder-import-folder"), {
@@ -182,8 +196,8 @@ describe("Import a folder", () => {
     expect(type).toHaveTextContent("Bylaws");
   });
 
-  it("imports what's kept with the edits, then Done goes back", async () => {
-    const onBack = draw();
+  it("imports what's kept with the edits, then Done closes it", async () => {
+    draw();
     pick([
       picked("Drop/Governance/bylaws.pdf", "a"),
       picked("Drop/notes.pdf", "b"),
@@ -211,7 +225,8 @@ describe("Import a folder", () => {
       document_type: "Bylaws",
     });
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onBack).toHaveBeenCalled();
+    await closed();
+    expect(screen.getByText("The files")).toBeInTheDocument();
   });
 
   it("names a file the server refused, and tries it again", async () => {
@@ -245,13 +260,16 @@ describe("Import a folder", () => {
     );
   });
 
-  it("keeps a review when Back leaves it", async () => {
+  it("keeps a review when it is closed", async () => {
     draw();
     pick([picked("Drop/notes.pdf", "b")]);
     await waitFor(() =>
       expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close Import a folder" }),
+    );
+    await closed();
     // Drawn again, as Resources draws it when the address comes back.
     draw();
     expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);
@@ -259,9 +277,9 @@ describe("Import a folder", () => {
 });
 
 describe("before every file is here to look for copies in (#7680)", () => {
-  it("draws where a folder goes, its buttons grey, and its way back", async () => {
+  it("draws where a folder goes, its buttons grey", () => {
     state.every = { isError: false };
-    const onBack = draw();
+    draw();
     expect(
       screen.getByRole("heading", { name: "Import a folder" }),
     ).toBeInTheDocument();
@@ -272,8 +290,6 @@ describe("before every file is here to look for copies in (#7680)", () => {
         "true",
       );
     }
-    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
-    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it("says they didn't load, with Try again", async () => {

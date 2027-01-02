@@ -9,7 +9,7 @@ import {
   type OpenRecord,
   type RecordKind,
 } from "./opens-as";
-import { rootOf, underWindow, type Screen } from "./screen";
+import { rootOf, screenIn, underWindow, type Screen } from "./screen";
 import {
   addressIn,
   closeAt,
@@ -117,6 +117,20 @@ export function useOpenRecord(): OpenRecord | null {
     () => (address === null ? null : recordAt(address)),
     [address],
   );
+}
+
+/**
+ * The address of the page this one was opened over as it opened, `null` for
+ * a place, and for a link from outside, which was pressed on no page of ours.
+ */
+export function useOpenedOver(): string | null {
+  const screen = useContext(ScreenContext);
+  const key = useContext(PaneKeyContext);
+  const [over] = useState(() => {
+    const here = screen && key !== null ? screenIn(screen, key) : null;
+    return here && !here.alone ? (here.over?.address ?? null) : null;
+  });
+  return over;
 }
 
 /** The record a form changes, where that is what is open. */

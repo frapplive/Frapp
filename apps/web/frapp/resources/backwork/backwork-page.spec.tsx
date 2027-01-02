@@ -186,7 +186,7 @@ describe("the classes", () => {
     expect(first).toHaveTextContent("Midterm 2");
     expect(first).toHaveTextContent("MATH 1010 · Fall 2025 · Student Copy");
     expect(
-      within(first!).getByRole("button", { name: /, Redacted$/ }),
+      within(first!).getByRole("link", { name: /, Redacted$/ }),
     ).toBeInTheDocument();
     // No zip until something narrows the list.
     expect(screen.queryByRole("button", { name: /as a zip/ })).toBeNull();
@@ -199,7 +199,10 @@ describe("the classes", () => {
       file({ department_id: "d-math", course_number: String(1000 + i) }),
     );
     draw();
-    const cards = () => screen.getAllByRole("link", { name: /^MATH/ });
+    const cards = () =>
+      screen
+        .getAllByRole("link", { name: /^MATH/ })
+        .filter((link) => link.getAttribute("href")!.includes("class="));
     expect(cards()).toHaveLength(24);
     await userEvent.click(screen.getByRole("button", { name: "Show all 30" }));
     expect(cards()).toHaveLength(30);
@@ -350,7 +353,7 @@ describe("a search", () => {
     expect(rows("Files")).toHaveLength(60);
   });
 
-  it("saves a file in a tab opened by the press", async () => {
+  it("saves a file from its menu, in a tab opened by the press", async () => {
     const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
     const open = vi
       .spyOn(window, "open")
@@ -359,7 +362,10 @@ describe("a search", () => {
       downloadUrl: "https://files.test/a",
     });
     draw();
-    await userEvent.click(screen.getByRole("button", { name: /^Midterm 2/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Midterm 2" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Download" }));
     expect(open).toHaveBeenCalledWith("", "_blank");
     await vi.waitFor(() =>
       expect(tab.location.href).toBe("https://files.test/a"),

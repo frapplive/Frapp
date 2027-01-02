@@ -18,7 +18,6 @@ import {
   type OpeningRecord,
 } from "@repo/hooks/file-opened";
 import { space, timing } from "@repo/theme/tokens";
-import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -69,7 +68,11 @@ function useFileZoom(
    */
   fitCap: boolean,
 ) {
-  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const { ref, width: now } = useElementWidth<HTMLDivElement>();
+  // None while the pane is out of sight: the file keeps its size, and the
+  // place being read, until it is back.
+  const [width, setWidth] = useState(now);
+  if (now && now !== width) setWidth(now);
   const [zoom, setZoom] = useState<Zoom>("fit");
   const anchor = useRef<{ top: number; left: number } | null>(null);
   const room = width === null ? null : Math.max(width - FIT_GUTTER, 0);
@@ -150,7 +153,7 @@ function useFileZoom(
 }
 
 /**
- * The floating control over the file (R4File): page, zoom, fit, full width.
+ * The floating control over the file (R4File): page, zoom, fit.
  * A solid floating layer, not glass: it sits over the file itself, mostly a
  * white page, where glass's thin fill left its words without contrast
  * (glass is for chrome over the wash, `packages/ui/src/glass`).
@@ -161,12 +164,9 @@ function FileControls({
   fit,
   onZoom,
   onStep,
-  fillsWindow = false,
 }: {
   /** "Page 1 of 2", for a PDF. */
   page?: string;
-  /** It has the whole window already, so there is no Full width. */
-  fillsWindow?: boolean;
   zoom: Zoom;
   fit: number;
   onZoom: (zoom: Zoom) => void;
@@ -231,21 +231,7 @@ function FileControls({
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
       />
-      {fillsWindow ? null : <FullWidth />}
     </div>
-  );
-}
-
-function FullWidth() {
-  const { wide, setWide } = useShellWide();
-  return (
-    <IconButton
-      symbol={wide ? "collapsePane" : "expandPane"}
-      label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
-      size="small"
-      aria-pressed={wide}
-      onClick={() => setWide(!wide)}
-    />
   );
 }
 
@@ -332,8 +318,8 @@ type PdfState =
 
 /**
  * A PDF, every page in one column (R4File). It is opened once with pdf.js and
- * kept in memory while the viewer is open: scrolling, zooming, Fit and Full
- * width all draw from that, never fetching it again. A large one comes in
+ * kept in memory while the viewer is open: scrolling, zooming and a pane made
+ * larger all draw from that, never fetching it again. A large one comes in
  * pieces, so its first page shows before the rest is here (`openPdf`). Each
  * page has its room from the start, and only the pages near the view are
  * drawn, at the zoom times the screen's density; a page that scrolls far away
@@ -690,7 +676,6 @@ function PdfPages({
             Math.min(page, sizes.length),
             sizes.length,
           )}
-          fillsWindow={fillsWindow}
           zoom={view.zoom}
           fit={view.fit}
           onZoom={view.zoomTo}
