@@ -427,12 +427,14 @@ describe("a folder of files", () => {
     expect(screen.getByRole("region", { name: "For all" })).toBeVisible();
   });
 
-  it("covers what is dragged across, and uncovers what is pressed", async () => {
+  it("covers what is dragged across, moves a box, and uncovers what is pressed", async () => {
     draw();
     const page = await screen.findByTestId("page-boxes");
     page.getBoundingClientRect = () =>
       ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect;
-    page.setPointerCapture = () => undefined;
+    let caught = false;
+    page.setPointerCapture = () => void (caught = true);
+    page.hasPointerCapture = () => caught;
     const drag = (type: string, x: number, y: number) =>
       fireEvent(
         page,
@@ -452,6 +454,13 @@ describe("a folder of files", () => {
     // The page is drawn at half its size.
     expect(open().boxes).toEqual({
       1: [{ x: 20, y: 20, width: 100, height: 20 }],
+    });
+    caught = false;
+    drag("pointerdown", 20, 15);
+    drag("pointermove", 70, 115);
+    drag("pointerup", 70, 115);
+    expect(open().boxes).toEqual({
+      1: [{ x: 120, y: expect.closeTo(220), width: 100, height: 20 }],
     });
     await userEvent.click(screen.getByRole("button", { name: "Uncover" }));
     expect(open().boxes[1]).toEqual([]);

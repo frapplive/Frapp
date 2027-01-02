@@ -1,22 +1,12 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
-import {
-  MIN_BOX_SIZE,
-  boxFromCorners,
-  clampBox,
-  type Box,
-} from "@repo/redact/geometry";
+import { dragBox, type Box } from "@repo/redact/geometry";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { cn } from "../../ui/cn";
 import type { PdfPageSize } from "../../ui/pdf";
-
-type Point = { x: number; y: number };
-
-/** A finger swiped along a name covers a line this tall, in page units. */
-const SWIPE_HEIGHT = 16;
 
 const share = (value: number, total: number) => `${(value / total) * 100}%`;
 const placeOf = (box: Box, { width, height }: PdfPageSize) => ({
@@ -26,10 +16,13 @@ const placeOf = (box: Box, { width, height }: PdfPageSize) => ({
   height: share(box.height, height),
 });
 
+/** A press that travels less than this, in screen pixels, is still a press. */
+const PRESS_SLACK = 4;
+
 /**
- * The names covered on one page: drag across something to cover it, press a
- * box to take it off. A finger covers by swiping sideways, so a page still
- * scrolls up and down under it.
+ * The names covered on one page: drag across something to cover it, drag a
+ * box to move it, press one to take it off. A finger covers by swiping
+ * sideways, so a page still scrolls up and down under it.
  */
 export function PageBoxes({
   size,
@@ -40,34 +33,28 @@ export function PageBoxes({
   boxes: readonly Box[];
   onChange: (boxes: Box[]) => void;
 }) {
-  const start = useRef<Point | null>(null);
-  const [drawing, setDrawing] = useState<Box | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState<ReturnType<typeof dragBox>>(null);
 
-  const pointOf = (event: PointerEvent<HTMLElement>): Point => {
-    const at = event.currentTarget.getBoundingClientRect();
-    return {
-      x: ((event.clientX - at.left) / at.width) * size.width,
-      y: ((event.clientY - at.top) / at.height) * size.height,
-    };
-  };
-  const boxTo = (event: PointerEvent<HTMLElement>, from: Point): Box => {
-    const box = boxFromCorners(from, pointOf(event));
-    const short = event.pointerType === "touch" && box.height < SWIPE_HEIGHT;
-    return clampBox(
-      short
-        ? {
-            ...box,
-            y: box.y - (SWIPE_HEIGHT - box.height) / 2,
-            height: SWIPE_HEIGHT,
-          }
-        : box,
-      size.width,
-      size.height,
+  const dragTo = (event: PointerEvent<HTMLElement>) => {
+    const page = event.currentTarget.getBoundingClientRect();
+    const at = (x: number, y: number) => ({
+      x: ((x - page.left) / page.width) * size.width,
+      y: ((y - page.top) / page.height) * size.height,
+    });
+    return dragBox(
+      boxes,
+      [
+        at(start.current!.x, start.current!.y),
+        at(event.clientX, event.clientY),
+      ],
+      size,
+      event.pointerType === "touch",
     );
   };
   const stop = () => {
     start.current = null;
-    setDrawing(null);
+    setDrag(null);
   };
 
   return (
@@ -75,26 +62,29 @@ export function PageBoxes({
       data-testid="page-boxes"
       className="fr:absolute fr:inset-0 fr:cursor-crosshair fr:touch-pan-y fr:select-none"
       onPointerDown={(event) => {
-        // A box under the pointer takes its own press.
-        if (event.button !== 0 || event.target !== event.currentTarget) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        start.current = pointOf(event);
+        if (event.button !== 0) return;
+        start.current = { x: event.clientX, y: event.clientY };
       }}
       onPointerMove={(event) => {
-        if (start.current) setDrawing(boxTo(event, start.current));
-      }}
-      onPointerUp={(event) => {
         const from = start.current;
         if (!from) return;
-        stop();
-        const box = boxTo(event, from);
-        if (box.width >= MIN_BOX_SIZE && box.height >= MIN_BOX_SIZE) {
-          onChange([...boxes, box]);
+        const { currentTarget: page, pointerId, clientX, clientY } = event;
+        if (!page.hasPointerCapture(pointerId)) {
+          // Until it is a drag, a box under the pointer keeps its press.
+          const far = Math.hypot(clientX - from.x, clientY - from.y);
+          if (far < PRESS_SLACK) return;
+          page.setPointerCapture(pointerId);
         }
+        setDrag(dragTo(event));
+      }}
+      onPointerUp={(event) => {
+        const done = drag && dragTo(event);
+        stop();
+        if (done) onChange([...done.rest, done.box]);
       }}
       onPointerCancel={stop}
     >
-      {boxes.map((box, at) => (
+      {(drag?.rest ?? boxes).map((box, at) => (
         <HoverWord key={at} word={W.uncover}>
           <button
             type="button"
@@ -108,9 +98,9 @@ export function PageBoxes({
           />
         </HoverWord>
       ))}
-      {drawing ? (
+      {drag ? (
         <span
-          style={placeOf(drawing, size)}
+          style={placeOf(drag.box, size)}
           className="fr:pointer-events-none fr:absolute fr:bg-redaction fr:outline-2 fr:outline-focus"
         />
       ) : null}

@@ -54,6 +54,47 @@ export function boxesIntersect(a: Box, b: Box, margin = 0): boolean {
   );
 }
 
+/** A finger swiped along a name covers a line this tall, in page units. */
+const SWIPE_HEIGHT = 16;
+
+/**
+ * A drag over a page: one that starts on a box moves it, and any other covers
+ * what it passes over. Null for one too short to have meant either.
+ */
+export function dragBox(
+  boxes: readonly Box[],
+  [from, to]: readonly [{ x: number; y: number }, { x: number; y: number }],
+  size: { width: number; height: number },
+  /** A finger's path along a name is a line with no height of its own. */
+  swipe: boolean,
+): { box: Box; rest: Box[] } | null {
+  const held = boxes.find((box) =>
+    boxesIntersect(box, { ...from, width: 0, height: 0 }),
+  );
+  if (held) {
+    const along = (at: number, by: number, room: number) =>
+      Math.min(Math.max(at + by, 0), Math.max(room, 0));
+    return {
+      box: {
+        ...held,
+        x: along(held.x, to.x - from.x, size.width - held.width),
+        y: along(held.y, to.y - from.y, size.height - held.height),
+      },
+      rest: boxes.filter((box) => box !== held),
+    };
+  }
+  const drawn = boxFromCorners(from, to);
+  const short = swipe ? Math.max(0, SWIPE_HEIGHT - drawn.height) : 0;
+  const box = clampBox(
+    { ...drawn, y: drawn.y - short / 2, height: drawn.height + short },
+    size.width,
+    size.height,
+  );
+  return box.width < MIN_BOX_SIZE || box.height < MIN_BOX_SIZE
+    ? null
+    : { box, rest: [...boxes] };
+}
+
 /** The boxes with more added, one that lands on others taking them in. */
 export function joinBoxes<B extends Box>(
   boxes: readonly B[],

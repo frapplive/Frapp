@@ -448,6 +448,21 @@ describe("one file, opened", () => {
     expect(boxes()[1]).toHaveLength(1);
     expect(boxes()[1]![0]!.width).toBeGreaterThan(boxes()[1]![0]!.height);
     expect(layer()).toHaveLength(0);
+
+    // Armed again, a drag from a box moves it.
+    const [before] = boxes()[1]!;
+    await act(async () => cover().onPress());
+    const again = tree!.root.findAll(
+      ({ props }) => props.gesture?.config?.maxPointers === 1,
+    )[0]!.props.gesture;
+    const down = { x: 200, y: 160, translationX: 0, translationY: 60 };
+    act(() => again.handlers.onEnd(down));
+    expect(boxes()[1]).toHaveLength(1);
+    expect(boxes()[1]![0]).toMatchObject({
+      x: before!.x,
+      width: before!.width,
+    });
+    expect(boxes()[1]![0]!.y).toBeGreaterThan(before!.y);
   });
 
   it("looks right from the bar, then opens the next one to check", async () => {

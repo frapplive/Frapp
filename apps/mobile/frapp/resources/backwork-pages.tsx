@@ -9,13 +9,7 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useQuery } from "@tanstack/react-query";
 import { BACKWORK_UPLOAD_WORDS as W, RESOURCES_WORDS } from "@repo/hooks";
-import {
-  MIN_BOX_SIZE,
-  boxFromCorners,
-  clampBox,
-  type Box,
-  type BoxesByPage,
-} from "@repo/redact/geometry";
+import { dragBox, type Box, type BoxesByPage } from "@repo/redact/geometry";
 import type { PageSize } from "@repo/redact/page-asks";
 import { color, opacity, space } from "@repo/theme/phone";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -33,9 +27,6 @@ const READ = { gcTime: 0, staleTime: Infinity, retry: false } as const;
 /** Pages drawn this many screens above and below the one in sight. */
 const SCREENS_NEAR = 2;
 
-/** A finger swiped along a name covers a line this tall, in page units. */
-const SWIPE_HEIGHT = 16;
-
 /** What covers names on the pages, for a file it can be done on. */
 export type Covering = {
   boxes: BoxesByPage;
@@ -43,7 +34,7 @@ export type Covering = {
   onChange: (page: number, boxes: Box[]) => void;
   /** One was taken off, which a stray touch can do. */
   onUncovered: (page: number, before: Box[]) => void;
-  /** The next drag covers what it passes over. */
+  /** The next drag covers what it passes over, or moves the box it starts on. */
   drawing: boolean;
   onDrawn: () => void;
 };
@@ -195,7 +186,7 @@ function Page({
 
 const NONE: Box[] = [];
 
-/** The names covered on one page, and the drag that covers another. */
+/** The names covered on one page, and the drag that covers another or moves one. */
 function Boxes({
   number,
   size,
@@ -209,39 +200,33 @@ function Boxes({
 }) {
   const boxes = all[number] ?? NONE;
   const scale = width / size.width;
-  const [drawn, setDrawn] = useState<Box | null>(null);
-  const drag = useMemo(() => {
-    const boxOf = (event: {
+  const [drag, setDrag] = useState<ReturnType<typeof dragBox>>(null);
+  const pan = useMemo(() => {
+    const dragOf = (event: {
       x: number;
       y: number;
       translationX: number;
       translationY: number;
-    }): Box => {
+    }) => {
       const to = { x: event.x / scale, y: event.y / scale };
       const from = {
         x: to.x - event.translationX / scale,
         y: to.y - event.translationY / scale,
       };
-      const box = boxFromCorners(from, to);
-      const short = Math.max(0, SWIPE_HEIGHT - box.height);
-      return clampBox(
-        { ...box, y: box.y - short / 2, height: box.height + short },
-        size.width,
-        size.height,
-      );
+      return dragBox(boxes, [from, to], size, true);
     };
     return Gesture.Pan()
       .minDistance(1)
       .maxPointers(1)
       .runOnJS(true)
-      .onUpdate((event) => setDrawn(boxOf(event)))
+      .onUpdate((event) => setDrag(dragOf(event)))
       .onEnd((event) => {
-        const box = boxOf(event);
-        if (box.width < MIN_BOX_SIZE) return;
-        onChange(number, [...boxes, box]);
+        const done = dragOf(event);
+        if (!done) return;
+        onChange(number, [...done.rest, done.box]);
         onDrawn();
       })
-      .onFinalize(() => setDrawn(null));
+      .onFinalize(() => setDrag(null));
   }, [scale, size, boxes, number, onChange, onDrawn]);
 
   const place = (box: Box) => ({
@@ -252,7 +237,7 @@ function Boxes({
   });
   return (
     <>
-      {boxes.map((box, at) => (
+      {(drag?.rest ?? boxes).map((box, at) => (
         <Pressable
           key={at}
           {...pressTag("Uncover name")}
@@ -274,13 +259,13 @@ function Boxes({
         />
       ))}
       {drawing ? (
-        <GestureDetector gesture={drag}>
+        <GestureDetector gesture={pan}>
           <View
             testID="cover-layer"
             collapsable={false}
             style={StyleSheet.absoluteFill}
           >
-            {drawn ? <View style={[styles.box, place(drawn)]} /> : null}
+            {drag ? <View style={[styles.box, place(drag.box)]} /> : null}
           </View>
         </GestureDetector>
       ) : null}

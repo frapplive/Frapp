@@ -50,7 +50,7 @@ What someone changing backwork has to know and can't get from the code or the te
 
 ## PDF Redaction
 - A flattened page is an image with the boxes burned in, because a box laid over a PDF leaves the text under it selectable.
-- Names, emails and ID numbers are covered without anyone asking, and a person can uncover one or cover another. On anything but an exam, quiz, homework or lab only members' own names are, because a name on a slide is usually the professor's.
+- Names, emails and ID numbers are covered without anyone asking, and a person can uncover one, move it or cover another. On anything but an exam, quiz, homework or lab only members' own names are, because a name on a slide is usually the professor's.
 - A Student Copy, or any PDF with a box, is always flattened on the member's own device, and no path uploads its original.
 - A file that isn't a PDF can't be covered on the device, so it can't be a Student Copy.
 - A text item that touches a box is left out of the search layer whole, because a box that clips a name must drop the whole name.

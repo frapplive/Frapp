@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   BACKWORK_UPLOAD_WORDS as W,
+  RESOURCES_WORDS,
   type BackworkCourseFields,
   type BackworkPill,
 } from "@repo/hooks";
@@ -103,6 +104,7 @@ function Workspace({
       ? [
           {
             label: W.addFiles,
+            track: "Add backwork files",
             icon: "document" as const,
             onSelect: add(pickBackworkFiles),
           },
@@ -110,6 +112,7 @@ function Workspace({
       : []),
     {
       label: W.addPhotos,
+      track: "Add backwork photos",
       icon: "photo" as const,
       onSelect: add(pickBackworkPhotos),
     },
@@ -125,12 +128,14 @@ function Workspace({
           ? {
               main: {
                 label: first!.label,
+                track: first!.track,
                 unmet: hold,
                 onPress: () => void first!.onSelect(),
               },
               options: second && [
                 {
                   label: second.label,
+                  track: second.track,
                   symbol: second.icon,
                   unmet: hold,
                   onPress: () => void second.onSelect(),
@@ -427,7 +432,7 @@ function FileRow({
       }
       onOpen={picking ? pick : open}
       onHold={pick}
-      spokenActions={[{ label: W.select(title), onSelect: pick }]}
+      spokenActions={[{ label: RESOURCES_WORDS.select, onSelect: pick }]}
       trailing={<RowEnd row={row} upload={upload} onOpen={open} />}
     />
   );

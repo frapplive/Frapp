@@ -912,6 +912,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/backwork/upload",
     params: Object.values(P.backworkUpload),
+    ids: [P.backworkUpload.file],
+    frappMissing: {
+      [P.backworkUpload.file]:
+        "An upload is open only on the device its files are on.",
+    },
     phone: null,
   },
   { path: "/affiliations", params: [], phone: null },
