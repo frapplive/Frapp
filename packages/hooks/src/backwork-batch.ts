@@ -23,6 +23,7 @@ import {
 import type { BackworkCourseFields } from "./backwork-fields";
 import { guessFromPath, numberInTitle } from "./backwork-file-name";
 import { MemberFacingError, errorCopy } from "./error-copy";
+import { limit } from "./limit";
 import { signedUploadTimeoutMs } from "./put-signed-upload";
 import { waitOutRateLimit } from "./rate-limit-waits";
 import { createBatcher } from "./upload-batcher";
@@ -1567,22 +1568,4 @@ function chunks<T>(all: readonly T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(all.length / size) }, (_, at) =>
     all.slice(at * size, (at + 1) * size),
   );
-}
-
-/** Runs at most `most` at once, the rest in the order they came. */
-function limit(most: number): <T>(work: () => Promise<T>) => Promise<T> {
-  let running = 0;
-  const waiting: (() => void)[] = [];
-  return async (work) => {
-    if (running >= most) await new Promise<void>((go) => waiting.push(go));
-    else running += 1;
-    try {
-      return await work();
-    } finally {
-      // The place goes straight to the next in line.
-      const next = waiting.shift();
-      if (next) next();
-      else running -= 1;
-    }
-  };
 }

@@ -186,6 +186,35 @@ describe("trying again after the add didn't answer (#9488)", () => {
     expect(filed()).toEqual([["1/one"], ["1/one"]]);
   });
 
+  it.each([
+    ["no answer", lost],
+    ["a server that failed", { statusCode: 503, message: "" }],
+  ])(
+    "files no second copy when the try after %s is refused",
+    async (_, error) => {
+      parts.add.mockRejectedValueOnce(error);
+      const [first, later] = [photo("one"), photo("two")];
+      await expect(send([first])).rejects.toBe(error);
+
+      // Another photo is picked beside it, and the album can't hold both.
+      const full = { statusCode: 400, message: "Full" };
+      parts.add.mockRejectedValueOnce(full);
+      await expect(send([first, later])).rejects.toBe(full);
+      await send([first]);
+
+      expect(filed()).toEqual([["1/one"], ["1/one", "2/two"], ["1/one"]]);
+    },
+  );
+
+  it("sends nothing again when the album only changed", async () => {
+    const changed = { statusCode: 409, message: "Changed" };
+    parts.add.mockRejectedValueOnce(changed);
+    const picked = [photo("one")];
+    await expect(send(picked)).rejects.toBe(changed);
+    await send(picked);
+    expect(bucket).toEqual(["1/one"]);
+  });
+
   it("sends the photos again once the album refused what was up", async () => {
     parts.add.mockRejectedValueOnce({ statusCode: 400, message: "Gone" });
     const picked = [photo("one")];

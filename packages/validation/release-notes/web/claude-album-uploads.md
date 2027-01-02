@@ -1,1 +1,1 @@
-When a photo doesn't upload to an album, the others still go in.
+Adding photos to an album no longer stops when one of them doesn't upload.

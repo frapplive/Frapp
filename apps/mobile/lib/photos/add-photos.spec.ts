@@ -100,7 +100,10 @@ describe("sending photos to an album", () => {
     expect(upload).toHaveBeenCalledWith(
       picked("one.jpg"),
       expect.any(Function),
-      { previewUri: "file:///picked/one.jpg.preview" },
+      {
+        previewUri: "file:///picked/one.jpg.preview",
+        failedCopy: "Try again in a moment.",
+      },
     );
     expect(add).toHaveBeenCalledTimes(1);
     expect(add).toHaveBeenCalledWith({
@@ -249,7 +252,7 @@ describe("sending photos to an album", () => {
       image.filename === "bad.jpg"
         ? {
             status: "refused" as const,
-            reason: "Couldn't upload that photo. Try again in a moment.",
+            reason: "Try again in a moment.",
             retryable: true,
           }
         : {
@@ -285,7 +288,7 @@ describe("sending photos to an album", () => {
       status: "partial",
       count: 1,
       failed: [picked("bad.jpg")],
-      reason: "Couldn't upload that photo. Try again in a moment.",
+      reason: "Couldn't add 1 photo. Try again in a moment.",
       retryable: true,
     });
   });
@@ -344,7 +347,10 @@ describe("sending photos to an album", () => {
       },
     );
     expect(add).not.toHaveBeenCalled();
-    expect(result.status).toBe("partial");
+    expect(result).toMatchObject({
+      status: "partial",
+      reason: "Couldn't add the photos. No.",
+    });
   });
 
   it("lets a refused ticket request through for the sheet to say", async () => {

@@ -1,4 +1,5 @@
-import { statusOf } from "@repo/api-sdk";
+import { isRetryableFailure, statusOf } from "@repo/api-sdk";
+import { limit } from "./limit";
 import { batchLink } from "./pick-upload-links";
 import type {
   AddAlbumPhotosInput,
@@ -11,37 +12,21 @@ import type {
  * bitmap (about 48 MB for a 12 MP photo), so 50 at once would hold gigabytes,
  * and a phone's uplink gains nothing from fifty in parallel.
  */
-const PHOTOS_AT_ONCE = 4;
-
-/** Runs `work` over `items`, `PHOTOS_AT_ONCE` at a time, results in order. */
-async function inPool<T, R>(
-  items: readonly T[],
-  work: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const lane = async () => {
-    while (next < items.length) {
-      const at = next++;
-      results[at] = await work(items[at]!, at);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(PHOTOS_AT_ONCE, items.length) }, lane),
-  );
-  return results;
-}
+export const PHOTOS_AT_ONCE = 4;
 
 /** A photo whose bytes are up, as the add files it. */
 type UploadedPhoto = NonNullable<AddAlbumPhotosInput["uploads"]>[number];
 
 /**
- * What is up for each pick, until its add lands. An add whose answer was lost
- * may have filed its photos, so trying again files the same uploads, which the
- * API knows, and never a second copy (#9488). Keyed by the pick itself, so an
- * app hands back the one it was given.
+ * What is up for each pick. An add whose answer was lost may have filed its
+ * photos (`maybeIn`), so trying again files the same uploads, which the API
+ * knows, and never a second copy (#9488). Keyed by the pick itself, so an app
+ * hands back the one it was given.
  */
-const uploadedFor = new WeakMap<object, UploadedPhoto>();
+const uploadedFor = new WeakMap<
+  object,
+  { upload: UploadedPhoto; maybeIn: boolean }
+>();
 
 /** What an app's describe has to say of a photo; it may say more. */
 type PhotoShape = Pick<UploadedPhoto, "width" | "height" | "thumbhash">;
@@ -132,7 +117,10 @@ export async function addPhotosToAlbum<
 ): Promise<AlbumAddEnd<Photo, Why>> {
   const nothing = { count: 0, refused: null };
   const toUpload = photos.filter((photo) => !uploadedFor.has(photo));
-  const seen = await inPool(toUpload, describe);
+  const inTurn = limit(PHOTOS_AT_ONCE);
+  const seen = await Promise.all(
+    toUpload.map((photo) => inTurn(() => describe(photo))),
+  );
   if (stopped()) return nothing;
 
   const files = toUpload.map((photo, at) => file(photo, seen[at]!));
@@ -143,23 +131,31 @@ export async function addPhotosToAlbum<
       async (each: AlbumUploadFile) => (await requestTickets([each]))[0],
     ),
   );
-  const sent = await inPool(toUpload, async (photo, at) => {
+  const send = async (photo: Photo, at: number) => {
     if (stopped()) return null;
     const { width, height, thumbhash } = seen[at]!;
     const result = await upload(photo, seen[at]!, () => links[at]!(files[at]!));
     if ("why" in result) return { photo, ...result };
     uploadedFor.set(photo, {
-      storage_path: result.storagePath,
-      preview_storage_path: result.previewStoragePath,
-      width,
-      height,
-      thumbhash,
+      upload: {
+        storage_path: result.storagePath,
+        preview_storage_path: result.previewStoragePath,
+        width,
+        height,
+        thumbhash,
+      },
+      maybeIn: false,
     });
     return null;
-  });
+  };
+  const sent = await Promise.all(
+    toUpload.map((photo, at) => inTurn(() => send(photo, at))),
+  );
   if (stopped()) return nothing;
 
-  const uploads = photos.flatMap((photo) => uploadedFor.get(photo) ?? []);
+  const uploads = photos.flatMap(
+    (photo) => uploadedFor.get(photo)?.upload ?? [],
+  );
   const count = uploads.length + chatAttachmentIds.length;
   if (count > 0) {
     try {
@@ -173,10 +169,17 @@ export async function addPhotosToAlbum<
         limited_to_channel_id: limitedToChannelId,
       });
     } catch (error) {
-      // Refused, so none are in. It may be an upload that was refused (one no
-      // longer in Storage), which only sending the photo again gets past.
-      if (statusOf(error) === 400) {
-        for (const photo of photos) uploadedFor.delete(photo);
+      const noAnswer = isRetryableFailure(error);
+      for (const photo of photos) {
+        const up = uploadedFor.get(photo);
+        if (!up) continue;
+        if (noAnswer) up.maybeIn = true;
+        // It may be this upload that was refused (one no longer in Storage),
+        // which only sending the photo again gets past. Not one an earlier add
+        // may have filed: sent again, it would be a second copy.
+        else if (statusOf(error) === 400 && !up.maybeIn) {
+          uploadedFor.delete(photo);
+        }
       }
       throw error;
     }

@@ -7,7 +7,14 @@ import {
 import { addPhotosToAlbum } from "@repo/hooks/add-to-album";
 import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
-import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
+import {
+  ALBUM_ADD_MAX,
+  PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  TRY_AGAIN,
+  photosNotAddedLine,
+  toastLine,
+} from "@repo/validation";
 import {
   pickImages,
   takeImage,
@@ -81,7 +88,8 @@ type AddPhotosResult =
   /**
    * Some or all uploads didn't go up. Those that did, and the channel photos,
    * went in (`count`); `failed` are the picked photos to try again, and
-   * `reason` the first refusal's sentence.
+   * `reason` the line to show: how many didn't go in, as web says it, and
+   * why the first didn't.
    */
   | {
       status: "partial";
@@ -134,7 +142,10 @@ async function sendAlbumPhotosUntracked(
           worthAnother: canRetryUpload,
         }),
       upload: async (image, { previewUri }, link) => {
-        const result = await upload(image, link, { previewUri });
+        const result = await upload(image, link, {
+          previewUri,
+          failedCopy: TRY_AGAIN,
+        });
         return result.status === "uploaded"
           ? {
               storagePath: result.image.storagePath,
@@ -150,7 +161,12 @@ async function sendAlbumPhotosUntracked(
         status: "partial",
         count,
         failed: refused.photos,
-        reason: refused.why,
+        reason: toastLine(
+          count > 0
+            ? photosNotAddedLine(refused.photos.length)
+            : PHOTOS_WRITE_FAILED.add,
+          refused.why,
+        ),
         retryable: refused.retryable,
       }
     : { status: "added", count };

@@ -672,9 +672,10 @@ export class PhotoAlbumService {
           toldChannelId: input.limited_to_channel_id,
         });
       let outcome = await write(rows);
-      if (outcome === 'duplicate') {
+      if (outcome === 'duplicate' || outcome === 'full') {
         // The same add, sent again while the first was still being worked on,
-        // finds the first's photos here only now.
+        // finds the first's photos here only now. Near the cap the database
+        // counts them twice before it sees that they are the same.
         const rest = await this.notYetIn(chapterId, albumId, rows);
         if (rest.length === 0) outcome = 'added';
         else if (rest.length < rows.length) outcome = await write(rest);
@@ -1001,10 +1002,11 @@ export class PhotoAlbumService {
   /**
    * The chat photos to pull, after the checks: each is a photo in this
    * chapter, its message stands, and it is in a channel this member reads and
-   * albums may hold. The ones the album already holds are dropped. A photo in
-   * a channel they can't read answers as one that's gone, so an id can't be
-   * used to learn what is there. `lockedChannelId` is the channel of the first
-   * one from a locked channel, for the album to be limited to.
+   * albums may hold. The ones the album already holds are dropped first,
+   * so an add sent again isn't refused for a message deleted since. A photo in a channel they can't read answers as one that's gone, held or
+   * not, so an id can't be used to learn what is there. `lockedChannelId` is
+   * the channel of the first one from a locked channel, for the album to be
+   * limited to.
    */
   private async checkedPulls(
     chapterId: string,
@@ -1021,8 +1023,12 @@ export class PhotoAlbumService {
       ...new Set(found.map((row) => row.channel.id)),
     ]);
     const byId = new Map(found.map((row) => [row.id, row]));
+    const already = new Set(
+      held.filter((id) => readable.has(byId.get(id)?.channel.id ?? '')),
+    );
+    const ids = attachmentIds.filter((id) => !already.has(id));
     let lockedChannelId: string | null = null;
-    for (const id of attachmentIds) {
+    for (const id of ids) {
       const row = byId.get(id);
       if (
         !row ||
@@ -1038,11 +1044,7 @@ export class PhotoAlbumService {
         lockedChannelId ??= row.channel.id;
       }
     }
-    const already = new Set(held);
-    return {
-      ids: attachmentIds.filter((id) => !already.has(id)),
-      lockedChannelId,
-    };
+    return { ids, lockedChannelId };
   }
 
   private summaryView(

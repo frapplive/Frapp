@@ -204,6 +204,48 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
     expect(state.add).not.toHaveBeenCalled();
   });
 
+  describe("when the connection goes", () => {
+    const dropped = new TypeError("Failed to fetch");
+    // Picked afresh each time: what is up is remembered by the pick.
+    let photos: ReturnType<typeof jpeg>[];
+    beforeEach(() => {
+      photos = Array.from({ length: 12 }, (_, i) => jpeg(`${i}.jpg`));
+    });
+
+    it("stops trying once four in a row are lost, and hands every photo back", async () => {
+      state.upload.mockRejectedValue(dropped);
+      const { outcome } = await run({ uploads: photos });
+      await expect(outcome).resolves.toEqual({
+        count: 0,
+        refused: { photos, why: dropped, retryable: true },
+      });
+      expect(state.upload).toHaveBeenCalledTimes(4);
+    });
+
+    it("tries them all when it only drops now and then", async () => {
+      state.upload.mockImplementation(async ({ signedUrl }) => {
+        if (!signedUrl.endsWith("/up")) throw dropped;
+      });
+      state.tickets.mockImplementation(async (files: unknown[]) =>
+        files.map((_, i) => ({
+          upload_url: `https://put.test/${i}/${i % 3 ? "lost" : "up"}`,
+          storage_path: `photos/u${i}/file.jpg`,
+          preview_upload_url: null,
+          preview_storage_path: null,
+        })),
+      );
+      const { outcome } = await run({ uploads: photos });
+      await expect(outcome).resolves.toMatchObject({ count: 4 });
+      expect(state.upload).toHaveBeenCalledTimes(12);
+    });
+
+    it("tries them all when it is the photos that are refused", async () => {
+      state.upload.mockRejectedValue(new SignedUploadError(413, "Too large"));
+      await run({ uploads: photos });
+      expect(state.upload).toHaveBeenCalledTimes(12);
+    });
+  });
+
   it("adds nothing once the chapter it began in was left", async () => {
     let left = false;
     state.upload.mockImplementation(async () => {
