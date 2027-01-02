@@ -2266,29 +2266,44 @@ describe("where a press in the minutes opens", () => {
     expect(at()).toBe("/meetings/m1");
   });
 
-  it.each([
-    ["new=task", "elsewhere", true],
-    ["new=task", "here", false],
-    ["new=1", "elsewhere", true],
-    ["new=1", "here", false],
-  ] as const)(
-    "leaves the form of %s once its suggestion is decided %s",
-    async (form, decided, says) => {
+  it.each(["new=task", "new=1"])(
+    "leaves the form of %s once the member decides its suggestion",
+    async (form) => {
       state.permissions = ["tasks:manage", "events:create", "members:view"];
       state.card = card({});
-      const address = `/events?${form}&minutes=m1&suggestion=s1`;
-      beside(address);
-      expect(at()).toBe(address);
-      act(() => state.decide!(decided));
+      beside(`/events?${form}&minutes=m1&suggestion=s1`);
+      act(() => state.decide!("here"));
       await waitFor(() => expect(at()).toBe("/meetings/m1"));
-      const line = { line: "That suggestion was already decided." };
-      if (says) {
-        expect(state.toast).toHaveBeenCalledWith(expect.objectContaining(line));
-      } else {
-        expect(state.toast).not.toHaveBeenCalledWith(
-          expect.objectContaining(line),
-        );
-      }
+      expect(state.toast).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
+      );
+    },
+  );
+
+  it.each([
+    ["new=task", taskForm],
+    ["new=1", eventForm],
+  ])(
+    "says someone else decided the suggestion of %s, and keeps its form",
+    async (of, form) => {
+      state.permissions = ["tasks:manage", "events:create", "members:view"];
+      state.card = card({
+        eventSeed: () => ({ key: "suggestion-event:s1", draft: {} as never }),
+      });
+      const address = `/events?${of}&minutes=m1&suggestion=s1`;
+      beside(address);
+      const open = form();
+      expect(open).toBeTruthy();
+      act(() => state.decide!("elsewhere"));
+      expect(state.toast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
+      );
+      expect(at()).toBe(address);
+      expect(form()).toBe(open);
     },
   );
 

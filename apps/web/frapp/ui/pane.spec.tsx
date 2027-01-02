@@ -5,11 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, useFocusFirst } from "./form-pane";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { Pane, PaneBody } from "./pane";
-import {
-  PaneFrameContext,
-  type OwnPanePlace,
-  type PaneFrame,
-} from "./pane-frame";
+import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
@@ -25,13 +21,7 @@ function SidePane({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NewThing({
-  onClose,
-  place = "beside",
-}: {
-  onClose: () => void;
-  place?: OwnPanePlace;
-}) {
+function NewThing({ onClose }: { onClose: () => void }) {
   const guard = useUnsavedGuard({ changed: false });
   const title = useFocusFirst();
   return (
@@ -41,13 +31,11 @@ function NewThing({
       unmet={null}
       pending={false}
       onAction={onClose}
-      onClose={onClose}
       back={{ to: "List", onBack: onClose }}
       restored={false}
       onDiscard={() => undefined}
       failure={null}
       guard={guard}
-      place={place}
       title={
         <FormTitle
           ref={title}
@@ -103,17 +91,12 @@ describe("closing gives the focus back", () => {
     render(<Page Opened={NewThing} />);
     await pressSecondRow();
     expect(document.activeElement).toBe(screen.getByLabelText("Title"));
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to List" }));
     expect(document.activeElement?.textContent).toBe("Second row");
   });
 
   it("to a row under it, in a window too narrow for both", async () => {
-    render(
-      <Page
-        Opened={({ onClose }) => <NewThing onClose={onClose} place="over" />}
-        covers
-      />,
-    );
+    render(<Page Opened={NewThing} covers />);
     await pressSecondRow();
     await userEvent.click(screen.getByRole("button", { name: "Back to List" }));
     expect(document.activeElement?.textContent).toBe("Second row");

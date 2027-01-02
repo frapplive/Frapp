@@ -47,7 +47,11 @@ import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
 import { FileLead } from "./resource-rows";
 
-/** Files that didn't go up, taken down as they are sent again. */
+/**
+ * Files that didn't go up. Taken down as they are sent again, and as the
+ * folder or the type changes: its Try again sends them as they were set when
+ * they failed, and the form's own as they are set.
+ */
 const NOT_UPLOADED = "resource-upload-screen: not uploaded";
 
 /**
@@ -222,9 +226,10 @@ function UploadForm({
                   label: choice.label,
                   detail: choice.path ?? undefined,
                 }))}
-                onChange={(value) =>
-                  setFolder(value === TOP_FOLDER_VALUE ? null : value)
-                }
+                onChange={(value) => {
+                  clearFailure(NOT_UPLOADED);
+                  setFolder(value === TOP_FOLDER_VALUE ? null : value);
+                }}
               />
             }
           />
@@ -238,9 +243,10 @@ function UploadForm({
                   value={documentType ?? NO_DOCUMENT_TYPE}
                   disabled={queue.sending}
                   options={documentTypeChoices(types)}
-                  onChange={(value) =>
-                    setDocumentType(value === NO_DOCUMENT_TYPE ? null : value)
-                  }
+                  onChange={(value) => {
+                    clearFailure(NOT_UPLOADED);
+                    setDocumentType(value === NO_DOCUMENT_TYPE ? null : value);
+                  }}
                 />
               }
             />

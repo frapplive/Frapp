@@ -89,7 +89,6 @@ import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
 import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
-import type { OwnPanePlace } from "../ui/pane-frame";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
@@ -144,8 +143,6 @@ export function NewEventPane({
   viewerId: givenViewerId,
   onClose,
   onCreated,
-  back,
-  place,
   seed,
 }: {
   chat?: EventFormChat;
@@ -165,8 +162,6 @@ export function NewEventPane({
    * when the answer held it, and its name.
    */
   onCreated?: (eventId: string | null, name: string) => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
@@ -216,9 +211,6 @@ export function NewEventPane({
       grants={grants}
       pending={form.pending}
       onAction={form.submit}
-      onClose={form.close}
-      back={back}
-      place={place}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}
@@ -326,7 +318,6 @@ function EditEventForm({
         series={form.series}
         pending={form.pending}
         onAction={form.submit}
-        onClose={form.close}
         restored={form.restored}
         onDiscard={form.discard}
         failure={form.failure}
@@ -354,9 +345,6 @@ function EventFormFrame({
   series,
   pending,
   onAction,
-  onClose,
-  back,
-  place,
   restored,
   onDiscard,
   failure,
@@ -375,9 +363,6 @@ function EventFormFrame({
   series?: Parameters<typeof RepeatPicker>[0]["series"];
   pending: boolean;
   onAction: () => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
   restored: boolean;
   onDiscard: () => void;
   failure: ActionFailure | null;
@@ -427,9 +412,6 @@ function EventFormFrame({
       unmet={unmet}
       pending={pending || grants.loading}
       onAction={onAction}
-      onClose={onClose}
-      back={back}
-      place={place}
       restored={restored}
       onDiscard={onDiscard}
       failure={failure}

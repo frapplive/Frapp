@@ -73,10 +73,12 @@ const state = vi.hoisted(() => ({
   confirmUpload: vi.fn(),
   setLevels: vi.fn(async (): Promise<unknown> => null),
   toast: vi.fn(),
+  clearFailure: vi.fn(),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  clearFailure: state.clearFailure,
 }));
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
@@ -786,6 +788,32 @@ describe("what was picked for Upload", () => {
       expect(state.toast).toHaveBeenLastCalledWith(
         expect.objectContaining({ line: "Uploaded 1 file" }),
       ),
+    );
+  });
+
+  it("takes down a failed run's Try again once the folder is changed, so the form's own sends them there", async () => {
+    state.confirmUpload.mockRejectedValueOnce(new Error("no"));
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"));
+    await press("button", "Upload 1 file");
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: "1 file not uploaded" }),
+      ),
+    );
+    const { track } = state.toast.mock.lastCall![0];
+    state.clearFailure.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: /^Folder/ }));
+    await userEvent.click(
+      screen.getByRole("option", { name: RESOURCES_WORDS.top }),
+    );
+    expect(state.clearFailure).toHaveBeenCalledExactlyOnceWith(track);
+    await press("button", "Try again");
+    await waitFor(() =>
+      expect(
+        state.confirmUpload.mock.calls.map(([file]) => file.folder),
+      ).toEqual(["House", undefined]),
     );
   });
 });

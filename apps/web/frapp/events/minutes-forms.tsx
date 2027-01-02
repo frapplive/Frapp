@@ -18,9 +18,9 @@ import {
 } from "@repo/validation";
 import { useOpen } from "@repo/ui/web/page-move";
 import {
-  leavesDecided,
   OpeningForm,
   useLeaveUnopened,
+  useSuggestionAnswered,
 } from "../shell/opening-form";
 import { useAddress } from "../shell/use-address";
 import { ActionItemTaskPane, SuggestionTaskPane } from "../tasks/task-form";
@@ -87,10 +87,9 @@ export function SuggestedEventForm({
   const { finish } = useAddress();
   const open = useOpen();
   const suggestion = useMeetingSuggestion(meetingId, suggestionId);
-  useLeaveUnopened(
-    suggestion.status === "ready"
-      ? leavesDecided(suggestion.decided)
-      : cantOpen(suggestion),
+  useLeaveUnopened(cantOpen(suggestion));
+  useSuggestionAnswered(
+    suggestion.status === "ready" ? suggestion.decided : null,
   );
   if (suggestion.status !== "ready") {
     return <OpeningForm heading={EVENT_FORM_LABELS.newTitle} />;

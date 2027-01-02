@@ -62,7 +62,11 @@ import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.documents;
 
-/** Files that didn't go up, taken down as they are sent again. */
+/**
+ * Files that didn't go up. Taken down as they are sent again, and as the
+ * folder or the type changes: its Try again sends them as they were set when
+ * they failed, and the form's own as they are set.
+ */
 const NOT_UPLOADED = "resource-upload: not uploaded";
 
 /**
@@ -290,9 +294,10 @@ function ResourceUploadPane({
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) =>
-                set({ folder: value === TOP_FOLDER_VALUE ? null : value })
-              }
+              onChange={(value) => {
+                clearFailure(NOT_UPLOADED);
+                set({ folder: value === TOP_FOLDER_VALUE ? null : value });
+              }}
             />
           </div>
           {types.length > 0 ? (
@@ -306,11 +311,12 @@ function ResourceUploadPane({
                 disabled={queue.sending}
                 align="end"
                 options={documentTypeChoices(types)}
-                onChange={(value) =>
+                onChange={(value) => {
+                  clearFailure(NOT_UPLOADED);
                   set({
                     documentType: value === NO_DOCUMENT_TYPE ? null : value,
-                  })
-                }
+                  });
+                }}
               />
             </div>
           ) : null}

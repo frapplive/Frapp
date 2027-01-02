@@ -58,10 +58,12 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { NO_DOCUMENT_TYPE } from "@repo/hooks";
+import { NO_DOCUMENT_TYPE, TOP_FOLDER_VALUE } from "@repo/hooks";
 import { CONTROL_WORDS } from "@repo/validation";
 import { ResourceUploadScreen } from "@/frapp/resources/resource-upload-screen";
+import { Toaster } from "@repo/ui/phone/toast";
 import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
 
 /**
  * Upload on the phone (#7900 row 5): the Type picked is the one every file
@@ -84,6 +86,7 @@ describe("the phone's Upload Type", () => {
       tree = create(
         <FrappUi>
           <ResourceUploadScreen folder={folder} onClose={vi.fn()} />
+          <Toaster />
         </FrappUi>,
       );
     });
@@ -136,6 +139,34 @@ describe("the phone's Upload Type", () => {
       undefined,
     );
   });
+
+  it.each([
+    ["folder", "Folder", TOP_FOLDER_VALUE, { folder: null }],
+    ["type", "Type", "Budget", { documentType: "Budget" }],
+  ])(
+    "takes down a failed run's Try again once the %s is changed, so the form's own sends them as they are set",
+    async (_what, label, value, sent) => {
+      state.upload.mockResolvedValueOnce({
+        status: "failed",
+        reason: "You can't add files here.",
+      });
+      await draw();
+      await sendOne();
+      expect(screenText(tree!)).toContain("1 file not uploaded");
+      const picker = tree!.root.find(
+        (node) => node.props.label === label && !!node.props.options,
+      );
+      await act(async () => picker.props.onChange(value));
+      expect(screenText(tree!)).not.toContain("1 file not uploaded");
+      await press(/^Try again/);
+      expect(state.upload).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining(sent),
+        expect.anything(),
+        undefined,
+      );
+    },
+  );
 
   it("offers Cancel only until something is sent, which leaving doesn't stop", async () => {
     const offered = () =>

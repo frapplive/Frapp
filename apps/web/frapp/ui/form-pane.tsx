@@ -9,7 +9,7 @@ import {
   type ActionFailure,
 } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "./pane";
-import { usePaneFrame, type OwnPanePlace } from "./pane-frame";
+import { usePaneFrame } from "./pane-frame";
 import { PaneHeader } from "./pane-header";
 import { Group } from "@repo/ui/web/group";
 import {
@@ -125,8 +125,6 @@ export function PropertyRow({
  * In a pane of the shell's, its arrow, Back and Escape leave at once, as what
  * was typed is kept; its X asks first, then lets it go (`PaneFrame`). While it
  * is being sent the X leaves at once too: there is nothing to let go.
- * `onClose` is the X of a form beside the conversation it posts in, and the
- * Cancel of one in a card.
  */
 export function FormPane({
   heading,
@@ -144,7 +142,6 @@ export function FormPane({
   children,
   after,
   guard,
-  place,
   inCard = false,
 }: {
   heading: string;
@@ -159,6 +156,7 @@ export function FormPane({
   unmet: string | null;
   pending: boolean;
   onAction: () => void;
+  /** The Cancel of one in a card (`inCard`). */
   onClose?: () => void;
   back?: { to: string; onBack: () => void };
   restored: boolean;
@@ -170,12 +168,6 @@ export function FormPane({
   children?: ReactNode;
   after?: ReactNode;
   guard: ReturnType<typeof useUnsavedGuard>;
-  /**
-   * Where a page that opens it itself puts it (`useOwnPane`): beside the
-   * conversation it posts in, or over the page with `back`. Left out, it is
-   * the page of a pane of the shell's.
-   */
-  place?: OwnPanePlace;
   /**
    * Grown in place inside a card (an Ask card's Edit, R15Ask "Editing a
    * card in place"): no pane and no X. The heading is a quiet word over the
@@ -222,18 +214,13 @@ export function FormPane({
       </section>
     );
   }
-  const beside = place !== undefined && place !== "over";
   return (
-    <Pane
-      width={beside ? "side" : undefined}
-      hidden={place === "hidden"}
-      aria-label={heading}
-    >
+    <Pane aria-label={heading}>
       <PaneHeader
         title={heading}
         // In the middle its first field is its name, large.
-        titleHidden={!beside && frame?.spot === "middle"}
-        back={beside ? undefined : back}
+        titleHidden={frame?.spot === "middle"}
+        back={back}
         action={
           <Button
             label={actionLabel}
@@ -245,9 +232,6 @@ export function FormPane({
             aria-describedby={unmet ? reasonId : undefined}
             onClick={onAction}
           />
-        }
-        onClose={
-          beside && onClose ? () => guard.attempt(() => onClose()) : undefined
         }
         onLeave={(go, way) => {
           if (way === "back" || pending) go();

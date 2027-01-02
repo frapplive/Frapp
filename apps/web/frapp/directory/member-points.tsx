@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemberDisplayNames } from "@repo/hooks";
+import { DIRECTORY_WORDS, useMemberDisplayNames } from "@repo/hooks";
 import {
   memberHistoryAsked,
   useMemberPointsHistory,
@@ -33,9 +33,12 @@ export function MemberPoints() {
   const row = dir.rowFor(userId);
   const has = row !== null && memberHistoryAsked(row.member, dir);
   const { refused, read, lines } = useMemberPointsHistory(userId, has);
-  // Someone who left, or a role that earns no points, as the link may be old.
-  const nothing = dir.status === "ready" && !dir.coming && !has;
-  useLeaveUnopened(refused || nothing);
+  // An old link: to someone who left, which is said, or to points that aren't
+  // theirs to read or that the member's role doesn't earn.
+  const known = dir.status === "ready" && !dir.coming;
+  useLeaveUnopened(
+    known && !row ? DIRECTORY_WORDS.memberGone : refused || (known && !has),
+  );
   const failed = dir.status === "error";
   const name = row?.name ?? nameFor(userId) ?? "";
   return (
