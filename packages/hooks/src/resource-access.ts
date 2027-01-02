@@ -117,6 +117,9 @@ export const ACCESS_WORDS = {
   onlyThese: "Only these",
   onlyTheseLine: "Of those who can see its folder",
   noOptions: "Your tier can't set who sees a file.",
+  /** Google Drive has no way to close one file to people in its folder. */
+  opensWithFolder:
+    "Google Drive opens this file for everyone who can open its folder.",
   /** The footer (#7891): how many can open the folder as the rows stand. */
   peopleCanOpen: (count: number) => `${peopleCount(count)} can open it`,
   /** Under Everyone else when the rows already cover the whole chapter. */

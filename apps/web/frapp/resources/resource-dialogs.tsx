@@ -30,6 +30,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
+import { useLinkSignIn } from "../settings/use-link-sign-in";
 
 /** Resources' toasts on web, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {
@@ -272,5 +273,44 @@ function NewFolderForm({
         />
       </div>
     </form>
+  );
+}
+
+/**
+ * Open in Google Drive, pressed by a member with no Google account linked
+ * (R4Link): Drive has nobody to let in until one is.
+ */
+export function LinkGoogleDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { link, linking, unmet } = useLinkSignIn();
+  return (
+    <Dialog
+      track="resource-dialogs: link google"
+      open={open}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={RESOURCES_WORDS.linkGoogleFirst}
+      actions={
+        <>
+          <Button
+            label={RESOURCES_WORDS.notNow}
+            size="small"
+            onClick={onClose}
+          />
+          <Button
+            label={RESOURCES_WORDS.linkGoogle}
+            size="small"
+            variant="main"
+            pending={linking !== null}
+            unmet={unmet}
+            onClick={() => void link("google")}
+          />
+        </>
+      }
+    />
   );
 }

@@ -143,6 +143,7 @@ describe('DocumentChannelService', () => {
         findVisibleByIds: jest.fn().mockResolvedValue([]),
       } as unknown as EventService,
       { findById: jest.fn() } as never,
+      {} as never,
     );
     service = new DocumentChannelService(
       documents,

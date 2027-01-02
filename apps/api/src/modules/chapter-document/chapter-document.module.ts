@@ -25,6 +25,11 @@ import { ChatModule } from '../chat/chat.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
 import { DocumentPreviewService } from '../../application/services/document-preview.service';
+import { DriveFollowingService } from '../../application/services/google-drive/drive-following.service';
+import { CHAPTER_DRIVE_ACCESS_REPOSITORY } from '#domain/repositories/chapter-drive-access.repository.interface';
+import { ROLE_EMAIL_REPOSITORY } from '#domain/repositories/role-email.repository.interface';
+import { SupabaseChapterDriveAccessRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-drive-access.repository';
+import { SupabaseRoleEmailRepository } from '../../infrastructure/supabase/repositories/supabase-role-email.repository';
 import { OFFICE_CONVERTER } from '#domain/adapters/office-converter.interface';
 import { OfficeConverterClient } from '../../infrastructure/google/office-converter.client';
 import { officeConverterUrl } from '../../config/office-converter-config';
@@ -57,6 +62,12 @@ import { officeConverterUrl } from '../../config/office-converter-config';
     ChapterDocumentTypeService,
     DocumentChannelService,
     DocumentPreviewService,
+    DriveFollowingService,
+    {
+      provide: CHAPTER_DRIVE_ACCESS_REPOSITORY,
+      useClass: SupabaseChapterDriveAccessRepository,
+    },
+    { provide: ROLE_EMAIL_REPOSITORY, useClass: SupabaseRoleEmailRepository },
     {
       provide: OFFICE_CONVERTER,
       useFactory: () => {

@@ -21,6 +21,7 @@ import {
   type ResourceToasts,
 } from "@repo/hooks/use-resource-dialogs";
 import { asRoute } from "@/lib/href";
+import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { resourceAccessPath } from "../shell/places";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
@@ -242,5 +243,43 @@ function NewFolderForm({
         />
       </Field>
     </Dialog>
+  );
+}
+
+/** Asks for a Google account before Drive: web's `LinkGoogleDialog`. */
+export function LinkGoogleDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  return open ? <LinkGoogle onClose={onClose} /> : null;
+}
+
+function LinkGoogle({ onClose }: { onClose: () => void }) {
+  const { link, busy } = useSignInMethodLinking();
+  return (
+    <Dialog
+      track="resource-dialogs: link google"
+      open
+      title={RESOURCES_WORDS.linkGoogleFirst}
+      onClose={onClose}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            label={RESOURCES_WORDS.notNow}
+            onPress={onClose}
+          />
+          <Button
+            variant="main"
+            label={RESOURCES_WORDS.linkGoogle}
+            pending={busy !== null}
+            onPress={() => void link("google").then(onClose)}
+          />
+        </>
+      }
+    />
   );
 }

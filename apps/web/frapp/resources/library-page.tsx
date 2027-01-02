@@ -271,7 +271,13 @@ export function LibraryPage({
       );
     }
     if (accessFile.doc) {
-      return <FileAccessPane doc={accessFile.doc} onBack={backToPlace} />;
+      return (
+        <FileAccessPane
+          doc={accessFile.doc}
+          driveFollows={data.driveFollows}
+          onBack={backToPlace}
+        />
+      );
     }
     if (accessFile.failed) {
       return (

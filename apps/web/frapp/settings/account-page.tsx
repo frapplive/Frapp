@@ -21,8 +21,6 @@ import { useContactEmails } from "@repo/hooks/use-contact-email";
 import { useCouncilEmailComing } from "@repo/hooks/use-council-officers";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
 import { CONTROL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
-import { startWebLink } from "@/lib/auth/link-identity";
-import { desktopBridge } from "@/lib/desktop/bridge";
 import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLeaveAccount } from "../gate/use-leave-account";
@@ -42,6 +40,7 @@ import { errorToast, toast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
+import { useLinkSignIn } from "./use-link-sign-in";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
@@ -125,39 +124,17 @@ function SignInMethods({
     }),
   );
   const queryClient = useQueryClient();
-  const [busy, setBusy] = useState<LinkableSignInMethodKey | null>(null);
+  const [unlinking, setUnlinking] = useState<LinkableSignInMethodKey | null>(
+    null,
+  );
   const [asking, setAsking] = useState<SignInMethod<UserIdentity> | null>(null);
   const [open, setOpen] = useState(false);
-  // The desktop app can't show Google's or Apple's page (both refuse
-  // embedded windows), so Link is held there with the reason.
-  const onDesktop = desktopBridge() !== null;
-
-  async function link(provider: LinkableSignInMethodKey) {
-    const label = signInMethodLabel(provider);
-    setBusy(provider);
-    let failure: unknown;
-    try {
-      const { error } = await startWebLink(
-        createSupabaseBrowserClient(),
-        provider,
-        window.location.origin,
-      );
-      // Without an error the page is on its way to the provider.
-      if (!error) return;
-      failure = error;
-    } catch (error) {
-      failure = error;
-    }
-    setBusy(null);
-    errorToast({
-      line: `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError(failure, label)}`,
-      track: "account-page: link failed title",
-    });
-  }
+  const { link, linking, unmet } = useLinkSignIn();
+  const busy = linking ?? unlinking;
 
   async function unlink(method: SignInMethod<UserIdentity>) {
     if (!isLinkableSignInMethod(method.key) || !method.identity) return;
-    setBusy(method.key);
+    setUnlinking(method.key);
     try {
       const { error } = await createSupabaseBrowserClient().auth.unlinkIdentity(
         method.identity,
@@ -173,7 +150,7 @@ function SignInMethods({
         track: "account-page: unlink failed title",
       });
     } finally {
-      setBusy(null);
+      setUnlinking(null);
       // Either way the account's identities are what GoTrue says now.
       void queryClient.invalidateQueries({ queryKey: signInMethodsQueryKey });
     }
@@ -224,9 +201,7 @@ function SignInMethods({
                     label={SIGN_IN_LINK_COPY.link}
                     size="small"
                     says={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
-                    unmet={
-                      onDesktop ? SIGN_IN_LINK_COPY.desktopLinkReason : null
-                    }
+                    unmet={unmet}
                     pending={busy === method.key}
                     disabled={busy !== null && busy !== method.key}
                     onClick={() => {

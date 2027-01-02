@@ -42,6 +42,7 @@ import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
+  LinkGoogleDialog,
   NewFolderDialog,
   RESOURCE_TOASTS,
   RenameResourceDialog,
@@ -98,6 +99,7 @@ export function useResourceMenu(
     enabled: libraryHasMinutes(data),
   });
   const menu = useResourceMenuState({
+    linkGoogle: data.linkGoogle,
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
     setStar: useSetDocumentStar(),
@@ -287,6 +289,7 @@ export function useResourceMenu(
           onClose={menu.close}
         />
       ) : null}
+      <LinkGoogleDialog open={menu.shown.linkGoogle} onClose={menu.close} />
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}
@@ -303,6 +306,8 @@ export function useResourceMenu(
     fileHref,
     minutesSettled: minutesMeetings.settled,
     download,
+    asksForGoogle: menu.asksForGoogle,
+    openInDrive: menu.openInDrive,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
     dialogs,

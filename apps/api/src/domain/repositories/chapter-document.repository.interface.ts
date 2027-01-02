@@ -89,6 +89,8 @@ export interface IChapterDocumentRepository {
    * (#5157). Files added by their own link (#5434) aren't the folder's.
    */
   findDriveCopies(chapterId: string): Promise<ChapterDocument[]>;
+  /** Those copies that have a who-can-see list of their own. */
+  findDriveCopiesWithList(chapterId: string): Promise<ChapterDocument[]>;
   /** The chapter's document copied from this Drive file, if any. */
   findByDriveFileId(
     chapterId: string,

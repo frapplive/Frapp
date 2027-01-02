@@ -1811,6 +1811,26 @@ describe("Permissions (3C9)", () => {
       expect.anything(),
     );
   });
+
+  it("keeps a Drive file to its folder while Drive follows Frapp (#6598)", () => {
+    const library = officerLibrary();
+    const file = library.documents.find((row) => row.drive_file_id)!;
+    state.data = { ...resources(library), driveFollows: true };
+    state.accessOptions = {
+      options: [],
+      always: [],
+      kept_tiers: [],
+      outranking: [],
+    };
+    state.params = new URLSearchParams(`access=${file.id}`);
+    render(<ResourcesPage />);
+    expect(
+      screen.getByText(
+        "Google Drive opens this file for everyone who can open its folder.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Only these/ })).toBeNull();
+  });
 });
 
 describe("Google Drive (3C11)", () => {

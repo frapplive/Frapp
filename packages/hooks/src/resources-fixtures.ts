@@ -245,6 +245,8 @@ export function resourcesDataFixture({
     folderRows: folders,
     viewer: { userId: "user-me", manages: true, uploads: true, ...viewer },
     buttonsFor: { userId: "user-me", manages: true, uploads: true, ...viewer },
+    driveFollows: false,
+    linkGoogle: false,
     audience: (list) => resourceAudienceLabel(list, tiers),
     loading: false,
     failed: false,

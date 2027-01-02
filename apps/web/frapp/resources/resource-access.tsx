@@ -27,6 +27,7 @@ import {
   accessLevelOptions,
   accessRowsOf,
   fileAccessOptions,
+  fileLimitLine,
   folderAccessStart,
   useFileAccessForm,
 } from "@repo/hooks/resource-access-forms";
@@ -305,9 +306,12 @@ function FolderAccessForm({
  */
 export function FileAccessPane({
   doc,
+  driveFollows,
   onBack,
 }: {
   doc: ResourceDocumentRow;
+  /** `ResourcesData.driveFollows`. */
+  driveFollows: boolean;
   onBack: () => void;
 }) {
   const query = useDocumentAccessOptions();
@@ -333,7 +337,7 @@ export function FileAccessPane({
       doc={doc}
       options={fileAccessOptions(choices)}
       locked={choices.locked}
-      canLimit={choices.canLimit}
+      cantLimit={fileLimitLine(doc, choices, driveFollows)}
       onBack={onBack}
     />
   );
@@ -343,13 +347,14 @@ function FileAccessForm({
   doc,
   options,
   locked,
-  canLimit,
+  cantLimit,
   onBack,
 }: {
   doc: ResourceDocumentRow;
   options: ReturnType<typeof documentAccessChoices>["options"];
   locked: readonly string[];
-  canLimit: boolean;
+  /** Why the file can't have a list of its own; null when it can. */
+  cantLimit: string | null;
   onBack: () => void;
 }) {
   const form = useFileAccessForm({
@@ -392,7 +397,7 @@ function FileAccessForm({
           title={ACCESS_WORDS.sameAsFolder}
           meta={ACCESS_WORDS.sameAsFolderLine}
         />
-        {canLimit ? (
+        {cantLimit === null ? (
           <RadioRow
             value="only"
             title={ACCESS_WORDS.onlyThese}
@@ -400,10 +405,8 @@ function FileAccessForm({
           />
         ) : null}
       </RadioGroup>
-      {!canLimit ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {ACCESS_WORDS.noOptions}
-        </p>
+      {cantLimit !== null ? (
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{cantLimit}</p>
       ) : mode === "only" ? (
         <Group className="fr:px-4 fr:py-3">
           <div className="fr:flex fr:flex-col fr:gap-3">

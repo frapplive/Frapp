@@ -59421,11 +59421,21 @@
             "items": {
               "$ref": "#/components/schemas/ChapterDocumentDto"
             }
+          },
+          "drive_follows": {
+            "type": "boolean",
+            "description": "Whether who opens the connected Google Drive folder's files in Drive follows who sees their folders here (#6598). While it does, one of those files can't have a who-can-see list of its own."
+          },
+          "link_google": {
+            "type": "boolean",
+            "description": "Whether the caller has to link a Google account before those files open for them in Google Drive"
           }
         },
         "required": [
           "folders",
-          "documents"
+          "documents",
+          "drive_follows",
+          "link_google"
         ]
       },
       "DocumentsAnyDto": {

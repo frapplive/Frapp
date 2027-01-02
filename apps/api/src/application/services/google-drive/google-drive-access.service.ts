@@ -22,6 +22,10 @@ import {
   type IChapterDocumentFolderRepository,
 } from '#domain/repositories/chapter-document-folder.repository.interface';
 import {
+  CHAPTER_DOCUMENT_REPOSITORY,
+  type IChapterDocumentRepository,
+} from '#domain/repositories/chapter-document.repository.interface';
+import {
   CHAPTER_DRIVE_REPOSITORY,
   type IChapterDriveRepository,
 } from '#domain/repositories/chapter-drive.repository.interface';
@@ -52,6 +56,8 @@ const REVIEW_REUSED_MS = 10 * MINUTE_MS;
 const REVIEW_TRUSTED_MS = 60 * MINUTE_MS;
 /** A review nobody answers is dropped after this. */
 const REVIEW_KEPT_MS = DAY_MS;
+/** How many files with permissions of their own are named. */
+const FILES_NAMED = 3;
 /** A problem that fixes itself is only worth saying once it lasts. */
 const PROBLEM_SAID_AFTER_MS = 10 * MINUTE_MS;
 
@@ -98,6 +104,8 @@ export class GoogleDriveAccessService {
     private readonly access: IChapterDriveAccessRepository,
     @Inject(CHAPTER_DOCUMENT_FOLDER_REPOSITORY)
     private readonly folders: IChapterDocumentFolderRepository,
+    @Inject(CHAPTER_DOCUMENT_REPOSITORY)
+    private readonly files: IChapterDocumentRepository,
     private readonly inputs: GoogleDriveAccessInputsService,
     private readonly worker: GoogleDriveAccessSweepService,
     private readonly audit: ChapterAuditLogService,
@@ -141,7 +149,8 @@ export class GoogleDriveAccessService {
       const ready = await this.readyReview(row, connection, userId, now);
       if (ready) return ready;
     }
-    this.assertSeesAll(await this.inputs.load(connection), userId);
+    const inputs = await this.inputs.load(connection);
+    await this.assertMayDecide(chapterId, inputs, userId);
     await this.assertMayShare(connection);
     const started = await this.access.startReview({
       chapter_id: chapterId,
@@ -237,7 +246,7 @@ export class GoogleDriveAccessService {
       this.access.findFolders(row.chapter_id),
       this.access.findAccounts(row.chapter_id),
     ]);
-    this.assertSeesAll(inputs, userId);
+    await this.assertMayDecide(row.chapter_id, inputs, userId);
     const known = new Map(read.map((each) => [each.drive_folder_id, each]));
     const unread = inputs.documents.some(
       (each) => !known.has(each.drive_folder_id),
@@ -301,12 +310,14 @@ export class GoogleDriveAccessService {
 
   /**
    * Whoever turns this on decides for every folder, and the review names them
-   * all, so they have to see them all.
+   * all, so they have to see them all. A file kept from some of the people who
+   * see its folder can't be kept from them in Drive, so it has to go first.
    */
-  private assertSeesAll(
+  private async assertMayDecide(
+    chapterId: string,
     { documents, seers }: Pick<DriveAccessInputs, 'documents' | 'seers'>,
     userId: string,
-  ): void {
+  ): Promise<void> {
     const holder = seers.find((seer) => seer.userId === userId)?.holder;
     const seesAll =
       holder !== undefined &&
@@ -318,6 +329,22 @@ export class GoogleDriveAccessService {
         'Only someone who can see every folder can change who opens them in Drive.',
       );
     }
+    const kept = await this.files.findDriveCopiesWithList(chapterId);
+    if (kept.length === 0) return;
+    const names = kept
+      .filter((file) => documentListAdmits(file.who_can_see, holder))
+      .slice(0, FILES_NAMED)
+      .map((file) => file.title);
+    throw new ConflictError(
+      [
+        kept.length === 1
+          ? '1 file has permissions of its own'
+          : `${kept.length} files have permissions of their own`,
+        ', which Google Drive can’t follow',
+        names.length > 0 ? `: ${names.join(', ')}` : '',
+        '. Set each to “Same as its folder” first.',
+      ].join(''),
+    );
   }
 
   /** Whether Google lets Frapp change who can open the folder. */
