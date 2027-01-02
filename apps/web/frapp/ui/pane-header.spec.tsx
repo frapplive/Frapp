@@ -34,14 +34,18 @@ const overflows = vi.hoisted(() => ({ current: false }));
 const lineCrowded = vi.hoisted(() => ({ current: false }));
 /** Whether its search has too little room to read what is typed. */
 const squeezed = vi.hoisted(() => ({ current: false }));
-/** What a header still cuts: for its name, a count of folds until it is whole. */
-const cuts = vi.hoisted(() => ({ line: false, name: 0 }));
+/** What a header still cuts: its name or its action, a count of folds until it is whole. */
+const cuts = vi.hoisted(() => ({ line: false, name: 0, action: 0 }));
+/** Whether it is on screen, where its widths say something. */
+const inSight = vi.hoisted(() => ({ current: true }));
 vi.mock("./header-fit", () => ({
+  laidOut: () => inSight.current,
   titleCrowded: () => crowded.current || overflows.current || cuts.name-- > 0,
   rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
   lineCut: () => cuts.line,
   searchSqueezed: () => squeezed.current,
+  wordsCut: () => cuts.action-- > 0,
 }));
 
 /**
@@ -54,8 +58,10 @@ afterEach(() => {
   crowded.current = false;
   lineCrowded.current = false;
   squeezed.current = false;
+  inSight.current = true;
   cuts.line = false;
   cuts.name = 0;
+  cuts.action = 0;
 });
 
 describe("a pane header's meta line", () => {
@@ -922,6 +928,28 @@ describe("a pane header at the side", () => {
     render(conversation());
     expect(document.querySelector("[data-symbol=plus]")).not.toBeNull();
   });
+
+  it("leaves out where its arrow goes before a control's words are cut", () => {
+    width.current = 296;
+    for (const at of ["side", "fill"] as const) {
+      cuts.action = 1;
+      render(
+        <Pane width={at}>
+          <PaneHeader
+            title="Sigma Tau"
+            titleHidden
+            back={{ to: "Northfield", onBack: () => {} }}
+            action={<Button label="Accept" />}
+          />
+        </Pane>,
+      );
+      expect(screen.queryByText("Northfield")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Back to Northfield" }),
+      ).toBeVisible();
+      cleanup();
+    }
+  });
 });
 
 describe("a pane's body", () => {
@@ -985,6 +1013,18 @@ describe("a pane header's meta links", () => {
     rerender(header());
     expect(screen.getByRole("button", { name: "2 joined" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /more/i })).toBeNull();
+  });
+
+  it("stay in the line while the page is out of sight, where nothing has a width, and are measured once it is back", () => {
+    width.current = 1100;
+    const { rerender } = render(header());
+    inSight.current = false;
+    lineCrowded.current = true;
+    rerender(header());
+    expect(screen.getByRole("button", { name: "2 joined" })).toBeVisible();
+    inSight.current = true;
+    rerender(header());
+    expect(screen.queryByRole("button", { name: "2 joined" })).toBeNull();
   });
 
   it("fold the search, then the main action, then the count, for a title with no more room", () => {

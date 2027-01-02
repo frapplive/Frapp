@@ -7,14 +7,17 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useElementWidth } from "./element-width";
 import {
+  laidOut,
   lineCut,
   metaLineCrowded,
   rowOverflows,
   searchSqueezed,
   titleCrowded,
+  wordsCut,
 } from "./header-fit";
 import { size, space } from "@repo/theme/tokens";
 import { useMainActionTaken } from "@repo/hooks/main-action";
@@ -103,7 +106,8 @@ import { Symbol } from "@repo/ui/web/symbol";
  * `back` only for a level of its own, and `onClose` only in a pane it opened
  * beside itself. The shell's arrow is the crumb for a page that draws its own
  * name (`titleHidden`), and stands before the title of any other (R4File). In
- * a pane that fills, its words go last, once the row still runs past the edge.
+ * a pane that fills, its words go last, once the row still runs past the edge
+ * or a button's words are cut.
  *
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
@@ -192,6 +196,7 @@ function foldable(holder: HTMLElement | null): boolean {
  * that, to be measured again.
  */
 function useTray({
+  header,
   foldsSlots,
   side,
   wide,
@@ -202,6 +207,7 @@ function useTray({
   width,
   shape,
 }: {
+  header: RefObject<HTMLElement | null>;
   /** In a pane that fills: any other is drawn for its width. */
   foldsSlots: boolean;
   /** In a pane at the side, which folds while anything of its name is cut. */
@@ -224,6 +230,7 @@ function useTray({
   const [steps, setSteps] = useState<readonly Step[]>([]);
   const title = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLElement | null>(null);
+  const action = useRef<HTMLDivElement>(null);
   const holders = useRef<Record<TraySlot, HTMLElement | null>>({
     panes: null,
     views: null,
@@ -258,6 +265,8 @@ function useTray({
   // pass folds one more thing, or gives one back at a width it wasn't taken at.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    // It is drawn again once it is back in sight, and measured then.
+    if (!laidOut(header.current)) return;
     const reshaped = measuredShape.current !== shape;
     measuredShape.current = shape;
     const next = ((): readonly Step[] => {
@@ -296,10 +305,19 @@ function useTray({
         }
       };
       if (side) {
-        if (!done.has("line") && line.current && lineCut(line.current)) {
+        const cut =
+          title.current !== null &&
+          (titleCrowded(title.current) || wordsCut(action.current));
+        // The words where the arrow goes hold a floor, so the controls are cut
+        // before they are.
+        if (
+          !done.has("line") &&
+          line.current &&
+          (lineCut(line.current) || (crumb && cut))
+        ) {
           return [...steps, { what: "line", at }];
         }
-        if (!title.current || !titleCrowded(title.current)) return steps;
+        if (!cut) return steps;
         const what = SIDE_FOLDS.find(
           (slot) => !done.has(slot) && makesRoom(slot),
         );
@@ -324,14 +342,17 @@ function useTray({
         return [...steps, { what: "narrow", at }];
       }
       // Where the arrow goes isn't the page's name: short of room, only what
-      // runs past the edge folds for it.
-      const crowded = crumb && !tight ? rowOverflows : titleCrowded;
-      if (!title.current || !crowded(title.current)) return steps;
+      // runs past the edge, or cuts an action's words, folds for it.
+      if (!title.current) return steps;
+      const noRoom = rowOverflows(title.current) || wordsCut(action.current);
+      const crowded =
+        noRoom || ((!crumb || tight) && titleCrowded(title.current));
+      if (!crowded) return steps;
       const what = TITLE_FOLDS.find(
         (slot) => !done.has(slot) && makesRoom(slot),
       );
       if (what) return [...steps, { what, at }];
-      return crumb && !done.has("line") && rowOverflows(title.current)
+      return crumb && !done.has("line") && noRoom
         ? [...steps, { what: "line", at }]
         : steps;
     })();
@@ -350,6 +371,7 @@ function useTray({
   const folded = new Set(steps.map((step) => step.what));
   return {
     folded,
+    action,
     trayed: TRAY_SLOTS.some((slot) => folded.has(slot)),
     setTitle,
     setLine,
@@ -560,6 +582,7 @@ export function PaneHeader(given: PaneHeaderProps) {
   const hasLinks = Boolean(meta && metaLinks.length > 0 && !stacked && !lead);
   const {
     folded: trayFolded,
+    action: actionSlot,
     trayed,
     setTitle,
     setLine,
@@ -569,6 +592,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     setFilter,
     setFind,
   } = useTray({
+    header: ref,
     foldsSlots: fills,
     side,
     wide: byWidth === "wide",
@@ -933,6 +957,7 @@ export function PaneHeader(given: PaneHeaderProps) {
               value={trayFolded.has("action") ? "tight" : fold}
             >
               <div
+                ref={actionSlot}
                 aria-hidden={taken || undefined}
                 className={cn("fr:contents", taken && "fr:invisible")}
               >

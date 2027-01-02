@@ -1,7 +1,14 @@
-import { render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { metaLineCrowded, searchSqueezed, titleCrowded } from "./header-fit";
+import { Button } from "@repo/ui/web/button";
+import {
+  laidOut,
+  metaLineCrowded,
+  searchSqueezed,
+  titleCrowded,
+  wordsCut,
+} from "./header-fit";
 
 /** A header's meta line laid out: jsdom lays nothing out, so its widths are said. */
 function line({
@@ -59,6 +66,41 @@ describe("a header's search", () => {
       false,
     );
     expect(searchSqueezed(line({ count }))).toBe(false);
+  });
+});
+
+describe("a header's actions", () => {
+  const answers = (words: number, room: number) => {
+    const { container } = render(
+      <div>
+        <Button label="Decline" />
+        <Button label="Accept" />
+      </div>,
+    );
+    const label = screen.getByText("Accept");
+    Object.defineProperty(label, "scrollWidth", { value: words });
+    Object.defineProperty(label, "clientWidth", { value: room });
+    return container.querySelector("div")!;
+  };
+
+  it("are short of room once one cuts its words, unless they are only heard", () => {
+    expect(wordsCut(answers(52, 31))).toBe(true);
+    cleanup();
+    expect(wordsCut(answers(52, 52))).toBe(false);
+    cleanup();
+    expect(wordsCut(answers(52, 1))).toBe(false);
+    expect(wordsCut(null)).toBe(false);
+  });
+});
+
+describe("a header out of sight", () => {
+  it("is not laid out, so nothing in it is read as short of room", () => {
+    const { container } = render(<header />);
+    const header = container.querySelector("header")!;
+    expect(laidOut(header)).toBe(false);
+    Object.defineProperty(header, "clientWidth", { value: 1134 });
+    expect(laidOut(header)).toBe(true);
+    expect(laidOut(null)).toBe(false);
   });
 });
 
