@@ -839,8 +839,7 @@ describe("the phone's Roles and permissions", () => {
       await openRole("r-rec");
       expect(screenText(tree!)).not.toContain("Held by");
       answer!({ data: { offered: true, emails: [] } });
-      await settle();
-      expect(screenText(tree!)).toContain("Held by");
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Held by"));
       expect(named("Email, Add")).not.toHaveLength(0);
       act(() => tree!.unmount());
 
