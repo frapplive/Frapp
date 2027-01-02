@@ -49,6 +49,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useLeaveUnopened } from "../shell/opening-form";
@@ -88,21 +89,58 @@ function OpenPermissions() {
   return <AccessLoading />;
 }
 
-/** The pane: its name, and the folder or file it is of once that is read. */
+/**
+ * The pane: its name, and the folder or file it is of once that is read.
+ * What was changed is kept when it is left by its arrow or something takes
+ * its place; its X asks first, then lets it go (`FormPane`).
+ */
 function AccessFrame({
   of,
-  action,
+  form,
   children,
 }: {
   of?: string;
-  action?: ReactNode;
+  /** What its Save and its ways out act on, once there is something to set. */
+  form?: {
+    pending: boolean;
+    unmet?: string | null;
+    submit: () => void;
+    changed: boolean;
+    restored: boolean;
+    discard: () => void;
+  };
   children: ReactNode;
 }) {
   const { title } = ACCESS_WORDS;
+  const guard = useUnsavedGuard({ changed: form?.changed ?? false });
   return (
     <Pane aria-label={of ? `${title} · ${of}` : title}>
-      <PaneHeader title={title} compact action={action} />
+      <PaneHeader
+        title={title}
+        compact
+        onLeave={(go, way) => {
+          if (!form || way === "back") go();
+          else
+            guard.attempt(() => {
+              form.discard();
+              go();
+            });
+        }}
+        action={
+          form ? (
+            <Button
+              label={RESOURCES_WORDS.save}
+              variant="main"
+              size="small"
+              pending={form.pending}
+              unmet={form.unmet}
+              onClick={form.submit}
+            />
+          ) : undefined
+        }
+      />
       <PaneBody className="fr:gap-4">
+        {form?.restored ? <DraftRestored onDiscard={form.discard} /> : null}
         {/* In the page, so it shows at the side too, where the header has
             room for its title only. */}
         {of ? (
@@ -112,6 +150,7 @@ function AccessFrame({
         ) : null}
         {children}
       </PaneBody>
+      {guard.dialog}
     </Pane>
   );
 }
@@ -208,6 +247,7 @@ function FolderAccessForm({
     inside,
     save,
     reread,
+    keep: true,
     onSaved: (line) => {
       toast({ line, track: "resource-access: line" });
       onSaved();
@@ -265,18 +305,7 @@ function FolderAccessForm({
   };
 
   return (
-    <AccessFrame
-      of={folder.name}
-      action={
-        <Button
-          label={RESOURCES_WORDS.save}
-          variant="main"
-          size="small"
-          pending={form.pending}
-          onClick={form.submit}
-        />
-      }
-    >
+    <AccessFrame of={folder.name} form={form}>
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
@@ -379,6 +408,7 @@ function FileAccessForm({
     doc,
     locked,
     save: useSetDocumentAccess(),
+    keep: true,
     onSaved: (line) => {
       toast({ line, track: "resource-access: line" });
       onSaved();
@@ -391,19 +421,7 @@ function FileAccessForm({
   });
 
   return (
-    <AccessFrame
-      of={doc.title}
-      action={
-        <Button
-          label={RESOURCES_WORDS.save}
-          variant="main"
-          size="small"
-          pending={form.pending}
-          unmet={form.unmet}
-          onClick={form.submit}
-        />
-      }
-    >
+    <AccessFrame of={doc.title} form={form}>
       <RadioGroup
         value={mode}
         onChange={form.setMode}

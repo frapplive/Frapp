@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  FILE_KIND_WORD,
   RESOURCES_WORDS,
   useResourceFile,
   useResourcesData,
@@ -15,8 +16,11 @@ import {
 } from "@repo/hooks";
 import { driveLink } from "@repo/hooks/document-library";
 import { useFileLink } from "@repo/hooks/file-link";
-import { WEB_ADDRESS_PARAMS, isDriveCopy } from "@repo/validation";
-import { PLACE_PATHS, shellPage } from "../shell/pages";
+import {
+  LOADING_WORDS,
+  WEB_ADDRESS_PARAMS,
+  isDriveCopy,
+} from "@repo/validation";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -31,6 +35,7 @@ import { FileFacts } from "./file-facts";
 import { useFileFrom } from "./file-from";
 import { FilePreview } from "./file-preview";
 import { FileSkeleton } from "./file-view";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useDocumentsOpen } from "./resources-open";
 import { useResourceMenu } from "./resource-menu";
@@ -56,11 +61,20 @@ export function FileRecord() {
   return opens && id ? (
     <ResourceFile id={id} />
   ) : (
-    <FilePane title={shellPage(PLACE_PATHS.resources).title}>
+    <FilePane {...NOT_READ_YET}>
       <FileSkeleton />
     </FilePane>
   );
 }
+
+/**
+ * The header until the file's name is here. The arrow beside it goes to
+ * wherever the file was opened from, so no other page is named in it.
+ */
+const NOT_READ_YET = {
+  title: LOADING_WORDS.label,
+  titleMark: <SkeletonLine width="short" />,
+};
 
 /** A viewer's pane: its name over the file, and a line between the two. */
 export function FilePane({
@@ -119,6 +133,7 @@ function ResourceFile({ id }: { id: string }) {
   ) : null;
 
   let body;
+  const reading = !index || minutes !== null || waiting;
   if (doc && !minutes) {
     body = (
       <>
@@ -128,7 +143,7 @@ function ResourceFile({ id }: { id: string }) {
     );
   } else if (listFailed) {
     body = listFailed;
-  } else if (!index || minutes || waiting) {
+  } else if (reading) {
     body = <FileSkeleton />;
   } else if (failed) {
     body = (
@@ -160,10 +175,14 @@ function ResourceFile({ id }: { id: string }) {
 
   return (
     <FilePane
-      title={doc?.title ?? shellPage(PLACE_PATHS.resources).title}
-      titleMark={
-        doc && !minutes ? <FileTitle doc={doc} index={index} /> : undefined
-      }
+      {...(doc && !minutes
+        ? {
+            title: doc.title,
+            titleMark: <FileTitle doc={doc} index={index} />,
+          }
+        : reading && !listFailed
+          ? NOT_READ_YET
+          : { title: FILE_KIND_WORD.other })}
       more={
         doc && index && !minutes
           ? menu.fileEntries(index, doc, { opened: true })

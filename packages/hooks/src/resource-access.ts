@@ -12,6 +12,8 @@ import {
 } from "./channel-access";
 import type { useSetFolderLevels } from "./use-documents";
 import { RESOURCE_MENU_LABELS } from "./resource-menu";
+import { useKeptFormDraft, useOpeningDraft } from "./kept-drafts";
+import { useStillHere } from "./still-here";
 import { useCountsAsUnsaved } from "./unsaved-guard";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 
@@ -287,20 +289,25 @@ export function folderAccessBody(state: AccessState): {
   };
 }
 
+/** Whether two lists name the same tiers and roles; null is everyone. */
+export const sameEntries = (
+  a: readonly string[] | null,
+  b: readonly string[] | null,
+): boolean =>
+  a === null || b === null
+    ? a === b
+    : [...lower(a)].sort().join(",") === [...lower(b)].sort().join(",");
+
 /** Whether the state saves anything different from the folder's lists. */
 export function folderAccessChanged(
   state: AccessState,
   lists: FolderLists,
 ): boolean {
   const body = folderAccessBody(state);
-  const same = (a: readonly string[] | null, b: readonly string[] | null) =>
-    a === null || b === null
-      ? a === b
-      : [...lower(a)].sort().join(",") === [...lower(b)].sort().join(",");
   return !(
-    same(body.who_can_see, lists.who_can_see) &&
-    same(body.can_edit, lists.can_edit) &&
-    same(body.can_manage, lists.can_manage)
+    sameEntries(body.who_can_see, lists.who_can_see) &&
+    sameEntries(body.can_edit, lists.can_edit) &&
+    sameEntries(body.can_manage, lists.can_manage)
   );
 }
 
@@ -339,6 +346,9 @@ function folderListsKey(lists: FolderLists): string {
   ]);
 }
 
+/** What is kept of a form left unsaved, and the lists it was changed from. */
+type FolderAccessDraft = { state: AccessState; covers: boolean; read: string };
+
 /**
  * A folder's Permissions as a form, for both apps: the rows, the
  * "Covers the N folders inside" switch, and the save.
@@ -351,6 +361,10 @@ function folderListsKey(lists: FolderLists): string {
  *
  * `start` is the rows for the folder's lists as last read; the caller works
  * it out each render, so a re-read reaches the form.
+ *
+ * `keep` holds what was changed when the form goes, for when it is opened
+ * again: web's, whose pane something else can take. Left out, it goes with
+ * its screen.
  */
 export function useFolderAccessForm({
   folder,
@@ -359,6 +373,7 @@ export function useFolderAccessForm({
   save,
   reread,
   onSaved,
+  keep = false,
 }: {
   folder: { id: string } & FolderLists;
   start: AccessState;
@@ -372,14 +387,25 @@ export function useFolderAccessForm({
   }>;
   /** The save's line for a toast; the caller closes the form. */
   onSaved: (line: string) => void;
+  keep?: boolean;
 }) {
-  const [state, setState] = useState(start);
-  const [covers, setCovers] = useState(inside > 0);
+  const form = keep ? `folder-access:${folder.id}` : null;
+  const opening = useOpeningDraft<FolderAccessDraft>(form);
+  const [state, setState] = useState(opening?.state ?? start);
+  const [covers, setCovers] = useState(opening?.covers ?? inside > 0);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
-  useCountsAsUnsaved(
-    folderAccessChanged(state, folder) || covers !== inside > 0,
+  const changed = folderAccessChanged(state, folder) || covers !== inside > 0;
+  useCountsAsUnsaved(changed);
+  const [read, setRead] = useState(
+    () => opening?.read ?? folderListsKey(folder),
   );
-  const [read, setRead] = useState(() => folderListsKey(folder));
+  const kept = useKeptFormDraft<FolderAccessDraft | null>(
+    form,
+    true,
+    changed ? { state, covers, read } : null,
+    { restoredAtMount: opening !== undefined },
+  );
+  const here = useStillHere();
   // Set when the lists moved under the form: the next read replaces it.
   const [stale, setStale] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -395,12 +421,14 @@ export function useFolderAccessForm({
     // Never offered again as it stands: the form shows the new lists first.
     setFailure({ line: ACCESS_WORDS.changedMeanwhile, retry: false });
     setStale(true);
+    kept.release();
   };
 
   const submit = async () => {
     if (save.isPending || checking) return;
     setFailure(null);
     setChecking(true);
+    kept.hold();
     let fresh: (FolderLists & { id: string }) | undefined;
     try {
       const again = await reread();
@@ -413,40 +441,45 @@ export function useFolderAccessForm({
       return;
     }
     const includeInside = inside > 0 && covers;
+    const done = (line: string) => {
+      kept.drop();
+      if (here.current) onSaved(line);
+    };
     if (!folderAccessChanged(state, folder) && !includeInside) {
-      onSaved(ACCESS_WORDS.saved);
+      done(ACCESS_WORDS.saved);
       return;
     }
-    save.mutate(
-      {
+    // A promise, not `mutate`'s callbacks, which are dropped if the form has
+    // gone by the time it answers.
+    try {
+      const saved = await save.mutateAsync({
         id: folder.id,
         ...folderAccessBody(state),
         include_folders_inside: includeInside,
-      },
-      {
-        onSuccess: (saved) =>
-          onSaved(
-            includeInside
-              ? ACCESS_WORDS.savedInside(
-                  saved.folders_inside_changed,
-                  saved.folders_inside_kept,
-                )
-              : ACCESS_WORDS.saved,
-          ),
-        onError: (error) => {
-          if (statusOf(error) === 409) changedMeanwhile();
-          else
-            setFailure(
-              actionFailure(
-                error,
-                failureLine(error, ACCESS_WORDS.cantSave, {
-                  serverWritesForMembers: true,
-                }),
-              ),
-            );
-        },
-      },
-    );
+      });
+      done(
+        includeInside
+          ? ACCESS_WORDS.savedInside(
+              saved.folders_inside_changed,
+              saved.folders_inside_kept,
+            )
+          : ACCESS_WORDS.saved,
+      );
+    } catch (error) {
+      if (statusOf(error) === 409) {
+        changedMeanwhile();
+        return;
+      }
+      kept.release();
+      setFailure(
+        actionFailure(
+          error,
+          failureLine(error, ACCESS_WORDS.cantSave, {
+            serverWritesForMembers: true,
+          }),
+        ),
+      );
+    }
   };
 
   return {
@@ -460,6 +493,17 @@ export function useFolderAccessForm({
     failure,
     pending: save.isPending || checking,
     submit: () => void submit(),
+    changed,
+    /** It opened on changes that were left unsaved. */
+    restored: kept.restored && changed,
+    /** Back to the folder's lists as last read. */
+    discard: () => {
+      kept.discard();
+      setRead(now);
+      setState(start);
+      setCovers(inside > 0);
+      setStale(false);
+    },
   };
 }
 
