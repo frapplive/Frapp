@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CHANNEL_EDIT_WORDS, channelAccessPills } from "@repo/hooks";
-import type { ChannelAccessOption } from "@repo/hooks/channel-access";
+import {
+  CHANNEL_ACCESS_EVERYONE,
+  type ChannelAccessOption,
+} from "@repo/hooks/channel-access";
 import { RolePills } from "./role-pills";
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -67,7 +70,7 @@ describe("while who may see it is read", () => {
     );
     expect(
       screen.getByRole("status", {
-        name: CHANNEL_EDIT_WORDS.accessLoading("see"),
+        name: CHANNEL_EDIT_WORDS.accessLoading,
       }).children.length,
     ).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("1 person")).toBeNull();
@@ -175,7 +178,7 @@ describe("RolePills (#8451)", () => {
     );
     await user.click(
       screen.getByRole("checkbox", {
-        name: CHANNEL_EDIT_WORDS.openToEveryone.see,
+        name: CHANNEL_ACCESS_EVERYONE.see,
       }),
     );
     expect(onChange).toHaveBeenCalledWith(null);
@@ -222,7 +225,7 @@ describe("RolePills (#8451)", () => {
     await user.click(screen.getByRole("checkbox", { name: /Bob Diaz/ }));
     await user.click(
       screen.getByRole("checkbox", {
-        name: CHANNEL_EDIT_WORDS.openToEveryone.see,
+        name: CHANNEL_ACCESS_EVERYONE.see,
       }),
     );
     expect(onChange).not.toHaveBeenCalled();

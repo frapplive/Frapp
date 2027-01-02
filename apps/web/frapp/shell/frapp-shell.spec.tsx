@@ -4,9 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Pane } from "../ui/pane";
 
-interface PaneProps {
+interface AskPanelProps {
+  view: object;
+  panel: { close: () => void };
   back: { to: string } | null;
-  onClose: () => void;
 }
 
 const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
@@ -32,7 +33,11 @@ vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
 vi.mock("./page-views", () => ({ PageAtAddress: pass }));
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
-  useRouter: () => ({ push: routerPush, replace: vi.fn() }),
+  useRouter: () => ({
+    push: routerPush,
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", () => ({
@@ -46,19 +51,14 @@ vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({ access: ask.access }),
 }));
 vi.mock("../ask/ask-panel", () => ({
-  AskPanel: ({ view, back }: Pick<PaneProps, "back"> & { view: object }) => (
-    <section
+  AskPanel: ({ view, panel, back }: AskPanelProps) => (
+    <Pane
       aria-label="Frapp Intelligence"
       data-view={JSON.stringify(view)}
       data-back={back?.to ?? ""}
-    />
-  ),
-}));
-vi.mock("./new-pane", () => ({
-  NewPane: ({ back, onClose }: PaneProps) => (
-    <Pane aria-label="New" data-back={back?.to ?? ""}>
-      <button type="button" onClick={onClose}>
-        Close New
+    >
+      <button type="button" onClick={panel.close}>
+        Close the thread
       </button>
     </Pane>
   ),
@@ -85,20 +85,21 @@ vi.mock("./whats-new-host", () => ({
 }));
 vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({
+    access: { permissions: ["*"], enabledModules: {}, kind: "chapter" },
+  }),
+}));
 vi.mock("./sidebar", () => ({
   Sidebar: ({
-    onNew,
-    newOpen,
+    onNavigate,
     onSearch,
   }: {
-    onNew: () => void;
-    newOpen: boolean;
+    onNavigate: (path: string) => void;
     onSearch: () => void;
   }) => (
     <nav aria-label="Sidebar">
-      <button type="button" aria-pressed={newOpen} onClick={onNew}>
-        New
-      </button>
+      <NewMenu form="full" onNavigate={onNavigate} />
       <button type="button" onClick={onSearch}>
         Search
       </button>
@@ -119,6 +120,7 @@ vi.mock("./shell-notices", () => ({
 import { useContext } from "react";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { FrappShell } from "./frapp-shell";
+import { NewMenu } from "./new-menu";
 import { useShellPanel } from "./shell-panel";
 import { PanelBesideContext } from "./use-window-form";
 
@@ -146,9 +148,12 @@ const page = () =>
   screen.getByRole("region", { name: "The page", hidden: true });
 const press = (name: string) =>
   act(() => screen.getByRole("button", { name, hidden: true }).click());
-const newPane = () => screen.queryByRole("region", { name: "New" });
+const pickNew = async (name: string) => {
+  await userEvent.click(screen.getByRole("button", { name: "New" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name }));
+};
 const askPane = () =>
-  screen.queryByRole("region", { name: "Frapp Intelligence" });
+  screen.queryByRole("region", { name: "Frapp Intelligence", hidden: true });
 
 /** The new web shell's frame (3H, #7693): its notices sit over the page. */
 describe("FrappShell", () => {
@@ -231,20 +236,21 @@ describe("FrappShell", () => {
       address.path = "/messages";
     });
 
-    it("docks New beside the page, told it is there, and New closes it", () => {
+    it("docks a thread beside the page, told it is there, until it is closed", () => {
       render(shell());
       expect(page().dataset.beside).toBe("false");
-      press("New");
-      expect(newPane()?.dataset.back).toBe("");
+      press("Ask");
+      expect(JSON.parse(askPane()?.dataset.view ?? "")).toEqual({
+        kind: "thread",
+        key: "k1",
+      });
+      expect(askPane()?.dataset.back).toBe("");
       expect(page()).toBeVisible();
       expect(page().dataset.beside).toBe("true");
-      expect(newPane()?.closest("main")).toBe(page().closest("main"));
-      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      press("New");
-      expect(newPane()).toBeNull();
+      expect(askPane()?.closest("main")).toBe(page().closest("main"));
+      press("Close the thread");
+      expect(askPane()).toBeNull();
+      expect(page().dataset.beside).toBe("false");
     });
 
     it("gives the focus back to what opened it, and leaves it where the member put it", async () => {
@@ -254,40 +260,17 @@ describe("FrappShell", () => {
         act(() => button.focus());
         return button;
       };
-      const opener = at("New");
-      press("New");
-      at("Close New");
-      press("Close New");
-      expect(newPane()).toBeNull();
+      const opener = at("Ask");
+      press("Ask");
+      at("Close the thread");
+      press("Close the thread");
+      expect(askPane()).toBeNull();
       await waitFor(() => expect(opener).toHaveFocus());
 
-      press("New");
-      const ask = at("Ask");
-      press("Close New");
-      expect(ask).toHaveFocus();
-    });
-
-    it("opens New for a member without Frapp Intelligence too", () => {
-      ask.access = "no";
-      render(shell());
-      press("New");
-      expect(newPane()).toBeInTheDocument();
-    });
-
-    it("draws one view at a time: New takes a thread's place", () => {
-      render(shell());
       press("Ask");
-      expect(JSON.parse(askPane()?.dataset.view ?? "")).toEqual({
-        kind: "thread",
-        key: "k1",
-      });
-      expect(screen.getByRole("button", { name: "New" })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
-      press("New");
-      expect(newPane()).toBeInTheDocument();
-      expect(askPane()).toBeNull();
+      const search = at("Search");
+      press("Close the thread");
+      expect(search).toHaveFocus();
     });
 
     it("stays while the page beside it changes", () => {
@@ -314,6 +297,28 @@ describe("FrappShell", () => {
       address.path = "/members";
       rerender(shell());
       expect(askPane()).toBeNull();
+    });
+
+    it("leaves a thread open beside the page as New opens, and as it is picked from (#9510)", async () => {
+      render(shell());
+      press("Ask");
+      await userEvent.click(screen.getByRole("button", { name: "New" }));
+      expect(await screen.findByRole("menu", { name: "New" })).toBeVisible();
+      expect(askPane()).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await pickNew("New event");
+      expect(routerPush).toHaveBeenLastCalledWith("/events?new=1");
+      expect(askPane()).toBeInTheDocument();
+    });
+
+    it("closes over the page when New's pick is the form already open under it", async () => {
+      form.now = "narrow";
+      render(shell());
+      press("Ask");
+      // The address stays as it was, as it does for a form already open.
+      await pickNew("New event");
+      expect(askPane()).toBeNull();
+      expect(page().parentElement).not.toHaveClass("fr:hidden");
     });
 
     it("closes over the page when the page's own row is pressed again", () => {

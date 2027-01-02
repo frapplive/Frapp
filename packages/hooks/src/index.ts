@@ -154,7 +154,7 @@ export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 // The new Settings' Chapter profile page (3F4, #7446).
 export * from "./settings-chapter-profile";
-// The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
+// The new Settings' feature pages: tabs, switch, Permissions (3F7, #7449).
 export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";

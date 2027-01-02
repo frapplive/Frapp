@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_EDIT_WORDS, CHAPTER_PROFILE_WORDS } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
+  CHANNEL_SETTINGS_COPY,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import {
@@ -233,8 +234,13 @@ describe("a channel's details", () => {
       screen.getByRole("heading", { level: 1, name: "# Brothers" }),
     ).toBeInTheDocument();
     expect(screen.getByText(CHANNEL.description!)).toBeInTheDocument();
-    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Open to everyone");
-    expect(fact(SIDE_PANE_WORDS.whoCanPost)).toBe("Everyone who can see it");
+    expect(
+      within(screen.getByRole("group", { name: "Permissions" })).getByText(
+        "Can see",
+      ),
+    ).toBeInTheDocument();
+    expect(fact(CHANNEL_SETTINGS_COPY.canSee)).toBe("Open to everyone");
+    expect(fact(CHANNEL_SETTINGS_COPY.canPost)).toBe("Everyone who can see it");
     expect(fact(SIDE_PANE_WORDS.category)).toBe("General");
     expect(screen.queryByText("Made")).not.toBeInTheDocument();
   });
@@ -251,8 +257,8 @@ describe("a channel's details", () => {
       { entry: "role:r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
     ];
     pane(gated);
-    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Cabinet");
-    expect(fact(SIDE_PANE_WORDS.whoCanPost)).toBe("Cabinet");
+    expect(fact(CHANNEL_SETTINGS_COPY.canSee)).toBe("Cabinet");
+    expect(fact(CHANNEL_SETTINGS_COPY.canPost)).toBe("Cabinet");
     expect(
       screen.queryByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
     ).not.toBeInTheDocument();
@@ -268,7 +274,7 @@ describe("a channel's details", () => {
       { entry: "role:r2", kind: "role", id: "r2", name: "Rush chairs" },
     ];
     pane(gated, { canManage: true });
-    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toContain("Cabinet");
+    expect(fact(CHANNEL_SETTINGS_COPY.canSee)).toContain("Cabinet");
     // The only pill can't be taken off: the list would be empty.
     expect(
       screen.queryByRole("button", {

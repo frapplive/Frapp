@@ -41,11 +41,11 @@ export function whoCanHolders(
   return { tiers: holdingTiers, roles: holdingRoles };
 }
 
-/** What a Who can row says when no tier or role holds the permission. */
+/** What a Permissions row says when no tier or role holds the permission. */
 export const ONLY_THE_PRESIDENT = "Only the President";
 
 /**
- * A Who can row's value: the holders' names, tiers first, as many as read in
+ * A Permissions row's value: the holders' names, tiers first, as many as read in
  * a glance ("Exec board, Officers and chairs and 2 more"), or "Only the
  * President". The page the row opens lists every one.
  */

@@ -39,6 +39,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { PageName } from "../ui/page-name";
 import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
@@ -48,17 +49,19 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
 
+/** The page: its name, and the folder or file it is of once that is read. */
 function AccessFrame({
-  title,
+  of,
   onBack,
   action,
   children,
 }: {
-  title: string;
+  of?: string;
   onBack: () => void;
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const title = of ? `${ACCESS_WORDS.title} · ${of}` : ACCESS_WORDS.title;
   return (
     <Pane aria-label={title}>
       <PaneHeader
@@ -67,20 +70,23 @@ function AccessFrame({
         compact
         action={action}
       />
-      <PaneBody className="fr:gap-4">{children}</PaneBody>
+      <PaneBody className="fr:gap-4">
+        <PageName title={ACCESS_WORDS.title} line={of} />
+        {children}
+      </PaneBody>
     </Pane>
   );
 }
 
 /**
- * Who can see and edit, while what it is of is still being read: a folder
+ * Permissions, while what it is of is still being read: a folder
  * New folder just made, before the folders' re-read holds it.
  */
 export function AccessWaitingPane({ onBack }: { onBack: () => void }) {
-  return <AccessLoading title={ACCESS_WORDS.title} onBack={onBack} />;
+  return <AccessLoading onBack={onBack} />;
 }
 
-/** Who can see it, when the file it is about didn't load. */
+/** Permissions, when the file it is about didn't load. */
 export function AccessFailedPane({
   failed,
   onBack,
@@ -89,7 +95,7 @@ export function AccessFailedPane({
   onBack: () => void;
 }) {
   return (
-    <AccessFrame title={ACCESS_WORDS.title} onBack={onBack}>
+    <AccessFrame onBack={onBack}>
       <ErrorCard
         title={ACCESS_WORDS.cantLoad}
         error={failed.error}
@@ -100,15 +106,9 @@ export function AccessFailedPane({
   );
 }
 
-function AccessLoading({
-  title,
-  onBack,
-}: {
-  title: string;
-  onBack: () => void;
-}) {
+function AccessLoading({ of, onBack }: { of?: string; onBack: () => void }) {
   return (
-    <AccessFrame title={title} onBack={onBack}>
+    <AccessFrame of={of} onBack={onBack}>
       <Skeleton label={ACCESS_WORDS.loading}>
         <SkeletonRow lead="none" />
         <SkeletonRow lead="none" />
@@ -119,7 +119,7 @@ function AccessLoading({
 }
 
 /**
- * A folder's "Who can see and edit" (3C9, #7301; boards R4Access, R4Levels):
+ * A folder's Permissions (3C9, #7301; boards R4Access, R4Levels):
  * in place of the Resources pane, for whoever can manage the folder. One row
  * per tier and role at No access, Can view, Can edit or Can manage, and
  * Everyone else at Can view or No access; a row the member can't change
@@ -137,10 +137,9 @@ export function FolderAccessPane({
   onBack: () => void;
 }) {
   const options = useDocumentAccessOptions();
-  const title = `${ACCESS_WORDS.title} · ${folder.name}`;
   if (options.isError && !options.data) {
     return (
-      <AccessFrame title={title} onBack={onBack}>
+      <AccessFrame of={folder.name} onBack={onBack}>
         <ErrorCard
           title={ACCESS_WORDS.cantLoad}
           error={options.error}
@@ -150,11 +149,10 @@ export function FolderAccessPane({
       </AccessFrame>
     );
   }
-  if (!options.data) return <AccessLoading title={title} onBack={onBack} />;
+  if (!options.data) return <AccessLoading of={folder.name} onBack={onBack} />;
   return (
     <FolderAccessForm
       key={folder.id}
-      title={title}
       folder={folder}
       start={folderAccessStart(folder, options.data)}
       options={selectChannelAccessOptions(options.data.options)}
@@ -165,14 +163,12 @@ export function FolderAccessPane({
 }
 
 function FolderAccessForm({
-  title,
   folder,
   start,
   options,
   inside,
   onBack,
 }: {
-  title: string;
   folder: ResourceFolderRow;
   start: AccessState;
   /** The chapter's tiers and roles, each with who holds it, to count by. */
@@ -246,7 +242,7 @@ function FolderAccessForm({
 
   return (
     <AccessFrame
-      title={title}
+      of={folder.name}
       onBack={onBack}
       action={
         <Button
@@ -302,7 +298,7 @@ function FolderAccessForm({
 }
 
 /**
- * A file's "Who can see" (3C9, #7301): the same as its folder, or only the
+ * A file's Permissions (3C9, #7301): the same as its folder, or only the
  * tiers and roles picked, of those who see the folder (`chapter-docs.md`
  * § Who can see). The tiers the member can't leave off are ticked and
  * fixed.
@@ -316,13 +312,12 @@ export function FileAccessPane({
 }) {
   const query = useDocumentAccessOptions();
   const choices = documentAccessChoices(query);
-  const title = `${ACCESS_WORDS.fileTitle} · ${doc.title}`;
   if (choices.optionsState === "loading") {
-    return <AccessLoading title={title} onBack={onBack} />;
+    return <AccessLoading of={doc.title} onBack={onBack} />;
   }
   if (choices.optionsState === "error") {
     return (
-      <AccessFrame title={title} onBack={onBack}>
+      <AccessFrame of={doc.title} onBack={onBack}>
         <ErrorCard
           title={ACCESS_WORDS.cantLoad}
           error={query.error}
@@ -335,7 +330,6 @@ export function FileAccessPane({
   return (
     <FileAccessForm
       key={doc.id}
-      title={title}
       doc={doc}
       options={fileAccessOptions(choices)}
       locked={choices.locked}
@@ -346,14 +340,12 @@ export function FileAccessPane({
 }
 
 function FileAccessForm({
-  title,
   doc,
   options,
   locked,
   canLimit,
   onBack,
 }: {
-  title: string;
   doc: ResourceDocumentRow;
   options: ReturnType<typeof documentAccessChoices>["options"];
   locked: readonly string[];
@@ -377,7 +369,7 @@ function FileAccessForm({
 
   return (
     <AccessFrame
-      title={title}
+      of={doc.title}
       onBack={onBack}
       action={
         <Button
@@ -393,7 +385,7 @@ function FileAccessForm({
       <RadioGroup
         value={mode}
         onChange={form.setMode}
-        label={ACCESS_WORDS.fileTitle}
+        label={ACCESS_WORDS.title}
       >
         <RadioRow
           value="folder"

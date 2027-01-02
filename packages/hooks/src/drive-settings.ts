@@ -5,6 +5,7 @@ import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { DRIVE_STATUS_WORDS, driveFolderLine } from "./google-drive-line";
+import { RESOURCE_MENU_LABELS } from "./resource-menu";
 import {
   useDisconnectGoogleDrive,
   useGoogleDriveStatus,
@@ -19,8 +20,8 @@ import type { Tell } from "./use-failure-line";
  * its state, Connect while none is, and Disconnect, which asks first. The
  * routes need `chapter_docs:manage` and Documents on.
  *
- * Who sees what the folder brings in is the connected folder's own Who can
- * see and edit (3C9's screen, opened on the folder sync made for it: #5220,
+ * Who sees what the folder brings in is the connected folder's own
+ * Permissions (3C9's screen, opened on the folder sync made for it: #5220,
  * #7505). Web's view and the phone's screen both draw this model; web's
  * Connect opens Google's own picker first (3C13, #7505).
  */
@@ -29,9 +30,8 @@ export const DRIVE_SETTINGS_WORDS = {
   notConnected: "Not connected",
   connect: DRIVE_STATUS_WORDS.connectTitle,
   openFolder: DRIVE_STATUS_WORDS.openFolder,
-  /** Who sees what it brings in: the connected folder's Who can see and edit. */
-  access: "Who sees its files",
-  accessLine: "Its subfolders start the same way.",
+  /** Who sees what it brings in: the connected folder's Permissions. */
+  access: RESOURCE_MENU_LABELS.access,
   disconnect: "Disconnect",
   disconnectTitle: (folder: string) => `Disconnect ${folder}?`,
   disconnectLine: "Its files leave Documents. Nothing in Google Drive changes.",
@@ -44,7 +44,7 @@ export const DRIVE_SETTINGS_WORDS = {
 
 /**
  * The folder sync made for the connected Drive folder, when the viewer may
- * set who sees it (Can manage): what "Who sees its files" opens. Null
+ * set who sees it (Can manage): what Permissions opens. Null
  * before the first pass has made it, or for a viewer who can't manage it.
  */
 export function driveRootFolder<
@@ -77,7 +77,7 @@ export function useDriveSettings({
 }: {
   enabled?: boolean;
   /**
-   * Read the chapter's folders for `rootFolder` (Who sees its files): the
+   * Read the chapter's folders for `rootFolder` (Permissions): the
    * Drive view's, not the Settings row's, which shows only the name.
    */
   withRootFolder?: boolean;
@@ -96,7 +96,7 @@ export function useDriveSettings({
     manages,
     /** Connect: not while the chapter is chat only, which can disconnect. */
     canConnect: manages && !chatOnly,
-    /** The connected folder's row in Documents, for Who sees its files. */
+    /** The connected folder's row in Documents, for Permissions. */
     rootFolder: driveRootFolder(folders.data, connection),
     status,
     available: status.data?.available ?? false,

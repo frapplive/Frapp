@@ -95,7 +95,7 @@ type SheetProps = {
    */
   busy?: boolean;
   /**
-   * Set while the sheet shows a step inside it (Who can see, over the
+   * Set while the sheet shows a step inside it (Permissions, over the
    * folders of Add to Documents, #8555): Back, in Cancel's place, to what it
    * was opened for. Android's back takes it too; every other way out still
    * closes the sheet.

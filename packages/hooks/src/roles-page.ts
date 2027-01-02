@@ -342,7 +342,7 @@ export function presidencyCandidates<
  * who holds each role by name.
  */
 export function useRolesPageData() {
-  // The same five reads as a feature page's Who can (3F7), plus who holds
+  // The same five reads as a feature page's Permissions (3F7), plus who holds
   // each role; the members read is shared, so this adds no request.
   const data = useChapterRolesData();
   const membersQuery = useMembers();

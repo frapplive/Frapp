@@ -34,8 +34,8 @@ import { TwoColumns } from "../ui/two-columns";
 /**
  * A feature page of Settings (3F7, #7449; R12Chapter): one of the seven
  * pages named for a place in the sidebar, a tab per module (`?tab=`), and on
- * each tab, in this order, the module's switch, Rules, Goal, Tools and Who
- * can. A module that is off shows only its switch. Every row shows its value
+ * each tab, in this order, the module's switch, Rules, Goal, Tools and
+ * Permissions. A module that is off shows only its switch. Every row shows its value
  * and saves at once.
  *
  * Each page fills its own sections (`parts`); a tool or a permission opens
@@ -55,7 +55,7 @@ export type FeatureTabParts = {
   more?: ReactNode;
 };
 
-/** A view opened from a row: a tool, or one permission's Who can. */
+/** A view opened from a row: a tool, or one permission. */
 export type FeatureView = {
   key: string;
   title: string;
@@ -160,8 +160,8 @@ function FeatureTabBody({
   const switched = useFeatureModule(tab.module);
   const shown = featureTabOpen(tab, switched.on);
   const words = FEATURE_PAGE_WORDS.sections;
-  // Side by side with the room: Rules beside Goal, Tools under Rules, and Who
-  // can last on the right (#9424). In one column each side reads whole, so Tab
+  // Side by side with the room: Rules beside Goal, Tools under Rules, and
+  // Permissions last on the right (#9424). In one column each side reads whole, so Tab
   // goes down the page in both.
   const [first, second, third] = [
     section(words.rules, parts.rules),

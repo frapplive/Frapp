@@ -169,7 +169,7 @@ describe("CategoryAccessDialog", () => {
     });
     await vi.waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
-        line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+        line: "Permissions changed",
         track: "category-access-dialog: list",
       }),
     );

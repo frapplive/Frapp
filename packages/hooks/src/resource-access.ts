@@ -11,11 +11,12 @@ import {
   type ChannelAccessOption,
 } from "./channel-access";
 import type { useSetFolderLevels } from "./use-documents";
+import { RESOURCE_MENU_LABELS } from "./resource-menu";
 import { useCountsAsUnsaved } from "./unsaved-guard";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 
 /**
- * A folder's "Who can see and edit" (cutover 3C9, #7301; boards R4Access,
+ * A folder's Permissions (cutover 3C9, #7301; boards R4Access,
  * R4Levels, R4Phones): one row per tier and role, each at No access, Can
  * view, Can edit or Can manage, and "Everyone else" at Can view or No
  * access. Worked out once so web's pane and the phone's screen draw the
@@ -71,8 +72,8 @@ export type AccessState = {
 };
 
 export const ACCESS_WORDS = {
-  title: "Who can see and edit",
-  fileTitle: "Who can see",
+  /** A folder's or a file's: the page is named as the menu row that opens it. */
+  title: RESOURCE_MENU_LABELS.access,
   everyoneElse: "Everyone else",
   tiers: "Tiers",
   roles: "Roles",
@@ -105,11 +106,11 @@ export const ACCESS_WORDS = {
     }
     return parts.join(", ");
   },
-  cantSave: "Couldn't save who can see it",
+  cantSave: "Couldn't save permissions",
   changedMeanwhile:
     "Someone changed these lists while you had them open. Here they are now; make your change again.",
-  loading: "Loading who can see it",
-  cantLoad: "Who can see it didn't load",
+  loading: "Loading permissions",
+  cantLoad: "Permissions didn't load",
   /** A file's own list (3C9): follows its folder, or narrows it. */
   sameAsFolder: "Same as its folder",
   sameAsFolderLine: "Whoever can see the folder can see the file",
@@ -339,7 +340,7 @@ function folderListsKey(lists: FolderLists): string {
 }
 
 /**
- * A folder's Who can see and edit as a form, for both apps: the rows, the
+ * A folder's Permissions as a form, for both apps: the rows, the
  * "Covers the N folders inside" switch, and the save.
  *
  * The API refuses a save only when the lists move during its own request

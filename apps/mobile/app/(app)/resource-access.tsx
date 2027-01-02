@@ -5,7 +5,7 @@ import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
 
 /**
- * Who can see and edit a folder, or who can see a file (3C9, #7301):
+ * A folder's or a file's Permissions (3C9, #7301):
  * `/resource-access?id=<id>`, pushed over Resources from the thing's
  * menu, as web's `/documents?access=<id>`.
  */

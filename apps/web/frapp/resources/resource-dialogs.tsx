@@ -186,7 +186,7 @@ export function DeleteResourceDialog({
  * API's 409 shows here in its words if it comes.
  *
  * A folder starts closed (#7889), so a top-level one made by someone who
- * manages it goes straight to its Who can see and edit (#7891), where the
+ * manages it goes straight to its Permissions (#7891), where the
  * rows say who it lets in; an inner one starts with its parent's lists and
  * just opens.
  */

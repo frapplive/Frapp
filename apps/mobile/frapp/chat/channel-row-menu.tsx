@@ -65,7 +65,7 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
     case "arrange":
       return "handle";
     case "category-access":
-      return "lock";
+      return "permissions";
     case "delete":
     case "delete-category":
       return "delete";
@@ -97,8 +97,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
  * for Pinned messages, `name`, `leave` and `report` (each asks first, in
  * `useConversationActions`) for a direct conversation's. A category's
  * heading offers New channel there and, to who may manage channels, Arrange
- * channels (#7696, moved here from the filter menu, #7899), Rename, Who can
- * see and post and, last behind a line, Delete category, as Settings ›
+ * channels (#7696, moved here from the filter menu, #7899), Rename,
+ * Permissions and, last behind a line, Delete category, as Settings ›
  * Chat › Channels has them.
  */
 export function useChannelRowMenus({

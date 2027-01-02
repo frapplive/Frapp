@@ -385,7 +385,7 @@ describe("the minutes editor on the phone", () => {
         typeof node.props.onPress === "function" &&
         typeof node.props.accessibilityLabel === "string" &&
         node.props.accessibilityLabel.startsWith(
-          `${MINUTES_READERS_COPY.readers}, `,
+          `${MINUTES_READERS_COPY.permissions}, `,
         ),
     );
 
@@ -908,7 +908,7 @@ describe("the minutes editor on the phone", () => {
       state.read = ready();
       await draw();
       const [pill] = readersPill();
-      expect(pill!.props.accessibilityLabel).toBe(`${C.readers}, Actives`);
+      expect(pill!.props.accessibilityLabel).toBe(`${C.permissions}, Actives`);
       expect(glyphs()).toContain("lock");
       expect(glyphs()).not.toContain("everyone");
       expect(screenText(tree!)).not.toContain("Minutes / Chapter Meeting");
@@ -931,7 +931,7 @@ describe("the minutes editor on the phone", () => {
       state.read = ready();
       await draw();
       expect(readersPill()[0]!.props.accessibilityLabel).toBe(
-        `${C.readers}, ${C.everyone}`,
+        `${C.permissions}, ${C.everyone}`,
       );
       expect(glyphs()).toContain("everyone");
     });
@@ -943,7 +943,7 @@ describe("the minutes editor on the phone", () => {
       await draw();
       await openReaders();
       const text = screenText(tree!);
-      expect(text).toContain(C.heading);
+      expect(text).toContain(C.permissions);
       expect(text).toContain(C.headingLine);
       expect(text).toContain("Minutes / Chapter Meeting: Actives, President");
       expect(row("New members").props.accessibilityState).toEqual({

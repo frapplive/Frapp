@@ -86,12 +86,7 @@ const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
 };
 
 function startsMinutes(access: ShellAccess): boolean {
-  return availableNewActions({
-    permissions: access.permissions,
-    enabledModules: access.enabledModules,
-    council: access.kind === "council",
-    chatOnly: access.chatOnly,
-  }).includes("newMinutes");
+  return availableNewActions(access).includes("newMinutes");
 }
 
 /**
@@ -109,7 +104,7 @@ function startsMinutes(access: ShellAccess): boolean {
  * The pane turns into the job an address names: `?document=<id>` a file
  * (`resource-file.tsx`), `?panel=upload` Upload over the place,
  * `?panel=import` Import a folder, `?panel=drive` Drive's settings,
- * `?access=<id>` who can see a folder or a file, and
+ * `?access=<id>` a folder's or a file's Permissions, and
  * `?type=minutes&new=minutes` New minutes, for whoever may do each.
  * `?type=minutes` alone stands in the Minutes folder, and New's `?new=1` is
  * replaced by Upload over the place.
@@ -233,7 +228,7 @@ export function LibraryPage({
     return <NewMinutesPane onBack={() => router.replace(MINUTES_PATH)} />;
   }
 
-  // Back from Upload or Who can see: the place it was opened over.
+  // Back from Upload or Permissions: the place it was opened over.
   const backToPlace = () => router.push(folderPath(folderParam));
   // Upload opens for whoever may add a file anywhere: Upload documents, or
   // Can edit in a folder (Upload here). It waits for the library, so the

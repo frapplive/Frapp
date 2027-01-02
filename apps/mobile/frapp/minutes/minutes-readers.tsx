@@ -108,7 +108,7 @@ function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
       <View ref={pill} collapsable={false} style={styles.anchor}>
         <TicketPill
           track="minutes-readers: readers"
-          label={C.readers}
+          label={C.permissions}
           word={view?.name ?? (status === "error" ? C.cantLoad : C.loading)}
           lead={
             view ? (
@@ -121,7 +121,7 @@ function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
       </View>
       <Popover
         at={at}
-        label={C.heading}
+        label={C.permissions}
         onClose={() => setAt(null)}
         style={styles.bubble}
       >
@@ -173,7 +173,7 @@ function ReadersList({
     <View>
       <View style={styles.head}>
         <Text style={styles.heading} accessibilityRole="header">
-          {C.heading}
+          {C.permissions}
         </Text>
         <Text style={styles.headingLine}>
           {picker.canChange ? C.headingLine : C.headingLineReadOnly}
@@ -326,7 +326,7 @@ export function MinutesFoot({
       </Pressable>
       <Popover
         at={at}
-        label={C.readers}
+        label={C.permissions}
         onClose={() => setAt(null)}
         style={styles.bubble}
       >

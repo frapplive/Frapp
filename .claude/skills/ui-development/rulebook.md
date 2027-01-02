@@ -60,6 +60,7 @@ When two lines below pull against each other, that sentence decides.
 | **Dates and words are written out.** Today, a weekday this week, then "November 14". | Abbreviations read as system text. | A tight grid, such as a calendar's own headings. |
 | **A filter or a view switch names a state in one word:** All, Assigned, Unmarked. | A row of phrases has to be read; a row of words is seen at a glance, and fits a phone. | A settings page can take several words, and so can a list the chapter names, such as New members. |
 | **Nothing internal shows:** no ids, permission keys, raw links or error codes. | It is the chapter's app, not ours. | |
+| **Who may see, post in, read or do something is called Permissions,** on its menu row and over its settings. Under it each setting says what it lets someone do: Can see, Can post, Can view. | One name to look for everywhere (#9509). | A question of its own keeps its words: who can see who voted, who can claim a task. |
 | **A hover word names the thing in two to four words.** **check** | A hover that explains a rule is narration again. | |
 | **No emoji in anything Frapp writes.** **check** | Members' emoji are theirs. | |
 | **The chapter's colour marks what is selected, on or a link.** The main button is white, except in the phone's bar, where it takes the chapter's colour and the place you are in is white (#9140), and on what Frapp Intelligence offers to make (#9151). Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |

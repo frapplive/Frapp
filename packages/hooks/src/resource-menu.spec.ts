@@ -55,7 +55,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Details",
       "Rename in Google Drive",
       "Pin for the chapter",
-      "Who can see",
+      "Permissions",
     ]);
   });
 
@@ -77,7 +77,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
       "Rename",
       "Move",
       "Pin for the chapter",
-      "Who can see",
+      "Permissions",
       "Delete",
     ]);
     expect(
@@ -192,7 +192,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Upload a new version",
       "Rename",
       "Move",
-      "Who can see",
+      "Permissions",
     ]);
   });
 
@@ -236,7 +236,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Rename",
       "Move",
       "Pin for the chapter",
-      "Who can see",
+      "Permissions",
       "Delete",
     ]);
     expect(fileLevel(null, MEMBER)).toBe("view");
@@ -262,7 +262,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       }),
     );
     expect(rows).toContain("Rename");
-    expect(rows).not.toContain("Who can see");
+    expect(rows).not.toContain("Permissions");
   });
 
   it("a pinned file offers Unpin in Pin's place", () => {
@@ -304,7 +304,7 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Rename in Google Drive",
       "Move",
       "Pin for the chapter",
-      "Who can see",
+      "Permissions",
       "Delete",
     ]);
   });
@@ -319,21 +319,21 @@ describe("fileMenu, by level (R4Levels)", () => {
     });
     const rows = (doc: typeof linked) =>
       labels(fileMenu(doc, { folder, folders: [folder], viewer: UPLOADER }));
-    expect(rows(linked)).toContain("Who can see");
+    expect(rows(linked)).toContain("Permissions");
     // A copy from the connected folder is filed under whoever connected it.
     expect(rows({ ...linked, drive_link_status: null })).not.toContain(
-      "Who can see",
+      "Permissions",
     );
   });
 
-  it("a file added to an event offers no Who can see: the event's invite says who", () => {
+  it("a file added to an event offers no Permissions: the event's invite says who", () => {
     const folder = folderRow("Event files", { my_level: "manage" });
     const filed = { ...upload, event_id: "event-1" };
     for (const viewer of [UPLOADER, OFFICER]) {
       const rows = labels(
         fileMenu(filed, { folder, folders: [folder], viewer }),
       );
-      expect(rows).not.toContain("Who can see");
+      expect(rows).not.toContain("Permissions");
       expect(rows).toContain("Rename");
     }
   });
@@ -377,7 +377,7 @@ describe("folderMenu, as R4Menus draws each one", () => {
       "Copy link",
       "Upload here",
       "Pin for the chapter",
-      "Who can see and edit",
+      "Permissions",
     ]);
   });
 
@@ -391,7 +391,7 @@ describe("folderMenu, as R4Menus draws each one", () => {
       "Upload here",
       "Rename",
       "Pin for the chapter",
-      "Who can see and edit",
+      "Permissions",
       "Delete",
     ]);
     expect(rows.at(-1)).toEqual({
@@ -484,7 +484,7 @@ describe("Star and Rename in Google Drive (#7900, as today's Documents has them)
       "Rename",
       "Unstar",
       "Pin for the chapter",
-      "Who can see and edit",
+      "Permissions",
       "Delete",
     ]);
   });

@@ -614,7 +614,7 @@ describe("writing minutes by hand", () => {
     ).toBeGreaterThan(0);
     // Linking one is on the ticket; who can read them waits for it.
     expect(screen.getByText("Link button")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Readers/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Permissions/ })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /^Back to Calendar/ }),
     );
@@ -774,15 +774,15 @@ describe("editing a posted set", () => {
 
 describe("who can read them (#7891)", () => {
   const readersPill = () =>
-    screen.getByRole("button", { name: "Readers, Actives" });
+    screen.getByRole("button", { name: "Permissions, Actives" });
   const list = () =>
-    screen.getByRole("list", { name: MINUTES_READERS_COPY.readers });
+    screen.getByRole("list", { name: MINUTES_READERS_COPY.permissions });
 
   it("names the readers in the pill, and lists who the meeting invites", async () => {
     render(<EventsPlace />);
     expect(readers.read).toHaveBeenCalledWith("draft", true);
     await userEvent.click(readersPill());
-    expect(screen.getByText(MINUTES_READERS_COPY.heading)).toBeTruthy();
+    expect(screen.getByText(MINUTES_READERS_COPY.permissions)).toBeTruthy();
     expect(screen.getByText(MINUTES_READERS_COPY.headingLine)).toBeTruthy();
     const rows = within(list()).getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("data-reader"))).toEqual([
@@ -900,7 +900,7 @@ describe("who can read them (#7891)", () => {
     readers.dto = { ...readersDto(), folder_open_to_everyone: true };
     render(<EventsPlace />);
     const pill = screen.getByRole("button", {
-      name: "Readers, Everyone in the chapter",
+      name: "Permissions, Everyone in the chapter",
     });
     expect(pill.querySelector("[data-symbol=everyone]")).not.toBeNull();
   });

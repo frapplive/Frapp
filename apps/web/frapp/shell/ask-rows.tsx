@@ -52,9 +52,7 @@ function Rows({ panel }: { panel: ShellPanel }) {
   const threads = rows.slice(0, SHOWN);
   const lit = view?.kind === "thread" ? view.key : null;
   const markHeld =
-    view !== null &&
-    view.kind !== "new" &&
-    !threads.some((thread) => thread.key === lit);
+    view !== null && !threads.some((thread) => thread.key === lit);
   return (
     <HomePlace part="ask" state={reads}>
       <button

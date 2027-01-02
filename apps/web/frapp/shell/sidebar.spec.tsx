@@ -80,18 +80,18 @@ function draw(
   form: "full" | "rail" = "full",
   currentRow: "messages" | "chapters" | "calendar" | "more" | null = null,
 ) {
-  return render(
+  const onNavigate = vi.fn();
+  const view = render(
     <Sidebar
       form={form}
       currentRow={currentRow}
-      newOpen={false}
-      onNew={vi.fn()}
       onOpenChannel={vi.fn()}
-      onNavigate={vi.fn()}
+      onNavigate={onNavigate}
       onSearch={vi.fn()}
       bell={<button type="button">Notifications</button>}
     />,
   );
+  return { ...view, onNavigate };
 }
 
 const places = () =>
@@ -202,8 +202,6 @@ describe("the sidebar's places", () => {
   });
 });
 
-/** The one connection indicator, beside the bell (#6447). */
-/** New opens Frapp Intelligence's page, in both forms of the sidebar. */
 /** The counts on the places (#8300), the phone's tabs' rules. */
 describe("the sidebar's counts", () => {
   beforeEach(() => {
@@ -252,46 +250,31 @@ describe("the sidebar's New", () => {
   });
 
   it.each(["full", "rail"] as const)(
-    "opens New from the %s sidebar",
+    "opens as a menu from the %s sidebar, and a pick opens that form",
     async (form) => {
-      const onNew = vi.fn();
+      data.permissions = ["members:view"];
       const user = userEvent.setup();
-      render(
-        <Sidebar
-          form={form}
-          currentRow={null}
-          newOpen={false}
-          onNew={onNew}
-          onOpenChannel={vi.fn()}
-          onNavigate={vi.fn()}
-          onSearch={vi.fn()}
-          bell={<button type="button">Notifications</button>}
-        />,
-      );
+      const { onNavigate } = draw(form);
       await user.click(screen.getByRole("button", { name: "New" }));
-      expect(onNew).toHaveBeenCalledTimes(1);
+      const menu = await screen.findByRole("menu", { name: "New" });
+      await user.click(
+        within(menu).getByRole("menuitem", { name: "New message" }),
+      );
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith("/messages?new=1");
+    },
+  );
+
+  it.each(["full", "rail"] as const)(
+    "isn't drawn in the %s sidebar for a member who can start nothing",
+    (form) => {
+      draw(form);
+      expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
     },
   );
 });
 
-/** Only the open page's row wears the chapter's colour: New is beside it. */
-it("holds New in grey while it is open", () => {
-  render(
-    <Sidebar
-      form="full"
-      currentRow={null}
-      newOpen
-      onNew={vi.fn()}
-      onOpenChannel={vi.fn()}
-      onNavigate={vi.fn()}
-      onSearch={vi.fn()}
-      bell={<button type="button">Notifications</button>}
-    />,
-  );
-  const button = screen.getByRole("button", { name: "New", pressed: true });
-  expect(button.className).not.toContain("accent");
-});
-
+/** The one connection indicator, beside the bell (#6447). */
 describe("the connection mark", () => {
   beforeEach(() => {
     data.chapter = { enabled_modules: {}, kind: "chapter" };

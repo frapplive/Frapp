@@ -18,21 +18,17 @@ import {
 import { useAskHost } from "../ask/ask-host";
 
 /**
- * What the one panel beside the page shows (#8548; Paul, 2026-12-22: "make
- * the new button go to a sidebar view (full page is not right for this)").
- * A new object each time something is opened, so a pane already showing
- * takes the focus again.
+ * What the one panel beside the page shows of Frapp Intelligence (#8548). A
+ * new object each time something is opened, so a pane already showing takes
+ * the focus again.
  */
 export type ShellPanelView =
-  | { kind: "new" }
   | { kind: "thread"; key: string }
   /** All threads. `from` is the thread its back arrow returns to. */
   | { kind: "threads"; from: string };
 
 /** The ways into the panel, and out of it. */
 export interface ShellPanel {
-  /** New: opens it, or closes it when it is what shows. */
-  toggleNew: () => void;
   startThread: (start?: AskThreadStart) => void;
   openThread: (
     row: Pick<AskThreadRow, "key" | "conversationId" | "title">,
@@ -66,18 +62,14 @@ export function useShellPanelView(): ShellPanelView | null {
 
 /** The thread a view stands on, All threads' being the one behind it. */
 const threadOf = (view: ShellPanelView | null): string | null =>
-  view?.kind === "thread"
-    ? view.key
-    : view?.kind === "threads"
-      ? view.from
-      : null;
+  view ? (view.kind === "thread" ? view.key : view.from) : null;
 
 /**
  * Holds which view the panel shows, above every page, so moving between
  * pages keeps it. It is remembered and not addressed
  * (`spec/ui/web-dashboard/README.md` § Addresses): a reload closes it. A
  * thread belongs to one chapter and to a member with Frapp Intelligence, so
- * another chapter, or losing access, closes the panel; New is everyone's.
+ * another chapter, or losing access, closes the panel.
  */
 export function ShellPanelProvider({ children }: { children: ReactNode }) {
   const threads = useAskThreads();
@@ -89,10 +81,7 @@ export function ShellPanelProvider({ children }: { children: ReactNode }) {
   }>({ chapterId, view: null });
   let { view } = held;
   // During render, so no pane is ever drawn for a thread that isn't theirs.
-  if (
-    held.chapterId !== chapterId ||
-    (access === "no" && view !== null && view.kind !== "new")
-  ) {
+  if (held.chapterId !== chapterId || (access === "no" && view !== null)) {
     view = null;
     setHeld({ chapterId, view });
   }
@@ -106,8 +95,6 @@ export function ShellPanelProvider({ children }: { children: ReactNode }) {
       setHeld((was) => (was.view === next ? was : { ...was, view: next }));
     };
     return {
-      toggleNew: () =>
-        show(showing.current?.kind === "new" ? null : { kind: "new" }),
       startThread: (start) =>
         show({ kind: "thread", key: threads.startThread(start) }),
       openThread: (row) =>
