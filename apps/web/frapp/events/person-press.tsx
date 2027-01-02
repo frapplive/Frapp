@@ -7,14 +7,19 @@ import { Row } from "@repo/ui/web/row";
 import { useOpenPerson } from "../shell/box";
 
 /**
- * Someone on an event, a task or minutes, in their own row: a press on it
- * opens their card beside them, as a name in a conversation does. What is at
- * the row's end keeps its own press.
+ * Someone on an event, a task, minutes or a council's officers, in their own
+ * row: a press on it opens their card beside them, as a name in a
+ * conversation does. What is at the row's end keeps its own press.
  */
 export function PersonRow({
   userId,
+  chapterId,
   ...row
-}: { userId: string } & Omit<
+}: {
+  userId: string;
+  /** Their chapter, where that isn't the one that is open. */
+  chapterId?: string;
+} & Omit<
   ComponentProps<typeof Row>,
   "href" | "at" | "newTab" | "onOpen" | "track"
 >) {
@@ -26,6 +31,7 @@ export function PersonRow({
       onOpen={({ currentTarget }) =>
         openPerson({
           userId,
+          chapterId,
           anchor:
             currentTarget.closest<HTMLElement>('[role="listitem"]') ??
             currentTarget,

@@ -107,7 +107,7 @@ export function CandidatePane({
   );
 }
 
-/** Chapters by name, two to a line. */
+/** Chapters by name, two to a line where there is room. */
 function Marked({
   title,
   ids,
@@ -129,25 +129,27 @@ function Marked({
       {ids.length === 0 ? (
         <EmptyLine line={none!} />
       ) : (
-        <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-2 fr:gap-2.5 fr:p-0">
-          {councilMarkedChapters(ids, chapters).map((chapter) => (
-            <li key={chapter.chapter_id} className="fr:flex fr:min-w-0">
-              <Link
-                href={recruitingChapterAddress(chapter.chapter_id, asked)}
-                {...pressAttributes("Open chapter")}
-                className={cn(
-                  "fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-3 fr:rounded-group fr:bg-raised fr:p-3 fr:text-label fr:text-text fr:no-underline fr:hover:bg-fill-hover",
-                  FOCUS_CLASS,
-                )}
-              >
-                <ChapterMark {...markOf(chapter)} size="wide" />
-                <span className="fr:min-w-0 fr:break-words">
-                  {chapter.name}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="fr:@container">
+          <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-2 fr:gap-2.5 fr:p-0 fr:@max-property-fold:grid-cols-1">
+            {councilMarkedChapters(ids, chapters).map((chapter) => (
+              <li key={chapter.chapter_id} className="fr:flex fr:min-w-0">
+                <Link
+                  href={recruitingChapterAddress(chapter.chapter_id, asked)}
+                  {...pressAttributes("Open chapter")}
+                  className={cn(
+                    "fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-3 fr:rounded-group fr:bg-raised fr:p-3 fr:text-label fr:text-text fr:no-underline fr:hover:bg-fill-hover",
+                    FOCUS_CLASS,
+                  )}
+                >
+                  <ChapterMark {...markOf(chapter)} size="wide" />
+                  <span className="fr:min-w-0 fr:break-words">
+                    {chapter.name}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

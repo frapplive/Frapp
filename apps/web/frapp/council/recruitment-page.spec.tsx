@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COUNCIL_RECRUITMENT_WORDS as WORDS } from "@repo/hooks/council-recruitment";
 import { plateOf } from "@repo/theme/paper";
-import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { recordAt } from "../shell/opens-as";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -488,6 +488,16 @@ describe("a council's Recruitment", () => {
       address: "/recruitment?season=Fall+2026",
       over: null,
     });
+  });
+
+  it("goes back to the season its address names again", async () => {
+    draw();
+    await userEvent.click(screen.getByText("Owen Example"));
+    await pickSeason(/Fall 2026/);
+    expect(state.listOptions.at(-1)!.term).toBe("Fall 2026");
+    await goBack();
+    expect(shown().address).toBe(PLACE);
+    expect(state.listOptions.at(-1)!.term).toBeNull();
   });
 
   it("still offers the other seasons when one won't load", async () => {

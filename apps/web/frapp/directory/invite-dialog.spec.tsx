@@ -279,6 +279,59 @@ describe("InviteDialog", () => {
     ).toBeNull();
   });
 
+  it("closes from Cancel, and asks first over a typed address", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    const cancel = () =>
+      userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await cancel();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    onOpenChange.mockReset();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu",
+    );
+    await cancel();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes back to the invite on Escape from Joins as, with the address kept", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu ",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Joins as/ }));
+    expect(
+      screen.getByRole("dialog", { name: "Joins as" }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("owen@example.edu")).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it("closes without asking after a successful send", async () => {
     const onOpenChange = vi.fn();
     state.send.mockImplementation(

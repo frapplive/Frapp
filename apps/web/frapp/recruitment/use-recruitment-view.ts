@@ -37,6 +37,7 @@ const ASKED: Readonly<Record<string, Asked>> = {
   closed: { view: "list", picks: { stage: RUSH_CLOSED_STAGES } },
   unowned: { view: "list", picks: { owner: RUSH_NO_OWNER }, alone: true },
   [FOLLOW_UP]: { picks: { followUp: true }, alone: true },
+  summary: { view: "summary" },
   signups: { view: "signups" },
   // Where a push about a bounty claim leads (#9507).
   [RUSH_BOUNTIES_VIEW]: { view: "bounties" },
@@ -45,10 +46,11 @@ const ASKED: Readonly<Record<string, Asked>> = {
 /**
  * Which view of Recruitment is open and what narrows it.
  *
- * Board or List is remembered on each device, and the rest for as long as the
- * app is open. "3 joined", "12 closed" and Give to recruiters are a step in
- * the address over that (`view=`), so Back takes them off and the page is as
- * it was. Changing what one of them set makes it the member's own.
+ * Board or List is remembered on each device, and the search and filters for
+ * as long as the app is open. Summary, Sign-ups, Bounties, and the people
+ * "3 joined", "12 closed" and Give to recruiters show are a step in the
+ * address (`view=`), so a reload stays on them and Back takes them off.
+ * Changing what one of them set makes it the member's own.
  */
 export function useRecruitmentView(has: { bounties: boolean }) {
   const { push, replace } = useAddress();
@@ -57,11 +59,6 @@ export function useRecruitmentView(has: { bounties: boolean }) {
   const asked = named?.view === "bounties" && !has.bounties ? undefined : named;
   const cameBack = useCameBack();
   const [layout, setLayout] = useListLayout("rush");
-  // Looks at the whole pipeline and not layouts, so no device keeps them.
-  const [keptLook, setLook] = useKeptView<
-    "summary" | "signups" | "bounties" | null
-  >("recruitment:look", null);
-  const look = keptLook === "bounties" && !has.bounties ? null : keptLook;
   const [query, setQuery] = useKeptView(
     "recruitment:search",
     "",
@@ -74,20 +71,19 @@ export function useRecruitmentView(has: { bounties: boolean }) {
   );
 
   const laidOut = layout === "grid" ? "board" : "list";
-  const view = asked ? (asked.view ?? laidOut) : (look ?? laidOut);
+  const view = asked?.view ?? laidOut;
   const picks = {
     ...(asked?.alone ? RUSH_NO_FILTERS : kept),
     ...asked?.picks,
   };
 
+  const layOut = (next: RecruitmentView) =>
+    setLayout(next === "board" ? "grid" : "list");
   const setView = (next: RecruitmentView) => {
-    if (next === "board" || next === "list") {
-      setLook(null);
-      setLayout(next === "board" ? "grid" : "list");
-    } else {
-      setLook(next);
-    }
-    if (asked) replace({ [VIEW_PARAM]: null });
+    const remembered = next === "board" || next === "list";
+    if (remembered) layOut(next);
+    const name = remembered ? null : next;
+    if (name !== at) push({ [VIEW_PARAM]: name });
   };
   const pick = (patch: Partial<RushFilterPicks>) => {
     const changesAsked =
@@ -98,7 +94,8 @@ export function useRecruitmentView(has: { bounties: boolean }) {
       return;
     }
     setKept({ ...picks, ...patch });
-    setView(view);
+    layOut(view);
+    replace({ [VIEW_PARAM]: null });
   };
 
   return {

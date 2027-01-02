@@ -89,7 +89,6 @@ export function CouncilRecruitmentPage() {
     ended,
     term,
     seasons,
-    setTerm,
     view,
     setView,
     query,
@@ -121,7 +120,6 @@ export function CouncilRecruitmentPage() {
   const openForm = () => router.push(COUNCIL_FORM_ADDRESS);
   // Another season is another list: whoever was open isn't carried into it.
   const showSeason = (name: string) => {
-    setTerm(name);
     replace({ [PARAMS.season]: name });
     if (recordOpen) frame?.onClearSide();
   };

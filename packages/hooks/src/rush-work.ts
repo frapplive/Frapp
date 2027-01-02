@@ -332,6 +332,8 @@ export const RUSH_BOARD_WORDS = {
   cantLoad: "Couldn't load prospects",
   cantOpen: (term: string) => `Couldn't open ${term}`,
   loading: "Loading prospects",
+  /** Over the lines that say why there is no prospect to name. */
+  record: "Prospect",
   /** A `?prospect=` the list doesn't hold: removed, or never this chapter's. */
   gone: "This prospect isn't on the list any more.",
 } as const;

@@ -20,7 +20,7 @@ export default function NewFrappCouncilCandidate() {
     <CouncilCandidateScreen
       key={id}
       candidateId={id}
-      season={firstParam(params[COUNCIL_SEASON_PARAM]) || null}
+      season={firstParam(params[COUNCIL_SEASON_PARAM]) || undefined}
     />
   );
 }

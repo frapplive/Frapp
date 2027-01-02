@@ -17,7 +17,7 @@ import { useRecruitmentReads } from "./use-recruitment-reads";
  * hand doesn't hold is read again once before they are called gone (#4084).
  */
 export function ProspectPage({ prospectId }: { prospectId: string }) {
-  const { term, access, pipeline, data, trouble } = useRecruitmentReads();
+  const { access, pipeline, data, trouble } = useRecruitmentReads();
   const { move, question } = useProspectMoves();
   const candidate = data?.candidates.find(({ id }) => id === prospectId);
   const gone = useGoneAfterRecheck(prospectId, pipeline, (read, id) =>
@@ -39,16 +39,15 @@ export function ProspectPage({ prospectId }: { prospectId: string }) {
       </>
     );
   }
+  const missing =
+    trouble ??
+    (data && gone ? <EmptyLine line={RUSH_BOARD_WORDS.gone} /> : null);
   return (
     <Pane>
-      <PaneHeader title={term} titleHidden />
+      {/* Their own card says the name, so it is hidden until there is none. */}
+      <PaneHeader title={RUSH_BOARD_WORDS.record} titleHidden={!missing} />
       <PaneBody>
-        {trouble ??
-          (data && gone ? (
-            <EmptyLine line={RUSH_BOARD_WORDS.gone} />
-          ) : (
-            <SkeletonRecord label={RUSH_BOARD_WORDS.loading} />
-          ))}
+        {missing ?? <SkeletonRecord label={RUSH_BOARD_WORDS.loading} />}
       </PaneBody>
     </Pane>
   );

@@ -978,6 +978,41 @@ describe("Recruitment's address (#7713)", () => {
     dropAllKeptDrafts();
   });
 
+  it("names Summary and Sign-ups in the address, and Back takes them off", async () => {
+    draw();
+    await openView("Summary");
+    expect(shown().address).toBe("/rush?view=summary");
+    await openView("Sign-ups");
+    expect(shown().address).toBe("/rush?view=signups");
+    await openView("List");
+    expect(shown().address).toBe(PLACE_PATHS.recruitment);
+    expect(list()).toBeInTheDocument();
+    await goBack();
+    expect(screen.getByRole("tab", { name: "Sign-ups" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await goBack();
+    expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("opens on the view its address names, and finds it again behind a prospect", async () => {
+    draw("view=summary");
+    const summary = () => screen.getByRole("tab", { name: "Summary" });
+    expect(summary()).toHaveAttribute("aria-selected", "true");
+    cleanup();
+    draw("view=signups&prospect=new-0", { form: "narrow" });
+    await press("Back to Rush");
+    await waitFor(() => expect(spotOf(place())).toBe("middle"));
+    expect(screen.getByRole("tab", { name: "Sign-ups" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("leaves the filters off for `?view=all`", () => {
     draw("view=all");
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
@@ -1148,6 +1183,46 @@ describe("A prospect over Recruitment (3G3 and 3G4, #7474 and #7475)", () => {
     expect(opened("Pane for Prospect met-0")).toBeInTheDocument();
   });
 
+  it("scrolls the board to the card that opening it put out of view", async () => {
+    const watching = new Map<Element, () => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private changed: () => void) {}
+        observe(node: Element) {
+          if (node.matches(":has([data-column])")) {
+            watching.set(node, this.changed);
+          }
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const rects = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return this.matches("[data-card]")
+          ? new DOMRect(900, 0, 220, 60)
+          : new DOMRect(0, 0, 760, 600);
+      });
+    draw();
+    await userEvent.click(
+      within(column("Bid ready")).getByRole("link", {
+        name: /^Prospect bid_ready-0, /,
+      }),
+    );
+    const board = column("Bid ready").parentElement!;
+    vi.spyOn(board, "clientWidth", "get").mockReturnValue(760);
+    act(() => watching.get(board)!());
+    expect(board.scrollLeft).toBe(360);
+    // As wide as it was, it stays where the member has scrolled it since.
+    board.scrollLeft = 0;
+    act(() => watching.get(board)!());
+    expect(board.scrollLeft).toBe(0);
+    rects.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("opens the one New prospect just added, over the page it was pressed on", async () => {
     state.pipeline = { ...bigPipeline(), candidates: [prospect("new-0")] };
     draw();
@@ -1208,6 +1283,10 @@ describe("A prospect over Recruitment (3G3 and 3G4, #7474 and #7475)", () => {
     expect(
       await screen.findByText("This prospect isn't on the list any more."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Prospect" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Prospect" })).not.toHaveClass(
+      "fr:sr-only",
+    );
   });
 });
 

@@ -48,20 +48,20 @@ export function useCouncilRecruitmentAccess(access: ShellAccess) {
 
 /**
  * The season a council's Recruitment shows and who may read it: the list,
- * one candidate and one chapter all stand on it, on web and phone. The season
- * is the one the address names, so a link and a reload keep it, else the one
- * picked here, else the one the API says matters now.
+ * one candidate and one chapter all stand on it, on web and phone. `linked` is
+ * the season an address names, `null` for none, which is the one the API says
+ * matters now. Left out, as on the phone's list, it is the one picked here.
  */
 export function useCouncilRecruitmentSeason(
   access: ShellAccess,
-  linked: string | null = null,
+  linked?: string | null,
 ) {
   const who = useCouncilRecruitmentAccess(access);
   const [kept, setTerm] = useKeptView<string | null>(
     "council-recruitment:season",
     null,
   );
-  const term = linked ?? kept;
+  const term = linked === undefined ? kept : linked;
   const known = useCouncilKnownSeasons();
   const list = useCouncilMasterList(term, { enabled: who.allowed });
   const data = list.data;
@@ -88,7 +88,7 @@ export function useCouncilRecruitmentSeason(
 /** The list itself: its view, search, filters, sort, and what they leave. */
 export function useCouncilRecruitmentList(
   access: ShellAccess,
-  linked: string | null = null,
+  linked?: string | null,
 ) {
   const page = useCouncilRecruitmentSeason(access, linked);
   const { manage, ended } = page;

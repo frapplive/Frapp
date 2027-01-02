@@ -84,6 +84,15 @@ describe("PLACE_READS", () => {
     expect(warm("profile", { access }).paths()).toEqual(["/v1/points/me"]);
   });
 
+  it("starts no points or hours for a council, which has neither", () => {
+    const access = {
+      permissions: [],
+      enabledModules: { points: true, hours: true },
+      kind: "council" as const,
+    };
+    expect(warm("profile", { access }).paths()).toEqual([]);
+  });
+
   // A list with the app's own ten minutes is gone when its page is next
   // opened, which is what made each visit start from nothing.
   it("holds every list for as long as the app is open", () => {

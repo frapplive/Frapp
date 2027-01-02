@@ -212,7 +212,7 @@ export function RecruitmentPage() {
 
   let body;
   if (!data) {
-    body = trouble ?? <RecruitmentBars list={view === "list"} />;
+    body = trouble ?? <RecruitmentBars list={view !== "board"} />;
   } else if (view === "bounties") {
     body = (
       <RecruitmentBounties

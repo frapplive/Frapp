@@ -819,9 +819,13 @@ describe("a council's Officers (#8921)", () => {
     expect(
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
-    // A name is the way to their card.
+    // A name is the way to their card, which is read at their own chapter.
     await userEvent.click(within(people).getByText("Jordan Ellis"));
-    expect(readBox()).toMatchObject({ kind: "person", userId: "u1" });
+    expect(readBox()).toMatchObject({
+      kind: "person",
+      userId: "u1",
+      chapterId: "chapter-2",
+    });
   });
 
   it("is not there for a delegate, or before Frapp approves the council", () => {

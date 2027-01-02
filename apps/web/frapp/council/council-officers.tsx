@@ -8,7 +8,7 @@ import {
 import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { Chip } from "@repo/ui/web/chip";
-import { memberAddress } from "../shell/pages";
+import { PersonRow } from "../events/person-press";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
@@ -75,8 +75,10 @@ export function CouncilOfficers({
           <SectionHeader title={list.job} count={people.length} />
           <Group>
             {people.map((row) => (
-              <Row
+              <PersonRow
                 key={row.key}
+                userId={row.userId}
+                chapterId={row.chapter.id}
                 lead={
                   <Face
                     size="medium"
@@ -86,8 +88,6 @@ export function CouncilOfficers({
                 }
                 title={row.name}
                 meta={row.meta}
-                track="Open an officer"
-                href={memberAddress(row.userId)}
                 // Its own line where both don't fit: an address reads whole.
                 trailingFolds
                 trailing={

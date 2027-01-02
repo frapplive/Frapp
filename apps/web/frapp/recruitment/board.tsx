@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import {
   rushBoardColumns,
   rushCandidatesByColumn,
@@ -101,6 +107,27 @@ export function Board({
   // Scrolled across to the same columns when it is gone back to (#8644).
   const box = useRef<HTMLDivElement>(null);
   useKeptScroll(box, "recruitment:board", "across");
+  // The one opened takes room beside the board, so each time the board gets
+  // narrower it scrolls just far enough to keep their card in view.
+  useEffect(() => {
+    const board = box.current;
+    if (!board || openId === null) return;
+    let width = Infinity;
+    const size = new ResizeObserver(() => {
+      const narrower = board.clientWidth < width;
+      width = board.clientWidth;
+      const card = board.querySelector(`[data-card="${CSS.escape(openId)}"]`);
+      if (!narrower || !card) return;
+      const room = board.getBoundingClientRect();
+      const at = card.getBoundingClientRect();
+      if (at.left < room.left) board.scrollLeft -= room.left - at.left;
+      else if (at.right > room.right) {
+        board.scrollLeft += at.right - room.right;
+      }
+    });
+    size.observe(board);
+    return () => size.disconnect();
+  }, [openId]);
 
   const endDrag = () => {
     held.current = null;

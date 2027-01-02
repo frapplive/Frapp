@@ -75,11 +75,11 @@ function Waiting({
  */
 export function CouncilCandidateScreen({
   candidateId,
-  season = null,
+  season,
 }: {
   candidateId: string;
-  /** The season a link names, or `null` for the one the list shows. */
-  season?: string | null;
+  /** The season a link names. Left out for the one the list shows. */
+  season?: string;
 }) {
   const page = useCouncilRecruitmentSeason(useShellAccess().access, season);
   const gone = useGoneAfterRecheck(candidateId, page.list, (read, id) =>
@@ -268,11 +268,11 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
  */
 export function CouncilRecruitmentChapterScreen({
   chapterId,
-  season = null,
+  season,
 }: {
   chapterId: string;
-  /** The season a link names, or `null` for the one the list shows. */
-  season?: string | null;
+  /** The season a link names. Left out for the one the list shows. */
+  season?: string;
 }) {
   const nav = useShellNav();
   const page = useCouncilRecruitmentSeason(useShellAccess().access, season);
