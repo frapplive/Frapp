@@ -1,6 +1,7 @@
 import type { OpensAt } from "@repo/ui/web/page-move";
 import {
   isLevel,
+  isUnderPlace,
   opensInPlaceOf,
   partsOf,
   recordAt,
@@ -30,12 +31,14 @@ export type Screen = {
   alone?: boolean;
   /**
    * What its arrow goes back to, when that isn't the page it is over: the
-   * record it took the pane from, or Settings, from a place too.
+   * record it took the pane from, or Settings, from a place too. For a page
+   * under its place's own (Tasks), wherever it was opened from.
    */
   from?: Screen;
   /**
    * `from` is the page it is over with something at its side, which are both
-   * there again on the way back. The arrow is named for the page.
+   * there again on the way back. The arrow is named for the page, and a place,
+   * over nothing, has that page in `from`.
    */
   beside?: boolean;
   /** What it was called when something opened over it, for that one's arrow. */
@@ -106,12 +109,19 @@ export function screenIn(screen: Screen, key: string): Screen | null {
   return screen.over ? screenIn(screen.over, key) : null;
 }
 
-/** `screen` with the page in the pane `key` taken out from under what is over it. */
+/**
+ * `screen` with the page in the pane `key` taken out from under what is over
+ * it. A part of a page over that same page is then the page, at that part.
+ */
 export function without(screen: Screen, key: string): Screen {
-  if (!screen.over) return screen;
-  return paneKeyOf(screen.over) === key && screen.over.over
-    ? { ...screen, over: screen.over.over }
-    : { ...screen, over: without(screen.over, key) };
+  const { over } = screen;
+  if (!over) return screen;
+  if (paneKeyOf(over) !== key || !over.over) {
+    return { ...screen, over: without(over, key) };
+  }
+  return paneKeyOf(over.over) === paneKeyOf(screen)
+    ? { ...over.over, address: screen.address }
+    : { ...screen, over: over.over };
 }
 
 /** `screen` and what it is over, each with what it is called written on it. */
@@ -152,13 +162,23 @@ export function panesOf(screen: Screen, single: boolean): ShownPane[] {
     : [pane(shown.over, "side"), pane(shown, "middle")];
 }
 
-/** `screen` with the page in the pane `key` at another address. */
+/**
+ * `screen` with the page in the pane `key` at another address. One that two
+ * panes of the chain are then both at is the lower of them, with what was
+ * opened over it: a meeting's people, back at the meeting its minutes are
+ * open beside.
+ */
 export function withAddressIn(
   screen: Screen,
   key: string,
   address: string,
 ): Screen {
-  if (paneKeyOf(screen) === key) return { ...screen, address };
+  if (paneKeyOf(screen) === key) {
+    const beneath = screen.over?.over;
+    return beneath?.address === address && paneKeyOf(beneath) === key
+      ? screen.over!
+      : { ...screen, address };
+  }
   return screen.over
     ? { ...screen, over: withAddressIn(screen.over, key, address) }
     : screen;
@@ -218,7 +238,9 @@ export function toPlace(now: Screen, address: string): Move | null {
  * The pane the press was in stays on screen. Another record of the page at
  * the side, or of the page a record is beside, takes the place of the one
  * open, so Back still goes to that page. One that takes the middle from that
- * page is a step on: Back shows the two again.
+ * page is a step on: Back shows the two again. Another part of the page at the
+ * side (who was there, from a meeting's minutes) opens over both, so that page
+ * is still what the one in the middle goes back to.
  */
 export function opened(
   now: Screen,
@@ -243,9 +265,25 @@ export function opened(
   /** Pressed in Settings, which closes, and the arrow goes back to it. */
   const fromWindow = now !== shown && pressedIn === now;
   if (!record || (record.at === null && !at)) {
-    return fromWindow
-      ? { to: trimmed({ ...placeAt(address), from: now }) }
-      : toPlace(now, address);
+    if (!fromWindow && !isUnderPlace(address)) return toPlace(now, address);
+    const root = rootOf(now);
+    // Open under what is over it: it shows alone, and goes back as it did.
+    if (!fromWindow && isUnderPlace(root.address)) {
+      return now === root && now.address === address
+        ? null
+        : { to: { ...root, address } };
+    }
+    // From the page above it, the way back is that page's name before its own.
+    if (now === root && same(now)) return toPlace(now, address);
+    const beside =
+      now === shown && (pressedIn ? pressedIn !== now : now.size === "side");
+    return {
+      to: trimmed({
+        ...placeAt(address),
+        from: now,
+        ...(beside ? { beside } : {}),
+      }),
+    };
   }
 
   // On screen already. Out of sight, it comes back with what hid it closed.
@@ -254,16 +292,21 @@ export function opened(
   if (there && fromWindow) {
     return { to: trimmed({ ...there, address, from: now }) };
   }
-  if (there) {
-    const hidden = seen.some(
-      (pane) => pane.screen === there && pane.spot === "hidden",
-    );
-    return hidden ? { to: { ...there, address } } : moved(there);
-  }
-
   const sized = sizeFor(record, at);
   const over = (to: Screen, rest: Partial<Screen> = {}): Screen =>
     trimmed({ address, ...sized, over: to, ...rest });
+  if (there) {
+    const spot = seen.find((pane) => pane.screen === there)?.spot;
+    if (spot === "hidden") return { to: { ...there, address } };
+    return pressedIn === shown &&
+      spot === "side" &&
+      there.over &&
+      there.address !== address &&
+      sized.size === "side"
+      ? { to: over(shown) }
+      : moved(there);
+  }
+
   if (record.at === "window") return { to: over(now) };
   // From Settings: over the page under it.
   if (fromWindow) return { to: over(shown, { from: now }) };

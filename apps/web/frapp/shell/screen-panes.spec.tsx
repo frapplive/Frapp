@@ -3,12 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
-import { Link, useOpen, usePathname, useRouter } from "@repo/ui/web/page-move";
+import {
+  Link,
+  useOpen,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
 import { closeBox, type PersonBox } from "./box";
 import { isLevel, recordAt } from "./opens-as";
+import { landsAs } from "./screen";
+import { nameOf } from "./screen-history";
 import { useAddress, useCameBack, useOpenId } from "./use-address";
 
 vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
@@ -337,6 +345,101 @@ describe("the ways out", () => {
     expect(where("/documents")).toBe("hidden");
     await leave("minutes m1", /^Back to/);
     expect(window.location.pathname).toBe("/documents");
+  });
+
+  it("names an arrow for a page that isn't on screen yet as that page does", () => {
+    open("/chat");
+    for (const [address, name] of [
+      ["/documents?type=minutes", "Meetings"],
+      ["/documents?view=backwork", "Backwork"],
+      ["/events?view=tasks", "Tasks"],
+      ["/events", "Calendar"],
+    ] as const)
+      expect(nameOf(landsAs(address))).toBe(name);
+  });
+
+  it("goes back from a page under its place's own to where it was pressed", async () => {
+    const TASKS = "/events?view=tasks";
+    open("/documents", {
+      draw: ({ address }) => <Page name={address} links={[TASKS]} />,
+    });
+    for (const way of ["arrow", "Escape", "Back"]) {
+      await press(`/documents to ${TASKS}`);
+      expect(outs(TASKS)).toEqual(["Back to /documents"]);
+      if (way === "arrow") await leave(TASKS, /^Back to/);
+      else if (way === "Escape") {
+        act(() => (document.activeElement as HTMLElement).blur());
+        await userEvent.keyboard("{Escape}");
+        await settled();
+      } else await goBack();
+      expect(shown().address, way).toBe("/documents");
+    }
+  });
+});
+
+describe("a part of the page at the side", () => {
+  const EDITOR = "/events?minutes=m1";
+  const PEOPLE = `${EVENT}&tab=people`;
+
+  /** An event, and who was there drawn in its place with an arrow back to it. */
+  function Event() {
+    const { closeTo } = useAddress();
+    return useSearchParams().has("tab") ? (
+      <Pane>
+        <PaneHeader
+          title="People"
+          titleHidden
+          back={{ to: "event e1", onBack: () => closeTo(EVENT) }}
+        />
+        <p>People body</p>
+      </Pane>
+    ) : (
+      <Page name="event e1" links={[EDITOR]} />
+    );
+  }
+
+  const openPeople = async () => {
+    open("/documents", {
+      draw: ({ address }) =>
+        address === EVENT ? (
+          <Event />
+        ) : address === EDITOR ? (
+          <Page name="editor" links={[PEOPLE]} />
+        ) : (
+          <Drawn address={address} />
+        ),
+    });
+    await press(`/documents to ${EVENT}`);
+    await press(`event e1 to ${EDITOR}`);
+    await press(`editor to ${PEOPLE}`);
+    expect(where("People")).toBe("side");
+    expect(where("editor")).toBe("middle");
+  };
+  const both = () => {
+    expect(where("editor")).toBe("middle");
+    expect(where("event e1")).toBe("side");
+  };
+
+  it("leaves the page in the middle its way back, by that page's name", async () => {
+    await openPeople();
+    expect(outs("editor")[0]).toBe("Back to event e1");
+    await leave("editor", /^Back to/);
+    expect(where("event e1")).toBe("side");
+    expect(where("/documents")).toBe("middle");
+  });
+
+  it("goes back to the two by its arrow, by Escape and by Back alike", async () => {
+    await openPeople();
+    await leave("People", /^Back to event e1/);
+    both();
+    await press(`editor to ${PEOPLE}`);
+    act(() => (document.activeElement as HTMLElement).blur());
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    both();
+    await press(`editor to ${PEOPLE}`);
+    await goBack();
+    both();
   });
 });
 
