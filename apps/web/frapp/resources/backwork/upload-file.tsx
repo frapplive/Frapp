@@ -60,6 +60,7 @@ export function UploadFile({
   upload,
   batch,
   device,
+  beside,
   onLooked,
   removal,
 }: {
@@ -67,6 +68,8 @@ export function UploadFile({
   upload: Upload;
   batch: BackworkBatch<WebBackworkFile>;
   device: WebBackworkDevice;
+  /** Whether the list, with what it says for all, is beside it. */
+  beside: boolean;
   onLooked: () => void;
   removal: MenuEntry;
 }) {
@@ -86,7 +89,7 @@ export function UploadFile({
             }}
           />
         </div>
-        {upload.fileDetails(item).map((detail) => (
+        {upload.fileDetails(item, { beside }).map((detail) => (
           <DetailPill
             key={detail}
             size="base"

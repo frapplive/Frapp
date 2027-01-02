@@ -266,13 +266,17 @@ export function useBackworkUpload<F extends BackworkFile>({
       BACKWORK_SHARED_DETAILS.map((detail) => groupPill(items, detail)),
     filePill,
     /**
-     * What a file's own bar sets: its kind and copy, and what it says apart
-     * from the files it is with, whose block has the rest.
+     * What a file's own bar sets: its kind and copy, then its class, professor
+     * and term. `beside` the block that has those for the files it is with,
+     * only the ones it says apart.
      */
-    fileDetails: (item: BackworkItem<F>): BackworkDetail[] => [
+    fileDetails: (
+      item: BackworkItem<F>,
+      { beside }: { beside: boolean },
+    ): BackworkDetail[] => [
       "kind",
       ...(mayHaveCopy(item) ? (["copy"] as const) : []),
-      ...backworkApart(view, item),
+      ...(beside ? backworkApart(view, item) : BACKWORK_SHARED_DETAILS),
     ],
     picked,
     pick,

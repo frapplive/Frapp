@@ -416,6 +416,7 @@ function Workspace({
       upload={upload}
       batch={batch}
       device={device}
+      beside={wide}
       onLooked={() => looked(row.item.id)}
       removal={removal([row.item.id])}
     />
