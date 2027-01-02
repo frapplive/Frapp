@@ -17,6 +17,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
 import { backLabel, CONTROL_WORDS, moreLabel } from "@repo/validation";
+import { Picker } from "@repo/ui/web/picker";
 import { ViewSwitch } from "@repo/ui/web/segments";
 
 /** The width the header is measured at; `null` is jsdom's, unmeasured. */
@@ -33,10 +34,10 @@ const overflows = vi.hoisted(() => ({ current: false }));
 const lineCrowded = vi.hoisted(() => ({ current: false }));
 /** Whether its search has too little room to read what is typed. */
 const squeezed = vi.hoisted(() => ({ current: false }));
-/** What a header at the side still cuts: a count of folds until nothing is. */
+/** What a header still cuts: for its name, a count of folds until it is whole. */
 const cuts = vi.hoisted(() => ({ line: false, name: 0 }));
 vi.mock("./header-fit", () => ({
-  titleCrowded: () => crowded.current || cuts.name-- > 0,
+  titleCrowded: () => crowded.current || overflows.current || cuts.name-- > 0,
   rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
   lineCut: () => cuts.line,
@@ -298,8 +299,8 @@ describe("a pane header folded tight", () => {
  * Directory's lost their titles to their controls (#6763). The title holds a
  * floor of its own and the line under a face's title is left out. When the
  * controls still crowd the title (`titleCrowded`, mocked: jsdom lays nothing
- * out), the panes' symbols and then the views go behind one "...", so the
- * row never runs past the header's edge; Filter stays in the row.
+ * out), the panes' symbols, the views, Filter and the search go behind one
+ * "...", a step at a time, so the row never runs past the header's edge.
  */
 describe("a pane header at a phone's width", () => {
   const twoViews = (onChange: (value: string) => void = () => {}) => (
@@ -383,7 +384,7 @@ describe("a pane header at a phone's width", () => {
     expect(screen.getByText("26 members")).toBeInTheDocument();
   });
 
-  it('moves the panes and the views behind one "..." when they crowd the title, and keeps Filter, the main action and Close', () => {
+  it('moves the panes and the views behind one "..." when they crowd the title, and keeps a Filter that is on, the main action and Close', () => {
     width.current = 390;
     crowded.current = true;
     render(conversation({ more: [{ label: "Mute" }] }));
@@ -457,19 +458,123 @@ describe("a pane header at a phone's width", () => {
     ).toBeNull();
   });
 
-  it("keeps the controls in the row while the header is only narrow", () => {
+  it("folds one thing at a time for the page's name at any width, and no more than it takes", () => {
+    const shown = (at: number, folds: number) => {
+      cleanup();
+      width.current = at;
+      cuts.name = folds;
+      render(
+        <HoverWords>
+          <PaneHeader
+            title="Recruitment"
+            meta="Spring"
+            views={twoViews()}
+            search={{ value: "", onChange: () => {} }}
+            filter={
+              <FilterButton>
+                <span />
+              </FilterButton>
+            }
+            action={<NewButton thing="season" />}
+            more={[{ label: "Seasons", icon: "mute", onSelect: () => {} }]}
+          />
+        </HoverWords>,
+      );
+      const header = within(screen.getByRole("banner"));
+      const button = (name: string | RegExp) =>
+        header.queryByRole("button", { name });
+      return [
+        header.queryByText("Spring") && "line",
+        header.queryByRole("searchbox") && "search field",
+        header.queryByRole("tablist") && "switch",
+        button(/^Lists/) && "picker",
+        button("Search") && "search",
+        button("Filter") && "filter",
+        button("New season")?.querySelector("svg") ? "glyph" : "New season",
+        button("More for Recruitment") && "...",
+        button("More controls for Recruitment") && "... with more",
+      ].filter(Boolean);
+    };
+    const symbols = ["search", "filter"];
+    const wide = ["line", "search field", "switch", "filter", "New season"];
+    expect(shown(900, 0)).toEqual([...wide, "..."]);
+    expect(shown(900, 1)).toEqual([...wide.slice(1), "..."]);
+    for (const [at, narrowed] of [
+      [900, 2],
+      [600, 1],
+    ] as const) {
+      const after = (folds: number) => shown(at, narrowed + folds);
+      expect(after(0)).toEqual(["switch", ...symbols, "New season", "..."]);
+      expect(after(1)).toEqual(["picker", ...symbols, "New season", "..."]);
+      expect(after(2)).toEqual(["picker", ...symbols, "glyph", "..."]);
+      expect(after(3)).toEqual([...symbols, "glyph", "... with more"]);
+      expect(after(4)).toEqual(["search", "glyph", "... with more"]);
+      expect(after(5)).toEqual(["glyph", "... with more"]);
+    }
+    expect(shown(390, 0)).toEqual(["picker", ...symbols, "glyph", "..."]);
+    expect(shown(390, 2)).toEqual(["search", "glyph", "... with more"]);
+  });
+
+  it('keeps a lone Filter or search, which a "..." as wide would only hide', () => {
+    width.current = 390;
+    crowded.current = true;
+    const { rerender } = render(
+      <PaneHeader
+        title="Resources"
+        search={{ value: "", onChange: () => {} }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
+    // Two make room in one "...".
+    rerender(
+      <PaneHeader
+        title="Resources"
+        search={{ value: "", onChange: () => {} }}
+        filter={
+          <FilterButton>
+            <span />
+          </FilterButton>
+        }
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "More controls for Resources" }),
+    ).toBeVisible();
+  });
+
+  it('opens the search from behind the "...", and gives the focus back there', async () => {
+    const user = userEvent.setup();
+    width.current = 390;
+    crowded.current = true;
+    render(
+      <PaneHeader
+        title="Recruitment"
+        search={{ value: "", onChange: () => {} }}
+        more={[{ label: "Seasons", icon: "mute", onSelect: () => {} }]}
+      />,
+    );
+    const dots = () =>
+      screen.getByRole("button", { name: "More controls for Recruitment" });
+    await user.click(dots());
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(dots()).toHaveFocus();
+  });
+
+  it("measures its title again once it has another name", () => {
     width.current = 600;
     crowded.current = true;
-    render(conversation({ more: [{ label: "Mute" }] }));
-    const header = screen.getByRole("banner");
-    expect(
-      within(header).getByRole("button", { name: "Members" }),
-    ).toBeInTheDocument();
-    expect(
-      within(header).queryByRole("button", {
-        name: "More controls for # general",
-      }),
-    ).toBeNull();
+    const header = (title: string) => (
+      <PaneHeader title={title} action={<NewButton thing="poll" />} />
+    );
+    const glyph = () => document.querySelector("[data-symbol=plus]");
+    const { rerender } = render(header("A channel with a long name"));
+    expect(glyph()).not.toBeNull();
+    crowded.current = false;
+    rerender(header("general"));
+    expect(glyph()).toBeNull();
   });
 
   it("folds them while narrow once they run past the edge, also late", () => {
@@ -523,7 +628,7 @@ describe("a pane header at a phone's width", () => {
 
   it("draws a wide header narrow while its views cut the title, before any goes behind the dots", () => {
     width.current = 758;
-    crowded.current = true;
+    cuts.name = 1;
     render(
       <HoverWords>
         <PaneHeader
@@ -689,6 +794,42 @@ describe("a pane header at a phone's width", () => {
         screen.queryByRole("dialog", { name: "More controls for # general" }),
       ).toBeNull(),
     );
+  });
+
+  it("stays open under Filter while its choices are picked", async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    width.current = 390;
+    crowded.current = true;
+    render(
+      <PaneHeader
+        title="Recruitment"
+        filter={
+          <FilterButton>
+            <Picker
+              label="Class"
+              value="any"
+              onChange={onPick}
+              options={[
+                { value: "any", label: "Any class" },
+                { value: "2029", label: "2029" },
+              ]}
+            />
+          </FilterButton>
+        }
+        more={[{ label: "Seasons", icon: "mute", onSelect: () => {} }]}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "More controls for Recruitment" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("button", { name: /^Class/ }));
+    await user.click(screen.getByRole("option", { name: "2029" }));
+    expect(onPick).toHaveBeenCalledWith("2029");
+    // Long enough for the row to have closed, as a pick in its own list does.
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.getByRole("dialog", { name: "Filter" })).toBeInTheDocument();
   });
 
   it('closes once a row of the page\'s own "..." is picked', async () => {

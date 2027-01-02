@@ -92,8 +92,12 @@ export function PropertyRow({
         </span>
         <div
           className={cn(
-            "fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5",
-            stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
+            "fr:flex fr:min-w-0 fr:gap-1.5",
+            // A column that wraps is as wide as the widest thing in it, which
+            // would run past the row.
+            stacked
+              ? "fr:flex-col fr:items-stretch"
+              : "fr:flex-wrap fr:items-center fr:justify-end",
             folds
               ? "fr:@max-property-fold:justify-start"
               : !stacked && "fr:max-rail:justify-start",

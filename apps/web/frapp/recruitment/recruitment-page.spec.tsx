@@ -1183,6 +1183,26 @@ describe("A prospect over Recruitment (3G3 and 3G4, #7474 and #7475)", () => {
     expect(opened("Pane for Prospect met-0")).toBeInTheDocument();
   });
 
+  it("is as far down and across as it was left, once it is gone back to", async () => {
+    const tall = vi
+      .spyOn(Element.prototype, "clientHeight", "get")
+      .mockReturnValue(600);
+    const wide = vi
+      .spyOn(Element.prototype, "clientWidth", "get")
+      .mockReturnValue(760);
+    draw();
+    const board = () => column("Met").parentElement!;
+    board().scrollTop = 900;
+    board().scrollLeft = 300;
+    fireEvent.scroll(board());
+    await openView("List");
+    await openView("Board");
+    expect(board().scrollTop).toBe(900);
+    expect(board().scrollLeft).toBe(300);
+    tall.mockRestore();
+    wide.mockRestore();
+  });
+
   it("scrolls the board to the card that opening it put out of view", async () => {
     const watching = new Map<Element, () => void>();
     vi.stubGlobal(

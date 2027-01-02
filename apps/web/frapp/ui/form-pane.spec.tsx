@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
-import { FormPane, useFocusFirst } from "./form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "./form-pane";
 import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 
 const Form = () => (
@@ -81,3 +81,22 @@ it.each([true, false])(
     expect(onDiscard).not.toHaveBeenCalled();
   },
 );
+
+// jsdom lays nothing out: a column that wraps is as wide as the widest thing
+// in it, so a switch of four ran past the card.
+it("holds what is stacked under a row's name to the row's width", () => {
+  const { rerender } = render(
+    <PropertyRow label="Each sends" stacked>
+      <i data-testid="value" />
+    </PropertyRow>,
+  );
+  const holder = () => screen.getByTestId("value").parentElement;
+  expect(holder()).toHaveClass("fr:flex-col", "fr:items-stretch");
+  expect(holder()).not.toHaveClass("fr:flex-wrap");
+  rerender(
+    <PropertyRow label="When">
+      <i data-testid="value" />
+    </PropertyRow>,
+  );
+  expect(holder()).toHaveClass("fr:flex-wrap");
+});

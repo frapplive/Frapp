@@ -104,9 +104,11 @@ export function Board({
   const [over, setOver] = useState<string | null>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
-  // Scrolled across to the same columns when it is gone back to (#8644).
+  // Scrolled to the same columns, and as far down them, when it is gone back
+  // to (#8644). The page's body keeps its own place as `recruitment:board`.
   const box = useRef<HTMLDivElement>(null);
-  useKeptScroll(box, "recruitment:board", "across");
+  useKeptScroll(box, "recruitment:columns", "across");
+  useKeptScroll(box, "recruitment:columns");
   // The one opened takes room beside the board, so each time the board gets
   // narrower it scrolls just far enough to keep their card in view.
   useEffect(() => {

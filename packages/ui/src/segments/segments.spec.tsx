@@ -197,3 +197,36 @@ describe("a press on the answer that is held", () => {
     expect(ticked).toHaveBeenCalledOnce();
   });
 });
+
+// jsdom lays nothing out: that no word of four answers is cut at a phone's
+// width is the browser's to show.
+it("goes on to a second line only where it is told to, each answer as tall as a finger needs", () => {
+  const { options, value } = segmentsStates["a plain answer"]!;
+  const classesOf = (wraps?: boolean) => {
+    const drawn = draw(WebChoice<"here" | "late" | "excused">, {
+      options,
+      value,
+      wraps,
+      label: "Each sends",
+      onChange: picks,
+    });
+    const split = (node: { props: Record<string, unknown> }) =>
+      String(node.props.className).split(" ");
+    return {
+      track: split(
+        drawn.find(({ type, props }) =>
+          Boolean(type === "div" && props.role === "radiogroup"),
+        ),
+      ),
+      segment: split(drawn.findAllByType("button")[0]!),
+    };
+  };
+  const reach = "fr:pointer-coarse:before:size-touch";
+  expect(classesOf().track).not.toContain("fr:flex-wrap");
+  expect(classesOf().segment).toContain(reach);
+  const wrapped = classesOf(true);
+  expect(wrapped.track).toContain("fr:flex-wrap");
+  // A finger's height of its own, as a reach would take the next line's press.
+  expect(wrapped.segment).toContain("fr:pointer-coarse:min-h-touch");
+  expect(wrapped.segment).not.toContain(reach);
+});
