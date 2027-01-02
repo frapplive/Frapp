@@ -1,6 +1,6 @@
 import { color, size } from "@repo/theme/phone";
 import { createElement } from "react";
-import { Pressable } from "react-native";
+import { Pressable, Text } from "react-native";
 import { act } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -102,6 +102,19 @@ it("has no fill until something is picked, and is no bigger for its edge", () =>
   });
   expect(empty.borderWidth).toBe(value.borderWidth);
   expect(pillOf({ shown: null, warn: true }).borderColor).toBe(color.warnEdge);
+});
+
+it("shortens its words rather than run past what it is in, on both", () => {
+  const said = { shown: "Recruitment and Membership Education" };
+  // The page's layout is a browser's: what lets the pill give way is here.
+  expect(pickerPillLook.parts.pill.base).toMatchObject({
+    flexShrink: 1,
+    maxWidth: "full",
+  });
+  expect(pillOf(said)).toMatchObject({ flexShrink: 1, maxWidth: "100%" });
+  const inside = web(said).findAllByType("span");
+  expect(inside[0]!.props.className).toContain("fr:truncate");
+  expect(phone(said).findByType(Text).props.numberOfLines).toBe(1);
 });
 
 it("takes the name and the error of the field it is in", () => {

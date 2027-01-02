@@ -16,6 +16,7 @@ export const paperChipLook = look({
   parts: {
     frame: {
       base: {
+        flexShrink: 1,
         maxWidth: "full",
         flexDirection: "row",
         alignItems: "center",
