@@ -39,6 +39,7 @@ import { useChannels } from "./use-chat";
 import { useMembers } from "./use-members";
 import {
   interestFormErrorCopy,
+  questionsOf,
   useAddInterestFormLabel,
   useInterestFormSettings,
   useRemoveInterestFormLabel,
@@ -644,7 +645,28 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
   );
   const settings = shows === "read" ? query.data : undefined;
   const form = settings?.offered ? settings.form : null;
-  const questions = (form?.questions ?? []) as InterestFormQuestion[];
+  const questions = questionsOf(settings);
+  /**
+   * Saves the list as `change` leaves it, `false` while that holds a question
+   * that isn't ready: the server takes only a list that is.
+   */
+  const saveQuestions = (
+    change: (now: readonly InterestFormQuestion[]) => InterestFormQuestion[],
+    line?: string,
+  ): Promise<boolean> => {
+    if (!interestQuestionsToSave(change(questions))) {
+      return Promise.resolve(false);
+    }
+    return run(
+      () =>
+        update.mutateAsync((now) => {
+          const ready = interestQuestionsToSave(change(now));
+          if (!ready) throw new Error("A question isn't ready to save.");
+          return { questions: ready };
+        }),
+      line,
+    );
+  };
   return {
     access,
     shows,
@@ -669,21 +691,13 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
       }
     },
     /** One question's draft, saved into the list once the list is ready. */
-    saveQuestion: async (question: InterestFormQuestion): Promise<boolean> => {
-      const ready = interestQuestionsToSave(questionsWith(questions, question));
-      if (!ready) return false;
-      return run(() => update.mutateAsync({ questions: ready }));
-    },
-    deleteQuestion: (id: string) => {
-      const ready = interestQuestionsToSave(questionsWithout(questions, id));
-      // A question not yet saved, or a list another question holds back:
-      // send only what the server will take.
-      if (!ready) return Promise.resolve(false);
-      return run(
-        () => update.mutateAsync({ questions: ready }),
+    saveQuestion: (question: InterestFormQuestion) =>
+      saveQuestions((now) => questionsWith(now, question)),
+    deleteQuestion: (id: string) =>
+      saveQuestions(
+        (now) => questionsWithout(now, id),
         RECRUITMENT_WORDS.deleteQuestionFailed,
-      );
-    },
+      ),
     /** A new code; `false` leaves what was typed in place. */
     addCode: (typed: string): Promise<boolean> => {
       const label = normalizeInterestFormLabel(typed);

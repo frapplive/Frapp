@@ -14,7 +14,9 @@ import {
   useDismissFormNamesake,
   useDismissFormReferrer,
   useLinkFormNamesake,
+  useInterestFormSettings,
   useSubmitInterestForm,
+  useUpdateInterestForm,
   useWithdrawInterestForm,
 } from "./use-interest-form";
 import { rushPipelineKeys } from "./use-rush-pipeline";
@@ -26,7 +28,12 @@ import { rushPipelineKeys } from "./use-rush-pipeline";
 
 const CHAPTER = "chapter-1";
 
-function setup(client: { GET?: unknown; POST?: unknown; DELETE?: unknown }) {
+function setup(client: {
+  GET?: unknown;
+  POST?: unknown;
+  PATCH?: unknown;
+  DELETE?: unknown;
+}) {
   const queryClient = new QueryClient({
     // Web sends a failed write again unless the hook says not to.
     defaultOptions: {
@@ -185,6 +192,69 @@ describe("useConfirmFormReferrer", () => {
       land({ data: { submission: SUBMISSION }, error: undefined });
     });
     await waitFor(() => expect(result.current.confirm.isPending).toBe(false));
+  });
+});
+
+describe("useUpdateInterestForm", () => {
+  const view = (...titles: string[]) => ({
+    data: {
+      offered: true,
+      labels: [],
+      form: { questions: titles.map((title) => ({ id: title, title })) },
+    },
+    error: undefined,
+  });
+
+  it("sends one change at a time, each made to the list the last one left", async () => {
+    const landing: ((value: unknown) => void)[] = [];
+    const PATCH = vi.fn<
+      (
+        path: string,
+        sent: { body: { questions?: object[] } },
+      ) => Promise<unknown>
+    >(() => new Promise((resolve) => landing.push(resolve)));
+    const GET = vi.fn().mockResolvedValue(view("Major"));
+    const { wrapper } = setup({ GET, PATCH });
+    const { result } = renderHook(
+      () => ({
+        settings: useInterestFormSettings(),
+        // Two pages of the form, each with its own save.
+        one: useUpdateInterestForm(),
+        other: useUpdateInterestForm(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.settings.isSuccess).toBe(true));
+    const add = (title: string) => (now: readonly object[]) =>
+      ({ questions: [...now, { id: title, title }] }) as never;
+
+    act(() => {
+      result.current.one.mutate(add("Hometown"));
+      result.current.other.mutate(add("Year"));
+    });
+    await waitFor(() => expect(PATCH).toHaveBeenCalled());
+    expect(PATCH).toHaveBeenCalledTimes(1);
+
+    await act(async () => landing[0]!(view("Major", "Hometown")));
+    await waitFor(() => expect(PATCH).toHaveBeenCalledTimes(2));
+    expect(PATCH.mock.calls[1]![1].body.questions).toEqual([
+      { id: "Major", title: "Major" },
+      { id: "Hometown", title: "Hometown" },
+      { id: "Year", title: "Year" },
+    ]);
+    await act(async () => landing[1]!(view("Major", "Hometown", "Year")));
+  });
+
+  it("sends no list while the form isn't read, which would empty it", async () => {
+    const PATCH = vi.fn();
+    const { wrapper } = setup({ PATCH });
+    const { result } = renderHook(useUpdateInterestForm, { wrapper });
+    await act(() =>
+      expect(
+        result.current.mutateAsync((now) => ({ questions: [...now] })),
+      ).rejects.toThrow(),
+    );
+    expect(PATCH).not.toHaveBeenCalled();
   });
 });
 
