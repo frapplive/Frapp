@@ -55365,11 +55365,6 @@
           "name_id": {
             "type": "string",
             "format": "uuid"
-          },
-          "vote_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The vote it was settled in (`GET /v1/rush/bid-votes/{id}`)."
           }
         },
         "required": [
@@ -55377,8 +55372,7 @@
           "closed_at",
           "viewer_sees_names",
           "names_seen_by",
-          "name_id",
-          "vote_id"
+          "name_id"
         ]
       },
       "RushPipelineCandidateDto": {
@@ -56763,12 +56757,19 @@
             "items": {
               "$ref": "#/components/schemas/RushBidVotePersonDto"
             }
+          },
+          "vote_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The vote it was settled in, for a caller who may open it (`GET /v1/rush/bid-votes/{id}`). Null for anyone else."
           }
         },
         "required": [
           "yes",
           "no",
-          "abstain"
+          "abstain",
+          "vote_id"
         ]
       },
       "ClosedRushBidVoteDto": {

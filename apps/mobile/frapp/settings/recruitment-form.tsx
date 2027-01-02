@@ -451,7 +451,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
     <>
       {role ? <ReadOnlyLine why={role} /> : null}
       {question.restored ? (
-        <DraftRestored onDiscard={question.discard} />
+        <DraftRestored onDiscard={question.discard} disabled={editor.pending} />
       ) : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
@@ -465,10 +465,10 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
             placeholder={WORDS.questionPlaceholder}
             disabled={locked}
             // Leaving the field saves it, so a restored one waits to be
-            // pressed: its Discard would save it first.
+            // pressed: looking at it sends nothing.
             autoFocus={!question.onForm && !question.restored}
             onChangeText={question.setTitle}
-            onBlur={() => question.commit(draft)}
+            onBlur={() => question.leaveField()}
           />
         )}
       </Field>
@@ -537,7 +537,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
                       onChangeText={(label) =>
                         question.setOption(option.id, label)
                       }
-                      onBlur={() => question.commit(draft)}
+                      onBlur={() => question.leaveField()}
                     />
                   </View>
                   {locked || question.options.length <= 1 ? null : (

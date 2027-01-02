@@ -56,6 +56,8 @@ async function setup() {
   await waitFor(() => expect(list.result.current.questions).toHaveLength(1));
   return {
     tell,
+    /** How many saves were sent. */
+    sends: () => PATCH.mock.calls.length,
     stored: () => stored.map(({ title }) => title),
     titles: () => list.result.current.questions.map(({ title }) => title),
     /** Opens a question's page over the list. */
@@ -79,7 +81,7 @@ type Page = ReturnType<Awaited<ReturnType<typeof setup>>["open"]>;
 /** Types over what the question says, and leaves the field. */
 function write(page: Page, title: string) {
   act(() => page.result.current.setTitle(title));
-  act(() => page.result.current.commit(page.result.current.draft!));
+  act(() => page.result.current.leaveField());
 }
 const said = (page: Page) => ({
   title: page.result.current.draft?.title,
@@ -137,6 +139,26 @@ describe("a question on its way to the server", () => {
     expect(again.result.current.draft!.id).not.toBe(id);
     again.unmount();
     expect(said(form.open(NEW_QUESTION))).toEqual(EMPTY);
+  });
+
+  it("is thrown away by Discard, which sends nothing", async () => {
+    const form = await setup();
+    const failed = form.open(MAJOR.id);
+    write(failed, "Major and year");
+    failed.unmount();
+    await form.answer(false);
+    await waitFor(() => expect(form.tell).toHaveBeenCalled());
+
+    const page = form.open(MAJOR.id);
+    expect(said(page)).toEqual({ title: "Major and year", restored: true });
+    act(() => page.result.current.setTitle("Major, year and hometown"));
+    act(() => page.result.current.leaveField(true));
+    act(() => page.result.current.discard());
+    expect(said(page)).toEqual({ title: "Major", restored: false });
+    // What the form has already isn't sent again.
+    act(() => page.result.current.leaveField());
+    expect(form.titles()).toEqual(["Major"]);
+    expect(form.sends()).toBe(1);
   });
 
   it("opens from the list as it was sent, and is changed there", async () => {

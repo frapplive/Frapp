@@ -665,6 +665,37 @@ describe("Settings › Chapter › Recruitment", () => {
       );
     });
 
+    it.each([
+      [
+        "a click",
+        async () => {
+          await press("Discard");
+          expect(screen.getByLabelText("Question")).toHaveFocus();
+        },
+      ],
+      [
+        "the keyboard",
+        () => userEvent.keyboard("{Shift>}{Tab}{/Shift}{Enter}"),
+      ],
+    ])(
+      "is discarded with %s, from the field too, and not saved",
+      async (_, discard) => {
+        state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+        openForm();
+        await press(/^Major/);
+        await userEvent.type(screen.getByLabelText("Question"), " and year");
+        await press("Sign-up form");
+        await press(/^Major/);
+        await userEvent.type(screen.getByLabelText("Question"), " of study");
+        await discard();
+        expect(screen.getByLabelText("Question")).toHaveValue("Major");
+        expect(screen.queryByText("Draft restored")).toBeNull();
+        // Nor as the field is left after it.
+        await press("Sign-up form");
+        expect(state.formUpdate).toHaveBeenCalledOnce();
+      },
+    );
+
     it("isn't offered again once it saved", async () => {
       openForm();
       await press("Add a question");

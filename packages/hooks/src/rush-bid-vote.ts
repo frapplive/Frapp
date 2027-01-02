@@ -846,7 +846,7 @@ export interface RushBidVoteNamesTab {
  * tab counts the people under it.
  */
 export function bidVoteNamesTabs(
-  names: RushBidVoteAnswerNames,
+  names: Pick<RushBidVoteAnswerNames, RushBidVoteAnswer>,
 ): RushBidVoteNamesTab[] {
   return RUSH_BID_VOTE_ANSWERS.filter(
     (answer) => answer !== "abstain" || names.abstain.length > 0,

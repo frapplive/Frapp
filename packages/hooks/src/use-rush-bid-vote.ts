@@ -315,6 +315,8 @@ export function useRushBidVote(
  */
 export function useRushBidVoteNames(nameId: string | null): {
   tabs: RushBidVoteNamesTab[] | null;
+  /** The vote they were given in, where the viewer may open it. */
+  voteId: string | null;
   failed: boolean;
   tryAgain: () => void;
 } {
@@ -337,6 +339,7 @@ export function useRushBidVoteNames(nameId: string | null): {
   const { data } = query;
   return {
     tabs: useMemo(() => (data ? bidVoteNamesTabs(data) : null), [data]),
+    voteId: data?.vote_id ?? null,
     failed: query.isError && !data,
     tryAgain: () => void query.refetch(),
   };

@@ -32,6 +32,8 @@ const state = vi.hoisted(() => ({
   contacts: [] as unknown[],
   notes: [] as unknown[],
   notesEnabled: [] as boolean[],
+  /** The vote the API says the viewer may open. */
+  opensVote: null as string | null,
   log: vi.fn(),
   logAsync: vi.fn(),
   addNote: vi.fn(),
@@ -129,6 +131,7 @@ vi.mock("@repo/hooks/use-rush-bid-vote", () => ({
       },
       { answer: "no", label: "No 0", people: [] },
     ],
+    voteId: state.opensVote,
     failed: false,
     tryAgain: vi.fn(),
   }),
@@ -300,6 +303,7 @@ beforeEach(() => {
   state.notesRead = null;
   state.contactsRead = null;
   state.notesEnabled = [];
+  state.opensVote = "v1";
   state.candidates = [];
   state.form = null;
   vi.clearAllMocks();
@@ -316,7 +320,6 @@ describe("ProspectPane", () => {
         bid_votes: [
           {
             name_id: "n1",
-            vote_id: "v1",
             result: "passed",
             closed_at: daysAgo(1, 20).toISOString(),
             viewer_sees_names: false,
@@ -371,14 +374,18 @@ describe("ProspectPane", () => {
     });
   });
 
-  it("offers no way to the vote where the viewer has no part in one", async () => {
+  // Who may open a vote is the API's to say, and no permission here stands in.
+  it.each([
+    ["offers the way to the vote to a voter who can't rate", "v1", "rush:vote"],
+    ["offers none to somebody who rates and has no part in the vote", null, ""],
+  ])("%s", async (_, voteId, without) => {
+    state.opensVote = voteId;
     renderPane(
-      ALL.filter((key) => key !== "rush:vote"),
+      ALL.filter((key) => ![without, "rush:run_vote"].includes(key)),
       prospect({
         bid_votes: [
           {
             name_id: "n1",
-            vote_id: "v1",
             result: "passed",
             closed_at: daysAgo(1, 20).toISOString(),
             viewer_sees_names: true,
@@ -391,7 +398,9 @@ describe("ProspectPane", () => {
       screen.getByRole("button", { name: /The chapter voted/ }),
     );
     expect(screen.getByRole("dialog", { name: "Who voted" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Open vote" })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "Open vote" })).toHaveLength(
+      voteId ? 1 : 0,
+    );
   });
 
   it("lists what has happened, newest first, apart from what members say", () => {

@@ -112,8 +112,6 @@ export interface RushBidVoteResultView {
 /** A settled result on the prospect it is about, for the pipeline. */
 export interface RushCandidateBidVote extends RushBidVoteResultView {
   name_id: string;
-  /** The vote the name was in. */
-  vote_id: string;
 }
 
 export interface RushBidVoteNameView extends RushBidVoteResultView {
@@ -161,7 +159,13 @@ export interface RushBidVotePerson {
 }
 
 /** Who gave each answer on a settled name, by name. */
-export type RushBidVoteAnswers = Record<RushBidVoteAnswer, RushBidVotePerson[]>;
+export interface RushBidVoteAnswers extends Record<
+  RushBidVoteAnswer,
+  RushBidVotePerson[]
+> {
+  /** The vote the name was in, for a reader who may open it; else null. */
+  vote_id: string | null;
+}
 
 /** A running vote with names a member can still answer. */
 export interface RushBidVoteWaiting {

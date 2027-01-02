@@ -120,7 +120,7 @@ export function useInterestQuestionDraft(
       if (!hasKeptDraft(keyOf(id))) kept.release();
     });
   };
-  /** A typed change, saved on blur through `commit`. */
+  /** A typed change, saved as its field is left (`leaveField`). */
   const edit = (patch: Partial<InterestFormQuestion>) => {
     if (draft) setDraft({ ...draft, ...patch });
   };
@@ -141,6 +141,14 @@ export function useInterestQuestionDraft(
     /** It was deleted, so nothing of it is kept. */
     forget: kept.drop,
     commit,
+    /**
+     * A field was left, which saves the question where it isn't what the form
+     * has. `forDiscard`: left to press Discard, which throws it away instead.
+     */
+    leaveField: (forDiscard = false) => {
+      if (!draft || forDiscard) return;
+      if (JSON.stringify(draft) !== JSON.stringify(onForm(id))) commit(draft);
+    },
     setTitle: (title: string) => edit({ title }),
     setOption: (id: string, label: string) =>
       edit({

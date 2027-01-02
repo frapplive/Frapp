@@ -42,12 +42,14 @@ import {
   FeaturePage,
   type FeatureTabParts,
   type FeatureView,
+  useFeatureViewBack,
 } from "./feature-page";
+import { LevelBack } from "./level-back";
 import { InterestFormView, QuestionView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { ScrollToSetting } from "./scroll-to-setting";
-import type { OpenLevel } from "./use-levels";
+import { useLevels, type OpenLevel } from "./use-levels";
 import { settingId } from "@repo/hooks/settings-search";
 
 /**
@@ -75,7 +77,8 @@ export function RecruitmentPage({
 }) {
   const access = useRecruitmentAccess();
   const rulesComing = useRecruitmentRulesComing();
-  const opened = access.view ? recruitmentView(view, item) : undefined;
+  const { open } = useLevels();
+  const opened = access.view ? recruitmentView(view, item, open) : undefined;
   return (
     <FeaturePage
       id="recruitment"
@@ -91,6 +94,7 @@ export function RecruitmentPage({
 function recruitmentView(
   view: SettingsPageView | undefined,
   item: string | undefined,
+  open: OpenLevel,
 ): FeatureView | undefined {
   const form = WORDS.form.title;
   switch (view) {
@@ -98,11 +102,18 @@ function recruitmentView(
       return item
         ? {
             title: item === NEW_QUESTION ? WORDS.newQuestion : WORDS.question,
-            body: <QuestionView key={item} item={item} />,
+            body: <QuestionLevel key={item} item={item} />,
             under: { title: form, level: { view } },
             whole: true,
           }
-        : { title: form, body: <InterestFormView /> };
+        : {
+            title: form,
+            body: (
+              <InterestFormView
+                onOpenQuestion={(question) => open(view, question)}
+              />
+            ),
+          };
     case "stages":
       return { title: WORDS.stages.title, body: <StagesView /> };
     case "tags":
@@ -110,6 +121,17 @@ function recruitmentView(
     default:
       return undefined;
   }
+}
+
+/** One question of the form, under the arrow back to it. */
+function QuestionLevel({ item }: { item: string }) {
+  const back = useFeatureViewBack();
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <LevelBack {...back} track="recruitment-form: back to form" />
+      <QuestionView item={item} onGone={back.onBack} />
+    </div>
+  );
 }
 
 const tell = tellAs("recruitment-page: line");

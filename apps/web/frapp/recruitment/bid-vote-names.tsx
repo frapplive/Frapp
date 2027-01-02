@@ -125,17 +125,16 @@ function People({
 /** The same, from the button that asks for it. */
 export function BidVoteNamesPopover({
   nameId,
-  voteId,
+  linksToVote = false,
   trigger,
   align,
 }: {
   nameId: string;
-  /** Away from the vote, the way to it. */
-  voteId?: string;
+  /** Away from the vote: the way to it, for a reader who may open it. */
+  linksToVote?: boolean;
   trigger: ReactNode;
   align?: "start" | "center" | "end";
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <Popover
@@ -148,18 +147,32 @@ export function BidVoteNamesPopover({
       padded={false}
     >
       <BidVoteNames nameId={nameId} />
-      {voteId ? (
-        <div className="fr:flex fr:border-t fr:border-line fr:px-4 fr:py-3">
-          <LinkButton
-            label={WORDS.openVote}
-            opens
-            onClick={() => {
-              setOpen(false);
-              router.push(bidVoteAddress(voteId));
-            }}
-          />
-        </div>
+      {linksToVote ? (
+        <VoteLink nameId={nameId} onLeave={() => setOpen(false)} />
       ) : null}
     </Popover>
   );
+}
+
+function VoteLink({
+  nameId,
+  onLeave,
+}: {
+  nameId: string;
+  onLeave: () => void;
+}) {
+  const { voteId } = useRushBidVoteNames(nameId);
+  const router = useRouter();
+  return voteId ? (
+    <div className="fr:flex fr:border-t fr:border-line fr:px-4 fr:py-3">
+      <LinkButton
+        label={WORDS.openVote}
+        opens
+        onClick={() => {
+          onLeave();
+          router.push(bidVoteAddress(voteId));
+        }}
+      />
+    </div>
+  ) : null;
 }

@@ -49,7 +49,7 @@ export function serviceEntriesFixture() {
 
 /**
  * The reads both Profile specs give `vi.mock("@repo/hooks")`: who you are,
- * Luke's name, your status, 164 points with two lines behind them, three
+ * Luke's name, your status, 164 points with three lines behind them, three
  * hours approved of a five-hour goal, six and a half studied this semester
  * with none owed, and the service entries and writes from `source`, read when
  * they are called. Import it inside the mock's factory (`await import(...)`),
@@ -105,6 +105,14 @@ export function profileRecordsMocks(
             category: "FINE",
             description: "Missed house cleanup",
             created_at: "2026-11-21T15:00:00",
+          },
+          {
+            id: "t3",
+            amount: 2,
+            category: "SERVICE",
+            description: "Food bank shift",
+            metadata: { service_entry_id: "ok" },
+            created_at: "2026-11-15T10:00:00",
           },
         ],
       },
