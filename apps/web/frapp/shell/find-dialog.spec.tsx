@@ -1,4 +1,4 @@
-import { render, renderHook, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   searchData: undefined as unknown,
 }));
 
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({ access: state.askAccess }),
 }));
@@ -130,9 +131,8 @@ vi.mock(
 );
 
 import { buildResourceIndex } from "@repo/hooks";
-import { useKeptMemory } from "@repo/hooks/kept-view";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { FindDialog } from "./find-dialog";
-import { FOUND_FILE_KEY } from "./place-address";
 
 /** A library of one folder and one file, as Resources reads it. */
 function library(): unknown {
@@ -233,9 +233,6 @@ describe("the search dialog", () => {
     expect(option).toHaveTextContent("PDF · Rush · October 25");
     await user.click(option);
     expect(onNavigate).toHaveBeenCalledWith("/documents?document=d1");
-    // Its viewer records that it was opened from here.
-    const { result } = renderHook(() => useKeptMemory());
-    expect(result.current.read(FOUND_FILE_KEY)).toBe("d1");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {
@@ -426,6 +423,42 @@ describe("the search dialog", () => {
     );
     expect(onNavigate).toHaveBeenCalledWith("/events");
   });
+
+  it.each([
+    ["an event", /Spring banquet/, "/events?event=e1", "side"],
+    ["a file", /Banquet seating chart/, "/documents?document=d1", "middle"],
+  ])(
+    "opens %s over the page, which Back shows whole again",
+    async (_what, name, address, at) => {
+      state.resources = library();
+      state.searchData = {
+        payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+      };
+      inShell({
+        at: "/messages",
+        draw: (page) => <h1>{page.address}</h1>,
+        sidebar: (open) => (
+          <FindDialog
+            open
+            onOpenChange={vi.fn()}
+            onNavigate={open}
+            onOpenChannel={vi.fn()}
+          />
+        ),
+      });
+      await userEvent.type(
+        screen.getByPlaceholderText("Search Northfield"),
+        "banquet",
+      );
+      await userEvent.click(await screen.findByRole("option", { name }));
+      await waitFor(() => expect(spotOf(screen.getByText(address))).toBe(at));
+      expect(spotOf(screen.getByText("/messages"))).toBe(
+        at === "side" ? "middle" : "side",
+      );
+      await goBack();
+      expect(shown()).toMatchObject({ address: "/messages", over: null });
+    },
+  );
 
   it("looks only through channels, settings and files for someone who can't see the roster", async () => {
     state.permissions = [];

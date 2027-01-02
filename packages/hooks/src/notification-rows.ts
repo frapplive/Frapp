@@ -734,7 +734,8 @@ export type NotificationDestination =
   | { to: "council-chapters" }
   /** The suggestions board, on the one Frapp answered or built (#8869). */
   | { to: "suggestion"; suggestionId: string }
-  | { to: "event"; eventId: string }
+  /** An event, and the meeting whose minutes the notice is about. */
+  | { to: "event"; eventId: string; meetingId?: string }
   | { to: "task"; taskId: string }
   | { to: "posting"; postingId: string }
   /** Minutes: a notice that names no event, or the tasks suggested from them. */
@@ -807,11 +808,17 @@ export function notificationDestination(
   }
   if (!target || !inShell) return null;
 
-  if (item?.kind === "event") return { to: "event", eventId: item.eventId };
-  if (item?.kind === "task") return { to: "task", taskId: item.taskId };
-  if (item) return { to: "posting", postingId: item.postingId };
   // The minutes an `events` notice names (#7809).
   const minutes = noticeId(row, "events", "meetingId");
+  if (item?.kind === "event") {
+    return {
+      to: "event",
+      eventId: item.eventId,
+      ...(minutes ? { meetingId: minutes } : {}),
+    };
+  }
+  if (item?.kind === "task") return { to: "task", taskId: item.taskId };
+  if (item) return { to: "posting", postingId: item.postingId };
   if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
   const candidateId = noticeId(row, "rush", "candidateId");
   if (candidateId) return { to: "prospect", candidateId };

@@ -174,9 +174,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     return { mode: state.starterMode, starterShown: state.starterShown };
   },
   useAskSignal: () => state.signal,
-  useFetchBackworkResource: () => async () => {
-    throw new Error("gone");
-  },
   selectDownloadUrl: () => null,
   useSmoothText: (text: string) => text,
   useFrappAiChoice: () => ({
@@ -672,37 +669,6 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     expect(
       await screen.findByRole("button", { name: "Copied" }),
     ).toBeInTheDocument();
-  });
-
-  it("says so when a backwork file it found won't download", async () => {
-    const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    state.exchanges = [
-      turn({
-        answer: answer({
-          sources: [
-            {
-              id: "s1",
-              kind: "backwork",
-              title: "Exam 2",
-              detail: null,
-              date: null,
-              target: { type: "backwork", backwork_id: "b1" },
-            },
-          ],
-        }),
-      }),
-    ];
-    render(pane());
-    await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
-    const sources = screen.getByRole("list", { name: "Sources" });
-    await userEvent.click(within(sources).getByRole("button"));
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tone: "error",
-        line: "That source didn't open.",
-      }),
-    );
-    opened.mockRestore();
   });
 
   it("rates and reports a couldn't-find-that answer too", () => {

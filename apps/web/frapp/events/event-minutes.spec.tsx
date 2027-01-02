@@ -349,17 +349,13 @@ vi.mock("./event-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./event-form")>()),
   NewEventPane: ({
     seed,
-    seedIn,
     onCreated,
   }: {
     seed?: { key: string };
-    seedIn?: string;
     onCreated?: (id: string | null, name: string) => void;
   }) => (
     <div>
-      <p>
-        New event on {seed?.key} as a {seedIn}
-      </p>
+      <p>New event on {seed?.key}</p>
       <button
         type="button"
         onClick={() => onCreated?.("e9", "Rush postering night")}
@@ -1853,7 +1849,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(shown.eventSeed).toHaveBeenCalled();
     // The page draws New event in the minutes' place, on the card's seed.
     expect(
-      await screen.findByText("New event on suggestion-event:s1 as a pane"),
+      await screen.findByText("New event on suggestion-event:s1"),
     ).toBeTruthy();
     // Making the event there names it on the suggestion, and the page comes back.
     await userEvent.click(screen.getByRole("button", { name: "Make it" }));

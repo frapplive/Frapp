@@ -135,7 +135,6 @@ export function SuggestionFormPane({
   return (
     <NewEventPane
       seed={opening.seed}
-      seedIn="pane"
       place={place}
       back={back}
       onClose={onClose}

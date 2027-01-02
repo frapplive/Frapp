@@ -15,6 +15,13 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "new-event  middle",
     "/events?day=2026-08-04",
   ],
+  // What Frapp Intelligence drafted, in the form it is changed in.
+  ["/events?new=1&ask=s1", "new-event  middle", "/events"],
+  [
+    "/events?event=e1&edit=1&ask=s1",
+    "edit-event e1 middle",
+    "/events?event=e1",
+  ],
   ["/events?council=v1", "council-visit v1 side", "/events"],
   ["/events?task=t1", "task t1 side", "/events"],
   ["/events?task=t1&edit=1", "edit-task t1 side", "/events?task=t1"],
@@ -50,6 +57,11 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "/documents?type=minutes",
   ],
   ["/documents?view=backwork&class=MATH 2010", "folder  middle", "/documents"],
+  [
+    "/documents?view=backwork&file=b1",
+    "file b1 middle",
+    "/documents?view=backwork",
+  ],
   ["/photos?album=a1", "album  middle", "/photos"],
   ["/messages?channel=c1", "conversation c1 null", "/messages"],
   ["/profile?open=points", "profile  side", "/members"],

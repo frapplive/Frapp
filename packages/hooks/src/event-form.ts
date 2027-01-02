@@ -17,10 +17,12 @@ import {
   eventFormNoCardLine,
   eventFormSave,
   eventFormSeriesLine,
+  withEventFormChanges,
   withEventFormOff,
   withEventFormStoredOff,
   type EventFormBody,
   type EventFormDraft,
+  type EventFormDraftedChange,
   type EventFormField,
   type EventFormSave,
   type EventFormTemplateOpening,
@@ -438,12 +440,18 @@ export function useNewEventForm({
  */
 export function useEditEventForm({
   target,
+  drafted,
   onClose,
   onSaved,
   grants,
   toast,
 }: {
   target: EventEditTarget<EditableEvent>;
+  /**
+   * A change Frapp Intelligence drafted, for the form to open with. It is
+   * kept under `key`, apart from what the member was changing themselves.
+   */
+  drafted?: { key: string; changes: readonly EventFormDraftedChange[] };
   onClose: () => void;
   onSaved: (leave: boolean) => void;
   grants: EventFormGrants;
@@ -456,11 +464,18 @@ export function useEditEventForm({
   const kept = useCreateDraft<EventFormDraft>(
     {
       viewerId,
-      channelId: `edit:${target.event.id}`,
+      channelId: [`edit:${target.event.id}`, drafted?.key]
+        .filter(Boolean)
+        .join(":"),
       onDone: () => after.current(),
     },
     "event",
-    () => eventFormDraftOf(target.event, target.seriesRule),
+    () =>
+      withEventFormChanges(
+        eventFormDraftOf(target.event, target.seriesRule),
+        drafted?.changes ?? [],
+        target.event.notes ?? null,
+      ),
   );
   const off = useChapterEventsOff();
   const draft = useMemo(

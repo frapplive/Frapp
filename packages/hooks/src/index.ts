@@ -197,6 +197,7 @@ export * from "./use-ai-surfaces";
 export * from "./use-ask";
 export * from "./use-ask-cards";
 export * from "./use-ask-dictation";
+export * from "./use-ask-drafted";
 export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";

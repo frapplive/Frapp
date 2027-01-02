@@ -75,11 +75,16 @@ export function useSearchParams(): ReturnType<typeof useNextSearchParams> {
 /** Next's `Link`, which moves within the shell when the shell can. */
 export function Link({
   href,
+  at,
   prefetch,
   replace,
   onNavigate,
   ...rest
-}: Omit<ComponentProps<typeof NextLink>, "href"> & { href: string }) {
+}: Omit<ComponentProps<typeof NextLink>, "href"> & {
+  href: string;
+  /** For what can open either way, as `useOpen`'s. */
+  at?: OpensAt;
+}) {
   const moves = useContext(PageMovesContext);
   return (
     <NextLink
@@ -95,7 +100,7 @@ export function Link({
             event.preventDefault();
           },
         });
-        if (!kept && moves?.go(href, replace ? "replace" : "push")) {
+        if (!kept && moves?.go(href, replace ? "replace" : "push", at)) {
           event.preventDefault();
         }
       }}

@@ -76,16 +76,13 @@ describe("NewMenu", () => {
     expect(words(await open())).toEqual(
       WEB_NEW_ACTIONS.map((key) => NEW_ACTION_LABELS[key]),
     );
-    // Resources reads both of its own: `new=1` opens Upload (3C13, #7305),
-    // and `type=minutes&new=minutes` New minutes over the Minutes folder
-    // (#7713).
     expect(prefetch).toHaveBeenCalledExactlyOnceWith([
       "/documents?type=minutes&new=minutes",
       "/events?new=1",
       "/events?new=task",
       "/messages?new=1",
       "/profile?open=service&new=1",
-      "/documents?new=1",
+      "/documents?panel=upload",
     ]);
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AskSource } from "@repo/validation";
-import { askSourceHref } from "./source-href";
+import { askSourceAt, askSourceHref } from "./source-href";
 
 const source = (target: Record<string, unknown> | null): AskSource => ({
   id: "s1",
@@ -38,40 +38,36 @@ describe("askSourceHref", () => {
     ).toBe("/chat?channel=c1&thread=x1&message=x2");
   });
 
-  it("opens minutes on their meeting's page, or a draft in the editor (3B12)", () => {
-    const meeting = source({ type: "meeting", meeting_id: "m1" });
-    const minutes = (event_id: string | null, status: "draft" | "posted") =>
-      new Map([["m1", { event_id, status }]]);
-    expect(askSourceHref(meeting, minutes("e1", "posted"))).toBe(
-      "/events?event=e1",
-    );
-    expect(askSourceHref(meeting, minutes("e1", "draft"))).toBe(
-      "/events?minutes=m1",
-    );
-    // Posted with no event: their own page (#7809).
-    expect(askSourceHref(meeting, minutes(null, "posted"))).toBe(
-      "/events?meeting=m1",
-    );
-    // Not read yet: their own address, which the new look hands on
-    // (`meeting-address.tsx`).
-    expect(askSourceHref(meeting, new Map())).toBe("/meetings/m1");
-  });
-
   it("opens live data on its page, points on your own panel and the standings ranked", () => {
     const page = (name: string) =>
       askSourceHref(source({ type: "page", page: name }));
     expect(page("members")).toBe("/members");
     expect(page("events")).toBe("/events");
-    expect(page("tasks")).toBe("/events");
+    // Calendar's Tasks, and not its days.
+    expect(page("tasks")).toBe("/events?view=tasks");
     expect(page("points")).toBe("/profile?open=points");
     expect(page("standings")).toBe("/members?sort=points");
   });
 
-  it("opens nothing for Dues, a backwork file (it downloads) or a target it doesn't know", () => {
-    expect(askSourceHref(source({ type: "page", page: "dues" }))).toBeNull();
+  it("opens a class file in Frapp's own viewer", () => {
+    expect(askSourceHref(source({ type: "backwork", backwork_id: "b1" }))).toBe(
+      "/documents?view=backwork&file=b1",
+    );
+  });
+
+  it("reads a message in the middle, and leaves the rest to the address", () => {
     expect(
-      askSourceHref(source({ type: "backwork", backwork_id: "b1" })),
-    ).toBeNull();
+      askSourceAt(
+        source({ type: "message", channel_id: "c1", message_id: "x1" }),
+      ),
+    ).toBe("middle");
+    expect(
+      askSourceAt(source({ type: "document", document_id: "d1" })),
+    ).toBeUndefined();
+  });
+
+  it("opens nothing for Dues or a target it doesn't know", () => {
+    expect(askSourceHref(source({ type: "page", page: "dues" }))).toBeNull();
     expect(askSourceHref(source({ type: "poll" }))).toBeNull();
     expect(askSourceHref(source(null))).toBeNull();
   });

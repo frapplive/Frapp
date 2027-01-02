@@ -67,8 +67,10 @@ export const WEB_ADDRESS_PARAMS = {
     panel: "panel",
     /** Resources' Backwork pages (#7304): `view=backwork`, */
     view: "view",
-    /** and one class's: `view=backwork&class=MATH 2010`. */
+    /** and one class's: `view=backwork&class=MATH 2010`, */
     class: "class",
+    /** and one file's: `view=backwork&file=<id>`. */
+    file: "file",
   },
   backwork: { panel: "panel" },
   events: {
@@ -103,6 +105,10 @@ export const WEB_ADDRESS_PARAMS = {
     // event or New task filled in from the suggestion,
     // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
     suggestion: "suggestion",
+    // What Frapp Intelligence drafted, in the form it is changed in: a new
+    // event, `?new=1&ask=<suggestion>`, or a change or agenda items for one,
+    // `?event=<id>&edit=1&ask=<suggestion>`.
+    ask: "ask",
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",
@@ -507,7 +513,16 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/documents",
     params: Object.values(P.documents),
-    ids: [P.documents.document, P.documents.access, P.documents.folder],
+    ids: [
+      P.documents.document,
+      P.documents.access,
+      P.documents.folder,
+      P.documents.file,
+    ],
+    frappMissing: {
+      [P.documents.file]:
+        "The phone saves a Backwork file from its row and has no screen for one.",
+    },
     frapp: [
       // A file opened (3C8, #7300). Web's address may keep the folder it
       // was opened from, which the file screen doesn't need.
@@ -563,6 +578,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.duplicate,
       P.events.meeting,
       P.events.suggestion,
+      P.events.ask,
       P.events.council,
     ],
     // A suggestion is opened from Calendar's Tasks, where the phone hands
@@ -570,6 +586,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frappMissing: {
       [P.events.suggestion]:
         "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+      [P.events.ask]:
+        "A card's Edit opens the form in the card itself on the phone.",
     },
     frapp: [
       COUNCIL_VISIT_SCREEN,

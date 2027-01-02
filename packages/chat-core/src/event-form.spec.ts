@@ -31,7 +31,9 @@ import {
   withEventFormOff,
   withEventFormRequired,
   withEventFormStart,
+  withEventFormChanges,
   withEventFormStoredOff,
+  type EventFormDraftedChange,
   withEventFormType,
   withEventFormWhoAdded,
   withEventFormWhoRemoved,
@@ -940,6 +942,57 @@ describe("eventFormSave", () => {
     expect(eventFormSave(t, draft, officer)).toMatchObject({
       kind: "refused",
       field: "name",
+    });
+  });
+
+  describe("with a change Frapp Intelligence drafted", () => {
+    const change = (
+      field: EventFormDraftedChange["field"],
+      after: string | null,
+      added: string | null = null,
+    ): EventFormDraftedChange => ({ field, after, added });
+
+    it("opens with what was drafted, and sends that alone", () => {
+      const t = target(null);
+      const draft = withEventFormChanges(
+        eventFormDraftOf(t.event, null),
+        [
+          change("name", "Chapter and dinner"),
+          change("end_time", new Date(2026, 11, 13, 21, 0).toISOString()),
+        ],
+        null,
+      );
+      expect(eventFormSave(t, draft, officer)).toEqual({
+        kind: "save",
+        scope: "instance",
+        patch: {
+          name: "Chapter and dinner",
+          end_time: new Date(2026, 11, 13, 21, 0).toISOString(),
+        },
+      });
+    });
+
+    it("adds to the notes the event has now, for this meeting alone", () => {
+      const weekly = target("WEEKLY");
+      const t = { ...weekly, event: { ...weekly.event, notes: "Bring pens." } };
+      const draft = withEventFormChanges(
+        eventFormDraftOf(t.event, "WEEKLY"),
+        [change("notes", "An old reading.", "Park on Elm.")],
+        t.event.notes,
+      );
+      expect(eventFormSave(t, draft, officer)).toEqual({
+        kind: "save",
+        scope: "instance",
+        patch: { notes: "Bring pens.\nPark on Elm." },
+      });
+    });
+
+    it("never sends notes nothing drafted", () => {
+      const base = target(null);
+      const t = { ...base, event: { ...base.event, notes: "Bring pens." } };
+      const draft = eventFormDraftOf(t.event, null);
+      expect(draft.notes).toBeUndefined();
+      expect(eventFormSave(t, draft, officer)).toEqual({ kind: "unchanged" });
     });
   });
 

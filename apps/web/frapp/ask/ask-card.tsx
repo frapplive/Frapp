@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   type ActResponse,
   type AiSuggestion,
@@ -14,8 +8,8 @@ import {
   type AskCardRoutes,
   type AskProposalResolution,
   askCardHeadline,
+  useAskFormDone,
   useMemberDisplayNames,
-  useViewerUserId,
 } from "@repo/hooks";
 import { type AskCardDetail, useAskCardFace } from "@repo/hooks/ask-card-face";
 import { askDrawnDetails } from "@repo/hooks/ask-symbols";
@@ -50,7 +44,6 @@ import {
 import { POINTS_SETTINGS_PATH } from "@/lib/settings/settings-paths";
 import { POINTS_STANDINGS_HREF } from "@/lib/standing/standing-doors";
 import { PostedEvent } from "../chat/event-card";
-import { NewEventPane } from "../events/event-form";
 import { PLACE_PATHS } from "../shell/pages";
 import { AskTaskPane } from "../tasks/task-form";
 import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
@@ -66,6 +59,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Choice } from "@repo/ui/web/segments";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import { draftedChangePath, draftedEventPath } from "./ask-paths";
 import { SOURCE_PRESS_CLASS } from "./ask-sources";
 import { ReportAnswerDialog } from "./report-answer-dialog";
 import { memberFace } from "@repo/hooks/member-face";
@@ -80,9 +74,10 @@ import { useRouter } from "@repo/ui/web/page-move";
  * `apps/mobile/frapp/ask/ask-card.tsx` mirrored: what a card says, asks and
  * keeps is `@repo/hooks`' `use-ask-card-views`, which both draw.
  *
- * What a card still needs is asked in words over it. Edit opens New event's
- * or New task's own form in the card's place (Paul, 2026-11-22), filled in
- * from it, and Cancel puts the card back as it was.
+ * What a card still needs is asked in words over it. Edit opens a task's form
+ * in the card's place, filled in from it, and Cancel puts the card back as it
+ * was. An event's is longer than the panel has room for, so its form opens in
+ * the middle beside it.
  */
 
 /** Where a finished change opens. */
@@ -588,34 +583,10 @@ function GiveCard(state: AskCardState) {
 }
 
 function EventCard(state: AskCardState) {
-  const { card } = state;
-  const viewerId = useViewerUserId();
+  const { suggestion, card } = state;
   const view = useAskEventCard(state);
+  const edit = useEditDrafted(state, draftedEventPath(suggestion.id));
   const { points } = view;
-  const [editing, setEditing] = useState(false);
-  const seed = useMemo(
-    () => view.formSeed(),
-    // The draft is read once when the form opens; later typing is the form's.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editing],
-  );
-  if (editing) {
-    return (
-      <CardForm>
-        <NewEventPane
-          seed={seed}
-          viewerId={viewerId}
-          onClose={() => setEditing(false)}
-          onCreated={(eventId) => {
-            // The card is back at once, so Create can't be pressed again
-            // while the proposal records the event.
-            setEditing(false);
-            void card.recordMadeEvent(eventId);
-          }}
-        />
-      </CardForm>
-    );
-  }
   return (
     <WaitingCard
       {...state}
@@ -627,7 +598,7 @@ function EventCard(state: AskCardState) {
               line={ACT_COPY.ask_time}
               answer={ACT_COPY.add_time}
               busy={card.busy}
-              onAnswer={() => setEditing(true)}
+              onAnswer={edit}
             />
           ) : null}
           {points ? (
@@ -665,7 +636,7 @@ function EventCard(state: AskCardState) {
       action={ACT_COPY.create_event}
       unmet={view.unmet}
       onConfirm={() => void view.confirm()}
-      onEdit={() => setEditing(true)}
+      onEdit={edit}
     />
   );
 }
@@ -695,19 +666,39 @@ function Asked({
   );
 }
 
+/**
+ * Edit, for what is changed in a form of its own in the middle, with the
+ * answer still beside it (`ask-drafted-form.tsx`). The card ends once the
+ * form has saved.
+ */
+function useEditDrafted(
+  { suggestion, card }: AskCardState,
+  form: string,
+): () => void {
+  const router = useRouter();
+  useAskFormDone(
+    suggestion.id,
+    (eventId) => void card.recordMadeEvent(eventId),
+  );
+  return () => router.push(form);
+}
+
 /** Items for an existing event's agenda, and which event (#7997). */
 function AgendaCard(state: AskCardState) {
-  const router = useRouter();
-  const { card } = state;
+  const { suggestion, card } = state;
   const view = useAskAgendaCard(state);
   const { pickedId, choices } = view;
+  const edit = useEditDrafted(
+    state,
+    draftedChangePath(pickedId ?? "", suggestion.id),
+  );
   return (
     <WaitingCard
       {...state}
       shown={view.shown}
       action={ACT_COPY.add_to_agenda}
       onConfirm={() => void view.confirm()}
-      onEdit={pickedId ? () => router.push(eventWebHref(pickedId)) : undefined}
+      onEdit={pickedId ? edit : undefined}
     >
       {choices ? (
         <Picker
@@ -727,15 +718,18 @@ function AgendaCard(state: AskCardState) {
 
 /** A change to an existing event, old struck, new in green (#7997). */
 function EventChangeCard(state: AskCardState) {
-  const router = useRouter();
   const view = useAskEventChangeCard(state);
+  const edit = useEditDrafted(
+    state,
+    draftedChangePath(view.eventId, state.suggestion.id),
+  );
   return (
     <WaitingCard
       {...state}
       shown={view.shown}
       action={ACT_COPY.save_change}
       onConfirm={() => void view.confirm()}
-      onEdit={() => router.push(eventWebHref(view.eventId))}
+      onEdit={edit}
     >
       {view.scope ? (
         <Choice

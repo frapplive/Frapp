@@ -31,6 +31,7 @@ import {
   useRouter,
   useSearchParams,
 } from "@repo/ui/web/page-move";
+import { AskEditForm, AskNewEventForm } from "../ask/ask-drafted-form";
 import { validDayParam } from "../calendar/calendar-address";
 import { LastYearEventForm, LastYearTaskForm } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
@@ -67,8 +68,14 @@ export function CalendarRecord() {
         <EventPage key={id} eventId={id} />
       );
     }
-    case "edit-event":
-      return <EditEvent key={id} eventId={id} />;
+    case "edit-event": {
+      const drafted = params.get(P.ask);
+      return drafted ? (
+        <AskEditForm key={drafted} suggestionId={drafted} eventId={id} />
+      ) : (
+        <EditEvent key={id} eventId={id} />
+      );
+    }
     case "new-event":
       return <NewEvent />;
     case "council-visit":
@@ -120,6 +127,10 @@ function NewEvent() {
   const suggestion = params.get(P.suggestion);
   if (suggestion) {
     return <LastYearEventForm suggestionId={suggestion} onCreated={made} />;
+  }
+  const drafted = params.get(P.ask);
+  if (drafted) {
+    return <AskNewEventForm suggestionId={drafted} onCreated={made} />;
   }
   const duplicateOf = params.get(P.duplicate);
   if (duplicateOf) {

@@ -15,6 +15,11 @@ export function backworkClassPath(key: string): string {
   return `${BACKWORK_VIEW_PATH}&${WEB_ADDRESS_PARAMS.documents.class}=${encodeURIComponent(key)}`;
 }
 
+/** One file, by its id, to read in the middle. */
+export function backworkFilePath(id: string): string {
+  return `${BACKWORK_VIEW_PATH}&${WEB_ADDRESS_PARAMS.documents.file}=${encodeURIComponent(id)}`;
+}
+
 export const BACKWORK_UPLOAD_PATH = "/backwork/upload";
 
 /**
