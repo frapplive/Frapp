@@ -4,6 +4,10 @@ import { Logger } from '@nestjs/common';
 import { MAX_BACKWORK_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from '@repo/validation';
 import { AI_FILL_CLAIM_STALE_MS, BackworkService } from './backwork.service';
 import {
+  OfficePreviewService,
+  type StoredFile,
+} from './office-preview.service';
+import {
   BACKWORK_RESOURCE_REPOSITORY,
   BACKWORK_DEPARTMENT_REPOSITORY,
   BACKWORK_PROFESSOR_REPOSITORY,
@@ -53,10 +57,14 @@ jest.mock('@sentry/nestjs', () => ({
 
 const captureException = jest.mocked(Sentry.captureException);
 
+/** Where the PDF copy of `baseResource`'s file would be. */
+const COPY_PATH = 'chapters/ch-1/backwork/res-1/preview/midterm1.pdf.pdf';
+
 describe('BackworkService', () => {
   let service: BackworkService;
   let mockResourceRepo: jest.Mocked<IBackworkResourceRepository>;
   let mockDepartmentRepo: jest.Mocked<IBackworkDepartmentRepository>;
+  const mockPreviews = { open: jest.fn() };
   let mockProfessorRepo: jest.Mocked<IBackworkProfessorRepository>;
   let mockStorageProvider: jest.Mocked<IStorageProvider>;
   let mockCourseRepo: jest.Mocked<IBackworkCourseRepository>;
@@ -196,6 +204,7 @@ describe('BackworkService', () => {
         },
         { provide: BACKWORK_COURSE_REPOSITORY, useValue: mockCourseRepo },
         { provide: STORAGE_PROVIDER, useValue: mockStorageProvider },
+        { provide: OfficePreviewService, useValue: mockPreviews },
       ],
     }).compile();
 
@@ -270,6 +279,46 @@ describe('BackworkService', () => {
           'Content type "application/x-msdownload" is not allowed',
         ),
       );
+    });
+
+    it('accepts Markdown, which class notes often are, and no page a browser runs', async () => {
+      await expect(
+        service.requestUploadUrl({
+          chapterId: 'ch-1',
+          filename: 'week 3.md',
+          contentType: 'text/markdown',
+        }),
+      ).resolves.toHaveProperty('storagePath');
+      for (const [filename, contentType] of [
+        ['notes.html', 'text/html'],
+        ['figure.svg', 'image/svg+xml'],
+      ]) {
+        await expect(
+          service.requestUploadUrl({
+            chapterId: 'ch-1',
+            filename,
+            contentType,
+          }),
+        ).rejects.toThrow(InvalidInputError);
+      }
+    });
+
+    it('signs several at once, in the order asked, and names the file it refuses', async () => {
+      const file = (filename: string) => ({
+        filename,
+        contentType: 'application/pdf',
+      });
+      const tickets = await service.requestUploadUrls('ch-1', [
+        file('a.pdf'),
+        file('b.pdf'),
+      ]);
+      expect(tickets.map((ticket) => ticket.storagePath)).toEqual([
+        expect.stringMatching(/\/a\.pdf$/),
+        expect.stringMatching(/\/b\.pdf$/),
+      ]);
+      await expect(
+        service.requestUploadUrls('ch-1', [file('a.pdf'), file('b.exe')]),
+      ).rejects.toThrow('File 2 (b.exe)');
     });
 
     it('accepts image/gif (same document kind as chapter files and chat)', async () => {
@@ -803,6 +852,61 @@ describe('BackworkService', () => {
     });
   });
 
+  describe('confirmUploads', () => {
+    const file = (name: string, hash: string) => ({
+      chapter_id: 'ch-1',
+      uploader_id: 'user-1',
+      storage_path: `chapters/ch-1/backwork/res-1/${name}`,
+      file_hash: hash,
+      draft: true,
+    });
+
+    it('saves every file it can and says why it could not save the rest', async () => {
+      const saved = new Set(['already-here']);
+      mockResourceRepo.findByFileHash.mockImplementation((_chapter, hash) =>
+        Promise.resolve(saved.has(hash) ? baseResource : null),
+      );
+      mockResourceRepo.create.mockImplementation((row) => {
+        saved.add(row.file_hash as string);
+        return Promise.resolve({ ...baseResource, ...row });
+      });
+      const results = await service.confirmUploads([
+        file('a.pdf', 'one'),
+        file('same.pdf', 'already-here'),
+        // The same file twice in one folder: the second is told about the first.
+        file('midterm1.pdf', 'two'),
+        file('file.pdf', 'two'),
+      ]);
+      expect(
+        results.map((result) => [
+          result.storage_path,
+          Boolean(result.resource),
+          result.error,
+        ]),
+      ).toEqual([
+        ['chapters/ch-1/backwork/res-1/a.pdf', true, undefined],
+        [
+          'chapters/ch-1/backwork/res-1/same.pdf',
+          false,
+          'A file with the same hash already exists in this chapter',
+        ],
+        ['chapters/ch-1/backwork/res-1/midterm1.pdf', true, undefined],
+        [
+          'chapters/ch-1/backwork/res-1/file.pdf',
+          false,
+          'A file with the same hash already exists in this chapter',
+        ],
+      ]);
+    });
+
+    it('fails the call for anything that is not a refusal', async () => {
+      mockResourceRepo.findByFileHash.mockRejectedValue(new Error('db down'));
+      await expect(
+        service.confirmUploads([file('a.pdf', 'one')]),
+      ).rejects.toThrow('db down');
+    });
+  });
+
   describe('findById', () => {
     it('returns the resource with a forced-download link named after the stored file (#3867)', async () => {
       mockResourceRepo.findById.mockResolvedValue(baseResource);
@@ -909,15 +1013,15 @@ describe('BackworkService', () => {
   describe('delete', () => {
     it('should delete resource and storage file', async () => {
       mockResourceRepo.findById.mockResolvedValue(baseResource);
-      mockStorageProvider.deleteFile.mockResolvedValue();
+      mockStorageProvider.deleteFiles.mockResolvedValue();
       mockResourceRepo.delete.mockResolvedValue();
 
       await service.delete('res-1', 'ch-1');
 
-      expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
-        'backwork',
+      expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('backwork', [
         baseResource.storage_path,
-      );
+        COPY_PATH,
+      ]);
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
       // The file is checked for other users only after the row is gone.
       expect(mockResourceRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
@@ -944,7 +1048,7 @@ describe('BackworkService', () => {
       await service.delete('junk-1', 'ch-1');
 
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('junk-1', 'ch-1');
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     // A row saved before confirm checked the prefix could name another
@@ -959,14 +1063,14 @@ describe('BackworkService', () => {
       await service.delete('res-1', 'ch-1');
 
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('still deletes the row, and reports, when storage refuses the file delete', async () => {
       captureException.mockClear();
       mockResourceRepo.findById.mockResolvedValue(baseResource);
       mockResourceRepo.delete.mockResolvedValue();
-      mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+      mockStorageProvider.deleteFiles.mockRejectedValue(new Error('down'));
 
       await expect(service.delete('res-1', 'ch-1')).resolves.toBeUndefined();
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
@@ -985,7 +1089,7 @@ describe('BackworkService', () => {
         NotFoundError,
       );
       expect(mockResourceRepo.delete).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
   });
 
@@ -1623,6 +1727,44 @@ describe('BackworkService', () => {
       expect(rows.map((row) => row.id)).toEqual(['a', 'b']);
     });
 
+    it('edits several drafts, each its own way', async () => {
+      mockResourceRepo.editDraftFields.mockImplementation(
+        ([id], _chapter, _user, { set }) =>
+          Promise.resolve([draftRow({ id, draft_fields: set })]),
+      );
+
+      const rows = await service.editDrafts('ch-1', 'user-1', [
+        { id: 'a', fields: { title: 'Exam 1' } },
+        { id: 'b', fields: { title: 'Exam 2', year: null } },
+      ]);
+
+      expect(rows).toMatchObject([
+        { id: 'a', draft_fields: { title: 'Exam 1' } },
+        { id: 'b', draft_fields: { title: 'Exam 2' } },
+      ]);
+      expect(mockResourceRepo.editDraftFields).toHaveBeenLastCalledWith(
+        ['b'],
+        'ch-1',
+        'user-1',
+        { set: { title: 'Exam 2' }, clear: ['year'] },
+      );
+
+      // One that turns out to need a look can't be published until it has one.
+      await service.editDrafts('ch-1', 'user-1', [
+        {
+          id: 'a',
+          fields: { assignment_type: 'Exam' },
+          pages_checked: false,
+        },
+      ]);
+      expect(mockResourceRepo.editDraftFields).toHaveBeenLastCalledWith(
+        ['a'],
+        'ch-1',
+        'user-1',
+        { set: { assignment_type: 'Exam', pages_unchecked: true }, clear: [] },
+      );
+    });
+
     it('an edit sends a blank value as a clear and leaves unsent fields out', async () => {
       mockResourceRepo.editDraftFields.mockResolvedValue([]);
 
@@ -1883,7 +2025,7 @@ describe('BackworkService', () => {
         calls.push('row');
         return true;
       });
-      mockStorageProvider.deleteFile.mockImplementation(async () => {
+      mockStorageProvider.deleteFiles.mockImplementation(async () => {
         calls.push('file');
       });
 
@@ -1904,7 +2046,7 @@ describe('BackworkService', () => {
         service.deleteDraft('draft-1', 'ch-1', 'user-2'),
       ).rejects.toThrow(NotFoundError);
       expect(mockResourceRepo.deleteDraft).not.toHaveBeenCalled();
-      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1934,7 +2076,7 @@ describe('BackworkService', () => {
 
     it('lets an admin delete a draft someone left behind', async () => {
       mockResourceRepo.findById.mockResolvedValue(draftRow());
-      mockStorageProvider.deleteFile.mockResolvedValue();
+      mockStorageProvider.deleteFiles.mockResolvedValue();
       mockResourceRepo.delete.mockResolvedValue();
 
       await service.delete('draft-1', 'ch-1');
@@ -2048,6 +2190,63 @@ describe('BackworkService', () => {
         ).rejects.toThrow(NotFoundError);
       });
 
+      it("shows the uploader's own Office draft as a PDF, and 404s anyone else", async () => {
+        const storage_path = 'chapters/ch-1/backwork/res-1/Notes.docx';
+        const ready = { state: 'ready', url: 'https://copy' };
+        mockPreviews.open.mockResolvedValue(ready);
+        mockResourceRepo.findDraftsByIds.mockResolvedValueOnce([
+          draftRow({ storage_path }),
+        ]);
+
+        await expect(
+          service.draftPreview('draft-1', 'ch-1', 'user-1'),
+        ).resolves.toEqual(ready);
+        expect(mockResourceRepo.findDraftsByIds).toHaveBeenCalledWith(
+          ['draft-1'],
+          'ch-1',
+          'user-1',
+        );
+        const [file] = mockPreviews.open.mock.calls[0] as [StoredFile];
+        expect(file).toMatchObject({
+          bucket: 'backwork',
+          storagePath: storage_path,
+          type: 'docx',
+        });
+        mockResourceRepo.countByStoragePath.mockResolvedValueOnce(1);
+        await expect(file.stillThere()).resolves.toBe(true);
+        mockResourceRepo.countByStoragePath.mockResolvedValueOnce(0);
+        await expect(file.stillThere()).resolves.toBe(false);
+
+        mockPreviews.open.mockClear();
+        mockResourceRepo.findDraftsByIds.mockResolvedValueOnce([]);
+        await expect(
+          service.draftPreview('draft-1', 'ch-1', 'user-2'),
+        ).rejects.toThrow(NotFoundError);
+        expect(mockPreviews.open).not.toHaveBeenCalled();
+      });
+
+      it('names no Office type for a PDF draft, so it has no copy', async () => {
+        mockPreviews.open.mockClear();
+        mockResourceRepo.findDraftsByIds.mockResolvedValueOnce([draftRow()]);
+        await service.draftPreview('draft-1', 'ch-1', 'user-1');
+        expect(mockPreviews.open).toHaveBeenCalledWith(
+          expect.objectContaining({ type: null }),
+        );
+      });
+
+      it("refuses a file's PDF copy as an upload", async () => {
+        await expect(
+          service.confirmUpload({
+            chapter_id: 'ch-1',
+            uploader_id: 'user-1',
+            storage_path: 'chapters/ch-1/backwork/res-1/preview/a.pdf',
+            file_hash: 'h',
+            draft: true,
+          }),
+        ).rejects.toThrow(InvalidInputError);
+        expect(mockResourceRepo.create).not.toHaveBeenCalled();
+      });
+
       it('marks a draft checked by clearing only that key, so its fields and earlier fill stay', async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([unchecked()]);
         mockResourceRepo.editDraftFields.mockResolvedValue([
@@ -2077,7 +2276,7 @@ describe('BackworkService', () => {
           calls.push('row');
           return draftRow();
         });
-        mockStorageProvider.deleteFile.mockImplementation(async () => {
+        mockStorageProvider.deleteFiles.mockImplementation(async () => {
           calls.push('file');
         });
 
@@ -2089,20 +2288,53 @@ describe('BackworkService', () => {
           'user-1',
           // Only the file: the SQL clears `pages_unchecked` and `ai_fill`
           // from the fields as they stand (#5237).
-          replacement,
+          { ...replacement, unseen: false },
         );
-        expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
           'backwork',
-          baseResource.storage_path,
+          [baseResource.storage_path, COPY_PATH],
         );
         expect(calls).toEqual(['row', 'file']);
+      });
+
+      it('a file covered without its uploader looking waits for them from the swap itself', async () => {
+        mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
+        mockResourceRepo.findByFileHash.mockResolvedValue(null);
+        mockResourceRepo.replaceDraftFile.mockResolvedValue(unchecked());
+
+        const row = await service.checkDraft('draft-1', 'ch-1', 'user-1', {
+          ...replacement,
+          unseen: true,
+        });
+
+        // In one write: between two, it could be published.
+        expect(mockResourceRepo.replaceDraftFile).toHaveBeenCalledWith(
+          'draft-1',
+          'ch-1',
+          'user-1',
+          { ...replacement, unseen: true },
+        );
+        expect(mockResourceRepo.editDraftFields).not.toHaveBeenCalled();
+        expect(row.draft_fields?.pages_unchecked).toBe(true);
+      });
+
+      it('answers the same when it is asked again after a lost answer', async () => {
+        mockResourceRepo.findDraftsByIds.mockResolvedValue([
+          draftRow(replacement),
+        ]);
+
+        await expect(
+          service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
+        ).resolves.toMatchObject(replacement);
+        expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
       it("keeps the check when the old file won't delete", async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([unchecked()]);
         mockResourceRepo.findByFileHash.mockResolvedValue(null);
         mockResourceRepo.replaceDraftFile.mockResolvedValue(draftRow());
-        mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+        mockStorageProvider.deleteFiles.mockRejectedValue(new Error('down'));
 
         await expect(
           service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
@@ -2144,16 +2376,22 @@ describe('BackworkService', () => {
           }),
         ).rejects.toThrow(ConflictError);
         expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
-        expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
-      it('takes a new file only while the draft waits for its check', async () => {
+      it('takes a new file for a draft already checked, so a wrong box can be fixed', async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
+        mockResourceRepo.findByFileHash.mockResolvedValue(null);
+        mockResourceRepo.replaceDraftFile.mockResolvedValue(draftRow());
 
-        await expect(
-          service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
-        ).rejects.toThrow(ConflictError);
-        expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
+        await service.checkDraft('draft-1', 'ch-1', 'user-1', replacement);
+
+        expect(mockResourceRepo.replaceDraftFile).toHaveBeenCalledWith(
+          'draft-1',
+          'ch-1',
+          'user-1',
+          { ...replacement, unseen: false },
+        );
       });
 
       it('keeps the old file when another row still uses it', async () => {
@@ -2167,7 +2405,7 @@ describe('BackworkService', () => {
 
         await service.checkDraft('draft-1', 'ch-1', 'user-1', replacement);
 
-        expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
       it("refuses a new upload at a path another row's file is at", async () => {

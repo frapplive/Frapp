@@ -6,13 +6,14 @@ const IN_EACH_TONE = {
   good: { backgroundColor: "ok" },
   late: { backgroundColor: "warn" },
   chapter: { backgroundColor: "accent.primary" },
+  frapp: { backgroundColor: "houseGold" },
 } as const;
 
 /** How far along something is: a bar, a bar in steps, or a ring. */
 export const progressLook = look({
   name: "progress",
   variants: {
-    tone: ["others", "good", "late", "chapter"],
+    tone: ["others", "good", "late", "chapter", "frapp"],
     on: ["photo"],
     step: ["done"],
   },

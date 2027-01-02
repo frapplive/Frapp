@@ -28,6 +28,7 @@
     "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
+    "@repo/redact": "*",
     "@repo/theme": "^0.0.0",
     "@repo/ui": "*",
     "@repo/validation": "*",

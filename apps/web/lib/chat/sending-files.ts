@@ -1,6 +1,6 @@
 import { filesOnTheirWay, isSentScope } from "@repo/chat-core/sending-files";
+import { type DropAction, dropNotice } from "@repo/hooks/drop-notice";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { type DropAction, dropNotice } from "../drop-notice";
 import { type FileOwn, releaseFile, stagedFiles } from "./staged-files";
 
 /** The messages sent while their files were still going up (#9543). */

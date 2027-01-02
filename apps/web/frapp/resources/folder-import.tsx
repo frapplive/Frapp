@@ -131,9 +131,6 @@ const W = FOLDER_IMPORT_WORDS;
 /** A cleared folder pick: no folder is named it. */
 const NO_FOLDER = "\u0000none";
 
-/** Takes everything; the check after it says what Documents can't take. */
-const keepAll = () => true;
-
 /**
  * Import a folder in the new look (#7900 row 6; `chapter-docs.md` § Folder
  * import): today's `components/documents/folder-import-panel.tsx` as a pane
@@ -333,7 +330,7 @@ function FolderImportForm({
         onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
         onSettled: invalidate,
       });
-    next.add(collected.files, context, collected.unreadable ?? 0);
+    next.add(collected.files, context, collected.unreadable.length);
     setFolderImport(startedIn, next);
   }
 
@@ -369,12 +366,11 @@ function FolderImportForm({
     if (hold || view.applied) return;
     // `collectFromDrop` takes the entries before its first await, while the
     // browser still holds them.
-    void collectFromDrop(event.dataTransfer.items, keepAll).then(start, () =>
-      start({ files: [], skipped: 0, unreadable: 1 }),
-    );
+    void collectFromDrop(event.dataTransfer.items).then(start);
   };
+  /** Takes everything; the check after it says what Documents can't take. */
   const picked = (list: FileList | null) => {
-    if (list) start(collectFromList(Array.from(list), keepAll));
+    if (list) start(collectFromList(list));
   };
 
   const review = useReview(view);
@@ -478,7 +474,7 @@ const EMPTY_VIEW: ImportView = {
   rows: [],
   leftOut: [],
   unreadable: 0,
-  queue: { items: [], currentId: null },
+  queue: { items: [] },
   applied: false,
 };
 const emptyView = () => EMPTY_VIEW;

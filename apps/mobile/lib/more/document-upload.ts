@@ -11,6 +11,7 @@ import {
   contentTypeByExtension,
   fileExtension,
   inspectUploadFile,
+  type UploadKind,
 } from "@repo/validation";
 import {
   byteSizeOf,
@@ -121,36 +122,15 @@ type DocumentUploadResult =
       sent?: SentUpload;
     };
 
-/** What a file is picked for: how large it may be, and why one is refused. */
-export interface PickedFor {
-  maxBytes: number;
-  /** A photo of another type. */
-  photoRefusal: string;
-  /** A file of another type. */
-  fileRefusal: string;
-  sizeRefusal: string;
-}
-
+export const DOCUMENT_TYPE_REFUSAL =
+  "Documents from your phone can be JPEG, PNG, GIF or WebP photos.";
 /**
- * What a pick for `name` takes. Pages, Numbers and Keynote are named because
- * they are what an iPhone makes by default, and the picker greys them out
- * without saying why.
+ * Pages, Numbers and Keynote are named because they are what an iPhone makes
+ * by default, and the picker greys them out without saying why.
  */
-export const pickedFor = (
-  name: string,
-  maxBytes: number,
-  maxLabel: string,
-): PickedFor => ({
-  maxBytes,
-  photoRefusal: `${name} from your phone can be JPEG, PNG, GIF or WebP photos.`,
-  fileRefusal: `${name} can be PDF, Word, Excel, PowerPoint, text, CSV or photo files. Export a Pages, Numbers or Keynote file as PDF first.`,
-  sizeRefusal: `${name} can be up to ${maxLabel}.`,
-});
-
-const DOCUMENTS = pickedFor("Documents", MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL);
-export const DOCUMENT_TYPE_REFUSAL = DOCUMENTS.photoRefusal;
-export const DOCUMENT_SIZE_REFUSAL = DOCUMENTS.sizeRefusal;
-export const DOCUMENT_FILE_TYPE_REFUSAL = DOCUMENTS.fileRefusal;
+export const DOCUMENT_FILE_TYPE_REFUSAL =
+  "Documents can be PDF, Word, Excel, PowerPoint, text, CSV or photo files. Export a Pages, Numbers or Keynote file as PDF first.";
+export const DOCUMENT_SIZE_REFUSAL = `Documents can be up to ${MAX_UPLOAD_LABEL}.`;
 
 /** A failed PUT of a file, in words that don't call a PDF a photo. */
 export const DOCUMENT_UPLOAD_FAILED =
@@ -181,15 +161,15 @@ export function canPickFiles(): boolean {
 }
 
 /**
- * The types the Files picker offers: every MIME on the `document` allowlist,
- * plus HEIC and HEIF, which iPhone photos saved to Files are, and which the
- * pick turns into JPEG ({@link resolveUploadable}) before the gate sees them.
- * Anything else is greyed out in the picker itself.
+ * The types the Files picker offers: every MIME on the allowlist, plus HEIC
+ * and HEIF, which iPhone photos saved to Files are, and which the pick turns
+ * into JPEG ({@link resolveUploadable}) before the gate sees them. Anything
+ * else is greyed out in the picker itself.
  */
-export function documentPickerTypes(): string[] {
+export function documentPickerTypes(kind: UploadKind = "document"): string[] {
   return [
     ...new Set([
-      ...Object.values(contentTypeByExtension("document")),
+      ...Object.values(contentTypeByExtension(kind)),
       "image/heic",
       "image/heif",
     ]),
@@ -214,118 +194,124 @@ function isPhotoFile(name: string, mimeType: string | undefined): boolean {
   );
 }
 
+type FileAsset = {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  size?: number;
+};
+
+/** The system's file picker, or null when it was closed with nothing picked. */
+export async function openFilePicker(
+  kind: UploadKind,
+  multiple: boolean,
+): Promise<FileAsset[] | null> {
+  // Loaded here, not at the top: a binary without the module would throw at
+  // import, and `canPickFiles` is the sheet's question to ask first.
+  const DocumentPicker = await import("expo-document-picker");
+  const result = await DocumentPicker.getDocumentAsync({
+    type: documentPickerTypes(kind),
+    // A copy in the app's cache, so the URI is a plain `file://` the PUT
+    // can read (Android's provider URIs and iOS's security-scoped ones
+    // aren't), and so a file from Drive is downloaded before the sheet
+    // shows it as picked.
+    copyToCacheDirectory: true,
+    multiple,
+  });
+  return result.canceled || !result.assets?.length ? null : result.assets;
+}
+
+/** A photo from Files that couldn't be made ready to upload. */
+export class PhotoFileError extends Error {
+  constructor(override readonly cause: unknown) {
+    super("The photo didn't decode or re-encode.");
+  }
+}
+
+/**
+ * One file as it goes up, before the gate. A photo goes through the photo
+ * path's `resolveUploadable`, so an iPhone's HEIC becomes JPEG and a 12 MP
+ * photo is shrunk, as it would be from Photos. Anything else goes up as picked.
+ */
+export async function preparePickedFile(
+  asset: FileAsset,
+): Promise<{ uri: string; name: string; type: string; size: number }> {
+  const { uri, mimeType, size } = asset;
+  const name = safeBasename(asset.name ?? uri, "file");
+  let ready = { uri, filename: name, contentType: mimeType ?? "" };
+  if (isPhotoFile(name, mimeType)) {
+    try {
+      // The file picker reports no pixel size, which the photo path's
+      // shrink reads, so the image is measured here: without it a 48 MP
+      // photo from Files would go up at full size.
+      const { width, height } = await measureImage(uri);
+      ready = await resolveUploadable(
+        { uri, fileName: name, mimeType, fileSize: size, width, height },
+        "document",
+      );
+    } catch (error) {
+      throw new PhotoFileError(error);
+    }
+  }
+  return {
+    uri: ready.uri,
+    name: ready.filename,
+    type: ready.contentType,
+    size: await byteSizeOf(ready.uri, ready.uri === uri ? size : undefined),
+  };
+}
+
 /**
  * Pick one file from Files (or Drive, iCloud, or whatever the system picker
- * lists) and gate it, uploading nothing. Never rejects.
- *
- * A photo picked from Files goes through the photo path's
- * `resolveUploadable`, so an iPhone's HEIC becomes JPEG and a 12 MP photo is
- * shrunk, as it would be from Photos. Anything else goes up as picked: the
- * gate is the `document` allowlist by extension and type, and the cap of what
- * it is picked for.
+ * lists) and gate it, uploading nothing. Never rejects. The gate is the
+ * `document` allowlist by extension and type, and the shared cap.
  */
-export async function pickDocumentFile(
-  into: PickedFor = DOCUMENTS,
-): Promise<ImagePickResult> {
+export async function pickDocumentFile(): Promise<ImagePickResult> {
   try {
-    // Loaded here, not at the top: a binary without the module would throw at
-    // import, and `canPickFiles` is the sheet's question to ask first.
-    const DocumentPicker = await import("expo-document-picker");
-    const result = await DocumentPicker.getDocumentAsync({
-      type: documentPickerTypes(),
-      // A copy in the app's cache, so the URI is a plain `file://` the PUT
-      // can read (Android's provider URIs and iOS's security-scoped ones
-      // aren't), and so a file from Drive is downloaded before the sheet
-      // shows it as picked.
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (result.canceled) return { status: "cancelled" };
-    const asset = result.assets?.[0];
-    if (!asset) return { status: "cancelled" };
-
-    const name = safeBasename(asset.name ?? asset.uri, "file");
-    let uploadable = {
-      uri: asset.uri,
-      filename: name,
-      contentType: asset.mimeType ?? "",
-    };
-    if (isPhotoFile(name, asset.mimeType)) {
-      try {
-        // The file picker reports no pixel size, which the photo path's
-        // shrink reads, so the image is measured here: without it a 48 MP
-        // photo from Files would go up at full size.
-        const measured = await measureImage(asset.uri);
-        uploadable = await resolveUploadable(
-          {
-            uri: asset.uri,
-            fileName: name,
-            mimeType: asset.mimeType,
-            fileSize: asset.size,
-            width: measured.width,
-            height: measured.height,
-          },
-          "document",
-        );
-      } catch (error) {
-        // A photo that wouldn't decode or re-encode (out of memory on a huge
-        // one, or HEIC on an Android phone that can't read it) is not the
-        // wrong type, so it reads as a failure to try again or send as PDF.
-        return pickFailed(error, PHOTO_FILE_FAILED);
-      }
-    }
-
-    const size = await byteSizeOf(
-      uploadable.uri,
-      uploadable.uri === asset.uri ? asset.size : undefined,
-    );
-    const inspected = inspectUploadFile(
-      "document",
-      {
-        name: uploadable.filename,
-        type: uploadable.contentType,
-        size,
-      },
-      into.maxBytes,
-    );
+    const assets = await openFilePicker("document", false);
+    if (!assets) return { status: "cancelled" };
+    const { uri, ...file } = await preparePickedFile(assets[0]!);
+    const inspected = inspectUploadFile("document", file, MAX_UPLOAD_BYTES);
     if (!inspected.ok) {
+      const problem = inspected.reason === "size" ? "size" : "type";
       return {
         status: "refused",
         reason:
-          inspected.reason === "size" ? into.sizeRefusal : into.fileRefusal,
-        file: {
-          name: uploadable.filename,
-          problem: inspected.reason === "size" ? "size" : "type",
-        },
+          problem === "size"
+            ? DOCUMENT_SIZE_REFUSAL
+            : DOCUMENT_FILE_TYPE_REFUSAL,
+        file: { name: file.name, problem },
       };
     }
     return {
       status: "picked",
       image: {
-        uri: uploadable.uri,
-        filename: uploadable.filename,
+        uri,
+        filename: file.name,
         contentType: inspected.contentType,
-        byteSize: size,
+        byteSize: file.size,
       },
     };
   } catch (error) {
-    return pickFailed(error, FILE_PICK_FAILED);
+    // A photo that wouldn't decode or re-encode (out of memory on a huge
+    // one, or HEIC on an Android phone that can't read it) is not the
+    // wrong type, so it reads as a failure to try again or send as PDF.
+    return error instanceof PhotoFileError
+      ? pickFailed(error.cause, PHOTO_FILE_FAILED)
+      : pickFailed(error, FILE_PICK_FAILED);
   }
 }
 
-/** Pick one photo for s21, or for Backwork. Never rejects. */
-export function pickDocumentPhoto(
-  into: PickedFor = DOCUMENTS,
-): Promise<ImagePickResult> {
+/** Pick one photo for s21. Never rejects. */
+export function pickDocumentPhoto(): Promise<ImagePickResult> {
   return pickImage({
     kind: "document",
-    maxBytes: into.maxBytes,
     copy: {
       askAccess: "Frapp needs access to your photos to upload one.",
       settingsAccess:
         "Allow photo access for Frapp in Settings to upload a photo.",
-      type: into.photoRefusal,
-      size: into.sizeRefusal,
+      type: DOCUMENT_TYPE_REFUSAL,
+      size: DOCUMENT_SIZE_REFUSAL,
     },
   });
 }

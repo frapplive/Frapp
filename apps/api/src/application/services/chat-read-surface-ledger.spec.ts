@@ -1329,6 +1329,8 @@ const BUCKET_WRITERS = new Set([
   '20261208092804_chat_video.sql',
   // Creates the private `ask-photos` bucket for Ask's photos (#8327); never `chat`.
   '20261219151213_ask_photos.sql',
+  // Only `backwork`'s `allowed_mime_types`, which gains Markdown (#9546).
+  '20270102010318_backwork_upload_sort.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

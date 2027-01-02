@@ -57,7 +57,7 @@ const CODE_ORDER = new Intl.Collator("en", {
 });
 
 /** One class however its files typed its number: "2010h" is "2010H". */
-export function backworkClassKey(row: LibraryRow): string {
+function backworkClassKey(row: LibraryRow): string {
   return row.course?.toUpperCase() ?? OTHER_CLASS_KEY;
 }
 
@@ -255,18 +255,21 @@ function fileRow(
 }
 
 /** A kind of file, as the heading over all of them says it. */
-const KIND_HEADINGS: Record<(typeof ASSIGNMENT_TYPES)[number], string> = {
-  Exam: "Exams",
-  Midterm: "Midterms",
-  "Final Exam": "Finals",
-  Quiz: "Quizzes",
-  Homework: "Homework",
-  Lab: "Labs",
-  Project: "Projects",
-  "Study Guide": "Study guides",
-  Notes: "Notes",
-  Other: "Other",
-};
+export const KIND_HEADINGS: Record<(typeof ASSIGNMENT_TYPES)[number], string> =
+  {
+    Exam: "Exams",
+    Midterm: "Midterms",
+    "Final Exam": "Finals",
+    Quiz: "Quizzes",
+    Homework: "Homework",
+    Lab: "Labs",
+    Project: "Projects",
+    "Study Guide": "Study guides",
+    Notes: "Notes",
+    Slides: "Slides",
+    Activity: "Activities",
+    Other: "Other",
+  };
 
 /** One class's files, a run for each kind it has, newest term first in each. */
 export function backworkClassKinds(

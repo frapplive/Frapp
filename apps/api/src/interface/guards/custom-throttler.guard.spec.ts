@@ -44,6 +44,7 @@ import { AttendanceController } from '../controllers/attendance.controller';
 import { AwaySummaryController } from '../controllers/away-summary.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
 import { BackworkController } from '../controllers/backwork.controller';
+import { BackworkSortController } from '../controllers/backwork-sort.controller';
 import { ChatController } from '../controllers/chat.controller';
 import { ChapterController } from '../controllers/chapter.controller';
 import { TaskController } from '../controllers/task.controller';
@@ -1355,6 +1356,19 @@ describe('CustomThrottlerGuard', () => {
         'POST /backwork/upload-url',
         BackworkController,
         BW.requestUploadUrl,
+        10,
+      ),
+      route(
+        'POST /backwork/upload-urls',
+        BackworkController,
+        BW.requestUploadUrls,
+        10,
+      ),
+      route('POST /backwork/batch', BackworkController, BW.confirmUploads, 10),
+      route(
+        'POST /backwork/sort',
+        BackworkSortController,
+        BackworkSortController.prototype.sort,
         10,
       ),
       route(

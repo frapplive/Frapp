@@ -281,7 +281,7 @@ export class SupabaseBackworkResourceRepository implements IBackworkResourceRepo
     id: string,
     chapterId: string,
     uploaderId: string,
-    file: { storage_path: string; file_hash: string },
+    file: { storage_path: string; file_hash: string; unseen: boolean },
   ): Promise<BackworkResource | null> {
     const { data, error } = await this.supabase.rpc(
       'backwork_replace_draft_file',
@@ -291,6 +291,7 @@ export class SupabaseBackworkResourceRepository implements IBackworkResourceRepo
         p_id: id,
         p_storage_path: file.storage_path,
         p_file_hash: file.file_hash,
+        p_unseen: file.unseen,
       },
     );
     if (error) throw new SupabaseQueryError(error);

@@ -3,6 +3,9 @@ import type { OfficeFileType } from '@repo/validation';
 /** The Office converter, or null where none is set up. */
 export const OFFICE_CONVERTER = 'OFFICE_CONVERTER';
 
+/** The largest file it takes: `MAX_BYTES` in `services/office-converter/server.py`. */
+export const OFFICE_CONVERTER_MAX_BYTES = 25 * 1024 * 1024;
+
 /** Turns a Word, Excel or PowerPoint file into a PDF (#3889). */
 export interface IOfficeConverter {
   /**

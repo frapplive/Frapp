@@ -16,6 +16,7 @@ import { signInPath } from "@/lib/auth/redirect";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { FOUND_PATH, HOME_PATH, JOIN_PATH } from "../../routes";
+import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { chatAddress } from "../../shell/open-channel";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
@@ -107,14 +108,16 @@ function Founding({
   const photo = useHeldPhoto();
   const logo = useHeldLogo();
   const selectChapter = useSelectChapter();
+  const { confirmDrop, dialog } = useConfirmDropUploads();
   const [leaving, setLeaving] = useState(false);
   const calls = useMemo<FoundCalls>(
     () => ({
       selectChapter,
+      mayLeave: () => confirmDrop("switch"),
       joinUrl: (token) => mintJoinUrl(window.location.origin, token),
       share,
     }),
-    [selectChapter],
+    [selectChapter, confirmDrop],
   );
   const go = useMemo<FoundGo>(
     () => ({
@@ -147,7 +150,10 @@ function Founding({
     retry: flow.tryAgain,
   });
   return (
-    <AwayProvider value={leaving ? "leaving" : "no"}>{step()}</AwayProvider>
+    <AwayProvider value={leaving ? "leaving" : "no"}>
+      {step()}
+      {dialog}
+    </AwayProvider>
   );
 
   function step() {

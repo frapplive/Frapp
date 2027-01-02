@@ -596,6 +596,8 @@ export function useDocument(id: string, options?: { enabled?: boolean }) {
   });
 }
 
+type PreviewCopy = components["schemas"]["DocumentPreviewDto"];
+
 /** How soon to ask again after a file that is still being converted. */
 const CONVERTING_POLL_MS = 1_000;
 
@@ -603,18 +605,13 @@ const CONVERTING_POLL_MS = 1_000;
  * The PDF copy a Word, Excel or PowerPoint file is shown as. The first to open
  * one waits while it is made, so this asks until there is an answer.
  */
-export function useDocumentPreview(id: string, options: { enabled: boolean }) {
-  const client = useFrappClient();
-  return useQuery({
-    queryKey: ["documents", id, "preview"],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/documents/{id}/preview", {
-        signal,
-        params: { path: { id } },
-      });
-      if (error) throw error;
-      return data;
-    },
+export const previewCopyOptions = (
+  queryKey: readonly unknown[],
+  queryFn: (context: { signal: AbortSignal }) => Promise<PreviewCopy>,
+) =>
+  queryOptions({
+    queryKey,
+    queryFn,
     // Only a copy is worth keeping: a file that failed is asked for afresh.
     staleTime: (query) => (query.state.data?.state === "ready" ? 60_000 : 0),
     // An ask that failed is the member's to try again, not this one's.
@@ -622,6 +619,19 @@ export function useDocumentPreview(id: string, options: { enabled: boolean }) {
       state.data?.state === "converting" && state.status !== "error"
         ? CONVERTING_POLL_MS
         : false,
+  });
+
+export function useDocumentPreview(id: string, options: { enabled: boolean }) {
+  const client = useFrappClient();
+  return useQuery({
+    ...previewCopyOptions(["documents", id, "preview"], async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/{id}/preview", {
+        signal,
+        params: { path: { id } },
+      });
+      if (error) throw error;
+      return data;
+    }),
     enabled: !!id && options.enabled,
   });
 }

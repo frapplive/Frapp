@@ -17,6 +17,7 @@ import { accessibleChaptersQuery } from "./use-chapters";
 import {
   useFoundFlow,
   useFoundingStart,
+  type FoundCalls,
   type FoundWaits,
 } from "./use-found-flow";
 
@@ -94,7 +95,7 @@ describe("starting a chapter", () => {
   const logo = { send: vi.fn(async () => undefined) };
   const photo = { print: null, send: vi.fn(async () => undefined) };
   const joinUrl = vi.fn((token: string) => `https://frapp.example/${token}`);
-  const calls = {
+  const calls: FoundCalls = {
     selectChapter: selected,
     joinUrl,
     share: shared,
@@ -573,6 +574,21 @@ describe("starting a chapter", () => {
       // With no channel to name, the app opens where it opens.
       run.flow().back!();
       expect(go.intoApp).toHaveBeenCalledWith(null);
+    });
+
+    it("makes nothing when leaving the chapter they are in is turned down", async () => {
+      const run = await named();
+      calls.mayLeave = async () => false;
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(run.flow().step).toBe("name");
+      expect(steps).not.toContain("open-chapter reached");
+      delete calls.mayLeave;
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(
+        asked.filter((what) => what === "POST /v1/chapters/onboard"),
+      ).toHaveLength(1);
     });
 
     it("makes one chapter for a double tap", async () => {

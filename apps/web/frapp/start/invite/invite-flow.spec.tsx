@@ -280,6 +280,10 @@ describe("an invite on the web", () => {
     const { rerender } = open();
     // Nothing is agreed to at this door.
     expect(screen.queryByRole("link", { name: "Terms" })).toBeNull();
+    state.confirmDrop.mockResolvedValueOnce(false);
+    await press(START_WORDS.notYou(EMAIL));
+    expect(state.confirmDrop).toHaveBeenCalledWith("sign-out");
+    expect(state.signOut).not.toHaveBeenCalled();
     await press(START_WORDS.notYou(EMAIL));
     expect(state.signOut).toHaveBeenCalledTimes(1);
     expect(state.redeem).not.toHaveBeenCalled();

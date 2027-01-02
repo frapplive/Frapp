@@ -575,10 +575,13 @@ function heldPage(was: Layout, now: Layout): number | null {
   );
 }
 
-function PdfPages({
+/** The pages of an open PDF, with the control that zooms them. */
+export function PdfPages({
   pdf,
   title,
   fillsWindow = false,
+  startAt,
+  over,
   onShown,
   onBlank,
   onPageSize,
@@ -586,12 +589,16 @@ function PdfPages({
   pdf: OpenPdf;
   title: string;
   fillsWindow?: boolean;
+  /** The page it opens at. */
+  startAt?: number | null;
+  /** What is laid over a page, filling its room. */
+  over?: (page: number, size: PdfPageSize) => ReactNode;
   /** A page is drawn, so there is something to read. */
-  onShown: () => void;
+  onShown?: () => void;
   /** The first page can't be drawn. */
-  onBlank: () => void;
+  onBlank?: () => void;
   /** A page's own size, which it may have been given its room before. */
-  onPageSize: (page: number, size: PdfPageSize) => void;
+  onPageSize?: (page: number, size: PdfPageSize) => void;
 }) {
   const { sizes } = pdf;
   // The widest page there was on opening. One that turns out wider, once more
@@ -618,8 +625,8 @@ function PdfPages({
   const [begun, setBegun] = useState(false);
   const onDrawn = useCallback(
     (number: number, drawn: boolean) => {
-      if (drawn) onShown();
-      else if (number === 1) onBlank();
+      if (drawn) onShown?.();
+      else if (number === 1) onBlank?.();
       if (number === 1) setBegun(true);
     },
     [onShown, onBlank],
@@ -634,6 +641,16 @@ function PdfPages({
       node.focus({ preventScroll: true });
     }
   }, [fillsWindow, view.ref]);
+
+  const measured = view.room !== null;
+  const started = useRef(false);
+  useLayoutEffect(() => {
+    if (started.current || !measured) return;
+    started.current = true;
+    const page = startAt ? pageRefs.current[startAt - 1] : null;
+    if (page && startAt !== 1)
+      view.ref.current?.scrollTo({ top: page.offsetTop });
+  }, [measured, startAt, view.ref]);
 
   const onScroll = () => {
     const now = look();
@@ -699,6 +716,7 @@ function PdfPages({
           onDrawn={onDrawn}
           onSize={onPageSize}
           label={RESOURCES_WORDS.pageAlt(title, at + 1, sizes.length)}
+          over={over?.(at + 1, size)}
         />
       ))}
     </FileStage>
@@ -724,6 +742,7 @@ function PdfPage({
   onDrawn,
   onSize,
   label,
+  over,
 }: {
   ref: (element: HTMLDivElement | null) => void;
   doc: PdfDocument;
@@ -734,8 +753,9 @@ function PdfPage({
   near: boolean;
   /** It is drawn, or can't be. */
   onDrawn: (page: number, drawn: boolean) => void;
-  onSize: (page: number, size: PdfPageSize) => void;
+  onSize?: (page: number, size: PdfPageSize) => void;
   label: string;
+  over?: ReactNode;
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -754,7 +774,7 @@ function PdfPage({
     let left = false;
     const draw = () => {
       drawing = drawPdfPage(doc, number, canvas, scale * ratio, (own) => {
-        if (!left) onSize(number, own);
+        if (!left) onSize?.(number, own);
       });
       drawing.done.then(
         () => {
@@ -786,17 +806,16 @@ function PdfPage({
   }, [doc, number, scale, near, onDrawn, onSize]);
 
   return (
-    <div
-      ref={(element) => {
-        holder.current = element;
-        ref(element);
-      }}
-      data-page={number}
-      role="img"
-      aria-label={label}
-      style={{ width: size.width * scale, height: size.height * scale }}
-      className="fr:shrink-0 fr:overflow-hidden fr:rounded-mark fr:bg-raised fr:shadow-float"
-    />
+    <div ref={ref} data-page={number} className="fr:relative fr:shrink-0">
+      <div
+        ref={holder}
+        role="img"
+        aria-label={label}
+        style={{ width: size.width * scale, height: size.height * scale }}
+        className="fr:overflow-hidden fr:rounded-mark fr:bg-raised fr:shadow-float"
+      />
+      {over}
+    </div>
   );
 }
 

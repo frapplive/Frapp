@@ -8,8 +8,10 @@ export type AssignmentType =
   | 'Homework'
   | 'Lab'
   | 'Project'
+  | 'Activity'
   | 'Study Guide'
   | 'Notes'
+  | 'Slides'
   | 'Other';
 
 export type DocumentVariant = 'Student Copy' | 'Blank Copy' | 'Answer Key';
@@ -72,9 +74,15 @@ export interface BackworkDraftFields {
   /** How the last AI fill ended, when one ran. */
   ai_fill?: BackworkAiFillOutcome;
   /**
-   * Saved with its suggested boxes without anyone looking at its pages (bulk
-   * upload's "Save the rest", #5252). Until the uploader checks them, the AI
-   * fill doesn't read the draft and it can't be published.
+   * The details the upload's sort guessed at (`BACKWORK_UNSURE_KEYS`) and the
+   * uploader has neither set nor agreed with since. An edit takes the keys it
+   * touches off the list in SQL, as it does `ai_filled`.
+   */
+  unsure?: string[];
+  /**
+   * A page that may still show a name nobody could be sure of, so the uploader
+   * looks at it first. Until they do, the draft can't be published and the AI
+   * fill doesn't read it.
    */
   pages_unchecked?: true;
 }

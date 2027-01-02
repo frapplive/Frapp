@@ -190,9 +190,9 @@ export const color = {
   windowButton: "#acacad",
   /**
    * The box drawn over a page to black out a name or an ID before it is
-   * uploaded (Backwork's bulk upload, 3C13, #7305): the black the flattener
-   * burns in (`apps/web/lib/backwork-bulk/flatten-page.ts`), so what is
-   * drawn is what the file gets.
+   * uploaded to Backwork: the black that is burned in
+   * (`packages/redact/src/flatten-page.ts`), so what is drawn is what the
+   * file gets.
    */
   redaction: "#000000",
   /** A danger button under the pointer and held down, and the words on it. */

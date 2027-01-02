@@ -28,7 +28,7 @@ import {
   type QueueItem,
   type QueueSnapshot,
 } from "@/lib/bulk-upload/queue";
-import { createBatcher } from "@/lib/bulk-upload/batcher";
+import { createBatcher } from "@repo/hooks/upload-batcher";
 import { relativePath } from "@/lib/bulk-upload/collect-files";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import {
@@ -192,7 +192,6 @@ export class FolderImport {
     });
 
     this.queue = new BulkUploadQueue<Prepared, Submission>({
-      lookahead: Number.POSITIVE_INFINITY,
       maxPreparing: MAX_HASHING,
       maxFinishing: MAX_FINISHING,
       prepare: async (file) => ({
@@ -456,7 +455,7 @@ export class FolderImport {
       rows: this.rows,
       leftOut: this.leftOut,
       unreadable: this.unreadable,
-      queue: this.queue?.getSnapshot() ?? { items: [], currentId: null },
+      queue: this.queue?.getSnapshot() ?? { items: [] },
       applied: this.applied,
     };
   }
