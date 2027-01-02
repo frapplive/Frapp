@@ -4,7 +4,7 @@ import type { AskPhotoAttached } from "@repo/hooks";
 import { ASK_ATTACH_COPY } from "@repo/validation";
 import { PhotoViewer } from "@repo/ui/web/photo-viewer";
 import { useCopyImage } from "../ui/copy-image";
-import { useSavePhoto } from "../ui/save-photo";
+import { useSaveFile } from "../ui/save-file";
 
 /** Marks a question's photo with its link, so closing can find it. */
 export const ASK_PHOTO_ATTRIBUTE = "data-ask-photo";
@@ -23,7 +23,10 @@ export function AskPhotoViewer({
   onClose: () => void;
 }) {
   const copy = useCopyImage(openId);
-  const save = useSavePhoto(openId, "photo");
+  const save = useSaveFile({
+    link: openId,
+    name: "photo",
+  });
   return (
     <PhotoViewer
       photos={photos.map(({ url }) => ({

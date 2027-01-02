@@ -9,10 +9,9 @@ import {
 import { PHOTOS_COPY } from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PhotoViewer } from "@repo/ui/web/photo-viewer";
-import { errorToast } from "@repo/ui/web/toast";
-import { downloadBlob } from "../download";
 import { PdfFile } from "../resources/file-view";
 import { FileViewer } from "../ui/file-viewer";
+import { useSaveFile } from "../ui/save-file";
 
 /** A service entry's proof, with the link that reads it. */
 export type Proof = { entryId: string; url: string };
@@ -39,24 +38,13 @@ export function ProofViewer({
   onClose: () => void;
 }) {
   const sign = useGetServiceProofUrl();
-  const [saving, setSaving] = useState(false);
   const freshUrl = async () =>
     proof && proofUrlOf(await sign.mutateAsync(proof.entryId));
-  // The link is served inline, so following it would leave the page: the
-  // bytes are fetched and saved.
-  const save = async () => {
-    if (!proof || saving) return;
-    setSaving(true);
-    try {
-      const response = await fetch(proof.url);
-      if (!response.ok) throw new Error(String(response.status));
-      downloadBlob(await response.blob(), `proof.${extensionOf(proof.url)}`);
-    } catch {
-      errorToast({ line: WORDS.proofFailed });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = useSaveFile({
+    link: proof?.url ?? null,
+    freshLink: freshUrl,
+    name: "proof",
+  });
   const isPdf = proof !== null && extensionOf(proof.url) === "pdf";
   const photo = isPdf ? null : proof;
   return (
@@ -68,8 +56,8 @@ export function ProofViewer({
           <IconButton
             symbol="download"
             label={PHOTOS_COPY.download}
-            disabled={saving}
-            onClick={() => void save()}
+            disabled={save.busy}
+            onClick={save.onPress}
           />
         }
       >
@@ -89,14 +77,7 @@ export function ProofViewer({
         refresh={freshUrl}
         // No row marks itself: the focus goes back to what was pressed.
         tileAttribute="data-proof"
-        actions={[
-          {
-            symbol: "download",
-            label: PHOTOS_COPY.download,
-            busy: saving,
-            onPress: () => void save(),
-          },
-        ]}
+        actions={[save]}
       />
     </>
   );
