@@ -6,6 +6,7 @@ import {
   useCouncilCalendarAccess,
   useCouncilEvent,
 } from "@repo/hooks/use-council-events";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import {
@@ -21,7 +22,6 @@ import {
 import { validDayParam } from "../calendar/calendar-address";
 import { recordAt } from "../shell/opens-as";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
-import { PAGE_PATHS, shellPage } from "../shell/pages";
 import { useAddress } from "../shell/use-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Pane, PaneBody } from "../ui/pane";
@@ -109,14 +109,14 @@ function EventPage({ eventId }: { eventId: string }) {
   const event = read.data;
 
   if (!event) {
+    const barred = access.permissions !== undefined && !allowed;
+    const missing = barred || read.isError;
     return (
       <Pane>
-        <PaneHeader
-          title={shellPage(PAGE_PATHS.councilCalendar).title}
-          titleHidden
-        />
+        {/* Its ticket says the name, so this is hidden until there is none. */}
+        <PaneHeader title={EVENT_PAGE_WORDS.title} titleHidden={!missing} />
         <PaneBody>
-          {access.permissions !== undefined && !allowed ? (
+          {barred ? (
             <EmptyLine line={WORDS.noAccess} />
           ) : councilEventIsGone(read.error) ? (
             <EmptyLine line={WORDS.gone} />

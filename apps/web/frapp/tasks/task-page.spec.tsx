@@ -544,6 +544,10 @@ describe("a member's task", () => {
       state.taskError = { status };
       draw();
       expect(screen.getByText(/This task isn't available/)).toBeTruthy();
+      // No card says the name, so the header does.
+      expect(
+        screen.getByRole("heading", { name: TASK_PAGE_WORDS.title }),
+      ).not.toHaveClass("fr:sr-only");
       expect(
         screen.queryByRole("button", { name: /Try again|Retry/ }),
       ).toBeNull();

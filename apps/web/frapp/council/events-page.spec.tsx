@@ -433,6 +433,10 @@ describe("one event", () => {
     });
     open();
     expect(await screen.findByText(WORDS.gone)).toBeInTheDocument();
+    // No ticket says the name, so the header does.
+    expect(screen.getByRole("heading", { name: "Event" })).not.toHaveClass(
+      "fr:sr-only",
+    );
   });
 });
 

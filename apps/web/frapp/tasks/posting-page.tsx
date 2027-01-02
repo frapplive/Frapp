@@ -78,8 +78,8 @@ export function PostingPage({ postingId }: { postingId: string }) {
     <Pane aria-label={title}>
       <PaneHeader
         title={title}
-        // Its card says the title large.
-        titleHidden
+        // Its card says the title large, once there is one.
+        titleHidden={page.status !== "gone" && page.status !== "error"}
         action={
           ready?.canManage ? (
             <Button

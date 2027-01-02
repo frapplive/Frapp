@@ -239,6 +239,10 @@ describe("reading it", () => {
     state.postings = [];
     await drawFrom(TASKS);
     expect(screen.getByText(POSTING_PAGE_WORDS.gone)).toBeTruthy();
+    // No card says the name, so the header does.
+    expect(
+      screen.getByRole("heading", { name: POSTING_PAGE_WORDS.title }),
+    ).not.toHaveClass("fr:sr-only");
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.backToTasks }),
     );
