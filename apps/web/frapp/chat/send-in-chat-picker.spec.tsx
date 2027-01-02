@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
-import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { receiveStagedCard } from "@repo/chat-core/staged-card";
 import { receiveStagedWords } from "@repo/chat-core/staged-words";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { SendInChatPicker } from "./send-in-chat-picker";
@@ -49,7 +49,9 @@ it("opens the conversation beside what was sent, with its card waiting", async (
   expect(spotOf(screen.getByRole("heading", { name: "Chapter" }))).toBe(
     "middle",
   );
-  expect(takeStagedCard("dm-1")).toBe(card);
+  const box = vi.fn();
+  receiveStagedCard("dm-1", box)();
+  expect(box).toHaveBeenCalledExactlyOnceWith(card);
 });
 
 function Vote() {

@@ -46,10 +46,12 @@ describe("something on its way to the conversation picked (#6524, #8555)", () =>
   });
 
   it("keeps only the last one picked", () => {
-    const { stage, take } = stagedFor<string>();
+    const { stage, receive } = stagedFor<string>();
     stage("c1", "first");
     stage("c2", LINK);
-    expect(take("c2")).toBe(LINK);
-    expect(take("c1")).toBeNull();
+    const box = vi.fn();
+    receive("c2", box)();
+    receive("c1", box)();
+    expect(box).toHaveBeenCalledExactlyOnceWith(LINK);
   });
 });

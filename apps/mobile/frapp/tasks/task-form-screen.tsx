@@ -174,7 +174,7 @@ export function ActionItemTaskScreen({
 
 /**
  * A task's Edit at `/task-edit?id=<id>`, once its page has read it, as
- * web's `EditTaskPlace`: for whoever may change it (`controls.edit`), the
+ * web's `EditTask`: for whoever may change it (`controls.edit`), the
  * form; while it reads, its skeleton; anyone else, the line a task's screen
  * says when it isn't theirs to see.
  */
@@ -237,7 +237,7 @@ export function EditTaskScreen({
 
 /**
  * A posting up for grabs's Edit (#7840), `/task-edit?posting=<id>`, web's
- * `EditPostingPlace`: for a manager, the form; while it reads, its
+ * `EditPosting`: for a manager, the form; while it reads, its
  * skeleton; anyone else, or a posting no longer open, the line its screen
  * says.
  */
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
 
 /**
  * A task's Duplicate (#7897), `/task-new?duplicate=<id>`, web's
- * `DuplicateTaskPlace`: New task filled in from the task once its page has
+ * `DuplicateTask`: New task filled in from the task once its page has
  * read it (`useTaskDuplicate`); a task that can't be read says so.
  */
 export function DuplicateTaskScreen({

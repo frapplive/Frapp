@@ -43,7 +43,7 @@ import {
 } from "@repo/chat-core/signups";
 import {
   stageForward,
-  takeStagedForward,
+  receiveStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
   chatMessagesKey,
@@ -103,7 +103,7 @@ import {
   sharedEventCard,
   sharedTaskCard,
 } from "@repo/hooks/composer-form-cards";
-import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageCard, receiveStagedCard } from "@repo/chat-core/staged-card";
 import { stageWords } from "@repo/chat-core/staged-words";
 import {
   minutesComposerCard,
@@ -1298,8 +1298,8 @@ beforeEach(() => {
   page.offline = false;
   page.setQueryData = vi.fn();
   // Nothing waits from the spec before.
-  takeStagedForward("none");
-  takeStagedCard("none");
+  receiveStagedForward("none", () => {})();
+  receiveStagedCard("none", () => {})();
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
   presence.isReady = true;
   presence.status = "online";
@@ -4088,7 +4088,9 @@ describe("Forward is pick, then go (#6524)", () => {
     expect(page.forward).not.toHaveBeenCalled();
     // It waits for that conversation, not over this one's composer.
     expect(target()).toBeNull();
-    expect(takeStagedForward("c2")).toMatchObject({ messageId: "m1" });
+    const box = vi.fn();
+    receiveStagedForward("c2", box)();
+    expect(box.mock.calls).toMatchObject([[{ messageId: "m1" }]]);
   });
 
   it("opens a direct conversation on Messages", async () => {
@@ -4132,7 +4134,9 @@ describe("Forward is pick, then go (#6524)", () => {
     });
     render(<Conversation channel={CHANNEL} />);
     expect(target()).toBeNull();
-    expect(takeStagedForward("c2")).toBeNull();
+    const box = vi.fn();
+    receiveStagedForward("c2", box)();
+    expect(box).not.toHaveBeenCalled();
   });
 
   it("stays here when this conversation is the one picked", async () => {
@@ -4345,7 +4349,9 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
     );
     render(<Conversation channel={CHANNEL} />);
     expect(card()).toBeNull();
-    expect(takeStagedCard("c2")).toBeNull();
+    const box = vi.fn();
+    receiveStagedCard("c2", box)();
+    expect(box).not.toHaveBeenCalled();
   });
 
   it("holds Send offline, except while a reply holds the box instead", () => {

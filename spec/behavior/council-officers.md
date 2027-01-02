@@ -16,7 +16,7 @@ What someone changing who a council can write to in its chapters has to know and
 ## What the council sees
 
 - For each job, in each chapter: the person's name, the chapter's own title for them, and their preferred contact email. Nothing else about them, and nobody who does none of the jobs.
-- Pressing an officer on the web opens their card. Where the two can't chat it says those same things, with no Message.
+- Pressing someone in Officers on the web opens their card. Where the two can't chat it says those same things, with no Message. On a chapter's own page, pressing an officer writes them an email.
 - Only an approved council reads it, only for chapters that are members now, and only with `council:chapters_manage`. A chapter that leaves or is suspended is gone from the next read.
 - This is the one thing a council reads from a chapter as it stands today (Paul, 2026-12-23). Everything else a council has was sent up to it ([`multi-tenancy.md`](multi-tenancy.md)). Its [job channels](chat/between-chapters.md#a-councils-job-channels) will be filled from the same matches.
 

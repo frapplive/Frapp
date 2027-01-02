@@ -19,8 +19,8 @@ export type ProfileLevel = {
 
 /**
  * The form something on your Profile is changed in, in the Profile's own pane:
- * the frame every form has (`FormPane`), over rows that Enter saves. Its
- * arrow, Back and Escape go to your Profile and keep what was typed.
+ * the frame every form has (`FormPane`). Its arrow, Back and Escape go to your
+ * Profile and keep what was typed. Enter saves a form of one field.
  */
 export function EditFrame({
   title,

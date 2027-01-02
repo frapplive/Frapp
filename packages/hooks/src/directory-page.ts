@@ -144,9 +144,9 @@ export function directorySorts(input: {
 }
 
 /**
- * Today's short `sort` address values, which the app's own links still write
+ * The short `sort` address values, which the app's own links still write
  * (`POINTS_STANDINGS_HREF` is `/members?sort=points`), read as the sorts they
- * name, as today's Directory reads them (`SORT_FROM_PARAM`).
+ * name.
  */
 const SORT_ALIASES: Readonly<Record<string, string>> = {
   points: "points:desc",
@@ -799,9 +799,8 @@ export function giveRoleOutcomeWord(outcome: GiveRoleOutcome): string {
 
 /**
  * The Directory's words, on both apps (R8Dir to R8Exec, R8Phones,
- * R15Directory). Today's shared copy (`DIRECTORY_COPY`,
- * `MEMBER_CONTACT_COPY`, `member-removal-copy`) is read beside these where
- * it already says the thing.
+ * R15Directory). The shared copy (`MEMBER_CONTACT_COPY`,
+ * `member-removal-copy`) is read beside these where it already says the thing.
  */
 export const DIRECTORY_WORDS = {
   title: "Directory",
@@ -936,7 +935,6 @@ export const DIRECTORY_WORDS = {
   addRole: "Add role",
   points: (words: PointWords) => raised(words.points),
   placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,
-  moreDetails: "More details",
   memberActions: (name: string) => `More for ${name}`,
   editNameAndYear: "Edit name and year",
   /** A member's release ring (#7336), by the one "..." would give them. */

@@ -410,7 +410,7 @@ import {
 } from "@repo/validation";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
-import { takeStagedForward } from "@repo/chat-core/staged-forward";
+import { receiveStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ScrollView } from "react-native";
@@ -956,7 +956,9 @@ describe("a thread on the phone", () => {
       );
       expect(router().push).toHaveBeenCalledWith(channelPath("ch2"));
       // The conversation picked takes it as it opens.
-      expect(takeStagedForward("ch2")).toMatchObject({ messageId: "m3" });
+      const box = vi.fn();
+      receiveStagedForward("ch2", box)();
+      expect(box.mock.calls).toMatchObject([[{ messageId: "m3" }]]);
     });
 
     it("forwards to its own channel by going down to it, which takes the message", async () => {
@@ -975,7 +977,9 @@ describe("a thread on the phone", () => {
       expect(router().dismissTo).toHaveBeenCalledWith(channelPath("ch1"));
       expect(router().back).not.toHaveBeenCalled();
       expect(router().push).not.toHaveBeenCalled();
-      expect(takeStagedForward("ch1")).toMatchObject({ messageId: "m3" });
+      const box = vi.fn();
+      receiveStagedForward("ch1", box)();
+      expect(box.mock.calls).toMatchObject([[{ messageId: "m3" }]]);
     });
 
     it("flags a reply through the thread's writes, and says when that was refused", async () => {

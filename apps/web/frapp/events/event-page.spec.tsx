@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAddress } from "@/tests/address-search-params";
 import { inShell, shown, spotOf } from "@/tests/in-shell";
-import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { receiveStagedCard } from "@repo/chat-core/staged-card";
 import {
   EVENT_PAGE_WORDS,
   type EventPage as EventPageData,
@@ -363,7 +363,7 @@ beforeEach(() => {
   state.headDraft = null;
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
-  takeStagedCard("none");
+  receiveStagedCard("none", () => {})();
   for (const fn of [
     state.decide,
     state.send,
@@ -891,12 +891,18 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
       within(picker).getByRole("button", { name: "to brothers" }),
     );
     expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
-    expect(takeStagedCard("c2")).toMatchObject({
-      kind: "minutes",
-      recordId: "meeting-1",
-      face: { title: "Chapter", mark: "minutes" },
-      send: { via: "minutes", meetingId: "meeting-1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("c2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "minutes",
+          recordId: "meeting-1",
+          face: { title: "Chapter", mark: "minutes" },
+          send: { via: "minutes", meetingId: "meeting-1" },
+        },
+      ],
+    ]);
   });
 
   it("sits beside Edit minutes for whoever may edit them", async () => {
@@ -1051,13 +1057,19 @@ describe("the event's ⋯ (#7897)", () => {
       within(picker).getByRole("button", { name: "to brothers" }),
     );
     expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
-    expect(takeStagedCard("c2")).toMatchObject({
-      kind: "event",
-      made: false,
-      recordId: "e1",
-      face: { title: "Chapter" },
-      send: { via: "shareEvent", eventId: "e1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("c2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "event",
+          made: false,
+          recordId: "e1",
+          face: { title: "Chapter" },
+          send: { via: "shareEvent", eventId: "e1" },
+        },
+      ],
+    ]);
   });
 
   it("gives an exec Edit, Duplicate, Copy link, then Delete last, with no Edit button in the header (Paul, 2026-12-16)", async () => {

@@ -195,8 +195,8 @@ export const WEB_FLIP_MAP = Object.freeze({
     by: { new: "/profile?open=service&new=:new" },
   }),
   // The old Chapter settings' links (`?tab=`) open in the window, which
-  // reads them; the points ledger on one member is that member in the
-  // Directory, their points and Adjust in its pane.
+  // reads them; the points ledger on one member is that member's card over
+  // the Directory, which has their points and Adjust.
   "/settings": {
     kind: "home",
     by: { member: "/members?member=:member", channel: CHANNEL_SETTINGS },

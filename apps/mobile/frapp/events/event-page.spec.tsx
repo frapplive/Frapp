@@ -306,7 +306,7 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { receiveStagedCard } from "@repo/chat-core/staged-card";
 import { EVENT_MENU_WORDS } from "@repo/hooks/event-menu";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
@@ -1117,12 +1117,18 @@ describe("an event's screen on the phone", () => {
     await press("Send in chat");
     expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.pickerTitle);
     await press("#brothers");
-    expect(takeStagedCard("ch2")).toMatchObject({
-      kind: "event",
-      made: false,
-      recordId: "e1",
-      send: { via: "shareEvent", eventId: "e1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("ch2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "event",
+          made: false,
+          recordId: "e1",
+          send: { via: "shareEvent", eventId: "e1" },
+        },
+      ],
+    ]);
   });
 
   it("offers Send minutes in chat on posted minutes to a member who can't edit them (#7285, #8187)", async () => {
@@ -1145,12 +1151,18 @@ describe("an event's screen on the phone", () => {
     // Forward's picker, under Send in chat's title.
     expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.pickerTitle);
     await press("#brothers");
-    expect(takeStagedCard("ch2")).toMatchObject({
-      kind: "minutes",
-      recordId: "m1",
-      face: { title: "Chapter", mark: "minutes" },
-      send: { via: "minutes", meetingId: "m1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("ch2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "minutes",
+          recordId: "m1",
+          face: { title: "Chapter", mark: "minutes" },
+          send: { via: "minutes", meetingId: "m1" },
+        },
+      ],
+    ]);
     expect(state.push).toHaveBeenCalledWith("/channel?channel=ch2");
   });
 

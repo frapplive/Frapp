@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Recruitment's code at the table on the phone (#6457 step 3G10, #7502;
- * R14Signups), web's `signups.spec.tsx` and `code-pane.spec.tsx` as one
- * screen: the codes in a picker, the picked code's card with Copy, Full screen
- * and Print, Share in the bar, today's sign-ups newest first (each opens the
- * prospect), and the gate (`rush:view` and the module, or back).
+ * R14Signups), web's Sign-ups (`recruitment-page.spec.tsx`) and
+ * `form-code.spec.tsx` as one screen: the codes in a picker, the picked code's
+ * card with Copy, Full screen and Print, Share in the bar, today's sign-ups
+ * newest first (each opens the prospect), and the gate (`rush:view` and the
+ * module, or back).
  */
 const state = vi.hoisted(() => ({
   entry: {

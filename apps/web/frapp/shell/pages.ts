@@ -15,12 +15,12 @@ import {
 
 /**
  * The new shell's pages: every page the shell opens, with the name its
- * header shows, the sidebar row it lights, and whether it can close.
+ * header shows, the sidebar row it lights and the reads it opens on.
  *
- * It is the one table the sidebar, the placeholders and the two route walks
- * read (`components/layout/every-page-has-a-way-back.spec.ts`), so a page
- * can't join the new tree without saying where it is in the app and how a
- * member gets back from it.
+ * It is the one table the sidebar, the placeholders and the route walks
+ * (`every-page-has-an-address.spec.ts`, `every-page-has-a-way-back.spec.ts`)
+ * read, so a page can't join the new tree without saying where it is in the
+ * app. Where each opens, and so its way back, is `opens-as.ts`'s.
  *
  * A page keeps today's address until the flip decides otherwise
  * (`spec/ui/cutover.md`), so Calendar is at `/events`, Resources at
@@ -148,8 +148,7 @@ export const PAGE_PATHS = {
 
 /**
  * Your Profile on a tab, `/profile?open=points|service|study` (3D7, #7439):
- * the address today's `/points`, `/service` and `/study` send to, and the
- * one today's Profile reads (`standingHref`).
+ * where the old `/points`, `/service` and `/study` send to.
  */
 export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;

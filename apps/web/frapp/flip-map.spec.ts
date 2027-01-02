@@ -19,7 +19,6 @@ import nextConfig from "../next.config.js";
 import { resolveRedirectPath } from "@/lib/auth/redirect";
 import { rootTarget } from "@/lib/auth/root-redirect";
 import { answeredHere } from "@/lib/release-ring.js";
-import { STANDING_DOORS, standingHref } from "@/lib/standing/standing-doors";
 import {
   AUTH_FLIP_MAP,
   PREFERENCES_RETURNS,
@@ -464,10 +463,12 @@ describe("the map's addresses match the modules that spell them", () => {
   });
 
   // The old `/points`, `/service` and `/study` opened the same `?open=`.
-  it.each(STANDING_DOORS)("/%s opens Profile's tab", (door) => {
-    expect(to(`/${door}`)).toBe(profilePath(door));
-    expect(to(`/${door}`)).toBe(standingHref(door));
-  });
+  it.each(["points", "service", "study"] as const)(
+    "/%s opens Profile's tab",
+    (door) => {
+      expect(to(`/${door}`)).toBe(profilePath(door));
+    },
+  );
 
   it("writes Calendar's, Backwork's and Resources' addresses as they do", () => {
     expect(by("/activity").new).toBe(`/events?new=${NEW_TASK_INTENT}`);

@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
-import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageCard, receiveStagedCard } from "@repo/chat-core/staged-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useComposerCard } from "./use-composer-card";
 
@@ -81,7 +81,7 @@ describe("useComposerCard", () => {
     vi.clearAllMocks();
     reads.event = undefined;
     reads.document = undefined;
-    takeStagedCard("c1");
+    receiveStagedCard("c1", () => {})();
     // The card is kept per member and conversation for the visit.
     const { result, unmount } = open();
     act(() => result.current.setCard(null));
