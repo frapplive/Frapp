@@ -9,6 +9,7 @@ import {
   NO_BASE_ROLE_LABEL,
 } from "@repo/validation";
 import { memberLabel } from "./display-names";
+import { canTryAgain } from "./error-copy";
 import { documentChangedAt } from "./resources-browse";
 import { useWhoChoices, useWhoLooks, type WhoLook } from "./event-who-choices";
 import {
@@ -217,9 +218,10 @@ export function useFileFacts(
     ...(doc.also_seen_by ?? []),
     ...(menuFolderOf(index, doc)?.who_can_see ?? []),
   ];
-  const access = useDocumentAccessOptions({
-    enabled: lists.some((entry) => entry.toLowerCase().startsWith("group:")),
-  });
+  const byGroup = lists.some((entry) =>
+    entry.toLowerCase().startsWith("group:"),
+  );
+  const access = useDocumentAccessOptions({ enabled: byGroup });
   const options = access.data?.options;
   const { choices, nameOf } = who;
   const names = useMemo<FileNames>(() => {
@@ -239,8 +241,15 @@ export function useFileFacts(
     };
   }, [choices, nameOf, options, lookOf]);
 
+  // Only what names these readers is waited for: another page can be reading
+  // the picker's list when nothing here needs it. An event that couldn't be
+  // reached may invite everyone, so it isn't told as one they can't see.
   const loading =
-    who.loading || access.isLoading || (!!doc.event_id && event.isLoading);
+    who.loading ||
+    (byGroup && access.isPending) ||
+    (!!doc.event_id &&
+      !event.data &&
+      (event.isPending || canTryAgain(event.error)));
   const invite = (event.data ?? null) as EventInvite | null;
   return {
     facts: fileFacts(doc, index, {
