@@ -3,6 +3,7 @@ import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_PAGES,
   chapterSettingsPages,
+  hasSettingHome,
   searchSettingsPages,
   settingHomeHint,
   settingsMatchCount,
@@ -172,6 +173,23 @@ describe("the new Settings' pages", () => {
   it("lists a page's settings the viewer can change", () => {
     const chat = settingsOnPage("chapter-chat", as(["channels:manage"]));
     expect(chat.map((entry) => entry.id)).toEqual(["channels"]);
+  });
+
+  it("tells a page a viewer has from a list in it they don't", () => {
+    const fields = { page: "members", view: "fields" } as const;
+    const classes = as(["members:view", "members:order"]);
+    expect(hasSettingHome({ page: "members" }, classes)).toBe(true);
+    expect(hasSettingHome(fields, classes)).toBe(false);
+    expect(
+      hasSettingHome(
+        fields,
+        as(["chapter-config:view", "chapter-config:manage"]),
+      ),
+    ).toBe(true);
+    // A role has no setting of its own in the index: who has the page has it.
+    const role = { page: "roles", view: "role" } as const;
+    expect(hasSettingHome(role, classes)).toBe(false);
+    expect(hasSettingHome(role, as(["*"]))).toBe(true);
   });
 
   it("names where a setting lives by its page and tab", () => {

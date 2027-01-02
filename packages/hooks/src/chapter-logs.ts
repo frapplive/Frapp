@@ -144,8 +144,9 @@ const LOG_TARGETS: Readonly<Record<string, SettingHome>> = {
   chapter_custom_field: { page: "members", view: "fields" },
 };
 
-/** What is gone has nowhere to open. */
-const isGone = (action: string) => /_(deleted|removed)$/.test(action);
+/** What is gone has nowhere to open. A role whose email was removed isn't. */
+const isGone = (action: string) =>
+  /_(deleted|removed)$/.test(action) && action !== "role_email_removed";
 
 function chapterLogAbout(
   entry: ChapterLogEntry,
@@ -158,7 +159,8 @@ function chapterLogAbout(
   if (home) {
     return entry.target_id ? { to: "page", home, item: entry.target_id } : null;
   }
-  if (entry.target_type !== "member") return null;
+  // Whoever the line names: the new President too, whose line is about the
+  // chapter.
   const userId = CHAPTER_LOG_SELF_ACTIONS.includes(entry.action)
     ? entry.actor_user_id
     : targetUser;

@@ -8,6 +8,7 @@ type Entry = Record<string, unknown>;
 
 const state = vi.hoisted(() => ({
   permissions: ["chapter-config:view", "members:view"] as string[],
+  newSettings: false,
   pages: [[]] as Entry[][] | undefined,
   failed: false,
   hasNextPage: false,
@@ -62,6 +63,7 @@ const draw = () =>
           context={{
             permissions: state.permissions,
             isModuleEnabled: () => true,
+            newSettings: state.newSettings,
           }}
         />
       ) : (
@@ -84,6 +86,7 @@ describe("Chapter › Logs", () => {
   beforeEach(() => {
     dropAllKeptDrafts();
     state.permissions = ["chapter-config:view", "members:view"];
+    state.newSettings = false;
     state.pages = [
       [
         entry("e1", now),
@@ -186,6 +189,25 @@ describe("Chapter › Logs", () => {
     expect(screen.getAllByText(/Treasurer$/)).toHaveLength(2);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("button", { name: /Treasurer$/ })).toBeNull();
+  });
+
+  it("is a plain line where they have the page, and not the list in it", () => {
+    state.pages = [
+      [about("chapter_custom_field_updated", "chapter_custom_field", "f-1")],
+    ];
+    // Who orders the pledge classes has Members and invites without its fields.
+    state.newSettings = true;
+    state.permissions = [...state.permissions, "members:order"];
+    const { unmount } = draw();
+    expect(screen.getByText(/Treasurer$/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    unmount();
+    state.permissions = [...state.permissions, "chapter-config:manage"];
+    draw();
+    expect(screen.getByRole("link", { name: /Treasurer$/ })).toHaveAttribute(
+      "href",
+      "/settings/chapter/members?view=fields&item=f-1",
+    );
   });
 
   it("says when nothing is logged", () => {
