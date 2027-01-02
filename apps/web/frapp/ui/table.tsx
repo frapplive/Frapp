@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { Link } from "@repo/ui/web/page-move";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 /**
@@ -59,33 +60,32 @@ export function TableCell({
   );
 }
 
-/** The name in the first column: the press that opens the row's thing. */
+/** The name in the first column: the link that opens the row's thing. */
 export function TableName({
   children,
-  onOpen,
+  href,
   track,
 }: {
   children: string;
-  onOpen: () => void;
+  href: string;
   /** The name its presses are recorded under: a row's words never are. */
   track?: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
+    <Link
+      href={href}
       {...pressAttributes(track)}
       className={cn(
-        "fr:flex fr:min-w-0 fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-body fr:font-semibold fr:text-text fr:hover:underline",
+        "fr:flex fr:min-w-0 fr:rounded-tile fr:text-left fr:text-body fr:font-semibold fr:text-text fr:no-underline fr:hover:underline",
         FOCUS_CLASS,
         REACH_CLASS,
       )}
     >
-      {/* Cut here, so the button's own touch area isn't. */}
+      {/* Cut here, so the link's own touch area isn't. */}
       <span className="fr:line-clamp-2 fr:min-w-0 fr:break-words fr:whitespace-normal">
         {children}
       </span>
-    </button>
+    </Link>
   );
 }
 

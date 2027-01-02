@@ -20,23 +20,30 @@ import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Face } from "@repo/ui/web/face";
 import { FactRow, Facts } from "@repo/ui/web/fact";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group } from "@repo/ui/web/group";
+import { Link } from "@repo/ui/web/page-move";
 import { Plate, PlateRow } from "@repo/ui/web/plate";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { OpenedProspect } from "@repo/ui/web/prospect";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "@repo/ui/web/toast";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { cn } from "../ui/cn";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import {
+  candidateAddress,
+  recruitingChapterAddress,
+} from "./recruitment-address";
 import type { ChaptersById } from "./recruitment-tables";
 
-type Beside = {
-  /** The season it is read in: its card gives way to the record. */
+type InSeason = {
+  /** The season it is read in, which its header says. */
   season: string | undefined;
-  onClose: () => void;
-  /** In a narrow window the pane takes the page, with a crumb back. */
-  back?: { to: string; onBack: () => void };
+  /** That season where it was asked for by name, which its links keep. */
+  asked: string | null;
 };
 
 /** "Candidate, Spring 2027". */
@@ -44,18 +51,17 @@ const seasoned = (what: string, season: string | undefined) =>
   [what, season].filter(Boolean).join(", ");
 
 /**
- * One candidate beside the council's list: their card, the chapters they
- * picked and joined, and how to reach them. The council reads; what a chapter
- * thinks of them stays the chapter's.
+ * One candidate on the council's list: their card, the chapters they picked
+ * and joined, each of which opens, and how to reach them. The council reads;
+ * what a chapter thinks of them stays the chapter's.
  */
 export function CandidatePane({
   candidate,
   chapters,
   canReveal,
   season,
-  onClose,
-  back,
-}: Beside & {
+  asked,
+}: InSeason & {
   candidate: CouncilCandidate;
   chapters: ChaptersById;
   /** May see a phone number (`council:recruitment_manage`). */
@@ -64,10 +70,9 @@ export function CandidatePane({
   const head = councilCandidateHead(candidate);
   const paint = useMemberAvatarPaint();
   return (
-    <Pane width="fill" aria-label={head.name}>
+    <Pane aria-label={head.name}>
       <PaneHeader
         title={seasoned(WORDS.candidate, season)}
-        compact={!back}
         action={
           <ButtonLink
             label={WORDS.email}
@@ -76,8 +81,6 @@ export function CandidatePane({
             href={`mailto:${candidate.school_email}`}
           />
         }
-        back={back}
-        onClose={back ? undefined : onClose}
       />
       <PaneBody className="fr:gap-6">
         <OpenedProspect {...head} tint={paint(candidate.id, null).text} />
@@ -85,12 +88,14 @@ export function CandidatePane({
           title={WORDS.picks}
           ids={candidate.chapter_ids}
           chapters={chapters}
+          asked={asked}
           none={WORDS.nonePicked}
         />
         <Marked
           title={WORDS.joined}
           ids={candidate.joined_chapter_ids}
           chapters={chapters}
+          asked={asked}
         />
         <Contact
           candidate={candidate}
@@ -107,11 +112,13 @@ function Marked({
   title,
   ids,
   chapters,
+  asked,
   none,
 }: {
   title: string;
   ids: readonly string[];
   chapters: ChaptersById;
+  asked: InSeason["asked"];
   /** What it says with none. Without it, it isn't there. */
   none?: string;
 }) {
@@ -124,12 +131,20 @@ function Marked({
       ) : (
         <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-2 fr:gap-2.5 fr:p-0">
           {councilMarkedChapters(ids, chapters).map((chapter) => (
-            <li
-              key={chapter.chapter_id}
-              className="fr:flex fr:min-w-0 fr:items-center fr:gap-3 fr:rounded-group fr:bg-raised fr:p-3 fr:text-label fr:text-text"
-            >
-              <ChapterMark {...markOf(chapter)} size="wide" />
-              <span className="fr:min-w-0 fr:break-words">{chapter.name}</span>
+            <li key={chapter.chapter_id} className="fr:flex fr:min-w-0">
+              <Link
+                href={recruitingChapterAddress(chapter.chapter_id, asked)}
+                {...pressAttributes("Open chapter")}
+                className={cn(
+                  "fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-3 fr:rounded-group fr:bg-raised fr:p-3 fr:text-label fr:text-text fr:no-underline fr:hover:bg-fill-hover",
+                  FOCUS_CLASS,
+                )}
+              >
+                <ChapterMark {...markOf(chapter)} size="wide" />
+                <span className="fr:min-w-0 fr:break-words">
+                  {chapter.name}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -217,33 +232,25 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
 }
 
 /**
- * One chapter beside the council's list: how many picked it, got a bid and
+ * One chapter on the council's list: how many picked it, got a bid and
  * joined, on its own color, then who they are. A row opens the candidate.
  */
 export function ChapterPane({
   chapter,
   candidates,
   ended,
-  onOpen,
   season,
-  onClose,
-  back,
-}: Beside & {
+  asked,
+}: InSeason & {
   chapter: CouncilChapterCounts;
   ended: boolean;
   /** Everyone who picked it, in the page's order. */
   candidates: readonly CouncilCandidate[];
-  onOpen: (id: string) => void;
 }) {
   const paint = useMemberAvatarPaint();
   return (
-    <Pane width="fill" aria-label={chapter.name}>
-      <PaneHeader
-        title={seasoned(WORDS.chapter, season)}
-        compact={!back}
-        back={back}
-        onClose={back ? undefined : onClose}
-      />
+    <Pane aria-label={chapter.name}>
+      <PaneHeader title={seasoned(WORDS.chapter, season)} />
       <PaneBody className="fr:gap-6">
         <Plate
           color={chapter.color}
@@ -278,7 +285,7 @@ export function ChapterPane({
                   title={name}
                   meta={councilClassLine(candidate) ?? undefined}
                   track="Open candidate"
-                  onOpen={() => onOpen(candidate.id)}
+                  href={candidateAddress(candidate.id, asked)}
                   trailing={
                     joined ? (
                       <StatusSymbol status="done" word={WORDS.joined} />

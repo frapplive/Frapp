@@ -22,6 +22,8 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { CardPress } from "@repo/ui/web/card-press";
+import { useRouter } from "@repo/ui/web/page-move";
+import { prospectAddress } from "../shell/pages";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 import { CircleButton } from "@repo/ui/web/choice-mark";
 
@@ -38,7 +40,6 @@ export type BoardProps = {
   today: string;
   /** The one open beside the board. */
   openId: string | null;
-  onOpen: (candidate: RushPipelineCandidate) => void;
   /** Move into one of `stages` (`useRushMoveRequest().request`). */
   onMove: (
     candidate: RushPipelineCandidate,
@@ -76,13 +77,13 @@ export function Board({
   staleDays,
   today,
   openId,
-  onOpen,
   onMove,
   canMarkJoined,
   onMarkJoined,
   bidReadyAction,
   empty,
 }: BoardProps) {
+  const router = useRouter();
   // Grouped with every column, so a joined or closed prospect is in one that
   // isn't drawn rather than in the first.
   const everyColumn = rushBoardColumns(stages, all);
@@ -115,7 +116,7 @@ export function Board({
     if (from?.matches(":focus-visible")) {
       const card = from.closest("[data-card]");
       (card?.nextElementSibling ?? card?.previousElementSibling)
-        ?.querySelector<HTMLElement>("button")
+        ?.querySelector<HTMLElement>("a")
         ?.focus();
     }
     onMarkJoined(candidate);
@@ -197,7 +198,7 @@ export function Board({
                   {
                     label: RUSH_BOARD_WORDS.open,
                     icon: "opens",
-                    onSelect: () => onOpen(candidate),
+                    onSelect: () => router.push(prospectAddress(candidate.id)),
                   },
                   ...(canMove
                     ? rushCardMoves(candidate, stages).map(
@@ -244,7 +245,6 @@ export function Board({
                         staleDays={staleDays}
                         today={today}
                         current={candidate.id === openId}
-                        onOpen={() => onOpen(candidate)}
                       />
                       <div
                         className={cn(
@@ -319,7 +319,6 @@ function Card({
   staleDays,
   today,
   current,
-  onOpen,
 }: {
   candidate: RushPipelineCandidate;
   colour: TicketColour;
@@ -328,7 +327,6 @@ function Card({
   staleDays: number;
   today: string;
   current: boolean;
-  onOpen: () => void;
 }) {
   const name = candidate.display_name;
   const { line, late } = rushBoardLine(candidate, staleDays, today);
@@ -341,7 +339,9 @@ function Card({
         .join(", ")}
       corners="control"
       ring={current ? "current" : undefined}
-      onClick={onOpen}
+      href={prospectAddress(candidate.id)}
+      // The card drags, and not its address.
+      draggable={false}
     >
       <ProspectCard
         small

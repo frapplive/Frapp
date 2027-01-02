@@ -44,29 +44,23 @@ import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 
 /**
- * A council's New event, and Edit on one (#8909; board ce-1), beside the
- * calendar: when and where, which chapters come, and what each one sends (a
- * number of people, a percent of its members, or certain roles).
+ * A council's New event, and Edit on one (#8909; board ce-1): when and where,
+ * which chapters come, and what each one sends (a number of people, a percent
+ * of its members, or certain roles).
  */
 export function CouncilEventFormPane({
   editing,
   day,
-  onClose,
   onSaved,
-  back,
 }: {
   editing: CouncilEventRow | null;
   /** The day picked on the calendar. */
   day?: string;
-  onClose: () => void;
   onSaved: (event: CouncilEventDetail) => void;
-  /** In a narrow window the form takes the page, with a crumb back. */
-  back?: { to: string; onBack: () => void };
 }) {
   const form = useCouncilEventForm({
     editing,
     day,
-    onClose: back?.onBack ?? onClose,
     onSaved: (event) => {
       toast({
         line: editing ? WORDS.saved : WORDS.created(event.name),
@@ -105,8 +99,6 @@ export function CouncilEventFormPane({
       }
       pending={form.pending}
       onAction={form.submit}
-      onClose={form.close}
-      back={back && { ...back, onBack: () => guard.attempt(form.close) }}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}

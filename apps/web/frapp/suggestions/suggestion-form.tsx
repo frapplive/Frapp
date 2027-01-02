@@ -22,22 +22,16 @@ import { SuggestionMatchRow } from "./suggestion-row";
 
 /**
  * New suggestion, and Edit on your own. While a new one is typed, the ones
- * already asking for it show under its title, to upvote instead; the last
- * line says who will see your name.
+ * already asking for it show under its title, to upvote instead or to open,
+ * which keeps what was typed; the last line says who will see your name.
  */
 export function SuggestionFormPane({
   editing,
-  back,
-  onClose,
   onSaved,
-  onOpen,
   onUpvote,
 }: {
   editing: Pick<Suggestion, "id" | "title" | "details"> | null;
-  back?: { to: string; onBack: () => void };
-  onClose: () => void;
   onSaved: (id: string) => void;
-  onOpen: (id: string) => void;
   onUpvote: (card: SuggestionCard) => void;
 }) {
   const chapter = useSuggestionChapterName();
@@ -52,11 +46,6 @@ export function SuggestionFormPane({
       unmet={form.unmet}
       pending={form.pending}
       onAction={form.submit}
-      onClose={() => {
-        form.discard();
-        onClose();
-      }}
-      back={back}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}
@@ -81,7 +70,6 @@ export function SuggestionFormPane({
                   <SuggestionMatchRow
                     key={card.id}
                     card={card}
-                    onOpen={() => onOpen(card.id)}
                     onUpvote={onUpvote}
                   />
                 ))}

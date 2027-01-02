@@ -64,7 +64,8 @@ function EventTicket({
   row: EventRow;
   menu: ReturnType<typeof useEventMenu>;
 }) {
-  const current = row.event.id === useOpenId("event", "council-visit");
+  const current =
+    row.event.id === useOpenId("event", "council-visit", "council-event");
   const ticket = (
     <CardPress
       href={eventRowHref(row.event)}

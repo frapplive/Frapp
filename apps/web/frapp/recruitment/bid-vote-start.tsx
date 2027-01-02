@@ -23,12 +23,14 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { useRushBidVoteRunner } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteStartMode } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { bidVoteAddress } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "@repo/ui/web/day-and-time";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "@repo/ui/web/picker-pill";
+import { useRouter } from "@repo/ui/web/page-move";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
@@ -53,7 +55,6 @@ export function BidVoteLink({
   candidates,
   stages,
   hold,
-  onOpen,
 }: {
   /** `rushPipelineAccess(...).runVote`. */
   runs: boolean;
@@ -65,8 +66,8 @@ export function BidVoteLink({
   stages: readonly RushStage[];
   /** Why nothing can be changed in this chapter now, when it can't. */
   hold: string | null;
-  onOpen: (voteId: string) => void;
 }) {
+  const router = useRouter();
   const { isOffline } = useNetwork();
   const rail = useWindowForm() === "rail";
   const [starting, setStarting] = useState(false);
@@ -103,7 +104,7 @@ export function BidVoteLink({
           tight={rail}
           ready={ready.length}
           hold={hold}
-          onStarted={onOpen}
+          onStarted={(voteId) => router.push(bidVoteAddress(voteId))}
           onEnterResult={() => {
             setStarting(false);
             setEntering(true);
@@ -115,22 +116,16 @@ export function BidVoteLink({
         onOpenChange={setEntering}
         ready={ready}
         hold={hold}
-        onSaved={onOpen}
       />
     </>
   );
 }
 
 /** The task at the top of Recruitment while a vote runs, on every view. */
-export function BidVoteBanner({
-  vote,
-  onOpen,
-}: {
-  vote: RushBidVote;
-  onOpen: (voteId: string) => void;
-}) {
+export function BidVoteBanner({ vote }: { vote: RushBidVote }) {
+  const router = useRouter();
   const banner = bidVoteBanner(vote, useNowDate());
-  const open = () => onOpen(banner.voteId);
+  const address = bidVoteAddress(banner.voteId);
   return (
     <PressedTask
       track="Bid vote: open from the top row"
@@ -143,9 +138,9 @@ export function BidVoteBanner({
         track: "Bid vote: vote from the top row",
         unmet: null,
         pending: false,
-        onPress: open,
+        onPress: () => router.push(address),
       }}
-      onOpen={open}
+      href={address}
     />
   );
 }
@@ -257,20 +252,18 @@ const RESULTS = [
 /**
  * What a vote held outside Frapp decided (#7674): everyone who is Bid ready,
  * each Passed or Not passed, none picked. Somebody the vote didn't reach is
- * left as they are. Saved, it opens as any vote that is over does.
+ * left as they are. Saved, each card on the board says how theirs went.
  */
 function EnterResultDialog({
   open,
   onOpenChange,
   ready,
   hold,
-  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ready: readonly RushPipelineCandidate[];
   hold: string | null;
-  onSaved: (voteId: string) => void;
 }) {
   const { isOffline } = useNetwork();
   const [draft, setDraft] = useState<BidVoteResultsDraft>({});
@@ -299,9 +292,7 @@ function EnterResultDialog({
             onClick={() => {
               if (!results.send) return;
               void enterResults(results.send).then((saved) => {
-                if (!saved) return;
-                close();
-                onSaved(saved.id);
+                if (saved) close();
               });
             }}
           />

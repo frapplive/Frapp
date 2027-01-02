@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -19,7 +19,8 @@ import {
   SUGGESTION_WORDS as WORDS,
   EMPTY_PLACES,
 } from "@repo/validation";
-import { setAddress } from "@/tests/address-search-params";
+import { inShell, spotOf } from "@/tests/in-shell";
+import { recordAt } from "../shell/opens-as";
 
 /**
  * Suggestions for Frapp on the web (#8869): the page as it is, over a board
@@ -31,22 +32,9 @@ const state = vi.hoisted(() => ({
   form: "wide" as "wide" | "narrow" | "rail",
   toast: vi.fn(),
   copy: vi.fn(),
-  push: vi.fn(),
 }));
 
-vi.mock("next/navigation", async () => ({
-  usePathname: () => "/suggestions",
-  useSearchParams: (await import("@/tests/address-search-params"))
-    .useAddressSearchParams,
-  useRouter: () => ({ push: state.push, replace: vi.fn() }),
-}));
-vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
-  useWholeWindowForm: () => state.form,
-}));
-vi.mock("../shell/use-window-form", () => ({
-  useWindowForm: () => state.form,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/ui/web/copy", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   copyText: state.copy,
@@ -57,30 +45,40 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 }));
 
 const { SuggestionsPage } = await import("./suggestions-page");
+const { SuggestionRecord } = await import("./suggestion-record");
+
+/** Where the window opens. */
+let at = "/suggestions";
 
 const devin = suggestionPersonFixture("devin", "Devin Okafor");
 
 beforeEach(() => {
   state.form = "wide";
-  for (const mock of [state.toast, state.copy, state.push]) mock.mockReset();
-  setAddress("/suggestions");
+  at = "/suggestions";
+  for (const mock of [state.toast, state.copy]) mock.mockReset();
 });
 
 function draw(server: ReturnType<typeof fakeSuggestionServer>) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  render(
-    <FrappClientProvider
-      client={server.client as never}
-      chapterId="chapter-1"
-      userId="me"
-    >
-      <QueryClientProvider client={queryClient}>
-        <SuggestionsPage />
-      </QueryClientProvider>
-    </FrappClientProvider>,
-  );
+  inShell({
+    at,
+    form: state.form,
+    draw: ({ address }) =>
+      recordAt(address) ? <SuggestionRecord /> : <SuggestionsPage />,
+    wrapper: ({ children }) => (
+      <FrappClientProvider
+        client={server.client as never}
+        chapterId="chapter-1"
+        userId="me"
+      >
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    ),
+  });
   return server;
 }
 
@@ -113,7 +111,7 @@ const board = (
   });
 
 const row = (title: string) =>
-  screen.findByRole("button", { name: new RegExp(`^${title}\\.`) });
+  screen.findByRole("link", { name: new RegExp(`^${title}\\.`) });
 const pane = () => screen.getByRole("region", { name: WORDS.one });
 const menuOf = async (within_: HTMLElement, name: string | RegExp) => {
   await userEvent.click(within(within_).getByRole("button", { name }));
@@ -159,29 +157,38 @@ describe("the board on the web (#8869)", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("same here")).toBeInTheDocument();
     expect(within(pane()).getByText("Frapp")).toBeInTheDocument();
-    expect(await row("Carpool list")).toBeInTheDocument();
+    expect(spotOf(pane())).toBe("side");
+    expect(spotOf(await row("Carpool list"))).toBe("middle");
     await userEvent.click(
       within(pane()).getByRole("button", { name: /^Close/ }),
     );
-    await waitFor(() => expect(param("suggestion")).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: WORDS.one }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(param("suggestion")).toBeNull();
+    // The board is a place, with nothing to close.
+    expect(
+      screen.queryByRole("button", { name: /^(Close|Back to)/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("takes the list's place in a narrow window", async () => {
     state.form = "narrow";
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     draw(board());
     await within(pane()).findByText("same here");
-    expect(
-      screen.queryByRole("heading", { name: WORDS.title }),
-    ).not.toBeInTheDocument();
+    expect(spotOf(pane())).toBe("middle");
+    expect(spotOf(screen.getByText(WORDS.title))).toBeNull();
     await userEvent.click(
-      within(pane()).getByRole("button", { name: new RegExp(WORDS.title) }),
+      within(pane()).getByRole("button", { name: `Back to ${WORDS.title}` }),
     );
     expect(await row("Carpool list")).toBeInTheDocument();
   });
 
   it("says a link to one that isn't there leads nowhere", async () => {
-    setAddress("/suggestions?suggestion=nope");
+    at = "/suggestions?suggestion=nope";
     draw(board());
     expect(await screen.findByText(WORDS.gone)).toBeInTheDocument();
     expect(screen.queryByLabelText(WORDS.comment)).not.toBeInTheDocument();
@@ -194,7 +201,7 @@ describe("the board on the web (#8869)", () => {
     await userEvent.type(search, "carpool");
     await waitFor(() =>
       expect(
-        screen.queryByRole("button", { name: /^Dark icons\./ }),
+        screen.queryByRole("link", { name: /^Dark icons\./ }),
       ).not.toBeInTheDocument(),
     );
     expect(await row("Carpool list")).toBeInTheDocument();
@@ -296,6 +303,28 @@ describe("writing on it", () => {
     expect(param("panel")).toBe("new");
   });
 
+  it("reads one already asking for it in the same pane, and keeps what was typed", async () => {
+    draw(board({ matches: ["1"] }));
+    await add();
+    const title = () => screen.getByRole("textbox", { name: WORDS.titleLabel });
+    expect(spotOf(title())).toBe("side");
+    await userEvent.type(title(), "dark icon");
+    const section = (await screen.findByText(WORDS.matches)).closest(
+      "section",
+    )!;
+    await userEvent.click(
+      within(section).getByRole("link", { name: /^Dark icons/ }),
+    );
+    expect(await within(pane()).findByText("same here")).toBeInTheDocument();
+    expect(spotOf(pane())).toBe("side");
+    expect(spotOf(screen.getByText(WORDS.title))).toBe("middle");
+    await userEvent.click(
+      within(pane()).getByRole("button", { name: /^Back to/ }),
+    );
+    await waitFor(() => expect(title()).toHaveValue("dark icon"));
+    expect(param("panel")).toBe("new");
+  });
+
   it("stops at the longest a suggestion can be, as the phone does", async () => {
     draw(board());
     await add();
@@ -311,9 +340,7 @@ describe("writing on it", () => {
       screen.getByRole("textbox", { name: WORDS.titleLabel }),
       "Half a tho",
     );
-    await userEvent.click(
-      screen.getAllByRole("button", { name: /^Close/ })[1]!,
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
     expect(
       await screen.findByRole("dialog", { name: "Discard your changes?" }),
     ).toBeInTheDocument();
@@ -321,7 +348,7 @@ describe("writing on it", () => {
   });
 
   it("comments under Enter, and keeps the words when it fails", async () => {
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     const server = draw(board());
     const box = await screen.findByRole("textbox", { name: WORDS.comment });
     server.refuse("POST /v1/suggestions/{id}/comments");
@@ -341,7 +368,7 @@ describe("writing on it", () => {
   });
 
   it("edits yours from its menu, and deletes it only once you say so", async () => {
-    setAddress("/suggestions?suggestion=2");
+    at = "/suggestions?suggestion=2";
     const server = draw(board());
     await within(pane()).findByRole("heading", { name: "Carpool list" });
     await choose(await menuOf(pane(), `More for ${WORDS.one}`), WORDS.menuEdit);
@@ -355,6 +382,7 @@ describe("writing on it", () => {
       await screen.findByRole("region", { name: WORDS.one }),
     ).findByRole("heading", { name: "Carpool list for events" });
     expect(within(pane()).getByText(/Edited/)).toBeInTheDocument();
+    expect(param("edit")).toBeNull();
 
     await choose(
       await menuOf(pane(), `More for ${WORDS.one}`),
@@ -373,7 +401,7 @@ describe("writing on it", () => {
   });
 
   it("edits one from its row while the New form is open", async () => {
-    setAddress("/suggestions?panel=new");
+    at = "/suggestions?panel=new";
     draw(board());
     await userEvent.pointer({
       keys: "[MouseRight]",
@@ -389,7 +417,7 @@ describe("writing on it", () => {
   });
 
   it("sends a report to Frapp once a reason is picked", async () => {
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     const server = draw(board());
     await within(pane()).findByText("same here");
     await choose(
@@ -478,7 +506,7 @@ describe("Frapp's team", () => {
   });
 
   it("decides by chapters: four bars, then the rest", async () => {
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     draw(team());
     const upvotes = await within(pane()).findByRole("region", {
       name: WORDS.upvotes,
@@ -491,7 +519,7 @@ describe("Frapp's team", () => {
   });
 
   it("answers as Frapp, and marks what it is building", async () => {
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     const server = draw(team());
     const box = await screen.findByRole("textbox", { name: WORDS.answer });
     await userEvent.type(box, "Soon{Enter}");
@@ -504,7 +532,7 @@ describe("Frapp's team", () => {
   });
 
   it("merges into the one it picks, and lands there", async () => {
-    setAddress("/suggestions?suggestion=2");
+    at = "/suggestions?suggestion=2";
     const server = draw(team());
     await within(pane()).findByRole("heading", { name: "Night mode" });
     await choose(
@@ -529,7 +557,7 @@ describe("Frapp's team", () => {
 
 describe("a comment's menu", () => {
   it("copies the words, and reports the comment, not the suggestion", async () => {
-    setAddress("/suggestions?suggestion=1");
+    at = "/suggestions?suggestion=1";
     const server = draw(board());
     await within(pane()).findByText("same here");
     const comments = within(pane()).getByRole("list", { name: "2 comments" });

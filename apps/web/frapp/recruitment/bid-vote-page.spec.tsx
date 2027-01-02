@@ -1,5 +1,16 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {
+  AppRouterContext,
+  type AppRouterInstance,
+} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RUSH_BOARD_WORDS } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
@@ -20,7 +31,11 @@ import {
   RUSH_BID_VOTE_ANSWER_TRACK,
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
-import { openedFrom } from "@/tests/opened-from";
+import { Link } from "@repo/ui/web/page-move";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { bidVoteAddress, PLACE_PATHS } from "../shell/pages";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { attachBidVote } from "../shell/use-bid-vote-live";
 import { BidVotePage } from "./bid-vote-page";
 
@@ -51,30 +66,18 @@ const state = vi.hoisted(() => ({
   attach: null as unknown,
   scrollWithin: vi.fn(),
   tryAgain: vi.fn(),
-  push: vi.fn(),
-  replace: vi.fn(),
-  closeAddress: vi.fn(),
-  params: new URLSearchParams("vote=v1"),
   /** What `useRushBidVoteAbout` reads of whoever is up. */
   about: {} as ReturnType<typeof useRushBidVoteAbout>,
   aboutAsked: {} as Parameters<typeof useRushBidVoteAbout>[0],
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/rush",
-  useSearchParams: () => state.params,
-}));
-vi.mock("@/lib/address/address", () => ({
-  closeAddress: (names: unknown) => state.closeAddress(names),
-  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
-  backToPage: () => false,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
   useWholeWindowForm: () => state.windowForm,
 }));
-vi.mock("../shell/use-window-form", () => ({
+vi.mock("../shell/use-window-form", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useWindowForm: () => state.windowForm,
 }));
 vi.mock("../ui/element-width", () => ({
@@ -179,6 +182,7 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async () => {
   };
 });
 
+const VOTE = bidVoteAddress("v1");
 const COUNTS = { yes_count: 39, no_count: 4, abstain_count: 1 };
 
 const owen = (over: Partial<RushBidVoteName> = {}) =>
@@ -201,9 +205,13 @@ const forADay = (over: Partial<RushBidVote> = {}) =>
     ...over,
   });
 
+const ROUTER = {} as AppRouterInstance;
+const WithRouter = ({ children }: { children: ReactNode }) => (
+  <AppRouterContext value={ROUTER}>{children}</AppRouterContext>
+);
 const draw = (vote: RushBidVote | null) => {
   state.vote = vote;
-  return render(<BidVotePage voteId="v1" />);
+  return render(<BidVotePage voteId="v1" />, { wrapper: WithRouter });
 };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const noButton = (name: string | RegExp) =>
@@ -234,7 +242,6 @@ beforeEach(() => {
     permissions: ["members:view", "rush:view"],
     windowForm: "wide",
     width: null,
-    params: new URLSearchParams("vote=v1"),
     about: {
       notes: [],
       showAll: null,
@@ -250,9 +257,6 @@ beforeEach(() => {
     state.run,
     state.scrollWithin,
     state.tryAgain,
-    state.push,
-    state.replace,
-    state.closeAddress,
   ]) {
     fn.mockReset();
   }
@@ -927,29 +931,44 @@ describe("The page without a vote to draw", () => {
 });
 
 describe("The way back", () => {
+  /** The vote over `at`, which opened it, or from a link with `at` left out. */
+  const opened = async (at?: string) => {
+    state.vote = inRoom();
+    inShell({
+      at: at ?? VOTE,
+      draw: ({ address }) =>
+        address === VOTE ? (
+          <BidVotePage voteId="v1" />
+        ) : (
+          <Pane>
+            <PaneHeader title={address} />
+            <Link href={VOTE}>The vote</Link>
+          </Pane>
+        ),
+    });
+    if (at) await userEvent.click(screen.getByRole("link"));
+    expect(spotOf(screen.getByText("Your vote is anonymous."))).toBe("middle");
+    expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+  };
   const back = () => screen.getByRole("button", { name: /^Back/ });
 
-  it("goes to Recruitment, whose page it is under", async () => {
-    draw(inRoom());
-    expect(back()).toHaveAccessibleName("Back to Rush");
+  it("goes to the page it was opened from, and to Recruitment from a link", async () => {
+    await opened("/chat?channel=c1");
     await userEvent.click(back());
-    expect(state.closeAddress).toHaveBeenCalledWith(["vote"]);
+    await waitFor(() => expect(shown().address).toBe("/chat?channel=c1"));
+    cleanup();
+
+    await opened();
+    await userEvent.click(back());
+    await waitFor(() => expect(shown().address).toBe(PLACE_PATHS.recruitment));
   });
 
   it("goes to Chat for a voter Recruitment is shut to", async () => {
     state.permissions = ["members:view"];
-    draw(inRoom());
+    await opened();
     expect(back()).toHaveAccessibleName("Back to Chat");
     await userEvent.click(back());
-    expect(state.push).toHaveBeenCalledWith("/chat");
-    expect(state.closeAddress).not.toHaveBeenCalled();
-  });
-
-  it("goes to the page that opened it", async () => {
-    openedFrom("vote=v1", "/chat?channel=c1");
-    draw(inRoom());
-    await userEvent.click(back());
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    await waitFor(() => expect(shown().address).toMatch(/^\/chat/));
   });
 });
 

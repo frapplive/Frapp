@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
 import {
   COUNCIL_RECRUITMENT_VIEWS as VIEWS,
   COUNCIL_RECRUITMENT_WORDS as WORDS,
   councilDuplicatesLine,
   councilExportRows,
-  councilPicked,
   councilSeasonOpen,
   councilSorted,
   councilStats,
@@ -16,53 +15,43 @@ import {
   type CouncilSeason,
 } from "@repo/hooks/council-recruitment";
 import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
-import { isCouncilRecruitmentOff } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentList } from "@repo/hooks/use-council-recruitment-page";
 import { useFirstHold } from "@repo/hooks/first-try";
-import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useNowDate } from "@repo/hooks/use-now";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
-import {
-  closeAddress,
-  pushAddress,
-  replaceAddress,
-} from "@/lib/address/address";
 import { downloadBlob } from "../download";
 import { WarnStrip } from "@repo/ui/web/warn-strip";
-import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
-import { useRecordBack, useSettleHere } from "../shell/place-address";
+import { useListSteps } from "../shell/list-steps";
+import { PAGE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
-import { useWindowForm } from "../shell/use-window-form";
+import { useAddress, useOpenId } from "../shell/use-address";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { ErrorCard } from "@repo/ui/web/error-card";
 import { Group } from "@repo/ui/web/group";
 import { SeasonCard, SeasonCardComing } from "@repo/ui/web/season-card";
-import {
-  Skeleton,
-  SkeletonRecord,
-  SkeletonRow,
-  SkeletonWords,
-} from "@repo/ui/web/skeleton";
-import { CouncilFormPage } from "./form-page";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
+import { COUNCIL_FORM_ADDRESS } from "./recruitment-address";
 import { CouncilCompareDialog, SeasonDialog } from "./recruitment-dialogs";
-import { CandidatePane, ChapterPane } from "./recruitment-panes";
 import {
   CandidateTable,
   ChapterTable,
   JoinedByChapter,
 } from "./recruitment-tables";
+import { councilRecruitmentTrouble } from "./recruitment-trouble";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.councilRecruitment;
+/** What its rows open, for Up and Down through them. */
+const ROWS_OPEN = ["candidate", "recruiting-chapter"] as const;
 
 /**
  * A council's Recruitment (#8788): the season on a card with its numbers,
@@ -71,29 +60,28 @@ const PARAMS = WEB_ADDRESS_PARAMS.councilRecruitment;
  * is on their own page. Chapters is the same people counted by chapter, and
  * once the season has ended, who joined where.
  *
- * A candidate or a chapter opens beside the list at its own address
- * (`?candidate=`, `?chapter=`), as a prospect does on a chapter's
- * Recruitment, so a link opens it and Back closes it; a candidate opened
- * from a chapter closes back to that chapter.
+ * A candidate, a chapter and the form open over it
+ * (`CouncilRecruitmentRecord`), and the season's card gives its room to the
+ * first two.
  *
  * `council:recruitment_view` reads it. `council:recruitment_manage` also
  * makes seasons, sees phone numbers and settles two sign-ups of one person.
  * The season shown is the open one, else the next, else the last; the "..."
  * holds the others, and Download, which is the main button once the season
  * has ended. While a season is open the main button is Share form, the
- * council's own sign-up form (`?form=1`, `form-page.tsx`).
+ * council's own sign-up form.
  */
 export function CouncilRecruitmentPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const single = useWindowForm() !== "wide";
-  const page = shellPage(PAGE_PATHS.councilRecruitment);
+  const { replace } = useAddress();
+  const frame = usePaneFrame();
+  const { title } = shellPage(PAGE_PATHS.councilRecruitment);
   const { access } = useShellAccess();
+  const page = useCouncilRecruitmentList(access, params.get(PARAMS.season));
   const {
-    known,
     allowed,
     manage,
-    canReveal,
     list,
     data,
     chapters,
@@ -116,126 +104,27 @@ export function CouncilRecruitmentPage() {
     filters,
     shown,
     shownChapters,
-  } = useCouncilRecruitmentList(access, params.get(PARAMS.season));
+  } = page;
   const [editing, setEditing] = useState<CouncilSeason | "new" | null>(null);
   const [comparing, setComparing] = useState(false);
 
-  const barred = known && !allowed;
+  const trouble = councilRecruitmentTrouble(access, page);
   // The header's controls come in with the list they work on, all at once, so
   // none slides along to make room for the next.
   const coming = useFirstHold(!data && !list.isError);
 
-  // The record beside the list -------------------------------------------------
-  const candidateId = params.get(PARAMS.candidate);
-  const chapterId = candidateId ? null : params.get(PARAMS.chapter);
-  const openCandidate = useCallback(
-    (id: string) => {
-      const changes = {
-        [PARAMS.candidate]: id,
-        [PARAMS.chapter]: null,
-        [PARAMS.season]: term,
-      };
-      if (candidateId) replaceAddress(changes);
-      else pushAddress(changes);
-    },
-    [candidateId, term],
-  );
-  const openChapter = (id: string) => {
-    const changes = {
-      [PARAMS.chapter]: id,
-      [PARAMS.candidate]: null,
-      [PARAMS.season]: term,
-    };
-    if (chapterId || candidateId) replaceAddress(changes);
-    else pushAddress(changes);
-  };
-  // From inside a chapter: it stays under the candidate, to go back to.
-  const openFromChapter = (id: string) =>
-    pushAddress({ [PARAMS.candidate]: id });
+  // The record open over the list ---------------------------------------------
+  const openCandidate = useOpenId("candidate");
+  const openChapter = useOpenId("recruiting-chapter");
+  const recordOpen = openCandidate !== null || openChapter !== null;
+  const steps = useListSteps(ROWS_OPEN);
+  const openForm = () => router.push(COUNCIL_FORM_ADDRESS);
   // Another season is another list: whoever was open isn't carried into it.
   const showSeason = (name: string) => {
     setTerm(name);
-    replaceAddress({
-      [PARAMS.season]: name,
-      [PARAMS.candidate]: null,
-      [PARAMS.chapter]: null,
-    });
+    replace({ [PARAMS.season]: name });
+    if (recordOpen) frame?.onClearSide();
   };
-  const under = candidateId ? params.get(PARAMS.chapter) : null;
-  const recordBack = useRecordBack({
-    to: (under && chapters.get(under)?.name) || page.title,
-    onBack: () =>
-      closeAddress([candidateId ? PARAMS.candidate : PARAMS.chapter]),
-  });
-  const settle = useSettleHere();
-  const candidateGone = useGoneAfterRecheck(candidateId, list, (read, id) =>
-    read.candidates.some((c) => c.id === id),
-  );
-  const chapterGone = useGoneAfterRecheck(chapterId, list, (read, id) =>
-    read.chapters.some((c) => c.chapter_id === id),
-  );
-  const back = single ? recordBack : undefined;
-  const formOpen = params.get(PARAMS.form) !== null;
-  const formBack = useRecordBack({
-    to: page.title,
-    onBack: () => closeAddress([PARAMS.form]),
-  });
-  const openForm = () =>
-    pushAddress({
-      [PARAMS.form]: "1",
-      [PARAMS.candidate]: null,
-      [PARAMS.chapter]: null,
-    });
-
-  let record = null;
-  if (!barred && (data || !list.isError) && (candidateId || chapterId)) {
-    const candidate = data?.candidates.find((c) => c.id === candidateId);
-    const chapter = chapterId ? chapters.get(chapterId) : undefined;
-    if (candidate) {
-      record = (
-        <CandidatePane
-          key={candidate.id}
-          candidate={candidate}
-          chapters={chapters}
-          canReveal={canReveal}
-          season={season?.term}
-          onClose={recordBack.onBack}
-          back={back}
-        />
-      );
-    } else if (data && chapter) {
-      record = (
-        <ChapterPane
-          key={chapter.chapter_id}
-          chapter={chapter}
-          candidates={councilPicked(data.candidates, chapter.chapter_id, ended)}
-          ended={ended}
-          onOpen={openFromChapter}
-          season={season?.term}
-          onClose={recordBack.onBack}
-          back={back}
-        />
-      );
-    } else {
-      record = (
-        <Pane width="fill">
-          <PaneHeader
-            title={page.title}
-            compact
-            back={back}
-            onClose={single ? undefined : recordBack.onBack}
-          />
-          <PaneBody>
-            {candidateGone || chapterGone ? (
-              <EmptyLine line={candidateId ? WORDS.gone : WORDS.chapterGone} />
-            ) : (
-              <SkeletonRecord label={WORDS.loading} />
-            )}
-          </PaneBody>
-        </Pane>
-      );
-    }
-  }
 
   // What the list shows, or everyone from Chapters.
   const exported =
@@ -316,25 +205,8 @@ export function CouncilRecruitmentPage() {
     />
   );
   let body;
-  if (barred) {
-    body = (
-      <EmptyLine
-        line={access.recruitmentModel === "none" ? WORDS.off : WORDS.noAccess}
-      />
-    );
-  } else if (!data) {
-    body = isCouncilRecruitmentOff(list.error) ? (
-      <EmptyLine line={WORDS.off} />
-    ) : list.isError ? (
-      <ErrorCard
-        title={WORDS.cantLoad}
-        error={list.error}
-        retrying={list.isFetching}
-        onRetry={() => void list.refetch()}
-      />
-    ) : (
-      <Coming list={view} season={!candidateId && !chapterId} />
-    );
+  if (trouble || !data) {
+    body = trouble ?? <Coming list={view} season={!recordOpen} />;
   } else if (view === "candidates") {
     body =
       data.candidates.length === 0 ? (
@@ -351,8 +223,8 @@ export function CouncilRecruitmentPage() {
           chapters={chapters}
           sort={sort}
           onSortChange={setSort}
-          openId={candidateId}
-          onOpen={openCandidate}
+          openId={openCandidate}
+          asked={term}
         />
       );
   } else {
@@ -369,15 +241,14 @@ export function CouncilRecruitmentPage() {
         <JoinedByChapter
           chapters={shownChapters}
           candidates={data.candidates}
-          onOpenCandidate={openCandidate}
-          onOpenChapter={openChapter}
+          asked={term}
         />
       ) : (
         <ChapterTable
           ended={ended}
           chapters={shownChapters}
-          openId={chapterId}
-          onOpen={openChapter}
+          openId={openChapter}
+          asked={term}
         />
       );
   }
@@ -405,37 +276,12 @@ export function CouncilRecruitmentPage() {
     </>
   );
 
-  // The council's own form takes the list's place, as a page inside this one.
-  if (formOpen && allowed) {
-    return (
-      <CouncilFormPage
-        manage={manage}
-        back={formBack}
-        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
-      />
-    );
-  }
-
-  // A narrow window has room for one column: the record takes it.
-  if (single && record) {
-    return (
-      <>
-        {record}
-        {dialogs}
-      </>
-    );
-  }
-
   return (
     <>
-      <Pane
-        onClickCapture={settle}
-        width="fill"
-        className={record ? "fr:max-w-pane-narrow" : undefined}
-      >
+      <Pane {...steps}>
         <PaneHeader
-          title={page.title}
-          // The season's card says its name, or the record beside the list.
+          title={title}
+          // The season's card says its name, or the record open over the list.
           meta={
             !data ? (term ?? undefined) : season ? undefined : WORDS.noSeason
           }
@@ -487,11 +333,10 @@ export function CouncilRecruitmentPage() {
             ) : undefined
           }
           more={more.length > 0 ? more : undefined}
-          onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
         />
         <PaneBody keep={`council-recruitment:${view}`}>
           <ReadOnlyRow />
-          {data && season && !record ? (
+          {data && season && !recordOpen ? (
             <SeasonNow season={season} data={data} />
           ) : null}
           {view === "candidates" && data ? (
@@ -527,7 +372,6 @@ export function CouncilRecruitmentPage() {
           {body}
         </PaneBody>
       </Pane>
-      {record}
       {dialogs}
     </>
   );
@@ -553,7 +397,7 @@ function Coming({
   season,
 }: {
   list: CouncilRecruitmentView;
-  /** The season's card is over the list: no record is open beside it. */
+  /** The season's card is over the list: no record is open over it. */
   season: boolean;
 }) {
   return (

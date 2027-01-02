@@ -139,6 +139,8 @@ const CHANGED_BY: Partial<Record<RecordKind, RecordKind>> = {
   "edit-task": "task",
   "edit-posting": "posting",
   "edit-minutes": "minutes",
+  "edit-council-event": "council-event",
+  "edit-suggestion": "suggestion",
 };
 
 /**

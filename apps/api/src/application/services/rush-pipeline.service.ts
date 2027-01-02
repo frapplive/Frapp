@@ -287,6 +287,7 @@ export class RushPipelineService {
               ? []
               : (bidVotes.get(candidate.id) ?? []).map((name) => ({
                   name_id: name.id,
+                  vote_id: name.vote_id,
                   ...rushBidVoteResultView(name, rights.runsVotes),
                 })),
           invite: invite

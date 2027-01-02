@@ -20,6 +20,7 @@ import {
   RUSH_FIELD_WORDS,
   RUSH_NO_CONTACT_YET,
   rushCardLine,
+  rushVotedLine,
 } from "./rush-work";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
@@ -84,11 +85,11 @@ type RushToDo<C> = {
 };
 
 /**
- * Who to reach out to, in the order to do it: a follow-up today or past, oldest
- * day first, saying what to do; then whoever has gone the chapter's stale days
- * without a contact or a day set for one, longest first, saying when the last
- * one was. Someone
- * closed or joined is in neither, and a group with nobody in it isn't there.
+ * Who to reach out to, in the order to do it: a follow-up today or past,
+ * oldest day first, saying what to do; then whoever has gone the chapter's
+ * stale days without a contact or a day set for one, longest first, saying
+ * when the last one was. Someone closed or joined is in neither, and a group
+ * with nobody in it isn't there.
  */
 export function rushToDo<C extends RushPipelineCandidate>(
   candidates: readonly C[],
@@ -160,7 +161,11 @@ export function rushBoardLine(
     const on = candidate.follow_up_on;
     if (on && isRushFollowUpDue(candidate, today))
       return { line: followUpWords(on, today), late: on < today };
-    if (isRushQuiet(candidate, staleDays, today))
+    // Nobody was in touch since a vote, and its result says what comes next.
+    if (
+      !rushVotedLine(candidate, today) &&
+      isRushQuiet(candidate, staleDays, today)
+    )
       return {
         line: candidate.last_contact_on
           ? `Quiet since ${rushPastDayInSentence(candidate.last_contact_on, today)}`

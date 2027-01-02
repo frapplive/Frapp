@@ -112,6 +112,8 @@ export interface RushBidVoteResultView {
 /** A settled result on the prospect it is about, for the pipeline. */
 export interface RushCandidateBidVote extends RushBidVoteResultView {
   name_id: string;
+  /** The vote the name was in. */
+  vote_id: string;
 }
 
 export interface RushBidVoteNameView extends RushBidVoteResultView {

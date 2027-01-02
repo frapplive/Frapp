@@ -54059,6 +54059,11 @@
           "name_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "vote_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The vote it was settled in (`GET /v1/rush/bid-votes/{id}`)."
           }
         },
         "required": [
@@ -54066,7 +54071,8 @@
           "closed_at",
           "viewer_sees_names",
           "names_seen_by",
-          "name_id"
+          "name_id",
+          "vote_id"
         ]
       },
       "RushPipelineCandidateDto": {

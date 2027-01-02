@@ -1,4 +1,5 @@
 import { statusOf } from "@repo/api-sdk";
+import { localIsoDate } from "@repo/formatting";
 import {
   rushDayInSentence,
   rushInstantInSentence,
@@ -121,6 +122,27 @@ export function rushBidGivenLine(
   return dated(RUSH_BID_STATE_WORDS.extended, candidate.bid_extended_at, today);
 }
 
+/**
+ * "Bid vote passed today": how the chapter's latest vote on them went, until
+ * somebody is in touch after it. `null` with none, or once they were.
+ */
+export function rushVotedLine(
+  candidate: Pick<RushPipelineCandidate, "bid_votes" | "last_contact_on">,
+  today: string,
+): string | null {
+  // `?.`: a list kept on this device from before the field carries none.
+  const closed = candidate.bid_votes?.filter((vote) => vote.closed_at) ?? [];
+  const last = closed.sort((a, b) => (a.closed_at! < b.closed_at! ? 1 : -1))[0];
+  if (!last) return null;
+  const day = localIsoDate(new Date(last.closed_at!));
+  if (candidate.last_contact_on && candidate.last_contact_on > day) return null;
+  return dated(
+    last.result === "passed" ? "Bid vote passed" : "Bid vote didn't pass",
+    last.closed_at!,
+    today,
+  );
+}
+
 /** "Joined today", or "Joined" when nobody recorded the day. */
 export function rushJoinedLine(
   candidate: Pick<RushPipelineCandidate, "bid_answered_at">,
@@ -226,9 +248,9 @@ export function rushMayBeDuplicate(
 /**
  * A card's or a row's quiet line, under the name (R14Board): when they joined
  * ("Joined today"), why they were closed ("Said no to a bid"), when they were
- * given a bid ("Bid given Monday"), else the last logged contact ("Contacted
- * yesterday"), else how they got here ("Signed up today", "Added by Finn
- * Gallagher").
+ * given a bid ("Bid given Monday"), else how the chapter voted on them ("Bid
+ * vote passed today"), else the last logged contact ("Contacted yesterday"),
+ * else how they got here ("Signed up today", "Added by Finn Gallagher").
  */
 export function rushCardLine(
   candidate: Pick<
@@ -236,6 +258,7 @@ export function rushCardLine(
     | "bid_state"
     | "bid_extended_at"
     | "bid_answered_at"
+    | "bid_votes"
     | "closed_reason"
     | "last_contact_on"
     | "created_by_name"
@@ -253,6 +276,8 @@ export function rushCardLine(
   if (candidate.bid_state === "extended") {
     return rushBidGivenLine(candidate, today);
   }
+  const voted = rushVotedLine(candidate, today);
+  if (voted) return voted;
   if (candidate.last_contact_on) return rushLastContactLine(candidate, today);
   return candidate.origin === "pnm"
     ? `Signed up ${rushInstantInSentence(candidate.created_at, today)}`

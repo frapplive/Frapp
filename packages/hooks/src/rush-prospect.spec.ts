@@ -375,6 +375,7 @@ describe("the marks in what has happened", () => {
   it("says how the chapter voted, and the count to whoever may see it", () => {
     const vote = {
       name_id: "n1",
+      vote_id: "v1",
       result: "passed",
       closed_at: at(18, 19),
       viewer_sees_names: false,
@@ -387,7 +388,12 @@ describe("the marks in what has happened", () => {
       mark: { kind: "bid", event: "voted" },
       title: "The chapter voted to give Owen a bid",
       line: "Sunday",
-      vote: { nameId: "n1", locked: false, opensNames: false },
+      vote: {
+        nameId: "n1",
+        voteId: "v1",
+        locked: false,
+        opensNames: false,
+      },
     });
     expect(
       first({

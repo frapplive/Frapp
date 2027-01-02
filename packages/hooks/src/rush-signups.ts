@@ -113,6 +113,8 @@ export const RUSH_SIGNUPS_WORDS = {
   openSwitch: "Take sign-ups",
   questions: "Questions",
   codes: "Codes",
+  code: "Code",
+  codeGone: "This code was removed.",
   newCode: "New code",
   newCodeField: "Where it's for",
   newCodeHint:

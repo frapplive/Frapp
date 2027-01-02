@@ -186,7 +186,8 @@ export function useCouncilEventForm({
   editing: CouncilEventRow | null;
   /** The day picked on the calendar a new one was opened from. */
   day?: string;
-  onClose: () => void;
+  /** For a form that draws a way out of its own (`close`). */
+  onClose?: () => void;
   onSaved: (event: CouncilEventDetail) => void;
 }) {
   const client = useFrappClient();
@@ -277,7 +278,7 @@ export function useCouncilEventForm({
     /** Closing it, once any question about what was typed is answered. */
     close: () => {
       kept.drop();
-      onClose();
+      onClose?.();
     },
     restored: kept.restored,
     /** Back to what it opened as. */

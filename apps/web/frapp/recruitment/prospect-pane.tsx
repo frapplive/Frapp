@@ -32,6 +32,7 @@ import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "@repo/ui/web/button";
 import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { CardPress } from "@repo/ui/web/card-press";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -66,15 +67,14 @@ const WORDED_KINDS: ReadonlySet<RushProspectActionKind> = new Set([
 ]);
 
 /**
- * One prospect opened beside Recruitment's list (R14Prospect, #6457 steps
- * 3G3 to 3G5), the phone's `recruitment/prospect-screen.tsx` on web: their
- * card in their stage's color, whoever else may be them (`duplicate.tsx`),
- * their follow-up, what members say, how the chapter has been in touch, and
- * their details, in one column. The header holds the step to take next, with
- * the rest behind "..." (`rushProspectActions`). A mark is one press and asks
- * nothing, since its toast's Undo or another press takes it back
- * (`useRushMarks`). Invite to Frapp opens the app's own invite
- * (`InviteDialog`).
+ * One prospect, opened (R14Prospect, #6457 steps 3G3 to 3G5), the phone's
+ * `recruitment/prospect-screen.tsx` on web: their card in their stage's color,
+ * whoever else may be them (`duplicate.tsx`), their follow-up, what members
+ * say, how the chapter has been in touch, and their details, in one column.
+ * The header holds the step to take next, with the rest behind "..."
+ * (`rushProspectActions`). A mark is one press and asks nothing, since its
+ * toast's Undo or another press takes it back (`useRushMarks`). Invite to
+ * Frapp opens the app's own invite (`InviteDialog`).
  *
  * Every write keeps today's gates: the role's key (`access`), and a paid
  * write that is open (`usePaidWriteHold`). Under a hold the main move greys
@@ -88,8 +88,6 @@ export function ProspectPane({
   staleDays,
   today,
   onMove,
-  onClose,
-  back,
 }: {
   candidate: RushPipelineCandidate;
   stages: readonly RushStage[];
@@ -100,10 +98,9 @@ export function ProspectPane({
   today: string;
   /** The page's move request (it owns the closed-reason dialog). */
   onMove: RushProspectSideProps["onMove"];
-  onClose: () => void;
-  /** In a narrow window the pane takes the page, with the way back. */
-  back?: { to: string; onBack: () => void };
 }): JSX.Element {
+  // A window with room for one pane has none for the main action's words.
+  const narrow = usePaneFrame()?.room === false;
   const hold = usePaidWriteHold();
   const page = useRushProspectPage({
     candidate,
@@ -121,17 +118,11 @@ export function ProspectPane({
   const chapter = useCurrentChapter();
 
   return (
-    <Pane
-      width="fill"
-      className={back ? undefined : PROSPECT_WIDTH_CLASS}
-      aria-label={name}
-    >
+    <Pane aria-label={name}>
       <PaneHeader
-        compact={!back}
         // Their card under it says the name large.
-        titleHidden={!back}
+        titleHidden
         title={name}
-        back={back}
         action={
           main ? (
             <Button
@@ -140,10 +131,8 @@ export function ProspectPane({
               variant="main"
               unmet={main.unmet}
               pending={main.pending}
-              // Beside the board there is room for its words. In a phone's
-              // window there is none.
               foldsTo={
-                !back && WORDED_KINDS.has(main.kind) ? undefined : main.icon
+                !narrow && WORDED_KINDS.has(main.kind) ? undefined : main.icon
               }
               onClick={main.onSelect}
             />
@@ -157,7 +146,6 @@ export function ProspectPane({
               }))
             : undefined
         }
-        onClose={back ? undefined : onClose}
       />
       <PaneBody className="fr:gap-6">
         <div className="fr:flex fr:flex-col fr:gap-2.5">
@@ -185,9 +173,6 @@ export function ProspectPane({
     </Pane>
   );
 }
-
-/** As wide as its one column reads well: the board beside it takes the rest. */
-export const PROSPECT_WIDTH_CLASS = "fr:max-w-pane-narrow";
 
 function Quiet({ children }: { children: ReactNode }) {
   return <p className="fr:m-0 fr:text-body fr:text-text-muted">{children}</p>;
@@ -325,7 +310,11 @@ function ProspectRecord({
               onRetry={history.retry}
             />
           ) : history.status === "ready" ? (
-            <ProspectHistory items={history.items} />
+            <ProspectHistory
+              items={history.items}
+              // Only somebody who votes or runs votes can open one.
+              opensVotes={access.rate || access.runVote}
+            />
           ) : (
             <Skeleton label={WORDS.loading}>
               <SkeletonRow lead="none" />

@@ -111,6 +111,12 @@ export class RushCandidateBidVoteDto
 {
   @ApiProperty({ format: 'uuid' })
   name_id: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The vote it was settled in (`GET /v1/rush/bid-votes/{id}`).',
+  })
+  vote_id: string;
 }
 
 /** A prospect in a vote. */

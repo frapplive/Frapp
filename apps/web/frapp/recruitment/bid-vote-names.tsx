@@ -7,8 +7,11 @@ import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import { space } from "@repo/theme/tokens";
 import type { RushBidVoteAnswer } from "@repo/validation";
+import { bidVoteAddress } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { useRouter } from "@repo/ui/web/page-move";
 import { Popover } from "@repo/ui/web/popover";
 import { Tabs } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -122,15 +125,22 @@ function People({
 /** The same, from the button that asks for it. */
 export function BidVoteNamesPopover({
   nameId,
+  voteId,
   trigger,
   align,
 }: {
   nameId: string;
+  /** Away from the vote, the way to it. */
+  voteId?: string;
   trigger: ReactNode;
   align?: "start" | "center" | "end";
 }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
   return (
     <Popover
+      open={open}
+      onOpenChange={setOpen}
       trigger={trigger}
       label={WORDS.whoVoted}
       align={align}
@@ -138,6 +148,18 @@ export function BidVoteNamesPopover({
       padded={false}
     >
       <BidVoteNames nameId={nameId} />
+      {voteId ? (
+        <div className="fr:flex fr:border-t fr:border-line fr:px-4 fr:py-3">
+          <LinkButton
+            label={WORDS.openVote}
+            opens
+            onClick={() => {
+              setOpen(false);
+              router.push(bidVoteAddress(voteId));
+            }}
+          />
+        </div>
+      ) : null}
     </Popover>
   );
 }

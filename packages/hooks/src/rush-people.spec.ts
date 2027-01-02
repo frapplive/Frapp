@@ -113,6 +113,24 @@ describe("rushBoardLine", () => {
     });
   });
 
+  it("says how a vote on them went, over how long it has been quiet", () => {
+    expect(
+      line({
+        last_contact_on: "2026-11-10",
+        bid_votes: [
+          {
+            name_id: "n1",
+            vote_id: "v1",
+            result: "passed",
+            closed_at: `${TODAY}T12:00:00`,
+            viewer_sees_names: false,
+            names_seen_by: "nobody",
+          },
+        ],
+      }),
+    ).toEqual({ line: "Bid vote passed today", late: false });
+  });
+
   it("doesn't call someone quiet once a day is set to reach them", () => {
     expect(
       line({ last_contact_on: "2026-11-10", follow_up_on: "2026-11-30" }),

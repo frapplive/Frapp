@@ -115,6 +115,11 @@ const recruitment = view(() =>
     (page) => page.RecruitmentPage,
   ),
 );
+const recruitmentRecord = record(() =>
+  import("../recruitment/recruitment-record").then(
+    (page) => page.RecruitmentRecord,
+  ),
+);
 const photos = view(() =>
   import("../photos/photos-page").then((page) => page.PhotosPage),
 );
@@ -129,16 +134,33 @@ const suggestions = view(() =>
     (page) => page.SuggestionsPage,
   ),
 );
+const suggestionRecord = record(() =>
+  import("../suggestions/suggestion-record").then(
+    (page) => page.SuggestionRecord,
+  ),
+);
 const setup = view(() => import("./setup-page").then((page) => page.SetupPage));
 const chapters = view(() =>
   import("../council/chapters-page").then((page) => page.ChaptersPage),
 );
+const chapterRecord = record(() =>
+  import("../council/chapter-record").then((page) => page.ChapterRecord),
+);
 const councilCalendar = view(() =>
   import("../council/events-page").then((page) => page.CouncilEventsPage),
+);
+const councilEventRecord = record(() =>
+  import("../council/event-record").then((page) => page.CouncilEventRecord),
 );
 const councilRecruitment = view(() =>
   import("../council/recruitment-page").then(
     (page) => page.CouncilRecruitmentPage,
+  ),
+);
+
+const councilRecruitmentRecord = record(() =>
+  import("../council/recruitment-record").then(
+    (page) => page.CouncilRecruitmentRecord,
   ),
 );
 
@@ -198,18 +220,20 @@ const RECORDS: Readonly<
   "new-minutes": drawnBy(newMinutes),
   profile: drawnBy(profile),
   "member-points": drawnBy(memberPoints),
-  prospect: drawnBy(recruitment),
-  "bid-vote": drawnBy(recruitment),
-  candidate: drawnBy(councilRecruitment),
-  "recruiting-chapter": drawnBy(councilRecruitment),
-  "council-form": drawnBy(councilRecruitment),
-  "council-chapter": drawnBy(chapters),
-  "council-event": drawnBy(councilCalendar),
-  "edit-council-event": drawnBy(councilCalendar),
-  "new-council-event": drawnBy(councilCalendar),
-  suggestion: drawnBy(suggestions),
-  "edit-suggestion": drawnBy(suggestions),
-  "new-suggestion": drawnBy(suggestions),
+  prospect: drawnBy(recruitmentRecord),
+  "bid-vote": drawnBy(recruitmentRecord),
+  "signup-form": drawnBy(recruitmentRecord),
+  "signup-code": drawnBy(recruitmentRecord),
+  candidate: drawnBy(councilRecruitmentRecord),
+  "recruiting-chapter": drawnBy(councilRecruitmentRecord),
+  "council-form": drawnBy(councilRecruitmentRecord),
+  "council-chapter": drawnBy(chapterRecord),
+  "council-event": drawnBy(councilEventRecord),
+  "edit-council-event": drawnBy(councilEventRecord),
+  "new-council-event": drawnBy(councilEventRecord),
+  suggestion: drawnBy(suggestionRecord),
+  "edit-suggestion": drawnBy(suggestionRecord),
+  "new-suggestion": drawnBy(suggestionRecord),
   "whats-new": drawnBy(whatsNew),
 };
 

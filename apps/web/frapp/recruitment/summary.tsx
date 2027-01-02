@@ -14,6 +14,7 @@ import { faceInitials, formatRushRatingAverage } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
+import { prospectAddress } from "../shell/pages";
 import { SectionHeader } from "@repo/ui/web/section-header";
 
 /** A stage's bar, as a share of the fullest stage's. */
@@ -42,7 +43,7 @@ export function RecruitmentSummary({
   staleDays,
   today,
   viewResults,
-  onOpen,
+  openId,
 }: {
   stages: readonly RushStage[];
   candidates: readonly RushPipelineCandidate[];
@@ -51,7 +52,8 @@ export function RecruitmentSummary({
   /** `YYYY-MM-DD` on this device. */
   today: string;
   viewResults: boolean;
-  onOpen: (candidate: RushPipelineCandidate) => void;
+  /** The prospect open over the page. */
+  openId: string | null;
 }) {
   const dashboard = rushDashboard(stages, candidates, {
     viewerId,
@@ -126,7 +128,8 @@ export function RecruitmentSummary({
                     ) : undefined
                   }
                   title={row.display_name}
-                  onOpen={candidate ? () => onOpen(candidate) : undefined}
+                  href={candidate ? prospectAddress(row.id) : undefined}
+                  current={row.id === openId}
                   trailing={
                     <span className="fr:text-meta fr:text-text-muted">
                       <Rating
