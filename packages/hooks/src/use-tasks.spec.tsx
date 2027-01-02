@@ -27,6 +27,11 @@ import {
 import { activityKeys } from "./use-activity";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
+const place = vi.hoisted(() => ({ kind: "chapter" }));
+vi.mock("./tenant-kind", () => ({
+  useServesChapterFeatures: () => place.kind === "chapter",
+}));
+
 /**
  * The optimistic task writes live in the shared hooks (#560), so the task
  * page, the chat card and the phone all get one behaviour.
@@ -963,6 +968,16 @@ describe("useOwnOpenTasks (#8448)", () => {
       invalidateTask(queryClient, CHAPTER, TASK);
     });
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks for nothing in a council, which has no tasks", () => {
+    place.kind = "council";
+    const GET = vi.fn();
+    renderHook(() => useOwnOpenTasks(), {
+      wrapper: createWrapper({ GET }, createTestQueryClient()),
+    });
+    place.kind = "chapter";
+    expect(GET).not.toHaveBeenCalled();
   });
 
   it("reads where the minutes' tasks stand again once one of them changes", async () => {

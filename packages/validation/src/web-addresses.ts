@@ -166,7 +166,8 @@ export const WEB_ADDRESS_PARAMS = {
     code: "code",
     form: "form",
   },
-  // A council's Recruitment (#8788): a candidate or a chapter at its side.
+  // A council's Recruitment (#8788): a candidate or a chapter at its side,
+  // and `view=chapters`, the same people by chapter.
   // `season` is the season it is read in, once one is picked by name, and
   // `form=1` is the council's own sign-up form (#8802), a page by itself.
   councilRecruitment: {
@@ -174,9 +175,11 @@ export const WEB_ADDRESS_PARAMS = {
     chapter: "chapter",
     season: "season",
     form: "form",
+    view: "view",
   },
-  // A council's Chapters (#8307): one of them beside the list (#9148).
-  councilChapters: { chapter: "chapter" },
+  // A council's Chapters (#8307): one of them beside the list (#9148), and
+  // `view=officers`, who to write to in each (#8921).
+  councilChapters: { chapter: "chapter", view: "view" },
   // A council's Calendar (#8909): an event at its side, one chapter's people
   // at that event, the event's Edit (`edit=1`), and the day a new one is for
   // (`?new=1&day=`).
@@ -197,8 +200,9 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     panel: "panel",
   },
-  // `entry` is one of your service entries, over your hours.
-  profile: { open: "open", entry: "entry" },
+  // `entry` is one of your service entries, over your hours. `field` is the
+  // form of one of your chapter's own fields, by its id, or of your nickname.
+  profile: { open: "open", entry: "entry", field: "field" },
   // A part of posted minutes, in their own pane (`&part=transcript`).
   meetings: { part: "part" },
   // The reports waiting on one channel, beside its conversation.
@@ -414,7 +418,7 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
       [P.councilRecruitment.candidate]: "candidate",
       [P.councilRecruitment.season]: "season",
     },
-    implied: [P.councilRecruitment.chapter],
+    implied: [P.councilRecruitment.chapter, P.councilRecruitment.view],
   },
   {
     when: [P.councilRecruitment.chapter],
@@ -423,21 +427,36 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
       [P.councilRecruitment.chapter]: "chapter",
       [P.councilRecruitment.season]: "season",
     },
+    implied: [P.councilRecruitment.view],
   },
   {
     when: [P.councilRecruitment.form],
     pathname: "/council-form",
     params: {},
-    implied: [P.councilRecruitment.form],
+    implied: [P.councilRecruitment.form, P.councilRecruitment.view],
+  },
+  {
+    when: [P.councilRecruitment.view],
+    pathname: "/council-recruitment",
+    params: { [P.councilRecruitment.view]: "view" },
   },
 ];
 
-/** One of a council's chapters (#9148), beside its list or pushed over it. */
+/**
+ * One of a council's chapters (#9148), beside its list or pushed over it, and
+ * the list of their officers.
+ */
 const COUNCIL_CHAPTER_SCREENS: readonly FrappAddress[] = [
   {
     when: [P.councilChapters.chapter],
     pathname: "/council-chapter",
     params: { [P.councilChapters.chapter]: "chapter" },
+    implied: [P.councilChapters.view],
+  },
+  {
+    when: [P.councilChapters.view],
+    pathname: "/council-chapters",
+    params: { [P.councilChapters.view]: "view" },
   },
 ];
 
@@ -923,19 +942,21 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/profile",
     params: Object.values(P.profile),
-    ids: [P.profile.entry],
+    ids: [P.profile.entry, P.profile.field],
     // Your Profile tab, on the tab `?open=` names (3D7, #7439).
     frapp: [
       {
         when: [],
         pathname: "/profile",
         params: { [P.profile.open]: P.profile.open },
-        implied: [P.profile.entry],
+        implied: [P.profile.entry, P.profile.field],
       },
     ],
     frappMissing: {
       [P.profile.entry]:
         "An entry opens over your hours there, and a link to one opens the hours.",
+      [P.profile.field]:
+        "A field is changed in a dialog over your Profile there, and a link to one opens your Profile.",
     },
     phone: [{ pathname: "/you" }],
   },

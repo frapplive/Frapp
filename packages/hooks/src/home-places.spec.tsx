@@ -17,6 +17,11 @@ import { useNeedsYouState } from "./needs-you";
 import { useNowOrNextState } from "./now-or-next";
 import { createHookWrapper } from "./test-utils";
 
+vi.mock("./tenant-kind", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./tenant-kind")>()),
+  useServesChapterFeatures: () => true,
+}));
+
 /** Each read answers when the test says, by its path. */
 const answers = new Map<string, (answer: unknown) => void>();
 const GET = vi.fn(

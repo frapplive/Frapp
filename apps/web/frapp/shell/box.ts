@@ -1,6 +1,7 @@
 import { useCallback, useContext, useSyncExternalStore } from "react";
 import type { LogHoursDraft } from "@repo/hooks/profile-records";
 import type { OutsidePersonOf } from "@repo/hooks/other-chapters";
+import type { KnownOutsidePerson } from "@repo/hooks/other-chapters-view";
 import type { AddressedBox } from "./opens-as";
 import { PaneKeyContext } from "./use-address";
 
@@ -46,6 +47,8 @@ export type PersonBox = {
   chapterId?: string;
   /** The request from them that it was opened from (`outside-card.tsx`). */
   request?: { id: string; onAnswered: () => void };
+  /** What the list it was opened from already says of them. */
+  known?: KnownOutsidePerson;
   /** `null` from a link, until the Directory says where they are in it. */
   anchor: Anchor | null;
   side: CardSide;
@@ -154,7 +157,9 @@ export function useOpenCard(): { userId: string; side: CardSide } | null {
 
 /** Who a card is for, and the name, face or row it hangs from. */
 export type PersonToOpen = Partial<Pick<OutsidePersonOf, "chapterId">> &
-  Pick<PersonBox, "userId" | "request" | "side"> & { anchor: HTMLElement };
+  Pick<PersonBox, "userId" | "request" | "known" | "side"> & {
+    anchor: HTMLElement;
+  };
 
 /** Opens someone's card from what was pressed, in the page this is called in. */
 export function useOpenPerson(): (person: PersonToOpen) => void {

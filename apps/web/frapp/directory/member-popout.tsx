@@ -40,6 +40,7 @@ function Card({
   userId,
   chapterId,
   request,
+  known,
   anchor,
   side,
 }: PersonBox & { anchor: NonNullable<PersonBox["anchor"]> }) {
@@ -89,6 +90,7 @@ function Card({
           of={{ userId, chapterId }}
           onClose={closeBox}
           request={request}
+          known={known}
         />
       ) : (
         <ChapterCard key={userId} userId={userId} />

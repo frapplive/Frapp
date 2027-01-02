@@ -103,6 +103,7 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   notJoined: "Not joined",
   // The season
   season: "season",
+  seasonLabel: "Season",
   seasons: "Seasons",
   newSeason: "New season",
   editSeason: "Edit dates",

@@ -79,6 +79,7 @@ export function CouncilOfficers({
                 key={row.key}
                 userId={row.userId}
                 chapterId={row.chapter.id}
+                known={row}
                 lead={
                   <Face
                     size="medium"

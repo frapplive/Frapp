@@ -56,7 +56,10 @@ const Shell = () => {
   return null;
 };
 
-function draw(request?: ComponentProps<typeof OutsideCard>["request"]) {
+function draw(
+  request?: ComponentProps<typeof OutsideCard>["request"],
+  known?: ComponentProps<typeof OutsideCard>["known"],
+) {
   const client = createFrappClient({
     baseUrl: "https://api.test",
     getAuthToken: () => "token",
@@ -81,6 +84,7 @@ function draw(request?: ComponentProps<typeof OutsideCard>["request"]) {
           of={{ userId: "kai", chapterId: "delta" }}
           onClose={page.onClose}
           request={request}
+          known={known}
         />
       ) : (
         <p>At {address}</p>
@@ -137,6 +141,59 @@ describe("the card of someone at another chapter", () => {
     expect(more()).toBeNull();
     // Read for the chapter they were met at.
     expect(page.asked).toContain("GET /v1/other-chapters/delta/people/kai");
+  });
+
+  describe("opened from a list of officers", () => {
+    const listed = {
+      name: "Kai Reyes",
+      title: "Rush Chair",
+      chapter: {
+        id: "delta",
+        name: "Delta Nu Rho",
+        mark_text: "ΔΝΡ",
+        color: "#1e3a8a",
+      },
+      email: "kai@example.com",
+      shared: true,
+    };
+    const refused = () => {
+      page.answer = () => Response.json({ statusCode: 404 }, { status: 404 });
+    };
+
+    it("says what the list does where the two can't chat, and no Message", async () => {
+      refused();
+      draw(undefined, listed);
+      await theirs();
+      expect(screen.getByText("Delta Nu Rho")).toBeInTheDocument();
+      expect(screen.getByText("Rush Chair")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /kai@example/ })).toHaveAttribute(
+        "href",
+        "mailto:kai@example.com",
+      );
+      expect(
+        screen.getByRole("button", { name: "Copy email" }),
+      ).toBeInTheDocument();
+      expect(message()).toBeNull();
+      expect(more()).toBeNull();
+      expect(screen.queryByText(SHARED_NOT_FOUND_REFUSAL)).toBeNull();
+    });
+
+    it("says why there is no address where they keep it back", async () => {
+      refused();
+      draw(undefined, { ...listed, email: "Email not shared", shared: false });
+      await theirs();
+      expect(screen.getByText("Email not shared")).toBeInTheDocument();
+      expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Copy email" })).toBeNull();
+    });
+
+    it("is their own card, with Message, where they can", async () => {
+      draw(undefined, listed);
+      await theirs();
+      expect(screen.getByText("President")).toBeInTheDocument();
+      expect(message()).not.toBeNull();
+      expect(screen.queryByText("kai@example.com")).toBeNull();
+    });
   });
 
   it("puts them in New message where there is no conversation yet", async () => {

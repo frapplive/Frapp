@@ -20,14 +20,14 @@ import {
   PHONE_INVALID_MESSAGE,
 } from "@repo/validation";
 import { Toaster } from "@repo/ui/web/toast";
-import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { ProfilePage } from "./profile-page";
 
 /**
  * Your own Profile (#6454, 3D5; R9bBeside, R9bStatus, R9bEdit, R9bLeave,
  * R9bDraft, R9bPhones): status under your name, Edit profile behind "...",
- * a missing fact reads Add, Save sends only what changed, Cancel with a
- * change asks first and names it, and leaving keeps the draft.
+ * a missing fact reads Add, Save sends only what changed, the X with a
+ * change asks first and names it, and leaving any other way keeps the draft.
  */
 
 const state = vi.hoisted(() => ({
@@ -181,15 +181,35 @@ const Providers = ({ children }: { children: ReactNode }) => (
 );
 
 /** Your Profile, as a link opens it: at the side of the Directory. */
-function open(overrides: Record<string, unknown> = {}) {
+function open(overrides: Record<string, unknown> = {}, at = "/profile") {
   state.dir = dir(overrides);
   return inShell({
-    at: "/profile",
+    at,
     wrapper: Providers,
     draw: ({ address }) =>
       address.startsWith("/profile") ? <ProfilePage /> : <p>At {address}</p>,
   });
 }
+
+/** The ways out of a form that go to your Profile, asking nothing. */
+const WAYS_BACK: [string, () => Promise<unknown>][] = [
+  ["Back", goBack],
+  [
+    "Escape",
+    () => {
+      // A field keeps it while something is typed there.
+      (document.activeElement as HTMLElement).blur();
+      return userEvent.keyboard("{Escape}");
+    },
+  ],
+  [
+    "its arrow",
+    () => userEvent.click(screen.getByRole("button", { name: /^Back to/ })),
+  ],
+];
+const closeIt = () =>
+  userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+const yourPage = () => screen.findByRole("heading", { name: "Maya Kim" });
 
 beforeEach(() => {
   state.me = { ...MAYA };
@@ -589,14 +609,15 @@ describe("Edit profile", () => {
     );
     const { user } = await edit();
     const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription("Nothing changed");
     await user.type(screen.getByLabelText("Major"), " and Economics");
-    expect(save).toBeEnabled();
+    expect(save).not.toHaveAccessibleDescription();
     await user.click(save);
     // It waits for the save, then goes.
     expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
     await act(async () => land());
-    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    await yourPage();
+    expect(shown().address).toBe("/profile");
   });
 
   it("stays open on a failed save, and Try again sends what it says by then", async () => {
@@ -729,7 +750,7 @@ describe("Edit profile", () => {
     await user.type(screen.getByLabelText("Major"), "{Backspace}");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.save).not.toHaveBeenCalled();
-    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    await yourPage();
   });
 
   it("closing the tab asks only while something would be lost", async () => {
@@ -763,10 +784,10 @@ describe("Edit profile", () => {
     expect(screen.getByText("Your name can't be empty.")).toBeTruthy();
   });
 
-  it("Cancel with a change asks first, naming it; Keep editing keeps it", async () => {
+  it("its X with a change asks first, naming it; Keep editing keeps it", async () => {
     const { user } = await edit();
     await user.type(screen.getByLabelText("Major"), " and Economics");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeIt();
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Discard your changes?")).toBeTruthy();
     expect(
@@ -778,9 +799,9 @@ describe("Edit profile", () => {
     expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
       "Computer Science and Economics",
     );
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeIt();
     await user.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    await waitFor(() => expect(shown().address).toBe("/members"));
     // Thrown away, not kept: Profile no longer opens on it.
     cleanup();
     open();
@@ -788,11 +809,63 @@ describe("Edit profile", () => {
     expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
   });
 
-  it("Cancel with nothing changed just leaves", async () => {
+  it.each(WAYS_BACK)(
+    "%s goes to your Profile, and keeps what was typed",
+    async (_way, leave) => {
+      const { user } = await edit();
+      expect(shown().address).toBe("/profile?open=edit");
+      await user.type(screen.getByLabelText("Major"), " and Economics");
+      await leave();
+      await yourPage();
+      expect(shown()).toMatchObject({
+        address: "/profile",
+        over: { address: "/members" },
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.click(
+        screen.getByRole("button", { name: "Profile settings" }),
+      );
+      await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
+      expect(screen.getByText("Draft restored")).toBeTruthy();
+      expect(screen.getByLabelText("Major")).toHaveValue(
+        "Computer Science and Economics",
+      );
+    },
+  );
+
+  it("goes to your Profile from a link straight to it", async () => {
+    open({}, "/profile?open=edit");
+    await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
+    await yourPage();
+    expect(shown().address).toBe("/profile");
+  });
+
+  it("goes to your Profile from a draft it opened on, and stays there", async () => {
+    const { user, view } = await edit();
+    await user.type(screen.getByLabelText("Major"), "s");
+    view.unmount();
+    open();
+    expect(screen.getByText("Draft restored")).toBeTruthy();
+    await goBack();
+    await yourPage();
+    expect(screen.queryByText("Draft restored")).toBeNull();
+  });
+
+  it("left while it saves, closes nothing else, and says a failure", async () => {
+    let refuse: (error: unknown) => void = () => {};
+    state.save.mockReturnValueOnce(
+      new Promise((_resolve, reject) => (refuse = reject)),
+    );
     const { user } = await edit();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+    render(<Toaster />);
+    await user.type(screen.getByLabelText("Major"), "s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await goBack();
+    await act(async () => refuse({ statusCode: 403, message: "No" }));
+    expect(
+      await screen.findByText(new RegExp(OWN_PROFILE_WORDS.saveFailed)),
+    ).toBeTruthy();
+    expect(shown().address).toBe("/profile");
   });
 
   it("leaving keeps the draft: coming back reopens it with Draft restored", async () => {
@@ -1069,7 +1142,36 @@ describe("your More details (#7898 row 3)", () => {
     ).toEqual(["S", "M", "L"]);
   });
 
-  it("can't be left while it is saving, and asks before typed words go", async () => {
+  it.each(WAYS_BACK)(
+    "%s goes from one's form to your Profile, and keeps what was typed",
+    async (_way, leave) => {
+      const user = userEvent.setup();
+      state.fields = FIELDS;
+      state.nickname = { shown: true, value: null };
+      open();
+      for (const [row, label] of [
+        ["Allergies: Add", "Allergies"],
+        ["Nickname: Add", "Nickname"],
+      ] as const) {
+        await user.click(screen.getByRole("button", { name: row }));
+        await user.type(screen.getByRole("textbox", { name: label }), "Mint");
+        await leave();
+        await yourPage();
+        expect(shown().address).toBe("/profile");
+        await user.click(screen.getByRole("button", { name: row }));
+        expect(screen.getByText("Draft restored")).toBeTruthy();
+        expect(screen.getByRole("textbox", { name: label })).toHaveValue(
+          "Mint",
+        );
+        await user.click(screen.getByRole("button", { name: "Discard" }));
+        expect(screen.getByRole("textbox", { name: label })).toHaveValue("");
+        await leave();
+        await yourPage();
+      }
+    },
+  );
+
+  it("waits for its save, and its X asks before typed words go", async () => {
     const user = userEvent.setup();
     state.fields = FIELDS;
     let finish = () => {};
@@ -1084,11 +1186,11 @@ describe("your More details (#7898 row 3)", () => {
       screen.getByRole("textbox", { name: "Allergies" }),
       "Peanuts",
     );
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeIt();
     const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
     await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Allergies" })).toBeTruthy();
     finish();
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Allergies" })).toBeNull(),
@@ -1130,7 +1232,7 @@ describe("your More details (#7898 row 3)", () => {
     await user.type(screen.getByRole("textbox", { name: "Nickname" }), "Mayk");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.saveNickname).toHaveBeenCalledWith("Mayk");
-    expect(screen.queryByRole("heading", { name: "Nickname" })).toBeNull();
+    await yourPage();
   });
 
   it("keeps the form open with the line a refused nickname gets", async () => {

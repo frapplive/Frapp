@@ -9,10 +9,12 @@ import {
   councilDuplicatesLine,
   councilSeasonOpen,
   councilStats,
+  type CouncilRecruitmentView,
   type CouncilSeason,
 } from "@repo/hooks/council-recruitment";
 import { isCouncilRecruitmentOff } from "@repo/hooks/use-council-recruitment";
 import { useCouncilRecruitmentList } from "@repo/hooks/use-council-recruitment-page";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { useNowDate } from "@repo/hooks/use-now";
 import { AtInset } from "@repo/ui/phone/edge";
 import { WarnStrip } from "@repo/ui/phone/warn-strip";
@@ -57,11 +59,21 @@ import { CouncilCompareSheet, SeasonSheet } from "./recruitment-sheets";
  * scrolls. The list as a spreadsheet stays on web, where one is opened. While
  * a season is open, Share form floats at the foot (`form-screen.tsx`).
  */
-export function CouncilRecruitmentScreen() {
+export function CouncilRecruitmentScreen({
+  opensOn,
+}: {
+  /** The view a link names; with none, the one it was left on. */
+  opensOn?: CouncilRecruitmentView;
+} = {}) {
   const nav = useShellNav();
   const { access } = useShellAccess();
   const page = useCouncilRecruitmentList(access);
-  const { data, season, ended, manage, view } = page;
+  const { data, season, ended, manage } = page;
+  const [view, setView] = useKeptView<CouncilRecruitmentView>(
+    "council-recruitment:view",
+    "candidates",
+    opensOn,
+  );
   const [editing, setEditing] = useState<CouncilSeason | "new" | null>(null);
   const [comparing, setComparing] = useState(false);
   const rows = useDrawnRows("council-recruitment");
@@ -239,7 +251,7 @@ export function CouncilRecruitmentScreen() {
                 label={WORDS.views}
                 views={VIEWS}
                 value={view}
-                onChange={page.setView}
+                onChange={setView}
                 filter={
                   people && view === "candidates"
                     ? { rows: page.filters }

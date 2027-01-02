@@ -47,6 +47,7 @@ import {
   JoinedByChapter,
 } from "./recruitment-tables";
 import { councilRecruitmentTrouble } from "./recruitment-trouble";
+import { useCouncilView } from "./use-council-view";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const PARAMS = WEB_ADDRESS_PARAMS.councilRecruitment;
@@ -79,6 +80,10 @@ export function CouncilRecruitmentPage() {
   const { title } = shellPage(PAGE_PATHS.councilRecruitment);
   const { access } = useShellAccess();
   const page = useCouncilRecruitmentList(access, params.get(PARAMS.season));
+  const [view, setView] = useCouncilView<CouncilRecruitmentView>(
+    PARAMS.view,
+    VIEWS,
+  );
   const {
     allowed,
     manage,
@@ -89,8 +94,6 @@ export function CouncilRecruitmentPage() {
     ended,
     term,
     seasons,
-    view,
-    setView,
     query,
     setQuery,
     sort,

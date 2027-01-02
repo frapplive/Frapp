@@ -15,7 +15,6 @@ import {
   councilSeasonEnded,
   councilSorted,
   type CouncilRecruitmentPicks,
-  type CouncilRecruitmentView,
   type CouncilSort,
 } from "./council-recruitment";
 import { useChatOnly } from "./chapter-gates";
@@ -85,17 +84,13 @@ export function useCouncilRecruitmentSeason(
   };
 }
 
-/** The list itself: its view, search, filters, sort, and what they leave. */
+/** The list itself: its search, filters, sort, and what they leave. */
 export function useCouncilRecruitmentList(
   access: ShellAccess,
   linked?: string | null,
 ) {
   const page = useCouncilRecruitmentSeason(access, linked);
   const { manage, ended } = page;
-  const [view, setView] = useKeptView<CouncilRecruitmentView>(
-    "council-recruitment:view",
-    "candidates",
-  );
   const [query, setQuery] = useKeptView("council-recruitment:search", "");
   const [picks, setPicks] = useKeptView<CouncilRecruitmentPicks>(
     "council-recruitment:filters",
@@ -117,8 +112,6 @@ export function useCouncilRecruitmentList(
   return {
     ...page,
     data,
-    view,
-    setView,
     query,
     setQuery,
     sort,

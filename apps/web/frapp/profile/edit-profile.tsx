@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   BIRTHDAY_MONTH_OPTIONS,
@@ -30,24 +30,18 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
-import {
-  actionFailure,
-  type ActionFailure,
-  useFailureToast,
-} from "@repo/ui/web/failure-toast";
-import { toast } from "@repo/ui/web/toast";
-import {
-  DraftRestored,
-  useLeaveWarning,
-  useUnsavedGuard,
-} from "@repo/ui/web/unsaved-guard";
+import { actionFailure, type ActionFailure } from "@repo/ui/web/failure-toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
+import { useLeaveWarning, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { FormRow, RowProblem, TypeRow } from "@repo/ui/web/form-row";
-import { EditFrame } from "./edit-frame";
+import { EditFrame, type ProfileLevel } from "./edit-frame";
 import type { PhotoChange } from "./photo-change";
 
+const TRACK = "edit-profile: save";
+
 /**
- * Edit profile, in the same pane as your Profile (R9bEdit): Cancel and Save
- * in the header, then your photo, name (or while the chapter sets it a plain
+ * Edit profile, in the same pane as your Profile (R9bEdit): Save in the
+ * header, then your photo, name (or while the chapter sets it a plain
  * fact with a lock) and bio on one card, and a row for each of the rest: how
  * you are reached and your birthday, then your major and graduating year, and
  * from that year on your city and company (the shared
@@ -57,10 +51,11 @@ import type { PhotoChange } from "./photo-change";
  * `useOwnProfileForm`'s, which the phone's Edit runs too.
  *
  * Never lose work (R9bLeave, R9bDraft):
- * - Cancel or the X with a change asks "Discard your changes?" and names
- *   what changed: Keep editing, or Discard.
- * - Leaving any other way (another page, Back) keeps the draft, and
- *   Profile reopens on it with "Draft restored · Discard". The draft is
+ * - The X with a change asks "Discard your changes?" and names what changed:
+ *   Keep editing, or Discard.
+ * - Leaving any other way (its arrow, Escape, Back, another page) keeps the
+ *   draft, and it opens on it with "Draft restored · Discard", as Profile
+ *   itself does when it is opened with one waiting. The draft is
  *   rebased over a profile that changed meanwhile, field by field.
  * - Closing the tab with a change asks the browser's own question, because
  *   a kept draft lives only as long as the tab.
@@ -69,13 +64,13 @@ export function EditProfile({
   profile,
   focus,
   photo,
-  onClose,
+  level,
 }: {
   profile: OwnProfile;
   /** The field an Add opened it on. */
   focus: string | null;
   photo: PhotoChange;
-  onClose: () => void;
+  level: ProfileLevel;
 }) {
   const form = useOwnProfileForm(profile, { toast });
   const { draft, set, problemOn, unsaved } = form;
@@ -89,29 +84,32 @@ export function EditProfile({
   // Closing the tab drops a kept draft with it.
   useLeaveWarning(unsaved !== undefined);
 
-  const cancel = () =>
-    guard.attempt(() => {
-      form.abandon();
-      onClose();
-    });
-
   const [failure, setFailure] = useState<ActionFailure | null>(null);
+  // Left while it saves, its answer moves nothing and is said all the same.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   // The pane stays, waiting, until the save lands.
   const submit = () =>
     form.submit({
-      unchanged: onClose,
+      unchanged: level.done,
       send: (patch) => {
         setFailure(null);
         form.save(patch, {
-          saved: onClose,
-          failed: (error, line) => setFailure(actionFailure(error, line)),
+          saved: () => {
+            if (open.current) level.done();
+          },
+          failed: (error, line) => {
+            if (open.current) setFailure(actionFailure(error, line));
+            else errorToast({ line, track: `${TRACK}: failed` });
+          },
         });
       },
     });
-  useFailureToast(failure, {
-    track: "edit-profile: not saved",
-    retry: submit,
-  });
 
   const faces = useMemberDisplayNames();
   const name = profile.displayName ?? "";
@@ -120,18 +118,17 @@ export function EditProfile({
   return (
     <EditFrame
       title={WORDS.editTitle}
+      track={TRACK}
       saving={form.saving}
-      savable={form.savable}
-      onCancel={cancel}
+      unmet={form.savable ? null : WORDS.nothingChanged}
+      back={level.back}
+      guard={guard}
+      restored={form.restored}
+      onDiscard={form.startOver}
+      failure={failure}
       onSave={submit}
-      after={
-        <>
-          {photo.input}
-          {guard.dialog}
-        </>
-      }
+      after={photo.input}
     >
-      {form.restored ? <DraftRestored onDiscard={form.startOver} /> : null}
       <Group role="group" aria-label={WORDS.name}>
         <div className="fr:flex fr:items-center fr:gap-4 fr:px-control-inset fr:py-4">
           <Menu

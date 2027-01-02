@@ -14,8 +14,9 @@ import {
   EMPTY_PLACES,
   nothingMatchesLine,
 } from "@repo/validation";
-import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { readBox } from "../shell/box";
+import { partsOf } from "../shell/opens-as";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
@@ -183,7 +184,7 @@ const draw = (at = "/chapters", form?: "narrow") => {
     form,
     draw: ({ address }) => {
       if (address.startsWith("/chapters?chapter=")) return <ChapterRecord />;
-      if (address === "/chapters") return <ChaptersPage />;
+      if (partsOf(address).pathname === "/chapters") return <ChaptersPage />;
       return (
         <Pane>
           <PaneHeader title={address} />
@@ -825,7 +826,29 @@ describe("a council's Officers (#8921)", () => {
       kind: "person",
       userId: "u1",
       chapterId: "chapter-2",
+      // What the row says goes with it: the two may not be able to chat.
+      known: {
+        name: "Jordan Ellis",
+        title: "Archon",
+        chapter: { name: "Northfield" },
+        email: "jordan@example.com",
+        shared: true,
+      },
     });
+  });
+
+  it("is a step in the address, which a link opens and Back takes off", async () => {
+    state.council = approved;
+    const on = () => screen.getByRole("tab", { selected: true }).textContent;
+    const link = draw("/chapters?view=officers");
+    expect(on()).toBe("Officers");
+    link.unmount();
+    draw();
+    await userEvent.click(screen.getByRole("tab", { name: "Officers" }));
+    expect(shown().address).toBe("/chapters?view=officers");
+    await goBack();
+    expect(shown().address).toBe("/chapters");
+    expect(on()).toBe("Chapters");
   });
 
   it("is not there for a delegate, or before Frapp approves the council", () => {
