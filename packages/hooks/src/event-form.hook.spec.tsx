@@ -481,7 +481,35 @@ describe("useNewEventForm", () => {
     expect(stage).toHaveBeenCalledWith(null);
   });
 
-  it("drops an unseeded edit draft on close but keeps a seeded draft", () => {
+  it("asks before it closes on what was typed over a suggestion's event, then drops it", () => {
+    const open = () =>
+      renderHook(() =>
+        useNewEventForm({
+          seed: {
+            key: "suggestion:s1",
+            draft: validDraft({ name: "Book the DJ" }),
+          },
+          fromCard: false,
+          viewerId: "u-1",
+          grants: ALLOW_ALL,
+          onClose: vi.fn(),
+          toast: vi.fn(),
+          report: vi.fn(),
+          lineTrack: "event-form: line",
+        }),
+      );
+    const { result, unmount } = open();
+    expect(result.current.changed).toBe(false);
+    act(() =>
+      result.current.update({ ...result.current.draft, name: "Formal" }),
+    );
+    expect(result.current.changed).toBe(true);
+    act(() => result.current.close());
+    unmount();
+    expect(open().result.current.draft.name).toBe("Book the DJ");
+  });
+
+  it("drops an unseeded edit draft on close but keeps a card's draft", () => {
     const onCloseEdit = vi.fn();
     const editing = validDraft({ name: "Waiting card" });
     const editingHook = renderHook(() =>

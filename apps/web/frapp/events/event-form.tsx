@@ -154,7 +154,7 @@ export function NewEventPane({
   template?: EventFormTemplateOpening;
   /**
    * Filled in from a suggested task (#8159): its event as the form's draft,
-   * kept under the suggestion's own key, so closing it keeps what was typed.
+   * kept under the suggestion's own key. Closing it asks, as New event does.
    */
   seed?: { draft: EventFormDraft; key: string };
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */

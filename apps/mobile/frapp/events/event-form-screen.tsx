@@ -178,14 +178,15 @@ export function NewEventScreen({
   onCreated?: (eventId: string | null, name: string) => void;
   /**
    * Opened from an Ask card's Edit (#7367), as web's `NewEventPane`: the
-   * card's event as the draft, kept under the card's own key, and Cancel
-   * keeps what was typed for the next Edit.
+   * card's event as the draft, kept under the card's own key, and its
+   * Cancel keeps what was typed for the next Edit.
    */
   seed?: { draft: EventFormDraft; key: string };
   /**
    * Where a seeded form comes from: an Ask card's Edit (`card`), or a
    * suggested task's Create event (`screen`, #8159), which is New event
-   * itself, filled in. Either way the draft is kept under the seed's key.
+   * itself, filled in, whose close asks before it drops what was typed.
+   * Either way the draft is kept under the seed's key.
    */
   seedIn?: "card" | "screen";
 }) {

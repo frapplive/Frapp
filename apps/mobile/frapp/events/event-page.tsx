@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
 import {
+  eventMinutesRead,
   useEventMinutes,
   useEventMinutesComing,
   useMinutesPeople,
@@ -200,8 +201,7 @@ export function EventScreen({
   };
   // A link to People goes on to its page where there are minutes here
   // already, never for some that land under someone reading.
-  const minutesRead =
-    minutes.status === "none" ? !minutes.reading : minutes.status !== "loading";
+  const minutesRead = eventMinutesRead(minutes);
   const peopleAsked = useRef(openOnPeople);
   useEffect(() => {
     if (!minutesRead || !peopleAsked.current) return;
