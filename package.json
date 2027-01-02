@@ -68,14 +68,14 @@
     "@vitest/coverage-v8": "4.1.12",
     "concurrently": "^10.1.0",
     "dependency-cruiser": "^18.9.1",
-    "jscpd": "^5.4.4",
+    "jscpd": "^5.5.0",
     "jsdom": "^31.2.0",
-    "knip": "^6.57.0",
+    "knip": "^6.59.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.3",
     "sharp": "0.35.6",
-    "squawk-cli": "2.75.0",
-    "turbo": "^2.11.17",
+    "squawk-cli": "2.77.0",
+    "turbo": "^2.11.18",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "overrides": {
