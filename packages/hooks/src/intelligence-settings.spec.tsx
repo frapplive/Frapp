@@ -201,15 +201,18 @@ describe("useIntelligenceSettings", () => {
       await waitFor(() => expect(result.current.status).toBe("ready"));
     });
 
-    it("is offline for a read that failed while the connection was down", async () => {
+    it("is offline for a read that failed while the connection was down, and read again once it is back", async () => {
       api.consent.mockRejectedValue(new TypeError("Failed to fetch"));
       const { result, rerender } = draw({ isOffline: true });
       await waitFor(() => expect(result.current.status).toBe("offline"));
       expect(result.current.failed).toBeNull();
-      // Back, and still not read: it can be tried again.
+      expect(api.consent).toHaveBeenCalledTimes(1);
+      let answer!: (value: unknown) => void;
+      api.consent.mockReturnValue(new Promise((resolve) => (answer = resolve)));
       rerender({ isOffline: false });
-      expect(result.current.status).toBe("error");
-      expect(result.current.failed).not.toBeNull();
+      expect(api.consent).toHaveBeenCalledTimes(2);
+      await act(async () => answer(consent("yes")));
+      await waitFor(() => expect(result.current.status).toBe("ready"));
     });
   });
 
@@ -236,11 +239,10 @@ describe("useIntelligenceSettings", () => {
       },
     );
 
-    it("stays when how many are on can't be read", async () => {
+    it("stays when how many are on can't be read, with a dash", async () => {
       api.switches.mockResolvedValue(refused(500));
       const { result } = await drawReady({ permissions: ["*"] });
-      await waitFor(() => expect(api.switches).toHaveBeenCalled());
-      expect(result.current.chapter).toMatchObject({ value: null });
+      await waitFor(() => expect(result.current.chapter?.value).toBe("—"));
     });
 
     it("is never in a council, whose routes refuse the switches", async () => {
@@ -294,6 +296,22 @@ describe("useIntelligenceSettings", () => {
       expect(toast).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ line: "Deleted 3 threads" }),
       );
+    });
+
+    it("waits for the connection, in its question", async () => {
+      const { result, rerender } = await drawReady();
+      expect(result.current.remove.unmet).toBeNull();
+      rerender({ isOffline: true });
+      expect(result.current.remove.unmet).toBe("Offline");
+      rerender({ isOffline: false });
+      // Lost while it is on its way: it is being deleted, not waiting.
+      api.DELETE.mockReturnValue(new Promise(() => undefined));
+      act(() => result.current.remove.confirm());
+      rerender({ isOffline: true });
+      expect(result.current.remove).toMatchObject({
+        pending: true,
+        unmet: null,
+      });
     });
 
     it("says why it failed", async () => {

@@ -147,6 +147,15 @@ describe("the phone's Frapp Intelligence settings", () => {
         node.props.accessibilityLabel === "Frapp Intelligence" &&
         typeof node.props.onValueChange === "function",
     );
+  /** What a tap outside the question, and Android's back, do. */
+  const leaveQuestion = () =>
+    act(() => {
+      const question = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "dialog",
+      )[0]!;
+      question.props.onAccessibilityEscape();
+    });
   const confirmDelete = async () => {
     const node = pressables().filter(
       (each) => each.props.accessibilityLabel === "Delete",
@@ -222,11 +231,25 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(state.deleteAll).toHaveBeenCalled();
     // The question can't be left while they are being deleted.
     await press("Cancel");
+    leaveQuestion();
     expect(screenText(tree!)).toContain("Delete your threads?");
     await act(async () => answer(3));
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Deleted 3 threads" }),
     );
+  });
+
+  it("can leave the question, and can't delete offline", async () => {
+    await draw();
+    await press("Delete your threads");
+    leaveQuestion();
+    expect(screenText(tree!)).not.toContain("Delete your threads?");
+    state.offline = true;
+    act(() => tree!.unmount());
+    await draw();
+    await press("Delete your threads");
+    await confirmDelete();
+    expect(state.deleteAll).not.toHaveBeenCalled();
   });
 
   it("says a deletion that failed", async () => {

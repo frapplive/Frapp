@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import {
   CHAT_CARD_WORDS,
   CHAT_ONLY_HOLD_WORD,
@@ -6,6 +5,11 @@ import {
 } from "@repo/validation";
 import { formatDay } from "@repo/formatting";
 import { useConversationPeople } from "./conversation-people";
+import {
+  readStatusOf,
+  useReadAgainOnceBack,
+  type ReadStatus,
+} from "./first-try";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -31,28 +35,20 @@ type ChapterFields = {
   chat_only_until?: string | null;
 };
 
-/** Where the read of which modules are on stands. */
-export type ChapterModulesStatus = "ready" | "offline" | "error" | "loading";
-
 /**
  * Which of the chapter's modules are on, from the member's view of the
  * chapter (`GET /v1/chapters/current`, which every member can read), and
  * where that read stands: a poll card's vote, Close poll and the plus's
  * rows all answer from it, so they can't disagree. One rule for web's new
  * chat and the phone's (`chapter-modules.ts` in each), each passing its own
- * connection state.
- *
- * As today's module gate (`use-chapter-module-gate.ts`, behind the fence):
- * a read that failed while the connection was down says "offline", not
- * "error", and is read again once the connection comes back, which the
- * query's own reconnect refetch misses when only the API was unreachable
- * (#2267).
+ * connection state. Where it stands, and its second read after an outage, are
+ * every read's (`readStatusOf`, `useReadAgainOnceBack`).
  */
 export function useChapterModulesRead(
   chapter: ChapterGateRead,
   isOffline: boolean,
 ): {
-  status: ChapterModulesStatus;
+  status: ReadStatus;
   isEnabled: (moduleKey: string) => boolean;
   /** Whether Polls is on; `undefined` until the chapter is read. */
   pollsEnabled: boolean | undefined;
@@ -62,30 +58,22 @@ export function useChapterModulesRead(
   const known = chapter.data !== undefined;
   // Between chapters no one chapter's switch decides, so a poll always is on.
   const between = useConversationPeople() !== null;
-  const { isError, refetch } = chapter;
-
-  // Back from an outage with nothing read: read it again.
-  const wasOffline = useRef(isOffline);
-  useEffect(() => {
-    const cameBack = wasOffline.current && !isOffline;
-    wasOffline.current = isOffline;
-    if (cameBack && !known && isError) void refetch();
-  }, [isOffline, known, isError, refetch]);
+  useReadAgainOnceBack(chapter, isOffline);
 
   return {
-    status:
-      known || between
-        ? "ready"
-        : chapter.fetchStatus === "paused" || (isError && isOffline)
-          ? "offline"
-          : isError
-            ? "error"
-            : "loading",
+    status: readStatusOf(
+      {
+        known: known || between,
+        failed: chapter.isError,
+        fetchStatus: chapter.fetchStatus,
+      },
+      isOffline,
+    ),
     isEnabled: (moduleKey) =>
       (between && moduleKey === "polls") || isModuleEnabled(enabled, moduleKey),
     pollsEnabled:
       between || (known ? isModuleEnabled(enabled, "polls") : undefined),
-    retry: () => void refetch(),
+    retry: () => void chapter.refetch(),
   };
 }
 

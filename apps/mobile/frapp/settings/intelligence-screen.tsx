@@ -159,6 +159,7 @@ function IntelligenceRows({
             <Button
               variant="danger"
               label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
+              unmet={remove.unmet}
               pending={remove.pending}
               onPress={remove.confirm}
             />

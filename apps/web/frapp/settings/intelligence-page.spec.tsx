@@ -133,6 +133,20 @@ describe("Frapp Intelligence", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("can't delete your threads offline", async () => {
+    state.offline = true;
+    render(<IntelligencePage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete your threads" }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /^Delete/,
+      }),
+    );
+    expect(state.deleteAll).not.toHaveBeenCalled();
+  });
+
   it("says when deleting your threads failed", async () => {
     state.deleteAll.mockRejectedValue(new Error("no"));
     render(<IntelligencePage />);

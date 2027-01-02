@@ -143,4 +143,6 @@ export const INTELLIGENCE_PAGE_WORDS = {
   /** The officer's door to the chapter's switches. */
   chapterRow: "What the chapter has on",
   chapterValue: (on: number, of: number) => `${on} of ${of}`,
+  /** How many are on, when that couldn't be read. */
+  chapterValueUnknown: "—",
 } as const;

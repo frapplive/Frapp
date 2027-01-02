@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 /**
@@ -29,7 +29,9 @@ export function onFirstTry(
  * Why a read has nothing to show, and the way to ask again. `null` while it has
  * something, or hasn't failed. A read with nothing to show forgets its failure
  * as it is tried again, which would take the card, and its Try again, from under
- * the press, so this keeps it until the read answers.
+ * the press, so this keeps it until the read answers. One opened while a read
+ * that failed elsewhere is tried again has no card to keep: `null` until that
+ * try answers.
  */
 export function useFailedRead(
   read: Pick<
@@ -39,37 +41,78 @@ export function useFailedRead(
 ): { error: unknown; retry: () => void; retrying: boolean } | null {
   const [said, setSaid] = useState<unknown>(null);
   if (read.error && read.error !== said) setSaid(read.error);
-  if (read.data !== undefined || !read.errorUpdateCount) return null;
+  const error = read.error ?? said;
+  if (read.data !== undefined || !read.errorUpdateCount || !error) return null;
   return {
-    error: read.error ?? said,
+    error,
     retry: () => void read.refetch(),
     retrying: read.isFetching,
   };
 }
 
-/** Where a page's one read stands (`useReadStatus`). */
+/** Where a read stands, for what draws nothing until it answers. */
 export type ReadStatus = "ready" | "loading" | "offline" | "error";
 
 /**
- * Where a page that draws nothing until its one read answers stands. `offline`
- * is a read that waits for the connection, or failed while there was none:
- * trying again can't help, so it has no card. `failed` is the card's, and stays
- * while it is tried again (`useFailedRead`).
+ * Where a read stands. `offline` is one that waits for the connection, or
+ * failed while there was none: trying again can't help, so it has no card.
+ */
+export function readStatusOf(
+  read: { known: boolean; failed: boolean } & Pick<
+    UseQueryResult,
+    "fetchStatus"
+  >,
+  isOffline: boolean,
+): ReadStatus {
+  if (read.known) return "ready";
+  if (read.fetchStatus === "paused" || (read.failed && isOffline))
+    return "offline";
+  return read.failed ? "error" : "loading";
+}
+
+/**
+ * Back from an outage with nothing read: reads it again. The query's own
+ * refetch on reconnect misses one where only the API was unreachable (#2267).
+ */
+export function useReadAgainOnceBack(
+  {
+    data,
+    isError,
+    refetch,
+  }: { data: unknown; isError: boolean; refetch: () => unknown },
+  isOffline: boolean,
+): void {
+  const wasOffline = useRef(isOffline);
+  const failed = data === undefined && isError;
+  useEffect(() => {
+    const cameBack = wasOffline.current && !isOffline;
+    wasOffline.current = isOffline;
+    if (cameBack && failed) void refetch();
+  }, [isOffline, failed, refetch]);
+}
+
+/**
+ * Where a page's one read stands (`readStatusOf`), read again once the
+ * connection is back. `failed` is the error card's, and stays while the read is
+ * tried again (`useFailedRead`).
  */
 export function useReadStatus(
   read: Parameters<typeof useFailedRead>[0] &
-    Pick<UseQueryResult, "fetchStatus">,
+    Pick<UseQueryResult, "fetchStatus" | "isError">,
   isOffline: boolean,
 ): { status: ReadStatus; failed: ReturnType<typeof useFailedRead> } {
   const failed = useFailedRead(read);
-  const status: ReadStatus =
-    read.data !== undefined
-      ? "ready"
-      : read.fetchStatus === "paused" || (failed && isOffline)
-        ? "offline"
-        : failed
-          ? "error"
-          : "loading";
+  useReadAgainOnceBack(read, isOffline);
+  const status = readStatusOf(
+    {
+      known: read.data !== undefined,
+      // One that failed before this page opened has no card, but offline its
+      // next try can't answer either.
+      failed: failed !== null || (isOffline && read.errorUpdateCount > 0),
+      fetchStatus: read.fetchStatus,
+    },
+    isOffline,
+  );
   return { status, failed: status === "error" ? failed : null };
 }
 
@@ -78,8 +121,7 @@ export function useReadStatus(
  * shape while it is on its way (`"loading"`), or nothing (`null`): it failed,
  * or it isn't this member's to read. `failed` is the error card, which stands
  * alone, or over what was read before. It keeps its place, its Try again
- * busy, until the read answers. A screen opened while a read that failed
- * elsewhere is tried again has no card to keep, so it draws the shape.
+ * busy, until the read answers (`useFailedRead`).
  */
 export function useScreenRead(
   read: Pick<

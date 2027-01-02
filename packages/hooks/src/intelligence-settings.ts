@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   AI_SWITCHES,
   FRAPP_AI_COPY,
+  OFFLINE_WORD,
   aiSwitchesInEffect,
 } from "@repo/validation";
 import { failureLine } from "./error-copy";
@@ -48,7 +49,8 @@ export function useIntelligenceSettings({
   // The president, who changes them, and whoever reads the chapter's config
   // (#7900); never in a council, which has no AI.
   const hasChapter = listedHere(settingEntryById("chapter-ai")!, context);
-  const chapterAi = useAiChapterSettings({ enabled: hasChapter }).data;
+  const chapterAi = useAiChapterSettings({ enabled: hasChapter });
+  const chapterRead = useReadStatus(chapterAi, isOffline).status;
   const { mutateAsync: deleteAll } = useDeleteAllAskConversations();
   const deleting = useOneSend();
   const [asking, setAsking] = useState(false);
@@ -100,6 +102,8 @@ export function useIntelligenceSettings({
       line: WORDS.deleteHistoryLine(chapterName),
       /** On its way: the question can't be left until it has an answer. */
       pending: deleting.pending,
+      /** Why Delete can't be pressed, as its hover word. */
+      unmet: isOffline && !deleting.pending ? OFFLINE_WORD : null,
       confirm: () =>
         void deleting.send(() => deleteAll(), {
           done: (count) => {
@@ -120,17 +124,20 @@ export function useIntelligenceSettings({
     },
     /**
      * The row to the chapter's switches, under the chapter's name, for whoever
-     * has their page. `value` is how many are on, `null` until that is read.
+     * has their page. `value` is how many are on: `null` until that is read,
+     * and a dash when it can't be.
      */
     chapter: hasChapter
       ? {
           name: chapterName,
-          value: chapterAi
+          value: chapterAi.data
             ? WORDS.chapterValue(
-                aiSwitchesInEffect(chapterAi),
+                aiSwitchesInEffect(chapterAi.data),
                 AI_SWITCHES.length,
               )
-            : null,
+            : chapterRead === "error" || chapterRead === "offline"
+              ? WORDS.chapterValueUnknown
+              : null,
         }
       : null,
   };

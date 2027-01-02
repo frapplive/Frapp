@@ -162,6 +162,7 @@ export function IntelligencePage({
               label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
               size="small"
               variant="danger"
+              unmet={remove.unmet}
               pending={remove.pending}
               onClick={remove.confirm}
             />
