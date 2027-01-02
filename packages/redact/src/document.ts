@@ -4,11 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { assembleFlatPdf, type FlatPage } from "./assemble";
 import { placedPageText, redactRenderedPage } from "./flatten-page";
 import type { BoxesByPage, FoundBox } from "./geometry";
-import {
-  pageLines,
-  suggestPageBoxes,
-  type NameMatcher,
-} from "./suggest-boxes";
+import { pageLines, suggestPageBoxes, type NameMatcher } from "./suggest-boxes";
 import { textOutsideBoxes } from "./text-layer";
 
 /**
