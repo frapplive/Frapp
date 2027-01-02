@@ -147,6 +147,14 @@ export const CHAT_READ_STAMP_INTERVAL_MS = 8_000;
 */
 const viewed = new Set<{ channelId: string; settled: boolean }>();
 
+const viewedHearers = new Set<(channelId: string) => void>();
+
+/** Hears each thread as it comes on screen, until what it returns is run. */
+export function onChannelViewed(hear: (channelId: string) => void): () => void {
+  viewedHearers.add(hear);
+  return () => void viewedHearers.delete(hear);
+}
+
 /**
  * Says `channelId` is a thread on screen until the returned release runs.
  * Call it as the thread comes on screen, and release where it stamps on blur.
@@ -160,6 +168,7 @@ export function claimViewedChannel(
 ): () => void {
   const claim = { channelId, settled };
   viewed.add(claim);
+  for (const hear of [...viewedHearers]) hear(channelId);
   return () => {
     viewed.delete(claim);
   };
@@ -175,6 +184,11 @@ export function settleViewedChannel(channelId: string): void {
 /** The channel a thread screen claimed last, or `null`. */
 export function viewedChannelId(): string | null {
   return [...viewed].at(-1)?.channelId ?? null;
+}
+
+/** Whether a thread on screen now shows `channelId`. */
+export function isChannelViewed(channelId: string): boolean {
+  return [...viewed].some((claim) => claim.channelId === channelId);
 }
 
 /** The claimed channels the member has stayed on. */

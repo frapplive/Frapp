@@ -1,56 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FailedUploadsNotice } from "./failed-uploads-notice";
-import {
-  type NewStagedUpload,
-  sayFailedUploads,
-  type StagedUploadResult,
-  stagedUploads,
-} from "./staged-uploads";
+import { sayFailedUploads, stagedUploads } from "./staged-uploads";
+import { attached, claim, file, network, refused } from "./test/staged-file";
 
 type Own = { name: string; poster?: string };
 
 const ONE = "general";
 const TWO = "events";
-const claim = (name: string) => ({
-  storagePath: name,
-  filename: name,
-  contentType: "image/jpeg",
-  byteSize: 1,
-});
-const attached = (name: string): StagedUploadResult => ({
-  status: "attached",
-  attachment: claim(name),
-});
-const refused = (reason: string, retryable = false): StagedUploadResult => ({
-  status: "refused",
-  reason,
-  retryable,
-});
-
-/** A file whose upload the test settles by hand. */
-function file(name: string) {
-  type Upload = NewStagedUpload<Own>["upload"];
-  const runs: {
-    given: Parameters<Upload>;
-    settle: (result: StagedUploadResult) => void;
-  }[] = [];
-  const cancel = vi.fn();
-  const upload = vi.fn<Upload>(
-    (...given) =>
-      new Promise((resolve) => runs.push({ given, settle: resolve })),
-  );
-  return {
-    picked: { name, upload, cancel },
-    upload,
-    cancel,
-    run: (index = 0) => runs[index]!,
-    settle: async (result: StagedUploadResult, index = 0) => {
-      runs[index]!.settle(result);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    },
-  };
-}
-
 const release = vi.fn();
 let staged: ReturnType<typeof stagedUploads<Own>>;
 const stage = (scope: string, ...files: ReturnType<typeof file>[]) =>
@@ -112,6 +68,22 @@ describe("stagedUploads (#8742)", () => {
     staged.take(ONE);
     expect(heard).not.toHaveBeenCalled();
     expect(staged.rowsIn(ONE)).toBe(staged.rowsIn(null));
+  });
+
+  it("answers the keys it took, and adds to a file wherever it has gone since", () => {
+    const keys = staged.stage(ONE, [file("a").picked, file("b").picked]);
+    expect(keys).toEqual([keyOf("a"), keyOf("b")]);
+    staged.move(ONE, TWO);
+    staged.draw(keys[1]!, { poster: "late" });
+    expect(staged.rowsIn(TWO)).toMatchObject([
+      { name: "a" },
+      { name: "b", poster: "late" },
+    ]);
+    expect(staged.rowsIn(TWO)[0]).not.toHaveProperty("poster");
+    staged.drop(staged.take(TWO));
+    staged.draw(keys[0]!, { poster: "late" });
+    expect(staged.rowsIn(TWO)).toEqual([]);
+    expect(staged.stage(null, [file("c").picked])).toEqual([]);
   });
 
   it("stops telling a listener that left", () => {
@@ -247,6 +219,130 @@ describe("stagedUploads (#8742)", () => {
     // Nowhere to wait: let go the same way.
     staged.stage(null, [late!.picked]);
     expect(late!.cancel).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a send that takes its files along (#9543)", () => {
+  const SENT = "sent:1";
+
+  it("moves files mid-upload, and what they still answer lands where they went", async () => {
+    const [a, b, c] = [file("a"), file("b"), file("c")];
+    stage(ONE, a, b, c);
+    a.run().given[0](0.2);
+    staged.move(ONE, SENT);
+    expect(names(ONE)).toEqual([]);
+    expect(names(SENT)).toEqual(["a", "b", "c"]);
+
+    a.run().given[0](0.6);
+    await b.settle(attached("b"));
+    await c.settle(refused("Too slow.", true));
+    expect(staged.rowsIn(SENT)).toMatchObject([
+      { status: "uploading", progress: 0.6 },
+      { status: "ready", attachment: claim("b") },
+      { status: "failed", reason: "Too slow." },
+    ]);
+    staged.retry(keyOf("c"));
+    expect(c.upload).toHaveBeenCalledTimes(2);
+    await c.settle(attached("c"));
+    expect(staged.rowsIn(SENT)[2]).toMatchObject({ status: "ready" });
+    staged.remove([keyOf("a")]);
+    expect(a.run().given[1].aborted).toBe(true);
+    expect(names(SENT)).toEqual(["b", "c"]);
+  });
+
+  it("starts over what had failed, unless it was refused, and gives files back ahead of newer ones", async () => {
+    const [a, b, later] = [file("a"), file("b"), file("later")];
+    stage(ONE, a, b);
+    await a.settle(refused("Too slow.", true));
+    await b.settle(refused("Not that kind."));
+    staged.move(ONE, SENT);
+    expect(a.upload).toHaveBeenCalledTimes(2);
+    expect(b.upload).toHaveBeenCalledTimes(1);
+
+    stage(ONE, later);
+    staged.move(SENT, ONE);
+    expect(names(ONE)).toEqual(["a", "b", "later"]);
+    staged.move(SENT, ONE);
+    expect(names(ONE)).toHaveLength(3);
+  });
+
+  it("holds the next message's files to the conversation's own slots", async () => {
+    staged = stagedUploads<Own>({ atOnce: 1 });
+    const [a, b] = [file("a"), file("b")];
+    stage(ONE, a);
+    staged.move(ONE, SENT);
+    stage(ONE, b);
+    expect(b.upload).not.toHaveBeenCalled();
+    await a.settle(attached("a"));
+    expect(b.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings files back as they ended, and sends up only the ones that hadn't", () => {
+    const [a, b, c] = [file("a"), file("b"), file("c")];
+    staged.stage(SENT, [
+      { ...a.picked, ended: attached("a") },
+      { ...b.picked, ended: refused("Too slow.", true) },
+      c.picked,
+    ]);
+    expect(staged.rowsIn(SENT)).toMatchObject([
+      { status: "ready", progress: 1, attachment: claim("a") },
+      { status: "failed", reason: "Too slow.", retryable: true },
+      { status: "uploading" },
+    ]);
+    expect(a.upload).not.toHaveBeenCalled();
+    expect(b.upload).not.toHaveBeenCalled();
+    staged.retry(keyOf("b"));
+    expect(b.upload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("with no connection (#9543)", () => {
+  it("holds every upload until the device is back online", async () => {
+    const { net, go, listeners } = network(false);
+    staged = stagedUploads<Own>({ atOnce: 1, net });
+    const [a, b, c] = [file("a"), file("b"), file("c")];
+    stage(ONE, a, b);
+    stage(TWO, c);
+    expect(a.upload).not.toHaveBeenCalled();
+    await go(true);
+    expect(a.upload).toHaveBeenCalledTimes(1);
+    expect(b.upload).not.toHaveBeenCalled();
+    expect(c.upload).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("sends one that lost the connection again by itself, and fails one that didn't", async () => {
+    vi.useFakeTimers();
+    try {
+      const { net, go } = network();
+      const settled = async (act: () => unknown) => {
+        void act();
+        await vi.advanceTimersByTimeAsync(1);
+      };
+      staged = stagedUploads<Own>({ net });
+      const a = file("a");
+      stage(ONE, a);
+      // It fails first, and the device says so a moment later.
+      await settled(() => a.settle(refused("No answer.", true)));
+      expect(staged.rowsIn(ONE)[0]).toMatchObject({ status: "uploading" });
+      await settled(() => go(false));
+      expect(staged.rowsIn(ONE)[0]).toMatchObject({
+        status: "uploading",
+        progress: 0,
+      });
+      expect(a.upload).toHaveBeenCalledTimes(1);
+      await settled(() => go(true));
+      expect(a.upload).toHaveBeenCalledTimes(2);
+
+      await settled(() => a.settle(refused("No answer.", true)));
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(staged.rowsIn(ONE)[0]).toMatchObject({
+        status: "failed",
+        reason: "No answer.",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

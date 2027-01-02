@@ -99,7 +99,7 @@ export type RowKit = {
   discard: (message: ChatMessage) => void;
   /**
    * Opens the menu of a message held down (`MessageMenu`, #6978), on a
-   * row that offers one (`canOpenMessageActions`). Left out where the screen
+   * row that offers one (`useRowHold`). Left out where the screen
    * hosts none. `row` is the row's own view, which the menu opens beside.
    * `fileId` is the file it was held on, for Copy Image (#8634).
    *

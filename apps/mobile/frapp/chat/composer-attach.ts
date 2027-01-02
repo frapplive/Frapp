@@ -23,6 +23,7 @@ import {
   type ChatPhotoTakeResult,
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
+import { chatNetworkState } from "@/lib/chat/chat-network-state";
 import { usePhotoPick, type PhotoPickSource } from "@/lib/photo-pick";
 import { COMPOSER_WORDS } from "@repo/validation";
 import {
@@ -62,6 +63,13 @@ export type ComposerAttach = {
    */
   pickPhotos: (() => void) | null;
   /**
+   * A message from this box can go before its photos are up, and they follow
+   * it in the chat (#9543). A thread's reply waits for its photos.
+   */
+  sendsAhead?: boolean;
+  /** The phone has no signal: photos in the box wait for it. */
+  offline?: boolean;
+  /**
    * The library or the camera is open, or its photos are still on their
    * way to the box: Send waits for them, and a second pick.
    */
@@ -80,9 +88,9 @@ export type ComposerAttach = {
    */
   landed?: number;
   /**
-   * Why Photo is greyed, beside its row: offline ("Reconnect first": a
-   * photo uploads live, with no outbox behind it), or the message holds no
-   * more ("Up to 10 photos", the shared model's words); else `null`.
+   * Why Photo is greyed, beside its row: the message holds no more ("Up to 10
+   * photos", the shared model's words), or the phone is offline where Send
+   * waits for photos ("Reconnect first"); else `null`.
    */
   photoOff: string | null;
   removePhoto: (key: string) => void;
@@ -130,8 +138,8 @@ export type ComposerAttach = {
  * message. The screen is keyed by its channel, so a pick that finishes is
  * always this channel's.
  *
- * Offline both rows are greyed with "Reconnect first", as today's phone
- * plus greys them. A refused pick (photo access, a file the gate turns
+ * With no signal a photo can still be picked, and its message sent: both
+ * wait for it (#9543). GIF is greyed with "Reconnect first". A refused pick (photo access, a file the gate turns
  * away) is said in a toast, as a GIF that couldn't queue is. `onSent` runs
  * as a GIF goes, so the screen can take the list to the newest, as a
  * typed send does. `takeReply` hands over the reply staged above the
@@ -159,6 +167,8 @@ function usePhotoAttach({
 }) {
   const requestUploadUrls = useRequestChatUploadUrls();
   const room = CHAT_PHOTO_LIMIT - photos.length;
+  // A reply waits for its photos, so with no signal it could never go.
+  const needsSignal = isOffline && forThread;
   const {
     picking,
     coming,
@@ -185,14 +195,13 @@ function usePhotoAttach({
       // before its turn takes it out of that request.
       const removed = picked.map(() => new AbortController());
       const uploads = uploadChatPick(channelId, picked, requestUrls, {
+        net: chatNetworkState,
         forThread,
         removed: removed.map((controller) => controller.signal),
       });
       addPhotos(
         picked.map((photo, index) => ({
-          previewUri: photo.previewUri,
-          width: photo.width,
-          height: photo.height,
+          ...photo,
           upload: uploads[index]!,
           cancel: () => removed[index]!.abort(),
         })),
@@ -220,7 +229,7 @@ function usePhotoAttach({
         opened: () => void,
       ) => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
     ) => {
-      if (room < 1 || isOffline || pickingNow()) return;
+      if (room < 1 || needsSignal || pickingNow()) return;
       const { coming: photosComing, done } = beginPick();
       endPick.current = done;
       const land = (photos: PickedChatPhoto[]) => {
@@ -238,7 +247,7 @@ function usePhotoAttach({
         }
       });
     },
-    [runPick, stage, room, isOffline, beginPick, pickingNow],
+    [runPick, stage, room, needsSignal, beginPick, pickingNow],
   );
   const pickPhotos = useCallback(
     () => open("library", (opened) => pickChatPhotos(room, opened)),
@@ -280,13 +289,15 @@ function usePhotoAttach({
   }).attachDisabledReason;
 
   // While photos are still coming, Photo and the camera wait for them.
-  const photoOff = isOffline
+  const photoOff = needsSignal
     ? PLUS_MENU_RECONNECT
     : picking
       ? COMPOSER_WORDS.photosComing
       : photoFull;
   return {
     photos,
+    sendsAhead: !forThread,
+    offline: isOffline,
     pickPhotos,
     picking,
     coming,

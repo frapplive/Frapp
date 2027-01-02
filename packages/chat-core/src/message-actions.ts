@@ -356,6 +356,18 @@ export function canOpenMessageActions(
 }
 
 /**
+ * Whether its sender can still stop a message: its files are still going up,
+ * so nobody else has it (#9543). Its menu is then only Copy text and Delete,
+ * since nothing else can be done to what the server hasn't seen, and Delete
+ * asks nothing first.
+ */
+export function canStopSending(
+  message: Pick<ChatMessage, "_status" | "_uploading">,
+): boolean {
+  return message._status === "pending" && message._uploading === true;
+}
+
+/**
  * Which actions a message offers.
  *
  * - **Confirmed, undeleted rows only.** A pending or failed row carries a

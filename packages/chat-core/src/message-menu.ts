@@ -203,6 +203,13 @@ export function mayWriteAs(
   return isReply ? canReply : canPost;
 }
 
+/** The menu of a message whose files are still going up (`canStopSending`). */
+export const SENDING_MENU_ROWS = {
+  main: ["copyText"],
+  rare: [],
+  last: ["delete"],
+} satisfies ReturnType<typeof messageMenuRows>;
+
 /**
  * One place for the rules behind a message's menu (#6997): what it offers,
  * the masked Copy text, Pin for `channels:manage`, Mark unread on someone

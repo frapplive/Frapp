@@ -106,6 +106,7 @@ import {
   stagedPhotosIn,
   stagePhotos,
 } from "./chat/staged-photos";
+import { pickedPhoto } from "@/test/picked-photo";
 import { rolePreviewStore } from "./role-preview-store";
 import { FrappProvider } from "./frapp-client";
 import { queryClient } from "./query-client";
@@ -322,7 +323,7 @@ describe("FrappProvider — chat photos waiting to send (#8182)", () => {
     const view = render(app());
     stagePhotos(
       "member-a|chan-1",
-      [{ previewUri: "p", width: 1, height: 1, upload }],
+      [{ ...pickedPhoto(), upload }],
       stagedPhotosEra(),
     );
     return view;

@@ -30,6 +30,14 @@ export type ComposerInput = {
   files: number;
   /** Whether one of those is still going up. */
   uploading: boolean;
+  /** A pick is under way: what it brings isn't in the box yet, so Send waits. */
+  coming: boolean;
+  /**
+   * A message sent from here leaves with its files still going up, and goes
+   * once they are in (#9543): a conversation's, not a thread reply's. Send
+   * waits for neither an upload nor one that failed, which goes up again.
+   */
+  sendsAhead: boolean;
   /**
    * The ones of those that didn't upload (#8179) and wait in the box to be
    * tried again; one that was refused has left it (#8544).
@@ -246,12 +254,13 @@ export function composerModel(input: ComposerInput): ComposerModel {
   // A card takes words as its note but keeps the plus, its rows grey.
   const wordsOnly = editing || (carrying && !card);
   const files = wordsOnly ? 0 : input.files;
-  const uploading = !wordsOnly && input.uploading;
-  // A photo that didn't upload holds Send like one still going up: a message
-  // never drops a picture the member can still see in the box (#8179). The
-  // shell says so once in an error toast, and the tile keeps its retry mark
-  // (#8544): nothing over the box.
-  const failed = wordsOnly ? [] : input.failed;
+  const uploading =
+    !wordsOnly && (input.coming || (input.uploading && !input.sendsAhead));
+  // Where Send waits for uploads, a photo that didn't upload holds it like one
+  // still going up: a message never drops a picture the member can still see
+  // in the box (#8179). The shell says so once in an error toast, and the tile
+  // keeps its retry mark (#8544): nothing over the box.
+  const failed = wordsOnly || input.sendsAhead ? [] : input.failed;
   const unfinished = uploading || failed.length > 0;
   // A forward, an answer or a card go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
@@ -290,8 +299,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const adds =
     input.canSend && !input.hold && !input.busy && !wordsOnly && !dictating;
   const addsPhotos = adds && !card;
-  // `uploading` too: a pick under way is a photo coming before it is a file.
-  const addsCards = adds && !card && files === 0 && !uploading;
+  const addsCards = adds && !card && files === 0 && !input.coming;
   const plus: ComposerModel["plus"] = !adds
     ? null
     : input.adds.photos || input.adds.forms > 0
@@ -403,6 +411,8 @@ export const COMPOSER_AT_REST: ComposerInput = {
   text: "",
   files: 0,
   uploading: false,
+  coming: false,
+  sendsAhead: false,
   failed: [],
   target: null,
   cardEditing: false,

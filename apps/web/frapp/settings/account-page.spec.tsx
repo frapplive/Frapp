@@ -54,6 +54,7 @@ vi.mock("../shell/confirm-drop-uploads", () => ({
     confirmDrop: state.confirmDrop,
     dialog: null,
   }),
+  uploadsDropNotice: () => null,
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =

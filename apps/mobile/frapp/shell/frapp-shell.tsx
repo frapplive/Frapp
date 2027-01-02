@@ -5,7 +5,9 @@ import { useShapeFollow } from "../shape";
 import { color } from "@repo/theme/phone";
 import { BarHost } from "@repo/ui/phone/bar-host";
 import { Toaster } from "@repo/ui/phone/toast";
+import { useSendingRuntime } from "@/lib/chat/use-sending-runtime";
 import { ChannelAskBridge } from "../ask/ask-in-channel";
+import { NotSentNotice } from "../chat/not-sent-notice";
 import { usePhotoNotices } from "../chat/photo-notices";
 import { useRecorderToasts } from "../minutes/recorder-toasts";
 import { AwayHostProvider } from "./away-host";
@@ -26,6 +28,8 @@ export function FrappShell({ children }: { children: ReactNode }) {
   useRecorderToasts();
   // A chat photo that didn't upload, whichever conversation it waits in.
   usePhotoNotices();
+  // What waits in the outbox, and the photos it waits for.
+  useSendingRuntime();
   return (
     <View style={styles.root}>
       {/* `@Frapp` in a channel (#7370): held once above every screen. */}
@@ -38,6 +42,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
           </MoveTiming>
         </AwayHostProvider>
       </ChannelAskBridge>
+      <NotSentNotice />
       <Toaster />
     </View>
   );

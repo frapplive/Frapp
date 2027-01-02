@@ -657,6 +657,7 @@ export function ThreadPane({
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
           placeholder={SIDE_PANE_WORDS.threadPlaceholder}
           draft={draft}
+          offline={isOffline}
           onDraftChange={setDraft}
           target={target}
           onCancelTarget={() => setTarget(null)}

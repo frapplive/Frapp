@@ -3,19 +3,25 @@
 import { useCallback, useRef, useState } from "react";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks/backwork-upload";
 import { bulkDropNotice } from "@/lib/backwork-bulk/session";
+import { sendingDropNotice } from "@/lib/chat/sending-files";
+import type { DropAction } from "@/lib/drop-notice";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 
-type DropAction = "switch" | "sign-out";
+/** All that `action` would drop, for its confirm dialog; null when nothing. */
+export function uploadsDropNotice(action: DropAction): string | null {
+  const lines = [bulkDropNotice(action), sendingDropNotice(action)];
+  return lines.filter((line) => line !== null).join(" ") || null;
+}
 
 /**
- * Asks before a chapter switch or a sign-out drops Bulk upload documents
- * that aren't uploaded yet (`spec/behavior/backwork.md` § PDF Redaction,
- * #3499), as today's chapter switcher and Sign out ask
- * (`useConfirmDropBulkUploads`). The batch (`lib/backwork-bulk/session.ts`)
- * ends itself when the chapter or the account moves, and counts on whoever
- * moved it having asked. `confirmDrop` resolves true when nothing would be
- * lost or the member agrees; render `dialog` beside the control.
+ * Asks before a chapter switch or a sign-out drops files that aren't uploaded
+ * yet: Bulk upload's documents (`spec/behavior/backwork.md` § PDF Redaction,
+ * #3499), and those of a message already sent (#9543). Both end themselves
+ * when the chapter or the account moves (`lib/backwork-bulk/session.ts`,
+ * `lib/chat/staged-files.ts`), and count on whoever moved it having asked.
+ * `confirmDrop` resolves true when nothing would be lost or the member agrees;
+ * render `dialog` beside the control.
  */
 export function useConfirmDropUploads() {
   const [asking, setAsking] = useState<{
@@ -25,7 +31,7 @@ export function useConfirmDropUploads() {
   const answer = useRef<((agreed: boolean) => void) | null>(null);
 
   const confirmDrop = useCallback((action: DropAction): Promise<boolean> => {
-    const line = bulkDropNotice(action);
+    const line = uploadsDropNotice(action);
     if (!line) return Promise.resolve(true);
     return new Promise<boolean>((resolve) => {
       answer.current = resolve;

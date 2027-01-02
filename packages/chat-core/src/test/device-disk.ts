@@ -22,6 +22,7 @@ export function deviceDisk(...rows: OutboxRow[]) {
     listQueued: async () => read().filter((row) => row.status === "queued"),
     listForChannel: async (channelId) =>
       read().filter((row) => row.channelId === channelId),
+    listWithFiles: async () => read().filter((row) => !!row.files),
     clearDraft: async () => undefined,
   };
   return { disk, saved, device };

@@ -64,6 +64,7 @@ describe("what the phone remembers for the rating prompt (#9409)", () => {
   it.each([
     OUTBOX_ANALYTICS_EVENTS.failedTerminal,
     OUTBOX_ANALYTICS_EVENTS.failedTransient,
+    OUTBOX_ANALYTICS_EVENTS.failedUpload,
   ])("remembers a send that failed (%s)", async (step) => {
     noteOutboxStep(step, "me");
     await vi.advanceTimersByTimeAsync(0);

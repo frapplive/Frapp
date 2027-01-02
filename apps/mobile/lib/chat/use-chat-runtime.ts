@@ -22,13 +22,7 @@
  * `/realtime-manager`); the package has no barrel (#3228).
  */
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -41,33 +35,31 @@ import {
 import { accessHold } from "@repo/hooks/access-hold";
 import type { OutboxStore } from "@repo/chat-core/adapters";
 import type { ChatActionContext } from "@repo/chat-core/chat-client";
-import { flushOutbox } from "@repo/chat-core/chat-client";
 import {
   chatRealtime,
   createBackfillFetcher,
 } from "@repo/chat-core/realtime-manager";
 import { record } from "@repo/observability/identified-posthog";
 import { noteOutboxStep } from "@/lib/rating/rating-record";
+import { useAuthSession } from "@/lib/auth-session";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 import { getSupabaseClient } from "@/lib/supabase";
-import { connectionMonitor } from "@/lib/connection/monitor";
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
+import { chatNetworkState } from "./chat-network-state";
 import { useChatScope } from "./chat-scope";
 import { getDraftStore, type DraftStore } from "./draft-store";
 import { createAsyncStorageKeyValueStore } from "./key-value-store";
-import { createMonitorNetworkState } from "./network-state";
 import { getOutboxStore } from "./outbox-store";
 
 /**
  * One instance per app process, mirroring the manager's own singleton scope.
- * The key-value mirror and the connectivity cache are process-wide state; a
- * per-screen instance would hydrate repeatedly and, worse, let two screens
- * disagree about whether the device is online.
+ * The key-value mirror is process-wide state; a per-screen instance would
+ * hydrate repeatedly.
  *
  * The outbox and draft stores are deliberately **not** here any more (#2228).
  * They hold what a member wrote, so they are keyed per member and built by
- * {@link useChatRuntime} from the live scope — a process-wide instance is
+ * {@link useChatActionContext} from the live scope — a process-wide instance is
  * exactly the shared-device authorship bug that issue fixes. The key-value
  * mirror stays process-wide because what it serves on mobile is the
  * `chat:lastSeen:` backfill cursor, where a stale read costs a re-read
@@ -78,7 +70,6 @@ import { getOutboxStore } from "./outbox-store";
  * same phone never reads it (`spec/ui/mobile/patterns.md` § Chat).
  */
 const chatKeyValueStore = createAsyncStorageKeyValueStore();
-const chatNetworkState = createMonitorNetworkState(connectionMonitor);
 
 let bootPromise: Promise<void> | null = null;
 
@@ -236,9 +227,8 @@ export interface ChatRuntime {
 }
 
 /**
- * The runtime without its outbox flush: the same `ctx`, `viewerId`, outbox
- * and drafts, for a screen that only writes (the open thread, #4297) while the
- * channel screen under it asks for the flushes.
+ * What a chat screen writes with: the member's `ctx`, outbox and drafts. What
+ * waits in the outbox is sent app-wide, by `use-sending-runtime.ts`.
  */
 export function useChatActionContext(): ChatRuntime {
   const queryClient = useQueryClient();
@@ -255,7 +245,9 @@ export function useChatActionContext(): ChatRuntime {
    * `/v1/users/me` carries no response schema and infers as `never`, so a direct
    * `user.id` compiles on neither client.
    */
-  const viewerId = useViewerUserId();
+  const signedIn = useIsApiAuthenticated();
+  const viewerId = useViewerUserId({ enabled: signedIn });
+  const { chapterId } = useAuthSession();
 
   /**
    * The tenant boundary for everything this device has written and not sent.
@@ -284,8 +276,8 @@ export function useChatActionContext(): ChatRuntime {
    * Telemetry), as web passes them: chat-core calls `ctx.track` at each step of
    * a queued send. `track` holds the chapter opt-out itself, and sends nothing
    * outside `AnalyticsProvider`. Stable, so `ctx` keeps its identity when the
-   * opt-out answer arrives and the flush effect below doesn't start a second
-   * flush (`useLatestTrack`). The rating prompt counts the same steps on the
+   * opt-out answer arrives and nothing keyed on it runs again
+   * (`useLatestTrack`). The rating prompt counts the same steps on the
    * phone itself (`noteOutboxStep`), opted out or not.
    */
   const track = useLatestTrack();
@@ -298,6 +290,7 @@ export function useChatActionContext(): ChatRuntime {
       supabase,
       holdDirectWrite: accessHold,
       userId: viewerId,
+      chapterId,
       outbox,
       net: chatNetworkState,
       track: (event, properties) => {
@@ -306,34 +299,7 @@ export function useChatActionContext(): ChatRuntime {
       },
       onHeld: () => record("message-held", {}),
     };
-  }, [queryClient, apiClient, supabase, viewerId, outbox, track]);
+  }, [queryClient, apiClient, supabase, viewerId, chapterId, outbox, track]);
 
   return { ctx, viewerId, outbox, drafts };
-}
-
-/**
- * The chat runtime, plus the outbox flush: once on boot and on every return
- * online. One caller per mounted chat: the channel's `useChatChannel`.
- */
-export function useChatRuntime(): ChatRuntime {
-  const runtime = useChatActionContext();
-  const { ctx } = runtime;
-  // Boot flush, then re-flush on every reconnect. Both the trigger and the gate
-  // ride the same port: `flushOutbox` consults `net` internally, so subscribing
-  // through it keeps the two consistent.
-  const ctxRef = useRef(ctx);
-  useLayoutEffect(() => {
-    ctxRef.current = ctx;
-  }, [ctx]);
-  useEffect(() => {
-    if (!ctx) return;
-    void bootChatAdapters().then(() => {
-      if (ctxRef.current) void flushOutbox(ctxRef.current);
-    });
-    return chatNetworkState.subscribe((online) => {
-      if (online && ctxRef.current) void flushOutbox(ctxRef.current);
-    });
-  }, [ctx]);
-
-  return runtime;
 }
