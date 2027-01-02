@@ -212,12 +212,32 @@ const saying = (box: HTMLElement, words: string | null) =>
     (control) => wordsOf(control) === words,
   );
 
+/** The controls of `box` recorded as the same press, in the page's order. */
+const pressedAs = (box: HTMLElement, name: string | null) =>
+  name === null
+    ? []
+    : [
+        ...box.querySelectorAll<HTMLElement>(
+          `[${WEB_PRESS_NAME_ATTRIBUTE}="${CSS.escape(name)}"]`,
+        ),
+      ];
+
+/** A control, by what it says and by what it is recorded as. */
+type Left = {
+  words: string | null;
+  nth: number;
+  press: string | null;
+  at: number;
+};
+
 /**
  * Keeps which control of `box` had the focus last under `name`, and gives it
  * the focus once `box` is drawn again on the way back. For a window that
- * comes off the screen while a page opened from it shows: what was pressed
- * went with it, and is drawn afresh. It is found by its words, and its place
- * among others that say the same (two lines of a log).
+ * comes off the screen while a page opened from it shows, and for a page
+ * whose form takes its place: what was pressed went with it, and is drawn
+ * afresh. It is found by its words, and its place among others that say the
+ * same (two lines of a log); or, where a save changed its words (a nickname),
+ * by its place among its own sort.
  *
  * `name` says what the window shows, so a page in it gets its own back too.
  */
@@ -230,16 +250,22 @@ export function useFocusOnReturn(
   useLayoutEffect(() => {
     if (!box) return;
     const key = `focus:${name}`;
-    const left = read<{ words: string | null; nth: number }>(key);
+    const left = read<Left>(key);
     const at = document.activeElement;
     if (left && cameBack() && (at === box || !box.contains(at))) {
-      saying(box, left.words)[left.nth]?.focus({ preventScroll: true });
+      const control =
+        saying(box, left.words)[left.nth] ??
+        pressedAs(box, left.press)[left.at];
+      control?.focus({ preventScroll: true });
     }
     const keep = ({ target }: FocusEvent) => {
       const control = staying(target as HTMLElement, box);
       const words = control && wordsOf(control);
       const nth = control ? saying(box, words).indexOf(control) : -1;
-      if (nth !== -1) write(key, { words, nth });
+      if (!control || nth === -1) return;
+      const press = control.getAttribute(WEB_PRESS_NAME_ATTRIBUTE);
+      const at = pressedAs(box, press).indexOf(control);
+      write(key, { words, nth, press, at } satisfies Left);
     };
     box.addEventListener("focusin", keep);
     return () => box.removeEventListener("focusin", keep);
