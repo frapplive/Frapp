@@ -9,7 +9,7 @@ import { useOverAPage } from "../shell/open-channel";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { usePaneFrame } from "../ui/pane-frame";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { PaneHeader } from "../ui/pane-header";
 import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
 import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { ChatBackground } from "@repo/ui/web/chat-background";
@@ -72,7 +72,7 @@ export function ConversationPaneFrame({
   const side = frame?.spot === "side";
   return (
     <Pane {...pane}>
-      {frame?.back || frame?.onClose ? (
+      {back || frame?.back || frame?.onClose ? (
         <PaneHeader
           title={LOADING_WORDS.label}
           arrow={back}
@@ -80,7 +80,6 @@ export function ConversationPaneFrame({
         />
       ) : (
         <div className="fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-pane-pad">
-          {back ? <PaneBack {...back} /> : null}
           <SkeletonLine width="short" />
         </div>
       )}

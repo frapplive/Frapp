@@ -905,8 +905,8 @@ export function PaneHeader(given: PaneHeaderProps) {
 
 /**
  * A pane's back arrow, starting on its edge. A header draws its own for
- * `back` and `arrow`; this is for what stands in for one while it loads, and
- * for a list beside its page, which passes it as `lead`.
+ * `back` and `arrow`; this is for a list beside its page, which passes it as
+ * `lead`.
  */
 export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
   return (
