@@ -5,7 +5,10 @@ import {
   type GoogleDriveRole,
   type IGoogleDriveApi,
 } from '#domain/adapters/google-drive.interface';
-import type { ChapterDocumentFolder } from '#domain/entities/chapter-document.entity';
+import type {
+  ChapterDocument,
+  ChapterDocumentFolder,
+} from '#domain/entities/chapter-document.entity';
 import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-connection.entity';
 import type {
   ChapterDriveAccess,
@@ -19,6 +22,7 @@ import {
   NotFoundError,
   UnavailableError,
 } from '#domain/errors/domain-error';
+import type { IChapterDocumentRepository } from '#domain/repositories/chapter-document.repository.interface';
 import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
 import type { IChapterDriveAccessRepository } from '#domain/repositories/chapter-drive-access.repository.interface';
 import type { IChapterDriveRepository } from '#domain/repositories/chapter-drive.repository.interface';
@@ -129,6 +133,8 @@ describe('GoogleDriveAccessService', () => {
   let read: ChapterDriveAccessFolder[];
   let accounts: ChapterDriveAccessAccount[];
   let inputs: DriveAccessInputs;
+  /** The copied files with a list of their own. */
+  let kept: Pick<ChapterDocument, 'title' | 'who_can_see'>[];
   let access: jest.Mocked<
     Pick<IChapterDriveAccessRepository, 'startReview' | 'turnOn' | 'turnOff'>
   >;
@@ -156,6 +162,7 @@ describe('GoogleDriveAccessService', () => {
       readFolder('finance'),
     ];
     accounts = [];
+    kept = [];
     inputs = {
       documents: ['top', 'finance'].map((id, index) => ({
         id: `doc-${id}`,
@@ -234,6 +241,9 @@ describe('GoogleDriveAccessService', () => {
         findByChapter: async () =>
           inputs.documents as unknown as ChapterDocumentFolder[],
       } as unknown as IChapterDocumentFolderRepository,
+      {
+        findDriveCopiesWithList: async () => kept,
+      } as unknown as IChapterDocumentRepository,
       { load: async () => inputs } as unknown as GoogleDriveAccessInputsService,
       worker as unknown as GoogleDriveAccessSweepService,
       audit as unknown as ChapterAuditLogService,
@@ -473,6 +483,31 @@ describe('GoogleDriveAccessService', () => {
       expect(access.startReview).toHaveBeenCalledTimes(1);
     });
 
+    it('refuses while a file is kept from people who see its folder', async () => {
+      const file = (title: string, who_can_see = ['role:president']) => ({
+        title,
+        who_can_see,
+      });
+      kept = [file('Budget')];
+      await expect(start()).rejects.toThrow(
+        '1 file has permissions of its own, which Google Drive can’t follow: Budget. Set each to “Same as its folder” first.',
+      );
+      kept = ['Budget', 'Bids', 'Dues', 'Fines'].map((title) => file(title));
+      await expect(start()).rejects.toThrow(
+        '4 files have permissions of their own, which Google Drive can’t follow: Budget, Bids, Dues. Set each to “Same as its folder” first.',
+      );
+      expect(access.startReview).not.toHaveBeenCalled();
+    });
+
+    it('never names a file the officer can’t see', async () => {
+      // Sees every folder, as the one who asks has to, and not this file.
+      inputs.seers.push(seer('sec', 'sec@gmail.com', ['treasurer']));
+      kept = [{ title: 'Budget', who_can_see: ['role:president'] }];
+      await expect(start('sec')).rejects.toThrow(
+        '1 file has permissions of its own, which Google Drive can’t follow. Set',
+      );
+    });
+
     it('refuses once access follows Frapp already', async () => {
       row = { ...ROW, state: 'on' };
       await expect(start()).rejects.toThrow('already follows Frapp');
@@ -644,6 +679,14 @@ describe('GoogleDriveAccessService', () => {
         'google_drive.access_changed',
       );
       expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('refuses when a file got a list of its own since', async () => {
+      row = ROW;
+      const seen = await seenNow();
+      kept = [{ title: 'Budget', who_can_see: ['role:president'] }];
+      await expect(turnOn(seen)).rejects.toThrow(ConflictError);
+      expect(access.turnOn).not.toHaveBeenCalled();
     });
 
     it('refuses someone who can’t see every folder', async () => {

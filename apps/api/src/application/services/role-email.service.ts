@@ -160,12 +160,13 @@ export class RoleEmailService {
       );
       if (kept.length === 0) return;
       const roles = await this.roles.findByChapter(chapterId);
-      for (const { role_id } of kept) {
+      for (const { role_id, email } of kept) {
         const role = roles.find((each) => each.id === role_id);
         if (!role) continue;
         await this.notifications.notifyUser(userId, chapterId, {
           title: `You’re now ${role.name}`,
-          body: 'Change the password on its email',
+          body: `Change the password on ${email}`,
+          category: 'admin',
           data: { target: { screen: 'roles', roleId: role.id } },
         });
       }

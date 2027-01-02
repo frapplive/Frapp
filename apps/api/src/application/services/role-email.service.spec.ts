@@ -380,7 +380,8 @@ describe('RoleEmailService', () => {
           CHAPTER_ID,
           {
             title: 'You’re now President',
-            body: 'Change the password on its email',
+            body: 'Change the password on president@school.test',
+            category: 'admin',
             data: { target: { screen: 'roles', roleId: ROLE.president } },
           },
         ],
