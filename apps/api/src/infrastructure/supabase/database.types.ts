@@ -940,7 +940,7 @@ export interface Database {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: ChapterCouncilMatches;
       };
-      /** `20270102000151` (#6598) — each member's own Google account. */
+      /** `20270102015027` (#6598) — each member's own Google account. */
       chapter_google_accounts: {
         Args: { p_chapter_id: string };
         Returns: { user_id: string; email: string }[];
@@ -1091,7 +1091,7 @@ export interface Database {
         Returns: AiRun[];
       };
       /**
-       * `20270102000151` (#6598) — chapters whose Drive access has something to
+       * `20270102015027` (#6598) — chapters whose Drive access has something to
        * read or change, each leased; `returns setof chapter_drive_access`.
        */
       claim_chapter_drive_access: {
@@ -1287,7 +1287,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20270102000151` (#6598). Checks a role's typed code and, on a match,
+       * `20270102015027` (#6598). Checks a role's typed code and, on a match,
        * makes its address the role's. Answers `{ ok, reason, email }`.
        */
       confirm_role_email_code: {
@@ -3404,7 +3404,7 @@ export interface Database {
           p_max_per_ip: number;
           p_max_per_account: number;
           p_cooldown_seconds: number;
-          /** `20270102000151` (#6598): the role a code is for. */
+          /** `20270102015027` (#6598): the role a code is for. */
           p_role_id?: string | null;
         };
         Returns: Json;
