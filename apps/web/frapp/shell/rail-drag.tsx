@@ -1,10 +1,8 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   arrangeEntries,
-  categoryMovedAnnouncement,
-  movedAnnouncement,
   useArrangeChannels,
   type ArrangeCategoryInput,
   type ArrangeChannelInput,
@@ -64,13 +62,12 @@ export function railItems(
  *
  * A grip over the row's own symbol shows only when the keyboard reaches it:
  * its up and down arrows move the channel a row, over a heading into the next
- * section, or the category one place, and where it landed is said ("general
- * moved to 2 of 3 in Committees"). On a touch screen a finger drags a channel
+ * section, or the category one place. On a touch screen a finger drags a channel
  * by it, unseen; a finger on a heading folds it and no more.
  *
  * The drop is read against the rows drawn and saved against the chapter's
  * whole order (`railChannelMove`, `railCategoryMove`), at once, and its toast
- * offers Undo (`useArrangeChannels`). A channel in Pinned or System has no
+ * says where it landed and offers Undo (`useArrangeChannels`). A channel in Pinned or System has no
  * grip, and nothing moves while offline or while a save is out. Unread only
  * draws no headings, so it draws no grips.
  */
@@ -89,7 +86,6 @@ export function useRailDrag({
 }) {
   const arrange = useArrangeChannels({ toast, errorToast });
   const { isOffline } = useNetwork();
-  const [said, setSaid] = useState("");
   const entries = useMemo(
     () => arrangeEntries(channels, categories),
     [channels, categories],
@@ -107,18 +103,13 @@ export function useRailDrag({
         item.kind === "channel" ? undefined : movable(item) ? "moves" : "stays",
     })),
     disabled: !enabled || isOffline || arrange.waiting,
-    onMove: (from, to) => {
-      const moved = railChannelMove(items, from, to, entries);
-      if (!moved) return false;
-      setSaid(movedAnnouncement(moved));
-      void arrange.moveChannel(entries, moved);
-    },
-    onMoveGroup: (from, place) => {
-      const moved = railCategoryMove(items, from, place, categories);
-      if (!moved) return false;
-      setSaid(categoryMovedAnnouncement(moved));
-      void arrange.moveCategory(categories, moved);
-    },
+    onMove: (from, to) =>
+      arrange.moveChannel(entries, railChannelMove(items, from, to, entries)),
+    onMoveGroup: (from, place) =>
+      arrange.moveCategory(
+        categories,
+        railCategoryMove(items, from, place, categories),
+      ),
   });
 
   /**
@@ -195,18 +186,15 @@ export function useRailDrag({
           categorySectionKey(entry.categoryId) === item.sectionKey,
       ).length;
     },
-    /** Where the last move landed, for a screen reader. */
-    live: enabled ? (
-      <p aria-live="polite" className="fr:sr-only">
-        {said}
-      </p>
-    ) : null,
+    /** One is held, or let go on a place the list hasn't drawn yet. */
+    holding: sortable.dragging !== null,
   };
 }
 
-/** A drawn row's own key. A channel is in one section at a time. */
+/**
+ * A drawn row's own key. A channel is in one section at a time, and keeps its
+ * row, and the keyboard's place on it, when it moves into another.
+ */
 function railKey(item: RailItem): string {
-  return item.kind === "heading"
-    ? `section-${item.sectionKey}`
-    : `${item.sectionKey}-${item.id}`;
+  return item.kind === "heading" ? `section-${item.sectionKey}` : item.id;
 }

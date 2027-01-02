@@ -171,10 +171,12 @@ function Categories({
           onRename: setRenaming,
           onDelete: setDeleting,
         })}
-        onMove={(from, to) => {
-          const moved = placeCategory(categories, categories[from]!.id, to);
-          if (moved) void arrange.moveCategory(categories, moved);
-        }}
+        onMove={(from, to) =>
+          arrange.moveCategory(
+            categories,
+            placeCategory(categories, categories[from]?.id, to),
+          )
+        }
       >
         <AddLine
           label={WORDS.newCategoryLabel}

@@ -76,8 +76,8 @@ type Drag = {
   dropped: boolean;
 };
 
-/** A list that refuses a move says so; any other answer is a move made. */
-type Moves = (from: number, to: number) => boolean | void;
+/** A list that refuses a move answers `false`; any other answer is a move made. */
+type Moves = (from: number, to: number) => string | boolean | void;
 
 /**
  * Drag to reorder a list. The row is picked up by its grip or by itself,
@@ -92,8 +92,8 @@ type Moves = (from: number, to: number) => boolean | void;
  *
  * The grip is also the keyboard's way in: focused, the up and down arrows
  * move its row, or its group, one place, so the list never needs arrow
- * buttons on every row to be reachable without a mouse. Focus follows the
- * moved row, and each move is announced as "Alpha, 2 of 5" through
+ * buttons on every row to be reachable without a mouse. Focus stays with its
+ * row wherever the list draws it, and each move is announced as "Alpha, 2 of 5" through
  * `announcement`, which the caller puts in a polite live region.
  *
  * Its rows are measured once, as a drag starts. A list that changes while a
@@ -123,10 +123,9 @@ export function useDragList({
   const order = rows.map((row) => row.key).join("\n");
   const groups = onMoveGroup ? groupsOf(rows) : NO_GROUPS;
   const groupCount = groups.filter((group) => group.moves).length;
-  // A list that changed under the drag has let it go (`Held.order`).
-  const shown =
-    drag && drag.order === order && (drag.dropped || !disabled) ? drag : null;
-  if (drag && !shown) setDrag(null);
+  const redrawn = drag !== null && drag.order !== order;
+  const shown = redrawn ? null : drag;
+  if (redrawn && drag.dropped) setDrag(null);
 
   const rowRef = useCallback(
     (index: number) => (element: HTMLElement | null) => {
@@ -173,17 +172,21 @@ export function useDragList({
     [],
   );
 
-  // The row whose grip takes focus back once the list is in its new order, if
-  // the move cost it its focus: React puts a moved row's node back, which
-  // blurs it, and a row under another heading is a new one.
-  const refocus = useRef<{ key: string; order: string } | null>(null);
-  useEffect(() => {
-    const kept = refocus.current;
-    if (!kept || kept.order === order) return;
-    refocus.current = null;
-    const focused = document.activeElement;
-    if (focused && focused !== document.body) return;
-    elements.current[rows.findIndex((row) => row.key === kept.key)]
+  // The list changed under what is held, or stopped moving: it goes back.
+  useLayoutEffect(() => {
+    const current = held.current;
+    if (current && (disabled || current.order !== order)) end(false);
+  });
+
+  // The grip the keyboard is on, by its row. React sends no blur for a grip
+  // it takes away itself, so a row drawn anew, as one under another heading
+  // can be, takes the focus back.
+  const focused = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focused.current === null) return;
+    const on = document.activeElement;
+    if (on && on !== document.body) return;
+    elements.current[rows.findIndex((row) => row.key === focused.current)]
       ?.querySelector<HTMLElement>("[data-sortable-grip]")
       ?.focus();
   });
@@ -326,7 +329,6 @@ export function useDragList({
   function follow(y: number) {
     const current = held.current;
     if (!current) return;
-    if (disabled || current.order !== order) return end(false);
     const { from, boxes, startY, scroller, startScroll } = current;
     const scrolled = scroller ? scroller.scrollTop - startScroll : 0;
     const dy = heldOffset(boxes, groups, from, y - startY + scrolled);
@@ -437,6 +439,12 @@ export function useDragList({
       "aria-label": SORTABLE_WORDS.reorder(label),
       "aria-keyshortcuts": "ArrowUp ArrowDown",
       "data-sortable-grip": "",
+      onFocus: () => {
+        focused.current = rows[index]!.key;
+      },
+      onBlur: () => {
+        focused.current = null;
+      },
       // Not `disabled`, which would take the focus from the grip just moved.
       "aria-disabled": disabled || undefined,
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -457,9 +465,7 @@ export function useDragList({
         const count = heldGroup(groups, index) < 0 ? rows.length : groupCount;
         if (to < 0 || to >= count) return;
         event.preventDefault();
-        if (moveTo(index, to, label, "keys")) {
-          refocus.current = { key: rows[index]!.key, order };
-        }
+        moveTo(index, to, label, "keys");
       },
     };
   }
@@ -494,12 +500,10 @@ export function useDragList({
     announcement,
     /**
      * A one-place move the list makes by its own rule (a parent with its
-     * sub-items): recorded as these are, and its grip keeps the focus.
+     * sub-items): recorded as these are.
      */
-    stepped: (index: number, moved: boolean) => {
-      record(whatIs(index), "keys", moved ? "moved" : "refused");
-      if (moved) refocus.current = { key: rows[index]!.key, order };
-    },
+    stepped: (index: number, moved: boolean) =>
+      record(whatIs(index), "keys", moved ? "moved" : "refused"),
   };
 }
 

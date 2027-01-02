@@ -20,6 +20,7 @@ type Row = {
 };
 type Said = {
   line: string;
+  spoken?: string;
   action?: { label: string; onAction: () => void };
 };
 type Order = { category_id: string | null; channel_ids: string[] };
@@ -107,21 +108,19 @@ async function mounted() {
     entries().findIndex((each) =>
       each.kind === "heading" ? each.label === name : each.name === name,
     );
-  const moveChannel = (name: string, to: number) =>
-    act(() =>
-      result.current.arrange.moveChannel(
-        entries(),
-        moveChannelEntry(entries(), at(name), to)!,
-      ),
-    );
-  const moveCategory = (id: string, place: number) => {
+  const moveChannel = async (name: string, to: number) => {
+    const now = entries();
+    const moved = moveChannelEntry(now, at(name), to);
+    await act(async () => {
+      expect(result.current.arrange.moveChannel(now, moved)).toBe("");
+    });
+  };
+  const moveCategory = async (id: string, place: number) => {
     const before = result.current.categories!;
-    return act(() =>
-      result.current.arrange.moveCategory(
-        before,
-        placeCategory(before, id, place)!,
-      ),
-    );
+    const moved = placeCategory(before, id, place);
+    await act(async () => {
+      expect(result.current.arrange.moveCategory(before, moved)).toBe("");
+    });
   };
   const undo = async () => {
     const { action } = toast.mock.lastCall![0];
@@ -131,6 +130,7 @@ async function mounted() {
   return {
     server,
     client,
+    arrange: () => result.current.arrange,
     toast,
     errorToast,
     drawn,
@@ -149,7 +149,10 @@ describe("useArrangeChannels", () => {
     expect(drawn()).toBe(START);
 
     await moveCategory("exec", 2);
-    expect(toast.mock.lastCall![0].line).toBe("Moved Exec");
+    expect(toast.mock.lastCall![0]).toMatchObject({
+      line: "Moved Exec",
+      spoken: "Exec moved to 3 of 3 categories",
+    });
     await waitFor(() =>
       expect(drawn()).toBe(
         "[Channels] general random rides [Social] [Trips] [Exec] board",
@@ -167,7 +170,10 @@ describe("useArrangeChannels", () => {
   it("puts a channel back in the category it came from", async () => {
     const { drawn, moveChannel, toast, undo, at } = await mounted();
     await moveChannel("random", at("board"));
-    expect(toast.mock.lastCall![0].line).toBe("Moved random");
+    expect(toast.mock.lastCall![0]).toMatchObject({
+      line: "Moved random",
+      spoken: "random moved to 2 of 2 in Exec",
+    });
     await waitFor(() =>
       expect(drawn()).toBe(
         "[Channels] general rides [Exec] board random [Social] [Trips]",
@@ -178,21 +184,49 @@ describe("useArrangeChannels", () => {
   });
 
   it("undoes its own move and leaves one someone else made since", async () => {
-    const { drawn, moveCategory, undo, server, moveChannel } = await mounted();
+    const { drawn, moveCategory, undo, server } = await mounted();
     await moveCategory("exec", 2);
-    // Someone else puts Trips first; it comes with the next read.
+    await waitFor(() => expect(drawn()).toContain("[Trips] [Exec] board"));
+    // Someone else puts Trips first. Nothing tells this list.
     server.categories = ["trips", "social", "exec"].map((id) =>
       server.categories.find((each) => each.id === id)!,
     );
-    const said = drawn();
-    await moveChannel("rides", 1);
-    await waitFor(() => expect(drawn()).not.toBe(said));
+    await undo();
+    // Exec is back over Social, and Trips stays first.
+    await waitFor(() =>
+      expect(server.categories.map((each) => each.id)).toEqual([
+        "trips",
+        "exec",
+        "social",
+      ]),
+    );
+    await waitFor(() =>
+      expect(drawn()).toBe(
+        "[Channels] general random rides [Trips] [Exec] board [Social]",
+      ),
+    );
+  });
+
+  it("leaves a channel someone else has since moved out of its category", async () => {
+    const { drawn, moveChannel, undo, server, at } = await mounted();
+    await moveChannel("random", at("board"));
+    await waitFor(() => expect(drawn()).toContain("[Exec] board random"));
+    const rides = server.channels.find((each) => each.id === "rides")!;
+    rides.category_id = "trips";
     await undo();
     await waitFor(() =>
       expect(drawn()).toBe(
-        "[Channels] general random rides [Trips] [Social] [Exec] board",
+        "[Channels] general random [Exec] board [Social] [Trips] rides",
       ),
     );
+    expect(rides.category_id).toBe("trips");
+  });
+
+  it("takes no move that goes nowhere", async () => {
+    const { client, arrange } = await mounted();
+    expect(arrange().moveChannel([], null)).toBe(false);
+    expect(arrange().moveCategory([], null)).toBe(false);
+    expect(client.PUT).not.toHaveBeenCalled();
   });
 
   it("puts a refused move back, and says so with no Undo", async () => {
@@ -219,15 +253,13 @@ describe("useArrangeChannels", () => {
   });
 
   it("says so when what moved is gone", async () => {
-    const { moveChannel, toast, errorToast, server, at, drawn } =
+    const { moveChannel, undo, errorToast, server, at, drawn } =
       await mounted();
     await moveChannel("random", at("board"));
-    const { action } = toast.mock.lastCall![0];
-    // Someone deletes it; it goes with the next read.
     server.channels = server.channels.filter((each) => each.id !== "random");
-    await moveChannel("rides", 1);
-    await waitFor(() => expect(drawn()).not.toContain("random"));
-    await act(async () => action!.onAction());
+    await undo();
+    await waitFor(() => expect(errorToast).toHaveBeenCalled());
     expect(errorToast.mock.lastCall![0].line).toBe(`${WORDS.undoFailed}.`);
+    expect(drawn()).not.toContain("random");
   });
 });

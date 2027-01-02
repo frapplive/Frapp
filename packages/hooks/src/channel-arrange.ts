@@ -261,12 +261,12 @@ export interface CategoryMove {
  */
 export function placeCategory(
   categories: readonly ArrangeCategoryInput[],
-  id: string,
+  id: string | null | undefined,
   place: number,
   drawn: readonly string[] = categories.map((each) => each.id),
 ): CategoryMove | null {
   const category = categories.find((each) => each.id === id);
-  const from = drawn.indexOf(id);
+  const from = category ? drawn.indexOf(category.id) : -1;
   const others = drawn.filter((each) => each !== id);
   const fits = place >= 0 && place <= others.length && place !== from;
   if (!category || from < 0 || !fits) return null;
@@ -276,7 +276,7 @@ export function placeCategory(
     under === undefined
       ? ids.indexOf(others[place - 1]!) + 1
       : ids.indexOf(under);
-  ids.splice(at, 0, id);
+  ids.splice(at, 0, category.id);
   return { category, ids };
 }
 

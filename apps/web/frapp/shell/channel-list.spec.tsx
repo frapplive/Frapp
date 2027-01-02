@@ -2,6 +2,7 @@ import {
   fireEvent,
   render as renderPlain,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -1124,16 +1125,47 @@ describe("the channel list", () => {
         expect(state.setCollapsed).not.toHaveBeenCalled();
       });
 
-      it("moves it a place with its grip's arrows, and says where it is", () => {
+      it("moves it a place with its grip's arrows, and says where it is", async () => {
         render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
         fireEvent.keyDown(
           screen.getByRole("button", { name: "Reorder Committees" }),
           { key: "ArrowDown" },
         );
         expect(state.reorderCategories).toHaveBeenCalledWith([OTHER, CAT]);
-        expect(
-          screen.getByText("Committees moved to 2 of 2 categories"),
-        ).toBeInTheDocument();
+        await waitFor(() =>
+          expect(toast).toHaveBeenCalledWith(
+            expect.objectContaining({
+              line: "Moved Committees",
+              spoken: "Committees moved to 2 of 2 categories",
+            }),
+          ),
+        );
+      });
+
+      it("is still held when a message comes in a folded category", () => {
+        state.collapsed = [categorySectionKey(CAT)];
+        const list = () => (
+          <ChannelList openChannelId={null} onOpen={vi.fn()} />
+        );
+        const { rerender } = render(list());
+        const inside = state.channels!.find(
+          (each) => each.category_id === CAT,
+        )!;
+        expect(screen.queryByText(inside.name)).toBeNull();
+        fireEvent.pointerDown(heading("Cabinet"), { ...mouse, clientY: 100 });
+        fireEvent.pointerMove(heading("Cabinet"), { ...mouse, clientY: 90 });
+        state.unread = [
+          { channel_id: inside.id, unread_count: 1, mention_count: 0 },
+        ];
+        rerender(list());
+        expect(heading("Cabinet")).toHaveAttribute("aria-expanded", "false");
+        expect(screen.queryByText(inside.name)).toBeNull();
+        fireEvent.pointerUp(heading("Cabinet"), { ...mouse, clientY: 90 });
+        expect(state.reorderCategories).toHaveBeenCalledWith([OTHER, CAT]);
+        // Moved, the list draws it.
+        state.categories = [...state.categories!].reverse();
+        rerender(list());
+        expect(screen.getByText(inside.name)).toBeInTheDocument();
       });
 
       it("leaves the headings alone for a finger, and for anyone else", () => {
@@ -1152,6 +1184,22 @@ describe("the channel list", () => {
         fireEvent.pointerUp(heading("Cabinet"), { ...mouse, clientY: 50 });
         expect(state.reorderCategories).not.toHaveBeenCalled();
       });
+    });
+
+    it("keeps the keyboard on a channel that leaves its category", () => {
+      state.permissions = ["channels:manage"];
+      const list = () => <ChannelList openChannelId={null} onOpen={vi.fn()} />;
+      const { rerender } = render(list());
+      const inside = state.channels!.find((each) => each.category_id === CAT)!;
+      const grip = screen.getByRole("button", {
+        name: `Reorder ${inside.name}`,
+      });
+      grip.focus();
+      state.channels = state.channels!.map((each) =>
+        each === inside ? { ...each, category_id: null } : each,
+      );
+      rerender(list());
+      expect(grip).toHaveFocus();
     });
 
     it("lets a finger scroll past a row rather than drag it", () => {

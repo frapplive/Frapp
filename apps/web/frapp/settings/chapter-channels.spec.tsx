@@ -135,6 +135,13 @@ describe("Chapter › Chat › Channels", () => {
     });
   });
 
+  it("has no grip on a category with no other to move among", () => {
+    state.categories = state.categories.slice(0, 1);
+    render(<ChannelsView onOpenChannel={onOpenChannel} />);
+    expect(screen.getAllByText("Social").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
+  });
+
   it("asks before deleting a category", async () => {
     render(<ChannelsView onOpenChannel={onOpenChannel} />);
     const row = screen.getAllByText("Social")[0]!.closest("[class*=group]")!;

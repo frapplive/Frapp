@@ -252,6 +252,20 @@ export function ChannelList({
     0,
   );
 
+  // A folded category draws its unread channels, so a message in one adds a
+  // row. While one is held (`drag`) the list keeps the rows it was picked up
+  // from: only a channel or a category moved by someone else lets it go.
+  const unreadNow = useMemo(
+    () =>
+      withUnreadThreadChannels(
+        unread,
+        channelsWithUnreadThreads(threadsByChannel),
+      ),
+    [unread, threadsByChannel],
+  );
+  const [unreadHeld, setUnreadHeld] = useState<typeof unreadNow | null>(null);
+  const unreadDrawn = unreadHeld ?? unreadNow;
+
   const arranged = useMemo(() => {
     return arrangeChannelSidebar({
       sections: inputSections,
@@ -260,22 +274,11 @@ export function ChannelList({
       filters: preferences.filters,
       activeChannelId: openChannelId,
       titleOf: (channel) => channel.name,
-      unreadByChannelId: withUnreadThreadChannels(
-        unread,
-        channelsWithUnreadThreads(threadsByChannel),
-      ),
+      unreadByChannelId: unreadDrawn,
       mutedChannelIds: muted,
       quietsPlainUnread: quiets,
     });
-  }, [
-    inputSections,
-    preferences,
-    openChannelId,
-    unread,
-    threadsByChannel,
-    muted,
-    quiets,
-  ]);
+  }, [inputSections, preferences, openChannelId, unreadDrawn, muted, quiets]);
 
   // Each row's own menu on right click (#7833): the rows' unread state is
   // read when a menu opens, as the row draws it.
@@ -322,6 +325,8 @@ export function ChannelList({
     categories: (categoriesQuery.data ?? []) as ArrangeCategoryInput[],
     enabled: canArrange,
   });
+  const unreadKept = drag.holding ? unreadDrawn : null;
+  if (unreadKept !== unreadHeld) setUnreadHeld(unreadKept);
   let railIndex = 0;
 
   // The entries and their rule are shared with the phone
@@ -532,7 +537,6 @@ export function ChannelList({
   return listOver(
     <>
       {rows}
-      {drag.live}
       {channelCount === 0 ? (
         <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       ) : arranged.emptiedByFilters ? (

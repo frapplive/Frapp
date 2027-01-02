@@ -51,6 +51,7 @@ type Grip = "dots" | "handle";
  */
 export function Sortable({
   label,
+  track = label,
   rows,
   movable,
   waiting = false,
@@ -73,7 +74,7 @@ export function Sortable({
     SORTABLE_WORDS.movedTo(rows[from]!.label, to + 1, count);
   const moves = (row: SortableRow) => row.heading && !row.fixed;
   const { card, cardStyle, ...drag } = useDragList({
-    list: label,
+    list: track,
     rows: rows.map((row) => ({
       key: row.key,
       head: !row.heading ? undefined : moves(row) ? "moves" : "stays",
@@ -86,15 +87,15 @@ export function Sortable({
         onMoveGroup(from, to) ?? landed(from, to, rows.filter(moves).length)),
   });
   const step = (index: number, direction: "up" | "down") => {
-    let words: string | null = null;
+    let words: string | false;
     if (onStep) {
       words = onStep(index, direction);
     } else {
       const to = direction === "up" ? index - 1 : index + 1;
       if (to < 0 || to >= rows.length) return;
-      words = (onMove(index, to) ?? landed(index, to)) || null;
+      words = onMove(index, to) ?? landed(index, to);
     }
-    drag.stepped(index, Boolean(words));
+    drag.stepped(index, words !== false);
     if (words) AccessibilityInfo.announceForAccessibility(words);
   };
 

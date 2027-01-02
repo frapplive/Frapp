@@ -1,9 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { TOAST_UNDO_WORD } from "@repo/validation";
+import { asRows } from "./chapter-channels";
 import {
   ARRANGE_CHANNELS_WORDS as WORDS,
   arrangeEntries,
+  categoryMovedAnnouncement,
   channelPlace,
+  movedAnnouncement,
   putCategoryBack,
   putChannelBack,
   type ArrangeCategoryInput,
@@ -17,15 +20,22 @@ import { failureLine } from "./error-copy";
 import { useReorderCategories, useReorderChannels } from "./use-chat";
 import type { SaysToasts } from "./use-failure-line";
 
+/** What a list that was dragged hears: see `Sortable`'s `onMove`. */
+type Answer = "" | false;
+
 /**
  * Saves a channel or a category an officer moved, wherever they moved it:
  * web's sidebar, the phone's Arrange channels, and Settings' categories on
  * both. The list shows the new order at once (`useReorderChannels`,
  * `useReorderCategories`) and goes back if the server refuses, which a toast
- * says. Once it is saved a toast says what moved, with an Undo.
+ * says. Once it is saved a toast says what moved, with an Undo, and tells a
+ * screen reader where it landed.
  *
- * Undo puts that one thing back among the channels as they are when it is
- * pressed, so a move someone else made since stays.
+ * Undo reads the order again and puts that one thing back in it, so a move
+ * someone else made since stays.
+ *
+ * Each move answers the list it was made in: `false` when there is none to
+ * save, else `""`, since the toast says it.
  */
 export function useArrangeChannels({
   toast,
@@ -35,13 +45,12 @@ export function useArrangeChannels({
   const channels = useReorderChannels();
   const categories = useReorderCategories();
 
-  /** Resolves once the save is through or has failed; it has been said. */
   async function save(
-    name: string,
+    { name, where }: { name: string; where: string },
     saving: Promise<unknown>,
     failed: string,
-    /** Writes it back; `null` once there is nothing to put back. */
-    putBack: () => Promise<unknown> | null,
+    /** Writes it back; false once there is nothing to put back. */
+    putBack: () => Promise<boolean>,
   ): Promise<void> {
     try {
       await saving;
@@ -57,24 +66,29 @@ export function useArrangeChannels({
         line: failureLine(error, WORDS.undoFailed),
         track: "arrange channels: undo failed",
       });
+    const undo = async () => {
+      try {
+        if (!(await putBack())) undoFailed();
+      } catch (error) {
+        undoFailed(error);
+      }
+    };
     toast({
       line: WORDS.moved(name),
+      spoken: where,
       track: "arrange channels: moved",
-      action: {
-        label: TOAST_UNDO_WORD,
-        onAction: () => {
-          const back = putBack();
-          if (back) back.catch(undoFailed);
-          else undoFailed();
-        },
-      },
+      action: { label: TOAST_UNDO_WORD, onAction: () => void undo() },
     });
   }
 
-  const kept = <T>(key: readonly string[]): T[] => {
-    const rows = queryClient.getQueryData(key);
-    return Array.isArray(rows) ? (rows as T[]) : [];
-  };
+  /** The list as the server has it now. */
+  async function read<T>(queryKey: readonly string[]): Promise<T[]> {
+    await queryClient.refetchQueries(
+      { queryKey, exact: true },
+      { throwOnError: true },
+    );
+    return asRows<T>(queryClient.getQueryData(queryKey));
+  }
 
   return {
     /** A save is out: nothing else moves until it is back. */
@@ -82,43 +96,46 @@ export function useArrangeChannels({
     /** Saves `moved`, which was worked out on `entries`. */
     moveChannel(
       entries: readonly ArrangeEntry[],
-      moved: ChannelMove,
-    ): Promise<void> {
-      const channel = moved.entries[moved.at];
-      if (channel?.kind !== "channel") return Promise.resolve();
+      moved: ChannelMove | null,
+    ): Answer {
+      const channel = moved?.entries[moved.at];
+      if (!moved || channel?.kind !== "channel") return false;
       const was = channelPlace(entries, channel.id);
-      return save(
-        channel.name,
+      void save(
+        { name: channel.name, where: movedAnnouncement(moved) },
         channels.mutateAsync(moved.write),
         WORDS.saveFailed,
-        () => {
-          const now = arrangeEntries(
-            kept<ArrangeChannelInput>(CHANNEL_LIST_KEY),
-            kept<ArrangeCategoryInput>(CATEGORY_LIST_KEY),
-          );
-          const back = was && putChannelBack(now, was);
-          return back && channels.mutateAsync(back);
+        async () => {
+          const [all, groups] = await Promise.all([
+            read<ArrangeChannelInput>(CHANNEL_LIST_KEY),
+            read<ArrangeCategoryInput>(CATEGORY_LIST_KEY),
+          ]);
+          const back = was && putChannelBack(arrangeEntries(all, groups), was);
+          if (back) await channels.mutateAsync(back);
+          return Boolean(back);
         },
       );
+      return "";
     },
     /** Saves `moved`, which was worked out on `before`, every category in order. */
     moveCategory(
       before: readonly ArrangeCategoryInput[],
-      { category, ids }: CategoryMove,
-    ): Promise<void> {
-      return save(
-        category.name,
+      moved: CategoryMove | null,
+    ): Answer {
+      if (!moved) return false;
+      const { category, ids } = moved;
+      void save(
+        { name: category.name, where: categoryMovedAnnouncement(moved) },
         categories.mutateAsync(ids),
         WORDS.categoryFailed,
-        () => {
-          const back = putCategoryBack(
-            kept<ArrangeCategoryInput>(CATEGORY_LIST_KEY),
-            category.id,
-            before,
-          );
-          return back && categories.mutateAsync(back);
+        async () => {
+          const now = await read<ArrangeCategoryInput>(CATEGORY_LIST_KEY);
+          const back = putCategoryBack(now, category.id, before);
+          if (back) await categories.mutateAsync(back);
+          return Boolean(back);
         },
       );
+      return "";
     },
   };
 }

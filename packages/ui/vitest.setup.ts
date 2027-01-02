@@ -50,10 +50,10 @@ vi.mock("react-native-reanimated", () => ({
   interpolate: (at: number, from: number[], to: number[]) =>
     to[from.indexOf(at)],
   // No page to measure a view on, and no frames.
-  measure: () => null,
+  measure: vi.fn(() => null),
   scrollTo: vi.fn(),
   useAnimatedRef: () => vi.fn(),
-  useFrameCallback: () => ({ setActive: vi.fn() }),
+  useFrameCallback: vi.fn(() => ({ setActive: vi.fn() })),
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
   // Worked out afresh at each read.
   useDerivedValue: (valueOf: () => unknown) => ({ get: valueOf }),

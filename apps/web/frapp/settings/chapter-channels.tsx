@@ -171,12 +171,13 @@ function Categories({
   const arrange = useArrangeChannels({ toast, errorToast });
   const { renaming, setRenaming, deleting, setDeleting, confirmDelete } =
     useCategoryEditing(actions.remove);
+  const movable = !isOffline && categories.length > 1;
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={WORDS.categories} count={categories.length} />
       <Sortable
         label={WORDS.categories}
-        movable={!isOffline}
+        movable={movable}
         waiting={actions.waiting || arrange.waiting}
         rows={categoryRows(categories, {
           offline: isOffline,
@@ -187,17 +188,19 @@ function Categories({
           onRename: setRenaming,
           onDelete: setDeleting,
         })}
-        onMove={(from, to) => {
-          const moved = placeCategory(categories, categories[from]!.id, to);
-          if (moved) void arrange.moveCategory(categories, moved);
-        }}
+        onMove={(from, to) =>
+          arrange.moveCategory(
+            categories,
+            placeCategory(categories, categories[from]?.id, to),
+          )
+        }
       >
         <AddLine
           label={WORDS.newCategoryLabel}
           placeholder={WORDS.newCategory}
           maxLength={CATEGORY_NAME_MAX}
           disabled={isOffline}
-          gripSpace={!isOffline}
+          gripSpace={movable}
           onAdd={actions.create}
         />
       </Sortable>

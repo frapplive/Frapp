@@ -25,10 +25,10 @@ const uiClass = webLook<SortableLook>("sortable");
 export type SortableRow = SortableRowSaid & {
   /** One line under the title. */
   meta?: ReactNode;
-  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers what to say. */
-  onIndent?: () => string | null;
-  /** Ctrl/⌘ `[` on its grip. Answers what to say. */
-  onOutdent?: () => string | null;
+  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers as `onMove` does. */
+  onIndent?: () => string | false;
+  /** Ctrl/⌘ `[` on its grip. Answers as `onMove` does. */
+  onOutdent?: () => string | false;
 };
 
 /**
@@ -42,6 +42,7 @@ export type SortableRow = SortableRowSaid & {
  */
 export function Sortable({
   label,
+  track = label,
   rows,
   movable,
   waiting = false,
@@ -56,16 +57,16 @@ export function Sortable({
    */
   gripSpace?: boolean;
 }) {
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState<string | void>();
+  const say = (words: string | false | void) => {
+    if (words !== false) setSaid(words);
+    return words;
+  };
   const drag = useDragList({
-    list: label,
+    list: track,
     rows,
     disabled: waiting || !movable,
-    onMove: (from, to) => {
-      const words = onMove(from, to);
-      if (words === false) return false;
-      setSaid(words ?? "");
-    },
+    onMove: (from, to) => say(onMove(from, to)),
   });
   if (rows.length === 0 && !children) return null;
 
@@ -86,9 +87,7 @@ export function Sortable({
     if (way && row.steps && !row.steps[way]) return event.preventDefault();
     if (way && onStep) {
       event.preventDefault();
-      const words = onStep(index, way);
-      if (words) setSaid(words);
-      drag.stepped(index, Boolean(words));
+      drag.stepped(index, say(onStep(index, way)) !== false);
       return;
     }
     const chord = event.ctrlKey || event.metaKey;
@@ -100,9 +99,7 @@ export function Sortable({
           : undefined;
     if (nest) {
       event.preventDefault();
-      const words = nest();
-      if (words) setSaid(words);
-      drag.stepped(index, Boolean(words));
+      drag.stepped(index, say(nest()) !== false);
       return;
     }
     fallback(event);
@@ -191,7 +188,7 @@ export function Sortable({
       </Group>
       {movable ? (
         <p aria-live="polite" className="fr:sr-only">
-          {said || drag.announcement}
+          {said ?? drag.announcement}
         </p>
       ) : null}
     </>

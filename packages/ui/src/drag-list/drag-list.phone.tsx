@@ -302,7 +302,9 @@ export function useDragList({
       record(landed.group === null ? "row" : "group", "drag", "moved");
       place(landed);
       selectionHaptic();
-      AccessibilityInfo.announceForAccessibility(landed.said);
+      if (landed.said) {
+        AccessibilityInfo.announceForAccessibility(landed.said);
+      }
       return;
     }
     if (inHand.current) drop(inHand.current, "list-changed");

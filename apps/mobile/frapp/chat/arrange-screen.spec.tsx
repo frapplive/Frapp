@@ -7,14 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * as they move. The shared rule (`@repo/hooks/channel-arrange`) runs for
  * real; the reads and the save (`useArrangeChannels`) are stood in for.
  */
+type Saved = { write?: unknown; ids?: string[] };
 const state = vi.hoisted(() => ({
   permissions: ["channels:manage"] as string[] | null,
   channels: undefined as unknown,
   categories: undefined as unknown,
   channelsError: null as unknown,
   refetch: vi.fn(),
-  moveChannel: vi.fn(),
-  moveCategory: vi.fn(),
+  // As the hook answers: there was a move to save, or there wasn't.
+  moveChannel: vi.fn((_: unknown, moved: Saved | null) => (moved ? "" : false)),
+  moveCategory: vi.fn((_: unknown, moved: Saved | null) =>
+    moved ? "" : false,
+  ),
   offline: false,
   waiting: false,
   permissionsError: null as unknown,
@@ -106,8 +110,8 @@ beforeEach(() => {
   state.permissionsError = null;
   state.refetchPermissions.mockReset();
   state.refetch.mockReset();
-  state.moveChannel.mockReset();
-  state.moveCategory.mockReset();
+  state.moveChannel.mockClear();
+  state.moveCategory.mockClear();
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -138,8 +142,8 @@ const rowNamed = (label: string) =>
   )[0];
 /**
  * A drop, as Sortable calls it: a row onto another's place, or with
- * `onMoveGroup` a heading to its place among the categories. Answers what is
- * said.
+ * `onMoveGroup` a heading to its place among the categories. Answers what the
+ * list hears.
  */
 const drop = async (
   from: number,
@@ -157,8 +161,8 @@ const drop = async (
   return said;
 };
 /** What was saved: a channel's write, or the categories' new order. */
-const channelSaved = () => state.moveChannel.mock.calls.at(-1)?.[1].write;
-const categoriesSaved = () => state.moveCategory.mock.calls.at(-1)?.[1].ids;
+const channelSaved = () => state.moveChannel.mock.lastCall?.[1]?.write;
+const categoriesSaved = () => state.moveCategory.mock.lastCall?.[1]?.ids;
 const moves = (label: string) =>
   rowNamed(label)!.props.accessibilityActions.map(
     (action: { name: string }) => action.name,
@@ -255,12 +259,10 @@ describe("Arrange channels on the phone", () => {
     expect(moves("Committees")).toEqual(["moveUp"]);
   });
 
-  it("says where a dropped row landed, in the screen's own words", async () => {
+  it("leaves it to the toast to say where a dropped row landed", async () => {
     await mount();
-    expect(await drop(5, 0, "onMoveGroup")).toBe(
-      "Committees moved to 1 of 2 categories",
-    );
-    expect(await drop(2, 0)).toBe("general moved to 1 of 2 in Channels");
+    expect(await drop(5, 0, "onMoveGroup")).toBe("");
+    expect(await drop(2, 0)).toBe("");
   });
 
   it("saves a channel dropped under another heading as that category's order", async () => {
@@ -286,8 +288,8 @@ describe("Arrange channels on the phone", () => {
     expect(rowNamed("Channels")!.props.accessibilityActions).toEqual([]);
     expect(await drop(0, 1, "onMoveGroup")).toBe(false);
     expect(await drop(0, 3)).toBe(false);
-    expect(state.moveChannel).not.toHaveBeenCalled();
-    expect(state.moveCategory).not.toHaveBeenCalled();
+    expect(channelSaved()).toBeUndefined();
+    expect(categoriesSaved()).toBeUndefined();
   });
 
   it("has no handle on a category with no other to move among", async () => {

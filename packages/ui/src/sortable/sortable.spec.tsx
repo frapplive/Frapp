@@ -1,5 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { AccessibilityInfo } from "react-native";
+import {
+  type FrameInfo,
+  measure,
+  scrollTo,
+  useFrameCallback,
+} from "react-native-reanimated";
 import { act, type ReactTestInstance } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,6 +15,10 @@ import {
   partsOnWeb,
   words,
 } from "../../testing/parts";
+import {
+  type DragScroll,
+  DragScrollProvider,
+} from "../drag-scroll/drag-scroll.phone";
 import { selectionHaptic } from "../haptics/haptics.phone";
 import { ScrollLockProvider } from "../scroll-lock/scroll-lock.phone";
 import { sortableLook } from "./sortable.look";
@@ -346,6 +356,89 @@ describe("moving a row on the phone", () => {
       drag(list, 0, 104);
       expect(onMoveGroup).toHaveBeenCalledExactlyOnceWith(0, 1);
       expect(onMove).not.toHaveBeenCalled();
+    });
+
+    describe("on a screen that scrolls", () => {
+      const scrollBy = vi.fn();
+      const view = { current: { scrollTo: scrollBy } };
+      /** The list starts at the top of a screen that shows 200 of it. */
+      const Screen = ({ keys = GROUPS }: { keys?: typeof GROUPS }) => (
+        <DragScrollProvider
+          value={
+            {
+              view,
+              y: { get: () => 0 },
+              top: 0,
+              bottom: 0,
+            } as unknown as DragScroll
+          }
+        >
+          <PhoneList
+            label="Officers"
+            rows={keys}
+            movable
+            onMove={vi.fn()}
+            onMoveGroup={onMoveGroup}
+          />
+        </DragScrollProvider>
+      );
+      const onMoveGroup = vi.fn();
+      beforeEach(() => {
+        vi.mocked(measure).mockReturnValue({
+          x: 0,
+          y: 0,
+          width: 300,
+          height: 200,
+          pageX: 0,
+          pageY: 0,
+        });
+      });
+      afterEach(() => void vi.mocked(measure).mockReturnValue(null));
+      /** So many of the screen's frames go by. */
+      const frames = (count: number) => {
+        const [frame] = vi.mocked(useFrameCallback).mock.lastCall!;
+        for (let at = 0; at < count; at += 1)
+          frame({ timeSincePreviousFrame: 16 } as FrameInfo);
+      };
+      const reached = () => vi.mocked(scrollTo).mock.lastCall?.[2] ?? 0;
+
+      it("scrolls it while held near the foot, as far as the last place", () => {
+        const list = draw(Screen, {});
+        measured(rowsOf(list));
+        frames(10);
+        expect(scrollTo).not.toHaveBeenCalled();
+        hold(list, 0, 195);
+        frames(4);
+        const soon = reached();
+        expect(soon).toBeGreaterThan(0);
+        frames(300);
+        const end = reached();
+        expect(end).toBeGreaterThan(soon);
+        expect(end).toBeLessThan(GROUPS.length * 52);
+        frames(50);
+        expect(reached()).toBe(end);
+        letGo(list, 0);
+        expect(onMoveGroup).toHaveBeenCalledExactlyOnceWith(0, 2);
+      });
+
+      it("scrolls just enough to show the group it dropped", () => {
+        let move = () => {};
+        const Moving = () => {
+          const [keys, setKeys] = useState(GROUPS);
+          move = () =>
+            setKeys([...GROUPS.slice(3, 5), ...GROUPS.slice(0, 3), GROUPS[5]!]);
+          return <Screen keys={keys} />;
+        };
+        const list = draw(Moving, {});
+        measured(rowsOf(list));
+        drag(list, 0, 104);
+        expect(scrollBy).not.toHaveBeenCalled();
+        act(() => move());
+        // Its last row, the fifth, ends at the foot of what shows.
+        const [{ y }] = scrollBy.mock.lastCall as [{ y: number }];
+        expect(y).toBeGreaterThanOrEqual(5 * 52 - 200);
+        expect(y).toBeLessThan(2 * 52);
+      });
     });
 
     it("stays behind a heading that is fixed", () => {

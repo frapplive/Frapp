@@ -3,9 +3,7 @@ import { StyleSheet, View } from "react-native";
 import {
   ARRANGE_CHANNELS_WORDS as WORDS,
   arrangeEntries,
-  categoryMovedAnnouncement,
   moveChannelEntry,
-  movedAnnouncement,
   placeCategory,
   useArrangeChannels,
   useCategories,
@@ -103,32 +101,21 @@ function ArrangeList() {
   const placeOf = (entry: ArrangeEntry) =>
     categories.findIndex((category) => category.id === entry.categoryId);
 
-  // Each move answers where it landed, in the screen's own words ("general
-  // moved to 2 of 3 in Committees"), for a drop and a step alike.
-  const moveChannel = (from: number, to: number): string | false => {
-    const moved = moveChannelEntry(entries, from, to);
-    if (!moved) return false;
-    void arrange.moveChannel(entries, moved);
-    return movedAnnouncement(moved);
-  };
-  const moveGroup = (from: number, place: number): string | false => {
-    const id = entries[from]?.categoryId;
-    const moved = id ? placeCategory(categories, id, place) : null;
-    if (!moved) return false;
-    void arrange.moveCategory(categories, moved);
-    return categoryMovedAnnouncement(moved);
-  };
+  const moveChannel = (from: number, to: number) =>
+    arrange.moveChannel(entries, moveChannelEntry(entries, from, to));
+  const moveGroup = (from: number, place: number) =>
+    arrange.moveCategory(
+      categories,
+      placeCategory(categories, entries[from]?.categoryId, place),
+    );
   // A screen reader's Move up and Move down: a channel one row (into the
   // next heading at a section's edge), a category one place.
-  const onStep = (index: number, direction: "up" | "down"): string | null => {
+  const onStep = (index: number, direction: "up" | "down") => {
     const entry = entries[index];
-    if (!entry) return null;
     const by = direction === "up" ? -1 : 1;
-    return (
-      (entry.kind === "channel"
-        ? moveChannel(index, index + by)
-        : moveGroup(index, placeOf(entry) + by)) || null
-    );
+    return entry?.kind === "heading"
+      ? moveGroup(index, placeOf(entry) + by)
+      : moveChannel(index, index + by);
   };
 
   if (channelsQuery.data === undefined || categoriesQuery.data === undefined) {
