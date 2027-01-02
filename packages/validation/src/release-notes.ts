@@ -79,6 +79,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On Android, a link to something in Frapp opens the app.",
       "In a chat, + puts your photos and camera where the keyboard is.",
       "You can send videos in a chat from your phone.",
+      "Turning on Frapp Intelligence in Settings now tells you it's on.",
     ],
   },
   {
