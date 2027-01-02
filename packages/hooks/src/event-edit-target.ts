@@ -98,7 +98,7 @@ export function useEventEditTarget(
   const ready =
     target !== null &&
     (!event?.parent_event_id || !parentQuery.isPending) &&
-    !listQuery.isLoading;
+    !(inSeries && listQuery.isLoading);
   return {
     target,
     ready,
