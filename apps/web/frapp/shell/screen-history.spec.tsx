@@ -1,0 +1,296 @@
+import { act, cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { goBack, goForward, inShell, shown } from "@/tests/in-shell";
+import { Link, useRouter } from "@repo/ui/web/page-move";
+import { Pane, PaneBody } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
+import { leave } from "./screen-history";
+import {
+  showInstead,
+  useAddress,
+  useCameBack,
+  type PageAddressMoves,
+} from "./use-address";
+
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+
+/**
+ * Where each move leaves the window and the browser's history, with room for
+ * two pages and for one. What stands where is `screen-panes.spec.tsx`.
+ */
+const CALENDAR = "/events";
+const DAY_2 = "/events?day=2026-04-02";
+const EVENT = "/events?event=e1";
+const EVENT_2 = "/events?event=e2";
+const TASK = "/events?task=t1";
+const FORM = "/events?new=event";
+
+/** What each page moves by, kept as an answer on its way keeps it. */
+const moves = new Map<
+  string,
+  {
+    address: PageAddressMoves;
+    replace: ReturnType<typeof useRouter>["replace"];
+  }
+>();
+const of = (address: string) => moves.get(address)!;
+
+const LINKS = [CALENDAR, EVENT, EVENT_2, TASK, FORM, "/chat", "/documents"];
+
+function Page({ at }: { at: string }) {
+  const address = useAddress();
+  const { replace } = useRouter();
+  moves.set(at, { address, replace });
+  return (
+    <Pane>
+      <PaneHeader title={at} />
+      <PaneBody>
+        <p data-testid={`${at} came back`}>{String(useCameBack())}</p>
+        {LINKS.map((href) => (
+          <Link key={href} href={href}>{`${at} to ${href}`}</Link>
+        ))}
+      </PaneBody>
+    </Pane>
+  );
+}
+
+const ROOMS = [
+  ["two", {}],
+  ["one", { form: "narrow" }],
+] as const;
+const open = (at: string, options: (typeof ROOMS)[number][1]) => {
+  moves.clear();
+  return inShell({
+    at,
+    draw: ({ address }) => <Page key={address} at={address} />,
+    sidebar: (go) => (
+      <>
+        {[TASK, "/chat", "/settings", EVENT].map((to) => (
+          <button key={to} onClick={() => go(to)}>{`Sidebar ${to}`}</button>
+        ))}
+      </>
+    ),
+    ...options,
+  });
+};
+const press = (name: string) =>
+  userEvent.click(screen.getByText(name, { exact: true }));
+const settled = () => act(() => new Promise((done) => setTimeout(done, 20)));
+const move = async (by: () => void) => {
+  act(by);
+  await settled();
+};
+/** What is open and what it is over, from the top down. */
+const chain = () => {
+  const addresses: string[] = [];
+  for (let at = shown() as ReturnType<typeof shown> | null; at; at = at.over)
+    addresses.push(at.address);
+  return addresses;
+};
+const arrow = () => move(() => leave(null));
+
+describe.each(ROOMS)("with room for %s", (_, room) => {
+  describe("a page that has gone", () => {
+    it.each([
+      ["closes", (at: string) => of(at).address.close(["event"])],
+      ["steps up a level", (at: string) => of(at).address.closeTo(CALENDAR)],
+      ["leaves", (at: string) => of(at).address.leave()],
+      ["finishes", (at: string) => of(at).address.finish()],
+      ["gives its place up", (at: string) => of(at).replace(EVENT_2)],
+      ["moves", (at: string) => of(at).address.replace({ tab: "people" })],
+      ["opens its part", (at: string) => of(at).address.push({ tab: "x" })],
+      [
+        "opens one pane for another",
+        (at: string) => of(at).address.instead({ tab: "x" }, ["tab"]),
+      ],
+      ["takes the middle", (at: string) => of(at).address.takeMiddle()],
+    ])("moves nothing when it %s late", async (_name, late) => {
+      open(CALENDAR, room);
+      await press(`${CALENDAR} to ${EVENT}`);
+      for (const onTo of ["/chat", TASK]) {
+        await press(`Sidebar ${onTo}`);
+        const before = shown();
+        const steps = window.history.length;
+        // The record, and the place it was over, which closed with it.
+        await move(() => late(EVENT));
+        if (!["finishes", "leaves"].includes(_name)) {
+          await move(() => late(CALENDAR));
+        }
+        expect(shown()).toEqual(before);
+        expect(window.history.length).toBe(steps);
+      }
+    });
+  });
+
+  describe("a form still under what was opened since", () => {
+    const covered = async () => {
+      open("/documents", room);
+      await press("Sidebar /chat");
+      await press(`/chat to ${FORM}`);
+      await press(`Sidebar ${TASK}`);
+      expect(chain()).toEqual([TASK, FORM, "/chat"]);
+    };
+
+    it("is replaced by what it made in its own place, and nothing on top moves", async () => {
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        await covered();
+        const steps = window.history.length;
+        await move(() => of(FORM).replace(EVENT));
+        expect(chain()).toEqual([TASK, EVENT, "/chat"]);
+        expect(window.history.length).toBe(steps);
+        await way();
+        await settled();
+        // As it opens from anywhere: at the side, over the same page.
+        expect(shown()).toMatchObject({ address: EVENT, size: "side" });
+        expect(chain()).toEqual([EVENT, "/chat"]);
+        await way();
+        await settled();
+        expect(chain()).toEqual(["/chat"]);
+      }
+    });
+
+    it("is out of the way back once it is finished with", async () => {
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        await covered();
+        await move(() => of(FORM).address.finish());
+        expect(chain()).toEqual([TASK, "/chat"]);
+        await way();
+        await settled();
+        expect(chain()).toEqual(["/chat"]);
+        // The form's own step is gone, not pressed through.
+        await goBack();
+        expect(chain()).toEqual(["/documents"]);
+      }
+    });
+
+    it("leads back to the record it changed", async () => {
+      const EDIT = `${EVENT}&edit=1`;
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        open(CALENDAR, room);
+        await press(`${CALENDAR} to ${EVENT}`);
+        await move(() => of(EVENT).address.push({ edit: "1" }));
+        await press(`Sidebar ${TASK}`);
+        expect(chain()[1]).toBe(EDIT);
+        await move(() => of(EDIT).address.finish());
+        expect(chain()).toEqual([TASK, EVENT, CALENDAR]);
+        await way();
+        await settled();
+        expect(chain()).toEqual([EVENT, CALENDAR]);
+        await way();
+        await settled();
+        expect(chain()).toEqual([CALENDAR]);
+      }
+    });
+  });
+
+  describe("a page that moves in place under what is open", () => {
+    const onDay2 = async () => {
+      open("/chat", room);
+      await press(`/chat to ${CALENDAR}`);
+      await press(`${CALENDAR} to ${EVENT}`);
+      await move(() => of(CALENDAR).address.replace({ day: "2026-04-01" }));
+      await move(() => of(CALENDAR).address.replace({ day: "2026-04-02" }));
+      expect(chain()).toEqual([EVENT, DAY_2]);
+    };
+
+    it("is where it moved to by the record's way out and by Back alike", async () => {
+      for (const way of [arrow, goBack]) {
+        cleanup();
+        await onDay2();
+        const steps = window.history.length;
+        await way();
+        await settled();
+        expect(chain()).toEqual([DAY_2]);
+        expect(window.history.length).toBe(steps);
+        await goForward();
+        expect(chain()).toEqual([EVENT, DAY_2]);
+        await way();
+        await settled();
+        await goBack();
+        expect(chain()).toEqual(["/chat"]);
+      }
+    });
+
+    it("goes back a step at a time through what it was pushed on to", async () => {
+      open("/documents", room);
+      await press(`/documents to ${EVENT}`);
+      await move(() => of("/documents").address.push({ folder: "Rush" }));
+      await goBack();
+      expect(chain()).toEqual([EVENT, "/documents"]);
+    });
+
+    it("closes its own level and leaves what was opened over it since", async () => {
+      open("/photos", room);
+      await move(() => of("/photos").address.push({ album: "a" }));
+      await press(`Sidebar ${TASK}`);
+      await move(() => of("/photos").address.closeTo("/photos"));
+      expect(chain()).toEqual([TASK, "/photos"]);
+      await goBack();
+      await settled();
+      expect(chain()).toEqual(["/photos"]);
+    });
+  });
+
+  describe("whether a page was come back to", () => {
+    const cameBack = (at: string) =>
+      screen.getByTestId(`${at} came back`).textContent;
+
+    it("isn't so of the next one opened in the place of one that was", async () => {
+      for (const next of [
+        () => press(`${CALENDAR} to ${EVENT_2}`),
+        () => move(() => showInstead(EVENT_2)),
+      ]) {
+        cleanup();
+        open(CALENDAR, room);
+        await press(`${CALENDAR} to ${EVENT}`);
+        await press(`Sidebar ${TASK}`);
+        await goBack();
+        expect(shown().address).toBe(EVENT);
+        await next();
+        await settled();
+        expect(shown().address).toBe(EVENT_2);
+        expect(cameBack(EVENT_2)).toBe("false");
+      }
+    });
+  });
+
+  it("gives a record the room it had before it was given the window", async () => {
+    open(CALENDAR, room);
+    await press(`${CALENDAR} to ${EVENT}`);
+    const before = shown();
+    const size = async (name: RegExp) => {
+      await userEvent.click(screen.getByRole("button", { name }));
+      return shown().size;
+    };
+    if ("form" in room) {
+      expect(await size(/^Expand/)).toBe("full");
+      expect(await size(/^Shrink/)).toBe("side");
+      expect(shown()).toEqual(before);
+    } else {
+      expect(await size(new RegExp(`^Expand ${EVENT.replace("?", ".")}`))).toBe(
+        "middle",
+      );
+      expect(await size(new RegExp(`^Expand ${EVENT.replace("?", ".")}`))).toBe(
+        "full",
+      );
+      expect(await size(/^Shrink/)).toBe("middle");
+    }
+  });
+
+  it("goes back to Settings from what Search opened over it, by every way", async () => {
+    for (const way of [arrow, goBack]) {
+      cleanup();
+      open("/chat", room);
+      await press("Sidebar /settings");
+      await press(`Sidebar ${EVENT}`);
+      expect(chain()).toEqual([EVENT, "/chat"]);
+      await way();
+      await settled();
+      expect(chain()).toEqual(["/settings", "/chat"]);
+    }
+  });
+});

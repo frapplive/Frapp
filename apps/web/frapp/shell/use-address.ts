@@ -15,17 +15,25 @@ import {
   type OpenRecord,
   type RecordKind,
 } from "./opens-as";
-import { rootOf, screenIn, underWindow, type Screen } from "./screen";
+import {
+  paneKeyOf,
+  rootOf,
+  screenIn,
+  underWindow,
+  type Screen,
+} from "./screen";
 import {
   addressIn,
   closeAt,
   closeIn,
   finish,
+  isOpenIn,
   lastAt,
   leave,
   moveTo,
   nameOpener,
   openInPlaceOf,
+  readScreen,
   takeMiddle,
   wasCameBackTo,
 } from "./screen-history";
@@ -42,6 +50,9 @@ export const ScreenContext = createContext<Screen | null>(null);
  * `usePathname` and `useSearchParams` from `@repo/ui/web/page-move`; an
  * address of another page is opened with that module's `Link`, `useRouter`
  * and `useOpen`.
+ *
+ * Once the page has gone, none of them does anything: what a late answer
+ * would have moved is what the member opened since.
  */
 export type PageAddressMoves = {
   /** The address now, as an event is handled. */
@@ -102,7 +113,9 @@ function movesOf(key: string | null): PageAddressMoves {
     moveTo(to(changes), { key, mode: "replace" });
   return {
     now,
-    push: (changes) => moveTo(to(changes), { key, mode: "push" }),
+    push: (changes) => {
+      if (isOpenIn(key)) moveTo(to(changes), { key, mode: "push" });
+    },
     replace,
     instead: (changes, names) =>
       openInPlaceOf(key, to({ ...without(names), ...changes }), without(names)),
@@ -128,8 +141,7 @@ export function useAddress(): PageAddressMoves {
 
 /**
  * The record open over the page, which a list holds lit as the row it came
- * from, and how to show another in its place (Up and Down through the list).
- * `null` with none open.
+ * from. `null` with none open.
  */
 export function useOpenRecord(): OpenRecord | null {
   const screen = useContext(ScreenContext);
@@ -200,6 +212,24 @@ export function useOpenId(...kinds: readonly RecordKind[]): string | null {
 /** Shows `href` in place of the record that is open. */
 export function showInstead(href: string): void {
   moveTo(href, { key: null, mode: "replace" });
+}
+
+/**
+ * Whether the record at `address` is what is open now: asked once something
+ * is done to a row of a list, as another may have been opened since.
+ */
+export const isOpenNow = (address: string): boolean =>
+  paneKeyOf(readScreen()) === recordAt(address)?.key;
+
+/**
+ * Called at a press that opens something once it is answered. What it returns
+ * says then whether the member is still where they pressed it: over what they
+ * opened since, or on a page they went on to, it opens nothing.
+ */
+export function sameOpen(): () => boolean {
+  const open = () => paneKeyOf(readScreen());
+  const then = open();
+  return () => open() === then;
 }
 
 /**
