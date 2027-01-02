@@ -312,6 +312,7 @@ describe("a file", () => {
     open("/documents?folder=House");
     await press("link", /^Rush budget/);
     await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    expect(pane("House")).toBe("side");
     expect(list(/^Bylaws/)).toBe("side");
     expect(lit(/^Rush budget/)).toBe(true);
     expect(lit(/^Bylaws/)).toBe(false);

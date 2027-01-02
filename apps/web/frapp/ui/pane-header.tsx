@@ -360,17 +360,17 @@ type PaneHeaderProps = {
 
 /**
  * What a page shows of its header at the side of something opened over it:
- * its name. Its search stays only while it is narrowing what is under it.
+ * the name the arrow goes back to. Its search stays only while it is
+ * narrowing what is under it.
  */
 const besideIt = ({
   title,
   titleMark,
-  name,
+  name = title,
   search,
 }: PaneHeaderProps): PaneHeaderProps => ({
-  title,
+  title: name,
   titleMark,
-  name,
   search: search?.value ? search : undefined,
   compact: true,
 });
