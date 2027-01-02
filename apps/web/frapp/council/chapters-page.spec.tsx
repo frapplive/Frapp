@@ -919,7 +919,7 @@ describe("one chapter, opened (#9148)", () => {
 
   it("says how a member is doing, who to write to, and its semester", async () => {
     const pane = await openedAt("chapter-2");
-    const name = pane.getByRole("heading", { name: "Northfield" });
+    const name = pane.getByRole("heading", { name: "Northfield", level: 2 });
     expect(name).toBeVisible();
     expect(name.closest("[style]")).toHaveStyle({
       backgroundColor: plateOf(listing.color).stub,
@@ -974,6 +974,8 @@ describe("one chapter, opened (#9148)", () => {
 
   it("answers a request there: who asked, Accept, and Decline asked first", async () => {
     const pane = await openedAt("chapter-1");
+    // The card says its name, so the header's room is the two answers'.
+    expect(pane.getByRole("heading", { level: 1 })).toHaveClass("fr:sr-only");
     expect(pane.getByText("Asked to join")).toBeVisible();
     expect(line(pane, "Asked by")).toBe("Asked byMorgan Ellis, President");
     expect(line(pane, "School email")).toBe(

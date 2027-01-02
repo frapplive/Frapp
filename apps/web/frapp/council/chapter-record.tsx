@@ -68,13 +68,18 @@ function ChapterPage({ chapterId }: { chapterId: string }) {
   const page = useCouncilChapterPage(chapterId, who);
   const { row } = page;
 
-  let body;
+  let missing;
   if (who.isCouncil && !who.view.read) {
-    body = <EmptyLine line={COPY.noAccess} />;
+    missing = <EmptyLine line={COPY.noAccess} />;
   } else if (page.failed) {
-    body = <ErrorCard {...page.failed} />;
+    missing = <ErrorCard {...page.failed} />;
   } else if (page.gone) {
-    body = <EmptyLine line={WORDS.gone} />;
+    missing = <EmptyLine line={WORDS.gone} />;
+  }
+
+  let body;
+  if (missing) {
+    body = missing;
   } else if (!row || page.coming) {
     body = (
       <Skeleton label={WORDS.loading}>
@@ -127,7 +132,9 @@ function ChapterPage({ chapterId }: { chapterId: string }) {
   return (
     <Pane aria-label={row?.chapter.name ?? WORDS.title}>
       <PaneHeader
-        title={WORDS.title}
+        // Its card says the name large, so both answers have the room.
+        titleHidden={!missing}
+        title={row?.chapter.name ?? WORDS.title}
         action={
           row && !page.coming ? (
             <Answer page={page} row={row} steps={steps} />
