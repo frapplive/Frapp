@@ -42,12 +42,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const go = useShellNav();
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data || !connection) return null;
-  const { available } = status.data;
+  const { available, service_account_email: email } = status.data;
   const state = driveSyncState(connection, {
     available,
     asked: sync.isPending,
   });
-  const shortfall = driveShortfallNote(connection);
+  const shortfall = driveShortfallNote(connection, email);
 
   const ask = () =>
     sync.mutate(undefined, {
@@ -83,7 +83,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         <View style={styles.body}>
           <Text style={styles.line}>
             {state === "lost"
-              ? DRIVE_STATUS_WORDS.lostLine(status.data.service_account_email)
+              ? DRIVE_STATUS_WORDS.lostLine(email)
               : driveFolderLine(connection)}
           </Text>
           {shortfall ? <Text style={styles.line}>{shortfall}</Text> : null}

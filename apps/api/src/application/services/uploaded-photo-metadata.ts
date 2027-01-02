@@ -4,6 +4,7 @@ import {
   STRIPPABLE_IMAGE_CONTENT_TYPE,
   stripImageMetadata,
 } from '#domain/utils/image-metadata';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -86,15 +87,8 @@ export async function stripUploadedPhotosMetadata(
   bucket: string,
   paths: readonly string[],
 ): Promise<void> {
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < paths.length) {
-      const path = paths[next++];
-      await stripUploadedPhotoMetadata(storage, bucket, path);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(CONCURRENT_STRIPS, paths.length) }, worker),
+  await mapWithConcurrency(paths, CONCURRENT_STRIPS, (path) =>
+    stripUploadedPhotoMetadata(storage, bucket, path),
   );
 }
 

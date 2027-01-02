@@ -77,7 +77,7 @@ export function Toaster() {
     if (!shown || shown.id === announced) return;
     announced = shown.id;
     AccessibilityInfo.announceForAccessibility(
-      toastSpokenLine(shown.line, shown.action?.label),
+      toastSpokenLine(shown.spoken ?? shown.line, shown.action?.label),
     );
   }, [shown]);
   const error = shown?.tone === "error";

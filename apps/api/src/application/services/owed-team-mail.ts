@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 
 /** How many a sweep takes at once. */
 const SWEEP_BATCH = 20;

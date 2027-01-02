@@ -82,7 +82,7 @@ import {
   ChannelListSkeleton,
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
-import { ListHeading } from "./list-heading";
+import { LEAD_UNDER_GRIP_CLASS, ListHeading } from "./list-heading";
 import {
   chatAddress,
   useOpenChannel,
@@ -92,11 +92,7 @@ import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import { UnreadPill } from "@repo/ui/web/unread-pill";
-import {
-  RAIL_LEAD_UNDER_GRIP_CLASS,
-  railItems,
-  useRailDrag,
-} from "./rail-drag";
+import { railItems, useRailDrag } from "./rail-drag";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
@@ -256,6 +252,20 @@ export function ChannelList({
     0,
   );
 
+  // A folded category draws its unread channels, so a message in one adds a
+  // row. While one is held (`drag`) the list keeps the rows it was picked up
+  // from: only a channel or a category moved by someone else lets it go.
+  const unreadNow = useMemo(
+    () =>
+      withUnreadThreadChannels(
+        unread,
+        channelsWithUnreadThreads(threadsByChannel),
+      ),
+    [unread, threadsByChannel],
+  );
+  const [unreadHeld, setUnreadHeld] = useState<typeof unreadNow | null>(null);
+  const unreadDrawn = unreadHeld ?? unreadNow;
+
   const arranged = useMemo(() => {
     return arrangeChannelSidebar({
       sections: inputSections,
@@ -264,22 +274,11 @@ export function ChannelList({
       filters: preferences.filters,
       activeChannelId: openChannelId,
       titleOf: (channel) => channel.name,
-      unreadByChannelId: withUnreadThreadChannels(
-        unread,
-        channelsWithUnreadThreads(threadsByChannel),
-      ),
+      unreadByChannelId: unreadDrawn,
       mutedChannelIds: muted,
       quietsPlainUnread: quiets,
     });
-  }, [
-    inputSections,
-    preferences,
-    openChannelId,
-    unread,
-    threadsByChannel,
-    muted,
-    quiets,
-  ]);
+  }, [inputSections, preferences, openChannelId, unreadDrawn, muted, quiets]);
 
   // Each row's own menu on right click (#7833): the rows' unread state is
   // read when a menu opens, as the row draws it.
@@ -326,6 +325,8 @@ export function ChannelList({
     categories: (categoriesQuery.data ?? []) as ArrangeCategoryInput[],
     enabled: canArrange,
   });
+  const unreadKept = drag.holding ? unreadDrawn : null;
+  if (unreadKept !== unreadHeld) setUnreadHeld(unreadKept);
   let railIndex = 0;
 
   // The entries and their rule are shared with the phone
@@ -433,11 +434,15 @@ export function ChannelList({
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
       const headingMenu = menus.sectionEntriesFor(section.key);
+      const index = railIndex++;
+      const held = drag.heldCount(index);
       const heading = (
         <ListHeading
-          key={`section-${section.key}`}
           title={section.label}
-          collapsed={section.collapsed}
+          count={held}
+          // Its channels fold away under it while it is held.
+          collapsed={section.collapsed || held !== undefined}
+          held={held !== undefined}
           onClick={() =>
             setCollapsed.mutate({
               sectionKey: section.key,
@@ -450,15 +455,10 @@ export function ChannelList({
       // one; any other heading keeps the list's filters on a right click.
       rows.push(
         drag.row(
-          railIndex++,
-          `section-${section.key}`,
+          index,
           section.label,
           headingMenu.length > 0 ? (
-            <ContextMenu
-              key={`section-${section.key}`}
-              entries={headingMenu}
-              label={section.label}
-            >
+            <ContextMenu entries={headingMenu} label={section.label}>
               {heading}
             </ContextMenu>
           ) : (
@@ -483,7 +483,6 @@ export function ChannelList({
       rows.push(
         drag.row(
           index,
-          `${section.key}-${channel.id}`,
           channel.name,
           <ContextMenu
             entries={() => menus.entriesFor(channel)}
@@ -507,7 +506,7 @@ export function ChannelList({
                 size="small"
                 className={cn(
                   current ? "fr:text-accent-text" : "fr:text-text-faint",
-                  drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
+                  LEAD_UNDER_GRIP_CLASS,
                 )}
               />
               <span className="fr:min-w-0 fr:flex-1 fr:truncate">
@@ -538,7 +537,6 @@ export function ChannelList({
   return listOver(
     <>
       {rows}
-      {drag.live}
       {channelCount === 0 ? (
         <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       ) : arranged.emptiedByFilters ? (
@@ -640,5 +638,5 @@ function ChannelScroller({
   );
 }
 
-/** Over the list, in the middle. */
-const PILL_CLASS = "fr:absolute fr:left-1/2 fr:z-sticky fr:-translate-x-1/2";
+/** Over the list, in the middle, and under a row being dragged. */
+const PILL_CLASS = "fr:absolute fr:left-1/2 fr:-translate-x-1/2";

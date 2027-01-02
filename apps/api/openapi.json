@@ -58926,7 +58926,7 @@
             "type": "string",
             "nullable": true,
             "description": "Folder name to move them into; null for no folder.",
-            "maxLength": 100
+            "maxLength": 600
           }
         },
         "required": [
@@ -59859,7 +59859,7 @@
             "type": "string",
             "nullable": true,
             "description": "Folder name to move it into; null for no folder. A name the chapter has no folder for makes one, as an upload does.",
-            "maxLength": 100
+            "maxLength": 600
           },
           "also_seen_by": {
             "nullable": true,
@@ -67155,11 +67155,11 @@
           },
           "skipped_count": {
             "type": "number",
-            "description": "Files the last sync left out: a type Documents does not take, over 25 MB, or past 500 files"
+            "description": "Files the last sync left out: a type Documents does not take, over 25 MB, or one Google would not hand over"
           },
           "folders_left_out": {
             "type": "number",
-            "description": "The top-most folders the last sync did not read, because they sit more than nine levels below the connected folder or past its first 1,000 folders. They and any folders inside them, and their files, are not in Documents; folders inside them are not counted."
+            "description": "Folders Google would not open for the last sync. Anything in them that was not in Documents already is missing, and folders inside them are not counted."
           },
           "syncing": {
             "type": "boolean",

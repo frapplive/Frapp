@@ -821,6 +821,24 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     ).toHaveAttribute("href", "/documents");
   });
 
+  // A Drive folder can sit many levels down. Cut off at the line's end, the
+  // path lost the one name that says where you are.
+  it("wraps a long path, each divider with the step before it and the folder's own name last", () => {
+    state.params = new URLSearchParams(
+      "folder=Chapter files / Committees / Stewardship",
+    );
+    render(<ResourcesPage />);
+    const path = within(screen.getByRole("navigation", { name: "Resources" }));
+    expect(path.getByRole("list")).toHaveClass("fr:flex-wrap");
+    expect(
+      path.getAllByRole("listitem").map((step) => step.textContent),
+    ).toEqual(["Resources/", "Committees/", "Stewardship"]);
+    expect(path.getByText("Stewardship")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("opens an old link that names the folder in full", () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);

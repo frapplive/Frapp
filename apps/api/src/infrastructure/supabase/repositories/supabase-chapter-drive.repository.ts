@@ -9,6 +9,9 @@ import type {
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchAllPages } from '../supabase.utils';
 
+/** The lease columns cleared, for any write that lets go of a connection. */
+const LEASE_RELEASED = { sync_lease_until: null, sync_lease_token: null };
+
 /**
  * A chapter's connected Google Drive folder (#5157).
  *
@@ -175,22 +178,46 @@ export class SupabaseChapterDriveRepository implements IChapterDriveRepository {
     return data ?? [];
   }
 
-  async finishSync(id: string, result: ChapterDriveSyncResult): Promise<void> {
+  async renewLease(
+    id: string,
+    token: string,
+    until: Date,
+    soFar: Pick<ChapterDriveSyncResult, 'synced_count'> | null,
+  ): Promise<boolean> {
+    const renewal = this.supabase
+      .from('chapter_drive_connections')
+      .update({ ...soFar, sync_lease_until: until.toISOString() })
+      .eq('id', id)
+      .eq('sync_lease_token', token);
+    const { data, error } = await (
+      soFar === null ? renewal : renewal.neq('status', 'disconnecting')
+    ).select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
+  }
+
+  async finishSync(
+    id: string,
+    token: string,
+    result: ChapterDriveSyncResult,
+  ): Promise<void> {
     const { error } = await this.supabase
       .from('chapter_drive_connections')
-      .update({ ...result, sync_lease_until: null })
+      .update({ ...result, ...LEASE_RELEASED })
       .eq('id', id)
+      .eq('sync_lease_token', token)
       // An officer who disconnected mid-sync stays disconnecting.
       .neq('status', 'disconnecting');
     if (error) throw new SupabaseQueryError(error);
-    await this.releaseLease(id);
+    await this.releaseLease(id, token);
   }
 
-  async releaseLease(id: string): Promise<void> {
+  async releaseLease(id: string, token: string): Promise<void> {
     const { error } = await this.supabase
       .from('chapter_drive_connections')
-      .update({ sync_lease_until: null })
-      .eq('id', id);
+      .update(LEASE_RELEASED)
+      .eq('id', id)
+      .eq('sync_lease_token', token);
     if (error) throw new SupabaseQueryError(error);
   }
 
