@@ -33,7 +33,6 @@ import { PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import {
@@ -47,7 +46,8 @@ import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
 import { TwoColumns } from "../ui/two-columns";
-import { useLevels, useWayBack } from "./use-levels";
+import { LevelBack } from "./level-back";
+import { useLevels } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -208,15 +208,13 @@ function Subpage({
   onBack: () => void;
   children: ReactNode;
 }) {
-  const back = useWayBack({ to: backTo, onBack });
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton
-          label={back.to}
-          symbol="back"
+        <LevelBack
+          to={backTo}
           track="chapter-profile-page: back to"
-          onClick={back.onBack}
+          onBack={onBack}
         />
       </div>
       <SectionHeader title={CHAPTER_PROFILE_VIEW_TITLES[view]} />

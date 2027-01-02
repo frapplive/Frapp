@@ -4,9 +4,8 @@ import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { errorToast } from "@repo/ui/web/toast";
-import { useWayBack } from "./use-levels";
+import { LevelBack } from "./level-back";
 
 /**
  * The pieces Members and invites' views share on web (3F6, #7448): the back
@@ -24,15 +23,9 @@ export function BackLink({
   to: string;
   onBack: () => void;
 }) {
-  const back = useWayBack({ to, onBack });
   return (
     <div className="fr:mb-2">
-      <LinkButton
-        label={back.to}
-        symbol="back"
-        track="members-parts: to"
-        onClick={back.onBack}
-      />
+      <LevelBack to={to} track="members-parts: to" onBack={onBack} />
     </div>
   );
 }

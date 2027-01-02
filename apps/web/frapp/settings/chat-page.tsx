@@ -38,11 +38,11 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Face } from "@repo/ui/web/face";
+import { LevelBack } from "./level-back";
 import { FindableSection } from "./findable-section";
 import { Footnote } from "./footnote";
 import { SwitchRow } from "./switch-row";
@@ -181,11 +181,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton
-          label={CHAT_PAGE_WORDS.back}
-          symbol="back"
-          onClick={onBack}
-        />
+        <LevelBack to={CHAT_PAGE_WORDS.back} onBack={onBack} />
       </div>
       <SectionHeader title={BLOCKED_MEMBERS_TITLE} />
       {blocked.status === "loading" && people.length === 0 ? (

@@ -52,6 +52,7 @@ import { LitWords } from "@repo/ui/web/lit";
 import { partsOf } from "../shell/opens-as";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
+import { keepOpener, openerHere } from "../shell/screen-history";
 import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
@@ -71,7 +72,11 @@ import { PageLock } from "./page-lock";
 import { BUILT_PAGE_VIEWS, settingsPageCode } from "./settings-page-views";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
-import { OpenedFromContext } from "./use-levels";
+import {
+  LevelArrowContext,
+  OpenedFromContext,
+  type WayBack,
+} from "./level-back";
 import {
   PageMovesContext,
   usePathname,
@@ -156,14 +161,6 @@ const placeKey = (to: {
   item?: string;
 }) => [to.area, to.slug, to.view, to.item].join("|");
 
-/** The last place one page of the window opened from another. */
-type OpenedFrom = {
-  at: string;
-  /** The address it was opened from, and what its arrow back says. */
-  from: string;
-  to: string;
-};
-
 export function SettingsWindow(props: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
@@ -175,6 +172,7 @@ export function SettingsWindow(props: {
   item?: string;
 }) {
   const host = useLayerHost();
+  const dim = useRef<HTMLDivElement>(null);
   const router = useRouter();
   // Where the window is, read from the address (#7605), which moves without
   // it being drawn again. The props stand in only where the address can't be
@@ -264,10 +262,9 @@ export function SettingsWindow(props: {
     else places.current.length = under + 1;
     column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
   }, [shown, opening, at]);
-  const { leave: close, now, lastAt, closeTo } = useAddress();
+  const { leave: close, now, closeTo } = useAddress();
   // A page opened from inside another one has an arrow back to that one. The
   // list and a search open pages of their own, and take no one back.
-  const [opened, setOpened] = useState<OpenedFrom | null>(null);
   const moves = useContext(PageMovesContext);
   const from = page?.title;
   const pageMoves = useMemo<PageMoves | null>(
@@ -277,20 +274,30 @@ export function SettingsWindow(props: {
         go: (href, mode, to) => {
           const next = partsOf(href);
           const place = settingsAddress(next.pathname, next.query);
-          if (from && place && next.pathname !== partsOf(now()).pathname) {
-            setOpened({ at: placeKey(place), from: now(), to: from });
+          const was = now();
+          const went = moves.go(href, mode, to);
+          if (
+            went &&
+            mode === "push" &&
+            from &&
+            place &&
+            next.pathname !== partsOf(was).pathname
+          ) {
+            keepOpener({ at: placeKey(place), from: was, to: from });
           }
-          return moves.go(href, mode, to);
+          return went;
         },
       },
     [moves, from, now],
   );
-  const wayBack =
-    opened && opened.at === at && lastAt(() => true) === opened.from
-      ? { to: opened.to, onBack: () => closeTo(opened.from) }
+  const opener = openerHere();
+  const wayBack: WayBack | null =
+    opener?.at === at
+      ? { to: opener.to, onBack: () => closeTo(opener.from) }
       : null;
-  // A page inside one draws its own arrow (`useWayBack`).
+  // A page inside one draws its own arrow (`LevelBack`), the only one then.
   const pageBack = view ? null : wayBack;
+  const [levelArrow, setLevelArrow] = useState<HTMLElement | null>(null);
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, list.context) : null),
     [typed, list.context],
@@ -318,6 +325,15 @@ export function SettingsWindow(props: {
     page: coming,
     ready: list.context.permissions !== undefined,
   });
+  // The focus the window's arrow was given on arriving goes on to the level's,
+  // which takes its place.
+  const takeArrow = useCallback(
+    (taken: HTMLButtonElement | null) => {
+      if (taken && arrow.current?.matches(":focus")) taken.focus();
+      setLevelArrow(taken);
+    },
+    [arrow],
+  );
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (coming ?? settingsPageBySlug(area, slug))?.title;
@@ -338,7 +354,6 @@ export function SettingsWindow(props: {
         // A match on the page already open would otherwise leave its
         // results up: the address doesn't change.
         setTyped("");
-        setOpened(null);
         router.push(href);
       }}
     />
@@ -353,9 +368,15 @@ export function SettingsWindow(props: {
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay className={SCRIM_CLASS} />
+        <RadixDialog.Overlay ref={dim} className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
+          // What the shell draws over the window (a member's card) isn't part
+          // of it, so a press there reads as one outside. Only the dim around
+          // the window is.
+          onPointerDownOutside={(event) => {
+            if (event.target !== dim.current) event.preventDefault();
+          }}
           // Arriving at a page alone, the window takes the focus: on the arrow
           // it would open with its ring and its word showing.
           onOpenAutoFocus={(event) => {
@@ -419,7 +440,6 @@ export function SettingsWindow(props: {
                       onOpen={(next) => {
                         setTyped("");
                         setOpening((count) => count + 1);
-                        setOpened(null);
                         router.push(settingsPagePath(next));
                       }}
                     />
@@ -442,7 +462,7 @@ export function SettingsWindow(props: {
                 className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
               >
                 <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
-                  {oneColumn || pageBack ? (
+                  {!levelArrow && (oneColumn || pageBack) ? (
                     <IconButton
                       symbol="back"
                       ref={arrow}
@@ -471,13 +491,15 @@ export function SettingsWindow(props: {
                       >
                         <PageMovesContext value={pageMoves}>
                           <OpenedFromContext value={view ? wayBack : null}>
-                            <OpenPage
-                              key={opening}
-                              page={page}
-                              context={context}
-                              view={view}
-                              item={item}
-                            />
+                            <LevelArrowContext value={takeArrow}>
+                              <OpenPage
+                                key={opening}
+                                page={page}
+                                context={context}
+                                view={view}
+                                item={item}
+                              />
+                            </LevelArrowContext>
                           </OpenedFromContext>
                         </PageMovesContext>
                       </PageBoundary>

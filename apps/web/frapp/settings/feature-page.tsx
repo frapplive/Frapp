@@ -29,12 +29,12 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Tabs } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
+import { LevelBack } from "./level-back";
 import { PermissionView, WhoCanGroup } from "./who-can";
 import { TwoColumns } from "../ui/two-columns";
 import { useLevels, type OpenLevel, type SettingsLevel } from "./use-levels";
@@ -113,12 +113,7 @@ export function FeaturePage({
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
         <div className="fr:mb-2">
-          <LinkButton
-            label={back.to}
-            symbol="back"
-            track="feature-page: tab title"
-            onClick={back.onBack}
-          />
+          <LevelBack {...back} track="feature-page: tab title" />
         </div>
         <SectionHeader title={view.title} />
         {view.body}

@@ -43,6 +43,16 @@ const SCREEN_KEY = "frappScreen";
  */
 const UNDER_KEY = "frappUnder";
 
+/**
+ * The state key of the page of Settings the one shown was opened from, which
+ * its arrow is named for. On the entry, so it is there again however the
+ * member comes back to it, and gone from a page picked from the list.
+ */
+const OPENER_KEY = "frappOpener";
+
+/** `at` is the page it opened; `from` and `to`, the address and name under it. */
+export type Opener = { at: string; from: string; to: string };
+
 /** An entry, as far as a close looks for it: what is open, and over what. */
 type Entry = [address: string, over: string | null];
 
@@ -97,7 +107,11 @@ export function followScreen(onChange: () => void): () => void {
   };
 }
 
-const changed = () => listeners.forEach((listener) => listener());
+function changed(): void {
+  const here = largeHere();
+  large.forEach((onGone, id) => id !== here && onGone());
+  listeners.forEach((listener) => listener());
+}
 
 /** What each page on screen is called, by its pane. */
 const names = new Map<string, string>();
@@ -147,9 +161,70 @@ export const wasCameBackTo = (): boolean => cameBack;
 /** What to do on the entry a `history.go` is on its way to. */
 let arriving: (() => void) | null = null;
 
+/**
+ * The state key of the step put up for what is opened large over a page (a
+ * photo, a proof), which no address names. The entry under it shows the same
+ * page, so Back takes away only what is large. It is always the last one:
+ * what is opened from there takes its place.
+ */
+const LARGE_KEY = "frappLarge";
+
+/** What is large now, and how to close it. */
+const large = new Map<string, () => void>();
+
+/** What this entry is the step of. */
+const largeHere = (): string | undefined =>
+  keptScreen() && window.history.state?.[LARGE_KEY];
+
+/** Whether its step is being left: a second Back would leave the page too. */
+let leavingLarge = false;
+
+/** Goes Back off the step this entry is, and on to `then` from there. */
+function offLarge(then: (() => void) | null = arriving): boolean {
+  if (!largeHere()) return false;
+  arriving = then;
+  if (!leavingLarge) {
+    leavingLarge = true;
+    window.history.back();
+  }
+  return true;
+}
+
+/** Nothing is large at this step: Forward came to it, or a reload. */
+const offEmptyLarge = (): boolean =>
+  !large.has(largeHere() ?? "") && offLarge();
+
+/** `PageMoves.openLarge`. */
+export function openLarge(id: string, onGone: () => void): () => void {
+  large.set(id, onGone);
+  if (largeHere() !== id) {
+    window.history.pushState(
+      {
+        ...ownState(),
+        [SCREEN_KEY]: readScreen(),
+        [UNDER_KEY]: under(),
+        [LARGE_KEY]: id,
+      },
+      "",
+      currentAddress(),
+    );
+  }
+  return () => {
+    large.delete(id);
+  };
+}
+
+/** `PageMoves.closeLarge`. */
+export function closeLarge(id: string): void {
+  if (largeHere() === id) offLarge();
+}
+
 /** Follows Back and Forward. Returns how to stop. */
 export function followHistory(): () => void {
+  offEmptyLarge();
   const onPop = () => {
+    leavingLarge = false;
+    if (offEmptyLarge()) return;
     const then = arriving;
     arriving = null;
     cameBack = true;
@@ -165,9 +240,11 @@ export const screenMayHaveMoved = changed;
 
 function write(mode: "push" | "replace", to: Screen, entries: Entry[]): void {
   arriving = null;
+  const own = ownState();
+  if (mode === "push") delete own[OPENER_KEY];
   window.history[mode === "push" ? "pushState" : "replaceState"](
     {
-      ...ownState(),
+      ...own,
       [SCREEN_KEY]: to,
       [UNDER_KEY]: entries.slice(-LONGEST),
     },
@@ -208,6 +285,7 @@ function goBack(steps: number, to: Screen): void {
  * entry to go back to, and it takes this one's place.
  */
 function closeTo(to: Screen): void {
+  if (offLarge(() => closeTo(to))) return;
   const entries = under();
   const shows = lastUnder(entries, (entry) => sameEntry(entry, entryOf(to)));
   if (shows !== -1) {
@@ -250,6 +328,18 @@ function openInstead(base: Screen, to: Screen): void {
   window.history.go(at - entries.length);
 }
 
+/** What the page shown, just opened from another of its window's, came from. */
+export function keepOpener(opener: Opener): void {
+  window.history.replaceState(
+    { ...ownState(), [OPENER_KEY]: opener },
+    "",
+    currentAddress(),
+  );
+}
+
+export const openerHere = (): Opener | undefined =>
+  keptScreen() && window.history.state?.[OPENER_KEY];
+
 /** Whether the window has room for one pane only, as the shell measures it. */
 let single = false;
 export function setSingle(next: boolean): void {
@@ -276,6 +366,7 @@ export function takeMiddle(key: string | null): void {
 
 /** Opens a place whole, whatever is open, as it was left. */
 export function showPlace(address: string): void {
+  if (offLarge(() => showPlace(address))) return;
   const move = toPlace(readScreen(), addressWith(address, {}));
   if (!move) return;
   push(move.to);
@@ -289,12 +380,10 @@ export function showPlace(address: string): void {
  */
 export function moveTo(
   href: string,
-  {
-    key,
-    mode,
-    at,
-  }: { key: string | null; mode: "push" | "replace"; at?: OpensAt },
+  how: { key: string | null; mode: "push" | "replace"; at?: OpensAt },
 ): void {
+  const { key, mode, at } = how;
+  if (mode === "push" && offLarge(() => moveTo(href, how))) return;
   const now = named();
   const address = addressWith(href, {});
   if (mode === "replace") {

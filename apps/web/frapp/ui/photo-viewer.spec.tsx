@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
 import {
@@ -22,6 +22,12 @@ import {
   swipeStep,
   type WebViewerPhoto,
 } from "@repo/ui/web/photo-viewer";
+
+import { Link, useRouter } from "@repo/ui/web/page-move";
+import { goBack, goForward, inShell } from "@/tests/in-shell";
+import { showPlace } from "../shell/screen-history";
+
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 
 /**
  * Photos opened large on web (#8280): a click off the photo closes, a click
@@ -80,6 +86,132 @@ describe("swipeStep", () => {
     // A tap, or a mostly vertical move, is no step.
     expect(swipeStep({ x: 100, y: 0 }, { x: 110, y: 0 })).toBeNull();
     expect(swipeStep({ x: 100, y: 0 }, { x: 160, y: 200 })).toBeNull();
+  });
+});
+
+describe("a photo large over a page", () => {
+  const tile = () => screen.getByRole("button", { name: "Tile A" });
+  const photo = () => screen.queryByRole("dialog");
+  const closed = () => waitFor(() => expect(photo()).toBeNull());
+  /** A file, opened from the page before it, with a photo on it. */
+  const openPhoto = async (viewer: ReactNode = <Page />) => {
+    inShell({
+      at: "/documents",
+      draw: ({ address }) =>
+        address.includes("document=") ? (
+          viewer
+        ) : (
+          <>
+            <p>At {address}</p>
+            <Link href="/documents?document=d1">The file</Link>
+          </>
+        ),
+    });
+    await userEvent.click(screen.getByRole("link"));
+    await userEvent.click(tile());
+    expect(photo()).toBeInTheDocument();
+  };
+  const atFile = () => expect(window.location.search).toBe("?document=d1");
+
+  function Page({ addressed }: { addressed?: boolean }) {
+    const [openId, setOpenId] = useState<string | null>(null);
+    const router = useRouter();
+    return (
+      <>
+        <button type="button" data-tile="a" onClick={() => setOpenId("a")}>
+          Tile A
+        </button>
+        <PhotoViewer
+          photos={PHOTOS}
+          openId={openId}
+          onShow={setOpenId}
+          onClose={() => setOpenId(null)}
+          title="Spring formal"
+          addressed={addressed}
+          actions={[
+            {
+              symbol: "goTo",
+              label: "Go to message",
+              leaves: true,
+              onPress: () => router.push("/events"),
+            },
+          ]}
+          tileAttribute="data-tile"
+        />
+      </>
+    );
+  }
+
+  it("closes on Back, and leaves the page as it is", async () => {
+    await openPhoto();
+    await goBack();
+    await closed();
+    atFile();
+    expect(tile()).toBeInTheDocument();
+    await goBack();
+    expect(window.location.search).toBe("");
+  });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    [
+      "its close",
+      () =>
+        userEvent.click(
+          screen.getByRole("button", { name: CONTROL_WORDS.close }),
+        ),
+    ],
+  ])("leaves no step behind when it is closed by %s", async (_by, close) => {
+    await openPhoto();
+    await close();
+    await closed();
+    await waitFor(() =>
+      expect(window.history.state).not.toHaveProperty("frappLarge"),
+    );
+    atFile();
+    await goBack();
+    expect(window.location.search).toBe("");
+  });
+
+  it("isn't opened again by Forward, which adds no step", async () => {
+    await openPhoto();
+    await goBack();
+    await closed();
+    await goForward();
+    await waitFor(() =>
+      expect(window.history.state).not.toHaveProperty("frappLarge"),
+    );
+    atFile();
+    expect(photo()).toBeNull();
+  });
+
+  it("gives its step to what is opened from it", async () => {
+    await openPhoto();
+    await userEvent.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Go to message" }),
+    );
+    await waitFor(() => expect(window.location.pathname).toBe("/events"));
+    expect(photo()).toBeNull();
+    await goBack();
+    expect(window.location.pathname).toBe("/documents");
+    atFile();
+  });
+
+  it("closes when something else opens, as a notice does", async () => {
+    await openPhoto();
+    act(() => showPlace("/events"));
+    await closed();
+    expect(window.location.pathname).toBe("/events");
+    await goBack();
+    atFile();
+  });
+
+  it("adds no step where the address names the photo", async () => {
+    await openPhoto(<Page addressed />);
+    expect(window.history.state).not.toHaveProperty("frappLarge");
   });
 });
 
