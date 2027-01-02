@@ -494,7 +494,9 @@ describe("a council's Recruitment", () => {
     draw();
     await userEvent.click(screen.getByText("Owen Example"));
     await pickSeason(/Fall 2026/);
-    expect(state.listOptions.at(-1)!.term).toBe("Fall 2026");
+    await waitFor(() =>
+      expect(state.listOptions.at(-1)!.term).toBe("Fall 2026"),
+    );
     await goBack();
     expect(shown().address).toBe(PLACE);
     expect(state.listOptions.at(-1)!.term).toBeNull();

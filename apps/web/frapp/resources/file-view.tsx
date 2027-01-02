@@ -68,11 +68,7 @@ function useFileZoom(
    */
   fitCap: boolean,
 ) {
-  const { ref, width: now } = useElementWidth<HTMLDivElement>();
-  // None while the pane is out of sight: the file keeps its size, and the
-  // place being read, until it is back.
-  const [width, setWidth] = useState(now);
-  if (now && now !== width) setWidth(now);
+  const { ref, width } = useElementWidth<HTMLDivElement>();
   const [zoom, setZoom] = useState<Zoom>("fit");
   const anchor = useRef<{ top: number; left: number } | null>(null);
   const room = width === null ? null : Math.max(width - FIT_GUTTER, 0);

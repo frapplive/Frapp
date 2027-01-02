@@ -2,6 +2,7 @@ import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SearchField } from "@repo/ui/web/field";
 import {
   PaneFrameContext,
   useEscapeOut,
@@ -132,6 +133,27 @@ describe("useEscapeOut", () => {
   it("leaves from a field with nothing typed in it", async () => {
     draw(<textarea aria-label="A field" />);
     await userEvent.click(screen.getByLabelText("A field"));
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves one thing from an empty search: the search, where that closes", async () => {
+    const closes = vi.fn();
+    const search = (onLeave?: () => void) => (
+      <SearchField value="" onChange={() => {}} onLeave={onLeave} />
+    );
+    const { rerender } = draw(search(closes));
+    await userEvent.click(screen.getByRole("searchbox"));
+    await escape();
+    expect(closes).toHaveBeenCalledTimes(1);
+    expect(leave).not.toHaveBeenCalled();
+    rerender(
+      <>
+        <Page />
+        {search()}
+      </>,
+    );
+    await userEvent.click(screen.getByRole("searchbox"));
     await escape();
     expect(leave).toHaveBeenCalledTimes(1);
   });

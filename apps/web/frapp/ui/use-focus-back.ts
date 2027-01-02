@@ -1,6 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useState, type RefObject } from "react";
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  type RefObject,
+} from "react";
+import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
+import { lastInputWasPointer } from "@repo/ui/web/last-input";
 
 /** What holds the focus now, or `null` when nothing does. */
 function focused(): HTMLElement | null {
@@ -11,9 +18,14 @@ function focused(): HTMLElement | null {
     : null;
 }
 
+/** What had the focus before each pane that took it (`useTakesFocus`). */
+const before = new WeakMap<Element, HTMLElement>();
+
 /** What is being pressed: a menu's row goes with its menu, so its button. */
 function pressed(): HTMLElement | null {
   const at = focused();
+  const had = at && before.get(at);
+  if (had) return had;
   const trigger = at?.closest('[role="menu"]')?.getAttribute("aria-labelledby");
   return trigger ? document.getElementById(trigger) : at;
 }
@@ -30,6 +42,29 @@ function focusOn(opener: HTMLElement): void {
     opener.focus({ preventScroll: true });
     return;
   }
+}
+
+const wordsOf = (control: Element) =>
+  control.getAttribute("aria-label") ?? control.textContent;
+
+/**
+ * `opener`, or the same control drawn again since: the sidebar folds to its
+ * symbols for a page with the whole window, and draws its rows afresh after.
+ */
+function drawnNow(opener: HTMLElement): HTMLElement | null {
+  if (opener.isConnected) return opener;
+  const name = opener.getAttribute(WEB_PRESS_NAME_ATTRIBUTE);
+  if (!name) return null;
+  const alike = [
+    ...document.querySelectorAll<HTMLElement>(
+      `[${WEB_PRESS_NAME_ATTRIBUTE}="${CSS.escape(name)}"]`,
+    ),
+  ];
+  return (
+    alike.find((control) => wordsOf(control) === wordsOf(opener)) ??
+    // Its words can have moved on ("in 5 minutes").
+    (alike.length === 1 ? alike[0]! : null)
+  );
 }
 
 /** A pane, and what opened it. */
@@ -73,8 +108,33 @@ export function useFocusBack(pane: RefObject<HTMLElement | null>): void {
       queueMicrotask(() => {
         if (gone !== closed) return;
         gone = null;
-        if (!focused() && back?.isConnected) focusOn(back);
+        const control = back && drawnNow(back);
+        if (!focused() && control) focusOn(control);
       });
     };
   }, [pane, first]);
+}
+
+/**
+ * Gives the focus to a pane opened by the keyboard, so the next Tab is in it
+ * and a screen reader says its name, rather than on past everything between
+ * it and what was pressed. A mouse moves no focus, a field the page opens
+ * with keeps it, and `keeps` is what was pressed wanting it still (a list
+ * walked with the arrow keys). `useFocusBack` gives it back.
+ */
+export function useTakesFocus(
+  pane: RefObject<HTMLElement | null>,
+  opened: boolean,
+  keeps: (pressed: HTMLElement) => boolean,
+): void {
+  // As the pane is first drawn, before what was pressed can go.
+  const [first] = useState(() => (opened ? pressed() : null));
+  const take = useEffectEvent(() => {
+    const drawn = pane.current;
+    if (!drawn || !first || lastInputWasPointer() || keeps(first)) return;
+    if (drawn.contains(document.activeElement)) return;
+    before.set(drawn, first);
+    drawn.focus({ preventScroll: true });
+  });
+  useLayoutEffect(() => take(), []);
 }

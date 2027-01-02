@@ -257,7 +257,10 @@ export function SearchField({
     if (event.defaultPrevented) return;
     if (event.key !== "Escape" || value) return;
     event.currentTarget.blur();
-    onLeave?.();
+    if (!onLeave) return;
+    // Its owner has used the key: the page around it stays.
+    event.preventDefault();
+    onLeave();
   };
   return (
     <div

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { besideCrowded, metaLineCrowded } from "./header-fit";
+import { metaLineCrowded, searchSqueezed, titleCrowded } from "./header-fit";
 
 /** A header's meta line laid out: jsdom lays nothing out, so its widths are said. */
 function line({
@@ -48,7 +48,21 @@ describe("a header's meta line", () => {
   });
 });
 
-describe("a name at the side", () => {
+describe("a header's search", () => {
+  it("is squeezed once it has less room than a title is given at least", () => {
+    const count = { words: 47, room: 47 };
+    expect(searchSqueezed(line({ count, search: 0 }))).toBe(true);
+    expect(
+      searchSqueezed(line({ count, search: size.paneTitleFloor - 1 })),
+    ).toBe(true);
+    expect(searchSqueezed(line({ count, search: size.paneTitleFloor }))).toBe(
+      false,
+    );
+    expect(searchSqueezed(line({ count }))).toBe(false);
+  });
+});
+
+describe("a page's name", () => {
   const name = (words: number, room: number, heard = false) => {
     const { container } = render(
       <header>
@@ -64,8 +78,14 @@ describe("a name at the side", () => {
   };
 
   it("is crowded as soon as it is cut, unless it is only heard", () => {
-    expect(besideCrowded(name(200, 150))).toBe(true);
-    expect(besideCrowded(name(150, 150))).toBe(false);
-    expect(besideCrowded(name(200, 150, true))).toBe(false);
+    expect(titleCrowded(name(200, 150))).toBe(true);
+    expect(titleCrowded(name(150, 150))).toBe(false);
+    expect(titleCrowded(name(200, 150, true))).toBe(false);
+  });
+
+  it("is crowded though the word beside it leaves their box its room", () => {
+    const box = name(110, 90);
+    Object.defineProperty(box, "clientWidth", { value: 150 });
+    expect(titleCrowded(box)).toBe(true);
   });
 });

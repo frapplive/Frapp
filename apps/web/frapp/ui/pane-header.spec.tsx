@@ -29,14 +29,16 @@ const crowded = vi.hoisted(() => ({ current: false }));
 const overflows = vi.hoisted(() => ({ current: false }));
 /** Whether the meta line has no room for its count and links. */
 const lineCrowded = vi.hoisted(() => ({ current: false }));
+/** Whether its search has too little room to read what is typed. */
+const squeezed = vi.hoisted(() => ({ current: false }));
 /** What a header at the side still cuts: a count of folds until nothing is. */
 const cuts = vi.hoisted(() => ({ line: false, name: 0 }));
 vi.mock("./header-fit", () => ({
-  titleCrowded: () => crowded.current,
+  titleCrowded: () => crowded.current || cuts.name-- > 0,
   rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
   lineCut: () => cuts.line,
-  besideCrowded: () => cuts.name-- > 0,
+  searchSqueezed: () => squeezed.current,
 }));
 
 /**
@@ -48,6 +50,7 @@ afterEach(() => {
   width.current = null;
   crowded.current = false;
   lineCrowded.current = false;
+  squeezed.current = false;
   cuts.line = false;
   cuts.name = 0;
 });
@@ -454,6 +457,41 @@ describe("a pane header at a phone's width", () => {
     expect(
       screen.queryByRole("button", { name: "More controls for Directory" }),
     ).toBeNull();
+  });
+
+  it("draws a wide header narrow before its views squeeze the search to nothing", () => {
+    const header = () => (
+      <PaneHeader
+        title="Rush"
+        meta="28 open"
+        views={
+          <ViewSwitch
+            label="Views"
+            views={["Board", "List", "Summary"].map((label) => ({
+              value: label,
+              label,
+            }))}
+            value="Board"
+            onChange={() => {}}
+          />
+        }
+        search={{ value: "", onChange: () => {} }}
+      />
+    );
+    width.current = 918;
+    const { rerender } = render(header());
+    // The search narrows for the quiet line, not the line for the search.
+    expect(screen.getByText("28 open").closest("div.fr\\:grow")).toHaveClass(
+      "fr:shrink-0",
+    );
+    expect(screen.getByRole("searchbox")).toBeVisible();
+    width.current = 758;
+    squeezed.current = true;
+    rerender(header());
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("28 open")).toBeVisible();
   });
 
   it('never draws a "..." with nothing in it: a slot that draws nothing stays', () => {

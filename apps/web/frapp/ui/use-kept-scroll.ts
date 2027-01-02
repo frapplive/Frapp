@@ -22,23 +22,60 @@ const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 type Axis = keyof typeof AXES;
 
-/** What stands at the top of a box, and how far its own top is from there. */
-type Held = { row: Element; by: number; width: number };
+/**
+ * What stands at the top of a box: the smallest thing there, and what it is
+ * in, smallest first, with how far the top of each is from the box's.
+ */
+type Held = {
+  rows: readonly { row: Element; by: number }[];
+  at: number;
+  width: number;
+};
 
 const topOf = (node: Element) => node.getBoundingClientRect().top;
 
-/** The smallest thing drawn across the top of `box`. */
-function rowAtTop(box: HTMLElement): Element | null {
+/** It stays put while the box scrolls, so it can't say where the box is. */
+const stays = (node: Element) =>
+  ["sticky", "fixed"].includes(getComputedStyle(node).position);
+
+/** The first thing in `node` that reaches below `edge` and scrolls. */
+function acrossIn(node: Element, edge: number): Element | null {
+  for (const child of node.children) {
+    const { height, bottom } = child.getBoundingClientRect();
+    if (height > 0) {
+      if (bottom > edge && !stays(child)) return child;
+    } else if (getComputedStyle(child).display === "contents") {
+      // No box of its own: what is in it is drawn in its place.
+      const inside = acrossIn(child, edge);
+      if (inside) return inside;
+    }
+  }
+  return null;
+}
+
+/** What is across the top of `box`; `null` while it is at its top. */
+function heldAtTop(box: HTMLElement): Held | null {
+  if (box.scrollTop <= 0) return null;
   const edge = topOf(box);
-  let row: Element | null = null;
-  let inside: Element = box;
-  for (;;) {
-    const next = [...inside.children].find((child) => {
-      const at = child.getBoundingClientRect();
-      return at.height > 0 && at.bottom > edge;
-    });
-    if (!next) return row;
-    row = inside = next;
+  const rows: { row: Element; by: number }[] = [];
+  let row = acrossIn(box, edge);
+  while (row) {
+    rows.unshift({ row, by: topOf(row) - edge });
+    row = acrossIn(row, edge);
+  }
+  return { rows, at: box.scrollTop, width: box.clientWidth };
+}
+
+/** Scrolls `box` so that what was across its top is there again. */
+function putBack(box: HTMLElement, { rows, at, width }: Held): void {
+  // Another width can draw another row in the place of the smallest ones.
+  const there = rows.find(
+    ({ row }) => box.contains(row) && row.getBoundingClientRect().height > 0,
+  );
+  if (there && !rows.some(({ row }) => stays(row))) {
+    box.scrollTop += topOf(there.row) - topOf(box) - there.by;
+  } else if (box.clientWidth === width) {
+    box.scrollTop = at;
   }
 }
 
@@ -48,9 +85,11 @@ function rowAtTop(box: HTMLElement): Element | null {
  * it, the member scrolls, or something else moves the list (a held row
  * scrolled to). Returns how to stop.
  *
- * A box that was out of sight can come back another width, its rows taller or
- * shorter: the row that was at its top is there again. In sight the browser
- * sees to that itself.
+ * A box that changes its width, or comes back into sight, draws its rows
+ * taller, shorter or in other places. What was at its top where it was last
+ * scrolled to is put there again, each time, so a page that is moved to the
+ * side and back is where it was left. The browser keeps a place too, but
+ * picks another row to keep at each width and drifts from one to the next.
  */
 function holdScroll(
   box: HTMLElement,
@@ -63,17 +102,17 @@ function holdScroll(
   let restoring = true;
   let held: Held | null = null;
   let hidden = false;
+  /** How it was when it was put back, until it is scrolled from there. */
+  let put: { at: number; whole: number; width: number } | null = null;
+  let byHand = false;
   const rows = new MutationObserver(place);
   const size = new ResizeObserver(() => {
-    place();
     if (box[shows] === 0) {
       hidden = true;
-    } else if (hidden) {
-      hidden = false;
-      if (held?.row.isConnected && box.clientWidth !== held.width) {
-        box[at] += topOf(held.row) - topOf(box) - held.by;
-      }
+      return;
     }
+    place();
+    follow();
   });
   function settle() {
     restoring = false;
@@ -86,7 +125,7 @@ function holdScroll(
     return box[at] > placed + 1 || (box[at] < placed - 1 && box[at] < end - 1);
   }
   function place() {
-    if (!restoring) return;
+    if (!restoring || (hidden && box[shows] === 0)) return;
     if (moved()) {
       settle();
       return;
@@ -95,17 +134,39 @@ function holdScroll(
     placed = box[at];
     if (placed >= target - 1) settle();
   }
+  /** Keeps the held row at the top once the box is drawn another way. */
+  function follow() {
+    if (!held || restoring) return;
+    if (!put) {
+      if (!hidden && box.clientWidth === held.width) return;
+      // What is in it is drawn again after it, and says so by its height.
+      for (const child of box.children) size.observe(child);
+    }
+    hidden = byHand = false;
+    putBack(box, held);
+    put = { at: box[at], whole: box[whole], width: box.clientWidth };
+  }
+  function onHand() {
+    settle();
+    byHand = true;
+  }
   function onScroll() {
     // A hidden box reads 0, which is not where it was left.
     if (box[shows] === 0) return;
-    if (axis === "down") {
-      const row = rowAtTop(box);
-      held = row && {
-        row,
-        by: topOf(row) - topOf(box),
-        width: box.clientWidth,
-      };
+    if (held && !restoring) {
+      // The browser moved it as it was drawn another way.
+      const redrawn =
+        hidden ||
+        box.clientWidth !== (put ?? held).width ||
+        (put && !byHand && box[whole] !== put.whole);
+      if (redrawn) return follow();
+      if (put && Math.abs(box[at] - put.at) <= 1) return;
     }
+    if (put) {
+      put = null;
+      for (const child of box.children) size.unobserve(child);
+    }
+    if (axis === "down") held = heldAtTop(box);
     if (restoring && !moved()) return;
     if (restoring) settle();
     onMoved(box[at]);
@@ -116,13 +177,13 @@ function holdScroll(
   place();
   box.addEventListener("scroll", onScroll, { passive: true });
   for (const hand of HANDS) {
-    box.addEventListener(hand, settle, { passive: true });
+    box.addEventListener(hand, onHand, { passive: true });
   }
   return () => {
     settle();
     size.disconnect();
     box.removeEventListener("scroll", onScroll);
-    for (const hand of HANDS) box.removeEventListener(hand, settle);
+    for (const hand of HANDS) box.removeEventListener(hand, onHand);
   };
 }
 

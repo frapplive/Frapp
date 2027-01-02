@@ -158,6 +158,8 @@ describe("the setup page", () => {
       expect(spotOf(screen.getByText("/events?new=1"))).toBe("middle"),
     );
     expect(spotOf(page())).toBe("side");
+    // Its header says its name there, so the page doesn't say it again.
+    expect(screen.getAllByText(WORDS.title)).toHaveLength(1);
     await goBack();
     expect(spotOf(page())).toBe("middle");
     await userEvent.click(screen.getByRole("link", { name: /^Upload/ }));

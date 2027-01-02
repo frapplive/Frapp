@@ -4,10 +4,13 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   createContext,
   useContext,
+  useEffect,
+  useEffectEvent,
   useState,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { float, size, timing } from "@repo/theme/tokens";
 import { lastInputWasPointer } from "../last-input/last-input.web";
 import { useLayerHost } from "../layer/layer.web";
@@ -71,25 +74,19 @@ export function HoverWord({
   if (!verbatim) holdHoverWord(word);
   const provided = useContext(HoverWordsContext);
   const host = useLayerHost();
-  // A steady word is always controlled, by its caller or here: a Root that
-  // switched between the two would keep a stale "open" from before its word
-  // cleared and show it, unasked, when the word came back.
+  // Always controlled, by its caller or here: a Root that kept its own would
+  // show a word, unasked, that had cleared while it was open and come back.
   const [own, setOwn] = useState(false);
   if (own && !word) setOwn(false);
   if (!word && !steady) return children;
-  const controlled = open !== undefined;
-  const root = !steady
-    ? { open, onOpenChange }
-    : {
-        open: word ? (controlled ? open : own) : false,
-        onOpenChange: (next: boolean) => {
-          if (!word) return;
-          if (!controlled) setOwn(next);
-          onOpenChange?.(next);
-        },
-      };
+  const shows = word ? (open ?? own) : false;
+  const onShows = (next: boolean) => {
+    if (!word) return;
+    if (open === undefined) setOwn(next);
+    onOpenChange?.(next);
+  };
   const tip = (
-    <Tooltip.Root {...root}>
+    <Tooltip.Root open={shows} onOpenChange={onShows}>
       <Tooltip.Trigger
         asChild
         // With no word, hover and focus don't reach the tooltip at all, so
@@ -115,6 +112,7 @@ export function HoverWord({
               "fr:pointer-events-none fr:z-toast",
             )}
           >
+            <ClosesWithEscape onClose={() => onShows(false)} />
             <span className={uiClass("word")}>{word}</span>
             {detail ? (
               <span className={uiClass("detail")}>{detail}</span>
@@ -131,6 +129,30 @@ export function HoverWord({
   );
   // A control drawn outside a Window (a test, a story) still gets its word.
   return provided ? tip : <Tooltip.Provider>{tip}</Tooltip.Provider>;
+}
+
+/**
+ * Escape closes a word without using the key up: what it is over (the page, a
+ * dialog, a popover) closes on the same press. Radix counts the word as one
+ * more layer, and only the top one hears Escape, so this takes it away while
+ * the key is still at the window, ahead of every layer, and has the one under
+ * it listen. Its event is the one Radix's layers tell each other by.
+ */
+function ClosesWithEscape({ onClose }: { onClose: () => void }) {
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      flushSync(() => close());
+      flushSync(() =>
+        document.dispatchEvent(new CustomEvent("dismissableLayer.update")),
+      );
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", onKey, { capture: true });
+  }, []);
+  return null;
 }
 
 /**

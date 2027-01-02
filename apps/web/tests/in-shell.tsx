@@ -14,6 +14,7 @@ import {
 } from "react";
 import { onTestFinished, vi } from "vitest";
 import { closeBox } from "@/frapp/shell/box";
+import { LastInput } from "@repo/ui/web/last-input";
 import { useRouter } from "@repo/ui/web/page-move";
 import * as pageViews from "@/frapp/shell/page-views";
 import type { Screen } from "@/frapp/shell/screen";
@@ -82,6 +83,7 @@ export function inShell({
   return render(
     <Wrapper>
       <NextAt>
+        <LastInput />
         <ScreenProvider>
           {sidebar ? <FromSidebar draw={sidebar} /> : null}
           {shell ?? <ScreenPanes panel={panel}>{null}</ScreenPanes>}

@@ -10,10 +10,10 @@ import {
 } from "react";
 import { useElementWidth } from "./element-width";
 import {
-  besideCrowded,
   lineCut,
   metaLineCrowded,
   rowOverflows,
+  searchSqueezed,
   titleCrowded,
 } from "./header-fit";
 import { size, space } from "@repo/theme/tokens";
@@ -61,7 +61,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * keeps its room: as the pane narrows towards the width chat leaves it
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
  * three or more views to one picker; a wider one is drawn that way too while
- * its views cut the title or push the row past its edge. Narrower still, as a pane beside a
+ * its views cut the title, squeeze the search or push the row past its edge. Narrower still, as a pane beside a
  * side pane in a narrow window (#7670), a switch of two views folds to the
  * picker too, the main action drops to its glyph, and the controls sit
  * closer. The quiet line beside the title gives way before the title does,
@@ -73,8 +73,8 @@ import { Symbol } from "@repo/ui/web/symbol";
  * (`LINE_FOLDS`).
  *
  * Tight (below 472, a phone's window or a pane beside a side pane), when
- * the controls still crowd the title (the row runs past the edge, or the
- * title is at its floor and cut), the side panes' symbols and then the
+ * the controls still crowd the title (the row runs past the edge, or any of
+ * the title is cut), the side panes' symbols and then the
  * views move behind one "..." with the page's own "..." last among them
  * (#6763), as Slack's and Discord's phone web keep a conversation's name and
  * put the rest behind one overflow button. Only what crowds folds: a lone
@@ -137,11 +137,11 @@ export const PANE_TIGHT_WIDTH = TIGHT_WIDTH;
  */
 const TITLE_FLOOR_CLASS = "fr:min-w-pane-title-floor fr:flex-1";
 /**
- * With links in its meta line the title's item is as wide as its words, so
- * the search beside it narrows for them; it gives way itself only once the
- * search has folded.
+ * Beside a search the title's item is as wide as its own words and its meta
+ * line's, so the search narrows for them. With links in that line it stays so,
+ * giving way itself, once the search has folded.
  */
-const LINKED_TITLE_FIRM_CLASS = "fr:min-w-pane-title-floor fr:shrink-0 fr:grow";
+const FIRM_TITLE_CLASS = "fr:min-w-pane-title-floor fr:shrink-0 fr:grow";
 const LINKED_TITLE_CLASS = "fr:min-w-pane-title-floor fr:flex-auto";
 
 /** What a narrowed header can fold behind its "...", in the order it folds. */
@@ -243,7 +243,7 @@ function useTray({
         if (!done.has("line") && line.current && lineCut(line.current)) {
           return [...steps, { what: "line", at }];
         }
-        if (!title.current || !besideCrowded(title.current)) return steps;
+        if (!title.current || !titleCrowded(title.current)) return steps;
         const what = SIDE_FOLDS.find(
           (slot) =>
             !done.has(slot) &&
@@ -258,6 +258,17 @@ function useTray({
         if (what) return [...steps, { what, at }];
       }
       if (!foldsSlots) return steps;
+      // Drawn narrow it is a symbol, and the views one picker.
+      if (
+        wide &&
+        width !== null &&
+        !done.has("narrow") &&
+        !done.has("search") &&
+        title.current &&
+        searchSqueezed(title.current)
+      ) {
+        return [...steps, { what: "narrow", at }];
+      }
       // The page's name comes before its views laid out side by side.
       const first = tight || (wide && holders.current.views !== null);
       const crowded =
@@ -527,11 +538,11 @@ export function PaneHeader(given: PaneHeaderProps) {
   const returnFocus = useRef(false);
   const folded = (narrow || trayFolded.has("search")) && Boolean(search);
   const metaTitleClass =
-    !hasLinks || tight
-      ? TITLE_FLOOR_CLASS
-      : search && !folded
-        ? LINKED_TITLE_FIRM_CLASS
-        : LINKED_TITLE_CLASS;
+    search && !folded
+      ? FIRM_TITLE_CLASS
+      : hasLinks && !tight
+        ? LINKED_TITLE_CLASS
+        : TITLE_FLOOR_CLASS;
   // Open while it is being typed in, and for as long as it holds a query.
   const searchOpen = folded && (searching || Boolean(search?.value));
   const closeSearch = () => {

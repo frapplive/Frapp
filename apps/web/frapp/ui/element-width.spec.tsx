@@ -47,6 +47,13 @@ describe("an element's width", () => {
     expect(box).toHaveTextContent("470");
   });
 
+  it("is what it was while the element is out of sight", () => {
+    const box = draw();
+    measured(1068, 0);
+    measured(0, 0);
+    expect(box).toHaveTextContent("1068");
+  });
+
   it("keeps still by its border while its padding changes", () => {
     const box = draw("border");
     measured(514, 44);

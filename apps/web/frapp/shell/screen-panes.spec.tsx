@@ -1,14 +1,17 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
 import { Link, useOpen, usePathname, useRouter } from "@repo/ui/web/page-move";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
 import { closeBox, type PersonBox } from "./box";
+import { useListSteps } from "./list-steps";
 import { isLevel, recordAt } from "./opens-as";
+import { useScreen } from "./screen-panes";
 import { useAddress, useCameBack, useOpenId } from "./use-address";
 
 vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
@@ -321,6 +324,27 @@ describe("the ways out", () => {
     expect(where("event e1")).toBe("gone");
   });
 
+  it("leaves one thing however fast it is pressed again", async () => {
+    open("/documents");
+    await press("/documents to /chat");
+    await press(`/chat to ${EVENT}`);
+    const close = within(pane("event e1")).getByRole("button", {
+      name: "Close event e1",
+    });
+    const went = vi.spyOn(window.history, "go");
+    // Each before the browser has gone back. jsdom keeps only one of them,
+    // where a browser goes as far as they add up to.
+    act(() => {
+      close.click();
+      close.click();
+    });
+    expect(went).toHaveBeenCalledTimes(1);
+    went.mockRestore();
+    await settled();
+    expect(where("event e1")).toBe("gone");
+    expect(where("/chat")).toBe("middle");
+  });
+
   it("closes the page at the side and leaves the record alone, its arrow still back", async () => {
     open("/documents");
     await press(`/documents to ${MINUTES}`);
@@ -337,6 +361,113 @@ describe("the ways out", () => {
     expect(where("/documents")).toBe("hidden");
     await leave("minutes m1", /^Back to/);
     expect(window.location.pathname).toBe("/documents");
+  });
+});
+
+describe("opened by the keyboard", () => {
+  const TICKET = { name: "Up next" };
+  /** The sidebar folds for a page with the whole window, and is drawn afresh. */
+  function Sidebar({ go }: { go: (address: string) => void }) {
+    const full = useScreen().size === "full";
+    return full ? null : (
+      <button {...pressAttributes("Up next event")} onClick={() => go(EVENT)}>
+        Up next
+      </button>
+    );
+  }
+  const openTicket = async (options = {}) => {
+    open("/documents", {
+      sidebar: (go) => <Sidebar go={go} />,
+      ...options,
+    });
+    screen.getByRole("button", TICKET).focus();
+    await userEvent.keyboard("{Enter}");
+  };
+  const group = (name: string) => screen.getByRole("group", { name });
+
+  it("takes the focus, so the next Tab is in it, and gives it back", async () => {
+    await openTicket();
+    expect(where("event e1")).toBe("side");
+    expect(group("event e1")).toHaveFocus();
+    await userEvent.tab();
+    expect(pane("event e1")).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    expect(screen.getByRole("button", TICKET)).toHaveFocus();
+  });
+
+  it("gives it back to what was pressed though that was drawn again since", async () => {
+    await openTicket();
+    const expand = async () => {
+      within(pane("event e1"))
+        .getByRole("button", { name: /^Expand/ })
+        .focus();
+      await userEvent.keyboard("{Enter}");
+    };
+    await expand();
+    await expand();
+    expect(shown().size).toBe("full");
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    expect(screen.getByRole("button", TICKET)).toHaveFocus();
+  });
+
+  it("leaves it in a field the page opens with", async () => {
+    await openTicket({
+      draw: ({ address }: { address: string }) =>
+        address === EVENT ? (
+          <Pane>
+            <PaneHeader title="New event" />
+            <input aria-label="Event name" autoFocus />
+          </Pane>
+        ) : (
+          <Drawn address={address} />
+        ),
+    });
+    expect(screen.getByLabelText("Event name")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await settled();
+    expect(screen.getByRole("button", TICKET)).toHaveFocus();
+  });
+
+  it("leaves it on a row walked with the arrow keys while its list is beside", async () => {
+    const draw = ({ address }: { address: string }) =>
+      address === EVENT ? <Drawn address={address} /> : <Steps />;
+    function Steps() {
+      const steps = useListSteps(["event"]);
+      return (
+        <Pane {...steps}>
+          <PaneHeader title="Calendar" />
+          <Link href={EVENT}>The event</Link>
+        </Pane>
+      );
+    }
+    const row = async (form: "wide" | "narrow") => {
+      open("/events", { draw, form });
+      screen.getByText("The event").focus();
+      await userEvent.keyboard("{Enter}");
+    };
+    await row("wide");
+    expect(screen.getByText("The event")).toHaveFocus();
+    cleanup();
+    // With room for one the list is out of sight.
+    await row("narrow");
+    expect(group("event e1")).toHaveFocus();
+  });
+
+  it("moves no focus for a mouse, for Back or for a place", async () => {
+    open("/documents", { sidebar: (go) => <Sidebar go={go} /> });
+    await userEvent.click(screen.getByRole("button", TICKET));
+    expect(screen.getByRole("button", TICKET)).toHaveFocus();
+    await goBack();
+    await userEvent.keyboard("{Tab}");
+    await goForward();
+    expect(group("event e1")).not.toHaveFocus();
+    screen.getByText("/documents to /chat").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(group("/chat")).not.toHaveFocus();
   });
 });
 
