@@ -564,6 +564,95 @@ describe("a part of the page at the side", () => {
   );
 });
 
+describe("a part of a page that wasn't open", () => {
+  const EDITOR = "/events?minutes=m1";
+  const PEOPLE = `${EVENT}&tab=people`;
+  const TASKS_PART = `${MINUTES}?part=tasks`;
+
+  /** A part of the record at `of`, whose arrow is its own, up to that. */
+  function Part({ name, of }: { name: string; of: string }) {
+    const { closeTo } = useAddress();
+    return (
+      <Pane>
+        <PaneHeader
+          title={name}
+          titleHidden
+          back={{ to: of, onBack: () => closeTo(of) }}
+        />
+        <p>{`${name} body`}</p>
+      </Pane>
+    );
+  }
+  const openAt = (at: string, options = {}) =>
+    open(at, {
+      ...options,
+      draw: ({ address }) => {
+        if (address === PEOPLE) return <Part name="People" of={EVENT} />;
+        if (address === TASKS_PART) return <Part name="Tasks" of={MINUTES} />;
+        return address === EDITOR ? (
+          <Page name="editor" links={[PEOPLE]} />
+        ) : address === "/documents" ? (
+          <Page name="/documents" links={[EDITOR, TASKS_PART]} />
+        ) : (
+          <Drawn address={address} />
+        );
+      },
+    });
+  const ways = (name: string) => [
+    () => leave(name, /^Back to/),
+    () => userEvent.keyboard("{Escape}"),
+    goBack,
+  ];
+
+  it.each([
+    ["opened from a list", false, {}],
+    ["opened by a link", true, {}],
+    ["opened from a list, with room for one", false, { form: "narrow" }],
+    ["opened by a link, with room for one", true, { form: "narrow" }],
+  ] as const)(
+    "goes back every way to the minutes it was pressed in, %s",
+    async (_, link, options) => {
+      openAt(link ? EDITOR : "/documents", options);
+      if (!link) await press(`/documents to ${EDITOR}`);
+      await userEvent.type(screen.getByLabelText("editor field"), "Hi");
+      const editor = shown();
+      for (const back of ways("People")) {
+        await press(`editor to ${PEOPLE}`);
+        act(() => (document.activeElement as HTMLElement).blur());
+        await back();
+        await settled();
+        expect(shown()).toMatchObject({
+          address: EDITOR,
+          size: editor.size,
+          over: { address: editor.over!.address },
+        });
+        expect(screen.getByLabelText("editor field")).toHaveValue("Hi");
+      }
+    },
+  );
+
+  it("goes back every way to the list a part of the minutes was pressed in", async () => {
+    openAt("/documents");
+    for (const back of ways("Tasks")) {
+      await press(`/documents to ${TASKS_PART}`);
+      expect(where("Tasks")).toBe("middle");
+      act(() => (document.activeElement as HTMLElement).blur());
+      await back();
+      await settled();
+      expect(shown()).toMatchObject({ address: "/documents", over: null });
+    }
+  });
+
+  it("goes up to its record from a link to it", async () => {
+    openAt(PEOPLE);
+    await leave("People", /^Back to/);
+    expect(shown()).toMatchObject({
+      address: EVENT,
+      over: { address: "/events" },
+    });
+  });
+});
+
 describe("a record deleted from somewhere else", () => {
   it("closes under Settings, which stays", async () => {
     open("/documents");
