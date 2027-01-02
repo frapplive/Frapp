@@ -806,8 +806,8 @@ describe("what the recorder is told of a press", () => {
     expect(pressed[0]!.id).not.toBe(pressed[1]!.id);
   });
 
-  // One notice for each thing that opens. Minutes' own address moves on, so
-  // where they end is `meeting-address.spec.tsx`'s.
+  // One notice for each thing that opens. Minutes are drawn by
+  // Calendar's pages, so where they open is `calendar-record.spec.tsx`'s.
   const target = (screen: string, more = {}) => ({
     target: { screen, ...more },
   });

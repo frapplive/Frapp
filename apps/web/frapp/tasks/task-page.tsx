@@ -42,6 +42,7 @@ import { moreLabel, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useAskAboutRow } from "../ask/ask-from";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { PersonPress } from "../events/person-press";
 import { useAddress } from "../shell/use-address";
 import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
@@ -334,7 +335,12 @@ function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
         task.groupId || !task.assigneeId ? (
           <Symbol name="people" size="regular" />
         ) : (
-          <Face size="medium" {...memberFace(names, task.assigneeId)} />
+          <PersonPress
+            userId={task.assigneeId}
+            name={names.nameFor(task.assigneeId)}
+          >
+            <Face size="medium" {...memberFace(names, task.assigneeId)} />
+          </PersonPress>
         )
       }
       over={tick ? <BoxPress over="corner" box={tick} /> : null}

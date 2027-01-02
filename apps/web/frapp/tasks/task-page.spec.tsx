@@ -1,7 +1,15 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openedFrom } from "@/tests/opened-from";
+import { Link } from "@repo/ui/web/page-move";
+import { setAddress } from "@/tests/address-search-params";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
 import { localIsoDate } from "@repo/formatting";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
@@ -32,8 +40,6 @@ const state = vi.hoisted(() => ({
   photoLinks: false,
   /** Why writes are paused, when they are (`usePaidWriteHold`). */
   hold: null as string | null,
-  push: vi.fn(),
-  replace: vi.fn(),
   update: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
   reject: vi.fn(() => Promise.resolve()),
@@ -96,11 +102,22 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/events",
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-  useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({
+      push: (href: string) => window.history.pushState(null, "", href),
+      replace: (href: string) => window.history.replaceState(null, "", href),
+    }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -205,6 +222,7 @@ function taskRead(extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   held.row = undefined;
   askRow.shown = false;
+  setAddress("/events?task=t-1");
   state.task = taskRead();
   state.taskError = null;
   state.tasks = [];
@@ -216,7 +234,6 @@ beforeEach(() => {
   state.addPeople.mockReset();
   for (const mock of [
     state.nudge,
-    state.push,
     state.update,
     state.confirm,
     state.reject,
@@ -240,6 +257,31 @@ afterEach(cleanup);
 function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
+
+/** The address on screen. */
+const address = () => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * The task opened from a card on `on`, which a page that says its address
+ * stands for. Each task's page is its own, drawn on the one read.
+ */
+const drawFrom = async (on: string) => {
+  inShell({
+    at: on,
+    draw: ({ address: shownAt }) => {
+      const id = /^\/events\?task=([^&]+)$/.exec(shownAt)?.[1];
+      return id ? (
+        <TaskPage key={id} taskId={id} />
+      ) : (
+        <>
+          <p>{shownAt}</p>
+          <Link href="/events?task=t-1">The task</Link>
+        </>
+      );
+    },
+  });
+  await userEvent.click(screen.getByText("The task"));
+};
 
 describe("its card, opened", () => {
   const box = () =>
@@ -289,17 +331,35 @@ describe("its card, opened", () => {
   });
 });
 
-describe("closing it (#8669)", () => {
-  it("goes back to the page that opened it: its X, and a back arrow that names it", async () => {
-    openedFrom("task=t1", "/chat?channel=c1");
-    const { unmount } = render(<TaskPage taskId="t-1" side />);
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
-    unmount();
-    state.replace.mockClear();
-    draw();
-    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+describe("where it stands (#8669, #8003)", () => {
+  const name = "Submit your spring housing form";
+  const head = () => screen.getByRole("heading", { level: 1, name });
+
+  it("opens beside the page it was pressed on, and closes to it", async () => {
+    await drawFrom("/chat?channel=c1");
+    expect(spotOf(head())).toBe("side");
+    await userEvent.click(
+      screen.getByRole("button", { name: `Close ${name}` }),
+    );
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/chat?channel=c1",
+        over: null,
+      }),
+    );
+  });
+
+  it("takes the middle on Expand, then the window, and goes back to the page from either", async () => {
+    await drawFrom("/events?view=tasks");
+    const expand = () =>
+      userEvent.click(screen.getByRole("button", { name: `Expand ${name}` }));
+    await expand();
+    expect(spotOf(head())).toBe("middle");
+    expect(spotOf(screen.getByText("/events?view=tasks"))).toBe("side");
+    await expand();
+    expect(shown().size).toBe("full");
+    await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
+    await waitFor(() => expect(address()).toBe("/events?view=tasks"));
   });
 });
 
@@ -868,22 +928,23 @@ describe("an officer's task given to many", () => {
     );
   });
 
-  it("opens another person's part from their row", async () => {
-    draw();
-    await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
-    // On the task's own page, another part opens on its own page too.
-    expect(state.push).toHaveBeenCalledWith("/events?task=t-2&full=1");
-  });
-
-  // Paul, 2026-12-15: a task opens beside Calendar's list (#8003).
-  it("beside the list, opens another part there, expands, and closes with X", async () => {
-    render(<TaskPage taskId="t-1" side />);
-    await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
-    expect(state.push).toHaveBeenLastCalledWith("/events?task=t-2");
-    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
-    expect(state.push).toHaveBeenLastCalledWith("/events?task=t-1&full=1");
+  it("opens another person's part in its pane, with an arrow back to this one and an X to the list", async () => {
+    await drawFrom("/events?view=tasks");
+    const sam = screen.getByRole("button", { name: "Sam Whitlock" });
+    await userEvent.click(sam);
+    expect(address()).toBe("/events?task=t-2");
+    expect(spotOf(screen.getByText("/events?view=tasks"))).toBe("middle");
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Back to Submit your spring housing form",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull(),
+    );
+    expect(address()).toBe("/events?task=t-1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.replace).toHaveBeenLastCalledWith("/events?view=tasks");
+    await waitFor(() => expect(address()).toBe("/events?view=tasks"));
   });
 
   it("puts Duplicate, Copy link and Send in chat first in More, the deletes after (#7897)", async () => {
@@ -903,7 +964,7 @@ describe("an officer's task given to many", () => {
       "Delete for everyone",
     ]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Duplicate" }));
-    expect(state.push).toHaveBeenCalledWith("/events?new=task&duplicate=t-1");
+    expect(address()).toBe("/events?new=task&duplicate=t-1");
   });
 
   it("asks Frapp Intelligence about the task, before the deletes, for a member who has it (#8548)", async () => {

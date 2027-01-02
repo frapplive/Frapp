@@ -16,6 +16,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
+import { usePickDue } from "./pick-due";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
   duplicateTaskPath,
@@ -68,6 +69,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   dialogs: ReactNode;
 } {
   const router = useRouter();
+  const due = usePickDue();
   const menu = useTaskMenuRows({
     hold: usePaidWriteHold().hold,
     toast,
@@ -79,6 +81,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     go: {
       task: (id) => router.push(taskPagePath(id)),
       edit: (id) => router.push(taskEditPath(id)),
+      pickDate: due.ask,
       // Edit, opened on who it's for.
       reassign: (id) => router.push(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
@@ -99,13 +102,15 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       submenu: [
         ...days.map((day) => ({ ...day, icon: "calendar" as const })),
         "separator",
-        { ...pick, icon: "calendar" as const },
+        // Its month floats from the button the menu came from.
+        { ...pick, icon: "calendar" as const, movesFocus: true },
       ],
     };
   };
 
   const dialogs = (
     <>
+      {due.picker(menu.moveDue)}
       {menu.sendCard ? (
         <SendInChatPicker card={menu.sendCard} onClose={menu.close} />
       ) : null}

@@ -61,22 +61,24 @@ function rows() {
 const rest = () => act(() => vi.advanceTimersByTime(timing.warmRest));
 
 describe("WarmAhead", () => {
-  it("starts a row's record once the pointer rests on it, and not the lists of the place it opens without", () => {
+  it("starts what a row opens once the pointer rests on it, and not the place it is from", () => {
     rows();
     fireEvent.pointerOver(screen.getByText("Chapter meeting"));
     expect(record).not.toHaveBeenCalled();
     rest();
     expect(record).toHaveBeenCalledWith({ kind: "event", id: "e1" });
+    // It opens over the page, so Calendar isn't drawn.
     expect(place).not.toHaveBeenCalled();
     // The whole address: Next keeps a page by its query too.
     expect(page).toHaveBeenCalledWith(["/events?event=e1"]);
   });
 
-  it("starts a place's lists once the pointer rests on its row", () => {
+  it("starts a place's own lists for a row that opens the place", () => {
     rows();
     fireEvent.pointerOver(screen.getByText("Resources"));
     rest();
     expect(place).toHaveBeenCalledWith("resources");
+    expect(record).not.toHaveBeenCalled();
   });
 
   it("starts nothing for a pointer passing over", () => {

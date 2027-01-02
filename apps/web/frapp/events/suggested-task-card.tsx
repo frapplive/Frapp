@@ -23,6 +23,7 @@ import {
   can,
   eventWebHref,
   meetingDayLabel,
+  minutesWebHref,
   moreLabel,
 } from "@repo/validation";
 import { ReportAnswerDialog } from "../ask/report-answer-dialog";
@@ -47,7 +48,8 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { memberFace } from "@repo/hooks/member-face";
 import { Face } from "@repo/ui/web/face";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen } from "@repo/ui/web/page-move";
+import { useAddress } from "../shell/use-address";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -90,7 +92,10 @@ export type SuggestionOpening =
       onCreated: (eventId: string | null, name: string) => void;
     };
 
-/** What a page holds to draw the form its card opened. */
+/**
+ * What a page holds to draw the form its card opened. The minutes take the
+ * middle then, so they can still be read beside it.
+ */
 export function useSuggestionForm(): {
   opening: SuggestionOpening | null;
   place: OwnPanePlace;
@@ -98,10 +103,14 @@ export function useSuggestionForm(): {
   close: () => void;
 } {
   const [opening, setOpening] = useState<SuggestionOpening | null>(null);
+  const { takeMiddle } = useAddress();
   return {
     opening,
     place: useOwnPane(opening && opening.kind),
-    open: setOpening,
+    open: (next) => {
+      takeMiddle();
+      setOpening(next);
+    },
     close: () => setOpening(null),
   };
 }
@@ -207,29 +216,41 @@ export function SuggestedTaskCard({
           ) : undefined
         }
       />
-      <CardBody key={card.item.id} card={card} onOpen={onOpen} />
+      <CardBody
+        key={card.item.id}
+        card={card}
+        meetingId={meeting.id}
+        onOpen={onOpen}
+      />
     </section>
   );
 }
 
 function CardBody({
   card,
+  meetingId,
   onOpen,
 }: {
   card: Card;
+  meetingId: string;
   onOpen: (opening: SuggestionOpening) => void;
 }) {
-  const router = useRouter();
+  const openAt = useOpen();
+  // Beside the minutes, an event from an event's own minutes too.
   const open = (target: OpenTarget) =>
-    router.push(
+    openAt(
       target.kind === "task"
         ? taskPagePath(target.id)
         : eventWebHref(target.id),
+      "side",
     );
   const createEvent = () =>
     onOpen({
       kind: "event",
-      seed: card.eventSeed(window.location.href),
+      // The minutes' own link: what is open beside them may hold the address.
+      seed: card.eventSeed(
+        new URL(minutesWebHref(meetingId), window.location.href).href,
+      ),
       onCreated: (eventId, name) =>
         void card
           .madeEvent(eventId, name)
@@ -358,6 +379,7 @@ function Match({
           href={
             task ? taskPagePath(match.task.id) : eventWebHref(match.event.id)
           }
+          at="side"
         />
       </div>
       <Button

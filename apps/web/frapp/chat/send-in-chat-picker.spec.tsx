@@ -2,6 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { receiveStagedWords } from "@repo/chat-core/staged-words";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { SendInChatPicker } from "./send-in-chat-picker";
@@ -27,6 +29,28 @@ vi.mock("./forward-picker", () => ({
     </button>
   ),
 }));
+
+it("opens the conversation beside what was sent, with its card waiting", async () => {
+  const card = { kind: "event", recordId: "e1" } as ComposerCard;
+  inShell({
+    at: "/events?event=e1",
+    draw: ({ address }) =>
+      address === "/events?event=e1" ? (
+        <>
+          <h1>Chapter</h1>
+          <SendInChatPicker card={() => card} onClose={() => undefined} />
+        </>
+      ) : (
+        <p>{address}</p>
+      ),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "to Maya Kim" }));
+  expect(spotOf(screen.getByText("/messages?channel=dm-1"))).toBe("side");
+  expect(spotOf(screen.getByRole("heading", { name: "Chapter" }))).toBe(
+    "middle",
+  );
+  expect(takeStagedCard("dm-1")).toBe(card);
+});
 
 function Vote() {
   const [asks, setAsks] = useState(false);

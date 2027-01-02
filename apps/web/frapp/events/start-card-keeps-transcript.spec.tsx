@@ -43,6 +43,11 @@ vi.mock("@repo/hooks/use-members", async (original) => ({
 vi.mock("@repo/hooks/use-ai-surfaces", () => ({
   useAiSurfaces: () => ({ meetingNotes: true }),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/events",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({ access: { kind: "chapter" } }),
 }));

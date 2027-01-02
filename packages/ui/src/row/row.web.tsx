@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { webLook } from "../look/web";
 import { ContextMenu, type MenuEntries } from "../menu/menu.web";
 import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { RowLook } from "./row.look";
 import { rowPicks, type RowSaid } from "./row.model";
-import { Link } from "../page-move/page-move.web";
+import { Link, type OpensAt } from "../page-move/page-move.web";
 
 export type { RowEmphasis, RowSaid, RowSize } from "./row.model";
 
@@ -277,6 +277,7 @@ export function Row({
   danger,
   onOpen,
   href,
+  at,
   newTab = false,
   current = false,
   expanded,
@@ -291,9 +292,11 @@ export function Row({
   Around & {
     title: ReactNode;
     /** Opens the row's thing. The whole row takes the press. */
-    onOpen?: () => void;
+    onOpen?: (event: MouseEvent<HTMLButtonElement>) => void;
     /** Or the address it opens. */
     href?: string;
+    /** Where `href` opens, when the press says. */
+    at?: OpensAt;
     /** With `href`: another site's address, which opens in its own tab. */
     newTab?: boolean;
     /** With `onOpen`, for a row that lists more under itself: whether it does. */
@@ -355,6 +358,7 @@ export function Row({
           <Link
             {...recorded}
             href={href}
+            at={at}
             aria-label={label}
             className={targetClass}
           >

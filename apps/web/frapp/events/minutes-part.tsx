@@ -50,6 +50,7 @@ import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
+import { PersonPress } from "./person-press";
 import { AttendanceMarking } from "./take-attendance";
 import { usePathname } from "@repo/ui/web/page-move";
 
@@ -186,6 +187,11 @@ function MinutesPartPane({ page }: { page: MinutesPartData }) {
   const ready = page.status === "ready" ? page : null;
   const form = ready ? making : null;
   const place = useOwnPane(form ? `task:${form.index}` : null);
+  const { takeMiddle } = useAddress();
+  const make = (row: MinutesTaskRow) => {
+    takeMiddle();
+    setMaking(row);
+  };
   const done = () => setMaking(null);
   return (
     <PartPane
@@ -208,7 +214,7 @@ function MinutesPartPane({ page }: { page: MinutesPartData }) {
       }
     >
       {ready ? (
-        <PartRead page={ready} onMakeTask={setMaking} />
+        <PartRead page={ready} onMakeTask={make} />
       ) : page.status === "loading" ? (
         <PartBars />
       ) : page.status === "error" ? (
@@ -437,14 +443,18 @@ function Speaker({
       </div>
     );
   return (
-    <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
-      <Face
-        name={name}
-        src={member.avatarUrl}
-        tint={avatarTintFor(member.userId)}
-        size="small"
-      />
-      {name}
-    </span>
+    <div>
+      <PersonPress userId={member.userId} name={name}>
+        <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
+          <Face
+            name={name}
+            src={member.avatarUrl}
+            tint={avatarTintFor(member.userId)}
+            size="small"
+          />
+          {name}
+        </span>
+      </PersonPress>
+    </div>
   );
 }

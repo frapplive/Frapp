@@ -33,8 +33,6 @@ import { AttendanceMarking } from "./take-attendance";
 
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
-  replace: vi.fn(),
-  close: vi.fn(),
   push: vi.fn(),
   tap: vi.fn(),
   markAll: vi.fn(),
@@ -45,11 +43,6 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => new URLSearchParams(),
-}));
-vi.mock("@/lib/address/address", () => ({
-  replaceAddress: state.replace,
-  closeAddress: state.close,
-  pushAddress: vi.fn(),
 }));
 vi.mock("@repo/hooks/take-attendance-page", async (importOriginal) => ({
   ...(await importOriginal<
@@ -103,8 +96,6 @@ function ready(over: Partial<Ready> = {}): Ready {
 
 beforeEach(() => {
   for (const fn of [
-    state.replace,
-    state.close,
     state.push,
     state.tap,
     state.markAll,
@@ -324,8 +315,11 @@ describe("Attendance marking at a study event", () => {
     screen.getAllByRole("list").map((list) => ({
       name: list.getAttribute("aria-label"),
       rows: within(list)
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label")),
+        .getAllByRole("listitem")
+        // Past their name, which opens their card.
+        .map((row) =>
+          within(row).getAllByRole("button").at(-1)!.getAttribute("aria-label"),
+        ),
     }));
 
   it("gives the whole session with one press, and no Late or Excused", async () => {
@@ -366,7 +360,9 @@ describe("Attendance marking at a study event", () => {
   it("takes the hours back with Not here", async () => {
     state.page = study();
     render(<AttendanceMarking eventId="e1" />);
-    await userEvent.click(screen.getByRole("button", { name: /^Marcus Hale/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Marcus Hale, / }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
     expect(state.give).toHaveBeenCalledWith("Marcus Hale", null);
   });
@@ -391,7 +387,7 @@ describe("Attendance marking at a study event", () => {
       screen.getByRole("menuitemcheckbox", { name: "1 hour" }),
     );
     expect(state.give).toHaveBeenLastCalledWith("Ben Carver", 60);
-    await userEvent.click(screen.getByRole("button", { name: /^Owen Park/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Owen Park, / }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
     expect(state.give).toHaveBeenLastCalledWith("Owen Park", null);
   });
@@ -427,6 +423,8 @@ describe("Attendance marking at a study event", () => {
       ).toHaveFocus(),
     );
     // The next person is one Tab away.
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Owen Park" })).toHaveFocus();
     await user.tab();
     expect(
       screen.getByRole("button", { name: "Mark Owen Park here" }),
@@ -494,7 +492,9 @@ describe("Attendance marking at a study event", () => {
       ],
     });
     render(<AttendanceMarking eventId="e1" />);
-    await userEvent.click(screen.getByRole("button", { name: /^Left Member/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Left Member, / }),
+    );
     expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
     expect(
       screen.getByRole("menuitem", { name: "Not here" }),

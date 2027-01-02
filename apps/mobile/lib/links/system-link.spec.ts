@@ -75,12 +75,14 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
       "/resources?view=backwork",
       "nearest",
     ],
-    ["/events?view=tasks&full=1", "/tasks", "nearest"],
+    // An older link asked for the whole page, which no address does now.
+    ["/events?view=tasks&full=1", "/tasks", "asked"],
     // These share a path with a phone route from before the flip, which would
     // open the bare page.
     ["/events?event=e1&tab=notes", "/event?id=e1", "nearest"],
     ["/events?event=e1&edit=1", "/event?id=e1", "nearest"],
-    ["/events?task=t1&full=1", "/task?id=t1", "nearest"],
+    ["/events?task=t1&full=1", "/task?id=t1", "asked"],
+    ["/events?task=t1&edit=1", "/task?id=t1", "nearest"],
     // A day beside a task is only where Calendar stood.
     ["/events?task=t1&day=2026-12-01", "/task?id=t1", "asked"],
     ["/documents?document=d1&type=minutes", "/resource-file?id=d1", "nearest"],

@@ -4,18 +4,18 @@ import { stageCard } from "@repo/chat-core/staged-card";
 import { stageWords } from "@repo/chat-core/staged-words";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { useViewerUserId } from "@repo/hooks";
-import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useOpen } from "@repo/ui/web/page-move";
+import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { chatAddress } from "../shell/open-channel";
 import { ForwardPicker } from "./forward-picker";
 
 /**
  * Send in chat on a task, event, document or answer's link (#8187, #8555):
  * Forward's picker under "Send to" asks only where, and the conversation
- * picked opens at the side with the item's card, or the link's address,
- * waiting in its box (`staged-card`, `staged-words`), where the note is written and Send
- * posts it. Nothing is sent from here, and sending a document changes
- * nobody's access to it.
+ * picked opens beside the page with the item's card, or the link's address,
+ * waiting in its box (`staged-card`, `staged-words`), where the note is
+ * written and Send posts it. Nothing is sent from here, and sending a
+ * document changes nobody's access to it.
  *
  * Mounted only while it asks, so a page reads nobody's chat until then.
  */

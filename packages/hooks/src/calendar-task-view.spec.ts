@@ -411,7 +411,7 @@ describe("Calendar's Tasks view (#7004)", () => {
             kind: "suggested",
             key: "suggested:m1",
             meetingId: "m1",
-            opening: { kind: "event", eventId: "event-m1" },
+            opening: { kind: "event", eventId: "event-m1", meetingId: "m1" },
             title: "Meeting m1",
             meta: "December 1 · 2 suggested tasks",
           },

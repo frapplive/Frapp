@@ -14,7 +14,7 @@ import {
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
-import { MemberPopout, useMemberPopout } from "../chat/member-popout";
+import { useOpenPerson } from "../shell/box";
 import { FilterButton } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
@@ -39,7 +39,7 @@ import { settingMark } from "@repo/hooks/settings-search";
  * Not a feature page: the window's title over it, as Semester.
  */
 export function LogsPage({ context }: { context: SettingsPagesContext }) {
-  const card = useMemberPopout();
+  const openPerson = useOpenPerson();
   const pages = settingsPagesFor(context);
   const logs = useChapterLogsSettings();
   if (!logs.access.reads) return <EmptyLine line={WORDS.cantOpen} />;
@@ -50,7 +50,7 @@ export function LogsPage({ context }: { context: SettingsPagesContext }) {
       const { userId } = about;
       return {
         onOpen: (anchor: HTMLElement) =>
-          card.open({ userId, anchor, side: "bottom" }),
+          openPerson({ userId, anchor, side: "bottom" }),
       };
     }
     return about && pages.some(({ id }) => id === about.home.page)
@@ -119,7 +119,6 @@ export function LogsPage({ context }: { context: SettingsPagesContext }) {
         <ActiveFilterChips filters={logs.filterRows} />
       </div>
       {body}
-      <MemberPopout target={card.target} onClose={card.close} />
     </div>
   );
 }

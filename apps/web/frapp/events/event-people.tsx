@@ -9,7 +9,6 @@ import {
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { Face } from "@repo/ui/web/face";
 import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "@repo/ui/web/segments";
@@ -17,6 +16,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { PersonRow } from "./person-press";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -75,8 +75,9 @@ export function EventPeople({ page }: { page: Ready }) {
               ? eventPersonStatus(person, page.phase, page.people.kind)
               : null;
             return (
-              <Row
+              <PersonRow
                 key={person.userId}
+                userId={person.userId}
                 lead={
                   <Face
                     name={person.name}

@@ -25,7 +25,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen } from "@repo/ui/web/page-move";
 
 const toasts = { toast, errorToast, dismissToast };
 
@@ -102,7 +102,7 @@ export function useEventRecorder({
   /** Shows them: where a note saved from another tab leads. */
   onViewNotes: () => void;
 }): EventRecorder {
-  const router = useRouter();
+  const openAt = useOpen();
   const { isOffline } = useNetwork();
   const ai = useAiSurfaces({
     council: useShellAccess().access.kind === "council",
@@ -127,10 +127,11 @@ export function useEventRecorder({
     gate: { ensureConsent, asking },
     place,
     openOther: (other) =>
-      router.push(
+      openAt(
         other.eventId
           ? eventWebHref(other.eventId)
           : minutesEditorWebHref(other.meetingId),
+        "side",
       ),
     toasts,
   });

@@ -72,7 +72,10 @@ export function useSearchParams(): ReturnType<typeof useNextSearchParams> {
   return useContext(PageAddressContext)?.search ?? next;
 }
 
-/** Next's `Link`, which moves within the shell when the shell can. */
+/**
+ * Next's `Link`, which moves within the shell when the shell can. `at` says
+ * where the press puts it, as `useOpen` does for a button.
+ */
 export function Link({
   href,
   at,
@@ -82,7 +85,6 @@ export function Link({
   ...rest
 }: Omit<ComponentProps<typeof NextLink>, "href"> & {
   href: string;
-  /** For what can open either way, as `useOpen`'s. */
   at?: OpensAt;
 }) {
   const moves = useContext(PageMovesContext);

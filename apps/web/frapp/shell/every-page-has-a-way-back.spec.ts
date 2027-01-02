@@ -22,16 +22,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "system's workbench, kept past the flip, not a member's page: nothing " +
     "in the app leads to it, so it has no close to draw and lights no " +
     "sidebar row.",
-  // The minutes addresses (3B12, #7290): each reads the minutes and
-  // replaces itself with their meeting's page in Calendar (which lights its
-  // row and closes), the editor for a draft, or Resources' Minutes view. It
-  // draws a skeleton for that moment and is never a page a member stays on.
-  "/meetings/[id]":
-    "Resolves /meetings/<id> to the minutes' event page, then replaces itself.",
-  "/meetings/[id]/notes":
-    "Resolves /meetings/<id>/notes to the event page, then replaces itself.",
-  "/meetings/[id]/transcript":
-    "Resolves /meetings/<id>/transcript to the transcript's page, then replaces itself.",
+  // The minutes addresses (#7290): records, which open over whatever page
+  // they were pressed on (`opens-as.ts`) and close to it. They light no row
+  // of their own, and draw their own way out.
+  "/meetings/[id]": "Minutes, closed to what they were opened from.",
+  "/meetings/[id]/notes": "An old link to the same minutes.",
+  "/meetings/[id]/transcript": "Their transcript, which goes back to them.",
   // Recruitment's public pages (3G9, #7422): a prospect's, with no account,
   // so they sit outside the shell (`app/(frapp)/(public)/layout.tsx`) and
   // have no sidebar to light or app to close back to.

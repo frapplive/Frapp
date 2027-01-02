@@ -48,23 +48,10 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
+import { readBox } from "../shell/box";
 import { LogsPage } from "./logs-page";
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
-vi.mock("../chat/member-popout", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  MemberPopout: ({ target, onClose }: MemberPopoutProps) =>
-    target && (
-      <button type="button" onClick={onClose}>
-        The card of {target.userId}, from {target.anchor.textContent}
-      </button>
-    ),
-}));
-type MemberPopoutProps = {
-  target: { userId: string; anchor: HTMLElement } | null;
-  onClose: () => void;
-};
-
 const draw = () =>
   inShell({
     at: "/settings/chapter/logs",
@@ -162,12 +149,14 @@ describe("Chapter › Logs", () => {
     ];
     draw();
     await userEvent.click(screen.getByRole("button", { name: /Treasurer$/ }));
-    const card = screen.getByRole("button", { name: /^The card of / });
-    expect(card).toHaveTextContent(
-      /^The card of 0{8}-0000-4000-8000-0{11}2, from Alex Kim timed out Treasurer/,
+    const box = readBox();
+    expect(box).toMatchObject({
+      kind: "person",
+      userId: "00000000-0000-4000-8000-000000000002",
+    });
+    expect(box?.kind === "person" && box.anchor?.element.textContent).toMatch(
+      /^Alex Kim timed out Treasurer/,
     );
-    await userEvent.click(card);
-    expect(screen.queryByText(/^The card of/)).toBeNull();
     expect(window.location.pathname).toBe("/settings/chapter/logs");
   });
 
