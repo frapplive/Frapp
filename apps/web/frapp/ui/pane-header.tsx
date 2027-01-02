@@ -101,8 +101,8 @@ import { Symbol } from "@repo/ui/web/symbol";
  * from, its expand and its X are the shell's (`PaneFrame`): a page passes
  * `back` only for a level of its own, and `onClose` only in a pane it opened
  * beside itself. The shell's arrow is the crumb for a page that draws its own
- * name (`titleHidden`), and stands before the title of any other (R4File), or
- * before a page's `path`: a folder opened over a chat goes back to the chat.
+ * name (`titleHidden`), and stands before the title of any other (R4File). In
+ * a pane that fills, its words go last, once the row still runs past the edge.
  *
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
@@ -112,7 +112,9 @@ import { Symbol } from "@repo/ui/web/symbol";
  *
  * A view inside a page keeps the page's name before its own, as a two-step
  * path at the title's size: `path` draws "Recruitment › Sign-up form", whose
- * first step is the way back (R11History; Paul, 2026-11-30).
+ * first step is the way back (R11History; Paul, 2026-11-30). It is the way
+ * back only for who came by the page before it or by a link: opened from
+ * anywhere else, the shell's arrow is, and the path isn't drawn.
  */
 /** The header's padding until it is tight: `pl-pane-pad` and `pr-4`. */
 const WIDE_PADDING = size.panePad + space[4];
@@ -185,6 +187,7 @@ function useTray({
   side,
   wide,
   tight,
+  crumb,
   width,
   shape,
 }: {
@@ -196,6 +199,8 @@ function useTray({
   wide: boolean;
   /** Tight, a cut title is enough to fold for, not only an overflow. */
   tight: boolean;
+  /** The title is where the arrow goes, which its symbol says without words. */
+  crumb: boolean;
   width: number | null;
   /** Which slots are given: a change measures the row afresh. */
   shape: string;
@@ -282,12 +287,15 @@ function useTray({
       const what = SLOT_FOLDS.find(
         (slot) => !done.has(slot) && foldable(holders.current[slot]),
       );
-      return what ? [...steps, { what, at }] : steps;
+      if (what) return [...steps, { what, at }];
+      return crumb && !done.has("line") && rowOverflows(title.current)
+        ? [...steps, { what: "line", at }]
+        : steps;
     })();
     if (next !== steps && (next.length > 0 || steps.length > 0)) {
       setSteps(next);
     }
-  }, [foldsSlots, side, wide, tight, width, shape, steps]);
+  }, [foldsSlots, side, wide, tight, crumb, width, shape, steps]);
   /** Where the arrow goes, in place of a name the page draws itself. */
   const setWords = useCallback(
     (node: HTMLElement | null) => {
@@ -368,7 +376,8 @@ type PaneHeaderProps = {
   arrow?: { to: string; onBack: () => void };
   /**
    * For a view inside a page: the page's name before the title, as the
-   * first step of a path that goes back to it (R11History).
+   * first step of a path that goes back to it (R11History). Left out while
+   * the shell's own arrow leads to where the page was opened from.
    */
   path?: { from: string; onBack: () => void };
   /** What the page is showing, beside its name: a `ViewWord` or `ShownWord`. */
@@ -447,7 +456,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     lead,
     back: ownBack,
     arrow: ownArrow,
-    path,
+    path: ownPath,
     word,
     views,
     search,
@@ -473,6 +482,7 @@ export function PaneHeader(given: PaneHeaderProps) {
   // keeps its name, and the arrow before it says so on hover.
   const back = ownBack ?? (titleHidden ? out : undefined);
   const arrow = ownArrow ?? (titleHidden ? undefined : out);
+  const path = arrow ? undefined : ownPath;
   const framedClose = frame?.onClose;
   const onClose =
     ownClose ?? (framedClose ? () => onLeave(framedClose, "close") : undefined);
@@ -506,6 +516,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     side,
     wide: byWidth === "wide",
     tight,
+    crumb: Boolean(back),
     width,
     // The page's action too: it often comes with the page's data.
     shape: [
@@ -522,8 +533,8 @@ export function PaneHeader(given: PaneHeaderProps) {
   const fold = trayFolded.has("narrow") ? "narrow" : byWidth;
   const narrow = fold !== "wide";
   const trayed = trayFolded.has("panes") || trayFolded.has("views");
-  /** At the side with no room for more than its name. */
-  const bare = side && trayFolded.has("line");
+  /** With no room for more than its name, or than the arrow. */
+  const bare = (side || Boolean(back)) && trayFolded.has("line");
   const noMeta = tight || trayed || trayFolded.has("line");
   // With no room beside the title, a meta line's links are rows in More,
   // after the page's own rare actions, so "N closed" is still one step away
@@ -648,9 +659,7 @@ export function PaneHeader(given: PaneHeaderProps) {
             ) : path && (bare || (tight && !compact)) ? (
               // No room for two names at the title's size: the arrow goes back.
               <>
-                {arrow ? null : (
-                  <PaneBack to={path.from} onBack={path.onBack} />
-                )}
+                <PaneBack to={path.from} onBack={path.onBack} />
                 <h1
                   ref={setTitle}
                   className={cn(

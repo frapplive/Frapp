@@ -382,7 +382,7 @@ function Framed({
 }: Standing) {
   const { beside = false } = screen;
   const from = screen.from ?? screen.over;
-  const to = useNameOf(beside ? screen.over : from);
+  const to = useNameOf(beside ? (screen.over ?? from?.over ?? null) : from);
   const aside = spot === "side" && !front;
   // Its own page is beside it, so only the record it took the pane from is
   // somewhere to go back to.

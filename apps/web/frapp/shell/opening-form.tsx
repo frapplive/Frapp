@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent } from "react";
-import { LOADING_WORDS } from "@repo/validation";
+import type { SuggestionDecided } from "@repo/hooks/use-ai-suggestions";
+import { LAST_YEAR_COPY, LOADING_WORDS } from "@repo/validation";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { Pane, PaneBody } from "../ui/pane";
@@ -25,8 +26,16 @@ export function OpeningForm({ heading }: { heading: string }) {
 }
 
 /**
- * Leaves a form its address opened that can't open, back to where it was
- * opened from: `line` says why, and a viewer who may not use it is told
+ * What {@link useLeaveUnopened} is told once the suggestion a form is filled
+ * in from was decided while it was open. Who decided it here has just been
+ * told so where they pressed.
+ */
+export const leavesDecided = (decided: SuggestionDecided): string | boolean =>
+  decided === "elsewhere" ? LAST_YEAR_COPY.gone : decided === "here";
+
+/**
+ * Leaves a form its address opened that can't open, or can't be made any
+ * more, back to where it was opened from: `line` says why, and a viewer who may not use it is told
  * nothing (`true`), as no button offered it.
  */
 export function useLeaveUnopened(cant: string | boolean | null): void {

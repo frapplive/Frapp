@@ -20,7 +20,11 @@ import { NewEventPane } from "../events/event-form";
 import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import {
+  leavesDecided,
+  OpeningForm,
+  useLeaveUnopened,
+} from "../shell/opening-form";
 import { useAddress, useOpenId } from "../shell/use-address";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { PressedTask } from "@repo/ui/web/task-card";
@@ -96,8 +100,8 @@ export function LastYearCard({
  * Add to calendar (#7811, `?new=1&suggestion=<id>`): New event filled in
  * from last year's event, once it is read (`useLastYearEventForm`). Made,
  * the suggestion records the new event and the new event's page opens. A
- * suggestion no longer waiting, or an event that can't be read, says so
- * and leaves.
+ * suggestion no longer waiting, decided while the form is open too, or an
+ * event that can't be read, says so and leaves.
  */
 export function LastYearEventForm({
   suggestionId,
@@ -108,7 +112,13 @@ export function LastYearEventForm({
 }) {
   const { finish } = useAddress();
   const form = useLastYearEventForm(suggestionId);
-  useLeaveUnopened(form.status === "failed" ? form.line : null);
+  useLeaveUnopened(
+    form.status === "ready"
+      ? leavesDecided(form.decided)
+      : form.status === "failed"
+        ? form.line
+        : null,
+  );
   if (form.status !== "ready") {
     return <OpeningForm heading={EVENT_FORM_LABELS.newTitle} />;
   }
@@ -144,10 +154,13 @@ export function LastYearTaskForm({ suggestionId }: { suggestionId: string }) {
         ? LAST_YEAR_COPY.cantLoad
         : null;
   useLeaveUnopened(failure);
-  if (!seed) return <OpeningForm heading={TASK_FORM_LABELS.newTitle} />;
+  if (suggestion.status !== "ready" || !seed) {
+    return <OpeningForm heading={TASK_FORM_LABELS.newTitle} />;
+  }
   return (
     <SuggestionTaskPane
       seed={seed}
+      decided={suggestion.decided}
       onClose={() => finish()}
       onCreated={() => finish()}
     />

@@ -127,7 +127,12 @@ export function LastYearEventScreen({
   useEffect(() => {
     leave.current = onLeave;
   });
-  const failure = form.status === "failed" ? form.line : null;
+  const failure =
+    form.status === "failed"
+      ? form.line
+      : form.status === "ready" && form.decided
+        ? LAST_YEAR_COPY.gone
+        : null;
   useEffect(() => {
     if (!failure) return;
     errorToast({ line: failure, track: "last-year: failure" });

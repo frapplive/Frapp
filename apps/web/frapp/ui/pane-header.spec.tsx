@@ -495,6 +495,31 @@ describe("a pane header at a phone's width", () => {
     overflows.current = false;
   });
 
+  it("leaves its arrow without words before a control runs past the edge", () => {
+    // jsdom lays nothing out: that the row then fits is the browser's to show.
+    width.current = 264;
+    const header = (
+      <PaneHeader
+        title="Chapter Meeting"
+        titleHidden
+        back={{ to: "Meetings", onBack: () => {} }}
+        action={<Button label="Save" variant="main" />}
+        more={[{ label: "Copy link", icon: "link", onSelect: () => {} }]}
+      />
+    );
+    const { rerender } = render(header);
+    expect(screen.getByText("Meetings")).toBeInTheDocument();
+    crowded.current = true;
+    overflows.current = true;
+    rerender(<div>{header}</div>);
+    expect(screen.queryByText("Meetings")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Back to Meetings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    overflows.current = false;
+  });
+
   it("draws a wide header narrow while its views cut the title, before any goes behind the dots", () => {
     width.current = 758;
     crowded.current = true;

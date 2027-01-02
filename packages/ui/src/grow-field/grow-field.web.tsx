@@ -3,15 +3,13 @@ const widths = new WeakMap<HTMLTextAreaElement, number>();
 let observer: ResizeObserver | null = null;
 
 /**
- * Sizes a growing text field to its lines; its class caps the height
- * (`fr:max-h-field-area`, `fr:max-h-field-area-tall` for Frapp
- * Intelligence's start box, or the chat composer's own
+ * Sizes a growing text field to its lines. A class may cap the height
+ * (`fr:max-h-field-area`, or the chat composer's own
  * `fr:max-h-composer-field-max`, six lines since #7627), and past that it
- * scrolls. The chat composer and
- * Frapp Intelligence's field both grow this way. Called by whoever holds
- * the field's ref, after what it shows changes. From then on the field is
- * sized again by itself whenever its width changes (a narrower window, a
- * pane opened beside it), since its words wrap anew (#8605).
+ * scrolls. Called by whoever holds the field's ref, after what it shows
+ * changes. From then on the field is sized again by itself whenever its width
+ * changes (a narrower window, a pane opened beside it), since its words wrap
+ * anew (#8605).
  */
 export function growField(node: HTMLTextAreaElement | null): void {
   if (!node) return;

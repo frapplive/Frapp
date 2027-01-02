@@ -2,20 +2,25 @@ import {
   BACKWORK_VIEW,
   DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
+  MINUTES_TYPE_PARAM_VALUE,
   REQUESTS_ALL,
   WEB_ADDRESS_PARAMS,
   minutesWebHref,
 } from "@repo/validation";
+import { CALENDAR_WORDS } from "@repo/hooks/calendar-view";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
+import { MINUTES_LIST_WORDS } from "@repo/hooks/resources-minutes";
+import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
 import { addressWith } from "@/lib/address/address";
 import {
   CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_PATH,
+  CALENDAR_TASKS_VIEW,
   NEW_TASK_INTENT,
 } from "../tasks/task-paths";
 import { MINUTES_PATH, NEW_MINUTES_INTENT } from "../resources/resource-paths";
-import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
+import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
 
 /**
  * What each address opens, and where it opens
@@ -512,6 +517,37 @@ export function partsOf(address: string): {
 } {
   const url = new URL(address, "http://frapp.invalid");
   return { pathname: url.pathname, query: url.searchParams };
+}
+
+/**
+ * Whether a place's address is a page under the place's own: Tasks, under
+ * Calendar. Opened from anywhere else it goes back there, and only from a
+ * link up to the page above it.
+ */
+export function isUnderPlace(address: string): boolean {
+  const { pathname, query } = partsOf(address);
+  return (
+    pathname === PLACE_PATHS.calendar &&
+    query.get(events.view) === CALENDAR_TASKS_VIEW
+  );
+}
+
+/**
+ * What the page at an address is called before it is drawn, where it says so
+ * itself: an arrow can lead to a page that isn't on screen yet.
+ */
+export function pageNameAt(address: string): string | undefined {
+  const { pathname, query } = partsOf(address);
+  if (isUnderPlace(address)) return CALENDAR_WORDS.tasks;
+  if (pathname === PLACE_PATHS.resources) {
+    if (query.get(documents.type) === MINUTES_TYPE_PARAM_VALUE) {
+      return MINUTES_LIST_WORDS.meetings;
+    }
+    if (query.get(documents.view) === BACKWORK_VIEW) {
+      return RESOURCES_WORDS.backwork;
+    }
+  }
+  return shellPageFor(pathname)?.title;
 }
 
 /** The record an address opens, `null` for a place. */

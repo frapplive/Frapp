@@ -17,7 +17,11 @@ import {
   readMeetingContent,
 } from "@repo/validation";
 import { useOpen } from "@repo/ui/web/page-move";
-import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import {
+  leavesDecided,
+  OpeningForm,
+  useLeaveUnopened,
+} from "../shell/opening-form";
 import { useAddress } from "../shell/use-address";
 import { ActionItemTaskPane, SuggestionTaskPane } from "../tasks/task-form";
 import { NewEventPane } from "./event-form";
@@ -31,7 +35,7 @@ import { say } from "./suggested-task-card";
  */
 
 /** Why a suggestion can't open its form, or `null`. */
-function cantOpen({ status }: MeetingSuggestion): string | null {
+function cantOpen({ status }: MeetingSuggestion) {
   if (status === "gone") return LAST_YEAR_COPY.gone;
   return status === "error" ? MINUTES_PAGE_COPY.cantLoad : null;
 }
@@ -50,9 +54,10 @@ export function SuggestedTaskForm({
   if (suggestion.status !== "ready") {
     return <OpeningForm heading={TASK_FORM_LABELS.newTitle} />;
   }
-  const { card } = suggestion;
+  const { card, decided } = suggestion;
   return (
     <SuggestionTaskPane
+      decided={decided}
       seed={{
         suggestionId,
         title: card.title,
@@ -82,7 +87,11 @@ export function SuggestedEventForm({
   const { finish } = useAddress();
   const open = useOpen();
   const suggestion = useMeetingSuggestion(meetingId, suggestionId);
-  useLeaveUnopened(cantOpen(suggestion));
+  useLeaveUnopened(
+    suggestion.status === "ready"
+      ? leavesDecided(suggestion.decided)
+      : cantOpen(suggestion),
+  );
   if (suggestion.status !== "ready") {
     return <OpeningForm heading={EVENT_FORM_LABELS.newTitle} />;
   }

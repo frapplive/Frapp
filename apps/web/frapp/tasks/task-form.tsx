@@ -23,6 +23,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
+import type { SuggestionDecided } from "@repo/hooks/use-ai-suggestions";
 import { useStepsToWrite } from "@repo/hooks/task-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
@@ -53,6 +54,7 @@ import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { leavesDecided, useLeaveUnopened } from "../shell/opening-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "@repo/ui/web/date-field";
@@ -124,14 +126,20 @@ export interface SuggestionFormSeed extends TaskFormSeed {
  */
 export function SuggestionTaskPane({
   seed,
+  decided,
   onClose,
   onCreated,
 }: {
   seed: SuggestionFormSeed;
+  /** It was decided since the form opened on it, by this Create too. */
+  decided: SuggestionDecided;
   onClose: () => void;
   onCreated: () => void;
 }) {
   const accept = useAcceptAiSuggestion();
+  useLeaveUnopened(
+    !accept.isPending && !accept.isSuccess && leavesDecided(decided),
+  );
   const { suggestionId, assigneeIds, audience, due } = seed;
   const form = useSuggestionTaskForm(useTaskFormKit(), {
     seed: {

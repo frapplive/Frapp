@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   DraftMinutes,
@@ -56,6 +57,7 @@ const state = vi.hoisted(() => ({
   people: null as unknown,
   part: { status: "loading" } as unknown,
   card: null as unknown,
+  decide: null as ((by: "here" | "elsewhere") => void) | null,
   toast: vi.fn(),
   permissions: [] as string[],
   make: vi.fn(),
@@ -262,8 +264,13 @@ vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
 vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
   useSuggestedTaskCard: () => state.card,
-  useMeetingSuggestion: () =>
-    state.card ? { status: "ready", card: state.card } : { status: "gone" },
+  useMeetingSuggestion: () => {
+    const [decided, decide] = useState<"here" | "elsewhere" | null>(null);
+    state.decide = decide;
+    return state.card
+      ? { status: "ready", card: state.card, decided }
+      : { status: "gone" };
+  },
 }));
 // The task finder's chapter (2026-12-17): its people, read as the app reads them.
 vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
@@ -763,14 +770,22 @@ describe("a meeting's minutes on its event page", () => {
     await waitFor(() => expect(at()).toBe("/events?event=e1"));
   });
 
-  it("takes a link to People on to its page once the draft behind it is read", async () => {
-    state.minutes = { status: "none", reading: true };
-    setAddress("/events?event=e1&tab=people");
-    const { rerender } = render(<EventPage eventId="e1" />);
-    state.minutes = draftMinutes([]);
-    rerender(<EventPage eventId="e1" />);
-    await waitFor(() => expect(at()).toBe("/events?event=e1&part=people"));
-  });
+  it.each([
+    ["tab=people", "the draft behind it", { reading: true }],
+    ["attend=1", "the draft behind it", { reading: true }],
+    ["tab=people", "the event's own list", { fromList: true }],
+    ["attend=1", "the event's own list", { fromList: true }],
+  ])(
+    "takes a link's %s on to People's page once %s is read",
+    async (old, _what, still) => {
+      state.minutes = { status: "none", ...still };
+      setAddress(`/events?event=e1&${old}`);
+      const { rerender } = render(<EventPage eventId="e1" />);
+      state.minutes = draftMinutes([]);
+      rerender(<EventPage eventId="e1" />);
+      await waitFor(() => expect(at()).toBe("/events?event=e1&part=people"));
+    },
+  );
 
   it("leaves someone reading People there when minutes land later", async () => {
     state.minutes = { status: "none" };
@@ -2230,6 +2245,32 @@ describe("where a press in the minutes opens", () => {
     );
     expect(at()).toBe("/meetings/m1");
   });
+
+  it.each([
+    ["new=task", "elsewhere", true],
+    ["new=task", "here", false],
+    ["new=1", "elsewhere", true],
+    ["new=1", "here", false],
+  ] as const)(
+    "leaves the form of %s once its suggestion is decided %s",
+    async (form, decided, says) => {
+      state.permissions = ["tasks:manage", "events:create", "members:view"];
+      state.card = card({});
+      const address = `/events?${form}&minutes=m1&suggestion=s1`;
+      beside(address);
+      expect(at()).toBe(address);
+      act(() => state.decide!(decided));
+      await waitFor(() => expect(at()).toBe("/meetings/m1"));
+      const line = { line: "That suggestion was already decided." };
+      if (says) {
+        expect(state.toast).toHaveBeenCalledWith(expect.objectContaining(line));
+      } else {
+        expect(state.toast).not.toHaveBeenCalledWith(
+          expect.objectContaining(line),
+        );
+      }
+    },
+  );
 
   it("opens a look-alike, or the one a suggestion became, beside them", async () => {
     state.card = card({

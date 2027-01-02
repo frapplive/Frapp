@@ -5,8 +5,7 @@ import {
   ownState,
   type AddressChanges,
 } from "@/lib/address/address";
-import { shellPageFor } from "./pages";
-import { partsOf, recordAt, type RecordKind } from "./opens-as";
+import { pageNameAt, partsOf, recordAt, type RecordKind } from "./opens-as";
 import {
   landsAs,
   opened,
@@ -138,18 +137,23 @@ export function forgetName(key: string): void {
   names.delete(key);
 }
 
-/** What an arrow back to `screen` says. */
-export function nameOf(screen: Screen): string {
-  return (
-    names.get(paneKeyOf(screen)) ??
-    screen.title ??
-    shellPageFor(partsOf(screen.address).pathname)?.title ??
-    ""
-  );
+/**
+ * What the page in `screen`'s pane says it is called. While a part of that
+ * page is open over it (who was there, over its meeting's minutes), the pane
+ * draws the part, and the page under keeps the name it had.
+ */
+function drawnName(screen: Screen): string | undefined {
+  const key = paneKeyOf(screen);
+  const drawn = screenIn(readScreen(), key);
+  return drawn && drawn.address !== screen.address ? undefined : names.get(key);
 }
 
-const named = () =>
-  withNames(readScreen(), (screen) => names.get(paneKeyOf(screen)));
+/** What an arrow back to `screen` says. */
+export function nameOf(screen: Screen): string {
+  return drawnName(screen) ?? screen.title ?? pageNameAt(screen.address) ?? "";
+}
+
+const named = () => withNames(readScreen(), drawnName);
 
 /**
  * Whether the page shown was come back to: by Back or Forward, by a close, or

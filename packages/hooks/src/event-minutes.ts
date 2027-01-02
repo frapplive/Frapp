@@ -221,8 +221,12 @@ export interface DraftMinutes {
 export type EventMinutes =
   /** `coming` on the first try only (`onFirstTry`). */
   | { status: "loading"; coming: boolean }
-  /** `reading` while the reader has a draft here that isn't read yet. */
-  | { status: "none"; reading?: boolean }
+  /**
+   * `reading` while that isn't known yet: the chapter or the viewer is still
+   * being read, or a draft of the viewer's is. `fromList` while it is only
+   * what the whole list held, which the event's own read may still correct.
+   */
+  | { status: "none"; reading?: boolean; fromList?: boolean }
   | {
       status: "error";
       error: unknown;
@@ -231,6 +235,17 @@ export type EventMinutes =
     }
   | ({ status: "posted" } & PostedMinutes)
   | ({ status: "draft" } & DraftMinutes);
+
+/**
+ * Whether an event is known to have minutes here, or to have none. Until then
+ * a link to a part of them waits: answered sooner, it would land on a page
+ * that is about to become the minutes'.
+ */
+export function eventMinutesRead(minutes: EventMinutes): boolean {
+  return minutes.status === "none"
+    ? !minutes.reading && !minutes.fromList
+    : minutes.status !== "loading";
+}
 
 /** A text section's lines as one list: a head kept before its words. */
 function sectionLines(text: string): string[] {
@@ -763,6 +778,7 @@ export function useEventMinutes(
   // Nothing at all while the chapter has meetings switched off
   // (`useMeetingsOn`): the API still answers reads then.
   const on = useMeetingsOn();
+  const chapter = useCurrentChapter();
   const list = useMeetings({
     eventId,
     enabled: on,
@@ -824,8 +840,8 @@ export function useEventMinutes(
     [draftMeeting],
   );
 
-  // Off, or the chapter not read yet: the page goes on with no minutes.
-  if (!on) return { status: "none" };
+  // Off, or the chapter couldn't be read: the page goes on with no minutes.
+  if (!on) return { status: "none", reading: onFirstTry(chapter) };
   if (list.isError && !list.data) {
     return {
       status: "error",
@@ -846,11 +862,16 @@ export function useEventMinutes(
     };
   }
   if (!postedRow) {
-    const reading =
-      !!draftRow &&
-      !read.isError &&
-      (!meeting || (meeting.status === "draft" && !draftingKnown));
-    return { status: "none", reading };
+    const reading = draftRow
+      ? !read.isError &&
+        (!meeting || (meeting.status === "draft" && !draftingKnown))
+      : // Whose a draft is can't be told before who is reading is known.
+        !viewerId && rows.some((row) => row.status === "draft");
+    return {
+      status: "none",
+      reading,
+      fromList: list.isPlaceholderData && list.isFetching,
+    };
   }
   // The list says posted, but the minutes are gone for this viewer (deleted,
   // or moved to a draft since): the page goes on without them.
@@ -1079,7 +1100,12 @@ function useMinutesPartOf(
     return found;
   }, [turns, byId, avatarFor]);
 
-  if (minutes.status === "loading") return { status: "loading" };
+  if (
+    minutes.status === "loading" ||
+    (minutes.status === "none" && "reading" in minutes && minutes.reading)
+  ) {
+    return { status: "loading" };
+  }
   if (minutes.status === "error") return minutes;
   if (minutes.status === "none") return { status: "gone" };
   // A draft's part reads as it is stored; posted minutes', as posted.

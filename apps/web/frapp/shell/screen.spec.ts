@@ -6,6 +6,8 @@ import {
   panesOf,
   rootOf,
   stepped,
+  withAddressIn,
+  without,
   type Screen,
 } from "./screen";
 
@@ -117,6 +119,49 @@ describe("a press", () => {
         expect(other!.to.from).toEqual(now);
       }
     }
+  });
+
+  it("on a part of the page at the side opens it over both, and back at that page is the two again", () => {
+    const EDITOR = "/events?minutes=m1";
+    const PEOPLE = `${EVENT}&tab=people`;
+    const both = after(EVENT, EDITOR);
+    expect(seen(both)).toBe(`${EDITOR} | ${EVENT}`);
+    const people = opened(both, paneKeyOf(both), PEOPLE)!.to;
+    expect(seen(people)).toBe(`${EDITOR} | ${PEOPLE}`);
+    // The one in the middle still goes back to the event, not to its part.
+    expect(people.over!.over).toMatchObject({ address: EVENT });
+    expect(withAddressIn(people, paneKeyOf(people), EVENT)).toEqual(both);
+    // With the one between them done, the part stands beside what the page did.
+    expect(seen(without(people, paneKeyOf(both)))).toBe(
+      `${chat.address} | ${PEOPLE}`,
+    );
+  });
+
+  it("on a page under its place's own goes back to where it was pressed", () => {
+    const TASKS = "/events?view=tasks";
+    const tasks = (now: Screen, key: string | null = null) =>
+      opened(now, key, TASKS)?.to;
+    expect(tasks(chat)).toEqual({ ...place(TASKS), from: chat });
+    // Both pages that were open, by the name of the one it was pressed in.
+    const two = after(EVENT);
+    expect(tasks(two, paneKeyOf(two))).toEqual({ ...place(TASKS), from: two });
+    for (const key of [paneKeyOf(chat), null]) {
+      expect(tasks(two, key)).toEqual({
+        ...place(TASKS),
+        from: two,
+        beside: true,
+      });
+    }
+    // From the page above it, and by a link, that page is the way back.
+    const days = place("/events?day=2026-04-28");
+    expect(tasks(days, paneKeyOf(days))).toEqual(place(TASKS));
+    expect(tasks(days)).toEqual(place(TASKS));
+    expect(landsAs(TASKS)).toEqual(place(TASKS));
+    // Already under what is open, it shows alone and goes back as it did.
+    const over = opened(tasks(chat)!, "/events", `${TASKS}&task=t1`)!.to;
+    expect(seen(over)).toBe(`${TASKS} | ${TASKS}&task=t1`);
+    expect(tasks(over)).toMatchObject({ ...place(TASKS), from: chat });
+    expect(tasks(tasks(chat)!)).toBeUndefined();
   });
 
   it("in Settings closes its window, and the arrow goes back to it", () => {

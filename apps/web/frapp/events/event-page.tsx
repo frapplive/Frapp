@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  eventMinutesRead,
   isMinutesOwnPart,
   useEventMinutes,
   useEventMinutesComing,
@@ -235,28 +236,25 @@ export function EventPage({ eventId }: { eventId: string }) {
     if (wantsAsk && (offer || settled)) address.consume(EXCUSE_PARAM);
   }, [address, wantsAsk, offer, settled]);
 
-  // `?attend=1` (an older link, the minutes editor's Mark who was there)
-  // lands on People, where attendance is marked now.
+  // `?attend=1` (an older link, the minutes editor's Mark who was there) is a
+  // link to People, where attendance is marked.
   const wantsAttend = params.get(ATTEND_PARAM) !== null;
   useEffect(() => {
     if (wantsAttend) {
-      address.replace({
-        [ATTEND_PARAM]: null,
-        [minuted ? PART_PARAM : TAB_PARAM]: "people",
-      });
+      address.replace({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
     }
-  }, [address, wantsAttend, minuted]);
+  }, [address, wantsAttend]);
 
   // Take attendance: People, where it is marked.
   const openPeople = () => (minuted ? openPart("people") : openTab("people"));
 
-  // An older link's tab (`&tab=tasks`, or People from the lines above) goes
-  // on to that part's page once there are minutes here. Minutes that land
-  // later, under someone already reading, only take the tab off the address.
+  // A link's tab (`&tab=tasks`, or People from the lines above) goes on to that
+  // part's page where there are minutes here, which is known once they are
+  // read. Minutes that come to an event known to have none, under someone
+  // reading one of its tabs, only take the tab off the address.
   const tab = params.get(TAB_PARAM);
-  const minutesRead =
-    minutes.status === "none" ? !minutes.reading : minutes.status !== "loading";
-  const wasRead = useRef(false);
+  const minutesRead = eventMinutesRead(minutes);
+  const hadNone = useRef(false);
   // The agenda and People are the event's own; the rest, only what is there.
   const held =
     minutes.status === "posted" || minutes.status === "draft"
@@ -267,15 +265,15 @@ export function EventPage({ eventId }: { eventId: string }) {
       ? tab
       : null;
   useEffect(() => {
-    if (!minutesRead || wantsAttend) return;
-    const led = !wasRead.current;
-    wasRead.current = true;
+    if (!minutesRead) return;
+    const reading = hadNone.current;
+    hadNone.current = !minuted;
     if (!minuted || tab === null) return;
     address.replace({
       [TAB_PARAM]: null,
-      ...(led && tabPart ? { [PART_PARAM]: tabPart } : {}),
+      ...(!reading && tabPart ? { [PART_PARAM]: tabPart } : {}),
     });
-  }, [address, minutesRead, wantsAttend, minuted, tab, tabPart]);
+  }, [address, minutesRead, minuted, tab, tabPart]);
 
   // Ask with this event attached (#8548), before the deletes.
   const askRow = useAskAboutRow("event", eventId);

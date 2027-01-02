@@ -265,6 +265,7 @@ export function useNewEventForm({
   prefill?: Parameters<typeof eventFormDraftFrom>[0];
   template?: EventFormTemplateOpening;
   seed?: { draft: EventFormDraft; key: string };
+  /** Grown in place inside a card, whose Cancel keeps what was typed. */
   fromCard: boolean;
   viewerId: string | null;
   grants: EventFormGrants;
@@ -408,7 +409,7 @@ export function useNewEventForm({
     failure: kept.failure,
     // From a card, Cancel keeps what was typed for its next Edit, so
     // there is nothing to warn about losing.
-    changed: seed ? false : kept.changed,
+    changed: fromCard ? false : kept.changed,
     hold:
       template?.hold ??
       (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null),
@@ -428,7 +429,7 @@ export function useNewEventForm({
     submit,
     close: () => {
       // Closing Edit event drops its changes; the waiting card stays.
-      if (!seed) kept.drop();
+      if (!fromCard) kept.drop();
       onClose();
     },
   };

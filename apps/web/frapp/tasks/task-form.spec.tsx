@@ -388,6 +388,7 @@ describe("Change before creating on Everyone invited (#7533)", () => {
     const onCreated = vi.fn();
     render(
       <SuggestionTaskPane
+        decided={null}
         seed={seed}
         onClose={vi.fn()}
         onCreated={onCreated}
@@ -410,7 +411,12 @@ describe("Change before creating on Everyone invited (#7533)", () => {
   it("asks for who again once its chip is taken off", async () => {
     const user = userEvent.setup();
     render(
-      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+      <SuggestionTaskPane
+        seed={seed}
+        decided={null}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
     );
     await user.click(
       screen.getByRole("button", {
@@ -428,7 +434,12 @@ describe("Change before creating on Everyone invited (#7533)", () => {
     state.accept.mockRejectedValueOnce(new Error("boom"));
     const user = userEvent.setup();
     render(
-      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+      <SuggestionTaskPane
+        seed={seed}
+        decided={null}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
     );
     await user.click(
       screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
