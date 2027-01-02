@@ -24,6 +24,8 @@ import {
   CAMERA_COPY,
   pickUploadAndConfirmImage,
   batchLink,
+  chatPhotoOf,
+  chatUpload,
   uploadPickedImage,
   uploadChatPhoto,
   uploadChatPick,
@@ -31,6 +33,8 @@ import {
   safeBasename,
   uploadFailureReason,
 } from "./attachment-upload";
+import { chatUploader, resetChatUploadersForTests } from "./chat-links";
+import { chatVideoUpload, PickEndedError } from "./chat-video";
 import { describeChatPhoto } from "./photo-preview";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { uploadsInFlight } from "@/lib/uploads-in-flight";
@@ -41,6 +45,12 @@ import { jpegExif } from "@repo/validation";
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   captureUiEvent: vi.fn(),
+}));
+
+// A video's own path is `chat-video.spec.ts`'s: here, only that it takes it.
+vi.mock("./chat-video", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  chatVideoUpload: vi.fn(() => async () => ({ status: "cancelled" })),
 }));
 
 vi.mock("./photo-preview", () => ({
@@ -72,10 +82,8 @@ async function pickAndUploadPhoto(
 ) {
   const result = await pickChatPhotos();
   if (result.status !== "picked") return result;
-  return uploadChatPhoto(
-    channelId,
-    result.photos[0]!,
-    oneAtATime(requestUploadUrl),
+  return uploadChatPhoto(result.photos[0]!, (body) =>
+    requestUploadUrl({ id: channelId, body }),
   );
 }
 
@@ -122,13 +130,6 @@ const TICKET = {
   storage_path: "chapters/c/chat/m/photo.jpg",
 };
 
-function grantedLibrary() {
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
-}
-
 function picked(asset: Record<string, unknown>) {
   picker.launchImageLibraryAsync.mockResolvedValue({
     canceled: false,
@@ -138,14 +139,12 @@ function picked(asset: Record<string, unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetChatUploadersForTests();
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  // `vitest.setup.ts`'s module factory runs once, so the default-denied
-  // permission has to be restored per test after `clearAllMocks`.
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: false,
-    canAskAgain: true,
-  } as never);
+  // `vitest.setup.ts`'s module factory runs once, so what a test made the
+  // camera and the library answer has to be put back after `clearAllMocks`.
+  picker.launchImageLibraryAsync.mockResolvedValue({ canceled: true } as never);
   picker.requestCameraPermissionsAsync.mockResolvedValue({
     granted: false,
     canAskAgain: true,
@@ -319,7 +318,6 @@ describe("resolveUploadable", () => {
 
 describe("pickImages — jpeg (Ask's photos, #8327)", () => {
   it("re-encodes a tall PNG screenshot as a shrunk JPEG", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///shot.png",
       fileName: "shot.png",
@@ -332,7 +330,7 @@ describe("pickImages — jpeg (Ask's photos, #8327)", () => {
       {
         kind: "image",
         jpeg: true,
-        copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+        copy: { type: "t", size: "z" },
       },
       4,
     );
@@ -458,7 +456,6 @@ describe("pickAndUploadPhoto — size accounting", () => {
     // routinely bigger than the HEIC. Trusting `asset.fileSize` here would
     // gate on the wrong number, declare the wrong `size_bytes`, and record the
     // wrong byteSize on every iOS photo.
-    grantedLibrary();
     picked({
       uri: "file:///IMG_0001.HEIC",
       fileName: "IMG_0001.HEIC",
@@ -484,7 +481,6 @@ describe("pickAndUploadPhoto — size accounting", () => {
   });
 
   it("still trusts the picker's size when nothing was transcoded", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///screen.png",
       fileName: "screen.png",
@@ -501,7 +497,6 @@ describe("pickAndUploadPhoto — size accounting", () => {
     // A limited-permission iOS asset or an Android provider URI can make
     // getInfoAsync reject. Escaping here would become an unhandled rejection:
     // no chip, no hint, a spinner that just stops.
-    grantedLibrary();
     picked({
       uri: "file:///gone.jpg",
       fileName: "gone.jpg",
@@ -516,7 +511,7 @@ describe("pickAndUploadPhoto — size accounting", () => {
 
   it("refuses instead of throwing when the picker itself rejects", async () => {
     // Android rejects a second launchImageLibraryAsync while one is open.
-    picker.requestMediaLibraryPermissionsAsync.mockRejectedValue(
+    picker.launchImageLibraryAsync.mockRejectedValue(
       new Error("already active") as never,
     );
 
@@ -527,31 +522,13 @@ describe("pickAndUploadPhoto — size accounting", () => {
 });
 
 describe("pickAndUploadPhoto", () => {
-  it("refuses with a reason when the library is denied, and never mints", async () => {
-    const requestUploadUrl = vi.fn();
+  it("opens the library without asking to see it (#9544)", async () => {
+    await pickAndUploadPhoto("channel-1", vi.fn());
 
-    const result = await pickAndUploadPhoto("channel-1", requestUploadUrl);
-
-    expect(result.status).toBe("refused");
-    expect(requestUploadUrl).not.toHaveBeenCalled();
-  });
-
-  it("points at Settings once the prompt can no longer be shown", async () => {
-    picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-      granted: false,
-      canAskAgain: false,
-    } as never);
-
-    const result = await pickAndUploadPhoto("channel-1", vi.fn());
-
-    expect(result).toEqual({
-      status: "refused",
-      reason: "Allow photo access for Frapp in Settings to send a photo.",
-    });
+    expect(picker.launchImageLibraryAsync).toHaveBeenCalledOnce();
   });
 
   it("reports a cancel as a cancel, not a failure", async () => {
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockResolvedValue({
       canceled: true,
     } as never);
@@ -564,7 +541,6 @@ describe("pickAndUploadPhoto", () => {
   it("refuses an oversized photo before spending a request", async () => {
     // Gate before minting: a 40 MB pick should cost no round trip and read as
     // a sentence, not as the bucket's raw non-JSON 400.
-    grantedLibrary();
     picked({
       uri: "file:///big.jpg",
       fileName: "big.jpg",
@@ -588,7 +564,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("declares the size so the API's own ceiling check runs", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -613,7 +588,6 @@ describe("pickAndUploadPhoto", () => {
     // Web sends `file.name` untouched. Mobile used to squash it client-side,
     // which was load-bearing until the API built keys with
     // `safeObjectFilename` (#2697): every reader then saw `Caf_.jpg`.
-    grantedLibrary();
     picked({
       uri: "file:///var/tmp/ABC-123.jpg",
       fileName: "Café.jpg",
@@ -650,7 +624,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("PUTs the bytes and returns the claim the send will carry", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -689,7 +662,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("uploads the preview copy beside the photo and claims it with the size and placeholder", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -732,7 +704,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("still sends the photo, without a preview, when only the preview PUT fails", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -763,7 +734,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("still sends the photo when the preview PUT throws (a dropped connection)", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -795,7 +765,6 @@ describe("pickAndUploadPhoto", () => {
   });
 
   it("asks for no preview upload when the photo needs none", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -815,7 +784,6 @@ describe("pickAndUploadPhoto", () => {
   it("refuses rather than staging a chip when the PUT fails", async () => {
     // A chip whose bytes never landed is the worst outcome: the send claims a
     // path that 404s on download.
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -835,7 +803,6 @@ describe("pickAndUploadPhoto", () => {
   it("refuses rather than throwing when the mint returns a camelCase ticket", async () => {
     // `readSignedUpload` throws on the camelCase service shape. Mobile has no
     // toast, so an exception escaping here would be invisible to the member.
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -897,12 +864,6 @@ describe("uploadFailureReason", () => {
   });
 
   it("reaches the chat composer too: a refused mint reads as the API's reason", async () => {
-    vi.mocked(
-      ImagePicker,
-    ).requestMediaLibraryPermissionsAsync.mockResolvedValue({
-      granted: true,
-      canAskAgain: true,
-    } as never);
     vi.mocked(ImagePicker).launchImageLibraryAsync.mockResolvedValue({
       canceled: false,
       assets: [
@@ -926,13 +887,6 @@ describe("uploadFailureReason", () => {
   });
 
   it("never crops a chat attachment: that re-encodes and drops GIF frames", async () => {
-    vi.mocked(
-      ImagePicker,
-    ).requestMediaLibraryPermissionsAsync.mockResolvedValue({
-      granted: true,
-      canAskAgain: true,
-    } as never);
-
     await pickAndUploadPhoto("channel-1", vi.fn());
 
     const [options] = vi.mocked(ImagePicker).launchImageLibraryAsync.mock
@@ -944,7 +898,6 @@ describe("uploadFailureReason", () => {
 
 describe("pickChatPhotos", () => {
   it("opens the library for several photos, in the order tapped", async () => {
-    grantedLibrary();
     picked({ uri: "file:///a.jpg", width: 3024, height: 4032 });
 
     await pickChatPhotos();
@@ -959,16 +912,8 @@ describe("pickChatPhotos", () => {
     });
   });
 
-  it("says the library is going up only once Frapp may open it", async () => {
-    picker.requestMediaLibraryPermissionsAsync.mockResolvedValueOnce({
-      granted: false,
-      canAskAgain: true,
-    } as never);
+  it("says the library is going up before it opens", async () => {
     const opened = vi.fn();
-    await pickChatPhotos(3, opened);
-    expect(opened).not.toHaveBeenCalled();
-
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockImplementationOnce(async () => {
       expect(opened).toHaveBeenCalledOnce();
       return { canceled: true } as never;
@@ -977,7 +922,6 @@ describe("pickChatPhotos", () => {
   });
 
   it("asks only for the room left in the tray", async () => {
-    grantedLibrary();
     picked({ uri: "file:///a.jpg" });
     await pickChatPhotos(3);
     const [options] = picker.launchImageLibraryAsync.mock.calls[0] as [
@@ -987,7 +931,6 @@ describe("pickChatPhotos", () => {
   });
 
   it("hands back the picker's own file to draw, and uploads nothing yet", async () => {
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockResolvedValue({
       canceled: false,
       assets: [
@@ -1016,7 +959,6 @@ describe("pickChatPhotos", () => {
   });
 
   it("reads a picker that throws as a sentence, never a rejection", async () => {
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockRejectedValue(new Error("busy"));
     const result = await pickChatPhotos();
     expect(result.status).toBe("refused");
@@ -1024,7 +966,7 @@ describe("pickChatPhotos", () => {
 });
 
 describe("a pick that threw is recorded, by the platform's own code (#9010)", () => {
-  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+  const copy = { type: "t", size: "z" };
   const options = { kind: "image" as const, copy };
   const TRY_AGAIN = "Couldn't add that photo. Try again in a moment.";
   const threw = Object.assign(
@@ -1050,7 +992,6 @@ describe("a pick that threw is recorded, by the platform's own code (#9010)", ()
     ["the camera, for chat", () => takeChatPhoto()],
     ["the camera, for one photo", () => takeImage(options)],
   ])("%s", async (_, pick) => {
-    grantedLibrary();
     grantedCamera();
     picker.launchImageLibraryAsync.mockRejectedValue(threw);
     picker.launchCameraAsync.mockRejectedValue(threw);
@@ -1076,7 +1017,6 @@ describe("a pick that threw is recorded, by the platform's own code (#9010)", ()
       },
     ],
   ])("the re-encode of %s", async (fileName, mimeType, refusal) => {
-    grantedLibrary();
     picked({ uri: `file:///${fileName}`, fileName, mimeType });
     const result = await pickChatPhotos();
     if (result.status !== "picked") throw new Error(result.status);
@@ -1084,11 +1024,7 @@ describe("a pick that threw is recorded, by the platform's own code (#9010)", ()
       throw threw;
     });
 
-    const sent = await uploadChatPhoto(
-      "ch1",
-      result.photos[0]!,
-      oneAtATime(vi.fn()),
-    );
+    const sent = await uploadChatPhoto(result.photos[0]!, vi.fn());
     expect(sent).toEqual({
       status: "refused",
       ...refusal,
@@ -1182,11 +1118,7 @@ describe("takeChatPhoto (#6464)", () => {
     if (taken.status !== "picked") throw new Error(taken.status);
 
     const requestUploadUrl = vi.fn().mockResolvedValue(TICKET);
-    const result = await uploadChatPhoto(
-      "ch1",
-      taken.photos[0]!,
-      oneAtATime(requestUploadUrl),
-    );
+    const result = await uploadChatPhoto(taken.photos[0]!, requestUploadUrl);
 
     expect(manipulator.manipulate).toHaveBeenCalledWith("file:///cam.jpg");
     expect(result.status).toBe("attached");
@@ -1225,9 +1157,8 @@ describe("the capture time (#7567)", () => {
       btoa(String.fromCharCode(...bare)),
     );
     const result = await uploadChatPhoto(
-      "ch1",
       taken.photos[0]!,
-      oneAtATime(vi.fn().mockResolvedValue(TICKET)),
+      vi.fn().mockResolvedValue(TICKET),
     );
     expect(result.status).toBe("attached");
     const [uri, written] = fs.writeAsStringAsync.mock.calls.at(-1)!;
@@ -1238,7 +1169,7 @@ describe("the capture time (#7567)", () => {
 });
 
 describe("takeImage (#6464)", () => {
-  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+  const copy = { type: "t", size: "z" };
 
   it("gates one shot as a pick, re-encoded, uploading nothing", async () => {
     grantedCamera();
@@ -1380,7 +1311,6 @@ describe("counting uploads in flight", () => {
   });
 
   it("keeps a profile photo counted through its confirm", async () => {
-    grantedLibrary();
     picked({
       uri: "file:///photo.jpg",
       fileName: "photo.jpg",
@@ -1394,7 +1324,7 @@ describe("counting uploads in flight", () => {
       confirm: async () => {
         duringConfirm = uploadsInFlight();
       },
-      copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      copy: { type: "t", size: "z" },
     });
     expect(result).toEqual({ status: "updated" });
     expect(duringConfirm).toBeGreaterThan(0);
@@ -1413,7 +1343,7 @@ describe("counting uploads in flight", () => {
       kind: "image" as const,
       requestUploadUrl: vi.fn().mockResolvedValue(TICKET),
       confirm: vi.fn().mockResolvedValue({}),
-      copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      copy: { type: "t", size: "z" },
       source: "camera" as const,
       cropSquare: true,
     };
@@ -1433,57 +1363,8 @@ describe("counting uploads in flight", () => {
   });
 });
 
-describe("uploadChatPhoto for_thread flag", () => {
-  it("passes for_thread: true when uploading for a thread reply and omits it otherwise", async () => {
-    grantedLibrary();
-    picked({
-      uri: "file:///reply.jpg",
-      fileName: "reply.jpg",
-      mimeType: "image/jpeg",
-      fileSize: 1024,
-      width: 100,
-      height: 100,
-    });
-    const pick = await pickChatPhotos();
-    expect(pick.status).toBe("picked");
-    if (pick.status !== "picked") return;
-    const requestUploadUrls = vi.fn().mockResolvedValue({ tickets: [TICKET] });
-
-    const threadResult = await uploadChatPhoto(
-      "ch-ann",
-      pick.photos[0]!,
-      requestUploadUrls,
-      undefined,
-      { forThread: true },
-    );
-    expect(threadResult.status).toBe("attached");
-    // A retry's link is a list of one, with the thread flag on the request.
-    expect(requestUploadUrls).toHaveBeenLastCalledWith({
-      id: "ch-ann",
-      body: {
-        files: [expect.objectContaining({ filename: "reply.jpg" })],
-        for_thread: true,
-      },
-      signal: undefined,
-    });
-
-    const channelResult = await uploadChatPhoto(
-      "ch-ann",
-      pick.photos[0]!,
-      requestUploadUrls,
-    );
-    expect(channelResult.status).toBe("attached");
-    const lastBody = requestUploadUrls.mock.calls.at(-1)?.[0]?.body as Record<
-      string,
-      unknown
-    >;
-    expect(lastBody.for_thread).toBeUndefined();
-  });
-});
-
 describe("uploadChatPick (one request per pick, #8530)", () => {
   function pickOf(...names: string[]) {
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockResolvedValue({
       canceled: false,
       assets: names.map((name) => ({
@@ -1574,7 +1455,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     expect(requestUploadUrls).toHaveBeenCalledTimes(1);
   });
 
-  it("fails every photo of the pick when its request fails, and a retry asks for a link of its own", async () => {
+  it("fails every photo of the pick when its request fails, and a retry asks for another link", async () => {
     const result = await pickOf("a.jpg", "b.jpg");
     if (result.status !== "picked") throw new Error(result.status);
     const requestUploadUrls = vi
@@ -1620,6 +1501,8 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     if (result.status !== "picked") throw new Error(result.status);
     const signal = new AbortController().signal;
     const failing = async (requestUploadUrls: RequestUploadUrls) => {
+      // Each asks as if nothing had been asked before it.
+      resetChatUploadersForTests();
       const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls, {
         net: ONLINE,
       });
@@ -1912,7 +1795,6 @@ describe("an upload cut off by leaving the app", () => {
   });
 
   it("asks for a chat photo's own link the second time, not the pick's again", async () => {
-    grantedLibrary();
     picked({ uri: "file:///a.png", mimeType: "image/png", fileSize: 2048 });
     const result = await pickChatPhotos();
     if (result.status !== "picked") throw new Error(result.status);
@@ -1932,7 +1814,10 @@ describe("an upload cut off by leaving the app", () => {
     expect(landed.status).toBe("attached");
     expect(requestUploadUrls).toHaveBeenCalledTimes(2);
     // So removing the photo stops that request too.
-    expect(requestUploadUrls.mock.calls[1]![0].signal).toBe(removed.signal);
+    const { signal } = requestUploadUrls.mock.calls[1]![0];
+    expect(signal!.aborted).toBe(false);
+    removed.abort();
+    expect(signal!.aborted).toBe(true);
     expect(requestUploadUrls.mock.calls[1]![0].body).toMatchObject({
       files: [expect.objectContaining({ content_type: "image/png" })],
       for_thread: true,
@@ -1940,7 +1825,6 @@ describe("an upload cut off by leaving the app", () => {
   });
 
   it("asks again for the whole pick's links when leaving cut that request off", async () => {
-    grantedLibrary();
     picker.launchImageLibraryAsync.mockResolvedValue({
       canceled: false,
       assets: ["a.png", "b.png"].map((name) => ({
@@ -2019,7 +1903,6 @@ describe("an upload cut off by leaving the app", () => {
 
 describe("a chapter's logo", () => {
   const pickLogo = async (mimeType: string) => {
-    grantedLibrary();
     picked({
       uri: "file:///crest.webp",
       fileName: "crest.webp",
@@ -2031,7 +1914,7 @@ describe("a chapter's logo", () => {
     const result = await pickImage({
       kind: "image",
       avatar: "logo",
-      copy: { askAccess: "", settingsAccess: "", type: "", size: "" },
+      copy: { type: "", size: "" },
     });
     return result.status === "picked" ? result.image : null;
   };
@@ -2040,6 +1923,207 @@ describe("a chapter's logo", () => {
     expect(await pickLogo("image/webp")).toMatchObject({
       filename: "crest.png",
       contentType: "image/png",
+    });
+  });
+});
+
+describe("chatUpload (each photo staged as it is tapped, #9544)", () => {
+  const asset = (name: string) => ({
+    uri: `file:///${name}`,
+    fileName: name,
+    mimeType: "image/jpeg",
+    fileSize: 1024,
+    width: 100,
+    height: 100,
+    type: "image" as const,
+    takenAt: null,
+  });
+  const links = () =>
+    vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) => ({
+      tickets: body.files.map((file) => ({
+        upload_url: `https://storage.example/put/${file.filename}`,
+        storage_path: `chapters/c/chat/m/${file.filename}`,
+      })),
+    }));
+  const live = () => new AbortController().signal;
+
+  it("asks once for photos tapped one after another, each staged on its own", async () => {
+    const requestUploadUrls = links();
+    const options = { net: ONLINE };
+
+    const first = chatUpload(
+      "tapped",
+      chatPhotoOf(asset("a.jpg")),
+      requestUploadUrls,
+      options,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const second = chatUpload(
+      "tapped",
+      chatPhotoOf(asset("b.jpg")),
+      requestUploadUrls,
+      options,
+    );
+
+    const done = await Promise.all([
+      first(undefined, live()),
+      second(undefined, live()),
+    ]);
+
+    expect(done.map(({ status }) => status)).toEqual(["attached", "attached"]);
+    expect(requestUploadUrls).toHaveBeenCalledTimes(1);
+    expect(
+      requestUploadUrls.mock.calls[0]![0].body.files.map(
+        ({ filename }) => filename,
+      ),
+    ).toEqual(["a.jpg", "b.jpg"]);
+  });
+
+  it("waits for a photo still on its way out of the library, then sends it", async () => {
+    const requestUploadUrls = links();
+    let land!: (photo: ReturnType<typeof chatPhotoOf>) => void;
+    const file = new Promise<ReturnType<typeof chatPhotoOf>>(
+      (resolve) => (land = resolve),
+    );
+    const upload = chatUpload("landing", file, requestUploadUrls, {
+      net: ONLINE,
+    });
+    const result = upload(undefined, live());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(manipulator.manipulate).not.toHaveBeenCalled();
+
+    land(chatPhotoOf(asset("a.jpg")));
+
+    expect(await result).toMatchObject({
+      status: "attached",
+      attachment: { storagePath: "chapters/c/chat/m/a.jpg" },
+    });
+  });
+
+  it("fails with the library's sentence when the file never came, asking for nothing", async () => {
+    const requestUploadUrls = links();
+    const upload = chatUpload(
+      "never",
+      Promise.reject(
+        new PickEndedError("That photo is no longer in your library."),
+      ),
+      requestUploadUrls,
+      { net: ONLINE },
+    );
+
+    expect(await upload(undefined, live())).toEqual({
+      status: "refused",
+      reason: "That photo is no longer in your library.",
+      retryable: false,
+    });
+    expect(requestUploadUrls).not.toHaveBeenCalled();
+  });
+
+  it("leaves a photo taken off while it waited out of the request", async () => {
+    const requestUploadUrls = links();
+    const removed = new AbortController();
+    const gone = chatUpload(
+      "removed",
+      chatPhotoOf(asset("a.jpg")),
+      requestUploadUrls,
+      { net: ONLINE, removed: removed.signal },
+    );
+    const stays = chatUpload(
+      "removed",
+      chatPhotoOf(asset("b.jpg")),
+      requestUploadUrls,
+      { net: ONLINE },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    removed.abort();
+    const run = new AbortController();
+    run.abort();
+
+    expect(await gone(undefined, run.signal)).toEqual({ status: "cancelled" });
+    expect((await stays(undefined, live())).status).toBe("attached");
+    expect(
+      requestUploadUrls.mock.calls[0]![0].body.files.map(
+        ({ filename }) => filename,
+      ),
+    ).toEqual(["b.jpg"]);
+  });
+
+  it("hands a video to its own path, asking for its link as the conversation's photos do", () => {
+    const requestUploadUrls = links();
+    const removed = new AbortController().signal;
+    const draw = vi.fn();
+    const video = chatPhotoOf({
+      ...asset("clip.mov"),
+      type: "video",
+      duration: 7400,
+    });
+    expect(video).toMatchObject({
+      previewUri: "",
+      video: { seconds: 7, name: expect.any(String) },
+    });
+
+    chatUpload("ch1", video, requestUploadUrls, {
+      net: ONLINE,
+      forThread: true,
+      removed,
+      draw,
+    });
+    // One still on its way says what it will be.
+    const landing = new Promise<never>(() => {});
+    chatUpload("ch1", landing, requestUploadUrls, { net: ONLINE, video: true });
+
+    const mintOf = (forThread: boolean) =>
+      chatUploader("ch1", forThread, requestUploadUrls, ONLINE).mint;
+    expect(mintOf(true)).not.toBe(mintOf(false));
+    expect(vi.mocked(chatVideoUpload).mock.calls).toEqual([
+      [video, mintOf(true), { removed, draw, kept: undefined }],
+      [
+        landing,
+        mintOf(false),
+        { removed: undefined, draw: undefined, kept: undefined },
+      ],
+    ]);
+  });
+});
+
+describe("the full-screen picker in chat (#9544)", () => {
+  it("offers videos beside photos, and every other picker photos only", async () => {
+    await pickChatPhotos();
+    await pickImage({ kind: "image", copy: { type: "t", size: "z" } });
+
+    expect(
+      picker.launchImageLibraryAsync.mock.calls.map(
+        ([options]) => options?.mediaTypes,
+      ),
+    ).toEqual([["images", "videos"], ["images"]]);
+  });
+
+  it("brings a picked video back as a video, with no picture until its first frame is drawn", async () => {
+    picker.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        {
+          uri: "file:///clip.mov",
+          type: "video",
+          duration: 61_200,
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    } as never);
+
+    const result = await pickChatPhotos();
+
+    expect(result).toMatchObject({
+      status: "picked",
+      photos: [
+        {
+          previewUri: "",
+          width: 1920,
+          height: 1080,
+          video: { seconds: 61, name: expect.any(String) },
+        },
+      ],
     });
   });
 });

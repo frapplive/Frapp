@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { viewableImageExtension } from "@repo/chat-core/attachments";
+import { StyleSheet } from "react-native";
+import {
+  playableVideoExtension,
+  viewableImageExtension,
+} from "@repo/chat-core/attachments";
 import { formatDayTime, formatMessageTime } from "@repo/formatting";
-import type { MessageAttachment } from "@repo/hooks";
+import {
+  useFreshMessageAttachments,
+  type MessageAttachment,
+} from "@repo/hooks";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
+import { playsVideo, VideoPlayback } from "@/lib/video-playback";
 import {
   type PhonePhoto,
   type PhotoAction,
@@ -15,21 +23,22 @@ import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { errorToast } from "@repo/ui/phone/toast";
 
 /**
- * Hands a chat photo to the system's share sheet: downloaded first, named
- * by its declared type's extension, never one a member typed
+ * Hands a chat photo or video to the system's share sheet: downloaded first,
+ * named by its declared type's extension, never one a member typed
  * (`share-remote-file.ts`). False when it couldn't be.
  */
 function sharePhoto(
   photo: MessageAttachment,
   shouldPresent: () => boolean,
 ): Promise<boolean> {
-  const extension = viewableImageExtension(photo.content_type);
+  const video = playableVideoExtension(photo.content_type);
+  const extension = viewableImageExtension(photo.content_type) ?? video;
   if (!extension) return Promise.resolve(false);
   return shareRemoteFile(
     {
       key: photo.id,
       url: photo.download_url,
-      name: `${safeFileStem(photo.filename) || "photo"}.${extension}`,
+      name: `${safeFileStem(photo.filename) || (video ? "video" : "photo")}.${extension}`,
       mimeType: photo.content_type,
     },
     {
@@ -61,14 +70,20 @@ function usePhotoShare(shownId: string | null) {
     void sharePhoto(photo, () => shown.current === photo.id).then((shared) => {
       if (running.current === photo.id) running.current = null;
       setSharing((now) => (now === photo.id ? null : now));
-      if (!shared) errorToast({ line: MESSAGE_WORDS.photoShareFailed });
+      if (!shared) {
+        errorToast({
+          line: playsVideo(photo.content_type)
+            ? MESSAGE_WORDS.videoShareFailed
+            : MESSAGE_WORDS.photoShareFailed,
+        });
+      }
     });
   }, []);
   return { share, sharing };
 }
 
 /**
- * A message's photos full screen on the phone (#7570, #8280), in the frame
+ * A message's photos and videos full screen on the phone (#7570, #8280), in the frame
  * an album's and a task's photos open in too: who
  * sent them, when and "2 of 3" over the photo, and in its bar Reply, as
  * WhatsApp's viewer offers it, Share and Save. The sender's name opens the
@@ -80,8 +95,13 @@ function usePhotoShare(shownId: string | null) {
  * its message was sent, as the row's long-press Save dates it; a toast says
  * how it went. Reply and Go to message close the viewer
  * first.
+ *
+ * A video plays there (#9544, `VideoPlayback`), and has Share and Save as a
+ * photo has, but no Copy Image. When its link has expired the message's
+ * files are read again, and Save and Share use the fresh link too.
  */
 export function MessagePhotoViewer({
+  channelId,
   photos,
   openId,
   onShow,
@@ -91,6 +111,8 @@ export function MessagePhotoViewer({
   onReply,
   onGoTo,
 }: {
+  channelId: string;
+  /** The message's photos, and its videos this phone plays. */
   photos: readonly MessageAttachment[];
   /** The photo shown, or null while the viewer is closed. */
   openId: string | null;
@@ -104,9 +126,16 @@ export function MessagePhotoViewer({
   onGoTo?: () => void;
 }) {
   const saver = usePhotoSaver();
+  const { mutateAsync: readAgain } = useFreshMessageAttachments(
+    channelId,
+    photos[0]?.message_id ?? "",
+  );
+  // The links read again for a video whose own had expired.
+  const [fresh, setFresh] = useState<readonly MessageAttachment[]>([]);
   const pages: PhonePhoto[] = photos.map((photo) => ({
     id: photo.id,
     label: photo.filename,
+    video: playsVideo(photo.content_type),
     original: {
       uri: photo.download_url,
       cacheKey: chatPhotoCacheKey(photo.id, "original"),
@@ -118,10 +147,13 @@ export function MessagePhotoViewer({
         }
       : null,
   }));
-  const shown = openId ? photos.find((photo) => photo.id === openId) : null;
+  const shown = openId
+    ? [...fresh, ...photos].find((photo) => photo.id === openId)
+    : null;
   const { share, sharing } = usePhotoShare(shown?.id ?? null);
+  const video = shown ? playsVideo(shown.content_type) : false;
   const copy = useCopyImage(
-    shown
+    shown && !video
       ? {
           id: shown.id,
           url: shown.download_url,
@@ -155,7 +187,7 @@ export function MessagePhotoViewer({
         sentAt,
       },
     ]);
-    if (save) actions.push(save);
+    if (save) actions.push(video ? { ...save, track: "Save video" } : save);
   }
   if (onGoTo) {
     actions.push({
@@ -178,6 +210,29 @@ export function MessagePhotoViewer({
         pages.length > 1 ? formatMessageTime(sentAt) : formatDayTime(sentAt)
       }
       actions={actions}
+      player={(page, { autoPlay, onFailed }) => {
+        const file = photos.find(({ id }) => id === page.id);
+        return (
+          <VideoPlayback
+            key={page.id}
+            uri={page.original.uri}
+            contentType={file?.content_type ?? null}
+            label={page.label}
+            autoPlay={autoPlay}
+            refresh={async () => {
+              const read = await readAgain();
+              setFresh(read);
+              return (
+                read.find(({ id }) => id === page.id)?.download_url ?? null
+              );
+            }}
+            onFailed={onFailed}
+            style={styles.player}
+          />
+        );
+      }}
     />
   );
 }
+
+const styles = StyleSheet.create({ player: { flex: 1 } });

@@ -14,8 +14,8 @@ import {
  * Isolation module for `expo-apple-authentication`.
  *
  * Expo Go on iOS may ship the module (it is in SDK 57's bundled natives), but
- * an unguarded static import still kills `expo export --platform web` the
- * same way Stripe does. Native SIWA is reached only through this file.
+ * an unguarded static import still kills `expo export --platform web`.
+ * Native SIWA is reached only through this file.
  * Browser OAuth (`signInWithOAuth`) is the fallback on Android, web, and when
  * the module is missing.
  */

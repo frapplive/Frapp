@@ -417,8 +417,8 @@ export interface UseChatChannelResult {
    * not the object.
    */
   photos: StagedPhoto[];
-  /** Stage freshly picked photos; each starts uploading at once. */
-  addPhotos: (photos: NewStagedPhoto[]) => void;
+  /** Stage freshly picked photos; each starts uploading at once. Answers their keys. */
+  addPhotos: (photos: NewStagedPhoto[]) => string[];
   removePhoto: (key: string) => void;
   /** Start a failed photo's upload again. */
   retryPhoto: (key: string) => void;

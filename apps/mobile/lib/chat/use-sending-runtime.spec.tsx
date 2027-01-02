@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSendingRuntime } from "./use-sending-runtime";
+import { purgeOldVideoFiles } from "./video-files";
 
 const mocks = vi.hoisted(() => ({
   ctx: null as null | { chapterId: string },
@@ -27,6 +28,7 @@ vi.mock("./sending-photos", () => ({
   bringBackPhotos: vi.fn(),
   sendingPhotos: { resume: mocks.resume },
 }));
+vi.mock("./video-files", () => ({ purgeOldVideoFiles: vi.fn() }));
 vi.mock("@repo/chat-core/chat-client", () => ({
   flushOutbox: mocks.flushOutbox,
 }));
@@ -72,6 +74,8 @@ describe("useSendingRuntime (#9543)", () => {
     mocks.ctx = null;
     renderHook(() => useSendingRuntime());
     await act(async () => {});
+    // What old videos left is cleared whoever is signed in.
+    expect(purgeOldVideoFiles).toHaveBeenCalledTimes(1);
     expect(mocks.flushOutbox).not.toHaveBeenCalled();
     expect(mocks.resume).not.toHaveBeenCalled();
   });

@@ -11,6 +11,7 @@ import {
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignetTokens } from "@repo/theme/signet";
+import { BehindPage } from "@repo/ui/phone/in-front";
 import { useClientPolicy } from "@/lib/client-policy";
 import { launchGate } from "@/lib/launch/launch-gate";
 import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-primary-button";
@@ -36,7 +37,9 @@ export const UPDATE_REQUIRED_COPY = {
  * everything that floats (the new tree's layer, `@repo/ui/phone/layer`) is
  * drawn inside what it wraps, so no open sheet or menu can paint over it.
  * While it blocks, the app underneath stays mounted (so push and auth keep
- * their state) but takes no touches and is hidden from screen readers.
+ * their state) but takes no touches and is hidden from screen readers. No page
+ * of it is in front either (`BehindPage`), so the chat's photo library, which
+ * Android draws above everything in the window, goes too.
  */
 export function ClientPolicyGate({ children }: { children: ReactNode }) {
   const { updateRequired, updateUrl } = useClientPolicy();
@@ -54,7 +57,7 @@ export function ClientPolicyGate({ children }: { children: ReactNode }) {
           updateRequired ? "no-hide-descendants" : "auto"
         }
       >
-        {children}
+        <BehindPage value={updateRequired}>{children}</BehindPage>
       </View>
       {updateRequired ? <UpdateRequiredScreen updateUrl={updateUrl} /> : null}
     </View>

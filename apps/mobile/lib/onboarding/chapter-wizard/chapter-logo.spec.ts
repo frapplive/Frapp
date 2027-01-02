@@ -25,13 +25,6 @@ const TICKET = {
 const requestUploadUrl = vi.fn();
 const confirm = vi.fn();
 
-function granted() {
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
-}
-
 function picked(asset: Record<string, unknown>) {
   picker.launchImageLibraryAsync.mockResolvedValue({
     canceled: false,
@@ -45,10 +38,6 @@ beforeEach(() => {
   confirm.mockResolvedValue({});
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: false,
-    canAskAgain: true,
-  } as never);
   picker.launchImageLibraryAsync.mockResolvedValue({ canceled: true } as never);
 });
 
@@ -67,7 +56,6 @@ function lastManipulation(manipulator: { manipulate: unknown }): {
 
 describe("pickAndSetChapterLogo", () => {
   it("mints with only the declared fields, PUTs, then confirms the minted path", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -91,7 +79,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("stores a logo that may be transparent as PNG, scaled to 512 (#2912)", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -111,7 +98,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("stores a JPEG logo as JPEG, which has no transparency to keep", async () => {
-    granted();
     picked({
       uri: "file:///crest.jpg",
       fileName: "crest.jpg",
@@ -137,7 +123,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("uploads a small logo within the bound as picked", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -159,7 +144,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("re-encodes a small JPEG logo, so a phone photo loses its EXIF location (#6470)", async () => {
-    granted();
     picked({
       uri: "file:///crest.jpg",
       fileName: "crest.jpg",
@@ -185,7 +169,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("keeps the original when the re-encode would not be smaller", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -207,7 +190,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("never scales up a logo whose size the picker didn't report", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -235,29 +217,18 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("crops to a square, since every surface draws the mark in a square", async () => {
-    granted();
     await run();
     expect(picker.launchImageLibraryAsync).toHaveBeenCalledWith(
       expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }),
     );
   });
 
-  it("asks for photo access in words, and sends nothing without it", async () => {
-    await expect(run()).resolves.toEqual({
-      status: "refused",
-      reason: "Frapp needs access to your photos to add a logo.",
-    });
-    expect(requestUploadUrl).not.toHaveBeenCalled();
-  });
-
   it("is a quiet no-op when the officer backs out of the picker", async () => {
-    granted();
     await expect(run()).resolves.toEqual({ status: "cancelled" });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
 
   it("refuses an image over the size cap before minting", async () => {
-    granted();
     picked({
       uri: "file:///big.png",
       fileName: "big.png",
@@ -275,7 +246,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("refuses a file that can't be made an accepted image type", async () => {
-    granted();
     picked({
       uri: "file:///x.heic",
       fileName: "x.heic",
@@ -292,7 +262,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("does not confirm when the upload fails, and says so in plain words", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",
@@ -307,7 +276,6 @@ describe("pickAndSetChapterLogo", () => {
   });
 
   it("never shows the API's field-named reason when the confirm is refused", async () => {
-    granted();
     picked({
       uri: "file:///crest.png",
       fileName: "crest.png",

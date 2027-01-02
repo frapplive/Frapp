@@ -6,12 +6,31 @@ import {
 } from "@repo/chat-core/staged-uploads";
 import type { PickedChatPhoto } from "./attachment-upload";
 import { chatNetworkState } from "./chat-network-state";
+import {
+  deleteVideoFile,
+  deleteVideoFiles,
+  keepingVideoFiles,
+} from "./video-files";
 
 /** A photo just picked, with the upload that turns it into a claim. */
 export type NewStagedPhoto = NewStagedUpload<PickedChatPhoto>;
 
 /** A photo waiting in the composer for the next send (#8179). */
 export type StagedPhoto = StagedUpload & PickedChatPhoto;
+
+/** What one that failed is called, in the toast and as Send's reason: a video isn't a photo. */
+export const failedKind = ({ video }: PickedChatPhoto) => ({ photo: !video });
+
+/**
+ * Deletes what the phone holds of a video that won't be back: the picked
+ * file, the copy made of it and its first frame. Photos are small, and go
+ * with the cache.
+ */
+export function releaseStagedPhoto({ video, asset }: PickedChatPhoto): void {
+  if (!video) return;
+  deleteVideoFile(asset.uri);
+  if (video.name) deleteVideoFiles(video.name);
+}
 
 /*
  * The phone's photos waiting to send, in the store web's files wait in too
@@ -27,10 +46,12 @@ export type StagedPhoto = StagedUpload & PickedChatPhoto;
  *   photos go up again once its member is back (`sending-photos.ts`).
  * - Three go up at once: enough to fill LTE, few enough to finish in order.
  * - With no signal they wait for it.
+ * - A video taken off leaves no file behind (`releaseStagedPhoto`).
  */
 export const stagedPhotos = stagedUploads<PickedChatPhoto>({
   atOnce: 3,
   net: chatNetworkState,
+  release: releaseStagedPhoto,
 });
 
 /**
@@ -108,8 +129,11 @@ export function takeReadyPhotos(
   );
 }
 
-/** Lets go of everything waiting anywhere, and stops what is going up. */
+/**
+ * Lets go of everything waiting anywhere, and stops what is going up. The
+ * files stay on the phone: a message's go up again once its member is back.
+ */
 export function dropAllStagedPhotos(): void {
   picking.clear();
-  stagedPhotos.dropAll();
+  keepingVideoFiles(() => stagedPhotos.dropAll());
 }

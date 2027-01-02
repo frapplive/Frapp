@@ -4,6 +4,7 @@ import { flushOutbox } from "@repo/chat-core/chat-client";
 import { chatNetworkState } from "./chat-network-state";
 import { bringBackPhotos, sendingPhotos } from "./sending-photos";
 import { bootChatAdapters, useChatActionContext } from "./use-chat-runtime";
+import { purgeOldVideoFiles } from "./video-files";
 
 /**
  * Sends what waits in the member's outbox, whatever screen they are on: at
@@ -15,6 +16,9 @@ import { bootChatAdapters, useChatActionContext } from "./use-chat-runtime";
 export function useSendingRuntime(): void {
   const { ctx } = useChatActionContext();
   const { mutateAsync: requestUploadUrls } = useRequestChatUploadUrls();
+
+  // A copy nothing came back for is not kept for ever.
+  useEffect(() => purgeOldVideoFiles(), []);
 
   useEffect(() => {
     if (!ctx) return;

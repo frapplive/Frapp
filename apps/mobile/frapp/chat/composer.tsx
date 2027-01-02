@@ -19,7 +19,7 @@ import {
   useComposerState,
 } from "@repo/hooks/use-composer";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
-import { plusCreateRows } from "@repo/chat-core/plus-menu";
+import { plusCreatePills, plusCreateRows } from "@repo/chat-core/plus-menu";
 import {
   ASK_DICTATION_MAX_LENGTH,
   askMentionQuestion,
@@ -43,6 +43,7 @@ import {
 } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
+import { failedKind } from "@/lib/chat/staged-photos";
 import type { ComposerAttach } from "./composer-attach";
 import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
 import { dropParts } from "../ui/drop-foot";
@@ -124,8 +125,7 @@ export type ComposerCardControls = {
 /**
  * The composer on the phone: the bar, holding the words (#9140; `DropFoot`).
  * Back, then the well with the plus, the field, growing to a few lines, and
- * the mic, which gives way to Send with the first word, as Messages and
- * WhatsApp do. The draft is the channel's own (`useChatChannel().draft`), so
+ * the mic, then Send. The draft is the channel's own (`useChatChannel().draft`), so
  * it survives leaving and coming back.
  *
  * Offline it stays open: a message goes to the outbox and is sent when the
@@ -133,18 +133,19 @@ export type ComposerCardControls = {
  * outbox, so there the screen passes `hold`: the line says why, and Send
  * waits while the field still takes words (web's `hold`).
  *
- * The plus at the field's start (#6995, step 4g; R6Phones, "The plus,
- * pressed") opens a small menu over it, not a sheet: Photo, Take a photo
- * (#6503) and GIF, in web's order and words. Photos wait inside the box over
- * the words (#8179; Paul, 2026-12-17), each going up at once, grey with a ring
- * that fills as it goes. Send is ready as soon as they are in the box, and
- * they follow the message in the chat (#9543); a thread's reply waits for
- * them (`attach.sendsAhead`), as on web. A GIF opens its own
- * sheet and sends as its own message. The form rows follow (Poll, Event, Find
- * a time and Task), by the shared `plusMenuModel`: greyed with its reason, or
- * marked "Draft" while its form keeps one, and opening its form pushed over
- * the conversation. Where a GIF is all the plus holds (a thread's reply), the
- * plus opens the picker itself rather than a menu of one, as web's does.
+ * The plus at the field's start (#6995, step 4g; #9544, as Messages' and
+ * WhatsApp's do) opens the phone's own photo library where the keyboard was
+ * and becomes an X (`composer-panel.tsx`). Each photo tapped waits inside
+ * the box over the words at once (#8179; Paul, 2026-12-17), going up in the
+ * background, grey with a ring that fills as it goes. Send is ready as soon
+ * as they are in the box, and they follow the message in the chat (#9543); a
+ * thread's reply waits for them (`attach.sendsAhead`), as on web. The card's
+ * row holds Camera (#6503) and GIF, which opens its own sheet and waits in
+ * the box as a card. What the plus offers to make stands in pills over the
+ * bar meanwhile (Poll, Event, Find a time and Task, by the shared
+ * `plusCreatePills`): grey with its reason, or dotted while its form keeps a
+ * draft, and opening its form pushed over the conversation. Where a GIF is
+ * all the plus holds, the plus opens the picker itself, as web's does.
  *
  * `@` mentions a person or a role and `+` links an event, task or document
  * (#6996, step 4h), in a list at the top of the bar (`MentionList`); the
@@ -182,9 +183,8 @@ export type ComposerCardControls = {
  * is inverted, so a taller box lifts it from the foot and the newest message
  * stays where it was.
  *
- * The mic (#7628) is there while nothing is written, and once something is,
- * a row in the plus says more on to it, where the cursor was
- * (`useFieldDictation`). While it listens the words heard stand over a row of
+ * The mic (#7628) stays in the well beside Send, and says more on to what
+ * is written, where the cursor was (`useFieldDictation`). While it listens the words heard stand over a row of
  * cancel, the voice, stop and Send; stop puts them in the field, tidied where
  * the screen allows (never in a direct conversation).
  *
@@ -398,24 +398,24 @@ export function Composer({
   // tile holds their place once the library or camera has closed.
   const picking = attach?.picking === true;
   const coming = attach?.coming === true;
-  // The forms' rows, by the shared model, as web's composer builds them.
-  // Shown only where the model says the plus may add.
+  // The forms, by the shared model, as web's composer builds its rows. The
+  // plus counts them all; its pills leave out what a reply or a photo rules
+  // out.
   const create = attach?.create ?? null;
-  const formRows = create
-    ? plusCreateRows(create.context, {
-        replying: target?.kind === "reply",
-        // Photos still coming count: a card never goes with photos.
-        photosStaged: staged.length + (picking ? 1 : 0),
-        cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
-      })
-    : [];
+  const forms = {
+    replying: target?.kind === "reply",
+    // Photos still coming count: a card never goes with photos.
+    photosStaged: staged.length + (picking ? 1 : 0),
+    cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
+  };
+  const formRows = create ? plusCreateRows(create.context, forms) : [];
   const model = composerModel({
     text,
     files: staged.length + (coming ? 1 : 0),
     coming: picking,
     uploading: staged.some((photo) => photo.status === "uploading"),
     sendsAhead: attach?.sendsAhead === true,
-    failed: failedPhotos.map(() => ({ photo: true })),
+    failed: failedPhotos.map(failedKind),
     target: target?.kind ?? null,
     // The phone's form is a screen over the conversation, so the box is
     // never seen while its card is being edited.
@@ -486,12 +486,9 @@ export function Composer({
   const plus = useComposerPlus({
     model,
     attach,
-    forms: formRows,
+    pills: create && model.adds ? plusCreatePills(create.context, forms) : [],
+    replying: forms.replying,
     cardWaiting,
-    dictate:
-      dictation !== null && voice.dictation.available && voice.roomLeft > 0
-        ? dictate
-        : null,
     onGif: () => composer.say(null),
   });
 
@@ -532,6 +529,7 @@ export function Composer({
     holdsLongEdit: true,
     onHeldPress: dictating ? heardSend.hold : null,
     onGo: () => {
+      plus.panel.close();
       afterSend.start();
       voice.sent();
       markSent();
@@ -563,6 +561,11 @@ export function Composer({
         }
         {...fieldWords}
         {...list.fieldProps}
+        onFocus={() => {
+          list.fieldProps.onFocus();
+          // The keyboard takes its place back from the library.
+          plus.panel.close("keyboard");
+        }}
         locked={model.fieldLocked}
         busy={busy}
         onChangeText={(next) => {
@@ -677,6 +680,7 @@ export function Composer({
       <ComposerBox
         model={model}
         parts={boxParts}
+        above={plus.pills}
         over={
           <>
             {/* The @ and + list is in the bar, so it stays inside the foot's

@@ -87,6 +87,21 @@ describe("usePhotoNotices (#8544, #8182)", () => {
     expect(toasts.showing).toBeNull();
   });
 
+  it("doesn't call a video that failed a photo", async () => {
+    renderHook(() => usePhotoNotices());
+    const upload = vi.fn(async () => FAILED);
+    await act(() =>
+      failingOnline(async () =>
+        stagePhotos(
+          SCOPE,
+          [{ ...pickedPhoto(), video: { seconds: 12 }, upload }],
+          stagedPhotosEra(),
+        ),
+      ),
+    );
+    expect(toasts.said).toEqual([COMPOSER_WORDS.filesFailed(1)]);
+  });
+
   it("takes refused photos off the row and says why once, with no Try again", async () => {
     renderHook(() => usePhotoNotices());
     await stage(REFUSED, REFUSED);

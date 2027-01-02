@@ -47,10 +47,11 @@ export function useStagedPhotos(
     onRetryRef.current = options?.onRetry;
   }, [options?.onMutate, options?.onRetry]);
 
+  /** Answers the keys of what it took, in order: none when it took nothing. */
   const addPhotos = useCallback(
-    (picked: NewStagedPhoto[]) => {
+    (picked: NewStagedPhoto[]): string[] => {
       onMutateRef.current?.();
-      stagePhotos(scope, picked, era);
+      return stagePhotos(scope, picked, era);
     },
     [scope, era],
   );

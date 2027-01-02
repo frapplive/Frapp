@@ -20,11 +20,14 @@ import { HeldLine, type HeldLineProps } from "@repo/ui/phone/held-line";
 export function ComposerBox({
   model,
   parts,
+  above,
   over,
 }: {
   model: ComposerModel;
   /** Each part the model may name, keyed by its name. */
   parts: Record<ComposerBoxPart, ReactNode>;
+  /** What stands over the bar: what the plus offers to make. */
+  above?: ReactNode;
   /** What stands over the words. */
   over: ReactNode;
 }) {
@@ -34,6 +37,7 @@ export function ComposerBox({
   return (
     <DropFoot
       testID="composer"
+      above={above}
       over={
         <>
           {over}

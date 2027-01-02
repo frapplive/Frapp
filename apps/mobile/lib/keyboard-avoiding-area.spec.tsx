@@ -34,6 +34,8 @@ const device = vi.hoisted(() => ({
   bottomInset: 0,
   keyboardHeight: 0,
   handlers: [] as Handlers[],
+  /** What listens to the library's own events, by event. */
+  heard: new Map<string, ((event: { height: number }) => void)[]>(),
 }));
 
 /** The library reports the keyboard's top, as it would on one frame. */
@@ -82,6 +84,18 @@ const FAKE_MODULE = {
   useKeyboardHandler: (handler: Handlers) => {
     device.handlers.push(handler);
   },
+  KeyboardEvents: {
+    addListener: (name: string, listener: (e: { height: number }) => void) => {
+      device.heard.set(name, [...(device.heard.get(name) ?? []), listener]);
+      return {
+        remove: () =>
+          device.heard.set(
+            name,
+            (device.heard.get(name) ?? []).filter((one) => one !== listener),
+          ),
+      };
+    },
+  },
 } as unknown as KeyboardControllerModule;
 
 let originalOS: string;
@@ -97,6 +111,14 @@ function Drag({
   };
 }) {
   drag = use();
+  return null;
+}
+
+/** The seat of the area a panel is in, as `usePanelSeat` hands it over. */
+type Height = { get: () => number; set: (to: number) => void };
+let seat: { shown: Height; rest: Height };
+function Seat({ use }: { use: () => { shown: Height; rest: Height } }) {
+  seat = use();
   return null;
 }
 
@@ -224,6 +246,7 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010, #8028)", () => {
     device.bottomInset = 0;
     device.keyboardHeight = 0;
     device.handlers = [];
+    device.heard.clear();
   });
 
   function paddingBottom(view: ReturnType<typeof only>[number]) {
@@ -292,13 +315,119 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010, #8028)", () => {
     expect(only(ios.tree, "KeyboardAvoidingView")[0].props.behavior).toBe(
       "padding",
     );
-    expect(only(ios.tree, "Animated.View")).toHaveLength(0);
+    // Only the content's own view, which leaves a panel its room.
+    expect(
+      only(ios.tree, "Animated.View").map((view) => view.props.testID),
+    ).toEqual(["keyboard-area-content"]);
 
     const go = await renderArea("android", "expo-go", false, true);
     expect(
       only(go.tree, "KeyboardAvoidingView")[0].props.behavior,
     ).toBeUndefined();
-    expect(only(go.tree, "Animated.View")).toHaveLength(0);
+  });
+
+  /** A panel handed to its screen from inside the area, as the composer's library is. */
+  async function renderWithPanel(
+    os: "ios" | "android",
+    path: "native" | "expo-go",
+  ) {
+    const { Platform } = await import("react-native");
+    (Platform as { OS: string }).OS = os;
+    env.executionEnvironment = path === "expo-go" ? "storeClient" : "bare";
+    const keyboard = await import("./keyboard");
+    const panels = await import("./keyboard-panel");
+    keyboard.setKeyboardControllerLoaderForTests(() => FAKE_MODULE);
+    const Panel = ({ covers }: { covers: boolean }) => (
+      <>
+        <Seat use={panels.usePanelSeat} />
+        <panels.KeyboardPanel covers={covers}>
+          <React.Fragment key="card" />
+        </panels.KeyboardPanel>
+      </>
+    );
+    const drawn = (covers: boolean) => (
+      <keyboard.KeyboardProviderGuarded>
+        <panels.KeyboardPanelPlace>
+          <keyboard.KeyboardAvoidingArea style={{ flex: 1 }} atScreenBottom>
+            <Panel covers={covers} />
+            <keyboard.ScreenBottomEdge gap={8} testID="edge">
+              <React.Fragment />
+            </keyboard.ScreenBottomEdge>
+          </keyboard.KeyboardAvoidingArea>
+        </panels.KeyboardPanelPlace>
+      </keyboard.KeyboardProviderGuarded>
+    );
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(drawn(false));
+    });
+    const named = (testID: string) => () =>
+      tree.root.find(
+        (node) => typeof node.type === "string" && node.props.testID === testID,
+      );
+    return {
+      tree,
+      seat,
+      screen: named("keyboard-panel-content"),
+      panel: named("keyboard-panel"),
+      content: named("keyboard-area-content"),
+      edge: named("edge"),
+      cover: (covers: boolean) => act(() => tree.update(drawn(covers))),
+    };
+  }
+
+  it("rises by the larger of the keyboard and its panel on a store build (#9544)", async () => {
+    device.bottomInset = 34;
+    const { tree, seat, edge } = await renderWithPanel("ios", "native");
+    const [area] = only(tree, "Animated.View");
+    seat.rest.set(336);
+    seat.shown.set(336);
+    // The panel alone, keyboard-high: as the keyboard would hold them.
+    expect(paddingBottom(area)).toBe(302);
+    expect(paddingBottom(edge())).toBe(42);
+    // The keyboard comes up behind it at the same height: nothing moves.
+    keyboardAt(336, "onEnd");
+    expect(paddingBottom(area)).toBe(302);
+    // A taller keyboard rules; a panel pulled past its rest lifts no further.
+    keyboardAt(400, "onEnd");
+    expect(paddingBottom(area)).toBe(366);
+    keyboardAt(0, "onEnd");
+    seat.shown.set(800);
+    expect(paddingBottom(area)).toBe(302);
+    seat.shown.set(100);
+    expect(paddingBottom(area)).toBe(66);
+  });
+
+  it("gives the panel its room on the fallback path too", async () => {
+    device.bottomInset = 34;
+    const { seat, content, edge } = await renderWithPanel("ios", "expo-go");
+    expect(paddingBottom(content())).toBe(0);
+    expect(paddingBottom(edge())).toBe(34);
+    seat.rest.set(300);
+    seat.shown.set(300);
+    expect(paddingBottom(content())).toBe(266);
+    expect(paddingBottom(edge())).toBe(42);
+  });
+
+  it("draws the panel over its whole screen, which a screen reader leaves while the panel covers it", async () => {
+    const { screen, panel, cover } = await renderWithPanel("ios", "native");
+    expect(panel().props.pointerEvents).toBe("box-none");
+    expect(screen().props.accessibilityElementsHidden).toBe(false);
+    cover(true);
+    expect(screen().props.accessibilityElementsHidden).toBe(true);
+    expect(screen().props.importantForAccessibility).toBe(
+      "no-hide-descendants",
+    );
+  });
+
+  it("keeps how tall the keyboard last stood, for a panel that opens in its place", async () => {
+    await renderWithPanel("ios", "native");
+    const { keyboardLastStood } = await import("./keyboard-panel");
+    expect(keyboardLastStood()).toBe(0);
+    for (const listener of device.heard.get("keyboardDidShow") ?? []) {
+      listener({ height: 336 });
+    }
+    expect(keyboardLastStood()).toBe(336);
   });
 });
 
@@ -312,6 +441,7 @@ describe("ScreenBottomEdge", () => {
     device.bottomInset = 0;
     device.keyboardHeight = 0;
     device.handlers = [];
+    device.heard.clear();
   });
 
   async function renderEdge(
@@ -553,9 +683,8 @@ describe("ScreenBottomEdge", () => {
   it("keeps the event-driven pad on the fallback path", async () => {
     device.bottomInset = 34;
     const { tree } = await renderEdge("ios", "expo-go");
-    const [edge] = only(tree, "View");
+    const [edge] = only(tree, "Animated.View");
     expect(padOf(edge)).toBe(34);
-    expect(only(tree, "Animated.View")).toHaveLength(0);
   });
 });
 

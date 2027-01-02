@@ -45,7 +45,7 @@
  * plus `NODE_ENV`, so the value is always `undefined` on device whatever the
  * build set, and no spec catches it, because vitest runs on Node where
  * `process.env` is a live object. Every env read in this app
- * (`frapp-client.tsx`, `more/legal.ts`, `payments/stripe.ts`, `supabase.ts`)
+ * (`frapp-client.tsx`, `more/legal.ts`, `supabase.ts`)
  * uses the static form for this reason.
  */
 /** The single variable that governs web persistence. Named for the specs. */

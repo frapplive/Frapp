@@ -40,9 +40,6 @@ import {
  * what web says for a skipped file (`PHOTOS_COPY.skipped`).
  */
 const PICK_COPY = {
-  askAccess: "Frapp needs access to your photos to add them to an album.",
-  settingsAccess:
-    "Allow photo access for Frapp in Settings to add photos to an album.",
   type: PHOTOS_COPY.skipped,
   size: PHOTOS_COPY.skipped,
 };

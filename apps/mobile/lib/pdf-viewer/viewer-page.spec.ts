@@ -38,7 +38,7 @@ describe("the PDF viewer page", () => {
     expect(CSP).not.toContain("connect-src");
   });
 
-  it("has no input, link, form or frame of its own (#6430's FileProvider rule)", () => {
+  it("has no input, link, form or frame of its own", () => {
     const shell = html.replace(/<script>[\s\S]*?<\/script>/g, "");
     expect(shell).not.toMatch(/<(input|a|form|iframe)\b/i);
     expect(page).not.toMatch(/createElement\("(input|a|form|iframe)"\)/);

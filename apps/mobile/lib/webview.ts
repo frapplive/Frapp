@@ -30,10 +30,8 @@ export type {
  * (`frapp/resources/pdf-file.tsx`, 3C8, #7300), the house
  * (`frapp/house/house.tsx`), and the page nobody sees that reads the files of
  * a Backwork upload (`frapp/resources/backwork-reader.tsx`). Don't
- * render arbitrary web content in it: Android's WebView shares a
- * FileProvider authority with Stripe (#6430), reached only from a page's
- * `<input type="file">` chooser. None of these pages has one, and our own
- * have no links either.
+ * render arbitrary web content in it. None of these pages has a file input,
+ * and our own have no links either.
  */
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",

@@ -56,9 +56,6 @@ function pickAndSetChatBackgroundPhoto(deps: {
       deps.requestPhotoUrl({ filename, contentType: content_type }),
     confirm: (storagePath) => deps.save({ background: "photo", storagePath }),
     copy: {
-      askAccess: "Frapp needs access to your photos to set a background.",
-      settingsAccess:
-        "Allow photo access for Frapp in Settings to set a background.",
       type: BACKGROUND_TYPE_REFUSAL,
       size: BACKGROUND_SIZE_REFUSAL,
     },

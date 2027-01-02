@@ -64,7 +64,9 @@ export function DropAnswers({ children }: { children: ReactNode }) {
  * grow over the messages, and the shared bar waits off screen.
  *
  * `over` stands on the row inside the glass: what is being replied to, photos
- * on their way, what is scheduled. The row's elements never change, so the
+ * on their way, what is scheduled. `above` stands over the glass, inside the
+ * foot, so the page gives it room as it does the bar: what the plus offers
+ * to make (#9544). The row's elements never change, so the
  * field is never moved or remounted and keeps its focus (a focused field
  * taken out of its parent loses it on iOS).
  *
@@ -79,6 +81,7 @@ export function DropAnswers({ children }: { children: ReactNode }) {
  * them.
  */
 export function DropFoot({
+  above,
   over,
   start,
   lead,
@@ -88,6 +91,7 @@ export function DropFoot({
   children,
   testID,
 }: {
+  above?: ReactNode;
   over?: ReactNode;
   /** Before the well: dictation's X, a note's. */
   start?: ReactNode;
@@ -110,6 +114,11 @@ export function DropFoot({
   const leads = Boolean(start);
   return (
     <BarPlace testID={testID}>
+      {/* Always there, so what comes and goes in it never moves the field
+          in the tree. Out to the screen's edges, so a row scrolls to them. */}
+      <View pointerEvents="box-none" style={styles.above} testID="drop-above">
+        {above}
+      </View>
       <View style={styles.drop} testID="drop">
         {asFrapp ? (
           <View style={[styles.glass, styles.frapp]} testID="drop-frapp" />
@@ -179,6 +188,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: composerAnatomy.above,
   },
+  above: { marginHorizontal: -size.screenInset },
   drop: { paddingHorizontal: BAR_EDGE, paddingBottom: BAR_EDGE },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.drop },
   // Halves, whatever their words.

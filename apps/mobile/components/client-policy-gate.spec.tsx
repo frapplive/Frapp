@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import * as Linking from "expo-linking";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { useInFront } from "@repo/ui/phone/in-front";
 import { FrappThemeProvider } from "@/lib/theme";
 import type { ClientPolicy } from "@/lib/client-policy";
 import { flatStyle } from "@/test/flat-style";
@@ -105,6 +106,30 @@ describe("ClientPolicyGate", () => {
     expect(wrapper.props.accessibilityElementsHidden).toBe(true);
     expect(wrapper.props.importantForAccessibility).toBe("no-hide-descendants");
     expect(Keyboard.dismiss).toHaveBeenCalled();
+  });
+
+  it("leaves no page of the app in front below the minimum, so nothing of it stays over the prompt", () => {
+    const seen: boolean[] = [];
+    function Page() {
+      seen.push(useInFront());
+      return null;
+    }
+    const gate = () => (
+      <FrappThemeProvider>
+        <ClientPolicyGate>
+          <Page />
+        </ClientPolicyGate>
+      </FrappThemeProvider>
+    );
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(gate());
+    });
+    expect(seen.at(-1)).toBe(true);
+
+    policy.current = { updateRequired: true, updateUrl: null };
+    act(() => renderer.update(gate()));
+    expect(seen.at(-1)).toBe(false);
   });
 
   it("holds Android's back button so the hidden navigator can't pop", () => {

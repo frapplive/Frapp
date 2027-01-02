@@ -6,7 +6,7 @@ import { isViewableImage } from "@repo/chat-core/attachments";
 import { forwardedAttachmentLabel } from "@repo/chat-core/forwarded";
 import { ownCopyOf } from "@repo/chat-core/sending-files";
 import { type AttachmentPhoto, type ChatMessage } from "@repo/chat-core/types";
-import { formatBytes } from "@repo/formatting";
+import { formatBytes, formatTimer } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { isPdfAttachment } from "@repo/hooks/preview-kind";
 import { MESSAGE_WORDS, isDecodableThumbhash } from "@repo/validation";
@@ -18,6 +18,7 @@ import {
   subscribeStagedPhotos,
 } from "@/lib/chat/staged-photos";
 import { useConnection } from "@/lib/connection/use-connection";
+import { canPlayVideos, playsVideo } from "@/lib/video-playback";
 import { PhotoImage, type PhotoSource } from "@repo/ui/phone/photo-image";
 import {
   FilesFailed,
@@ -37,22 +38,37 @@ import { uploadName } from "./composer-uploads";
 import { openLinkedPath } from "./open-link";
 
 /**
- * A message's photos and files on the phone (#7570), the twin of web's
- * `message-files.tsx` (R6Chat): photos side by side as squares, a lone photo
- * at its own shape, and a file as a row with its name and size. The links
- * are signed per request and read for every message on screen in one batch
- * (`useMessageAttachments`), as web and today's phone chat do.
+ * Whether one of a message's files is drawn with its photos and opens in the
+ * photo viewer: a photo, or a video this phone plays (`playsVideo`). Any
+ * other is a file row, a video this phone can't play among them.
+ */
+export const isMessageMedia = (file: MessageAttachment): boolean =>
+  isViewableImage(file.content_type) || playsVideo(file.content_type);
+
+const lengthOf = (seconds: number | null | undefined) =>
+  seconds != null ? formatTimer(seconds) : null;
+
+/**
+ * A message's photos, videos and files on the phone (#7570, #9544), the twin
+ * of web's `message-files.tsx` (R6Chat): photos and videos side by side as
+ * squares, a lone one at its own shape, and a file as a row with its name
+ * and size. A video is its first frame with a play mark and its length,
+ * never the video itself. The links are signed per request and read for
+ * every message on screen in one batch (`useMessageAttachments`), as web
+ * and today's phone chat do.
  *
- * Before the read lands each photo's box is drawn at once from the
- * message's own geometry (`attachment_photos`, #3879), blurred from its
- * ThumbHash, so nothing below it moves when the photo arrives. The sender's
- * own photos draw from the phone while they go up, each under a ring of its
- * own (#9543), and after (`sendingPhotos.filesOf`), so the sender's thread
- * never downloads back what was just uploaded.
+ * Before the read lands each photo's and video's box is drawn at once from
+ * the message's own geometry (`attachment_photos`, #3879, and
+ * `attachment_videos`), blurred from its ThumbHash, so nothing below it
+ * moves when it arrives. The sender's own draw from the phone while they go
+ * up, each under a ring of its own (#9543), and after
+ * (`sendingPhotos.filesOf`), so the sender's thread never downloads back
+ * what was just uploaded.
  *
- * A photo opens the photo viewer (`./photo-viewer`, which the row hosts); a
- * file opens as `openChatFile` says. Each one passes the row's press and hold
- * on, so a photo-only message still opens its sheet.
+ * A photo or a video opens the photo viewer (`./photo-viewer`, which the row
+ * hosts), where a video plays; a file opens as `openChatFile` says. Each one
+ * passes the row's press and hold on, so a photo-only message still opens
+ * its sheet.
  */
 export function MessageAttachments({
   message,
@@ -95,7 +111,7 @@ export function MessageAttachments({
     ) : (
       <Waiting
         count={count}
-        known={message.attachment_photos}
+        known={knownMedia(message)}
         own={own}
         sending={sending}
       />
@@ -106,22 +122,26 @@ export function MessageAttachments({
   if (!data) {
     return <FilesFailed own={own} count={count} />;
   }
-  const photos = data.filter((file) => isViewableImage(file.content_type));
-  const files = data.filter((file) => !isViewableImage(file.content_type));
+  const photos = data.filter(isMessageMedia);
+  const files = data.filter((file) => !isMessageMedia(file));
   return (
     <MessageFiles>
       {photos.length > 0 ? (
         <MessagePhotos own={own}>
           {photos.map((photo) => {
             const local = ownCopyOf(mine, photo);
+            const video = !isViewableImage(photo.content_type);
             // The timeline draws the preview copy where there is one; the
             // original is what a preview that fails, or a local file the OS
-            // cleaned up, falls back to.
-            const original: PhotoSource = {
-              uri: photo.download_url,
-              cacheKey: chatPhotoCacheKey(photo.id, "original"),
-            };
-            const source: PhotoSource = local
+            // cleaned up, falls back to. A video has only its first frame:
+            // its original is never drawn as a picture.
+            const original: PhotoSource | undefined = video
+              ? undefined
+              : {
+                  uri: photo.download_url,
+                  cacheKey: chatPhotoCacheKey(photo.id, "original"),
+                };
+            const source: PhotoSource | undefined = local?.previewUri
               ? { uri: local.previewUri }
               : photo.preview_url
                 ? {
@@ -135,11 +155,13 @@ export function MessageAttachments({
                 source={source}
                 fallback={source === original ? undefined : original}
                 recyclingKey={photo.id}
-                thumbhash={local ? null : photo.thumbhash}
+                thumbhash={local?.previewUri ? null : photo.thumbhash}
                 width={local?.width ?? photo.width ?? null}
                 height={local?.height ?? photo.height ?? null}
                 alone={photos.length === 1}
                 name={photo.filename}
+                video={video}
+                length={video ? lengthOf(photo.duration_seconds) : null}
                 onOpen={() => onOpenPhoto(photo.id)}
                 onLongPress={onHoldFile && (() => onHoldFile(photo.id))}
               />
@@ -161,7 +183,11 @@ export function MessageAttachments({
   );
 }
 
-/** The sender's own photos, from the phone, until the server's are read. */
+/**
+ * The sender's own photos and videos, from the phone, until the server's are
+ * read. A video's picture is its first frame, which comes a moment after it
+ * is picked: until then its tile is empty under its ring.
+ */
 function PhotosGoing({
   photos,
   own,
@@ -178,12 +204,13 @@ function PhotosGoing({
         {photos.map((photo, index) => (
           <PhotoTile
             key={photo.key}
-            source={{ uri: photo.previewUri }}
+            source={photo.previewUri ? { uri: photo.previewUri } : undefined}
             recyclingKey={photo.previewUri}
             width={photo.width}
             height={photo.height}
             alone={photos.length === 1}
-            name={uploadName(index)}
+            name={uploadName(index, Boolean(photo.video))}
+            length={lengthOf(photo.video?.seconds)}
             upload={fileUpload(photo, { offline: isOffline, onRetry })}
           />
         ))}
@@ -225,6 +252,23 @@ const viewerDrawsPdf = (file: MessageAttachment) =>
     { drawsPdf: canDrawPdf() },
   );
 
+/**
+ * The photos and videos a message says it carries, before its files are
+ * read, or null when it doesn't say or says more than it has. On a build
+ * that plays no video, its videos are among the files.
+ */
+function knownMedia(message: ChatMessage): {
+  photos: readonly AttachmentPhoto[];
+  videos: NonNullable<ChatMessage["attachment_videos"]>;
+} | null {
+  if (!message.attachment_photos && !message.attachment_videos) return null;
+  const photos = message.attachment_photos ?? [];
+  const videos = canPlayVideos() ? (message.attachment_videos ?? []) : [];
+  return photos.length + videos.length <= message.attachment_count
+    ? { photos, videos }
+    : null;
+}
+
 /** What a message's files say in its row's label, before and after the read. */
 export function spokenFiles(
   message: ChatMessage,
@@ -234,24 +278,28 @@ export function spokenFiles(
   if (!(count > 0)) return null;
   if (read) {
     const photos = read.filter((file) => isViewableImage(file.content_type));
+    const videos = read.filter((file) => playsVideo(file.content_type));
     return MESSAGE_WORDS.attached(
       photos.length,
-      read
-        .filter((file) => !isViewableImage(file.content_type))
-        .map((file) => file.filename),
+      read.filter((file) => !isMessageMedia(file)).map((file) => file.filename),
+      videos.length,
     );
   }
-  const known = message.attachment_photos;
-  return known && known.length <= count
-    ? MESSAGE_WORDS.attached(known.length, count - known.length)
+  const known = knownMedia(message);
+  return known
+    ? MESSAGE_WORDS.attached(
+        known.photos.length,
+        count - known.photos.length - known.videos.length,
+        known.videos.length,
+      )
     : forwardedAttachmentLabel(count);
 }
 
 /**
- * The boxes a message's files take while they are read: each photo at its
- * own shape with its blur where the message carries its geometry, and each
- * file as an empty file row. Without the geometry, up to three squares, as
- * web draws.
+ * The boxes a message's files take while they are read: each photo and video
+ * at its own shape with its blur where the message carries its geometry, a
+ * video with its length, and each file as an empty file row. Without the
+ * geometry, up to three squares, as web draws.
  */
 function Waiting({
   count,
@@ -260,23 +308,32 @@ function Waiting({
   sending,
 }: {
   count: number;
-  known: readonly AttachmentPhoto[] | undefined;
+  known: ReturnType<typeof knownMedia>;
   own: boolean;
   sending: boolean;
 }) {
-  const photos = known && known.length <= count ? known : null;
+  const media = known
+    ? [
+        ...known.photos.map((photo) => ({ ...photo, length: null })),
+        ...known.videos.map((video) => ({
+          ...video,
+          length: lengthOf(video.seconds),
+        })),
+      ]
+    : null;
   return (
     <MessageFiles waiting sending={sending}>
-      {photos && photos.length === 0 ? null : (
+      {media && media.length === 0 ? null : (
         <MessagePhotos own={own}>
-          {photos
-            ? photos.map((photo, index) => (
+          {media
+            ? media.map((one, index) => (
                 <PhotoTile
                   key={index}
-                  thumbhash={photo.thumbhash}
-                  width={photo.width}
-                  height={photo.height}
-                  alone={photos.length === 1}
+                  thumbhash={one.thumbhash}
+                  width={one.width}
+                  height={one.height}
+                  alone={media.length === 1}
+                  length={one.length}
                 />
               ))
             : Array.from({ length: Math.min(count, 3) }, (_, index) => (
@@ -289,8 +346,8 @@ function Waiting({
               ))}
         </MessagePhotos>
       )}
-      {photos
-        ? Array.from({ length: count - photos.length }, (_, index) => (
+      {media
+        ? Array.from({ length: count - media.length }, (_, index) => (
             <MessageFile key={index} own={own} />
           ))
         : null}
@@ -298,7 +355,10 @@ function Waiting({
   );
 }
 
-/** One photo. With no picture yet it is its blur, or the neutral tile. */
+/**
+ * One photo, or one video by its first frame. With no picture yet it is its
+ * blur, or the neutral tile.
+ */
 function PhotoTile({
   source,
   fallback,
@@ -308,6 +368,8 @@ function PhotoTile({
   height,
   alone,
   name,
+  video,
+  length,
   upload,
   onOpen,
   onLongPress,
@@ -320,6 +382,8 @@ function PhotoTile({
   height: number | null;
   alone: boolean;
   name?: string;
+  video?: boolean;
+  length?: string | null;
   upload?: FileUpload;
   onOpen?: () => void;
   onLongPress?: () => void;
@@ -348,6 +412,8 @@ function PhotoTile({
     <MessagePhoto
       whole={alone && width && height ? { width, height } : null}
       name={name}
+      video={video}
+      length={length}
       upload={upload}
       onOpen={onOpen}
       onLongPress={onLongPress}

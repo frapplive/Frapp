@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import { useMyPermissions, type MessageAttachment } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -28,7 +27,11 @@ import { Screen } from "../ui/screen";
 import { ForwardedCard } from "./forwarded-card";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
-import { MessageAttachments, MessageGifTile } from "./message-files";
+import {
+  isMessageMedia,
+  MessageAttachments,
+  MessageGifTile,
+} from "./message-files";
 import { MessagePhotoViewer } from "./photo-viewer";
 import { useScreenChannel } from "./screen-channel";
 import { systemAvatar } from "./system-avatar";
@@ -191,7 +194,8 @@ function PinCard({
       ) : null}
       {files ? (
         <MessagePhotoViewer
-          photos={files.filter((file) => isViewableImage(file.content_type))}
+          channelId={message.channel_id}
+          photos={files.filter(isMessageMedia)}
           openId={viewing}
           onShow={setViewing}
           onClose={() => setViewing(null)}

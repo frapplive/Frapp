@@ -12,7 +12,7 @@ import { MemberFacingError, canRetryUpload } from "@repo/hooks/error-copy";
 import { recordUpload } from "@repo/hooks/upload-record";
 import type { PageSize } from "@repo/redact/page-asks";
 import { fileExtension } from "@repo/validation";
-import { putFile } from "@/lib/chat/attachment-upload";
+import { putFile } from "@/lib/chat/put-file";
 import { readerHtml } from "@/lib/pdf-viewer/viewer-html";
 import { againOnReturn } from "@/lib/return-from-background";
 import { downloadRemoteFile, forgetRemoteFiles } from "@/lib/share-remote-file";

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { failedUploadsNotice } from "@repo/chat-core/failed-uploads-notice";
 import { isSentScope } from "@repo/chat-core/sending-files";
 import { sayFailedUploads } from "@repo/chat-core/staged-uploads";
-import { stagedPhotos } from "@/lib/chat/staged-photos";
+import { failedKind, stagedPhotos } from "@/lib/chat/staged-photos";
 import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 
 /**
@@ -36,7 +36,7 @@ export function usePhotoNotices(): void {
         stagedPhotos,
         // A sent message says so itself (`not-sent-notice.ts`).
         stagedPhotos.all((scope) => !isSentScope(scope)),
-        () => ({ photo: true }),
+        failedKind,
         notice,
       );
       // Everything was dropped: what it said was the last member's.

@@ -38,9 +38,6 @@ export function pickProofPhoto(): Promise<ImagePickResult> {
   return pickImage({
     kind: "proof",
     copy: {
-      askAccess: "Frapp needs access to your photos to add proof.",
-      settingsAccess:
-        "Allow photo access for Frapp in Settings to add a photo.",
       type: PROOF_TYPE_REFUSAL,
       size: PROOF_SIZE_REFUSAL,
     },

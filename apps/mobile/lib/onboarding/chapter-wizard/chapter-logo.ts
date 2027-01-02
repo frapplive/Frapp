@@ -42,8 +42,6 @@ const LOGO_PICK: ImagePickOptions = {
   cropSquare: true,
   avatar: "logo",
   copy: {
-    askAccess: "Frapp needs access to your photos to add a logo.",
-    settingsAccess: "Allow photo access for Frapp in Settings to add a logo.",
     type: LOGO_TYPE_REFUSAL,
     size: LOGO_SIZE_REFUSAL,
   },

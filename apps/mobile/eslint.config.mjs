@@ -17,9 +17,9 @@ import { phoneOwnViewConfig } from "@repo/eslint-config/phone-own-view";
  */
 const nativeModuleImport = {
   selector:
-    "ImportExpression > Literal[value=/^(@stripe\\/stripe-react-native|react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-speech-recognition|react-native-webview|expo-media-library|@react-native-google-signin\\/google-signin)($|\\/)/]",
+    "ImportExpression > Literal[value=/^(react-native-keyboard-controller|expo-notifications|expo-apple-authentication|expo-audio|expo-video|expo-speech-recognition|react-native-webview|expo-media-library|@react-native-google-signin\\/google-signin)($|\\/)/]",
   message:
-    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
+    "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library, @/lib/video-playback).",
 };
 
 /** The manipulator's own ways to render a picture; specs may mock them. */
@@ -114,14 +114,6 @@ export default [
                 "Import via @/lib/keyboard — a direct import crashes Expo Go at launch.",
             },
             {
-              group: [
-                "@stripe/stripe-react-native",
-                "@stripe/stripe-react-native/*",
-              ],
-              message:
-                "No isolation module wraps Stripe since dues's front end went (#7928): build one like @/lib/notifications/push first. A direct import crashes Expo Go at launch.",
-            },
-            {
               group: ["expo-notifications", "expo-notifications/*"],
               message:
                 "Import via @/lib/notifications/push — remote push does not run in Expo Go and the package links native modules at import.",
@@ -130,6 +122,11 @@ export default [
               group: ["expo-audio", "expo-audio/*"],
               message:
                 "Import via @/lib/minutes/recorder/device. The recorder needs the store build's background-recording service and microphone string, so it is absent in Expo Go and on web.",
+            },
+            {
+              group: ["expo-video", "expo-video/*"],
+              message:
+                "Import via @/lib/video-playback. A store build from before 0.21.0 has no native player, and the package reads its native module at import, which also kills expo export --platform web.",
             },
             {
               group: ["expo-speech-recognition", "expo-speech-recognition/*"],
@@ -152,7 +149,7 @@ export default [
                 "expo-apple-authentication/*",
               ],
               message:
-                "Import via @/lib/apple-auth — a direct import kills expo export --platform web the same way Stripe does.",
+                "Import via @/lib/apple-auth — a direct import kills expo export --platform web.",
             },
             {
               group: [
