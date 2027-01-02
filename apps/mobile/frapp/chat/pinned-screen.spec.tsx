@@ -293,7 +293,7 @@ describe("a conversation's pinned messages on the phone", () => {
     state.pins = [pin("a")];
     const jumped: string[] = [];
     function Listener() {
-      useJumpRequests("c1", (id) => jumped.push(id), true);
+      useJumpRequests("c1", (id) => jumped.push(id), vi.fn(), true);
       return null;
     }
     await draw();

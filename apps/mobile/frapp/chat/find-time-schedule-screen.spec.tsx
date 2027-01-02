@@ -57,6 +57,7 @@ vi.mock("@repo/ui/phone/toast", () => ({
 }));
 
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
+import { useJumpRequests } from "./jump-request";
 import { ScheduledNewEventScreen } from "./find-time-schedule-screen";
 
 const GET = vi.fn();
@@ -92,6 +93,12 @@ let tree: ReactTestRenderer | null = null;
 let schedule: FindTimeSchedule;
 const onLeave = vi.fn();
 const onMade = vi.fn();
+/** The conversation the card is in, under the form. */
+const toNewest = vi.fn();
+function Under() {
+  useJumpRequests("brothers", vi.fn(), toNewest, true);
+  return null;
+}
 
 beforeEach(() => {
   data.ctx = { tag: "ctx" };
@@ -102,6 +109,7 @@ beforeEach(() => {
   data.track.mockReset();
   onLeave.mockReset();
   onMade.mockReset();
+  toNewest.mockReset();
   GET.mockReset();
   queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   schedule = findTimeSchedule(CARD, "o1", emptyAttendanceDraft())!;
@@ -109,6 +117,7 @@ beforeEach(() => {
   act(() => {
     tree = create(
       <App>
+        <Under />
         <ScheduledNewEventScreen
           schedule={schedule}
           onLeave={onLeave}
@@ -257,7 +266,10 @@ describe("New event from a Find a time's Make the event", () => {
     expect(screen().template.key).toBe("find-time:m1:o1");
     expect(screen().template.channelId).toBe("brothers");
     expect(screen().template.draft.name).toBe("Exec retreat");
+    expect(toNewest).not.toHaveBeenCalled();
     screen().template.track("brothers", "Exec retreat");
+    // The conversation it came from goes to it, as to anything sent there.
+    expect(toNewest).toHaveBeenCalledOnce();
     expect(data.track).toHaveBeenCalledWith(
       { tag: "ctx" },
       "brothers",

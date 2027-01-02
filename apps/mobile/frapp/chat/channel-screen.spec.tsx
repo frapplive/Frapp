@@ -984,7 +984,11 @@ import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
-import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
+import {
+  requestJump,
+  requestNewest,
+  resetJumpRequests,
+} from "@/frapp/chat/jump-request";
 import { startTapTiming } from "@/lib/notifications/tap-timing";
 import {
   channelPath,
@@ -5576,6 +5580,27 @@ describe("a channel on the phone", () => {
       requestJump("ch1", "m3");
       await draw();
       expect(litRows()).toEqual(["m3"]);
+    });
+
+    const follow = () => tree!.root.findByType(Timeline).props.follow;
+
+    it("goes to the newest once back from a form that put a card here", async () => {
+      await draw();
+      act(() => blur());
+      await act(async () => requestNewest("other"));
+      await act(async () => refocus());
+      expect(follow()).toBe(0);
+      act(() => blur());
+      await act(async () => requestNewest("ch1"));
+      expect(follow()).toBe(0);
+      await act(async () => refocus());
+      expect(follow()).toBe(1);
+    });
+
+    it("opened afresh, starts where it opens, whatever was put here before", async () => {
+      requestNewest("ch1");
+      await draw();
+      expect(follow()).toBe(0);
     });
   });
   describe("the album offer after a burst (#6892)", () => {
