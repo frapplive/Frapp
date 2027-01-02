@@ -134,6 +134,7 @@ function Lists({
           lead={<Lead row={row} faces={faces} />}
           title={row.title}
           meta={row.line ?? undefined}
+          wrap="whole"
           value={row.folders ? row.value : undefined}
           onOpen={row.folders ? () => setOpened(row) : undefined}
         />
@@ -191,6 +192,7 @@ function Lists({
               }
               title={folder.name}
               value={folder.can ?? undefined}
+              wrap="whole"
             />
           ))}
         </Group>
