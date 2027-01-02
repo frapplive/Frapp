@@ -125,6 +125,7 @@ describe('ChapterDocumentService', () => {
     can_edit: [],
     can_manage: [],
     drive_folder_id: null,
+    drive_parent_id: null,
     minutes_series_key: null,
   };
 

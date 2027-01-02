@@ -35,6 +35,7 @@ import {
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { Member } from '#domain/entities/member.entity';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { RoleEmailService } from './role-email.service';
 import type { User } from '#domain/entities/user.entity';
 import {
   memberFixture,
@@ -56,6 +57,7 @@ const mockChapterRepo = {
 describe('MemberService', () => {
   let muteRows: { listForMember: jest.Mock };
   let channelReads: { canRead: jest.Mock };
+  let roleEmails: { tellNewHolder: jest.Mock };
   let chatAttachments: {
     scheduledUploadsIn: jest.Mock;
     discardCascadedUploads: jest.Mock;
@@ -187,6 +189,7 @@ describe('MemberService', () => {
 
     muteRows = { listForMember: jest.fn().mockResolvedValue([]) };
     channelReads = { canRead: jest.fn().mockResolvedValue(true) };
+    roleEmails = { tellNewHolder: jest.fn().mockResolvedValue(undefined) };
     chatAttachments = {
       scheduledUploadsIn: jest.fn().mockResolvedValue([]),
       discardCascadedUploads: jest.fn().mockResolvedValue(undefined),
@@ -215,6 +218,7 @@ describe('MemberService', () => {
         // The scheduled messages a removal's cascade takes (#5017).
         { provide: ChatAttachmentService, useValue: chatAttachments },
         { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
+        { provide: RoleEmailService, useValue: roleEmails },
       ],
     }).compile();
 
@@ -909,6 +913,13 @@ describe('MemberService', () => {
         ['role-1', 'role-2'],
       );
       expect(result).toEqual(updated);
+      // A role with an email tells whoever it goes to (#6598).
+      expect(roleEmails.tellNewHolder).toHaveBeenCalledWith(
+        'chapter-1',
+        existingMember.user_id,
+        existingMember.role_ids,
+        ['role-1', 'role-2'],
+      );
     });
 
     // #4830: a role delete committing between the reads and the write must

@@ -15,6 +15,8 @@ export const CHAPTER_DOCUMENT_FOLDER_REPOSITORY =
  */
 interface ChapterDocumentFolderUpdate {
   sort_order?: number;
+  /** Where Drive sync found a synced folder (#6598). */
+  drive_parent_id?: string | null;
 }
 
 export interface IChapterDocumentFolderRepository {
@@ -59,6 +61,8 @@ export interface IChapterDocumentFolderRepository {
     who_can_see?: string[] | null;
     /** For a folder Drive sync mirrors (#5220). */
     drive_folder_id?: string | null;
+    /** The Drive folder that one sits in (#6598). */
+    drive_parent_id?: string | null;
     /** A synced folder starts with its parent's levels (#6449). */
     can_edit?: string[];
     can_manage?: string[];

@@ -37,6 +37,7 @@ export class SupabaseContactEmailRepository implements IContactEmailRepository {
         p_max_per_ip: input.maxPerIp,
         p_max_per_account: input.maxPerAccount,
         p_cooldown_seconds: input.cooldownSeconds,
+        p_role_id: input.roleId,
       },
     );
     if (error) throw new SupabaseQueryError(error);
@@ -45,11 +46,15 @@ export class SupabaseContactEmailRepository implements IContactEmailRepository {
 
   async findLatestCode(
     userId: string,
-  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt'> | null> {
-    const { data, error } = await this.supabase
+    roleId: string | null,
+  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt' | 'email'> | null> {
+    const codes = this.supabase
       .from('contact_email_codes')
-      .select('id, code_salt')
-      .eq('user_id', userId)
+      .select('id, code_salt, email')
+      .eq('user_id', userId);
+    const { data, error } = await (
+      roleId === null ? codes.is('role_id', null) : codes.eq('role_id', roleId)
+    )
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

@@ -1,8 +1,8 @@
 /**
  * The Google side of a chapter's connected Drive folder (#5157): a service
- * account reading what a chapter shared with it, only the calls Frapp makes.
- * Read-only (`drive.readonly` on the service account's own access, which is
- * exactly the files shared with it).
+ * account that reaches what a chapter shared with it and nothing else, only the
+ * calls Frapp makes. Files are read, never changed. What it writes is who can
+ * open a folder (#6598), and only for a chapter that turned that on.
  */
 export const GOOGLE_DRIVE_API = 'GOOGLE_DRIVE_API';
 
@@ -68,6 +68,47 @@ export const GOOGLE_DRIVE_LINK_PERMISSION_IDS: ReadonlySet<string> = new Set([
   'anyoneWithLink',
   'anyone',
 ]);
+
+/** What a permission lets its holder do, lowest first. */
+export const GOOGLE_DRIVE_ROLES = [
+  'reader',
+  'commenter',
+  'writer',
+  'fileOrganizer',
+  'organizer',
+  'owner',
+] as const;
+export type GoogleDriveRole = (typeof GOOGLE_DRIVE_ROLES)[number];
+
+/** One way into a folder, as Google lists it. */
+export interface GoogleDriveAccessEntry {
+  /** Google's id for the account or group, the same on every folder. */
+  id: string;
+  /** `anyone` is anyone with the link, or anyone at all. */
+  type: 'user' | 'group' | 'domain' | 'anyone';
+  role: GoogleDriveRole;
+  /** The account's or group's address, or the domain; null for `anyone`. */
+  address: string | null;
+  /**
+   * Comes from a folder above rather than this one. On a folder with limited
+   * access it opens nothing.
+   */
+  inherited: boolean;
+}
+
+/** Who can open a folder, and what Frapp may change about that. */
+export interface GoogleDriveFolderAccess {
+  /** Google's limited access: only people added on the folder itself open it. */
+  limited: boolean;
+  /** Whether Frapp may add and remove people. */
+  canShare: boolean;
+  /** Whether Frapp may turn limited access on and off. */
+  canLimit: boolean;
+  /** In a shared drive rather than someone's My Drive. */
+  inSharedDrive: boolean;
+  trashed: boolean;
+  entries: GoogleDriveAccessEntry[];
+}
 
 export type GoogleDriveErrorKind =
   /** The item is gone, or was never shared with the service account (404). */
@@ -138,10 +179,49 @@ export interface IGoogleDriveApi {
   /** One item read as the member whose token this is, with `canEdit`. */
   getItemAs(accessToken: string, id: string): Promise<GoogleDriveItem>;
   /**
-   * Shares an item with the service account as a Viewer, as the member whose
+   * Shares an item with the service account as an Editor, as the member whose
    * token this is, without Google's email. Returns the permission's id.
+   * Editor, because a Viewer can't change who opens the folder (#6598).
    */
   shareWithServiceAccount(accessToken: string, id: string): Promise<string>;
   /** Takes back a permission `shareWithServiceAccount` made. */
   unshare(accessToken: string, id: string, permissionId: string): Promise<void>;
+
+  // Who can open a folder (#6598), as the service account. Google takes one
+  // change to a folder at a time, so a caller never runs two at once.
+
+  /** Who can open a folder now. */
+  readAccess(folderId: string): Promise<GoogleDriveFolderAccess>;
+  /**
+   * Adds an account to a folder without Google's email, and answers Google's
+   * id for it. An address with no Google account is refused as
+   * `cannotInviteNonGoogleUser` ({@link isNoGoogleAccount}).
+   */
+  giveAccess(
+    folderId: string,
+    email: string,
+    role: 'reader' | 'writer',
+  ): Promise<string>;
+  /** Changes what an account already on the folder may do there. */
+  changeAccess(
+    folderId: string,
+    permissionId: string,
+    role: 'reader' | 'writer',
+  ): Promise<void>;
+  /**
+   * Takes an account or a link off the folder. Google answers `not_found` for
+   * one that is already gone, for one that comes from a folder above, and for a
+   * folder Frapp can't see any more, so the caller reads the folder to tell.
+   */
+  takeAccess(folderId: string, permissionId: string): Promise<void>;
+  /** Turns the folder's limited access on or off. */
+  setLimited(folderId: string, limited: boolean): Promise<void>;
+}
+
+/** Google's answer for an address that is nobody's Google account. */
+export function isNoGoogleAccount(error: unknown): boolean {
+  return (
+    error instanceof GoogleDriveApiError &&
+    error.reason === 'cannotInviteNonGoogleUser'
+  );
 }

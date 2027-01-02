@@ -169,6 +169,7 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     sort_order: number;
     who_can_see?: string[] | null;
     drive_folder_id?: string | null;
+    drive_parent_id?: string | null;
     can_edit?: string[];
     can_manage?: string[];
   }): Promise<ChapterDocumentFolder> {

@@ -54,6 +54,9 @@ import type {
   ChapterDocumentFolderInsideResult,
   ChapterDocumentStar,
   ChapterDocumentType,
+  ChapterDriveAccess,
+  ChapterDriveAccessAccount,
+  ChapterDriveAccessFolder,
   ChapterDriveConnection,
   ChapterDriveLink,
   ChapterDuesConfig,
@@ -204,6 +207,7 @@ import type {
   ReportSharedRequestRead,
   RestoreMinutesOutcome,
   Role,
+  RoleEmail,
   RoleTier,
   ScheduledNotificationDispatch,
   School,
@@ -385,6 +389,9 @@ export interface Database {
       chapter_document_stars: TableDefinition<ChapterDocumentStar>;
       chapter_document_types: TableDefinition<ChapterDocumentType>;
       chapter_documents: TableDefinition<ChapterDocument>;
+      chapter_drive_access: TableDefinition<ChapterDriveAccess>;
+      chapter_drive_access_accounts: TableDefinition<ChapterDriveAccessAccount>;
+      chapter_drive_access_folders: TableDefinition<ChapterDriveAccessFolder>;
       chapter_drive_connections: TableDefinition<ChapterDriveConnection>;
       chapter_drive_links: TableDefinition<ChapterDriveLink>;
       chapter_dues_config: TableDefinition<ChapterDuesConfig>;
@@ -505,6 +512,7 @@ export interface Database {
       /** `20261216064157` (#1517): accepted pushes awaiting their receipt. */
       push_receipt_tickets: TableDefinition<PushReceiptTicket>;
       push_tokens: TableDefinition<PushToken>;
+      role_emails: TableDefinition<RoleEmail>;
       role_tiers: TableDefinition<RoleTier>;
       roles: TableDefinition<Role>;
       rush_bid_vote_ballots: TableDefinition<RushBidVoteBallot>;
@@ -922,6 +930,11 @@ export interface Database {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: ChapterCouncilMatches;
       };
+      /** `20270102000151` (#6598) — each member's own Google account. */
+      chapter_google_accounts: {
+        Args: { p_chapter_id: string };
+        Returns: { user_id: string; email: string }[];
+      };
       /** `20261224180051` (#8873). Whether anybody ever got into the chapter. */
       chapter_was_used: {
         Args: { p_chapter_id: string };
@@ -1066,6 +1079,14 @@ export interface Database {
           p_kinds: string[];
         };
         Returns: AiRun[];
+      };
+      /**
+       * `20270102000151` (#6598) — chapters whose Drive access has something to
+       * read or change, each leased; `returns setof chapter_drive_access`.
+       */
+      claim_chapter_drive_access: {
+        Args: { p_now: string; p_limit: number; p_lease_seconds: number };
+        Returns: ChapterDriveAccess[];
       };
       /**
        * `20261117224309` (#5434) — linked Google Drive files to check next,
@@ -1250,6 +1271,20 @@ export interface Database {
           p_code_hash: string;
           p_proof_hash: string;
           p_proof_ttl_seconds: number;
+          p_max_attempts: number;
+        };
+        Returns: Json;
+      };
+      /**
+       * `20270102000151` (#6598). Checks a role's typed code and, on a match,
+       * makes its address the role's. Answers `{ ok, reason, email }`.
+       */
+      confirm_role_email_code: {
+        Args: {
+          p_user_id: string;
+          p_role_id: string;
+          p_code_id: string;
+          p_code_hash: string;
           p_max_attempts: number;
         };
         Returns: Json;
@@ -3330,6 +3365,8 @@ export interface Database {
           p_max_per_ip: number;
           p_max_per_account: number;
           p_cooldown_seconds: number;
+          /** `20270102000151` (#6598): the role a code is for. */
+          p_role_id?: string | null;
         };
         Returns: Json;
       };

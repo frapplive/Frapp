@@ -12,6 +12,7 @@ import {
   type DriveLinkReach,
 } from '../../application/services/google-drive/google-drive-link-filing.service';
 import { FILE_WHO_CAN_SEE, WhoCanSee } from './chapter-document.dto';
+import { GoogleDriveAccessDto } from './google-drive-access.dto';
 
 /** A chapter's connected Google Drive folder (#5157). */
 export class GoogleDriveConnectionDto {
@@ -95,6 +96,13 @@ export class GoogleDriveStatusDto {
   picker: GoogleDrivePickerDto | null;
   @ApiProperty({ type: GoogleDriveConnectionDto, nullable: true })
   connection: GoogleDriveConnectionDto | null;
+  @ApiProperty({
+    type: GoogleDriveAccessDto,
+    nullable: true,
+    description:
+      'Whether who can open the folder in Google Drive follows Frapp (#6598). Null with no folder connected.',
+  })
+  access: GoogleDriveAccessDto | null;
 }
 
 export class ConnectPickedGoogleDriveDto {

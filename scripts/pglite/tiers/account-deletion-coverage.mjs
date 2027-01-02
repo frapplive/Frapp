@@ -57,6 +57,7 @@ const KEPT_TABLES = {
       "chapter_ai_settings",
       "chapter_directory_requests",
       "chapter_documents",
+      "chapter_drive_access",
       "chapter_drive_connections",
       "chapter_drive_links",
       "chapter_goals",
@@ -84,6 +85,7 @@ const KEPT_TABLES = {
       "open_tasks",
       "photo_album_photos",
       "photo_albums",
+      "role_emails",
       "rush_bid_votes",
       "rush_candidates",
       "school_chapter_checks",
@@ -123,12 +125,16 @@ const SWEPT =
 const CODE =
   "a one-time code's row, a day old at most when the next code is asked for";
 const KEPT_DETAILS = {
+  "chapter_drive_access_accounts.email":
+    "goes once the account is off the chapter's Drive, which the lost membership starts within minutes",
   "discord_oauth_states.pending_discord_user_id": SWEPT,
   "discord_oauth_states.pending_discord_username": SWEPT,
   "google_calendar_connections.google_email":
     "goes with the row, within three days",
   "interest_form_verifications.email": CODE,
   "interest_form_verifications.ip_hash": CODE,
+  "role_emails.email":
+    "the role's own address, which passes from officer to officer",
   "rush_candidates.display_name":
     "a name the person's own form gave is replaced; one a member typed stays (ifc-recruitment.md)",
   "waitlist_signups.email":

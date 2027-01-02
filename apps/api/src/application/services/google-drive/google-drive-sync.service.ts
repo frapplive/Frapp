@@ -489,8 +489,15 @@ export class GoogleDriveSyncService {
         folder.parentDriveId === null ? null : out.get(folder.parentDriveId);
       if (parent === undefined) continue;
       const wanted = folderPath(parent?.name ?? null, folder.path);
-      const existing = byDrive.get(folder.driveId);
+      let existing = byDrive.get(folder.driveId);
       if (existing) {
+        // Moved in Drive, or synced before Frapp kept where a folder sits:
+        // who can open it there follows from this (#6598).
+        if (existing.drive_parent_id !== folder.parentDriveId) {
+          existing = await this.folders.update(existing.id, chapterId, {
+            drive_parent_id: folder.parentDriveId,
+          });
+        }
         taken.delete(existing.name);
         const name = freeName(wanted, taken);
         taken.add(name);
@@ -534,6 +541,7 @@ export class GoogleDriveSyncService {
                   can_manage: parent.can_manage,
                 }),
             drive_folder_id: folder.driveId,
+            drive_parent_id: folder.parentDriveId,
           }),
         );
         nextOrder += 1;

@@ -194,6 +194,7 @@ export function useDisconnectGoogleDrive() {
           service_account_email: current?.service_account_email ?? null,
           picker: current?.picker ?? null,
           connection: null,
+          access: null,
         }),
       );
       // The worker removes the copies on its next tick.

@@ -1146,6 +1146,16 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 1,
     entries: [MEMBER_TEXT],
   },
+  // "You're now Treasurer", to whoever just got a role with an email (#6598).
+  'application/services/role-email.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Names the role, and no one else. The address is never in it.',
+      },
+    ],
+  },
   // Approved and rejected, to the member, and "<name> logged 2 service
   // hours" to the members who approve them, which quotes the member's own
   // description of the entry, never chat (`notifyApprovers`, its call and

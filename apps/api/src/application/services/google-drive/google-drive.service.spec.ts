@@ -1,3 +1,8 @@
+import type {
+  GoogleDriveAccessService,
+  GoogleDriveAccessStatus,
+} from './google-drive-access.service';
+import { googleDriveApi } from '#test/helpers/google-drive-api.stub';
 import { Logger } from '@nestjs/common';
 import {
   GOOGLE_DRIVE_FOLDER_MIME,
@@ -54,15 +59,26 @@ const live = (
   ...over,
 });
 
+/** Who opens the folder in Drive is that service's own spec. */
+const OFF: GoogleDriveAccessStatus = {
+  state: 'off',
+  updating: false,
+  folders_done: 0,
+  folders_total: 0,
+  checked_at: null,
+  problem: null,
+  problem_folder: null,
+};
+
 describe('GoogleDriveService', () => {
   let drive: jest.Mocked<IGoogleDriveApi>;
   let repo: jest.Mocked<IChapterDriveRepository>;
   let documents: jest.Mocked<ChapterDocumentService>;
+  const access = { status: jest.fn() };
   let service: GoogleDriveService;
 
   beforeEach(() => {
-    drive = {
-      isConfigured: jest.fn().mockReturnValue(true),
+    drive = googleDriveApi({
       serviceAccountEmail: jest.fn().mockReturnValue(EMAIL),
       proofCode: jest.fn().mockReturnValue(CODE),
       getItem: jest.fn().mockResolvedValue({
@@ -76,13 +92,7 @@ describe('GoogleDriveService', () => {
         parents: [],
       }),
       listChildren: jest.fn().mockResolvedValue([]),
-      download: jest.fn(),
-      exportAs: jest.fn(),
-      userTokenInfo: jest.fn(),
-      getItemAs: jest.fn(),
-      shareWithServiceAccount: jest.fn(),
-      unshare: jest.fn(),
-    };
+    });
     repo = {
       findLive: jest.fn().mockResolvedValue(null),
       findAny: jest.fn().mockResolvedValue(null),
@@ -104,7 +114,13 @@ describe('GoogleDriveService', () => {
       // Left out, a connection starts closed (#7889); these tests send none.
       defaultListFor: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<ChapterDocumentService>;
-    service = new GoogleDriveService(drive, repo, documents);
+    access.status.mockResolvedValue(OFF);
+    service = new GoogleDriveService(
+      drive,
+      repo,
+      documents,
+      access as unknown as GoogleDriveAccessService,
+    );
   });
 
   it('reports the connection, with the folder link and whether a sync is due', async () => {
@@ -131,6 +147,7 @@ describe('GoogleDriveService', () => {
         syncing: false,
         who_can_see: null,
       },
+      access: OFF,
     });
   });
 

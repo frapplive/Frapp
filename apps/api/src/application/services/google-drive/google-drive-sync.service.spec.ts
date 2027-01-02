@@ -1,3 +1,4 @@
+import { googleDriveApi } from '#test/helpers/google-drive-api.stub';
 import { documentObjectPaths } from '#domain/constants/storage';
 import {
   GOOGLE_DRIVE_FOLDER_MIME,
@@ -108,6 +109,7 @@ const frappFolder = (
   can_edit: [],
   can_manage: [],
   drive_folder_id: null,
+  drive_parent_id: null,
   minutes_series_key: null,
   ...over,
 });
@@ -126,8 +128,7 @@ describe('GoogleDriveSyncService', () => {
 
   beforeEach(() => {
     tree = { [ROOT]: [] };
-    drive = {
-      isConfigured: jest.fn().mockReturnValue(true),
+    drive = googleDriveApi({
       serviceAccountEmail: jest
         .fn()
         .mockReturnValue('frapp@x.iam.gserviceaccount.com'),
@@ -136,11 +137,7 @@ describe('GoogleDriveSyncService', () => {
       listChildren: jest.fn((id: string) => Promise.resolve(tree[id] ?? [])),
       download: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
       exportAs: jest.fn().mockResolvedValue(new Uint8Array([4, 5])),
-      userTokenInfo: jest.fn(),
-      getItemAs: jest.fn(),
-      shareWithServiceAccount: jest.fn(),
-      unshare: jest.fn(),
-    };
+    });
     connections = {
       findLive: jest.fn(),
       findAny: jest.fn(),
@@ -214,11 +211,16 @@ describe('GoogleDriveSyncService', () => {
           can_edit: data.can_edit ?? [],
           can_manage: data.can_manage ?? [],
           drive_folder_id: data.drive_folder_id ?? null,
+          drive_parent_id: data.drive_parent_id ?? null,
         });
         folderRows.push(row);
         return Promise.resolve({ ...row });
       }),
-      update: jest.fn(),
+      update: jest.fn((id: string, _chapter: string, data) => {
+        const row = folderRows.find((r) => r.id === id)!;
+        Object.assign(row, data);
+        return Promise.resolve({ ...row });
+      }),
       rename: jest.fn((id: string, _chapter: string, name: string) => {
         const row = folderRows.find((r) => r.id === id);
         if (!row) return Promise.resolve(null);

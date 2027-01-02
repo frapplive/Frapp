@@ -14,6 +14,10 @@ import type { ChapterDriveConnection } from '#domain/entities/chapter-drive-conn
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { normalizeManualCode } from '#domain/utils/check-in-token';
 import { ChapterDocumentService } from '../chapter-document.service';
+import {
+  GoogleDriveAccessService,
+  type GoogleDriveAccessStatus,
+} from './google-drive-access.service';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 import { reportSwallowed } from '../../../infrastructure/observability/report-swallowed';
 import {
@@ -75,6 +79,8 @@ export interface GoogleDriveStatus {
     syncing: boolean;
     who_can_see: string[] | null;
   } | null;
+  /** Who opens the folder in Drive (#6598); null without one. */
+  access: GoogleDriveAccessStatus | null;
 }
 
 /**
@@ -91,6 +97,7 @@ export class GoogleDriveService {
     @Inject(CHAPTER_DRIVE_REPOSITORY)
     private readonly connections: IChapterDriveRepository,
     private readonly documents: ChapterDocumentService,
+    private readonly access: GoogleDriveAccessService,
   ) {}
 
   /** Read per call, as the rest of the Google config is, so tests can set it. */
@@ -116,6 +123,7 @@ export class GoogleDriveService {
           }
         : null,
       connection: live ? toStatus(live, now) : null,
+      access: live ? await this.access.status(chapterId, now) : null,
     };
   }
 
@@ -143,7 +151,7 @@ export class GoogleDriveService {
     await this.refuseIfConnected(chapterId);
     const list = await this.startingList(chapterId, userId, whoCanSee);
     const folder = await this.fromDrive(() => this.drive.getItem(folderId), {
-      unseen: `Frapp can’t see that folder yet. In Google Drive, share it with ${email} as a Viewer, then connect again.`,
+      unseen: `Frapp can’t see that folder yet. In Google Drive, share it with ${email} as an Editor, then connect again.`,
     });
     if (folder.mimeType !== GOOGLE_DRIVE_FOLDER_MIME) {
       throw new InvalidInputError(
@@ -162,7 +170,7 @@ export class GoogleDriveService {
    * Connects the folder the officer picked in Google's own picker (#5583),
    * with the access token their Google sign-in gave the picker. The token
    * is never kept: Frapp reads Drive as its service account, so the folder
-   * is shared with it as a Viewer, as the officer. Google allows that only
+   * is shared with it as an Editor, as the officer. Google allows that only
    * for an empty folder; for any other the officer shares it by hand
    * (`google_drive.share_by_hand`), and the panel sends this again until
    * Frapp sees it, which then connects with no share.
@@ -210,7 +218,7 @@ export class GoogleDriveService {
     }
     if (folder.canEdit !== true) {
       throw new NotAllowedError(
-        `Only someone who can edit the folder in Google Drive can connect it. Ask its owner to connect it, or to share it with ${email} as a Viewer.`,
+        `Only someone who can edit the folder in Google Drive can connect it. Ask its owner to connect it, or to share it with ${email} as an Editor.`,
       );
     }
     if (!reshare) await this.refuseIfTaken(chapterId, folder);
@@ -297,8 +305,8 @@ export class GoogleDriveService {
       this.reportRefusedShare('canShare_false', null, folder);
       throw new NotAllowedError(
         folder.driveId
-          ? `In that shared drive, your role can’t share folders. Ask one of the drive’s Managers to connect it, or to share it with ${email} as a Viewer.`
-          : `Only the folder’s owner can share it: they’ve turned off sharing for editors. Ask the owner to connect it, or to share it with ${email} as a Viewer.`,
+          ? `In that shared drive, your role can’t share folders. Ask one of the drive’s Managers to connect it, or to share it with ${email} as an Editor.`
+          : `Only the folder’s owner can share it: they’ve turned off sharing for editors. Ask the owner to connect it, or to share it with ${email} as an Editor.`,
       );
     }
     try {
@@ -326,7 +334,7 @@ export class GoogleDriveService {
       ) {
         throw new ConflictError({
           code: 'google_drive.share_by_hand',
-          message: `Share “${folder.name || 'the folder'}” with ${email} as a Viewer in Google Drive. Frapp connects it once it’s shared.`,
+          message: `Share “${folder.name || 'the folder'}” with ${email} as an Editor in Google Drive. Frapp connects it once it’s shared.`,
         });
       }
       // A 400 here is Google refusing this share (a sharing setting on the
@@ -343,7 +351,7 @@ export class GoogleDriveService {
         // with no record of why).
         this.reportRefusedShare(error.reason, error.status, folder);
         throw new NotAllowedError(
-          `Google didn’t let you share that folder. Ask its owner to connect it, or to share it with ${email} as a Viewer.`,
+          `Google didn’t let you share that folder. Ask its owner to connect it, or to share it with ${email} as an Editor.`,
           { cause: toReportableError(error) },
         );
       }

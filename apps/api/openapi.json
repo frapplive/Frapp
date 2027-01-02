@@ -2336,113 +2336,6 @@
         ]
       }
     },
-    "/v1/roles/transfer-presidency": {
-      "post": {
-        "operationId": "RbacController_transferPresidency_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransferPresidencyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Transfer presidency to another member",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
-    "/v1/roles/presidency-claim-status": {
-      "get": {
-        "operationId": "RbacController_presidencyClaimStatus_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PresidencyClaimStatusDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Whether the caller may claim the chapter's vacant presidency",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
-    "/v1/roles/claim-presidency": {
-      "post": {
-        "operationId": "RbacController_claimPresidency_v1",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Claim the chapter's vacant presidency",
-        "tags": [
-          "Roles & Permissions"
-        ]
-      }
-    },
     "/v1/role-tiers": {
       "get": {
         "operationId": "RoleTierController_list_v1",
@@ -9691,6 +9584,301 @@
         "summary": "Revoke an invite",
         "tags": [
           "Invites"
+        ]
+      }
+    },
+    "/v1/roles/emails": {
+      "get": {
+        "operationId": "RoleEmailController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The email each role has for the chapter’s Google Drive",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/{id}/email": {
+      "post": {
+        "description": "For whoever may edit the role; the President’s is only the President’s to set. Refused as `POST /v1/users/me/contact-emails` is, under the same limits.",
+        "operationId": "RoleEmailController_sendCode_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendContactEmailCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentContactEmailCodeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a code to an email for a role",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      },
+      "delete": {
+        "operationId": "RoleEmailController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a role’s email off it",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/{id}/email/confirm": {
+      "post": {
+        "description": "Keeps the address the caller’s newest code for this role went to, in place of any before it. Refused as `POST /v1/users/me/contact-emails/confirm` is.",
+        "operationId": "RoleEmailController_confirm_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a role’s email with its code",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/transfer-presidency": {
+      "post": {
+        "operationId": "PresidencyController_transferPresidency_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferPresidencyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Transfer presidency to another member",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/presidency-claim-status": {
+      "get": {
+        "operationId": "PresidencyController_presidencyClaimStatus_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresidencyClaimStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the caller may claim the chapter's vacant presidency",
+        "tags": [
+          "Roles & Permissions"
+        ]
+      }
+    },
+    "/v1/roles/claim-presidency": {
+      "post": {
+        "operationId": "PresidencyController_claimPresidency_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claim the chapter's vacant presidency",
+        "tags": [
+          "Roles & Permissions"
         ]
       }
     },
@@ -31782,6 +31970,153 @@
         ]
       }
     },
+    "/v1/google-drive/access/review": {
+      "post": {
+        "operationId": "GoogleDriveController_startAccessReview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start reading who can open each folder in Google Drive, before turning access on. Changes nothing in Drive. Asking again shows the reading already going, or one just done. Answers 409 `google_drive.make_editor` while Frapp is only a Viewer on the folder, and `google_drive.shared_drive` for a folder in a shared drive.",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "get": {
+        "operationId": "GoogleDriveController_accessReview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessReviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who would lose and get access in Google Drive if it followed Frapp. Answers 404 with no review going, and 409 `google_drive.access_changed` when it has to be read again.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/google-drive/access": {
+      "post": {
+        "operationId": "GoogleDriveController_turnAccessOn_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnOnGoogleDriveAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveAccessDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make who can open each folder in Google Drive follow who sees it in Frapp. Answers 409 `google_drive.access_changed` when someone not in the review would lose access by now.",
+        "tags": [
+          "Documents"
+        ]
+      },
+      "delete": {
+        "operationId": "GoogleDriveController_turnAccessOff_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop changing who can open the folders in Google Drive, or drop a review. Everyone keeps the access they have there.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/google-drive-links": {
       "get": {
         "operationId": "GoogleDriveLinkController_info_v1",
@@ -37856,41 +38191,6 @@
           "role_ids"
         ]
       },
-      "TransferPresidencyDto": {
-        "type": "object",
-        "properties": {
-          "target_member_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "target_member_id"
-        ]
-      },
-      "PresidencyClaimStatusDto": {
-        "type": "object",
-        "properties": {
-          "needs_president": {
-            "type": "boolean",
-            "description": "Whether the chapter currently has no President."
-          },
-          "eligible": {
-            "type": "boolean",
-            "description": "Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now."
-          },
-          "next_role_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of the eligible role, or null when no role below President has any member at all (the \"Frapp support intervenes\" case)."
-          }
-        },
-        "required": [
-          "needs_president",
-          "eligible",
-          "next_role_name"
-        ]
-      },
       "RoleTierDto": {
         "type": "object",
         "properties": {
@@ -43525,6 +43825,81 @@
         "required": [
           "waiting",
           "recent"
+        ]
+      },
+      "RoleEmailDto": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "google_account": {
+            "type": "boolean",
+            "description": "False once Google said the address is no Google account, so it opens nothing in Drive"
+          }
+        },
+        "required": [
+          "role_id",
+          "email",
+          "google_account"
+        ]
+      },
+      "RoleEmailsDto": {
+        "type": "object",
+        "properties": {
+          "offered": {
+            "type": "boolean",
+            "description": "Whether roles can have an email here: once the chapter has connected a Google Drive folder"
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleEmailDto"
+            }
+          }
+        },
+        "required": [
+          "offered",
+          "emails"
+        ]
+      },
+      "TransferPresidencyDto": {
+        "type": "object",
+        "properties": {
+          "target_member_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "target_member_id"
+        ]
+      },
+      "PresidencyClaimStatusDto": {
+        "type": "object",
+        "properties": {
+          "needs_president": {
+            "type": "boolean",
+            "description": "Whether the chapter currently has no President."
+          },
+          "eligible": {
+            "type": "boolean",
+            "description": "Whether the caller holds the chapter's next-highest-ranked role with a live member, and may call POST /v1/roles/claim-presidency right now."
+          },
+          "next_role_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the eligible role, or null when no role below President has any member at all (the \"Frapp support intervenes\" case)."
+          }
+        },
+        "required": [
+          "needs_president",
+          "eligible",
+          "next_role_name"
         ]
       },
       "InviteSharerDto": {
@@ -66185,6 +66560,73 @@
           "who_can_see"
         ]
       },
+      "GoogleDriveAccessProblem": {
+        "type": "string",
+        "enum": [
+          "make_editor",
+          "shared_drive",
+          "no_access",
+          "folder",
+          "nobody",
+          "waiting",
+          "google"
+        ],
+        "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying)."
+      },
+      "GoogleDriveAccessDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "review",
+              "on"
+            ],
+            "description": "`review` while an officer looks at who would lose access; nothing has changed in Drive yet."
+          },
+          "updating": {
+            "type": "boolean",
+            "description": "Whether Frapp is changing who can open folders now"
+          },
+          "folders_done": {
+            "type": "number",
+            "description": "Folders that are read, or already match"
+          },
+          "folders_total": {
+            "type": "number"
+          },
+          "checked_at": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When every folder last matched Frapp. Null before that."
+          },
+          "problem": {
+            "nullable": true,
+            "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessProblem"
+              }
+            ]
+          },
+          "problem_folder": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder Google refuses, for `folder`"
+          }
+        },
+        "required": [
+          "state",
+          "updating",
+          "folders_done",
+          "folders_total",
+          "checked_at",
+          "problem",
+          "problem_folder"
+        ]
+      },
       "GoogleDriveStatusDto": {
         "type": "object",
         "properties": {
@@ -66215,13 +66657,24 @@
                 "$ref": "#/components/schemas/GoogleDriveConnectionDto"
               }
             ]
+          },
+          "access": {
+            "nullable": true,
+            "description": "Whether who can open the folder in Google Drive follows Frapp (#6598). Null with no folder connected.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessDto"
+              }
+            ]
           }
         },
         "required": [
           "available",
           "service_account_email",
           "picker",
-          "connection"
+          "connection",
+          "access"
         ]
       },
       "ConnectGoogleDriveDto": {
@@ -66271,6 +66724,249 @@
         "required": [
           "folder_id",
           "access_token"
+        ]
+      },
+      "GoogleDriveAccessFolderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its path below the connected folder, as Documents shows it"
+          },
+          "can": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "writer"
+            ],
+            "description": "Can view, or can edit"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "can"
+        ]
+      },
+      "GoogleDriveAccessLosingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "member",
+              "role",
+              "account",
+              "group",
+              "domain",
+              "link"
+            ],
+            "description": "`account` is a Google account nobody in the chapter signs in with; `link` is anyone with the link."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The role whose email it is"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address Google lists; null for a link"
+          },
+          "every_folder": {
+            "type": "boolean",
+            "description": "Loses every folder"
+          },
+          "folders": {
+            "description": "Folders they can’t open any more, without those inside one of them",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          },
+          "view_only": {
+            "description": "Folders they can still open and no longer change",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "user_id",
+          "role_id",
+          "address",
+          "every_folder",
+          "folders",
+          "view_only"
+        ]
+      },
+      "GoogleDriveAccessGettingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "role",
+              "group",
+              "everyone"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The role’s or pledge class’s id; null for everyone"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "user_ids": {
+            "description": "The members who get a folder they can’t open now",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The role’s own email, when it gets one"
+          },
+          "every_folder": {
+            "type": "boolean"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessFolderDto"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "color",
+          "user_ids",
+          "email",
+          "every_folder",
+          "folders"
+        ]
+      },
+      "GoogleDriveAccessNoAccountDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "role_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their highest role, or the role whose email it is"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address Google says is no Google account"
+          }
+        },
+        "required": [
+          "user_id",
+          "role_id",
+          "role_name",
+          "address"
+        ]
+      },
+      "GoogleDriveAccessReviewDto": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "False while folders are being read; the lists are then empty"
+          },
+          "folders_done": {
+            "type": "number"
+          },
+          "folders_total": {
+            "type": "number"
+          },
+          "problem": {
+            "nullable": true,
+            "description": "What stops Frapp, null when nothing does: `make_editor` (Frapp is only a Viewer on the folder), `shared_drive` (the folder is in a shared drive), `no_access` (Frapp can’t see the folder), `folder` (Google refuses one folder and the rest match), `nobody` (no one in the chapter has a Google account Frapp knows), `waiting` (the folder is still being copied) or `google` (Google isn’t answering; Frapp keeps trying).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveAccessProblem"
+              }
+            ]
+          },
+          "seen": {
+            "type": "string",
+            "nullable": true,
+            "description": "Sent back to turn access on, so nobody missing from `losing` loses it. Null until ready."
+          },
+          "losing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessLosingDto"
+            }
+          },
+          "getting": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessGettingDto"
+            }
+          },
+          "no_account": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveAccessNoAccountDto"
+            }
+          }
+        },
+        "required": [
+          "ready",
+          "folders_done",
+          "folders_total",
+          "problem",
+          "seen",
+          "losing",
+          "getting",
+          "no_account"
+        ]
+      },
+      "TurnOnGoogleDriveAccessDto": {
+        "type": "object",
+        "properties": {
+          "seen": {
+            "type": "string",
+            "description": "The review’s `seen`"
+          }
+        },
+        "required": [
+          "seen"
         ]
       },
       "GoogleDriveLinkInfoDto": {

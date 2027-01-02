@@ -7,6 +7,7 @@ import { ChatScheduledMessageSweepService } from './chat-scheduled-message-sweep
 import { ChatTimeoutSweepService } from './chat-timeout-sweep.service';
 import { CorpusIndexSweepService } from './corpus-index-sweep.service';
 import { GoogleCalendarSyncSweepService } from './google-calendar-sync-sweep.service';
+import { GoogleDriveAccessSweepService } from './google-drive-access-sweep.service';
 import { GoogleDriveSyncSweepService } from './google-drive-sync-sweep.service';
 import { LinkTitleSweepService } from './link-title-sweep.service';
 import { MeetingDateReminderSweepService } from './meeting-date-reminder-sweep.service';
@@ -68,6 +69,11 @@ const GATES: Array<[Service, string, ScheduledWorkKey]> = [
     GoogleDriveSyncSweepService,
     'handleGoogleDriveSync',
     'google_drive_folders',
+  ],
+  [
+    GoogleDriveAccessSweepService,
+    'handleGoogleDriveAccess',
+    'google_drive_access',
   ],
   [
     GoogleDriveSyncSweepService,

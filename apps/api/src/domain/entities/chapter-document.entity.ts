@@ -133,6 +133,12 @@ export interface ChapterDocumentFolder {
    */
   drive_folder_id: string | null;
   /**
+   * The Drive folder a synced one sits in (#6598): null on the connected
+   * folder, and until the sync has read it since. Who opens a folder in Drive
+   * follows from it; the name can't say, since a deep one is shortened.
+   */
+  drive_parent_id: string | null;
+  /**
    * Who sees the folder and its files (#3642): `null` is everyone who can
    * open Documents, else a list of `tier:`, `role:` and `group:` entries.
    */
