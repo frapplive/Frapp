@@ -970,6 +970,42 @@ describe("the channel list", () => {
       expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
     });
 
+    it.each([
+      ["are out, over the kept headings", false],
+      ["failed", true],
+    ])(
+      "moves nothing while the live categories %s, so no channel loses its own (#9513)",
+      (_, failed) => {
+        state.permissions = ["channels:manage"];
+        const kept = keptShellFrom(
+          (part) =>
+            part === "categories" && !failed
+              ? [{ id: CAT, name: "Committees", display_order: 0 }]
+              : undefined,
+          null,
+        );
+        state.categories = undefined;
+        state.categoriesFailed = failed;
+        render(
+          <KeptShellContextProvider value={kept}>
+            <ChannelList openChannelId={null} onOpen={vi.fn()} />
+          </KeptShellContextProvider>,
+        );
+        expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
+        const row = screen.getByText("announcements").closest("button")!;
+        const press = {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          pointerType: "mouse",
+        };
+        fireEvent.pointerDown(row, { ...press, clientX: 10, clientY: 10 });
+        fireEvent.pointerMove(row, { ...press, clientX: 10, clientY: 60 });
+        fireEvent.pointerUp(row, { ...press, clientX: 10, clientY: 60 });
+        expect(state.reorder).not.toHaveBeenCalled();
+      },
+    );
+
     it("gives each channel a grip for an officer", () => {
       state.permissions = ["channels:manage"];
       render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);

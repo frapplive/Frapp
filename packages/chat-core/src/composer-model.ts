@@ -290,7 +290,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const adds =
     input.canSend && !input.hold && !input.busy && !wordsOnly && !dictating;
   const addsPhotos = adds && !card;
-  const addsCards = adds && !card && files === 0;
+  // `uploading` too: a pick under way is a photo coming before it is a file.
+  const addsCards = adds && !card && files === 0 && !uploading;
   const plus: ComposerModel["plus"] = !adds
     ? null
     : input.adds.photos || input.adds.forms > 0

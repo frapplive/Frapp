@@ -16,6 +16,16 @@ export const paper = {
   /** What a code to scan stands on, on its card and over a whole screen. */
   violet: "#5a4d76",
   violetEnd: "#463c59",
+  /**
+   * The bounty board (#9507): a tavern's wooden board, lit from the top, with
+   * light words on it; the parchment a notice is written on, with dark ones;
+   * the wax seal its points are pressed in; and the nail it hangs from.
+   */
+  wood: "#6b4325",
+  woodEnd: "#4a2e18",
+  parchment: "#efdfb6",
+  seal: "#9a2a16",
+  nail: "#8c8880",
   /** The sheets under the top one: a wall calendar's months, in its coral. */
   under: "#483030",
   underFar: "#36262a",
@@ -43,7 +53,7 @@ export const paper = {
 } as const;
 
 /** Colored card, lit from the top (`<name>End` is its far side), its words light. */
-export const CARDS = ["coral", "violet"] as const;
+export const CARDS = ["coral", "violet", "wood"] as const;
 
 /** What a colored card darkens toward: the room at night, a little warm. */
 const NIGHT = "#1a141c";

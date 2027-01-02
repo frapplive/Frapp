@@ -15,6 +15,7 @@ import {
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   ONE_SHOT_ADDRESS_PARAMS,
+  RUSH_BOUNTIES_VIEW,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   WEB_ADDRESS_PARAMS,
@@ -422,6 +423,14 @@ export const PROSPECT_PARAM = "prospect";
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
 }
+
+/** Recruitment's screen on its bounty board, as web's `/rush?view=bounties` (#9507). */
+export function recruitmentBountiesPath(): string {
+  return `${PLACE_PATHS.recruitment}?${RECRUITMENT_VIEW_PARAM}=${RUSH_BOUNTIES_VIEW}`;
+}
+
+/** Recruitment's name for the view a link opens it on, as web's `?view=`. */
+export const RECRUITMENT_VIEW_PARAM = "view";
 
 /** The vote screen's name for which vote it shows, as web's `/rush?vote=`. */
 export const BID_VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;

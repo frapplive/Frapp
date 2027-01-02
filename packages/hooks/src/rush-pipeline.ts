@@ -60,6 +60,10 @@ export interface RushPipelineAccess {
   viewResults: boolean;
   /** Edit stages and tags; delete anyone's note (`rush:manage`). */
   manage: boolean;
+  /** Open the bounty board: earn on it (`rush:add`) or run it. */
+  bounties: boolean;
+  /** Post bounties and check what is turned in (`rush:bounties`). */
+  runBounties: boolean;
 }
 
 export function rushPipelineAccess(
@@ -80,6 +84,8 @@ export function rushPipelineAccess(
     invite: may("members:invite"),
     viewResults: may("rush:view_results"),
     manage: may("rush:manage"),
+    bounties: may("rush:add") || may("rush:bounties"),
+    runBounties: may("rush:bounties"),
   };
 }
 
