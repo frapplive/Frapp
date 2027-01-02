@@ -7,6 +7,7 @@ import {
 } from "@repo/hooks/settings-pages";
 import { timing } from "@repo/theme/tokens";
 import { LOADING_WORDS } from "@repo/validation";
+import { HoldContent } from "@repo/ui/web/hold-content";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
 import {
   ALL_SETTINGS_PAGES,
@@ -128,8 +129,11 @@ const recruitmentRecord = record(() =>
 const photos = view(() =>
   import("../photos/photos-page").then((page) => page.PhotosPage),
 );
-const settings = view(() =>
-  import("../settings/settings-window").then((page) => page.SettingsWindow),
+/** A window over the page: until its code is here, the page stands alone. */
+const settings = view(
+  () =>
+    import("../settings/settings-window").then((page) => page.SettingsWindow),
+  HoldContent,
 );
 const serviceReview = record(() =>
   import("../settings/service-review-page").then(

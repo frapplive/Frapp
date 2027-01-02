@@ -420,14 +420,20 @@ function Framed({
   return <PaneFrameContext value={frame}>{drawn?.draw()}</PaneFrameContext>;
 }
 
-/** A window over the page (Settings), which draws its own way out. */
+/**
+ * A window over the page (Settings), which draws its own way out and itself
+ * over everything. All this can hold is its code not coming, said over the
+ * page rather than beside it.
+ */
 function WindowHost({ screen }: { screen: Screen }) {
   return (
-    <PageHost paneKey={paneKeyOf(screen)} screen={screen}>
-      <PaneFrameContext value={null}>
-        {drawnAt(screen.address)?.draw()}
-      </PaneFrameContext>
-    </PageHost>
+    <div className="fr:absolute fr:inset-0 fr:flex fr:empty:hidden">
+      <PageHost paneKey={paneKeyOf(screen)} screen={screen}>
+        <PaneFrameContext value={null}>
+          {drawnAt(screen.address)?.draw()}
+        </PaneFrameContext>
+      </PageHost>
+    </div>
   );
 }
 

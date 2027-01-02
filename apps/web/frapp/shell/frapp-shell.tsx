@@ -202,7 +202,7 @@ function ShellBody({ children }: { children: ReactNode }) {
         <main
           ref={main}
           id={MAIN_ID}
-          className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:outline-none"
+          className="fr:relative fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:outline-none"
         >
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={over ? "fr:hidden" : "fr:contents"}>
