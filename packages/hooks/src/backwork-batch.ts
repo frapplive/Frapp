@@ -165,7 +165,7 @@ export type BackworkCalls = {
       pages_checked: boolean;
     },
   ): Promise<unknown>;
-  remove(id: string): Promise<unknown>;
+  remove(ids: string[]): Promise<unknown>;
   /** The drafts as the server has them now. */
   drafts(): Promise<BackworkDraft[]>;
 };
@@ -333,6 +333,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private readonly names: {
     add: (page: PagePicture) => Promise<PageNames | null>;
   };
+  private readonly discard: { add: (draftId: string) => Promise<void> };
   private editTimer: ReturnType<typeof setTimeout> | null = null;
   private editing: Promise<void> = Promise.resolve();
   private readonly coverTimers = new Map<
@@ -362,6 +363,10 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     this.names = createBatcher((pages: PagePicture[]) => this.askNames(pages), {
       max: MAX_BACKWORK_NAME_PAGES,
       waitMs: 300,
+    });
+    this.discard = createBatcher((ids: string[]) => this.discardAll(ids), {
+      max: MAX_BACKWORK_DRAFT_BATCH,
+      atOnce: 1,
     });
   }
 
@@ -633,21 +638,21 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       this.publish();
       return;
     }
-    const { draftId } = item;
     this.drop(id);
     this.publish();
-    if (!draftId) return;
-    void (async () => {
-      try {
-        await this.deps.guard();
-        await this.deps.calls().remove(draftId);
-      } catch (error) {
-        if (statusOf(error) === 404) return;
-        this.left.delete(draftId);
-        this.changeLost(error);
-        this.deps.onSaved();
-      }
-    })();
+    if (item.draftId) void this.discard.add(item.draftId);
+  }
+
+  /** Deletes drafts taken off the page. Ones that couldn't be come back. */
+  private async discardAll(draftIds: string[]): Promise<void[]> {
+    try {
+      await this.patiently(() => this.deps.calls().remove(draftIds));
+    } catch (error) {
+      for (const id of draftIds) this.left.delete(id);
+      this.changeLost(error);
+      this.deps.onSaved();
+    }
+    return draftIds.map(() => undefined);
   }
 
   /** Published ones leave; the rest say why they stayed. */
@@ -1024,7 +1029,8 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     const now = this.item(id);
     if (!now) {
       // Taken off the page while it was on its way.
-      await this.deps.calls().remove(draft.id);
+      this.left.add(draft.id);
+      await this.discard.add(draft.id);
       return;
     }
     this.patch(id, { stage: "saved", draftId: draft.id, covered: cover });

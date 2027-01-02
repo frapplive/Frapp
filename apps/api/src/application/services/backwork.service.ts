@@ -821,32 +821,43 @@ export class BackworkService {
   }
 
   /**
-   * Deletes one of the caller's drafts and its file. The row goes first, so a
-   * storage failure leaves an unreachable object rather than a row whose file
-   * is gone (#3526).
+   * Deletes the caller's drafts among `ids` and their files, and answers the
+   * ids that went. An id that isn't the caller's draft (already published,
+   * deleted, someone else's) is left alone. The rows go first, so a storage
+   * failure leaves an unreachable object rather than a row whose file is gone
+   * (#3526).
    */
+  async deleteDrafts(
+    ids: string[],
+    chapterId: string,
+    uploaderId: string,
+  ): Promise<string[]> {
+    const deleted = await this.resourceRepo.deleteDrafts(
+      ids,
+      chapterId,
+      uploaderId,
+    );
+    await mapWithConcurrency(
+      deleted,
+      CONFIRM_CONCURRENCY,
+      ({ id, storage_path }) =>
+        this.deleteFileIfUnused(
+          chapterId,
+          storage_path,
+          `Deleted backwork draft ${id}`,
+        ),
+    );
+    return deleted.map(({ id }) => id);
+  }
+
+  /** `deleteDrafts` for one, which is not found when it isn't the caller's. */
   async deleteDraft(
     id: string,
     chapterId: string,
     uploaderId: string,
   ): Promise<void> {
-    const [draft] = await this.resourceRepo.findDraftsByIds(
-      [id],
-      chapterId,
-      uploaderId,
-    );
-    if (!draft) throw new NotFoundError('Draft not found');
-    const deleted = await this.resourceRepo.deleteDraft(
-      id,
-      chapterId,
-      uploaderId,
-    );
-    if (!deleted) throw new NotFoundError('Draft not found');
-    await this.deleteFileIfUnused(
-      chapterId,
-      draft.storage_path,
-      `Deleted backwork draft ${id}`,
-    );
+    const deleted = await this.deleteDrafts([id], chapterId, uploaderId);
+    if (deleted.length === 0) throw new NotFoundError('Draft not found');
   }
 
   /**

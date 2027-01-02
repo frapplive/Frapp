@@ -378,6 +378,7 @@ Starting a conversation with another chapter is recorded by the service that dec
 | `backwork-files-sorted`     | AI is asked what a batch of files is. `status` is the closed list of how the call ended                                                                                                  | `status`, `count`, `sorted_count`, `unsure_count` |
 | `backwork-names-looked-for` | AI is asked where the names are on scanned pages. `status` as above                                                                                                                      | `status`, `page_count`, `name_count`, `unsure_count` |
 | `backwork-drafts-published` | The drafts table publishes a selection (#5208), counted from the response, so a draft that stayed a draft isn't counted as filed                                                         | `count`, `failed_count`                       |
+| `backwork-drafts-deleted`   | Files saved as drafts are removed on the upload page (#9572), counted from the response                                                                                                  | `count`                                       |
 
 **Recruitment (`rush`)**
 

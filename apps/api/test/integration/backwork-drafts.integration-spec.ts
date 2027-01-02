@@ -155,8 +155,8 @@ describeIntegration(
         }),
       ).resolves.toBeNull();
       await expect(
-        repo.deleteDraft(othersDraftId, chapterId, uploader),
-      ).resolves.toBe(false);
+        repo.deleteDrafts([othersDraftId, publishedId], chapterId, uploader),
+      ).resolves.toEqual([]);
 
       const theirs = await repo.findDrafts(chapterId, otherMember);
       expect(theirs).toHaveLength(1);
@@ -207,10 +207,18 @@ describeIntegration(
       await expect(repo.findDrafts(chapterId, uploader)).resolves.toEqual([]);
     });
 
-    it("deletes the uploader's own draft", async () => {
+    it("deletes only the uploader's own drafts, and answers their files", async () => {
       await expect(
-        repo.deleteDraft(othersDraftId, chapterId, otherMember),
-      ).resolves.toBe(true);
+        repo.deleteDrafts(
+          [othersDraftId, publishedId, randomUUID()],
+          chapterId,
+          otherMember,
+        ),
+      ).resolves.toEqual([
+        { id: othersDraftId, storage_path: expect.stringContaining('/') },
+      ]);
+      const filed = await repo.findByChapter(chapterId);
+      expect(filed.map(({ id }) => id)).toContain(publishedId);
       await expect(repo.findDrafts(chapterId, otherMember)).resolves.toEqual(
         [],
       );

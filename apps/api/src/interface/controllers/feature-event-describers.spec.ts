@@ -348,6 +348,12 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['no response', {}, { count: 0, failed_count: 0 }],
     ],
   },
+  'BackworkController.deleteDrafts': {
+    'backwork-drafts-deleted': [
+      ['two gone', { result: { deleted_ids: ['a', 'b'] } }, { count: 2 }],
+      ['no response', {}, { count: 0 }],
+    ],
+  },
   'ChapterConfigController.patchConfig': {
     'chapter-config-updated': [
       [

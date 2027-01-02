@@ -55,6 +55,7 @@ it("stays in the chapter the upload began in", async () => {
     "POST /v1/backwork/sort": { status: "ok", files: [] },
     "POST /v1/backwork/find-names": { status: "ok", pages: [] },
     "POST /v1/backwork/drafts/{id}/check": row("a"),
+    "POST /v1/backwork/drafts/delete": { deleted_ids: ["a"] },
     "PATCH /v1/backwork/drafts/each": [],
     "GET /v1/backwork/drafts": [],
   });
@@ -66,7 +67,7 @@ it("stays in the chapter the upload began in", async () => {
   await calls.findNames([]);
   await calls.edit([]);
   await calls.check("a");
-  await calls.remove("a");
+  await calls.remove(["a"]);
   await calls.drafts();
   const sent = Object.values(client).flatMap(({ mock }) => mock.calls);
   expect(sent).toHaveLength(8);
@@ -77,16 +78,17 @@ it("keeps the list of drafts as the server answers", async () => {
   const { calls, list, names } = setUp({
     "PATCH /v1/backwork/drafts/each": [row("a", "Exam 1")],
     "POST /v1/backwork/drafts/{id}/check": row("b", "Checked"),
+    "POST /v1/backwork/drafts/delete": { deleted_ids: ["a"] },
   });
   await calls.edit([{ id: "a", fields: { title: "Exam 1" } }]);
   await calls.check("b");
   expect(list()).toEqual([row("a", "Exam 1"), row("b", "Checked")]);
-  await calls.remove("a");
+  await calls.remove(["a"]);
   expect(list()).toEqual([row("b", "Checked")]);
   expect(names()).toEqual([
     ["backwork", "edit-backwork-drafts"],
     ["backwork", "check-backwork-draft"],
-    ["backwork", "delete-backwork-draft"],
+    ["backwork", "delete-backwork-drafts"],
   ]);
 });
 

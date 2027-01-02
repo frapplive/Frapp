@@ -99,6 +99,7 @@ const ROSTER = {
     'AskFeedbackController.clear',
     'AskHistoryDeleteController',
     'BackworkController.deleteDraft',
+    'BackworkController.deleteDrafts',
     'ConnectedAiAppsController',
     'EventExcuseController.withdraw',
     'MeetingDraftController.discard',

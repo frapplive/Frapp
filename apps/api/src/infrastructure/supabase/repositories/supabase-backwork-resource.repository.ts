@@ -323,21 +323,21 @@ export class SupabaseBackworkResourceRepository implements IBackworkResourceRepo
     return data;
   }
 
-  async deleteDraft(
-    id: string,
+  async deleteDrafts(
+    ids: string[],
     chapterId: string,
     uploaderId: string,
-  ): Promise<boolean> {
+  ): Promise<Pick<BackworkResource, 'id' | 'storage_path'>[]> {
     const { data, error } = await this.supabase
       .from('backwork_resources')
       .delete()
-      .eq('id', id)
+      .in('id', ids)
       .eq('chapter_id', chapterId)
       .eq('uploader_id', uploaderId)
       .not('draft_fields', 'is', null)
-      .select('id');
+      .select('id, storage_path');
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).length > 0;
+    return data ?? [];
   }
 
   async countByDepartment(

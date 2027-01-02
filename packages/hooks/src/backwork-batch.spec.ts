@@ -128,7 +128,7 @@ function setUp({
     })),
     edit: vi.fn<BackworkCalls["edit"]>(async () => undefined),
     check: vi.fn<BackworkCalls["check"]>(async () => undefined),
-    remove: vi.fn(async () => undefined),
+    remove: vi.fn<BackworkCalls["remove"]>(async () => undefined),
     drafts: vi.fn(async () => [...server.values()]),
   };
   const deps = {
@@ -299,7 +299,7 @@ describe("a folder on its way in", () => {
     batch.remove(item("a.pdf").id);
     await settle();
     expect(batch.getState().items).toEqual([]);
-    expect(calls.remove).toHaveBeenCalledWith("saved-1");
+    expect(calls.remove).toHaveBeenCalledWith(["saved-1"]);
   });
 });
 
@@ -871,19 +871,40 @@ describe("drafts from before", () => {
         refusal: "Say which copy it is.",
       }),
     ]);
-    expect(calls.remove).toHaveBeenCalledWith("d3");
+    expect(calls.remove).toHaveBeenCalledWith(["d3"]);
   });
 
-  it("come back when removing one fails", async () => {
+  it("go fifty to a call however many are removed, and wait out the limit", async () => {
+    const { batch, calls, deps } = setUp();
+    const all = Array.from({ length: 120 }, (_, at) => draft(`d${at}`));
+    calls.remove.mockRejectedValueOnce(refusal(429));
+    batch.adopt(all);
+    for (const { id } of batch.getState().items) batch.remove(id);
+    expect(batch.getState().items).toEqual([]);
+    await settle();
+    expect(calls.remove.mock.calls.map(([ids]) => ids.length)).toEqual([
+      50, 50, 50, 20,
+    ]);
+    expect(new Set(calls.remove.mock.calls.flatMap(([ids]) => ids)).size).toBe(
+      120,
+    );
+    expect(deps.onChangeLost).not.toHaveBeenCalled();
+    batch.adopt(all);
+    expect(batch.getState().items).toEqual([]);
+  });
+
+  it("come back when removing them fails, and it is said once", async () => {
     const { batch, calls, deps } = setUp();
     calls.remove.mockRejectedValueOnce(refusal(500));
-    batch.adopt([draft("d1")]);
+    batch.adopt([draft("d1"), draft("d2")]);
     batch.remove("draft-d1");
+    batch.remove("draft-d2");
     await settle();
+    expect(calls.remove).toHaveBeenCalledTimes(1);
     expect(deps.onChangeLost).toHaveBeenCalledTimes(1);
     expect(deps.onSaved).toHaveBeenCalledTimes(1);
-    batch.adopt([draft("d1")]);
-    expect(batch.getState().items).toHaveLength(1);
+    batch.adopt([draft("d1"), draft("d2")]);
+    expect(batch.getState().items).toHaveLength(2);
   });
 
   it("never undo a change that is still on its way", () => {

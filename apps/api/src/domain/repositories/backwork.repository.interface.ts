@@ -160,12 +160,12 @@ export interface IBackworkResourceRepository {
     uploaderId: string,
     columns: BackworkPublishedColumns,
   ): Promise<BackworkResource | null>;
-  /** Deletes the row only while it is the uploader's draft; false when it wasn't. */
-  deleteDraft(
-    id: string,
+  /** Deletes the rows that are still the uploader's drafts, and answers those. */
+  deleteDrafts(
+    ids: string[],
     chapterId: string,
     uploaderId: string,
-  ): Promise<boolean>;
+  ): Promise<Pick<BackworkResource, 'id' | 'storage_path'>[]>;
   /** Count of resources still tagged with this department, for the delete guard. */
   countByDepartment(chapterId: string, departmentId: string): Promise<number>;
   /** Count of resources still tagged with this professor, for the delete guard. */

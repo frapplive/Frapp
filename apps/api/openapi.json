@@ -13809,6 +13809,53 @@
         ]
       }
     },
+    "/v1/backwork/drafts/delete": {
+      "post": {
+        "operationId": "BackworkController_deleteDrafts_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBackworkDraftsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteBackworkDraftsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete several of the caller's drafts and their files",
+        "tags": [
+          "Backwork"
+        ]
+      }
+    },
     "/v1/backwork/drafts/{id}/file": {
       "get": {
         "operationId": "BackworkController_draftFileUrl_v1",
@@ -49756,6 +49803,37 @@
         "required": [
           "published",
           "failed"
+        ]
+      },
+      "DeleteBackworkDraftsDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 50,
+            "description": "The caller's drafts. Other ids are left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "DeleteBackworkDraftsResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted_ids": {
+            "description": "The drafts that were deleted. One left out wasn't the caller's draft, or was already gone.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "deleted_ids"
         ]
       },
       "BackworkDraftFileUrlDto": {
