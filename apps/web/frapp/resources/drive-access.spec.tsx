@@ -80,11 +80,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
-import {
-  FrappClientProvider,
-  useGoogleDriveStatus,
-  type SettingsPageView,
-} from "@repo/hooks";
+import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import { CLEAR_SEARCH, nothingMatchesLine } from "@repo/validation";
 import {
   setAddress,
