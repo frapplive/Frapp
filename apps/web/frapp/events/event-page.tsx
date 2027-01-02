@@ -321,8 +321,8 @@ export function EventPage({ eventId }: { eventId: string }) {
     <Pane ref={paneRef} aria-label={title}>
       <PaneHeader
         title={title}
-        // Its ticket says the name large.
-        titleHidden
+        // Its ticket says the name large, once there is one.
+        titleHidden={page.status !== "gone" && page.status !== "error"}
         onLeave={(go) => guard.attempt(go)}
         action={
           page.status === "ready" && draft && !draftHeld ? (

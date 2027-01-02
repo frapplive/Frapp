@@ -827,6 +827,10 @@ describe("the event page", () => {
     state.page = { status: "gone" };
     render(<EventPage eventId="e1" />);
     expect(screen.getByText(/This event isn't available/)).toBeTruthy();
+    // No ticket says the name, so the header does.
+    expect(screen.getByRole("heading", { name: "Event" })).not.toHaveClass(
+      "fr:sr-only",
+    );
   });
 });
 

@@ -61,8 +61,8 @@ export function usePaneFrame(): PaneFrame | null {
 export type OwnPanePlace = "beside" | "over" | "hidden";
 
 /**
- * Where a page puts a pane of its own that opens beside it: a thread, the
- * form of a suggested task. It takes the side from whatever is there, so
+ * Where a page puts a pane of its own that opens beside it: a thread, a
+ * conversation's details. It takes the side from whatever is there, so
  * there are never three. `open` names the one that is open, `null` for none.
  */
 export function useOwnPane(open: string | null): OwnPanePlace {

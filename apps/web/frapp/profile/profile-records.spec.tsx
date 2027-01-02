@@ -325,6 +325,8 @@ describe("a page from the address (3D7, #7439)", () => {
         <p>The page</p>
         <Link href="/profile?open=points">Your points</Link>
         <Link href="/profile?open=service&entry=wait">Your hours</Link>
+        <Link href="/profile">Your Profile</Link>
+        <Link href="/members">Directory</Link>
       </>
     );
     const arrow = () => screen.queryByRole("button", { name: /^Back to/ });
@@ -338,6 +340,17 @@ describe("a page from the address (3D7, #7439)", () => {
       await user.click(screen.getByRole("button", { name: "Close Points" }));
       await waitFor(() => expect(onPage("Points")).toBe(false));
       expect(shown()).toMatchObject({ address: "/chat", over: null });
+    });
+
+    it("has no arrow to a Profile you were on over the page before", async () => {
+      const user = userEvent.setup();
+      open("/chat", links);
+      await user.click(screen.getByRole("link", { name: "Your Profile" }));
+      await user.click(screen.getByRole("link", { name: "Directory" }));
+      await user.click(screen.getByRole("link", { name: "Your points" }));
+      await waitFor(() => expect(onPage("Points")).toBe(true));
+      expect(shown()).toMatchObject({ over: { address: "/members" } });
+      expect(arrow()).toBeNull();
     });
 
     it("has the arrow to that page in a window with one pane", async () => {

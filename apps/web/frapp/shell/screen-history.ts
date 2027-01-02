@@ -310,6 +310,11 @@ export function moveTo(
   changed();
 }
 
+const samePage = (one: string | null, other: Screen | null) =>
+  one === null || other === null
+    ? one === other
+    : partsOf(one).pathname === partsOf(other.address).pathname;
+
 /** The screen whose page is in the pane `key`, or the one opened last. */
 function shownIn(key: string | null): Screen {
   const now = readScreen();
@@ -330,7 +335,10 @@ export function closeIn(key: string | null, changes: AddressChanges): void {
   closeAt(key, addressWith(addressIn(key), changes));
 }
 
-/** The last address the page in the pane `key` was at before that `is` picks. */
+/**
+ * The last address the page in the pane `key` was at before that `is` picks.
+ * A record opened over another page was another visit to it.
+ */
 export function lastAt(
   key: string | null,
   is: (address: string) => boolean,
@@ -339,8 +347,10 @@ export function lastAt(
   const entries = under();
   const at = lastUnder(
     entries,
-    ([address]) =>
-      paneKeyOf({ ...pane, address }) === paneKeyOf(pane) && is(address),
+    ([address, over]) =>
+      paneKeyOf({ ...pane, address }) === paneKeyOf(pane) &&
+      samePage(over, pane.over) &&
+      is(address),
   );
   return entries[at]?.[0];
 }

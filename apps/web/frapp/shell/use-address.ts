@@ -125,7 +125,7 @@ export function useOpenRecord(): OpenRecord | null {
 
 /**
  * The address of the page this one was opened over as it opened, `null` for
- * a place, and for a link from outside, which was pressed on no page of ours.
+ * a place. A link from outside is over its own place.
  */
 export function useOpenedOver(): string | null {
   const screen = useContext(ScreenContext);
