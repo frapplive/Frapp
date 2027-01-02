@@ -504,6 +504,33 @@ describe("the phone's Members and invites", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
+  it("asks before Cancel lets a new field go, and keeps one left by going back", async () => {
+    const typed = (words: string) =>
+      act(async () => control("Name", "onChangeText").onChangeText(words));
+    await draw(<MembersPageScreen view="fields" item="new" />);
+    await typed("Major");
+    await act(async () => tree!.unmount());
+    await draw(<MembersPageScreen view="fields" item="new" />);
+    expect(control("Name", "onChangeText").value).toBe("Major");
+    expect(screenText(tree!)).toContain("Draft restored");
+    await press("Cancel");
+    expect(router.back).not.toHaveBeenCalled();
+    await press("Keep editing");
+    await typed("Major and year");
+    await press("Cancel");
+    await act(async () =>
+      tree!.root
+        .findAll((node) => (node.type as unknown) === "Pressable")
+        .filter((node) => node.props.accessibilityLabel === "Discard")
+        .at(-1)!
+        .props.onPress(),
+    );
+    expect(router.back).toHaveBeenCalledTimes(1);
+    await act(async () => tree!.unmount());
+    await draw(<MembersPageScreen view="fields" item="new" />);
+    expect(control("Name", "onChangeText").value).toBe("");
+  });
+
   it("makes a new field and opens it in its place", async () => {
     state.createField.mockResolvedValue({ id: "f3" });
     await draw(<MembersPageScreen view="fields" item="new" />);

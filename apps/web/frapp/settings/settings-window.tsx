@@ -58,6 +58,7 @@ import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { TwoColumns } from "../ui/two-columns";
 import { useFocusOnReturn, useLayerFocusBack } from "../ui/use-focus-back";
+import { useWindowEscape } from "../ui/pane-frame";
 import { useKeptScroll, useLeftScroll } from "../ui/use-kept-scroll";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
@@ -305,6 +306,7 @@ export function SettingsWindow(props: {
   );
   useFocusOnReturn(frame, place, wasCameBackTo);
   const { leave: close, now, closeTo } = useAddress();
+  const escape = useWindowEscape();
   // A page opened from inside another one has an arrow back to that one. The
   // list and a search open pages of their own, and take no one back.
   const moves = useContext(PageMovesContext);
@@ -408,6 +410,7 @@ export function SettingsWindow(props: {
         <RadixDialog.Content
           ref={takeFrame}
           aria-describedby={undefined}
+          {...escape}
           // What the shell draws over the window (a member's card) isn't part
           // of it, so a press there reads as one outside. Only the dim around
           // the window is.

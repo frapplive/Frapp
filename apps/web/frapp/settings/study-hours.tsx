@@ -416,6 +416,9 @@ function OwedRow({
       title={row.name}
       meta={row.under}
       label={[row.name, row.under, progress.spoken].join(", ")}
+      // Who, and by when, read whole: a narrow window has the figure under them.
+      wrap="whole"
+      trailingFolds
       onOpen={onOpen}
       menu={entries}
       menuLabel={label}

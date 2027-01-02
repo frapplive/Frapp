@@ -30,7 +30,9 @@ export type SavedTextOptions = {
  * calls the control's keys make.
  *
  * - `commit` (Enter, or leaving the control) sends what was typed, trimmed
- *   and once. Text that is what is stored already sends nothing.
+ *   and once. Text that is what is stored already sends nothing. Going away
+ *   with the cursor still in the control (Back, a window that closes) is
+ *   leaving it too, and no blur says so.
  * - A `commit` while a save is out waits for it, and is weighed against what
  *   that save stored: typing the old text back is a change, and is sent.
  *   Typing again before the save lands takes the wait back, so half a word
@@ -64,24 +66,22 @@ export function useSavedText(
   useEffect(() => {
     valueRef.current = value;
   }, [value]);
-  const [problem, setProblemState] = useState<string | null>(null);
-  const problemRef = useRef<string | null>(null);
-  const setProblem = (next: string | null) => {
-    problemRef.current = next;
-    setProblemState(next);
-  };
+  const [problem, setProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useFailureLine(toasts, failure, { track: TRACK });
   const [saved, setSaved] = useState(false);
-  const sending = useRef(false);
+  /** What was typed, as it was sent, while its save is out. */
+  const sending = useRef<string | null>(null);
   const waiting = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   // What the newest render handed in, for a save that waited, and for what is
   // said after the control closed.
-  const latest = useRef({ onSave, check, errorToast: toasts.errorToast });
-  useEffect(() => {
-    latest.current = { onSave, check, errorToast: toasts.errorToast };
+  const latest = useRef({
+    onSave,
+    check,
+    errorToast: toasts.errorToast,
+    leave: () => {},
   });
   const toastLine = (line: string) =>
     latest.current.errorToast({ line, track: TRACK });
@@ -90,10 +90,8 @@ export function useSavedText(
     return () => {
       mounted.current = false;
       if (timer.current) clearTimeout(timer.current);
-      // Closed on what couldn't be sent: its reason goes with the control.
-      if (problemRef.current) {
-        latest.current.errorToast({ line: problemRef.current, track: TRACK });
-      }
+      // What can't be sent takes its reason with it.
+      latest.current.leave();
     };
   }, []);
 
@@ -105,8 +103,8 @@ export function useSavedText(
   const commit = async (base: string, waited = false): Promise<void> => {
     const typed = draftRef.current;
     if (typed === null) return;
-    if (sending.current) {
-      waiting.current = true;
+    if (sending.current !== null) {
+      waiting.current = typed !== sending.current;
       return;
     }
     const next = typed.trim();
@@ -123,10 +121,10 @@ export function useSavedText(
     }
     if (!waited) setFailure(null);
     setSaved(false);
-    sending.current = true;
+    sending.current = typed;
     const over = valueRef.current;
     const result = await latest.current.onSave(next, base);
-    sending.current = false;
+    sending.current = null;
     const untouched = draftRef.current === typed;
     if (!mounted.current) {
       if (result !== true) toastLine(result);
@@ -150,6 +148,14 @@ export function useSavedText(
       await commit(result === true ? next : base, true);
     }
   };
+  useEffect(() => {
+    latest.current = {
+      onSave,
+      check,
+      errorToast: toasts.errorToast,
+      leave: () => void commit(stored),
+    };
+  });
 
   return {
     shown: draft ?? stored,

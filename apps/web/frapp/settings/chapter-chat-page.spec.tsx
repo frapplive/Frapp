@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   modules: {} as Record<string, boolean>,
   setModule: vi.fn(),
   channels: [] as unknown[] | undefined,
+  channelsFailed: false,
+  retryChannels: vi.fn(),
   reports: {} as Record<string, unknown[] | undefined>,
   reportsError: false,
   resolve: vi.fn(),
@@ -76,6 +78,10 @@ vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
   useResolveChatReport: () => ({ mutateAsync: state.resolve }),
   useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
 }));
+vi.mock("@repo/hooks/chapter-channels", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChannelTree: () => channelTree(),
+}));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useChannels: () => ({ data: state.channels }),
@@ -84,6 +90,12 @@ vi.mock("@repo/chat-core/reported-message-reads", () => ({
   reportedMessageTimeline: {},
 }));
 const readNotices = vi.hoisted(() => vi.fn());
+const channelTree = vi.hoisted(() => () => ({
+  loaded: state.channels !== undefined,
+  failed: state.channelsFailed,
+  retry: state.retryChannels,
+  channels: state.channels ?? [],
+}));
 
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -94,10 +106,7 @@ vi.mock("@repo/hooks", async () => {
     ...actual,
     ...chapterChatHookMocks(state, vi.fn),
     useMarkNotificationScreensSeen: readNotices,
-    useChannelTree: () => ({
-      loaded: state.channels !== undefined,
-      channels: state.channels ?? [],
-    }),
+    useChannelTree: () => channelTree(),
   };
 });
 
@@ -143,6 +152,7 @@ describe("Chapter › Chat", () => {
     state.permissions = ["*"];
     state.modules = {};
     state.channels = [GENERAL, ANNOUNCE, AUDIT];
+    state.channelsFailed = false;
     state.reports = { open: [report()] };
     state.reportsError = false;
     state.birthday = null;
@@ -270,6 +280,17 @@ describe("Chapter › Chat", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Chat" }));
     expect(await screen.findByRole("tab", { name: "Chat" })).toBeVisible();
+  });
+
+  it("says a channel that couldn't be read, with Try again", async () => {
+    state.channels = undefined;
+    const { rerender } = render(<ChapterChatPage view="channel" item="c1" />);
+    expect(screen.queryByText("Couldn't load the channels.")).toBeNull();
+    state.channelsFailed = true;
+    rerender(<ChapterChatPage view="channel" item="c1" />);
+    expect(screen.getByText("Couldn't load the channels.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.retryChannels).toHaveBeenCalledTimes(1);
   });
 
   it("opens the channels straight from today's Chat admin address", () => {

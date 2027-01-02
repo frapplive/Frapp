@@ -175,18 +175,36 @@ describe("a question on its way to the server", () => {
     await waitFor(() => expect(form.stored()).toEqual(["Major", "First name"]));
   });
 
-  it("keeps what was typed after it was sent, when the page is left", async () => {
+  it("is saved when its page goes away with the cursor still in it", async () => {
     const form = await setup();
     const page = form.open(MAJOR.id);
     write(page, "Major and year");
     act(() => page.result.current.setTitle("Major, year and hometown"));
     page.unmount();
     await form.answer(true);
-    await waitFor(() => expect(form.stored()).toEqual(["Major and year"]));
+    await form.answer(true);
+    await waitFor(() =>
+      expect(form.stored()).toEqual(["Major, year and hometown"]),
+    );
     expect(said(form.open(MAJOR.id))).toEqual({
       title: "Major, year and hometown",
-      restored: true,
+      restored: false,
     });
+  });
+
+  it("is sent by no page that was only looked at, left unready or discarded", async () => {
+    const form = await setup();
+    const unready = form.open(MAJOR.id);
+    act(() => unready.result.current.setTitle(""));
+    unready.unmount();
+    const looked = form.open(MAJOR.id);
+    expect(said(looked)).toEqual({ title: "", restored: true });
+    looked.unmount();
+    const discarded = form.open(MAJOR.id);
+    act(() => discarded.result.current.setTitle("Major and year"));
+    act(() => discarded.result.current.discard());
+    discarded.unmount();
+    expect(form.sends()).toBe(0);
   });
 
   it("leaves a newer change alone when an older page's save answers", async () => {
@@ -196,7 +214,6 @@ describe("a question on its way to the server", () => {
     first.unmount();
     const second = form.open(MAJOR.id);
     act(() => second.result.current.setTitle("Major, year and hometown"));
-    second.unmount();
     await form.answer(false);
     await waitFor(() => expect(form.tell).toHaveBeenCalled());
     expect(said(form.open(MAJOR.id)).title).toBe("Major, year and hometown");
