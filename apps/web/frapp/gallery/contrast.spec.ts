@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AA_NORMAL } from "@repo/color";
+import { LIST_HEADING_CLASS } from "../shell/list-heading";
 import {
   CONTRAST_EXEMPT,
   CONTRAST_PAIRS,
@@ -122,16 +123,9 @@ describe("every text colour a component uses is measured", () => {
  * pair measures fails here.
  */
 describe("the sidebar's section headings are measured where they sit", () => {
-  const source = readFileSync(
-    path.resolve(__dirname, "../shell/list-heading.tsx"),
-    "utf8",
-  );
-  const classes =
-    /const LIST_HEADING_CLASS =\s*"([^"]+)"/.exec(source)?.[1] ?? "";
   // Its resting colour: a bare `fr:text-<name>` that is neither a type role
   // nor alignment (the hover colour carries a variant prefix).
-  const drawn = classes
-    .split(/\s+/)
+  const drawn = LIST_HEADING_CLASS.split(/\s+/)
     .map((name) => /^fr:text-([a-z0-9-]+)$/.exec(name)?.[1])
     .find(
       (name): name is string =>

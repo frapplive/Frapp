@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   DIRECTORY_WORDS,
   MEMBERS_PAGE_WORDS,
@@ -160,16 +153,12 @@ export function OrderView({
   }, [sections]);
   const classCount = sections.filter((s) => s.entry).length;
 
-  const refocus = useRefocus();
   const remove = useClassRemoval(dir);
   const [renaming, setRenaming] = useState<PledgeClass | null>(null);
 
   async function dropRow(row: DirectoryRow, to: Section, at: number) {
-    if (refuseOffline()) return;
-    const userId = row.member.user_id;
     try {
-      const undo = await dir.order.drop(userId, to.key, at);
-      refocus(userId);
+      const undo = await dir.order.drop(row.member.user_id, to.key, at);
       if (!undo) return;
       toast({
         line: ORDER_VIEW_WORDS.moved(row.name),
@@ -194,22 +183,30 @@ export function OrderView({
     }
   }
 
-  function shiftClassTo(section: Section, to: number) {
-    if (!section.entry || refuseOffline()) return;
+  /** False when the class can't go there, or is there already. */
+  function shiftClassTo(section: Section, to: number): boolean {
+    if (!section.entry || refuseOffline()) return false;
     const from = classOrder.classes.findIndex((c) => c.id === section.key);
     if (from < 0 || to < 0 || to >= classOrder.classes.length || to === from) {
-      return;
+      return false;
     }
     classOrder.move(from, to);
-    refocus(`class:${section.key}`);
+    return true;
   }
 
+  const waiting = !draggable || dir.order.saving || classOrder.saving;
   const sortable = useDragList({
-    count: items.length,
-    disabled: !draggable || dir.order.saving || classOrder.saving,
+    list: "Directory order",
+    rows: items.map((item) => ({
+      key:
+        item.kind === "head"
+          ? `class:${item.section.key}`
+          : item.row.member.user_id,
+    })),
+    disabled: waiting,
     onMove: (from, to) => {
       const item = items[from];
-      if (!item) return;
+      if (!item) return false;
       const drop = orderViewDrop(
         items.map((each) =>
           each.kind === "head"
@@ -219,15 +216,12 @@ export function OrderView({
         from,
         to,
       );
-      if (!drop) return;
-      if (drop.kind === "class") {
-        if (item.kind === "head") shiftClassTo(item.section, drop.place);
-        return;
-      }
+      if (!drop) return false;
+      if (drop.kind === "class")
+        return item.kind === "head" && shiftClassTo(item.section, drop.place);
       const target = sections.find((each) => each.entry?.id === drop.classId);
-      if (item.kind === "row" && target) {
-        void dropRow(item.row, target, drop.index);
-      }
+      if (item.kind !== "row" || !target || refuseOffline()) return false;
+      void dropRow(item.row, target, drop.index);
     },
   });
 
@@ -235,15 +229,14 @@ export function OrderView({
   function headKeys(
     event: KeyboardEvent<HTMLButtonElement>,
     section: Section,
-    fallback: (event: KeyboardEvent<HTMLElement>) => void,
+    index: number,
   ) {
-    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      const from = classOrder.classes.findIndex((c) => c.id === section.key);
-      shiftClassTo(section, from + (event.key === "ArrowUp" ? -1 : 1));
-      return;
-    }
-    fallback(event);
+    const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (by === 0) return;
+    event.preventDefault();
+    if (waiting) return;
+    const from = classOrder.classes.findIndex((c) => c.id === section.key);
+    sortable.stepped(index, shiftClassTo(section, from + by));
   }
 
   return (
@@ -272,10 +265,7 @@ export function OrderView({
                 <button
                   type="button"
                   {...headGrip}
-                  data-order-grip={`class:${section.key}`}
-                  onKeyDown={(event) =>
-                    headKeys(event, section, headGrip.onKeyDown)
-                  }
+                  onKeyDown={(event) => headKeys(event, section, headIndex)}
                   className={ORDER_GRIP_CLASS}
                 >
                   <Symbol name="grip" size="small" />
@@ -340,7 +330,6 @@ export function OrderView({
                             <button
                               type="button"
                               {...handle}
-                              data-order-grip={row.member.user_id}
                               className={cn(
                                 ORDER_GRIP_CLASS,
                                 "fr:relative fr:z-sticky",
@@ -410,26 +399,6 @@ function classMenu(
       onSelect: () => on.remove(entry),
     },
   ];
-}
-
-/** Puts the focus back on a moved row's or class's grip once the list has redrawn. */
-function useRefocus(): (key: string) => void {
-  const frame = useRef(0);
-  useEffect(() => {
-    const pending = frame;
-    return () => cancelAnimationFrame(pending.current);
-  }, []);
-  return (key: string) => {
-    if (!document.activeElement?.hasAttribute("data-order-grip")) return;
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      for (const grip of document.querySelectorAll<HTMLElement>(
-        "[data-order-grip]",
-      )) {
-        if (grip.dataset.orderGrip === key) grip.focus();
-      }
-    });
-  };
 }
 
 /** The list's last line: a new class goes at the end, the newest. */

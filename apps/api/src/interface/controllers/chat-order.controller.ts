@@ -11,6 +11,10 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import {
+  FeatureEvent,
+  type FeatureEventInput,
+} from '../decorators/feature-event.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import { CurrentChapterId } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -22,7 +26,7 @@ import {
 
 /**
  * The chapter's channel and category order (owner, 2026-11-11), written by an
- * officer dragging rows in the web rail. Under the `channels` prefix beside
+ * officer dragging rows on web or the phone. Under the `channels` prefix beside
  * `ChatController`, in a class of its own so that controller's busy file
  * doesn't grow. No route here can be shadowed by `ChatController`: it declares
  * no single-segment `PUT :id` and no `PUT :id/order`. Guard chain as
@@ -44,6 +48,12 @@ export class ChatOrderController {
     summary: "Set one section's channel order, moving channels into it",
   })
   @ApiOkResponse({ type: ReorderResponseDto })
+  @FeatureEvent(
+    'channels-arranged',
+    ({ body }: FeatureEventInput<ReorderChannelsDto>) => ({
+      count: body.channel_ids.length,
+    }),
+  )
   async reorderChannels(
     @CurrentChapterId() chapterId: string,
     @Body() dto: ReorderChannelsDto,
@@ -59,6 +69,12 @@ export class ChatOrderController {
   @Put('categories/order')
   @ApiOperation({ summary: "Set the chapter's category order" })
   @ApiOkResponse({ type: ReorderResponseDto })
+  @FeatureEvent(
+    'categories-arranged',
+    ({ body }: FeatureEventInput<ReorderCategoriesDto>) => ({
+      count: body.category_ids.length,
+    }),
+  )
   async reorderCategories(
     @CurrentChapterId() chapterId: string,
     @Body() dto: ReorderCategoriesDto,

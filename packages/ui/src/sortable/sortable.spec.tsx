@@ -1,5 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { AccessibilityInfo } from "react-native";
+import {
+  type FrameInfo,
+  measure,
+  scrollTo,
+  useFrameCallback,
+} from "react-native-reanimated";
 import { act, type ReactTestInstance } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -9,6 +15,10 @@ import {
   partsOnWeb,
   words,
 } from "../../testing/parts";
+import {
+  type DragScroll,
+  DragScrollProvider,
+} from "../drag-scroll/drag-scroll.phone";
 import { selectionHaptic } from "../haptics/haptics.phone";
 import { ScrollLockProvider } from "../scroll-lock/scroll-lock.phone";
 import { sortableLook } from "./sortable.look";
@@ -33,9 +43,13 @@ vi.mock("../menu/menu.phone", () => ({
     node: null,
   }),
 }));
+const recorded = vi.hoisted(() => vi.fn());
+vi.mock("@repo/observability/identified-posthog", () => ({
+  captureUiEvent: recorded,
+}));
 // A drag needs a finger: a spec runs what it was given.
 vi.mock("react-native-gesture-handler", () => {
-  type Call = (event?: { translationY: number }) => void;
+  type Call = (event?: object, done?: boolean) => void;
   const pan = () => {
     const calls: Record<string, Call> = {};
     const it = new Proxy(calls, {
@@ -112,16 +126,12 @@ it("holds a row by the handle at its end", () => {
 /** Web's drag and its focus need a page: `sortable.spec.tsx` in the web app. */
 describe("moving a row on the phone", () => {
   const said = vi.spyOn(AccessibilityInfo, "announceForAccessibility");
-  let frames: (() => void)[] = [];
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
     said.mockImplementation(() => {});
-    frames = [];
-    vi.stubGlobal("requestAnimationFrame", (run: () => void) =>
-      frames.push(run),
-    );
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.useRealTimers());
 
   const listed = (more: object = {}) => {
     const onMove = vi.fn();
@@ -149,12 +159,20 @@ describe("moving a row on the phone", () => {
   const gestureOf = (list: ReactTestInstance, at: number) =>
     list.findAll(({ type }) => (type as unknown) === "GestureDetector")[at]!
       .props.gesture.calls;
-  const drag = (list: ReactTestInstance, at: number, by: number) => {
-    const calls = gestureOf(list, at);
-    calls.onBegin();
-    calls.onUpdate({ translationY: by });
-    act(() => calls.onFinalize());
+  const hold = (list: ReactTestInstance, at: number, by: number) => {
+    act(() => gestureOf(list, at).onBegin({ absoluteY: 0 }));
+    act(() =>
+      gestureOf(list, at).onUpdate({ translationY: by, absoluteY: by }),
+    );
   };
+  const letGo = (list: ReactTestInstance, at: number, done = true) =>
+    act(() => gestureOf(list, at).onFinalize({}, done));
+  const drag = (list: ReactTestInstance, at: number, by: number) => {
+    hold(list, at, by);
+    letGo(list, at);
+  };
+  const outcomes = () =>
+    recorded.mock.calls.map(([name, facts]) => [name, facts]);
   const measured = (rows: ReactTestInstance[]) =>
     rows.forEach((row, index) =>
       row.props.onLayout({
@@ -191,9 +209,14 @@ describe("moving a row on the phone", () => {
     measured(rowsOf(list));
     drag(list, 0, 110);
     expect(lock.mock.calls).toEqual([[true], [false]]);
-    frames.forEach((run) => run());
     expect(selectionHaptic).toHaveBeenCalledTimes(1);
     expect(said).toHaveBeenCalledWith("Formal moves, 3 of 3");
+    expect(outcomes()).toEqual([
+      [
+        "reorder-ended",
+        { list: "Agenda items", what: "row", how: "drag", outcome: "moved" },
+      ],
+    ]);
   });
 
   it("gives the screen its scrolling back when a held list goes", () => {
@@ -210,18 +233,63 @@ describe("moving a row on the phone", () => {
       );
     };
     const list = draw(Page, {});
-    gestureOf(list, 0).onBegin();
+    const finger = gestureOf(list, 0);
+    hold(list, 0, 110);
     act(() => hide());
     expect(lock.mock.calls).toEqual([[true], [false]]);
+    act(() => finger.onFinalize({}, true));
+    expect(rows.onMove).not.toHaveBeenCalled();
+  });
+
+  it("moves nothing when the phone takes the finger away", () => {
+    const { list, onMove, rows } = listed();
+    measured(rows);
+    hold(list, 0, 110);
+    letGo(list, 0, false);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(outcomes()[0]![1]).toMatchObject({ outcome: "cancelled" });
+  });
+
+  it("lets a row go when someone else changes the list under it", () => {
+    const onMove = vi.fn();
+    let change = () => {};
+    const Agenda = () => {
+      const [rows, setRows] = useState(ROWS);
+      change = () => setRows(ROWS.slice(1));
+      return (
+        <PhoneList label="Agenda items" rows={rows} movable onMove={onMove} />
+      );
+    };
+    const list = draw(Agenda, {});
+    measured(rowsOf(list));
+    hold(list, 1, 60);
+    act(() => change());
+    letGo(list, 1);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(outcomes()).toHaveLength(1);
+    expect(outcomes()[0]![1]).toMatchObject({ outcome: "list-changed" });
+  });
+
+  it("holds one row at a time", () => {
+    const { list, onMove, rows } = listed();
+    measured(rows);
+    hold(list, 0, 20);
+    hold(list, 2, -110);
+    letGo(list, 2);
+    expect(onMove).not.toHaveBeenCalled();
+    act(() => gestureOf(list, 0).onUpdate({ translationY: 110 }));
+    letGo(list, 0);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(0, 2);
   });
 
   it("says nothing of a drop the list refused", () => {
     const { list, rows } = listed();
     measured(rows);
     drag(list, 2, -60);
-    frames.forEach((run) => run());
+    act(() => void vi.runAllTimers());
     expect(selectionHaptic).not.toHaveBeenCalled();
     expect(said).not.toHaveBeenCalled();
+    expect(outcomes()[0]![1]).toMatchObject({ outcome: "refused" });
   });
 
   it("moves one place by a screen reader, past neither end", () => {
@@ -244,6 +312,154 @@ describe("moving a row on the phone", () => {
     );
     expect(onMove).toHaveBeenCalledWith(1, 0);
     expect(said).toHaveBeenCalledWith("A second washer, 1 of 3");
+  });
+
+  describe("a heading with its rows", () => {
+    // Officers [president treasurer] Members [pledges] Archive []
+    const GROUPS = [
+      "Officers",
+      "president",
+      "treasurer",
+      "Members",
+      "pledges",
+      "Archive",
+    ].map((title) => ({
+      key: title,
+      label: title,
+      title,
+      heading: /^[A-Z]/.test(title),
+    }));
+    const grouped = (more: object = {}) => {
+      const onMoveGroup = vi.fn();
+      const made = listed({ rows: GROUPS, onMoveGroup, ...more });
+      measured(made.rows);
+      return { ...made, onMoveGroup };
+    };
+    const opacities = (list: ReactTestInstance) =>
+      rowsOf(list).map(
+        ({ props }) => Object.assign({}, ...props.style.flat()).opacity,
+      );
+
+    it("folds only the group held, and says how many go with it", () => {
+      const { list } = grouped();
+      hold(list, 0, 3);
+      expect(opacities(list)).toEqual([1, 1, 1, 1, 1, 1]);
+      act(() => gestureOf(list, 0).onUpdate({ translationY: 20 }));
+      expect(opacities(list)).toEqual([1, 0, 0, 1, 1, 1]);
+      expect(words(list).join(" ")).toMatch(/Officers\s+2 president/);
+      letGo(list, 0);
+      expect(words(list).join(" ")).not.toMatch(/2/);
+    });
+
+    it("moves the group to its place among the headings", () => {
+      const { list, onMove, onMoveGroup } = grouped();
+      drag(list, 0, 104);
+      expect(onMoveGroup).toHaveBeenCalledExactlyOnceWith(0, 1);
+      expect(onMove).not.toHaveBeenCalled();
+    });
+
+    describe("on a screen that scrolls", () => {
+      const scrollBy = vi.fn();
+      const view = { current: { scrollTo: scrollBy } };
+      /** The list starts at the top of a screen that shows 200 of it. */
+      const Screen = ({ keys = GROUPS }: { keys?: typeof GROUPS }) => (
+        <DragScrollProvider
+          value={
+            {
+              view,
+              y: { get: () => 0 },
+              top: 0,
+              bottom: 0,
+            } as unknown as DragScroll
+          }
+        >
+          <PhoneList
+            label="Officers"
+            rows={keys}
+            movable
+            onMove={vi.fn()}
+            onMoveGroup={onMoveGroup}
+          />
+        </DragScrollProvider>
+      );
+      const onMoveGroup = vi.fn();
+      beforeEach(() => {
+        vi.mocked(measure).mockReturnValue({
+          x: 0,
+          y: 0,
+          width: 300,
+          height: 200,
+          pageX: 0,
+          pageY: 0,
+        });
+      });
+      afterEach(() => void vi.mocked(measure).mockReturnValue(null));
+      /** So many of the screen's frames go by. */
+      const frames = (count: number) => {
+        const [frame] = vi.mocked(useFrameCallback).mock.lastCall!;
+        for (let at = 0; at < count; at += 1)
+          frame({ timeSincePreviousFrame: 16 } as FrameInfo);
+      };
+      const reached = () => vi.mocked(scrollTo).mock.lastCall?.[2] ?? 0;
+
+      it("scrolls it while held near the foot, as far as the last place", () => {
+        const list = draw(Screen, {});
+        measured(rowsOf(list));
+        frames(10);
+        expect(scrollTo).not.toHaveBeenCalled();
+        hold(list, 0, 195);
+        frames(4);
+        const soon = reached();
+        expect(soon).toBeGreaterThan(0);
+        frames(300);
+        const end = reached();
+        expect(end).toBeGreaterThan(soon);
+        expect(end).toBeLessThan(GROUPS.length * 52);
+        frames(50);
+        expect(reached()).toBe(end);
+        letGo(list, 0);
+        expect(onMoveGroup).toHaveBeenCalledExactlyOnceWith(0, 2);
+      });
+
+      it("scrolls just enough to show the group it dropped", () => {
+        let move = () => {};
+        const Moving = () => {
+          const [keys, setKeys] = useState(GROUPS);
+          move = () =>
+            setKeys([...GROUPS.slice(3, 5), ...GROUPS.slice(0, 3), GROUPS[5]!]);
+          return <Screen keys={keys} />;
+        };
+        const list = draw(Moving, {});
+        measured(rowsOf(list));
+        drag(list, 0, 104);
+        expect(scrollBy).not.toHaveBeenCalled();
+        act(() => move());
+        // Its last row, the fifth, ends at the foot of what shows.
+        const [{ y }] = scrollBy.mock.lastCall as [{ y: number }];
+        expect(y).toBeGreaterThanOrEqual(5 * 52 - 200);
+        expect(y).toBeLessThan(2 * 52);
+      });
+    });
+
+    it("stays behind a heading that is fixed", () => {
+      const rows = GROUPS.map((row, at) =>
+        at ? row : { ...row, fixed: true },
+      );
+      const { list, onMoveGroup } = grouped({ rows });
+      // The first grip is the president's: Officers has none.
+      drag(list, 2, -500);
+      expect(onMoveGroup).not.toHaveBeenCalled();
+      drag(list, 4, -500);
+      expect(onMoveGroup).toHaveBeenCalledExactlyOnceWith(5, 0);
+    });
+
+    it("moves a heading alone in a list that keeps no groups", () => {
+      const { list, onMove } = grouped({ onMoveGroup: undefined });
+      hold(list, 0, 60);
+      expect(opacities(list)).toEqual([1, 1, 1, 1, 1, 1]);
+      letGo(list, 0);
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(0, 1);
+    });
   });
 
   it("offers no move while a write is out", () => {

@@ -28,6 +28,12 @@ export type ToastMessage = {
   /** What happened, in a few words. No full stop needed for one word. */
   line: string;
   /**
+   * What a screen reader hears in place of the line, when more happened than
+   * the line says: where a moved channel landed. For a toast with an action;
+   * web reads any other out as it is drawn.
+   */
+  spoken?: string;
+  /**
    * The name it is recorded under when it shows (#8313), when the line is
    * built at runtime (a member's name, a reason). Fixed wording needs none:
    * the line is the name (`press-name`).

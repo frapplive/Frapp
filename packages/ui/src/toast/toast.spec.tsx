@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -66,6 +67,21 @@ it("is still showing, once, when the root that drew it is drawn again", () => {
   expect(said).toContain("Couldn't react");
   act(() => first.unmount());
   expect(words(draw(WebToaster, {}))).toEqual(said);
+});
+
+it("tells a screen reader more than its line says", () => {
+  const said = vi.spyOn(AccessibilityInfo, "announceForAccessibility");
+  const action = { label: "Undo", onAction: () => {} };
+  toast({ line: "Moved Exec", spoken: "Exec moved to 2 of 3", action });
+  const web = draw(WebToaster, {});
+  const heard = web.find(({ props }) => props.altText !== undefined);
+  expect(heard.props.altText).toMatch(/^Exec moved to 2 of 3/);
+  const phone = draw(PhoneToaster, {});
+  expect(said).toHaveBeenCalledExactlyOnceWith(heard.props.altText);
+  for (const drawn of [web, phone]) {
+    expect(words(drawn).join(" ")).toContain("Moved Exec");
+    expect(words(drawn).join(" ")).not.toContain("2 of 3");
+  }
 });
 
 it("narrows with the window, and breaks its line before what can be done", () => {

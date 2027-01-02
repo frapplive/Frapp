@@ -70,6 +70,8 @@ export type Notice = {
 
 type SaysToast = (message: {
   line: string;
+  /** What a screen reader hears in its place. */
+  spoken?: string;
   track?: string;
   action?: Notice["action"];
   retry?: () => void;
