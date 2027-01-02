@@ -36,10 +36,10 @@ const lineCrowded = vi.hoisted(() => ({ current: false }));
 const squeezed = vi.hoisted(() => ({ current: false }));
 /** What a header still cuts: its name or its action, a count of folds until it is whole. */
 const cuts = vi.hoisted(() => ({ line: false, name: 0, action: 0 }));
-/** Whether it is on screen, where its widths say something. */
-const inSight = vi.hoisted(() => ({ current: true }));
+/** How wide it stands this moment: as it is measured, unless a test says. */
+const now = vi.hoisted(() => ({ current: null as number | null }));
 vi.mock("./header-fit", () => ({
-  laidOut: () => inSight.current,
+  widthNow: () => now.current ?? width.current ?? 1,
   titleCrowded: () => crowded.current || overflows.current || cuts.name-- > 0,
   rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
@@ -58,7 +58,7 @@ afterEach(() => {
   crowded.current = false;
   lineCrowded.current = false;
   squeezed.current = false;
-  inSight.current = true;
+  now.current = null;
   cuts.line = false;
   cuts.name = 0;
   cuts.action = 0;
@@ -1018,13 +1018,26 @@ describe("a pane header's meta links", () => {
   it("stay in the line while the page is out of sight, where nothing has a width, and are measured once it is back", () => {
     width.current = 1100;
     const { rerender } = render(header());
-    inSight.current = false;
+    now.current = 0;
     lineCrowded.current = true;
     rerender(header());
     expect(screen.getByRole("button", { name: "2 joined" })).toBeVisible();
-    inSight.current = true;
+    now.current = null;
     rerender(header());
     expect(screen.queryByRole("button", { name: "2 joined" })).toBeNull();
+  });
+
+  it("come back after a record beside the page is left, though they folded before its width was said", () => {
+    width.current = 1100;
+    const { rerender } = render(header());
+    now.current = 758;
+    lineCrowded.current = true;
+    rerender(header());
+    expect(screen.queryByRole("button", { name: "2 joined" })).toBeNull();
+    now.current = null;
+    lineCrowded.current = false;
+    rerender(header());
+    expect(screen.getByRole("button", { name: "2 joined" })).toBeVisible();
   });
 
   it("fold the search, then the main action, then the count, for a title with no more room", () => {

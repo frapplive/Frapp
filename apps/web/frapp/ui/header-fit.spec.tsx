@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { size } from "@repo/theme/tokens";
 import { Button } from "@repo/ui/web/button";
 import {
-  laidOut,
   metaLineCrowded,
   searchSqueezed,
   titleCrowded,
+  widthNow,
   wordsCut,
 } from "./header-fit";
 
@@ -94,13 +94,13 @@ describe("a header's actions", () => {
 });
 
 describe("a header out of sight", () => {
-  it("is not laid out, so nothing in it is read as short of room", () => {
+  it("has no width, so nothing in it is read as short of room", () => {
     const { container } = render(<header />);
     const header = container.querySelector("header")!;
-    expect(laidOut(header)).toBe(false);
+    expect(widthNow(header)).toBe(0);
+    expect(widthNow(null)).toBe(0);
     Object.defineProperty(header, "clientWidth", { value: 1134 });
-    expect(laidOut(header)).toBe(true);
-    expect(laidOut(null)).toBe(false);
+    expect(widthNow(header)).toBe(1134);
   });
 });
 

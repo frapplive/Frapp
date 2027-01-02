@@ -11,12 +11,12 @@ import {
 } from "react";
 import { useElementWidth } from "./element-width";
 import {
-  laidOut,
   lineCut,
   metaLineCrowded,
   rowOverflows,
   searchSqueezed,
   titleCrowded,
+  widthNow,
   wordsCut,
 } from "./header-fit";
 import { size, space } from "@repo/theme/tokens";
@@ -265,8 +265,12 @@ function useTray({
   // pass folds one more thing, or gives one back at a width it wasn't taken at.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    // Not `width`, which comes a moment later: as a record opens beside the
+    // page, a fold would be kept for the room from before it, and never given
+    // back.
+    const at = widthNow(header.current);
     // It is drawn again once it is back in sight, and measured then.
-    if (!laidOut(header.current)) return;
+    if (at === 0) return;
     const reshaped = measuredShape.current !== shape;
     measuredShape.current = shape;
     const next = ((): readonly Step[] => {
@@ -274,7 +278,6 @@ function useTray({
       // nothing folded there is nothing to give back, so a slot that came late
       // is measured now: no later pass would.
       if (reshaped && steps.length > 0) return [];
-      const at = width ?? 0;
       const last = steps.at(-1);
       // Wider than where the last step was taken: give it back, and the
       // row is measured again on the next pass.

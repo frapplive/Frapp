@@ -39,11 +39,12 @@ export const wordsCut = (slot: HTMLElement | null): boolean =>
   slot !== null && [...slot.querySelectorAll("span")].some(isCut);
 
 /**
- * Whether the header is laid out at all. Out of sight, under what was opened
- * over its page, every width in it is 0, which says nothing of its room.
+ * How wide the header stands this moment, which its observer says only after
+ * the page is drawn. 0 is a header out of sight, under what was opened over
+ * its page: every width in it is 0, which says nothing of its room.
  */
-export const laidOut = (header: HTMLElement | null): boolean =>
-  header !== null && header.clientWidth > 0;
+export const widthNow = (header: HTMLElement | null): number =>
+  header?.clientWidth ?? 0;
 
 /** Whether the quiet words beside a name at the side don't fit. */
 export const lineCut = (line: HTMLElement): boolean =>
