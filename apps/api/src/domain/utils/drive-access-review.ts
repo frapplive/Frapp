@@ -69,6 +69,8 @@ export interface DriveReviewLosing {
   kind: 'member' | 'role' | 'account' | 'group' | 'domain' | 'link';
   user_id: string | null;
   role_id: string | null;
+  /** The role whose email it is. */
+  role_name: string | null;
   /** The address Google has; null for a link, and when Google names none. */
   address: string | null;
   /** They lose the connected folder and everything in it. */
@@ -166,6 +168,7 @@ function losing(
       kind: owner ? (owner.userId ? 'member' : 'role') : KINDS[entry.type],
       user_id: owner?.userId ?? null,
       role_id: owner?.userId ? null : (owner?.roleId ?? null),
+      role_name: owner?.userId ? null : (owner?.roleName ?? null),
       address: entry.address,
       every_folder: folders.every,
       folders: folders.list,

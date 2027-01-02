@@ -167,6 +167,16 @@ export const UI_EVENTS = {
    */
   "contact-email": ["action", "ok"],
   /**
+   * The email a role keeps (#6598): `action` is `send`, `confirm` or `remove`,
+   * as for a member's own. Never the address or the role.
+   */
+  "role-email": ["action", "ok"],
+  /**
+   * Access in Google Drive following Frapp (#6598): `action` is `review` (asked
+   * who would lose access), `on` or `off`. Who they were is never sent.
+   */
+  "drive-access": ["action", "ok"],
+  /**
    * A school email being proved: `action` is `send` or `confirm` for its code,
    * or `sign-in` when the address they signed in with proved it. Never the
    * address.

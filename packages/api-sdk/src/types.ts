@@ -23158,6 +23158,7 @@ export interface components {
              * @description The role whose email it is
              */
             role_id: string | null;
+            role_name: string | null;
             /** @description The address Google lists; null for a link */
             address: string | null;
             /** @description Loses every folder */

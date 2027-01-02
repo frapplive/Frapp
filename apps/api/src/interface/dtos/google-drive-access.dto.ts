@@ -85,6 +85,8 @@ export class GoogleDriveAccessLosingDto {
     description: 'The role whose email it is',
   })
   role_id: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  role_name: string | null;
   @ApiProperty({
     type: String,
     nullable: true,
