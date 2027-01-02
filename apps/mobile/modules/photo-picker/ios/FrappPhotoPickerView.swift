@@ -53,6 +53,10 @@ final class FrappPhotoPickerView: ExpoView, PHPickerViewControllerDelegate {
     }
   }
 
+  // The picker is given its new size here and not by autoresizing, which is
+  // sooner: it has to be told of its bars first (`applyProps`). Made smaller
+  // first, it kept the room of the bars it no longer showed while its
+  // first-time note was up, an empty band over the photos.
   override func layoutSubviews() {
     super.layoutSubviews()
     picker?.view.frame = bounds
@@ -79,7 +83,7 @@ final class FrappPhotoPickerView: ExpoView, PHPickerViewControllerDelegate {
     parent.addChild(picker)
     if picker.view.superview !== self {
       picker.view.frame = bounds
-      picker.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      picker.view.autoresizingMask = []
       addSubview(picker.view)
     }
     picker.didMove(toParent: parent)
