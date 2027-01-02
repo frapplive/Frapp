@@ -1,5 +1,6 @@
 import type { OpensAt } from "@repo/ui/web/page-move";
 import {
+  isChat,
   isLevel,
   isUnderPlace,
   opensInPlaceOf,
@@ -46,6 +47,11 @@ export type Screen = {
    * over nothing, has that page in `from`.
    */
   beside?: boolean;
+  /**
+   * It was opened at a part of the page that is under the one it is over too:
+   * back at that page, the two are again as they were.
+   */
+  part?: boolean;
   /** What it was called when something opened over it, for that one's arrow. */
   title?: string;
 };
@@ -94,6 +100,19 @@ export function landsAs(address: string): Screen {
       // A link opens the thing itself, in its own place: nothing at its side.
       return { address, size: "middle", over, alone: true };
   }
+}
+
+/** What the arrow of `screen` goes back to, `null` for a place. */
+export const backOf = (screen: Screen): Screen | null =>
+  screen.from ?? screen.over;
+
+/**
+ * The page that arrow is named for: the one it goes back to. Of two that are
+ * there again, it is the one it was pressed in.
+ */
+export function namedFor(screen: Screen, single: boolean): Screen | null {
+  const back = backOf(screen);
+  return screen.beside && !single ? (screen.over ?? back?.over ?? null) : back;
 }
 
 /** The page at the bottom, whose sidebar row is lit. */
@@ -150,6 +169,9 @@ export type ShownPane = {
  * The panes of a screen, the page first and what is over it last. The page
  * stays drawn while it has no room, so it is there again as it was. `single`:
  * there is room for one (a narrow window, or Frapp Intelligence at the side).
+ *
+ * Chat says which conversation it is, and so its name and its row, only once
+ * it is drawn. A link that opens two pages over it draws it out of sight.
  */
 export function panesOf(screen: Screen, single: boolean): ShownPane[] {
   const shown = underWindow(screen);
@@ -159,34 +181,40 @@ export function panesOf(screen: Screen, single: boolean): ShownPane[] {
     spot,
   });
   if (!shown.over) return [pane(shown, "middle")];
-  if (single || shown.size === "full" || shown.alone) {
-    return [pane(shown.over, "hidden"), pane(shown, "middle")];
-  }
-  return shown.size === "side"
-    ? [pane(shown.over, "middle"), pane(shown, "side")]
-    : [pane(shown.over, "side"), pane(shown, "middle")];
+  const placed: ShownPane[] =
+    single || shown.size === "full" || shown.alone
+      ? [pane(shown.over, "hidden"), pane(shown, "middle")]
+      : shown.size === "side"
+        ? [pane(shown.over, "middle"), pane(shown, "side")]
+        : [pane(shown.over, "side"), pane(shown, "middle")];
+  const beneath = shown.over.over;
+  return beneath && !beneath.title && isChat(beneath.address)
+    ? [pane(beneath, "hidden"), ...placed]
+    : placed;
+}
+
+/** `screen` with the page in the pane `key` at another address. */
+function movedIn(screen: Screen, key: string, address: string): Screen {
+  if (paneKeyOf(screen) === key) return { ...screen, address };
+  return screen.over
+    ? { ...screen, over: movedIn(screen.over, key, address) }
+    : screen;
 }
 
 /**
- * `screen` with the page in the pane `key` at another address. One that two
- * panes of the chain are then both at is the lower of them, with what was
- * opened over it: a meeting's people, back at the meeting its minutes are
- * open beside.
+ * The same, as it is gone back to there. A part of a page (a meeting's people)
+ * opened over the minutes that are open over that page is then done with, and
+ * the two are as they were.
  */
 export function withAddressIn(
   screen: Screen,
   key: string,
   address: string,
 ): Screen {
-  if (paneKeyOf(screen) === key) {
-    const beneath = screen.over?.over;
-    return beneath?.address === address && paneKeyOf(beneath) === key
-      ? screen.over!
-      : { ...screen, address };
-  }
-  return screen.over
-    ? { ...screen, over: withAddressIn(screen.over, key, address) }
-    : screen;
+  const beneath = screen.part && paneKeyOf(screen) === key && screen.over?.over;
+  return beneath && beneath.address === address && paneKeyOf(beneath) === key
+    ? screen.over!
+    : movedIn(screen, key, address);
 }
 
 /**
@@ -252,6 +280,11 @@ export function toPlace(now: Screen, address: string): Move | null {
  * page is a step on: Back shows the two again. Another part of the page at the
  * side (who was there, from a meeting's minutes) opens over both, so that page
  * is still what the one in the middle goes back to.
+ *
+ * What takes the middle stays too where the page it is over is out of sight,
+ * with room for one or with the middle to itself: something to check on that
+ * page, or anywhere else in it, opens over the one in the middle, and is gone
+ * back from to it. A page under something that was only checked comes back.
  */
 export function opened(
   now: Screen,
@@ -267,10 +300,13 @@ export function opened(
     at && record && isLevel(record.kind)
       ? recordAt(screen.address)?.key === record.key
       : keyAt(screen, address) === paneKeyOf(screen);
+  // With room for one, the page a part was opened over is out of sight, so
+  // that page is shown, and not what is between them.
+  const goneTo = single ? movedIn : withAddressIn;
   const moved = (screen: Screen): Move | null =>
     screen.address === address
       ? null
-      : { to: withAddressIn(now, paneKeyOf(screen), address) };
+      : { to: goneTo(now, paneKeyOf(screen), address) };
 
   if (pressedIn && same(pressedIn)) return moved(pressedIn);
   /** Pressed in Settings, which closes, and the arrow goes back to it. */
@@ -297,8 +333,7 @@ export function opened(
     };
   }
 
-  // On screen already. Out of sight, it comes back with what hid it closed.
-  const seen = panesOf(now, single);
+  // On screen already, or out of sight under what is.
   const there = [now, shown, shown.over].find((each) => each && same(each));
   if (there && fromWindow) {
     return { to: trimmed({ ...there, address, from: now }) };
@@ -307,14 +342,25 @@ export function opened(
   const over = (to: Screen, rest: Partial<Screen> = {}): Screen =>
     trimmed({ address, ...sized, over: to, ...rest });
   if (there) {
-    const spot = seen.find((pane) => pane.screen === there)?.spot;
-    if (spot === "hidden") return { to: { ...there, address } };
-    return pressedIn === shown &&
-      spot === "side" &&
-      there.over &&
-      there.address !== address &&
-      sized.size === "side"
-      ? { to: over(shown) }
+    const hidden = panesOf(now, single).some(
+      (pane) => pane.screen === there && pane.spot === "hidden",
+    );
+    const elsewhere = there.address !== address;
+    const opensOver =
+      there === shown.over &&
+      shown.size !== "side" &&
+      (hidden
+        ? elsewhere || sized.size === "side"
+        : elsewhere &&
+          pressedIn === shown &&
+          there.over !== null &&
+          sized.size === "side");
+    if (opensOver) return { to: over(shown, elsewhere ? { part: true } : {}) };
+    return hidden
+      ? {
+          to: { ...there, address },
+          insteadOver: backOf(there) ?? undefined,
+        }
       : moved(there);
   }
 
@@ -363,7 +409,7 @@ export function stepped(
   const moving = (key === null ? null : screenIn(now, key)) ?? now;
   const record = recordAt(address);
   if (keyAt(moving, address) === paneKeyOf(moving) || moving !== now) {
-    return withAddressIn(now, paneKeyOf(moving), address);
+    return movedIn(now, paneKeyOf(moving), address);
   }
   if (!record) return placeAt(address);
   const under = [now.from, now.over].find(

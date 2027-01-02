@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchField } from "@repo/ui/web/field";
 import {
+  KEEPS_CURSOR,
   PaneFrameContext,
   useEscapeOut,
   useOwnPane,
@@ -26,6 +27,7 @@ const frame = (over: Partial<PaneFrame> = {}): PaneFrame => ({
   top: false,
   cameBack: () => false,
   onNamed: vi.fn(),
+  onCovered: () => vi.fn(),
   onOwnPane: vi.fn(),
   onClearSide: vi.fn(),
   ...over,
@@ -158,11 +160,55 @@ describe("useEscapeOut", () => {
     expect(leave).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing from a field being typed in, or while a word is being composed", async () => {
-    draw(<input aria-label="A field" />);
-    await userEvent.type(screen.getByLabelText("A field"), "Hi");
+  const field = () => screen.getByLabelText("A field");
+
+  it("leaves from a saved value nobody touched", async () => {
+    draw(<input aria-label="A field" defaultValue="Westfield" />);
+    await userEvent.click(field());
     await escape();
-    (document.activeElement as HTMLElement).blur();
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a field", <input key="it" aria-label="A field" defaultValue="West" />],
+    ["a box", <textarea key="it" aria-label="A field" defaultValue="West" />],
+  ])(
+    "takes the cursor out of %s that was typed in, and leaves the next time",
+    async (_, drawn) => {
+      draw(drawn);
+      await userEvent.type(field(), "field");
+      await escape();
+      expect(leave).not.toHaveBeenCalled();
+      expect(field()).not.toHaveFocus();
+      expect(field()).toHaveValue("Westfield");
+      await escape();
+      expect(leave).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("leaves from a field whose words are as they were, and one come back to", async () => {
+    draw(<input aria-label="A field" defaultValue="West" />);
+    await userEvent.type(field(), "x{Backspace}");
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(1);
+    await userEvent.type(field(), "field");
+    await userEvent.tab();
+    await userEvent.click(field());
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the cursor in a conversation's message box with words in it", async () => {
+    draw(<textarea aria-label="A field" {...KEEPS_CURSOR} />);
+    await userEvent.type(field(), "Hi");
+    await escape();
+    await escape();
+    expect(field()).toHaveFocus();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while a word is being composed", () => {
+    draw(<input aria-label="A field" />);
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Escape",

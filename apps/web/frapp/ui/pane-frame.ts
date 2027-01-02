@@ -39,8 +39,13 @@ export type PaneFrame = {
   top: boolean;
   /** Whether it was come back to, and so is scrolled where it was left. */
   cameBack: () => boolean;
-  /** Tells the shell what the page is called, for the arrow of what opens over it. */
-  onNamed: (name: string) => void;
+  /**
+   * Tells the shell what the page is called, for the arrow of what opens over
+   * it. What it returns, if anything, takes the name back.
+   */
+  onNamed: (name: string) => void | (() => void);
+  /** The same for a pane of the page's own that covers it, which is there first. */
+  onCovered: (name: string) => () => void;
   /** The page has a pane of its own beside it, which takes the side. */
   onOwnPane: (open: boolean) => void;
   /** Closes what stands at the page's side. */
@@ -115,32 +120,65 @@ export function somethingOver(): boolean {
   );
 }
 
-/** Whether a field has the key: there is something typed in it. */
-function isTypedIn(target: EventTarget | null): boolean {
-  if (!isTextEntry(target)) return false;
-  return target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement
-    ? target.value !== ""
-    : (target as HTMLElement).textContent !== "";
+const wordsIn = (field: HTMLElement): string =>
+  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+    ? field.value
+    : (field.textContent ?? "");
+
+/**
+ * What a field held before the first change typed in it, for as long as the
+ * cursor is there. A value that was saved, kept or filled in by the page
+ * before anyone typed isn't in it.
+ */
+const untyped = new WeakMap<HTMLElement, string>();
+
+function followTyping(): () => void {
+  const onType = ({ target }: Event) => {
+    if (!isTextEntry(target)) return;
+    const field = target as HTMLElement;
+    if (!untyped.has(field)) untyped.set(field, wordsIn(field));
+  };
+  const onLeft = ({ target }: Event) => untyped.delete(target as HTMLElement);
+  window.addEventListener("beforeinput", onType, true);
+  window.addEventListener("focusout", onLeft, true);
+  return () => {
+    window.removeEventListener("beforeinput", onType, true);
+    window.removeEventListener("focusout", onLeft, true);
+  };
 }
+
+/** The field a key landed in, where what it holds was changed there since. */
+function changedField(target: EventTarget | null): HTMLElement | null {
+  if (!isTextEntry(target)) return null;
+  const field = target as HTMLElement;
+  const was = untyped.get(field);
+  return was !== undefined && was !== wordsIn(field) ? field : null;
+}
+
+/** On a conversation's message box, which Escape never takes the cursor from. */
+export const KEEPS_CURSOR = { "data-keeps-cursor": "" } as const;
 
 /**
  * Escape does what the pane's leftmost way out does, once nothing open over
- * the page has used the key. A field keeps it while something is typed there:
- * a page that opens with the cursor in an empty one is still left at once.
- * `null` for a pane Escape leaves alone.
+ * the page has used the key. A field keeps it only when its words were changed
+ * since it took the cursor: that Escape takes the cursor out, and the next one
+ * leaves, as a form keeps what was typed or asks. `null` for a pane Escape
+ * leaves alone.
  */
 export function useEscapeOut(leave: (() => void) | null): void {
   const onEscape = useEffectEvent(() => leave?.());
   const leaves = leave !== null;
+  useEffect(followTyping, []);
   useEffect(() => {
     if (!leaves) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.isComposing) return;
-      if (isTypedIn(event.target) || somethingOver()) return;
+      if (event.isComposing || somethingOver()) return;
+      const field = changedField(event.target);
+      if (field?.matches("[data-keeps-cursor]")) return;
       event.preventDefault();
-      onEscape();
+      if (field) field.blur();
+      else onEscape();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

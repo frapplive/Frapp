@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  backOf,
   landsAs,
+  namedFor,
   opened,
   paneKeyOf,
   panesOf,
@@ -87,11 +89,17 @@ describe("a press", () => {
   });
 
   it("on what is open but out of sight brings it back", () => {
-    const alone = { ...after(MINUTES), over: after(EVENT), alone: true };
-    expect(seen(alone)).toBe(`${MINUTES} | -`);
-    expect(seen(opened(alone, paneKeyOf(alone), EVENT)!.to)).toBe(
-      `${chat.address} | ${EVENT}`,
-    );
+    // Under something opened to check.
+    const now = opened(after(MINUTES), paneKeyOf(after(MINUTES)), EVENT)!.to;
+    const back = opened(now, paneKeyOf(now), MINUTES, { single: true })!;
+    expect(seen(back.to, true)).toBe(`${MINUTES} | -`);
+    expect(back.to).toMatchObject({ address: MINUTES, over: chat });
+    // Back is then what its arrow goes back to.
+    expect(back.insteadOver).toBe(chat);
+    // The page in the middle's own, out of sight while that has the window.
+    const large: Screen = { ...after(MINUTES), alone: true };
+    const conversation = opened(large, paneKeyOf(large), chat.address);
+    expect(conversation!.to).toEqual(chat);
   });
 
   it("on another item of the page at the side opens it in the middle", () => {
@@ -216,6 +224,113 @@ describe("a press", () => {
     const screen = after(...many);
     expect(rootOf(screen)).toEqual(chat);
     expect(JSON.stringify(screen).length).toBeLessThan(2_000);
+  });
+});
+
+/**
+ * Minutes being written over their event, and what is pressed in them about
+ * that event, which is out of sight where there is room for one pane.
+ */
+describe("a press in the middle on the page out of sight under it", () => {
+  const EDITOR = "/events?minutes=m1";
+  const PEOPLE = `${EVENT}&tab=people`;
+  const both = after(EVENT, EDITOR);
+  const over = (address: string, now = both, single = true) =>
+    opened(now, paneKeyOf(now), address, { single })!;
+
+  it.each([
+    ["a part of it", PEOPLE],
+    ["the page itself", EVENT],
+  ])("on %s opens over the middle, whose way back stays", (_, address) => {
+    const { to, insteadOver } = over(address);
+    expect(seen(to, true)).toBe(`${address} | -`);
+    expect(insteadOver).toBeUndefined();
+    // The arrow, Escape and Back all go to what was being written.
+    expect(backOf(to)).toEqual(both);
+    expect(backOf(to.over!)?.address).toBe(EVENT);
+  });
+
+  it("does the same where the middle has the window to itself", () => {
+    for (const way of [{ alone: true }, { size: "full" }] as const) {
+      const now: Screen = { ...both, ...way };
+      for (const address of [PEOPLE, EVENT]) {
+        const { to } = over(address, now, false);
+        expect(seen(to)).toBe(`${EDITOR} | ${address}`);
+        expect(backOf(to)).toEqual(now);
+      }
+    }
+  });
+
+  it("goes back to the middle by the part's own arrow, which names the page", () => {
+    const people = over(PEOPLE).to;
+    expect(withAddressIn(people, paneKeyOf(people), EVENT)).toEqual(both);
+  });
+
+  it("shows the page when its own link is pressed in a part opened over it", () => {
+    const people = over(PEOPLE).to;
+    const event = over(EVENT, people).to;
+    expect(seen(event, true)).toBe(`${EVENT} | -`);
+    expect(backOf(event)).toEqual(both);
+  });
+
+  it("goes back to the middle from the page by its own link, as it was", () => {
+    const event = over(EVENT).to;
+    const editor = over(EDITOR, event);
+    expect(seen(editor.to, true)).toBe(`${EDITOR} | -`);
+    expect(editor.to).toEqual(both);
+  });
+
+  it("opens a conversation to check over it, and its own folder in its place", () => {
+    const minutes = after(MINUTES);
+    const sent = opened(minutes, paneKeyOf(minutes), chat.address, {
+      at: "side",
+      single: true,
+    })!.to;
+    expect(sent.address).toBe(chat.address);
+    expect(backOf(sent)).toEqual(minutes);
+
+    const folder = place("/documents?folder=Rush");
+    const file = opened(folder, paneKeyOf(folder), "/documents?document=d1")!;
+    const up = over(folder.address, file.to);
+    expect(up.to).toEqual(folder);
+  });
+});
+
+describe("the page an arrow is named for", () => {
+  const TASKS = "/events?view=tasks";
+  it("is the one it goes back to, and of two there again the one pressed in", () => {
+    const two = after(EVENT);
+    const tasks = opened(two, null, TASKS)!.to;
+    expect(namedFor(tasks, false)).toBe(chat);
+    // With room for one the record shows alone, and is what it goes back to.
+    expect(namedFor(tasks, true)).toEqual(two);
+    expect(namedFor(two, true)).toBe(chat);
+    expect(namedFor(chat, true)).toBeNull();
+    const form = landsAs("/events?task=t1&edit=1");
+    expect(namedFor(form, false)?.address).toBe(TASK);
+  });
+});
+
+describe("chat under two pages a link opened", () => {
+  it("is drawn out of sight until it says which conversation it is", () => {
+    const board = landsAs("/suggestions?panel=new");
+    const keys = (screen: Screen) =>
+      panesOf(screen, false).map(({ key, spot }) => `${key} ${spot}`);
+    expect(keys(board)).toEqual([
+      "/chat hidden",
+      `${paneKeyOf(board.over!)} middle`,
+      `${paneKeyOf(board)} side`,
+    ]);
+    const named = {
+      ...board,
+      over: {
+        ...board.over!,
+        over: { ...board.over!.over!, title: "# general" },
+      },
+    };
+    expect(keys(named)).toHaveLength(2);
+    // Any other place says its name by its address.
+    expect(keys(landsAs("/events?event=e1&edit=1"))).toHaveLength(2);
   });
 });
 

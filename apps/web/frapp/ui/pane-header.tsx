@@ -494,7 +494,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     frame?.top ? ((back ?? arrow ?? path)?.onBack ?? escape ?? null) : null,
   );
   const onNamed = frame?.onNamed;
-  useLayoutEffect(() => onNamed?.(name), [onNamed, name]);
+  useLayoutEffect(() => onNamed?.(name) ?? undefined, [onNamed, name]);
   const { ref, fold: byWidth, width, side, fills } = useFold<HTMLElement>();
   const tight = byWidth === "tight";
   // An empty page's own button is the one main action while it shows. Beside

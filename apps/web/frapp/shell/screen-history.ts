@@ -7,6 +7,7 @@ import {
 } from "@/lib/address/address";
 import { pageNameAt, partsOf, recordAt, type RecordKind } from "./opens-as";
 import {
+  backOf,
   landsAs,
   opened,
   paneKeyOf,
@@ -115,6 +116,8 @@ function changed(): void {
 
 /** What each page on screen is called, by its pane. */
 const names = new Map<string, string>();
+/** What a page's own pane is called (pinned messages), while it covers it. */
+const covers = new Map<string, string>();
 const nameListeners = new Set<() => void>();
 
 /** Calls `onChange` when a page on screen is called something else. */
@@ -125,16 +128,42 @@ export function followNames(onChange: () => void): () => void {
   };
 }
 
-/** The page in the pane `key` says what it is called. */
-export function nameScreen(key: string, name: string): void {
-  if (names.get(key) === name) return;
-  names.set(key, name);
+function renamed(of: Map<string, string>, key: string, name?: string): void {
+  if (of.get(key) === name) return;
+  if (name === undefined) of.delete(key);
+  else of.set(key, name);
   nameListeners.forEach((listener) => listener());
+}
+
+/** The page in the pane `key` says what it is called. */
+export const nameScreen = (key: string, name: string): void =>
+  renamed(names, key, name);
+
+/**
+ * A pane of that page's own covers it, and is what an arrow back to the page
+ * shows first. Returns how to say it is gone.
+ */
+export function coverScreen(key: string, name: string): () => void {
+  renamed(covers, key, name);
+  return () => renamed(covers, key);
 }
 
 /** The pane is gone: what its page was called last is on the entries it left. */
 export function forgetName(key: string): void {
   names.delete(key);
+}
+
+/**
+ * The page in the pane `key` says what the page it took the pane from is
+ * called: a link opens the form that changes a record, and the record itself
+ * isn't drawn. Returns how to take it back.
+ */
+export function nameOpener(key: string | null, name: string) {
+  const { from } = shownIn(key);
+  const opener = from && paneKeyOf(from);
+  if (!opener || screenIn(readScreen(), opener)) return;
+  nameScreen(opener, name);
+  return () => forgetName(opener);
 }
 
 /**
@@ -145,7 +174,9 @@ export function forgetName(key: string): void {
 function drawnName(screen: Screen): string | undefined {
   const key = paneKeyOf(screen);
   const drawn = screenIn(readScreen(), key);
-  return drawn && drawn.address !== screen.address ? undefined : names.get(key);
+  return drawn && drawn.address !== screen.address
+    ? undefined
+    : (covers.get(key) ?? names.get(key));
 }
 
 /** What an arrow back to `screen` says. */
@@ -461,7 +492,7 @@ export function moveTo(
   const address = addressWith(href, {});
   if (mode === "replace") {
     const to = stepped(now, key, address, at);
-    if (sameEntry(entryOf(now), entryOf(to))) return;
+    if (sameScreen(now, to)) return;
     replace(to);
   } else {
     const move = opened(now, key, address, { at, single });
@@ -554,7 +585,7 @@ export function closeAt(
  */
 export function leave(key: string | null, to: "back" | "page" = "back"): void {
   const pane = shownIn(key);
-  const back = (to === "back" ? pane.from : undefined) ?? pane.over;
+  const back = to === "back" ? backOf(pane) : pane.over;
   if (back) closeTo(back);
 }
 
@@ -572,12 +603,12 @@ export function finish(
   // Already left, for a page that may have taken its pane: that one stays.
   if (key !== null && !screenIn(now, key)) return;
   const pane = shownIn(key);
-  const from = pane.from ?? pane.over;
+  const from = backOf(pane);
   if (pane !== now) {
     write("replace", without(now, paneKeyOf(pane)), under());
     changed();
   } else if (from) {
     const done = opener && recordAt(from.address)?.kind === opener;
-    closeTo((done ? (from.from ?? from.over) : null) ?? from);
+    closeTo((done ? backOf(from) : null) ?? from);
   }
 }

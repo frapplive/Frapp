@@ -3,7 +3,10 @@ import {
   DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
   MINUTES_TYPE_PARAM_VALUE,
+  RECORD_MENTION_KIND_NAMES,
   REQUESTS_ALL,
+  SUGGESTION_WORDS,
+  TASK_AUDIENCE_COPY,
   WEB_ADDRESS_PARAMS,
   minutesWebHref,
 } from "@repo/validation";
@@ -544,12 +547,26 @@ export function isUnderPlace(address: string): boolean {
   );
 }
 
+export const isChat = (address: string): boolean =>
+  partsOf(address).pathname === CHAT_PATH;
+
+/** What a record is called until it says its own name, as its page does. */
+const RECORD_NAMES: Partial<Record<RecordKind, string>> = {
+  event: RECORD_MENTION_KIND_NAMES.event,
+  task: RECORD_MENTION_KIND_NAMES.task,
+  posting: TASK_AUDIENCE_COPY.upForGrabs,
+  suggestion: SUGGESTION_WORDS.one,
+};
+
 /**
  * What the page at an address is called before it is drawn, where it says so
  * itself: an arrow can lead to a page that isn't on screen yet.
  */
 export function pageNameAt(address: string): string | undefined {
   const { pathname, query } = partsOf(address);
+  const record = recordAt(address);
+  const named = record && RECORD_NAMES[record.kind];
+  if (named) return named;
   if (isUnderPlace(address)) return CALENDAR_WORDS.tasks;
   if (pathname === PLACE_PATHS.resources) {
     if (query.get(documents.type) === MINUTES_TYPE_PARAM_VALUE) {

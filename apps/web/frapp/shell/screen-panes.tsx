@@ -40,6 +40,8 @@ import { warmQuietly } from "./page-code";
 import { drawnAt, isOwnPage, type Drawn } from "./page-views";
 import { shellPageFor } from "./pages";
 import {
+  backOf,
+  namedFor,
   paneKeyOf,
   panesOf,
   underWindow,
@@ -49,6 +51,7 @@ import {
 import {
   arriveAt,
   closeLarge,
+  coverScreen,
   followHistory,
   followNames,
   followScreen,
@@ -380,14 +383,12 @@ function Framed({
   escapes,
   fills,
 }: Standing) {
-  const { beside = false } = screen;
-  const from = screen.from ?? screen.over;
-  const to = useNameOf(beside ? (screen.over ?? from?.over ?? null) : from);
+  const to = useNameOf(namedFor(screen, !room));
   const aside = spot === "side" && !front;
   // Its own page is beside it, so only the record it took the pane from is
   // somewhere to go back to.
   const goesBack = Boolean(
-    spot === "side" ? !aside && !beside && screen.from : from,
+    spot === "side" ? !aside && !screen.beside && screen.from : backOf(screen),
   );
   const opened = screen.over !== null;
   const { size } = screen;
@@ -420,6 +421,7 @@ function Framed({
       top: escapes,
       cameBack: wasCameBackTo,
       onNamed: (name) => nameScreen(paneKey, name),
+      onCovered: (name) => coverScreen(paneKey, name),
       onOwnPane: (open) =>
         setOwnPane((was) => (open ? paneKey : was === paneKey ? null : was)),
       onClearSide: () => leave(null, "page"),

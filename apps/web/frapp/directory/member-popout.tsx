@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import { float, size } from "@repo/theme/tokens";
 import { FLOAT_ROOM_CLASS } from "@repo/ui/web/float";
@@ -9,6 +9,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { OutsideCard } from "../chat/outside-card";
 import { closeBox, type PersonBox } from "../shell/box";
 import { PAGE_PATHS } from "../shell/pages";
+import { giveFocusTo, openedFrom } from "../ui/use-focus-back";
 import { MemberCard } from "./member-card";
 import { useChapterDirectory } from "./use-chapter-directory";
 
@@ -47,6 +48,9 @@ function Card({
   const { nameFor } = useMemberDisplayNames();
   // Whether a press outside closed it, which leaves focus where it landed.
   const pressedOutside = useRef(false);
+  // What the focus goes back to where the row it opened from has gone: a row
+  // of a menu, of Search or of the bell's list goes with it.
+  const [opener] = useState(openedFrom);
   return (
     <Popover
       track={chapterId ? "member-popout: outside" : "member-popout: name for"}
@@ -79,9 +83,10 @@ function Card({
       // from; a press elsewhere leaves it where the press put it.
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (!pressedOutside.current && anchor.element.isConnected) {
+        if (pressedOutside.current) return;
+        if (anchor.element.isConnected) {
           focusable(anchor.element)?.focus({ preventScroll: true });
-        }
+        } else if (opener) giveFocusTo(opener);
       }}
     >
       {chapterId ? (

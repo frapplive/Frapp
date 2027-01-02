@@ -37,7 +37,7 @@ import { LastYearEventForm, LastYearTaskForm } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { recordAt } from "../shell/opens-as";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
-import { useAddress } from "../shell/use-address";
+import { useAddress, useNamesOpener } from "../shell/use-address";
 import { PostingPage } from "../tasks/posting-page";
 import { EditPostingPane, EditTaskPane, NewTaskPane } from "../tasks/task-form";
 import { TaskPage } from "../tasks/task-page";
@@ -290,6 +290,7 @@ function EditTask({ taskId, openWho }: { taskId: string; openWho: boolean }) {
   const page = useTaskPage(taskId);
   const ready = page.status === "ready" ? page : null;
   useLeaveUnopened(page.status !== "loading" && !ready?.controls.edit);
+  useNamesOpener(ready?.task.title);
   return ready?.controls.edit ? (
     <EditTaskPane
       task={ready.task}
@@ -307,6 +308,7 @@ function EditPosting({ postingId }: { postingId: string }) {
   const page = usePostingPage(postingId);
   const ready = page.status === "ready" ? page : null;
   useLeaveUnopened(page.status !== "loading" && !ready?.canManage);
+  useNamesOpener(ready?.posting.title);
   return ready?.canManage ? (
     <EditPostingPane posting={ready.posting} onClose={() => finish()} />
   ) : (

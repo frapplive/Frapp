@@ -1,4 +1,7 @@
 import {
+  act,
+  cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -9,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SEARCH_WORDS } from "@repo/validation";
+import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
@@ -139,6 +143,8 @@ vi.mock(
 import { buildResourceIndex } from "@repo/hooks";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { useFileFrom } from "../resources/file-from";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { FindDialog } from "./find-dialog";
 
 /** A library of one folder and one file, as Resources reads it. */
@@ -469,6 +475,85 @@ describe("the search dialog", () => {
       expect(shown()).toMatchObject({ address: "/messages", over: null });
     },
   );
+
+  describe("opened by the keyboard", () => {
+    function Searches({ open }: { open: (address: string) => void }) {
+      const [finding, setFinding] = useState(false);
+      const button = useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button ref={button} onClick={() => setFinding(true)}>
+            Search
+          </button>
+          <span onKeyDown={() => setFinding(true)}>A key anywhere</span>
+          {finding ? (
+            <FindDialog
+              open
+              button={button}
+              onOpenChange={setFinding}
+              onNavigate={open}
+              onOpenChannel={vi.fn()}
+            />
+          ) : null}
+        </>
+      );
+    }
+    const page = () =>
+      inShell({
+        at: "/messages",
+        draw: ({ address }) => (
+          <Pane>
+            <PaneHeader title={address} />
+          </Pane>
+        ),
+        sidebar: (open) => <Searches open={open} />,
+      });
+    const button = () => screen.getByRole("button", { name: "Search" });
+    const opens = async () => {
+      page();
+      button().focus();
+      await userEvent.keyboard("{Enter}");
+      const field = await screen.findByPlaceholderText("Search Northfield");
+      await waitFor(() => expect(field).toHaveFocus());
+    };
+
+    it("hands the focus to what it opens, which gives it back to its button", async () => {
+      state.resources = library();
+      state.searchData = {
+        payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+      };
+      await opens();
+      await userEvent.keyboard("spring");
+      await screen.findByRole("option", { name: /Spring banquet/ });
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() =>
+        expect(
+          screen.getByRole("group", { name: "/events?event=e1" }),
+        ).toHaveFocus(),
+      );
+      // Once Search has closed, and given the focus back to no one.
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      expect(
+        screen.getByRole("group", { name: "/events?event=e1" }),
+      ).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+      expect(shown()).toMatchObject({ address: "/messages", over: null });
+    });
+
+    it("gives the focus back to its button as it closes", async () => {
+      await opens();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+      // And where a key opened it, with the focus on nothing.
+      cleanup();
+      page();
+      fireEvent.keyDown(screen.getByText("A key anywhere"));
+      await screen.findByPlaceholderText("Search Northfield");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+    });
+  });
 
   it("looks only through channels, settings and files for someone who can't see the roster", async () => {
     state.permissions = [];
