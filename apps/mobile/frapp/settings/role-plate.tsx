@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TieredRole } from "@repo/hooks/role-tiers";
 import { useRoleHolders, type RoleHolder } from "@repo/hooks/use-role-holders";
+import { useRoleEmail } from "@repo/hooks/use-role-emails";
 import type { RoleTierChoices, RoleView } from "@repo/hooks/use-role-view";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -27,13 +28,14 @@ import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
 import { RoleColorPicker } from "./role-color";
+import { RoleEmail } from "./role-email";
 import { failed } from "./roles-parts";
 import { SavedOnPlate } from "./saved-field";
 
 /**
  * A role on a card of its own color: its name and the color, then who holds
- * it, its tier and how it can be used, each changed where it stands. What
- * can't be changed says so after its value. Web's is
+ * it, its email, its tier and how it can be used, each changed where it
+ * stands. What can't be changed says so after its value. Web's is
  * `apps/web/frapp/settings/role-plate.tsx`.
  */
 export function RolePlate({
@@ -49,6 +51,7 @@ export function RolePlate({
 }) {
   const { lockedReason } = view;
   const shade = roleColorOrNull(role.color);
+  const email = useRoleEmail(role, data.canManage);
   return (
     <AtInset>
       <Plate
@@ -79,6 +82,15 @@ export function RolePlate({
         }
       >
         <HeldBy data={data} role={role} writable={view.writable} />
+        {email.offered ? (
+          <RoleEmail
+            data={data}
+            role={role}
+            view={view}
+            kept={email}
+            isOffline={isOffline}
+          />
+        ) : null}
         <PlateRow label={data.words.Singular}>
           <TierPicker
             label={data.words.Singular}

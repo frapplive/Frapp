@@ -33,7 +33,15 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
 }));
 // Taking a role from one holder (#7898 row 1) writes through this.
 // It reads the member again first (`useTakeRole`), through `get`.
-const memberRoles = vi.hoisted(() => ({ update: vi.fn(), get: vi.fn() }));
+const memberRoles = vi.hoisted(() => ({
+  update: vi.fn(),
+  get: vi.fn(),
+  /** Every other read, with no role email offered. */
+  api: (path: string, ...options: unknown[]): unknown =>
+    path === "/v1/roles/emails"
+      ? Promise.resolve({ data: { offered: false, emails: [] } })
+      : memberRoles.get(path, ...options),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateMemberRoles: () => ({
@@ -153,7 +161,7 @@ describe("the phone's role Channels", () => {
       tree = create(
         <QueryClientProvider client={new QueryClient()}>
           <FrappClientProvider
-            client={{ GET: memberRoles.get } as never}
+            client={{ GET: memberRoles.api } as never}
             chapterId="c1"
           >
             <FrappUi>{screen}</FrappUi>
