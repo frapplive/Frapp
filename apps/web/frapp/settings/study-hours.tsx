@@ -11,7 +11,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useMemberMessage, type MemberPageSay } from "@repo/hooks/member-page";
 import {
   STUDY_SEMESTER_PARAM,
-  hoursTabAddress,
   studyHoursAddress,
 } from "@repo/hooks/points-tools";
 import {
@@ -32,10 +31,10 @@ import {
   type StudyHoursPageView,
 } from "@repo/hooks/study-hours-page";
 import { eventWebHref, moreLabel } from "@repo/validation";
-import { closeToAddress, pushAddressHref } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
+import { useAddress } from "../shell/use-address";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
@@ -56,7 +55,7 @@ import { tellAs } from "@repo/ui/web/toast";
 import { useFeatureViewBack } from "./feature-page";
 import { ViewHead } from "./roles-parts";
 import { StudyHoursForm } from "./study-hours-form";
-import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
+import { useOpen, useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Settings › Chapter › Points and hours › Study hours (#8758), for whoever
@@ -75,13 +74,13 @@ const SAY: MemberPageSay = {
 };
 
 /** The row under Hours' Tools that opens it. */
-export function StudyHoursRow() {
+export function StudyHoursRow({ onOpen }: { onOpen: () => void }) {
   if (!canManageStudyHours(usePermissionList())) return null;
   return (
     <Row
       setting="study-hours"
       title={WORDS.title}
-      onOpen={() => pushAddressHref(studyHoursAddress())}
+      onOpen={onOpen}
       trailing={<RowArrow />}
     />
   );
@@ -89,7 +88,7 @@ export function StudyHoursRow() {
 
 /** `?view=study-hours`, for whoever holds the permission. */
 export function StudyHoursView({ item }: { item?: string }) {
-  const back = useStudyHoursBack();
+  const back = useFeatureViewBack();
   if (!canManageStudyHours(usePermissionList())) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
@@ -101,48 +100,24 @@ export function StudyHoursView({ item }: { item?: string }) {
   return <StudyHoursPage item={item} />;
 }
 
-/** Back to the Hours tab, and the address with it. */
-function useStudyHoursBack() {
-  const back = useFeatureViewBack();
-  return {
-    to: back.to,
-    onBack: () => {
-      back.onBack();
-      closeToAddress(hoursTabAddress());
-    },
-  };
-}
-
 /**
  * The list, or one person's hours (`&item=`), in the past semester whose list
  * opened them (`&semester=`). Opening someone is a step the browser's Back
  * undoes, and the list keeps the week or semester it was on under them.
  */
 function StudyHoursPage({ item }: { item?: string }) {
-  const back = useStudyHoursBack();
+  const back = useFeatureViewBack();
+  const router = useRouter();
+  const { closeTo } = useAddress();
   const semester = useSearchParams().get(STUDY_SEMESTER_PARAM);
   const page = useStudyHoursPage(item ? semester : null);
-  // Drawn at the press, a moment before the address moves; then the address
-  // says who is open, whoever moved it.
-  const [opened, setOpened] = useState<StudyPersonOpened | null>(
-    item ? { userId: item, semester } : null,
-  );
-  const [named, setNamed] = useState(item);
-  if (named !== item) {
-    setNamed(item);
-    if (item !== opened?.userId) {
-      setOpened(item ? { userId: item, semester } : null);
-    }
-  }
-  if (opened) {
+  if (item) {
     return (
       <StudyPerson
-        key={opened.userId}
-        {...opened}
-        onBack={() => {
-          setOpened(null);
-          closeToAddress(studyHoursAddress());
-        }}
+        key={item}
+        userId={item}
+        semester={semester}
+        onBack={() => closeTo(studyHoursAddress())}
       />
     );
   }
@@ -150,10 +125,7 @@ function StudyHoursPage({ item }: { item?: string }) {
     <StudyLists
       page={page}
       back={back}
-      onOpen={(userId) => {
-        setOpened({ userId, semester: page.past });
-        pushAddressHref(studyHoursAddress(userId, page.past));
-      }}
+      onOpen={(userId) => router.push(studyHoursAddress(userId, page.past))}
     />
   );
 }
@@ -175,7 +147,7 @@ function StudyLists({
 }: {
   /** Held by the view, so coming back from a person keeps the week. */
   page: Page;
-  back: ReturnType<typeof useStudyHoursBack>;
+  back: ReturnType<typeof useFeatureViewBack>;
   onOpen: (userId: string) => void;
 }) {
   const { hold, chatOnly } = usePaidWriteHold();
@@ -415,12 +387,12 @@ function OwedRow({
   changes: readonly MenuEntry[];
   onOpen: () => void;
 }) {
-  const router = useRouter();
+  const open = useOpen();
   const messaging = useMemberMessage({
     userId: row.userId,
     viewerId: useViewerUserId(),
     name: row.name,
-    openChannel: (channelId) => router.push(chatAddress(channelId, "direct")),
+    openChannel: (channelId) => open(chatAddress(channelId, "direct"), "side"),
     say: SAY,
   });
   const entries: MenuEntry[] = [

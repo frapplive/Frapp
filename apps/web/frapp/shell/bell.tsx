@@ -58,11 +58,7 @@ import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
-import {
-  serviceReviewWebPath,
-  settingsPageById,
-  settingsPagePath,
-} from "@repo/hooks/settings-pages";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
@@ -124,7 +120,7 @@ function destinationAddress(opens: NotificationDestination): string {
     case "profile":
       return profilePath(opens.door);
     case "service-review":
-      return serviceReviewWebPath();
+      return PAGE_PATHS.serviceReview;
     case "billing":
       return BILLING_PATH;
     case "card-channel":
@@ -177,7 +173,7 @@ function screensOf(opens: NotificationDestination): readonly string[] {
     case "profile":
       return ["profile/open"];
     case "service-review":
-      return ["settings/chapter/points"];
+      return ["service-review"];
     case "billing":
       return ["settings/chapter/billing"];
     case "card-channel":
@@ -262,8 +258,8 @@ const FILTER_CLASSES = {
  * panel stays open. Once read it is a plain row, not drawn as a door, as on
  * the phone (#6672).
  *
- * An approver's "<Name> logged 2 service hours" opens Waiting for review
- * in Settings › Points and hours (#7897), where it is approved.
+ * An approver's "<Name> logged 2 service hours" opens every entry waiting
+ * beside the page (#7897), where it is approved.
  *
  * Not built, and named in the PR: a row that carries its own action
  * (R10Bell's Approve and Decline, in place in the panel), which needs the

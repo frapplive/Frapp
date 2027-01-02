@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
 import { EMPTY_PLACES } from "@repo/validation";
 import type { SemesterArchive as Archive } from "@repo/hooks/use-semesters";
 
@@ -47,7 +48,10 @@ import {
 import { SemesterPage } from "./semester-page";
 
 function renderPage(permissions: string[] = OFFICER, view?: "new-semester") {
-  return render(<SemesterPage context={{ permissions }} view={view} />);
+  return inSettings(
+    `/settings/chapter/semester${view ? `?view=${view}` : ""}`,
+    (level) => <SemesterPage context={{ permissions }} {...level} />,
+  );
 }
 
 const newButton = () => screen.getByRole("button", { name: "New semester" });
@@ -184,7 +188,9 @@ describe("Semester", () => {
         line: "New semester started. Fall 2026 is archived, and every Aspirant is now a full member.",
       }),
     );
-    expect(newButton()).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "New semester" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps the draft when starting fails, and says so", async () => {

@@ -39,8 +39,8 @@ export function useRememberPlace(): void {
   }, [address, write]);
 }
 
-/** Shows a place whole, as it was left. `false`: only Next can. */
-function useShowPlace(): (address: string) => boolean {
+/** Shows a place whole, with nothing to go back to. `false`: only Next can. */
+export function useShowPlace(): (address: string) => boolean {
   const moves = useContext(PageMovesContext);
   return useCallback(
     (address) => moves?.go(address, "push", "place") ?? false,

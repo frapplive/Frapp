@@ -75,7 +75,8 @@ export type NoReads = {
     | "its own window loads them"
     | "it is drawn from the app"
     | "it opens on what this device holds"
-    | "each read is logged as someone looking";
+    | "each read is logged as someone looking"
+    | "only the few who review open it";
 };
 
 export const CHAT_PATH = "/chat";
@@ -140,6 +141,13 @@ export const PAGE_PATHS = {
    * chapter's is a place of its own (`PLACE_PATHS.calendar`), at `/events`.
    */
   councilCalendar: "/council-events",
+  /**
+   * The service hours waiting for an approver, beside the page they were
+   * pressed on: a conversation's card, the bell. Settings keeps a page of it.
+   */
+  serviceReview: "/service-review",
+  /** A channel's reports, beside its conversation. Settings keeps every one. */
+  channelReports: "/channel-reports",
   /** The officer setup checklist (#6563), opened from its row in the sidebar. */
   setup: "/setup",
 } as const;
@@ -182,6 +190,11 @@ export function albumAddress(albumId: string): string {
  */
 export function prospectAddress(candidateId: string): string {
   return `${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(candidateId)}`;
+}
+
+/** A channel's reports, `/channel-reports?channel=<id>`: its details' row. */
+export function channelReportsAddress(channelId: string): string {
+  return `${PAGE_PATHS.channelReports}?${WEB_ADDRESS_PARAMS.channelReports.channel}=${encodeURIComponent(channelId)}`;
 }
 
 /**
@@ -331,6 +344,20 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     row: null,
     closes: true,
     reads: "suggestions",
+  },
+  {
+    path: PAGE_PATHS.serviceReview,
+    title: SHELL_WORDS.serviceReview,
+    row: null,
+    closes: true,
+    reads: { none: "only the few who review open it" },
+  },
+  {
+    path: PAGE_PATHS.channelReports,
+    title: SHELL_WORDS.reports,
+    row: null,
+    closes: true,
+    reads: { none: "only the few who review open it" },
   },
   {
     path: PAGE_PATHS.setup,

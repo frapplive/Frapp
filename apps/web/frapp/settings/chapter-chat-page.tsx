@@ -1,91 +1,63 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useState } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
-import {
-  chatReportCopy,
-  namesAuditLogEntry,
-  reportAge,
-} from "@repo/hooks/chat-report-copy";
 import {
   BIRTHDAY_POSTS_OFF,
   announcementsChannelOf,
   birthdayPostsPatch,
   birthdayPostsView,
   chatToolAccess,
-  reportItemActions,
-  reportItemFacts,
-  reportQueueRows,
-  useReportQueue,
-  type ReportItemProps,
-  type ReportListProps,
 } from "@repo/hooks/chapter-chat-model";
-import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import {
   CHAPTER_CHAT_WORDS,
-  useChannelTree,
   CHAT_REPORTS_NOTIFICATION_SCREEN,
+  useChannelTree,
   useChannels,
-  useChatReportAttachments,
   useChatReports,
-  useMemberDisplayNames,
-  useNow,
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
   usePermissionList,
-  type ChatReport,
-  type ChatReportStatus,
   type FeatureTab,
   type SettingsPageView,
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import {
   ANNOUNCEMENTS_CHANNEL_COPY,
-  CONTROL_WORDS,
+  SIDE_PANE_WORDS,
   can,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import {
-  chatAddress,
-  useGoToConversation,
-  useOpenChannelDesk,
-} from "../shell/open-channel";
-import { ReadNotices } from "../shell/read-notices";
-import {
-  ReportAttachments,
-  ReportedFileLine,
-  ReportedWords,
-} from "../chat/report-parts";
-import { Button } from "@repo/ui/web/button";
-import { Dialog } from "@repo/ui/web/dialog";
-import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group } from "@repo/ui/web/group";
+import { useSearchParams } from "@repo/ui/web/page-move";
 import { Row } from "@repo/ui/web/row";
-import { Choice } from "@repo/ui/web/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast, tellAs } from "@repo/ui/web/toast";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
+import { errorToast } from "@repo/ui/web/toast";
+import { ReadNotices } from "../shell/read-notices";
 import {
   FeaturePage,
   type FeatureTabParts,
-  type OpenFeatureView,
+  type FeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
+import { ChannelView } from "./chapter-channel";
 import { Footnote } from "./footnote";
+import { ReportQueue } from "./report-queue";
+import { useLevels, type OpenLevel } from "./use-levels";
 
 /**
  * Settings › Chapter › Chat (3F7, #7449; R12Chapter, R12Map): three tabs,
  * Chat, Announcements and Polls. Chat admin moves here: the Chat tab's Tools
  * are the chapter's channels and the report queue (Paul, 2026-11-11: reports
- * stay "on the DL", behind a row that counts them), each a view. Birthday
- * posts sits under Tools. Announcements holds the announcements channel,
- * where who can post is set; Polls holds its switch and Permissions.
+ * stay "on the DL", behind a row that counts them), each a view, and a
+ * channel's settings are one under them. Birthday posts sits under Tools.
+ * Announcements holds the announcements channel, where who can post is set;
+ * Polls holds its switch and Permissions.
  *
  * The phone's page is `apps/mobile/frapp/settings/chapter-chat-screen.tsx`:
  * the same tabs, sections, words and order.
@@ -95,76 +67,76 @@ export function ChapterChatPage({
   item,
 }: {
   view?: SettingsPageView;
-  /** With `view=reports`: one channel's reports only, from its Details (#7899). */
+  /** The channel whose settings, or whose reports alone, the view is of. */
   item?: string;
 }) {
-  const access = useChatToolAccess();
-  // An address opens a tool only for who its row is shown to: a new
-  // report's notification opens the queue (`?view=reports`, and a channel's
-  // Details its own reports with `&item=<channel>`), and today's Chat
-  // admin link opens the channels (`?view=channels`, `old-links.ts`).
-  // Anyone else gets the page without it, and the queue asks nothing.
-  const opened =
-    view === "reports" && access.reviews
-      ? reportsView(item)
-      : view === "channels" && access.manages
-        ? channelsView()
-        : undefined;
-  // The view is read once, when the page mounts, so the page remounts when
-  // the permissions arrive and the address's view becomes allowed.
   return (
     <FeaturePage
-      key={
-        opened?.key === "reports" && item
-          ? `reports:${item}`
-          : (opened?.key ?? "page")
-      }
       id="chapter-chat"
       parts={chatParts}
-      opened={opened}
+      opened={useChatView(view, item)}
     />
   );
 }
 
-function reportsView(channelId?: string) {
-  return {
-    key: "reports",
-    title: CHAPTER_CHAT_WORDS.reports,
-    body: (
-      <>
-        <ReadNotices screen={CHAT_REPORTS_NOTIFICATION_SCREEN} />
-        <ReportQueue channelId={channelId} />
-      </>
-    ),
-  };
-}
-
-function channelsView() {
-  return {
-    key: "channels",
-    title: CHAPTER_CHAT_WORDS.channels,
-    body: <OpenableChannels />,
-  };
-}
+const CHANNELS = {
+  title: CHAPTER_CHAT_WORDS.channels,
+  level: { view: "channels" },
+} as const;
 
 /**
- * The chapter's channels, each opening its Details in Chat (#7899 row 8),
- * the pane where an officer changes it: the channel opens and asks for its
- * Details, as the sidebar's Channel details does.
+ * What the address opens inside the window, for who its row is shown to: a
+ * new report's notification opens the queue (`?view=reports`), and today's
+ * Chat admin link the channels (`?view=channels`, `old-links.ts`). Anyone
+ * else gets the page without it, and the queue asks nothing.
  */
-function OpenableChannels() {
-  const openDetails = useOpenChannelDetails();
-  return <ChannelsView onOpenChannel={openDetails} />;
-}
-
-/** Opens a channel in Chat with its Details pane open. */
-function useOpenChannelDetails() {
-  const { askDetails } = useOpenChannelDesk();
-  const go = useGoToConversation();
-  return (channelId: string) => {
-    askDetails(channelId);
-    go(chatAddress(channelId));
-  };
+function useChatView(
+  view: SettingsPageView | undefined,
+  item?: string,
+): FeatureView | undefined {
+  const { manages, reviews } = useChatToolAccess();
+  const { channels, loaded } = useChannelTree();
+  const params = useSearchParams();
+  const levels = useLevels();
+  const channel = channels.find(({ id }) => id === item);
+  const name = channel && `# ${channel.name}`;
+  if (view === "reports" && reviews) {
+    return {
+      title: CHAPTER_CHAT_WORDS.reports,
+      under:
+        item && name && manages
+          ? { title: name, level: { view: "channel", item } }
+          : undefined,
+      body: (
+        <>
+          <ReadNotices screen={CHAT_REPORTS_NOTIFICATION_SCREEN} />
+          <ReportQueue channelId={item} />
+        </>
+      ),
+    };
+  }
+  // One that is gone is missing from the list it was in.
+  const gone = view === "channel" && loaded && !channel;
+  if ((view === "channels" || gone) && manages) {
+    return {
+      title: CHAPTER_CHAT_WORDS.channels,
+      body: <ChannelsView onOpenChannel={(id) => levels.open("channel", id)} />,
+    };
+  }
+  if (view === "channel" && item && manages) {
+    return {
+      title: name ?? SIDE_PANE_WORDS.details,
+      // The announcements channel opens from its own tab.
+      under: params.get("tab") === "announcements" ? undefined : CHANNELS,
+      body: (
+        <ChannelView
+          channelId={item}
+          onReports={() => levels.open("reports", item)}
+        />
+      ),
+    };
+  }
+  return undefined;
 }
 
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
@@ -172,25 +144,26 @@ function useChatToolAccess() {
   return chatToolAccess(usePermissionList());
 }
 
-function chatParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
+function chatParts(tab: FeatureTab, open: OpenLevel): FeatureTabParts {
   if (tab.id === "chat") {
     return {
       tools: <ChatTools open={open} />,
       more: <BirthdayPosts />,
     };
   }
-  if (tab.id === "announcements") return { tools: <AnnouncementsChannel /> };
+  if (tab.id === "announcements")
+    return { tools: <AnnouncementsChannel open={open} /> };
   return {};
 }
 
 /** Channels and the report queue, each for who holds it. */
-function ChatTools({ open }: { open: OpenFeatureView }) {
+function ChatTools({ open }: { open: OpenLevel }) {
   const { manages, reviews } = useChatToolAccess();
   if (!manages && !reviews) return null;
   return (
     <Group>
-      {manages ? <ChannelsRow onOpen={() => open(channelsView())} /> : null}
-      {reviews ? <ReportsRow onOpen={() => open(reportsView())} /> : null}
+      {manages ? <ChannelsRow onOpen={() => open("channels")} /> : null}
+      {reviews ? <ReportsRow onOpen={() => open("reports")} /> : null}
     </Group>
   );
 }
@@ -223,298 +196,6 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
           : null
       }
     />
-  );
-}
-
-/**
- * The chapter's report queue (#2257, #2311; `spec/behavior/chat/README.md`
- * § Report and block): the evidence each report kept, never the
- * conversation and never who reported it; Remove takes the report, asks
- * first, and is offered only on an open report whose message is still there.
- */
-function ReportQueue({ channelId }: { channelId?: string } = {}) {
-  const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
-    timeline: reportedMessageTimeline,
-    tell: tellAs("chapter-chat-page: line"),
-  });
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {chatReportCopy.description}
-      </p>
-      <Choice<ChatReportStatus>
-        label={CHAPTER_CHAT_WORDS.reportStatus}
-        value={status}
-        onChange={setStatus}
-        options={statusOptions}
-      />
-      <ReportList
-        key={status}
-        tab={tab}
-        actions={actions}
-        channelId={channelId}
-      />
-    </div>
-  );
-}
-
-function ReportList({
-  tab,
-  actions,
-  channelId,
-}: ReportListProps & { channelId?: string }) {
-  const { reviews } = useChatToolAccess();
-  const query = useChatReports(tab.status, channelId, reviews);
-  const { isOffline } = useNetwork();
-  const { nameFor } = useMemberDisplayNames();
-  const now = useNow();
-  const { busy, auditLogId } = actions;
-  const [asking, setAsking] = useState<{
-    report: ChatReport;
-    author: string;
-  } | null>(null);
-  const [confirming, setConfirming] = useState(false);
-
-  const removeIt = () => {
-    if (!asking) return;
-    setConfirming(false);
-    void actions.remove(asking.report);
-  };
-
-  if (query.data === undefined) {
-    if (query.isError) {
-      return (
-        <ErrorCard
-          title={chatReportCopy.errorTitle}
-          error={query.error}
-          onRetry={() => void query.refetch()}
-        />
-      );
-    }
-    if (isOffline || query.isPaused) {
-      return <EmptyLine line={chatReportCopy.offlineDescription} />;
-    }
-    return (
-      <Skeleton label={chatReportCopy.loading}>
-        <Group>
-          <SkeletonRow lead="none" />
-          <SkeletonRow lead="none" />
-        </Group>
-      </Skeleton>
-    );
-  }
-  const reports = query.data ?? [];
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
-      {query.isError ? (
-        <p className="fr:m-0 fr:text-meta fr:text-warn">
-          {chatReportCopy.stale}
-        </p>
-      ) : null}
-      {tab.status === "open" && reports.length > 0 ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {chatReportCopy.openHint}
-        </p>
-      ) : null}
-      {reports.length === 0 ? (
-        <Group>
-          <EmptyPlace place={tab.status === "open" ? "reports" : "records"} />
-        </Group>
-      ) : (
-        <ul
-          aria-label={`${tab.label} reports`}
-          className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0"
-        >
-          {reportQueueRows(reports, nameFor).map(
-            ({ report, author, resolvedBy }) => (
-              <ReportItem
-                key={report.id}
-                report={report}
-                author={author}
-                resolvedVerb={tab.resolvedVerb}
-                now={now}
-                resolvedBy={resolvedBy}
-                busy={busy[report.id] ?? null}
-                offline={isOffline}
-                auditLogEntry={namesAuditLogEntry(report, auditLogId)}
-                onResolve={(next) => void actions.resolve(report, next)}
-                onRemove={() => {
-                  setAsking({ report, author });
-                  setConfirming(true);
-                }}
-              />
-            ),
-          )}
-        </ul>
-      )}
-      <Dialog
-        track="chapter-chat-page: remove confirm title"
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={chatReportCopy.removeConfirm.title(asking?.author ?? "")}
-        line={chatReportCopy.removeConfirm.description(
-          asking?.report.reported_content,
-        )}
-        actions={
-          <>
-            <Button
-              label={CONTROL_WORDS.cancel}
-              variant="quiet"
-              onClick={() => setConfirming(false)}
-            />
-            <Button
-              label={chatReportCopy.removeConfirm.confirmLabel}
-              track="chapter-chat-page: confirm label"
-              variant="danger"
-              onClick={removeIt}
-            />
-          </>
-        }
-      />
-    </div>
-  );
-}
-
-function ReportItem({
-  report,
-  author,
-  resolvedVerb,
-  resolvedBy,
-  now,
-  busy,
-  offline,
-  auditLogEntry,
-  onResolve,
-  onRemove,
-}: ReportItemProps) {
-  const { open, gone, content, note, subject, reason } = reportItemFacts(
-    report,
-    author,
-  );
-  const held = busy !== null || offline;
-  return (
-    <li
-      aria-busy={busy !== null || undefined}
-      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3"
-    >
-      <div className="fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-2">
-        <span className="fr:font-semibold fr:text-text">{author}</span>
-        <span className="fr:text-label fr:text-text-muted">{reason}</span>
-        <time
-          dateTime={report.created_at}
-          className="fr:ml-auto fr:text-meta fr:text-text-faint"
-        >
-          {CHAPTER_CHAT_WORDS.reported(reportAge(report.created_at, now))}
-        </time>
-      </div>
-      <blockquote className="fr:m-0 fr:whitespace-pre-wrap fr:break-words fr:border-l-2 fr:border-line-strong fr:pl-3 fr:text-body fr:text-text">
-        <ReportedWords words={content} />
-      </blockquote>
-      {report.reported_attachments.length > 0 ? (
-        <ItemAttachments
-          report={report}
-          open={open}
-          subject={subject}
-          reason={reason}
-        />
-      ) : null}
-      {note ? (
-        <p className="fr:m-0 fr:break-words fr:text-meta fr:text-text-muted">
-          <span className="fr:font-semibold fr:text-text">
-            {chatReportCopy.detailsLabel}:
-          </span>{" "}
-          {note}
-        </p>
-      ) : null}
-      {!open && report.resolved_at ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {resolvedVerb}
-          {resolvedBy ? ` by ${resolvedBy}` : ""}{" "}
-          {reportAge(report.resolved_at, now)}
-        </p>
-      ) : null}
-      {open ? (
-        <>
-          {gone || auditLogEntry ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {gone ? chatReportCopy.messageGone : chatReportCopy.auditLogEntry}
-            </p>
-          ) : null}
-          <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-            {reportItemActions({ gone, auditLogEntry, subject, reason }).map(
-              ({ action, label, accessibilityLabel }) => (
-                <Button
-                  label={label}
-                  track="chapter-chat-page: label"
-                  key={action}
-                  size="small"
-                  variant={action === "remove" ? "danger" : undefined}
-                  pending={busy === action}
-                  disabled={held}
-                  says={accessibilityLabel}
-                  onClick={() =>
-                    action === "remove" ? onRemove() : onResolve(action)
-                  }
-                />
-              ),
-            )}
-          </div>
-        </>
-      ) : null}
-    </li>
-  );
-}
-
-/**
- * A report's attachments (#2481). A resolved report's files are released, so
- * it lists the names and says so.
- */
-function ItemAttachments({
-  report,
-  open,
-  subject,
-  reason,
-}: {
-  report: ChatReport;
-  open: boolean;
-  subject: string;
-  reason: string;
-}) {
-  const [shown, setShown] = useState(false);
-  const query = useChatReportAttachments(report.id, open && shown);
-  const files = report.reported_attachments;
-  const words = chatReportCopy.attachments;
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-        <span className="fr:font-semibold fr:text-text">
-          {words.label(files.length)}
-        </span>{" "}
-        {open ? words.kept : words.released}
-      </p>
-      <ReportAttachments
-        count={files.length}
-        before={
-          <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0">
-            {files.map((file, index) => (
-              // The snapshot has no ids, and two files can share a name.
-              <li key={index} className="fr:min-w-0 fr:text-text-muted">
-                <ReportedFileLine
-                  name={file.filename || words.unnamed}
-                  bytes={file.byte_size}
-                />
-              </li>
-            ))}
-          </ul>
-        }
-        open={open}
-        shown={shown}
-        onShow={() => setShown(true)}
-        files={query}
-        subject={subject}
-        reason={reason}
-      />
-    </div>
   );
 }
 
@@ -617,27 +298,23 @@ function BirthdayPosts() {
 
 /**
  * The chapter's announcements channel (#6030), found the way `/announce`
- * and the push worker find it, opening that channel's Details in Chat
- * (#7899 row 8), where who can post in it is set since #3722 and shown, so
- * no line under the row says so. Only for a viewer who manages channels; a
- * chapter with no such channel gets no row.
+ * and the push worker find it, opening that channel's settings, where who
+ * can post in it is shown and set (#3722), so no line under the row says so.
+ * Only for a viewer who manages channels; a chapter with no such channel
+ * gets no row.
  */
-function AnnouncementsChannel() {
-  const permissions = usePermissionList();
-  const openDetails = useOpenChannelDetails();
+function AnnouncementsChannel({ open }: { open: OpenLevel }) {
+  const { manages } = useChatToolAccess();
   const { channels } = useChannelTree();
-  if (!can("channels:manage", permissions)) return null;
-  const channel = announcementsChannelOf(channels);
+  const channel = manages && announcementsChannelOf(channels);
   if (!channel) return null;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <Group>
-        <Row
-          title={ANNOUNCEMENTS_CHANNEL_COPY.label}
-          onOpen={() => openDetails(channel.id)}
-          value={`#${channel.name}`}
-        />
-      </Group>
-    </div>
+    <Group>
+      <Row
+        title={ANNOUNCEMENTS_CHANNEL_COPY.label}
+        onOpen={() => open("channel", channel.id)}
+        value={`#${channel.name}`}
+      />
+    </Group>
   );
 }

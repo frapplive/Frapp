@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   NOTIFICATION_PAGE_WORDS,
   conversationsChangedSummary,
@@ -52,6 +52,7 @@ import { TimeField } from "@repo/ui/web/time-field";
 import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels } from "./use-levels";
 
 /** The names their error toasts go by: a new try takes the last one down. */
 const QUIET_FAILED = "notifications-page: quiet hours failed";
@@ -72,19 +73,12 @@ const CATEGORY_FAILED = "notifications-page: category failed";
  * top. The words and the rows are `settings-notifications.ts` in
  * `@repo/hooks`.
  */
-export function NotificationsPage({
-  view: opened,
-}: {
-  view?: SettingsPageView;
-}) {
-  // A search for the list (`home.view`) opens the page on it.
-  const [view, setView] = useState<"page" | "conversations">(
-    opened === "conversations" ? "conversations" : "page",
-  );
+export function NotificationsPage({ view }: { view?: SettingsPageView }) {
+  const levels = useLevels();
   return view === "conversations" ? (
-    <ConversationsYouChanged onBack={() => setView("page")} />
+    <ConversationsYouChanged onBack={() => levels.back()} />
   ) : (
-    <Overview onOpenConversations={() => setView("conversations")} />
+    <Overview onOpenConversations={() => levels.open("conversations")} />
   );
 }
 

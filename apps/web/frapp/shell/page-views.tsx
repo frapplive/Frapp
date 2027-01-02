@@ -91,6 +91,16 @@ const photos = view(() =>
 const settings = view(() =>
   import("../settings/settings-window").then((page) => page.SettingsWindow),
 );
+const serviceReview = record(() =>
+  import("../settings/service-review-page").then(
+    (page) => page.ServiceReviewPage,
+  ),
+);
+const channelReports = record(() =>
+  import("../settings/channel-reports-page").then(
+    (page) => page.ChannelReportsPage,
+  ),
+);
 const whatsNew = record(() =>
   import("./whats-new-page").then((page) => page.WhatsNewPage),
 );
@@ -185,6 +195,8 @@ const RECORDS: Readonly<
   suggestion: drawnBy(suggestions),
   "edit-suggestion": drawnBy(suggestions),
   "new-suggestion": drawnBy(suggestions),
+  "service-review": drawnBy(serviceReview),
+  "channel-reports": drawnBy(channelReports),
   "whats-new": drawnBy(whatsNew),
 };
 

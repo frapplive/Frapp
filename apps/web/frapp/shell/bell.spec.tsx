@@ -647,7 +647,7 @@ describe("where a notice opens", () => {
 });
 
 describe("an approver's logged-hours notice (#7897)", () => {
-  it("opens Waiting for review in Settings, not Profile", () => {
+  it("opens every entry waiting beside the page, not Profile", () => {
     expect(
       entryAddress({
         id: "n6",
@@ -655,7 +655,7 @@ describe("an approver's logged-hours notice (#7897)", () => {
         created_at: now,
         data: { target: { screen: "activity", view: "hours" } },
       }),
-    ).toMatch(/\?tab=hours&view=service-review$/);
+    ).toBe("/service-review");
   });
 });
 

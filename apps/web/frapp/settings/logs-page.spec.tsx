@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { goBack, inShell } from "@/tests/in-shell";
 
 type Entry = Record<string, unknown>;
 
@@ -49,6 +50,37 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 
 import { LogsPage } from "./logs-page";
 
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("../chat/member-popout", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  MemberPopout: ({ target, onClose }: MemberPopoutProps) =>
+    target && (
+      <button type="button" onClick={onClose}>
+        The card of {target.userId}, from {target.anchor.textContent}
+      </button>
+    ),
+}));
+type MemberPopoutProps = {
+  target: { userId: string; anchor: HTMLElement } | null;
+  onClose: () => void;
+};
+
+const draw = () =>
+  inShell({
+    at: "/settings/chapter/logs",
+    draw: ({ address }) =>
+      address === "/settings/chapter/logs" ? (
+        <LogsPage
+          context={{
+            permissions: state.permissions,
+            isModuleEnabled: () => true,
+          }}
+        />
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
+
 const now = new Date();
 const entry = (id: string, at: Date, action = "role.created"): Entry => ({
   id,
@@ -77,7 +109,7 @@ describe("Chapter › Logs", () => {
   });
 
   it("draws the changes newest first under their day, who first", () => {
-    render(<LogsPage />);
+    draw();
     expect(screen.getByText("Today")).toBeInTheDocument();
     const rows = screen.getAllByText(/^Alex Kim /);
     expect(rows).toHaveLength(2);
@@ -85,7 +117,7 @@ describe("Chapter › Logs", () => {
   });
 
   it("filters by Kind, Person and When, with the ones on as chips", async () => {
-    render(<LogsPage />);
+    draw();
     await userEvent.click(screen.getByRole("button", { name: /Filter/ }));
     await userEvent.click(screen.getByRole("button", { name: /Person/ }));
     await userEvent.click(screen.getByRole("option", { name: "Sam Rivera" }));
@@ -96,14 +128,65 @@ describe("Chapter › Logs", () => {
 
   it("shows older entries on asking", async () => {
     state.hasNextPage = true;
-    render(<LogsPage />);
+    draw();
     await userEvent.click(screen.getByRole("button", { name: "Show older" }));
     expect(state.fetchNextPage).toHaveBeenCalled();
   });
 
+  const about = (action: string, type: string, id: string | null): Entry => ({
+    ...entry("e1", now, action),
+    target_type: type,
+    target_id: id,
+  });
+
+  it("opens the page of this window a line is about, and Back returns", async () => {
+    state.permissions = [...state.permissions, "roles:manage"];
+    state.pages = [[about("role_updated", "role", "r-1")]];
+    draw();
+    await userEvent.click(screen.getByRole("link", { name: /Treasurer$/ }));
+    expect(
+      screen.getByText("At /settings/chapter/roles?view=role&item=r-1"),
+    ).toBeInTheDocument();
+    await goBack();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+  });
+
+  it("opens a member's card over the list", async () => {
+    state.pages = [
+      [
+        {
+          ...about("member_timed_out", "member", "m-2"),
+          diff: { user_id: "00000000-0000-4000-8000-000000000002" },
+        },
+      ],
+    ];
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: /Treasurer$/ }));
+    const card = screen.getByRole("button", { name: /^The card of / });
+    expect(card).toHaveTextContent(
+      /^The card of 0{8}-0000-4000-8000-0{11}2, from Alex Kim timed out Treasurer/,
+    );
+    await userEvent.click(card);
+    expect(screen.queryByText(/^The card of/)).toBeNull();
+    expect(window.location.pathname).toBe("/settings/chapter/logs");
+  });
+
+  it("is a plain line where what it is about is gone, or isn't theirs", () => {
+    state.pages = [
+      [
+        about("role_deleted", "role", "r-1"),
+        { ...about("role_updated", "role", "r-1"), id: "e2" },
+      ],
+    ];
+    draw();
+    expect(screen.getAllByText(/Treasurer$/)).toHaveLength(2);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Treasurer$/ })).toBeNull();
+  });
+
   it("says when nothing is logged", () => {
     state.pages = [[]];
-    render(<LogsPage />);
+    draw();
     expect(
       screen.getByText("Nothing has been logged yet."),
     ).toBeInTheDocument();
@@ -111,11 +194,11 @@ describe("Chapter › Logs", () => {
 
   it("draws its shape while it loads, and a retry when it fails", async () => {
     state.pages = undefined;
-    const { unmount } = render(<LogsPage />);
+    const { unmount } = draw();
     expect(screen.getByLabelText("Loading the logs")).toBeInTheDocument();
     unmount();
     state.failed = true;
-    render(<LogsPage />);
+    draw();
     expect(screen.getByText("Couldn't load the logs.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.refetch).toHaveBeenCalled();
@@ -123,7 +206,7 @@ describe("Chapter › Logs", () => {
 
   it("is closed to a role without both of the route's permissions", () => {
     state.permissions = ["chapter-config:view"];
-    render(<LogsPage />);
+    draw();
     expect(
       screen.getByText("Your role can't read the chapter's logs."),
     ).toBeInTheDocument();

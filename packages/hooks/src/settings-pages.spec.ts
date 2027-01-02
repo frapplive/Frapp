@@ -14,7 +14,6 @@ import {
   isSettingsPageBuilt,
   isSettingsPath,
   settingsAddress,
-  serviceReviewWebPath,
   settingNewWebPath,
   settingsPagePath,
   settingsPagesFor,
@@ -476,13 +475,5 @@ describe("settingsAddress", () => {
         slug: page.slug,
       });
     }
-  });
-});
-
-describe("serviceReviewWebPath (#7897)", () => {
-  it("opens Points and hours on Hours' Waiting for review", () => {
-    expect(serviceReviewWebPath()).toMatch(
-      /^\/settings\/chapter\/[a-z-]+\?tab=hours&view=service-review$/,
-    );
   });
 });

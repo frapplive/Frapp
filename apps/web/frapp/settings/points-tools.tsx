@@ -51,12 +51,18 @@ import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { tellAs } from "@repo/ui/web/toast";
 import { Footnote } from "./footnote";
+import {
+  ServiceProofViewer,
+  useServiceProof,
+  type ServiceProof,
+} from "./service-proof";
 
 /**
  * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the
  * chapter's points ledger with Adjust points, and its service hours, to
  * review and reviewed. Each is a row the page puts under Tools and a view
- * it opens inside the window (`?view=ledger`, `?view=service-history`).
+ * it opens inside the window (`?view=ledger`, `?view=service-history`); the
+ * hours to review are also a page of their own (`service-review-page.tsx`).
  * Study hours, the third, is `study-hours.tsx`.
  *
  * The phone's screens are `apps/mobile/frapp/settings/points-tools.tsx`;
@@ -323,10 +329,6 @@ export function AdjustForm({
 
 // ── Service history ─────────────────────────────────────────────────────
 
-function openInNewTab(url: string) {
-  window.open(url, "_blank", "noopener,noreferrer");
-}
-
 /** The service history's row under Service hours' Tools, for an approver. */
 export function ServiceHistoryRow({ onOpen }: { onOpen: () => void }) {
   if (!canViewServiceHistory(usePermissionList())) {
@@ -343,7 +345,8 @@ export function ServiceHistoryRow({ onOpen }: { onOpen: () => void }) {
 }
 
 export function ServiceHistoryView() {
-  const history = useServiceHistory({ openUrl: openInNewTab, tell });
+  const proof = useServiceProof();
+  const history = useServiceHistory({ openUrl: proof.open, tell });
   const { query, words } = history;
 
   if (!history.canView)
@@ -436,8 +439,23 @@ export function ServiceHistoryView() {
           })}
         </Group>
       )}
+      <ServiceProofViewer
+        proof={proof.proof}
+        title={whoseProof(history.reviewed, proof.proof, history.nameOf)}
+        onClose={proof.close}
+      />
     </div>
   );
+}
+
+/** Whose entry the proof shown is of. */
+function whoseProof(
+  entries: readonly { id: string; userId: string }[],
+  proof: ServiceProof | null,
+  nameOf: (userId: string) => string,
+): string {
+  const entry = entries.find(({ id }) => id === proof?.entryId);
+  return entry ? nameOf(entry.userId) : "";
 }
 
 // ── Waiting for review ──────────────────────────────────────────────────
@@ -447,7 +465,7 @@ export function ServiceHistoryView() {
  * (`service:approve`), with how many wait (#7897 row 12).
  */
 export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
-  const queue = useServiceReviewQueue({ openUrl: openInNewTab, tell });
+  const queue = useServiceReviewQueue({ openUrl: () => undefined, tell });
   if (!queue.canReview) return null;
   return (
     <Row
@@ -471,7 +489,8 @@ export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
  * `ServiceReviewScreen` is this view.
  */
 export function ServiceReviewView() {
-  const queue = useServiceReviewQueue({ openUrl: openInNewTab, tell });
+  const proof = useServiceProof();
+  const queue = useServiceReviewQueue({ openUrl: proof.open, tell });
   const [rejecting, setRejecting] = useState<PendingEntry | null>(null);
   const [approving, setApproving] = useState<string | null>(null);
   const { query } = queue;
@@ -576,6 +595,11 @@ export function ServiceReviewView() {
           failed={SERVICE_REVIEW_WORDS.rejectFailed}
         />
       ) : null}
+      <ServiceProofViewer
+        proof={proof.proof}
+        title={whoseProof(queue.pending, proof.proof, queue.nameOf)}
+        onClose={proof.close}
+      />
     </div>
   );
 }

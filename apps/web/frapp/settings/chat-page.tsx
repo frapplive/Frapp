@@ -46,6 +46,7 @@ import { Face } from "@repo/ui/web/face";
 import { FindableSection } from "./findable-section";
 import { Footnote } from "./footnote";
 import { SwitchRow } from "./switch-row";
+import { useLevels } from "./use-levels";
 import { tellAs } from "@repo/ui/web/toast";
 
 /** Says a switch that couldn't be saved. */
@@ -61,16 +62,13 @@ const tellSave = tellAs("chat-page: save failed");
  * The phone's page is `apps/mobile/frapp/settings/chat-screen.tsx`: the
  * same rows in the same order and words.
  */
-export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
-  // A search for the list (`home.view`) opens the page on it.
-  const [view, setView] = useState<"page" | "blocked">(
-    opened === "blocked" ? "blocked" : "page",
-  );
+export function ChatPage({ view }: { view?: SettingsPageView }) {
+  const levels = useLevels();
   const settings = useUserSettings();
   const gifs = useAutoplayGifsSetting(tellSave);
   const receipts = useReadReceiptsSetting(tellSave);
   return view === "blocked" ? (
-    <BlockedMembers onBack={() => setView("page")} />
+    <BlockedMembers onBack={() => levels.back()} />
   ) : (
     <TwoColumns
       first={
@@ -98,7 +96,7 @@ export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
               copy={READ_RECEIPTS_COPY}
               setting={receipts}
             />
-            <BlockedRow onOpen={() => setView("blocked")} />
+            <BlockedRow onOpen={() => levels.open("blocked")} />
           </Group>
           {!settings.data && settings.isError ? (
             <ErrorCard

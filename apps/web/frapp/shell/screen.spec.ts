@@ -98,12 +98,42 @@ describe("a press", () => {
     expect(next.from).toEqual(settings);
   });
 
+  it("in Settings on a place leaves everything, with an arrow back to it", () => {
+    const settings = after(EVENT, "/settings/roles");
+    const next = opened(
+      settings,
+      paneKeyOf(settings),
+      "/members?tab=invited",
+    )!.to;
+    expect(seen(next)).toBe("/members?tab=invited | -");
+    expect(next.over).toBeNull();
+    expect(next.from).toEqual(settings);
+  });
+
+  it("in Settings on the page under it shows that page, with the same arrow", () => {
+    const settings = after("/settings/roles");
+    const press = (at?: "side") =>
+      opened(settings, paneKeyOf(settings), chat.address, { at })!.to;
+    for (const next of [press(), press("side")]) {
+      expect(seen(next)).toBe(`${chat.address} | -`);
+      expect(next.from).toEqual(settings);
+    }
+  });
+
   it("on the next event keeps the pane, its size and the way back", () => {
     const large: Screen = { ...after(EVENT), size: "full" };
     const next = opened(large, paneKeyOf(large), EVENT_2)!.to;
     expect(next.size).toBe("full");
     expect(next.from?.address).toBe(EVENT);
     expect(next.over).toBe(chat);
+  });
+
+  it("keeps no more of the way back from place to place than it can show", () => {
+    const many = Array.from({ length: 30 }, () => [
+      "/settings/members",
+      "/members?tab=invited",
+    ]).flat();
+    expect(JSON.stringify(after(...many)).length).toBeLessThan(2_000);
   });
 
   it("always leads back to a place, however many were opened", () => {

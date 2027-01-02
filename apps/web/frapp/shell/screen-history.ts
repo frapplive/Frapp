@@ -311,6 +311,21 @@ export function closeIn(key: string | null, changes: AddressChanges): void {
   closeAt(key, addressWith(addressIn(key), changes));
 }
 
+/** The last address the page in the pane `key` was at before that `is` picks. */
+export function lastAt(
+  key: string | null,
+  is: (address: string) => boolean,
+): string | undefined {
+  const pane = shownIn(key);
+  const entries = under();
+  const at = lastUnder(
+    entries,
+    ([address]) =>
+      paneKeyOf({ ...pane, address }) === paneKeyOf(pane) && is(address),
+  );
+  return entries[at]?.[0];
+}
+
 /**
  * Closes the page in the pane `key` to `address`, one it was opened over, or
  * to the last one it was at that `or` picks.
@@ -321,15 +336,9 @@ export function closeAt(
   or: (address: string) => boolean = () => false,
 ): void {
   const pane = shownIn(key);
-  const entries = under();
-  const at = (address: string) => paneKeyOf({ ...pane, address });
-  const last = lastUnder(
-    entries,
-    ([address]) => at(address) === paneKeyOf(pane) && or(address),
-  );
-  const address = entries[last]?.[0] ?? href;
+  const address = lastAt(key, or) ?? href;
   if (address === pane.address) return;
-  if (pane.over && at(address) !== paneKeyOf(pane)) {
+  if (pane.over && paneKeyOf({ ...pane, address }) !== paneKeyOf(pane)) {
     leave(key);
   } else {
     closeTo(withAddressIn(readScreen(), paneKeyOf(pane), address));

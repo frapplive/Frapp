@@ -155,6 +155,8 @@ export const WEB_ADDRESS_PARAMS = {
     panel: "panel",
   },
   profile: { open: "open" },
+  // The reports waiting on one channel, beside its conversation.
+  channelReports: { channel: CHAT_LINK_CHANNEL_PARAM },
   preferences: { section: "section" },
   settings: {
     tab: "tab",

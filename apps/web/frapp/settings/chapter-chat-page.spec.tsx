@@ -18,8 +18,6 @@ const state = vi.hoisted(() => ({
   offline: false,
   setTier: vi.fn(),
   reportsAsked: [] as { status: string; enabled: boolean; channel?: string }[],
-  goTo: vi.fn(),
-  askDetails: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -30,6 +28,7 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: state.replace, push: vi.fn() }),
   usePathname: () => "/settings/chapter/chat",
@@ -48,11 +47,29 @@ vi.mock("./chapter-channels", () => ({
     </button>
   ),
 }));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useOpenChannelDesk: () => ({ askDetails: state.askDetails }),
-  useGoToConversation: () => state.goTo,
+// A channel's settings are Details' own (`chat/details-pane.spec.tsx`).
+vi.mock("../chat/details-pane", () => ({
+  ChannelDetails: ({
+    channel,
+    onSeeReports,
+    onSeeMembers,
+  }: {
+    channel: { name: string };
+    onSeeReports: () => void;
+    onSeeMembers: () => void;
+  }) => (
+    <>
+      <p>The settings of {channel.name}</p>
+      <button type="button" onClick={onSeeReports}>
+        Its reports
+      </button>
+      <button type="button" onClick={onSeeMembers}>
+        Its members
+      </button>
+    </>
+  ),
 }));
+vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "u-me" }));
 // `useReportQueueActions` reads its siblings at their own paths.
 vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -84,6 +101,9 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+import { settingsAddress } from "@repo/hooks/settings-pages";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { goBack, inShell } from "@/tests/in-shell";
 import { modulePermissions } from "@repo/hooks/module-settings";
 import { SYSTEM_SENDER_ID, EMPTY_PLACES } from "@repo/validation";
 import {
@@ -97,11 +117,28 @@ const pollsPermissions = () => modulePermissions("polls");
 
 const AUDIT = { id: "c3", name: "audit-log", type: "text", is_audit_log: true };
 
+const Conversation = () => (
+  <p>The conversation {useSearchParams().get("channel")}</p>
+);
+
+/** The page in the window, with what it opens outside it beside. */
+const open = (query = "") =>
+  inShell({
+    at: `/settings/chapter/chat${query}`,
+    draw: ({ address }) => {
+      const [pathname = "", search] = address.split("?");
+      const level = settingsAddress(pathname, search);
+      return level ? (
+        <ChapterChatPage view={level.view} item={level.item} />
+      ) : (
+        <Conversation />
+      );
+    },
+  });
+
 /** Settings › Chapter › Chat in the new look (3F7, #7449; R12Chapter). */
 describe("Chapter › Chat", () => {
   beforeEach(() => {
-    state.askDetails = vi.fn();
-    state.goTo = vi.fn();
     state.tab = null;
     state.permissions = ["*"];
     state.modules = {};
@@ -186,8 +223,7 @@ describe("Chapter › Chat", () => {
   });
 
   it("opens a Permissions row's tiers as switches inside the window", async () => {
-    state.tab = "polls";
-    render(<ChapterChatPage />);
+    open("?tab=polls");
     const permissions = screen.getByRole("heading", { name: "Permissions" });
     expect(permissions).toBeInTheDocument();
     const first = pollsPermissions()[0]!;
@@ -198,19 +234,35 @@ describe("Chapter › Chat", () => {
     expect(state.setTier).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Polls" }));
     expect(
-      screen.getByRole("heading", { name: "Permissions" }),
+      await screen.findByRole("heading", { name: "Permissions" }),
     ).toBeInTheDocument();
   });
 
-  it("lists the channels, each opening its Details in Chat (#7899 row 8)", async () => {
-    render(<ChapterChatPage />);
-    await userEvent.click(screen.getByText("Channels"));
+  it("opens a channel's settings as a page under Channels, one Back each (#7899 row 8)", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Channels" }));
     await userEvent.click(screen.getByRole("button", { name: /general/ }));
-    expect(state.askDetails).toHaveBeenCalledWith("c1");
-    expect(state.goTo).toHaveBeenCalledWith("/chat?channel=c1");
     expect(
-      screen.queryByText(/open where they are today/),
-    ).not.toBeInTheDocument();
+      screen.getByRole("heading", { name: "# general" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("The settings of general")).toBeInTheDocument();
+    // Its reports are a page under it again.
+    await userEvent.click(screen.getByRole("button", { name: "Its reports" }));
+    expect(state.reportsAsked.at(-1)).toMatchObject({ channel: "c1" });
+    await userEvent.click(screen.getByRole("button", { name: "# general" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Its members" }),
+    );
+    // Its members are in the conversation, and Back from it is this page.
+    expect(await screen.findByText("The conversation c1")).toBeInTheDocument();
+    await goBack();
+    expect(screen.getByText("The settings of general")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Channels" }));
+    expect(
+      await screen.findByRole("button", { name: /general/ }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Chat" }));
+    expect(await screen.findByRole("tab", { name: "Chat" })).toBeVisible();
   });
 
   it("opens the channels straight from today's Chat admin address", () => {
@@ -260,13 +312,17 @@ describe("Chapter › Chat", () => {
     expect(state.patch).toHaveBeenCalledWith({ birthday_channel_id: "c1" });
   });
 
-  it("shows the announcements channel on Announcements, opening its Details", async () => {
-    state.tab = "announcements";
-    render(<ChapterChatPage />);
+  it("opens the announcements channel's settings from Announcements, and comes back to it", async () => {
+    open("?tab=announcements");
     expect(screen.getByText("#announcements")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Announcements channel"));
-    expect(state.askDetails).toHaveBeenCalled();
-    expect(state.goTo).toHaveBeenCalled();
+    expect(
+      screen.getByText("The settings of announcements"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Announcements" }),
+    );
+    expect(await screen.findByText("#announcements")).toBeInTheDocument();
   });
 
   describe("the report queue", () => {

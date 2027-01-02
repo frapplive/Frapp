@@ -57,6 +57,8 @@ export type RecordKind =
   | "suggestion"
   | "edit-suggestion"
   | "new-suggestion"
+  | "service-review"
+  | "channel-reports"
   | "whats-new"
   | "settings";
 
@@ -111,6 +113,7 @@ const {
   councilChapters,
   councilEvents,
   suggestions,
+  channelReports,
 } = WEB_ADDRESS_PARAMS;
 const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
@@ -352,6 +355,22 @@ const AT_PLACES: Readonly<Record<string, Rows>> = {
     at: "side",
     home: PLACE_PATHS.directory,
   }),
+  [PAGE_PATHS.serviceReview]: () => ({
+    kind: "service-review",
+    id: "",
+    at: "side",
+    home: CHAT_PATH,
+  }),
+  // A channel's reports, over its conversation from a link.
+  [PAGE_PATHS.channelReports]: (query) => {
+    const id = query.get(channelReports.channel) ?? "";
+    return {
+      kind: "channel-reports",
+      id,
+      at: "side",
+      home: addressWith(CHAT_PATH, { [chat.channel]: id || null }),
+    };
+  },
   [PAGE_PATHS.whatsNew]: () => ({
     kind: "whats-new",
     id: "",

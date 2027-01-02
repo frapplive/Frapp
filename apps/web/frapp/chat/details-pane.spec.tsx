@@ -549,10 +549,7 @@ describe("where Details goes (#7590, #7899 rows 14 and 19)", () => {
     state.reports = [{ id: "r1" }, { id: "r2" }];
     pane(CHANNEL, { canManage: true });
     const reports = screen.getByRole("link", { name: "Reports" });
-    expect(reports).toHaveAttribute(
-      "href",
-      "/settings/chapter/chat?view=reports&item=c1",
-    );
+    expect(reports).toHaveAttribute("href", "/channel-reports?channel=c1");
     expect(screen.getByText("2 open")).toBeInTheDocument();
     expect(state.reportsAsked).toContainEqual(["c1", true]);
   });

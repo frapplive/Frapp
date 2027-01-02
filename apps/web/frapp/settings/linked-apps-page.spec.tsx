@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
 
 const google = vi.hoisted(() => ({
   status: {
@@ -255,7 +256,9 @@ describe("Linked apps", () => {
       claude.link.addUrl = "https://claude.ai/customize/connectors?x=1";
     });
     const openClaude = () => {
-      render(<LinkedAppsPage />);
+      inSettings("/settings/linked-apps", (level) => (
+        <LinkedAppsPage {...level} />
+      ));
       return userEvent.click(screen.getByRole("button", { name: "Claude" }));
     };
 
@@ -276,7 +279,7 @@ describe("Linked apps", () => {
       await userEvent.click(
         screen.getByRole("button", { name: /Linked apps/ }),
       );
-      expect(screen.getByText("Discord")).toBeInTheDocument();
+      expect(await screen.findByText("Discord")).toBeInTheDocument();
     });
 
     it("offers what to ask once connected, and asks before it disconnects", async () => {

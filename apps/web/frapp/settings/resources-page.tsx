@@ -11,11 +11,8 @@ import { DriveSettingsView } from "../resources/drive-settings";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { tellAs } from "@repo/ui/web/toast";
-import {
-  FeaturePage,
-  type FeatureTabParts,
-  type OpenFeatureView,
-} from "./feature-page";
+import { FeaturePage, type FeatureTabParts } from "./feature-page";
+import type { OpenLevel } from "./use-levels";
 import { DocumentTypesRow, DocumentTypesView } from "./document-types";
 
 /**
@@ -31,46 +28,35 @@ import { DocumentTypesRow, DocumentTypesView } from "./document-types";
 export function ResourcesPage({ view }: { view?: SettingsPageView }) {
   const opened =
     view === "drive"
-      ? { key: "drive", title: WORDS.title, body: <DriveSettingsView /> }
+      ? { title: WORDS.title, body: <DriveSettingsView /> }
       : view === "document-types"
-        ? documentTypesView
+        ? { title: DOCUMENT_TYPES_WORDS.title, body: <DocumentTypesView /> }
         : undefined;
   return <FeaturePage id="resources" parts={resourcesParts} opened={opened} />;
 }
 
 const tell = tellAs("resources-page: line");
 
-function resourcesParts(
-  tab: FeatureTab,
-  open: OpenFeatureView,
-): FeatureTabParts {
+function resourcesParts(tab: FeatureTab, open: OpenLevel): FeatureTabParts {
   if (tab.id !== "documents") return {};
   return {
     tools: (
       <Group>
-        <DocumentTypesRow onOpen={() => open(documentTypesView)} />
-        <DriveRow open={open} />
+        <DocumentTypesRow onOpen={() => open("document-types")} />
+        <DriveRow onOpen={() => open("drive")} />
       </Group>
     ),
   };
 }
 
-const documentTypesView = {
-  key: "document-types",
-  title: DOCUMENT_TYPES_WORDS.title,
-  body: <DocumentTypesView />,
-};
-
-function DriveRow({ open }: { open: OpenFeatureView }) {
+function DriveRow({ onOpen }: { onOpen: () => void }) {
   const drive = useDriveSettings({ tell });
   if (!drive.manages) return null;
   return (
     <Row
       setting="drive-folder"
       title={WORDS.title}
-      onOpen={() =>
-        open({ key: "drive", title: WORDS.title, body: <DriveSettingsView /> })
-      }
+      onOpen={onOpen}
       value={drive.value}
     />
   );

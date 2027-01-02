@@ -331,6 +331,7 @@ function Framed({
   // somewhere to go back to.
   const goesBack = Boolean(spot === "side" ? !aside && screen.from : from);
   const opened = screen.over !== null;
+  const wayBack = from !== null;
   const { size } = screen;
   const frame = useMemo<PaneFrame>(() => {
     const larger = (next: Parameters<typeof resize>[0]) => ({
@@ -358,7 +359,7 @@ function Framed({
             ? () => resize({ size: "middle", alone: true })
             : () => leave(paneKey, "page"),
       resize: sizes(),
-      top: escapes && opened,
+      top: escapes && wayBack,
       onNamed: (name) => nameScreen(paneKey, name),
       onOwnPane: (open) =>
         setOwnPane((was) => (open ? paneKey : was === paneKey ? null : was)),
@@ -376,6 +377,7 @@ function Framed({
     fills,
     goesBack,
     opened,
+    wayBack,
     size,
     to,
   ]);

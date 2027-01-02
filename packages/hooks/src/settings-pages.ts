@@ -582,15 +582,6 @@ export function settingNewWebPath(entry: SettingEntry): string | null {
   return settingWebPath(entry);
 }
 
-/**
- * Points and hours' Waiting for review on web (#7897 row 12), where an
- * approver's "<Name> logged 2 service hours" notice opens.
- */
-export function serviceReviewWebPath(): string {
-  const entry = settingEntryById("service-review");
-  return (entry && settingNewWebPath(entry)) ?? "/settings";
-}
-
 /** The settings on a page this viewer can change or read, in the index's order. */
 export function settingsOnPage(
   id: SettingsPageId,

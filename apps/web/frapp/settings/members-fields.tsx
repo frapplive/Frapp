@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
@@ -49,6 +48,7 @@ import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { Footnote } from "./footnote";
 import { BackLink, OpenName, useRefuseOffline } from "./members-parts";
 import { SavedField, SavedNumberRow } from "./saved-field";
+import { useLevels } from "./use-levels";
 
 /** `item` for the empty field "Add a field" opens. */
 const NEW_FIELD = "new";
@@ -59,7 +59,7 @@ const NEW_FIELD = "new";
  * (`chapter_custom_fields`), opened inside the window. One group of rows,
  * dragged into order, each the field's name and its facts (type, flags,
  * who sees it), its name opening the field. "Add a field" ends the group.
- * A field opens in place with its name, type, who sees it, Required and
+ * A field opens as a level under the list with its name, type, who sees it, Required and
  * Sensitive, and a pick-one field's options; each saves the moment it
  * changes. Slack's custom profile fields are the same list.
  *
@@ -73,13 +73,16 @@ export function MemberFieldsView({
 }: {
   /** Whether the viewer can change the fields (`chapter-config:manage`). */
   allowed: boolean;
-  /** A field's id, or `new`, to open on. */
+  /** The field open under the list: its id, or `new`. */
   item?: string;
   onBack: () => void;
 }) {
-  const [open, setOpen] = useState<string | null>(item ?? null);
+  const levels = useLevels();
   const order = useMemberFieldList({ errorToast });
-  const remove = useDeleteField(() => setOpen(null));
+  const toList = () => levels.back({ view: "fields" });
+  const remove = useDeleteField(() => {
+    if (item) toList();
+  });
 
   if (!allowed) {
     return (
@@ -91,23 +94,20 @@ export function MemberFieldsView({
   }
   const read = order.read;
   const saved = read.data ?? [];
-  if (open === NEW_FIELD) {
+  if (item === NEW_FIELD) {
     return (
       <NewField
         existing={saved}
-        onBack={() => setOpen(null)}
-        onCreated={setOpen}
+        onBack={toList}
+        onCreated={(id) => levels.become("fields", id)}
       />
     );
   }
-  if (open && read.data) {
-    const field = saved.find((entry) => entry.id === open);
+  if (item && read.data) {
+    const field = saved.find((entry) => entry.id === item);
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
-        <BackLink
-          to={MEMBER_FIELDS_COPY.pageTitle}
-          onBack={() => setOpen(null)}
-        />
+        <BackLink to={MEMBER_FIELDS_COPY.pageTitle} onBack={toList} />
         {field ? (
           <FieldEditor
             key={field.id}
@@ -154,7 +154,7 @@ export function MemberFieldsView({
           fields={order.fields}
           saving={order.saving}
           onMove={order.move}
-          onOpen={setOpen}
+          onOpen={(id) => levels.open("fields", id)}
           onDelete={remove.ask}
         />
       )}

@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import { useMyPermissions } from "@repo/hooks";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
 import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import { can } from "@repo/validation";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
  * Where `/billing` sends a viewer in the new Frapp (#7918), as today's
