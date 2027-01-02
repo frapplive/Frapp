@@ -250,13 +250,23 @@ export class SupabaseChapterDriveAccessRepository implements IChapterDriveAccess
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async findGoogleAccounts(
+  findGoogleAccounts(
     chapterId: string,
   ): Promise<{ user_id: string; email: string }[]> {
-    const { data, error } = await this.supabase.rpc('chapter_google_accounts', {
-      p_chapter_id: chapterId,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    // Paged: a short read would take whoever is missing from it off the Drive.
+    // (user_id, email) is unique in the function's answer.
+    return fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .rpc(
+            'chapter_google_accounts',
+            { p_chapter_id: chapterId },
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .order('user_id', { ascending: true })
+          .order('email', { ascending: true })
+          .range(from, to),
+      { pageSize: PAGE_SIZE },
+    );
   }
 }

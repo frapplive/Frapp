@@ -87,7 +87,7 @@ export class DriveTree {
       byId.set(id, folder);
       this.folders.push(folder);
       if (parent) parent.children.push(folder);
-      else this.readTop(read, frappEmail);
+      else this.readTop(read, now, frappEmail);
     }
     for (const [id, read] of now) {
       if (byId.has(id)) continue;
@@ -95,9 +95,14 @@ export class DriveTree {
     }
   }
 
-  private readTop(top: DriveFolderNow, frappEmail: string): void {
+  private readTop(
+    top: DriveFolderNow,
+    now: DriveTreeInput['now'],
+    frappEmail: string,
+  ): void {
     const frapp = mailboxOf(frappEmail);
-    let frappAccount = `mailbox:${frapp}`;
+    const isFrapp = ({ type, address }: GoogleDriveAccessEntry) =>
+      type === 'user' && address !== null && mailboxOf(address) === frapp;
     for (const entry of top.entries) {
       if (entry.inherited) {
         const rank = driveRank(entry.role);
@@ -105,13 +110,16 @@ export class DriveTree {
           this.fromAbove.set(entry.id, rank);
         }
       }
-      if (entry.type !== 'user' || !entry.address) continue;
-      if (mailboxOf(entry.address) === frapp) frappAccount = entry.id;
-      else if (entry.role === 'owner') {
-        this.keepers.set(entry.id, entry.address);
-      }
+      if (entry.type !== 'user' || !entry.address || isFrapp(entry)) continue;
+      if (entry.role === 'owner') this.keepers.set(entry.id, entry.address);
     }
-    this.keepers.set(frappAccount, frappEmail);
+    // Looked for on every folder: the connected one may let Frapp in by a link
+    // or a group, and only a folder inside it name Frapp.
+    let account = `mailbox:${frapp}`;
+    for (const { entries } of now.values()) {
+      account = entries.find(isFrapp)?.id ?? account;
+    }
+    this.keepers.set(account, frappEmail);
   }
 
   /**

@@ -189,6 +189,9 @@ export class GoogleDriveAccessRunService {
       // written back too, so the chapter isn't tried again every minute.
       outcome = error instanceof Stop ? error.outcome : 'google';
       cause = error instanceof Stop ? error.cause : error;
+      if (!(error instanceof Stop) && !(await this.stillOurs(run))) {
+        outcome = 'lost';
+      }
     }
     record('drive-access', {
       outcome,
@@ -203,22 +206,21 @@ export class GoogleDriveAccessRunService {
     return outcome;
   }
 
-  /** What was kept from the last run. */
+  /** Who could open each folder when the last run read or changed it. */
   private async start(run: Run): Promise<void> {
-    const [folders, accounts] = await Promise.all([
-      this.access.findFolders(run.chapterId),
-      this.access.findAccounts(run.chapterId),
-    ]);
-    for (const folder of folders) run.now.set(folder.drive_folder_id, folder);
-    for (const account of accounts) run.accounts.set(account.email, account);
+    for (const folder of await this.access.findFolders(run.chapterId)) {
+      run.now.set(folder.drive_folder_id, folder);
+    }
   }
 
   private async follow(run: Run): Promise<DriveAccessOutcome> {
     for (;;) {
-      run.inputs = await this.inputs.load({
-        chapter_id: run.chapterId,
-        folder_id: run.topId,
-      });
+      const [inputs, accounts] = await Promise.all([
+        this.inputs.load({ chapter_id: run.chapterId, folder_id: run.topId }),
+        this.access.findAccounts(run.chapterId),
+      ]);
+      run.inputs = inputs;
+      run.accounts = new Map(accounts.map((each) => [each.email, each]));
       const { documents, seers, unplaced } = run.inputs;
       // Who should open a folder nobody can place yet isn't known, and neither
       // is who should open those above it with nothing to compare them to.
@@ -309,7 +311,10 @@ export class GoogleDriveAccessRunService {
       if (found.inSharedDrive) throw new Stop('shared_drive');
       if (!found.canShare) throw new Stop('make_editor');
     }
-    if (found.trashed) {
+    const kept = run.inputs.documents.some(
+      (each) => each.drive_folder_id === id,
+    );
+    if (found.trashed || (!kept && !found.canShare)) {
       await this.dropFolder(run, id);
       return;
     }
@@ -339,7 +344,7 @@ export class GoogleDriveAccessRunService {
     await this.access.saveFolder(folder);
   }
 
-  /** Deleted, in the trash, or no longer shared with Frapp. */
+  /** Deleted, in the trash, or no longer Frapp's to read or change. */
   private async dropFolder(run: Run, id: string): Promise<void> {
     run.now.delete(id);
     if (run.inputs.documents.some((each) => each.drive_folder_id === id)) {
@@ -570,6 +575,19 @@ export class GoogleDriveAccessRunService {
     if (revision === null) throw new Stop('lost');
     run.renewedAt = now.getTime();
     return revision;
+  }
+
+  /**
+   * Whether the chapter is still this run's. Turned off in the middle of a
+   * change, its row is gone, and keeping what the change did fails.
+   */
+  private async stillOurs(run: Run): Promise<boolean> {
+    try {
+      await this.renew(run);
+      return true;
+    } catch (error) {
+      return !(error instanceof Stop);
+    }
   }
 
   private async giveBack(

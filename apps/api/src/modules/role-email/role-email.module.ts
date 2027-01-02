@@ -51,7 +51,8 @@ import { RbacModule } from '../rbac/rbac.module';
       useClass: SupabaseChapterDriveAccessRepository,
     },
   ],
-  // `MemberService` tells whoever it gives a role that keeps an email.
+  // `MemberService` and `InviteService` tell whoever they give a role that
+  // keeps an email.
   exports: [RoleEmailService],
 })
 export class RoleEmailModule {}

@@ -25,6 +25,7 @@ import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
+import { RoleEmailService } from './role-email.service';
 import { RushMarkService } from './rush-mark.service';
 import { displayNamesById } from './display-names';
 import {
@@ -365,6 +366,7 @@ export class InviteService {
     private readonly rbac: RbacService,
     @Inject(SCHOOL_REPOSITORY) private readonly schoolRepo: ISchoolRepository,
     private readonly rushMarks: RushMarkService,
+    private readonly roleEmails: RoleEmailService,
   ) {}
 
   private prepareInviteData(
@@ -1516,6 +1518,9 @@ export class InviteService {
       }
       throw error;
     }
+
+    // An officer's invite can carry a role that keeps an email (#6598).
+    await this.roleEmails.tellNewHolder(invite.chapter_id, userId, [], roleIds);
 
     // Funnel step 3 (#267) — the chapter's first *successful* redemption, which
     // is the point where it stops being one founder and starts being a chapter.

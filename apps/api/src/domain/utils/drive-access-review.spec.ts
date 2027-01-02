@@ -176,6 +176,53 @@ describe('reviewDriveAccess', () => {
     ]);
   });
 
+  it('names the role whose email loses a folder, and no role for a member', () => {
+    const { losing } = review(
+      [
+        { ...treasury, holder: seer({ roles: ['actives'] }).holder },
+        seer({
+          userId: 'pat',
+          roleName: 'Secretary',
+          roles: [],
+          emails: ['pat@gmail.com'],
+        }),
+      ],
+      {
+        top: [
+          ...KEEPERS,
+          entry('treasurer@school.test', 'writer'),
+          entry('pat@gmail.com', 'reader'),
+        ],
+      },
+    );
+    expect(losing).toMatchObject([
+      {
+        kind: 'role',
+        user_id: null,
+        role_id: 'treasurer',
+        role_name: 'Treasurer',
+        address: 'treasurer@school.test',
+        view_only: [{ name: 'Chapter files' }],
+      },
+      { kind: 'member', user_id: 'pat', role_id: null, role_name: null },
+    ]);
+  });
+
+  it('calls an account both a member’s and a role’s the member’s', () => {
+    const both = { ...treasury, emails: ['tre@gmail.com'] };
+    for (const seers of [
+      [both, tre],
+      [tre, both],
+    ]) {
+      const { losing } = review(seers, {
+        top: [...KEEPERS, entry('tre@gmail.com', 'writer')],
+      });
+      expect(losing).toMatchObject([
+        { kind: 'member', user_id: 'tre', role_id: null, role_name: null },
+      ]);
+    }
+  });
+
   it('says who gets what by role, with the role’s email, and only what is new', () => {
     const { getting } = review([ann, tre, treasury], {
       top: [...KEEPERS, entry('ann@gmail.com', 'reader')],

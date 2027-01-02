@@ -390,6 +390,60 @@ describe('GoogleDriveSyncService', () => {
 
   // #5185: a folder this chapter's tree holds that another chapter
   // connected first is that chapter's, and is never read into this one.
+  describe('where a folder sits in Drive (#6598)', () => {
+    const places = () =>
+      Object.fromEntries(
+        folderRows.map((row) => [row.drive_folder_id, row.drive_parent_id]),
+      );
+
+    beforeEach(() => {
+      tree[ROOT] = [folder('fin', 'Finance'), folder('exec', 'Exec')];
+      tree['fin'] = [folder('old', '2025')];
+    });
+
+    it('is kept for each new folder, and the connected one has none', async () => {
+      await service.process(connection(), NOW);
+
+      expect(places()).toEqual({
+        [ROOT]: null,
+        fin: ROOT,
+        exec: ROOT,
+        old: 'fin',
+      });
+    });
+
+    it('is put right when the folder moved in Drive, with its list kept', async () => {
+      await service.process(connection(), NOW);
+      const moved = folderRows.find((row) => row.drive_folder_id === 'old')!;
+      moved.who_can_see = ['role:treasurer'];
+      tree['fin'] = [];
+      tree['exec'] = [folder('old', '2025')];
+
+      await service.process(connection(), NOW);
+
+      expect(places()).toMatchObject({ fin: ROOT, old: 'exec' });
+      expect(
+        folderRows.find((row) => row.drive_folder_id === 'old'),
+      ).toMatchObject({
+        id: moved.id,
+        name: 'Chapter files / Exec / 2025',
+        who_can_see: ['role:treasurer'],
+      });
+    });
+
+    it('is filled in for folders synced before Frapp kept it, and not written again', async () => {
+      await service.process(connection(), NOW);
+      for (const row of folderRows) row.drive_parent_id = null;
+
+      await service.process(connection(), NOW);
+
+      expect(places()).toMatchObject({ [ROOT]: null, fin: ROOT, old: 'fin' });
+      folders.update.mockClear();
+      await service.process(connection(), NOW);
+      expect(folders.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('never reads in a folder another chapter connected first', async () => {
     connections.folderIdsConnectedEarlierElsewhere.mockResolvedValue(
       new Set(['theirs']),
