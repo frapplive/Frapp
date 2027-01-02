@@ -473,7 +473,7 @@ function DriveLinkField({
   const addLink = useAddGoogleDriveLink();
   const folderNameNow = useFolderNameNow();
   const problem = useFieldFailure();
-  const late = useSaveFailure(LINK_NOT_ADDED);
+  const late = useSaveFailure(LINK_NOT_ADDED, folder ?? "");
   const [adding, setAdding] = useState(false);
 
   // Awaited, not told by callbacks: those go with the pane, and a link that

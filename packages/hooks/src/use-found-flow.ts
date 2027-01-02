@@ -55,6 +55,7 @@ import {
   yourFrame,
   type RoomSoFar,
 } from "./start-house";
+import { useStillHere } from "./still-here";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { channelsMade, useMadeRows, youMade } from "./use-made-rows";
 import {
@@ -307,13 +308,7 @@ export function useFoundFlow({
     enterRef.current = enter;
   });
   // A browser can leave a page that has nothing to press.
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useStillHere();
   useEffect(() => {
     if (!leaving) return;
     const timer = setTimeout(() => enterRef.current(), waits.copied);

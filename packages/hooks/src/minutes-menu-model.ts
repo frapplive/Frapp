@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { TOAST_UNDO_WORD } from "@repo/validation";
 import { canTryAgain, failureLine } from "./error-copy";
 import {
@@ -10,6 +10,7 @@ import {
   type MinutesMenuKey,
   type MinutesMenuView,
 } from "./minutes-menu";
+import { useStillHere } from "./still-here";
 import type { MeetingMinutes } from "./use-meetings";
 import type { Notice } from "./use-failure-line";
 
@@ -56,13 +57,7 @@ export function useMinutesMenuModel<E>({
    */
   onDeleted?: () => void;
 }) {
-  const here = useRef(false);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useStillHere();
   const [details, setDetails] = useState<MeetingMinutes | null>(null);
   const [deleting, setDeleting] = useState<MeetingMinutes | null>(null);
 

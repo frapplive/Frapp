@@ -1050,7 +1050,7 @@ describe("Upload, as its folder changes beside it", () => {
   });
 
   it("says a Drive link wasn't added after it was left, and why", async () => {
-    const late = { errorToast: vi.fn(() => 1), clearFailure: vi.fn() };
+    const late = { errorToast: vi.fn(() => 1), dismissToast: () => true };
     sayLateFailuresWith(late);
     let refuse: () => void = () => {};
     state.addLink.mockImplementationOnce(

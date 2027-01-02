@@ -33,6 +33,7 @@ import {
   COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
   leavesAfterSave,
+  rebuildsSeries,
   repeatEditSeriesOf,
   saveRequestFor,
   type EventEditPatch,
@@ -215,8 +216,10 @@ export function eventEditErrorCopy(error: unknown, refused: string): string {
 /**
  * Shared save sequence for editing an event (#8141), used by Edit event's
  * form on web and the phone and by in-place head editing (`useEventHeadEdit`).
- * Returns whether the meeting on screen may be gone after a series save;
- * failures are left for the caller to map and handle.
+ * Returns whether the meeting on screen may be gone after a series save
+ * (`leave`), and the event what was saved is on now: a series made again is
+ * the one the server answers with. Failures are left for the caller to map
+ * and handle.
  */
 export async function saveEventEdit({
   target,
@@ -228,7 +231,7 @@ export async function saveEventEdit({
   patch: EventEditPatch;
   scope: EventEditScope;
   update: UpdateEventMutation;
-}): Promise<boolean> {
+}): Promise<{ leave: boolean; eventId: string | null }> {
   const request = saveRequestFor(target, patch, scope);
   const saved = (await update.mutateAsync({
     id: request.id,
@@ -236,11 +239,11 @@ export async function saveEventEdit({
       ReturnType<typeof useUpdateEvent>["mutateAsync"]
     >[0]["body"],
   })) as { id?: unknown } | undefined;
-  return leavesAfterSave(
-    request,
-    target,
-    typeof saved?.id === "string" ? saved.id : null,
-  );
+  const savedId = typeof saved?.id === "string" ? saved.id : null;
+  return {
+    leave: leavesAfterSave(request, target, savedId),
+    eventId: rebuildsSeries(request) ? savedId : target.event.id,
+  };
 }
 
 /**
@@ -257,6 +260,7 @@ export function useNewEventForm({
   grants,
   onClose,
   onCreated,
+  settle,
   toast,
   report,
   lineTrack,
@@ -270,14 +274,20 @@ export function useNewEventForm({
   viewerId: string | null;
   grants: EventFormGrants;
   onClose: () => void;
-  onCreated?: (eventId: string | null, name: string) => void;
+  /** Where the window goes once the event is made, in place of `onClose`. */
+  onCreated?: (eventId: string | null) => void;
+  /**
+   * What the event made means to what the form was opened from, which hears
+   * it wherever the member is by then.
+   */
+  settle?: (eventId: string | null, name: string) => void;
   toast: EventFormToast;
   report: (error: unknown) => void;
   lineTrack: string;
 }) {
   const chapterId = useActiveChapterId();
   const create = useCreateEvent();
-  // The new event's id and name, for `onCreated` once the form is done.
+  // The new event's id and name, once it is made.
   const createdId = useRef<string | null>(null);
   const createdName = useRef("");
   const kept = useCreateDraft<EventFormDraft>(
@@ -288,10 +298,8 @@ export function useNewEventForm({
         template?.key ??
         chat?.channelId ??
         calendarFormKey(chapterId, prefill?.date, Boolean(prefill?.name)),
-      onDone: () =>
-        onCreated
-          ? onCreated(createdId.current, createdName.current)
-          : onClose(),
+      onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
+      settle: () => settle?.(createdId.current, createdName.current),
       editing: chat?.editing,
     },
     "event",
@@ -444,6 +452,7 @@ export function useEditEventForm({
   drafted,
   onClose,
   onSaved,
+  settle,
   grants,
   toast,
 }: {
@@ -455,20 +464,28 @@ export function useEditEventForm({
   drafted?: { key: string; changes: readonly EventFormDraftedChange[] };
   onClose: () => void;
   onSaved: (leave: boolean) => void;
+  /**
+   * What the save means to what the form was opened from, which hears it
+   * wherever the member is by then: the event it is on (`saveEventEdit`).
+   */
+  settle?: (eventId: string | null) => void;
   grants: EventFormGrants;
   toast: EventFormToast;
 }) {
   const viewerId = useViewerUserId();
   const update = useUpdateEvent();
-  // A save hands its answer to `onSaved` rather than `onClose`, once.
-  const after = useRef<() => void>(onClose);
+  const saved = useRef<Awaited<ReturnType<typeof saveEventEdit>>>({
+    leave: false,
+    eventId: null,
+  });
   const kept = useCreateDraft<EventFormDraft>(
     {
       viewerId,
       channelId: [`edit:${target.event.id}`, drafted?.key]
         .filter(Boolean)
         .join(":"),
-      onDone: () => after.current(),
+      onDone: () => onSaved(saved.current.leave),
+      settle: () => settle?.(saved.current.eventId),
     },
     "event",
     () =>
@@ -495,14 +512,13 @@ export function useEditEventForm({
   ) => {
     void kept.send(async () => {
       try {
-        const leave = await saveEventEdit({
+        saved.current = await saveEventEdit({
           target,
           patch: outcome.patch,
           scope,
           update,
         });
         toast({ line: EVENT_FORM_LABELS.saved });
-        after.current = () => onSaved(leave);
         return null;
       } catch (error) {
         return actionFailure(

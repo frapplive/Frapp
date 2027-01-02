@@ -398,8 +398,9 @@ export function useFolderAccessForm({
   const opening = useOpeningDraft<FolderAccessDraft>(form);
   const [state, setState] = useState(opening?.state ?? start);
   const [covers, setCovers] = useState(opening?.covers ?? inside > 0);
-  const { failure, here, clear, say } = useSaveFailure(
+  const { failure, movePage, clear, say } = useSaveFailure(
     "resource-access: folder not saved",
+    folder.id,
   );
   const changed = folderAccessChanged(state, folder) || covers !== inside > 0;
   useCountsAsUnsaved(changed);
@@ -450,7 +451,7 @@ export function useFolderAccessForm({
     const done = (line: string) => {
       kept.drop();
       tell(line);
-      if (here.current) onSaved();
+      movePage(onSaved);
     };
     if (!folderAccessChanged(state, folder) && !includeInside) {
       done(ACCESS_WORDS.saved);

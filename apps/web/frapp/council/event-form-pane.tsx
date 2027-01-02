@@ -61,13 +61,12 @@ export function CouncilEventFormPane({
   const form = useCouncilEventForm({
     editing,
     day,
-    onSaved: (event, here) => {
+    onSaved,
+    settle: (event) =>
       toast({
         line: editing ? WORDS.saved : WORDS.created(event.name),
         track: editing ? "council event: saved" : "council event: created",
-      });
-      if (here) onSaved(event);
-    },
+      }),
   });
   const { draft, set } = form;
   const guard = useUnsavedGuard({ changed: form.changed });

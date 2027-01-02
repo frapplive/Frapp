@@ -155,7 +155,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * the event can carry one (`eventFormCardFor`), as web decides. A Find a
  * time's Schedule opens it filled in (`template`, `?schedule=`), under that
  * card's own key, posting the event's card to that conversation; its
- * `onCreated` then links the event to the card, as web's does.
+ * `settle` then links the event to the card, as web's does.
  */
 export function NewEventScreen({
   chat,
@@ -163,6 +163,7 @@ export function NewEventScreen({
   template,
   onClose,
   onCreated,
+  settle,
   seed,
   seedIn = "card",
 }: {
@@ -172,10 +173,12 @@ export function NewEventScreen({
   template?: EventFormTemplateOpening;
   onClose: () => void;
   /**
-   * After a create lands, in place of `onClose`, with the new event's id
-   * and its name.
+   * Where the screen goes after a create lands, in place of `onClose`, with
+   * the new event's id when the answer held it.
    */
-  onCreated?: (eventId: string | null, name: string) => void;
+  onCreated?: (eventId: string | null) => void;
+  /** What the event made settles, whoever is looking (`useNewEventForm`). */
+  settle?: (eventId: string | null, name: string) => void;
   /**
    * Opened from an Ask card's Edit (#7367), as web's `NewEventPane`: the
    * card's event as the draft, kept under the card's own key, and its
@@ -204,6 +207,7 @@ export function NewEventScreen({
     grants,
     onClose,
     onCreated,
+    settle,
     toast,
     report: (error) =>
       Sentry.captureException(error, {

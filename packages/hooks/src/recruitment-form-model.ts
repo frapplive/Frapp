@@ -17,6 +17,7 @@ import {
   questionProblem,
   type useInterestFormEditor,
 } from "./recruitment-settings";
+import { useStillHere } from "./still-here";
 import type { InterestFormQuestion } from "./use-interest-form";
 
 /**
@@ -92,13 +93,7 @@ export function useInterestQuestionDraft(
     latest.current = draft;
   });
   const sent = useRef<InterestFormQuestion | null>(null);
-  const here = useRef(false);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useStillHere();
   const options = draft?.options ?? [];
 
   /** The question as changed: shown at once, saved once it's ready. */

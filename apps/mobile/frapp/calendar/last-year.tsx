@@ -156,11 +156,11 @@ export function LastYearEventScreen({
       key={suggestionId}
       template={form.template}
       onClose={onLeave}
-      onCreated={(id) => {
-        if (!id) return onLeave();
+      onCreated={(id) => (id ? onMade(id) : onLeave())}
+      settle={(id) => {
+        if (!id) return;
         form.made(id);
         toast({ line: LAST_YEAR_COPY.eventAdded });
-        onMade(id);
       }}
     />
   );

@@ -8,6 +8,7 @@ import {
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { minutesOpeningWebHref } from "@repo/hooks/resources-minutes";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import {
   MEETING_COPY,
   MINUTES_PAGE_COPY,
@@ -178,8 +179,9 @@ function HeaderActions({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const movePage = useMovePage(useStillHere());
   if (editor.isDraft) {
-    return <PostMinutes editor={editor} onPosted={onPosted} />;
+    return <PostMinutes editor={editor} onPosted={() => movePage(onPosted)} />;
   }
   return (
     <div className="fr:flex fr:items-center fr:gap-2">
@@ -193,7 +195,7 @@ function HeaderActions({
           const saved = await editor.save();
           if (!saved) return;
           toast({ line: COPY.savedToast });
-          onSaved();
+          movePage(onSaved);
         }}
       />
     </div>

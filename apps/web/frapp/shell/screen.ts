@@ -138,6 +138,17 @@ export function screenIn(screen: Screen, key: string): Screen | null {
 }
 
 /**
+ * The same, or the page that something else took the pane from, which an arrow
+ * goes back to.
+ */
+export function screenUnder(screen: Screen, key: string): Screen | null {
+  const under = (next?: Screen | null) => next && screenUnder(next, key);
+  return (
+    screenIn(screen, key) ?? (under(screen.over) || under(screen.from) || null)
+  );
+}
+
+/**
  * `screen` with `to` in the place of the page at `was`, wherever it is: under
  * what is open, or where an arrow goes back to. Nothing over it moves. A part
  * of a page that is then over that same page is the page, at that part.

@@ -35,8 +35,7 @@ export function ScheduledNewEventPane({
       template={{ ...template, track: chat.trackEventCard, hold }}
       viewerId={viewerId}
       onClose={onDone}
-      onCreated={(eventId, name) => {
-        onDone();
+      settle={(eventId, name) => {
         if (eventId) {
           // It toasts its own refusal.
           void chat

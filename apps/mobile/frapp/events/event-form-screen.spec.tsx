@@ -501,7 +501,7 @@ describe("New event and Edit on the phone", () => {
         line: EVENT_FORM_LABELS.created("Officers dinner"),
       }),
     ]);
-    expect(onCreated).toHaveBeenCalledWith("e7", "Officers dinner");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   describe("whom Everyone leaves out (#8816)", () => {
@@ -633,7 +633,7 @@ describe("New event and Edit on the phone", () => {
       channel_id: "brothers",
       client_message_id: "client-e",
     });
-    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   const drawSchedule = async (track: {
@@ -683,7 +683,7 @@ describe("New event and Edit on the phone", () => {
         line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
       }),
     ]);
-    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+    expect(onCreated).toHaveBeenCalledWith("e7");
   });
 
   it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {

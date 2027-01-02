@@ -148,7 +148,11 @@ describe("This time last year on the web (#7811)", () => {
     await pressed(<LastYearCard row={eventRow} />, form);
     const props = state.eventPane.mock.calls.at(-1)![0] as {
       onCreated: (id: string | null) => void;
+      settle: (id: string | null) => void;
     };
+    // Settling the suggestion moves nothing: the form may have gone.
+    props.settle("ev-new");
+    expect(made).not.toHaveBeenCalled();
     props.onCreated("ev-new");
     expect(state.made).toHaveBeenCalledWith("ev-new");
     expect(state.toasts).toContainEqual({ line: "Added to the calendar" });

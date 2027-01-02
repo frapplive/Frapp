@@ -169,17 +169,20 @@ vi.mock("../events/event-form-screen", async () => {
     NewEventScreen: ({
       seed,
       onClose,
-      onCreated,
+      settle,
     }: {
       seed: { draft: { name: string }; key: string };
       onClose: () => void;
-      onCreated: (id: string | null) => void;
+      settle: (id: string | null) => void;
     }) => (
       <>
         <Text>{`Event form: ${seed.draft.name}, ${seed.key}`}</Text>
         <Text
           accessibilityLabel="Form create"
-          onPress={() => onCreated("e-made")}
+          onPress={() => {
+            onClose();
+            settle("e-made");
+          }}
         >
           Create
         </Text>
@@ -196,6 +199,7 @@ vi.mock("../tasks/task-form-screen", async () => {
     SuggestionTaskScreen: ({
       openWho,
       seed,
+      onClose,
       onCreate,
     }: {
       seed: {
@@ -206,6 +210,7 @@ vi.mock("../tasks/task-form-screen", async () => {
         proofKind?: string | null;
       };
       openWho?: boolean;
+      onClose: () => void;
       onCreate: (edits: object) => Promise<void>;
     }) => (
       <>
@@ -213,7 +218,7 @@ vi.mock("../tasks/task-form-screen", async () => {
         <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</Text>
         <Text
           accessibilityLabel="Form create"
-          onPress={() => void onCreate({ title: seed.title })}
+          onPress={() => void onCreate({ title: seed.title }).then(onClose)}
         >
           Create
         </Text>

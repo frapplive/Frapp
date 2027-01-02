@@ -167,7 +167,10 @@ export function useFormFill(
   );
   const editsRef = useRef(edits);
   const [showProblems, setShowProblems] = useState(false);
-  const { failure, here, clear, say } = useSaveFailure("form-pages: not sent");
+  const { failure, here, movePage, clear, say } = useSaveFailure(
+    "form-pages: not sent",
+    draftKey,
+  );
   const [sending, setSending] = useState(false);
   // A closed form shows what was sent, never edits that didn't go out.
   const current = useMemo(
@@ -231,9 +234,7 @@ export function useFormFill(
     try {
       await save.mutateAsync(formAnswersForSave(payload.questions, current));
       onSent(formSentLine(answered));
-      // A save that lands after this surface closed (or another form opened in
-      // its place) must not close whatever is open by then.
-      if (here.current) onDone();
+      movePage(onDone);
     } catch (cause) {
       if (
         Object.keys(sent).length > 0 &&

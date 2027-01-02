@@ -41,6 +41,7 @@ import {
 import { forwardFailure } from "./forward-destinations";
 import { useRecordMentionLabelFor } from "./record-mentions";
 import { sendLaterRefusal } from "./scheduled-message-times";
+import { useStillHere } from "./still-here";
 import { useRefreshTaskMentionsAfterSend } from "./task-mentions";
 
 /** An edit under way: what the message holds, for the field's picks to start from. */
@@ -186,13 +187,7 @@ export function useComposerState({
     draftNow.current = draft;
     editNow.current = editText;
   }, [draft, editText]);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useStillHere();
 
   return {
     target,

@@ -54,11 +54,11 @@ export function handedActionItemTask(): ActionItemTaskHandoff | null {
   return handedItem;
 }
 
-/** Create event's hand-off (#8159): New event's seed, and what follows the create. */
+/** Create event's hand-off (#8159): New event's seed, and what its event settles. */
 export type SuggestionEventHandoff = {
   seed: { draft: EventFormDraft; key: string };
   /** Records the made event on the suggestion, and says so. */
-  onCreated: (eventId: string | null, name: string) => void;
+  settle: (eventId: string | null, name: string) => void;
 };
 
 /**
