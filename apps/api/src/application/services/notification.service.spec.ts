@@ -566,7 +566,7 @@ describe('NotificationService', () => {
     it('should deliver URGENT even when the category preference is disabled', async () => {
       mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue({
         ...basePreference,
-        category: 'announcements',
+        category: 'events',
         is_enabled: false,
       });
       mockSettingsRepo.findByUser.mockResolvedValue(null);
@@ -577,7 +577,8 @@ describe('NotificationService', () => {
         title: 'New Announcement',
         body: 'Chapter meeting moved to 6pm',
         priority: 'URGENT',
-        category: 'announcements',
+        // One a member can switch off, so only URGENT explains the delivery.
+        category: 'events',
       });
 
       // The in-app row as well as the push: suppressing the row would leave a
@@ -587,7 +588,7 @@ describe('NotificationService', () => {
         user_id: 'u-1',
         title: 'New Announcement',
         body: 'Chapter meeting moved to 6pm',
-        data: { category: 'announcements', priority: 'URGENT' },
+        data: { category: 'events', priority: 'URGENT' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
         [basePushTarget],
@@ -679,7 +680,7 @@ describe('NotificationService', () => {
         title: 'New Announcement',
         body: 'Body',
         priority: 'URGENT',
-        category: 'announcements',
+        category: 'events',
       });
 
       expect(
@@ -1390,7 +1391,8 @@ describe('NotificationService', () => {
         title: 'Emergency',
         body: 'Evacuate',
         priority: 'URGENT',
-        category: 'announcements',
+        // One a member can switch off, so only URGENT explains the missing read.
+        category: 'events',
       });
 
       expect(
@@ -1549,6 +1551,8 @@ describe('NotificationService', () => {
         category: 'events',
       });
 
+      // The members whose switch could not be read get no row, in any insert.
+      expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(1);
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith(
         users
           .slice(100)
