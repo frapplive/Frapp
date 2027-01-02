@@ -42,8 +42,6 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { cn } from "../ui/cn";
 import { Pane } from "../ui/pane";
-import { usePaneFrame } from "../ui/pane-frame";
-import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -233,7 +231,6 @@ export function ThreadPane({
 }) {
   const { viewerId } = tools;
   const seen = useInSight() && inPlace;
-  const frame = usePaneFrame();
   // Under the title: "# Brothers", or a group's people (R6Thread).
   const conversation = direct ? name : `# ${name}`;
   const thread = useMessageThread(channelId, rootId, viewerId, seen);
@@ -467,7 +464,7 @@ export function ThreadPane({
     onSettled: onSought,
   });
   // Earlier replies takes the keyboard's place with it once the last page is
-  // in (#9041): the pane takes it, so Escape and Tab stay the thread's.
+  // in (#9041): the pane takes it, so Tab stays the thread's.
   const { hasOlder } = thread;
   const readingOlder = useRef(false);
   useLayoutEffect(() => {
@@ -626,15 +623,12 @@ export function ThreadPane({
     );
   }
 
-  const leave = frame?.back?.onBack ?? frame?.onClose;
   return (
     <Pane
       ref={pane}
       tabIndex={-1}
       aria-label={SIDE_PANE_WORDS.thread}
       className="fr:outline-none"
-      // Escape closes the thread, or goes back from it to the conversation.
-      onKeyDown={leave ? paneEscape(leave) : undefined}
     >
       <PaneHeader
         compact

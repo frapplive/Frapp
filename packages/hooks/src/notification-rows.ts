@@ -856,6 +856,55 @@ export function notificationDestination(
   return { to: "place", place: target.place };
 }
 
+/** The one thing a page shows, where a place shows all of a kind. */
+export type NoticeSubject = {
+  to:
+    | "event"
+    | "task"
+    | "posting"
+    | "minutes"
+    | "suggestion"
+    | "bid-vote"
+    | "prospect";
+  id: string;
+  /** An event's minutes, which a notice may name without it. */
+  meetingIds?: readonly string[];
+};
+
+/**
+ * Whether a notice is about `subject`, by what pressing it opens: so the page
+ * a notice leads to is the page that reads it. One about an event's minutes is
+ * about the event too, whose page holds them.
+ */
+export function isNoticeAbout(
+  row: { data?: unknown },
+  { to, id, meetingIds = [] }: NoticeSubject,
+): boolean {
+  const opens = notificationDestination({ title: "", data: row.data });
+  switch (opens?.to) {
+    case "event":
+      return to === "minutes"
+        ? opens.meetingId === id
+        : to === "event" && opens.eventId === id;
+    case "minutes":
+      return to === "minutes"
+        ? opens.meetingId === id
+        : to === "event" && meetingIds.includes(opens.meetingId);
+    case "task":
+      return to === "task" && opens.taskId === id;
+    case "posting":
+      return to === "posting" && opens.postingId === id;
+    case "suggestion":
+      return to === "suggestion" && opens.suggestionId === id;
+    case "bid-vote":
+      return to === "bid-vote" && opens.voteId === id;
+    case "prospect":
+      return to === "prospect" && opens.candidateId === id;
+    default:
+      return false;
+  }
+}
+
 /**
  * What a notification promises, by the category the API sent it under: the
  * destinations that are right for it. Null promises no screen. A category

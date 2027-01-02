@@ -12,6 +12,7 @@ import type { PhotoAlbum } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import { PHOTOS_COPY } from "@repo/validation";
 import { setAddress } from "@/tests/address-search-params";
+import { PAGE } from "@/tests/in-side-pane";
 import { albumPhoto, openedAlbum } from "@/tests/photo-albums";
 
 /**
@@ -53,21 +54,25 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.said),
 }));
 
+import { PaneFrameContext } from "../ui/pane-frame";
 import { AlbumPane } from "./album-pane";
 
 /** The pane's width: a cover is this by 400. */
 const WIDE = 800;
 const onGone = vi.fn();
 
+/** As Photos draws it, on a page opened last, whose keys are its own. */
 const pane = () => (
-  <AlbumPane
-    albumId="a"
-    back={{ to: "Photos", onBack: vi.fn() }}
-    onAdd={vi.fn()}
-    onRename={vi.fn()}
-    onDelete={vi.fn()}
-    onGone={onGone}
-  />
+  <PaneFrameContext value={{ ...PAGE, top: true }}>
+    <AlbumPane
+      albumId="a"
+      back={{ to: "Photos", onBack: vi.fn() }}
+      onAdd={vi.fn()}
+      onRename={vi.fn()}
+      onDelete={vi.fn()}
+      onGone={onGone}
+    />
+  </PaneFrameContext>
 );
 
 function open(extra: Partial<PhotoAlbum> = {}) {

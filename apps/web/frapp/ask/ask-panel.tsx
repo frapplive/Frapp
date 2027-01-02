@@ -1,6 +1,6 @@
 "use client";
 
-import type { AskThreadFrom } from "@repo/hooks";
+import { useMeeting, type AskThreadFrom } from "@repo/hooks";
 import { ASK_COPY } from "@repo/validation";
 import { useOpenChannel } from "../shell/open-channel";
 import type { RecordKind } from "../shell/opens-as";
@@ -18,14 +18,26 @@ const ASKED_ABOUT = {
   conversation: "channel",
 } as const satisfies Partial<Record<RecordKind, AskThreadFrom["kind"]>>;
 
+/** The records that are a meeting's, each by the meeting's own id. */
+const OF_A_MEETING: readonly RecordKind[] = [
+  "minutes",
+  "edit-minutes",
+  "transcript",
+];
+
 /**
  * What is open beside the panel, if it is something Ask can read as the
  * member (`AskFromService`): an event or a task, or a conversation, over a
- * page or as the page itself. The field names it as its first chip.
+ * page or as the page itself. A meeting's minutes, transcript and notes are
+ * asked about as its event. The field names it as its first chip.
  */
 export function useAskPageOpened(): AskThreadFrom | null {
   const record = useOpenRecord();
   const { channelId } = useOpenChannel();
+  const meetingId =
+    record && OF_A_MEETING.includes(record.kind) ? record.id : null;
+  const eventId = useMeeting(meetingId).data?.event_id;
+  if (meetingId) return eventId ? { kind: "event", id: eventId } : null;
   if (!record) return channelId ? { kind: "channel", id: channelId } : null;
   const kind = (
     ASKED_ABOUT as Partial<Record<RecordKind, AskThreadFrom["kind"]>>

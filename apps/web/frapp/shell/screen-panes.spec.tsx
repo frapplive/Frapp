@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -141,6 +141,8 @@ const ALL = [
   "/events?event=e2",
   TASK,
   MINUTES,
+  `${MINUTES}/notes`,
+  `${MINUTES}/transcript`,
   "/documents",
   "/settings",
   "/chat",
@@ -201,6 +203,20 @@ describe("what opens where", () => {
     await press(`/documents to ${MINUTES}`);
     expect(where("minutes m1")).toBe("middle");
     expect(where("/documents")).toBe("side");
+  });
+
+  it("names the tab for what was opened last", async () => {
+    document.title = "Chat · Frapp";
+    open("/chat");
+    const opens = async (link: string, title: string) => {
+      await press(link);
+      await waitFor(() => expect(document.title).toBe(`${title} · Frapp`));
+    };
+    await opens(`/chat to ${MINUTES}`, "Minutes");
+    await opens(`minutes m1 to ${EVENT}`, "Calendar");
+    await opens(`event e1 to ${MINUTES}/transcript`, "Transcript");
+    await opens(`transcript m1 to ${MINUTES}/notes`, "Your notes");
+    await opens("minutes m1 to /documents", "Resources");
   });
 
   it("shows a place whole, with no way out of it", async () => {

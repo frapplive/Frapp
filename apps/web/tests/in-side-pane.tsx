@@ -3,7 +3,8 @@ import { SidePaneFrame } from "@/frapp/chat/side-pane-frame";
 import { PaneFrameContext, type PaneFrame } from "@/frapp/ui/pane-frame";
 
 const nothing = () => undefined;
-const PAGE: PaneFrame = {
+/** A place alone in the window. */
+export const PAGE: PaneFrame = {
   spot: "middle",
   aside: false,
   taken: false,
