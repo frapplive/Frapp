@@ -7,6 +7,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { isTextEntry } from "@repo/ui/web/text-entry";
 
@@ -162,25 +163,51 @@ export const KEEPS_CURSOR = { "data-keeps-cursor": "" } as const;
  * Escape does what the pane's leftmost way out does, once nothing open over
  * the page has used the key. A field keeps it only when its words were changed
  * since it took the cursor: that Escape takes the cursor out, and the next one
- * leaves, as a form keeps what was typed or asks. `null` for a pane Escape
- * leaves alone.
+ * leaves, as a form keeps what was typed or asks.
  */
+function escapePressed(
+  event: KeyboardEvent,
+  leave: () => void,
+  takeCursor: (field: HTMLElement) => void,
+): void {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (event.isComposing || somethingOver()) return;
+  const field = changedField(event.target);
+  if (field?.matches("[data-keeps-cursor]")) return;
+  event.preventDefault();
+  if (field) takeCursor(field);
+  else leave();
+}
+
+/** That Escape, pressed anywhere. `null` for a pane Escape leaves alone. */
 export function useEscapeOut(leave: (() => void) | null): void {
   const onEscape = useEffectEvent(() => leave?.());
   const leaves = leave !== null;
   useEffect(followTyping, []);
   useEffect(() => {
     if (!leaves) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.isComposing || somethingOver()) return;
-      const field = changedField(event.target);
-      if (field?.matches("[data-keeps-cursor]")) return;
-      event.preventDefault();
-      if (field) field.blur();
-      else onEscape();
-    };
+    const onKey = (event: KeyboardEvent) =>
+      escapePressed(event, onEscape, (field) => field.blur());
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [leaves]);
+}
+
+/**
+ * That Escape for a panel beside the page (Frapp Intelligence's), as its
+ * `onKeyDown`: pressed in the panel it leaves the panel, and anywhere else the
+ * page. The panel takes a field's cursor, so the next one is still its own.
+ */
+export function usePanelEscape(
+  leave: () => void,
+): (event: ReactKeyboardEvent<HTMLElement>) => void {
+  useEffect(followTyping, []);
+  return ({ nativeEvent, currentTarget: panel, target }) => {
+    // A menu or a dialog drawn elsewhere still bubbles its keys here through
+    // React.
+    if (!panel.contains(target as Node)) return;
+    escapePressed(nativeEvent, leave, () =>
+      panel.focus({ preventScroll: true }),
+    );
+  };
 }

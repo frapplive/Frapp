@@ -130,6 +130,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     }),
   )),
   useAskAttachKinds: () => state.attachKinds,
+  useMeeting: () => ({ data: undefined }),
   useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
   useAskAttachChoices: (kind: string | null) => ({
     rows: state.choices.filter((row) => row.kind === kind),
@@ -442,6 +443,16 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     expect(field()).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     expect(ways.onClose).toHaveBeenCalled();
+  });
+
+  it("stays open on the Escape that leaves words typed in its field", async () => {
+    render(pane());
+    await userEvent.type(field(), "Who owes");
+    await userEvent.keyboard("{Escape}");
+    expect(ways.onClose).not.toHaveBeenCalled();
+    expect(field()).toHaveValue("Who owes");
+    await userEvent.keyboard("{Escape}");
+    expect(ways.onClose).toHaveBeenCalledTimes(1);
   });
 
   describe("while a kept thread is read back (#8548)", () => {

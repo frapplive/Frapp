@@ -7,6 +7,7 @@ import {
   KEEPS_CURSOR,
   PaneFrameContext,
   useEscapeOut,
+  usePanelEscape,
   useOwnPane,
   type PaneFrame,
 } from "./pane-frame";
@@ -242,5 +243,59 @@ describe("useEscapeOut", () => {
     draw(<div role="status">Loading</div>);
     await escape();
     expect(leave).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("usePanelEscape", () => {
+  const leavePage = vi.fn();
+  const leavePanel = vi.fn();
+  function Page() {
+    useEscapeOut(leavePage);
+    return <button>A row</button>;
+  }
+  function Panel() {
+    return (
+      <section
+        aria-label="The panel"
+        tabIndex={-1}
+        onKeyDown={usePanelEscape(leavePanel)}
+      >
+        <textarea aria-label="A question" />
+      </section>
+    );
+  }
+  const question = () => screen.getByLabelText("A question");
+  const escape = () => userEvent.keyboard("{Escape}");
+  beforeEach(() => {
+    leavePage.mockReset();
+    leavePanel.mockReset();
+    render(
+      <>
+        <Page />
+        <Panel />
+      </>,
+    );
+  });
+
+  it("leaves the panel from inside it, and the page from anywhere else", async () => {
+    await userEvent.click(question());
+    await escape();
+    expect(leavePanel).toHaveBeenCalledTimes(1);
+    expect(leavePage).not.toHaveBeenCalled();
+    screen.getByRole("button").focus();
+    await escape();
+    expect(leavePanel).toHaveBeenCalledTimes(1);
+    expect(leavePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the cursor from a field typed in, and leaves the next time, never the page", async () => {
+    await userEvent.type(question(), "Who owes");
+    await escape();
+    expect(screen.getByLabelText("The panel")).toHaveFocus();
+    expect(question()).toHaveValue("Who owes");
+    expect(leavePanel).not.toHaveBeenCalled();
+    await escape();
+    expect(leavePanel).toHaveBeenCalledTimes(1);
+    expect(leavePage).not.toHaveBeenCalled();
   });
 });

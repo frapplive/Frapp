@@ -28,8 +28,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
-import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
+import { PaneFrameContext, useEscapeOut, usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -138,6 +137,8 @@ export function AlbumPane({
     onFailed: (error) => failed(PHOTOS_WRITE_FAILED.cover, error),
   });
   const { step, placing } = cover;
+  // The header has no way out of its own meanwhile, for Escape to take.
+  useEscapeOut(step && frame?.top ? cover.back : null);
 
   // Each step takes away what was pressed to reach it, and the focus with it.
   const lastStep = useRef(step);
@@ -341,7 +342,6 @@ export function AlbumPane({
       <div
         ref={pane}
         tabIndex={-1}
-        onKeyDown={step ? paneEscape(cover.back) : undefined}
         className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:outline-none"
       >
         {onCover ? (

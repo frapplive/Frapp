@@ -40,7 +40,7 @@ import { cn } from "../ui/cn";
 import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
+import { usePanelEscape } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -183,6 +183,7 @@ export function AskThreadPane({
   const { attachView, attachThread, attachNewest, unpin, scrolled } =
     useFollowNewest(exchanges, thread);
 
+  const onKeyDown = usePanelEscape(onClose);
   const light: AskLight = working ? "thinking" : starting ? "start" : "rest";
   return (
     <Pane
@@ -191,7 +192,7 @@ export function AskThreadPane({
       tabIndex={-1}
       aria-label={ASK_COPY.name}
       className={cn("fr:outline-none", LIGHT_CLASSES[light])}
-      onKeyDown={paneEscape(onClose)}
+      onKeyDown={onKeyDown}
     >
       <PaneHeader
         compact

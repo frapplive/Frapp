@@ -1166,6 +1166,18 @@ describe("the thread pane", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("stays open on Escape with words typed in the reply", async () => {
+    const onClose = vi.fn();
+    pane({ onClose });
+    const reply = screen.getByPlaceholderText(
+      SIDE_PANE_WORDS.threadPlaceholder,
+    );
+    await userEvent.type(reply, "after roll call");
+    await userEvent.keyboard("{Escape}{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(reply).toHaveFocus();
+  });
+
   it("leaves Escape to an edit in progress, which it stops", async () => {
     const onClose = vi.fn();
     pane({ onClose });
