@@ -42,7 +42,7 @@ export function PaperChip(props: PaperChipProps) {
         className={uiClass(
           "word",
           { state },
-          props.end ? "fr:shrink fr:truncate" : "fr:shrink",
+          props.end ? "fr:shrink fr:line-clamp-2" : "fr:shrink",
         )}
       >
         {props.word}

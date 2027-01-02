@@ -36,7 +36,7 @@ export function PaperChip(props: PaperChipProps) {
       {props.lead}
       <Text
         {...word}
-        numberOfLines={props.end ? 1 : undefined}
+        numberOfLines={props.end ? 2 : undefined}
         style={[word.style, SHRINKS]}
       >
         {props.word}

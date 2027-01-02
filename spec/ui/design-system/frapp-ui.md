@@ -479,7 +479,7 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 ### PaperChip
 
-A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too, whose words go onto a second line before they are cut. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### ChapterTile
 
@@ -500,6 +500,7 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 - It shows a week, and the month once its foot is pulled or pressed. On web, where the days have room beside it, it is always the month (`small`).
 - A day has a dot for each event in its type's color, and one plain dot for its tasks and birthdays, three at most (`WallDay`). A screen reader hears what is on it.
 - Today's number is in peach, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
+- The month and the arrows that turn it share a line at any width. Where that is narrow, Today goes under the month.
 - The days are one Tab stop on web, which the arrows move about in.
 
 ### Box
