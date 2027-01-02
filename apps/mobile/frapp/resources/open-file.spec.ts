@@ -62,9 +62,9 @@ describe("what a tap on a file does on the phone (#7300)", () => {
 
 describe("minutesOpeningRoute", () => {
   it("opens the meeting's screen, the editor, or the minutes' own screen", () => {
-    expect(minutesOpeningRoute({ kind: "event", eventId: "e-1" })).toBe(
-      "/event?id=e-1",
-    );
+    expect(
+      minutesOpeningRoute({ kind: "event", eventId: "e-1", meetingId: "m-1" }),
+    ).toBe("/event?id=e-1");
     expect(minutesOpeningRoute({ kind: "editor", meetingId: "m-1" })).toBe(
       "/minutes?id=m-1",
     );

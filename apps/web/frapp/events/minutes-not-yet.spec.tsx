@@ -30,12 +30,14 @@ import { MinutesNotYet } from "./minutes-not-yet";
 const state = vi.hoisted(() => ({
   notYet: { status: "hidden" } as unknown,
   card: null as unknown,
-  pushHref: vi.fn(),
+  push: vi.fn(),
   toast: vi.fn(),
 }));
 
-vi.mock("@/lib/address/address", () => ({
-  pushAddressHref: state.pushHref,
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -99,7 +101,7 @@ function show(next: MinutesNotYetState) {
 beforeEach(() => {
   state.notYet = { status: "hidden" };
   state.card = card();
-  state.pushHref.mockReset();
+  state.push.mockReset();
   state.toast.mockReset();
 });
 afterEach(cleanup);
@@ -223,7 +225,7 @@ describe("a meeting with no posted minutes", () => {
     show({ status: "draft", meetingId: "m1" });
     expect(screen.getByText("Draft")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
+    expect(state.push).toHaveBeenCalledWith("/events?minutes=m1");
   });
 
   it("shows one status row while the minutes are drafted (#8045)", () => {
@@ -343,7 +345,7 @@ describe("the start card", () => {
       screen.getByRole("button", { name: "Own notes only" }),
     );
     expect(byHand.byHand).toHaveBeenCalled();
-    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m9");
+    expect(state.push).toHaveBeenCalledWith("/events?minutes=m9");
   });
 
   it("offers Upload a transcript, and names the note-takers", () => {

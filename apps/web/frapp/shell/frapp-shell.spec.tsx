@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pane } from "../ui/pane";
 
 interface AskPanelProps {
@@ -10,7 +10,7 @@ interface AskPanelProps {
   back: { to: string } | null;
 }
 
-const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
+const { pass, ask, form, drawn, find } = vi.hoisted(() => ({
   pass: ({ children }: { children?: ReactNode }) => children,
   ask: {
     access: "yes" as "yes" | "no" | "unknown",
@@ -21,8 +21,8 @@ const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
     },
   },
   form: { now: "wide" as "wide" | "narrow" | "rail" },
-  address: { path: "/messages" },
-  routerPush: vi.fn(),
+  /** What the shell draws at an address, as its own page. */
+  drawn: { page: (() => null) as (address: string) => ReactNode },
   find: {
     onOpenChannel: null as
       null | ((channelId: string, messageId?: string) => void),
@@ -30,16 +30,26 @@ const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
 }));
 
 vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
-vi.mock("./page-views", () => ({ PageAtAddress: pass }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => address.path,
-  useRouter: () => ({
-    push: routerPush,
-    replace: vi.fn(),
-    prefetch: vi.fn(),
+vi.mock("./page-views", () => ({
+  drawnAt: (address: string) => ({
+    warm: async () => {},
+    draw: () => drawn.page(address),
   }),
-  useSearchParams: () => new URLSearchParams(),
+  isOwnPage: () => true,
 }));
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useActiveChapterId: () => ask.chapterId,
@@ -92,13 +102,17 @@ vi.mock("@repo/hooks/shell-look", () => ({
 }));
 vi.mock("./sidebar", () => ({
   Sidebar: ({
+    form,
+    currentRow,
     onNavigate,
     onSearch,
   }: {
+    form: string;
+    currentRow: string | null;
     onNavigate: (path: string) => void;
     onSearch: () => void;
   }) => (
-    <nav aria-label="Sidebar">
+    <nav aria-label="Sidebar" data-form={form} data-row={currentRow}>
       <NewMenu form="full" onNavigate={onNavigate} />
       <button type="button" onClick={onSearch}>
         Search
@@ -119,8 +133,11 @@ vi.mock("./shell-notices", () => ({
 
 import { useContext } from "react";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
+import { setAddress } from "@/tests/address-search-params";
 import { FrappShell } from "./frapp-shell";
 import { NewMenu } from "./new-menu";
+import { ScreenProvider } from "./screen-panes";
+import { moveTo, resize } from "./screen-history";
 import { useShellPanel } from "./shell-panel";
 import { PanelBesideContext } from "./use-window-form";
 
@@ -140,10 +157,19 @@ function Page() {
 }
 
 const shell = () => (
-  <FrappShell>
-    <Page />
-  </FrappShell>
+  <ScreenProvider>
+    <FrappShell>{null}</FrappShell>
+  </ScreenProvider>
 );
+/** A link pressed in the page that is open. */
+const go = (href: string) =>
+  act(() => moveTo(href, { key: null, mode: "push" }));
+const address = () => window.location.pathname + window.location.search;
+
+beforeEach(() => {
+  setAddress("/messages");
+  drawn.page = () => <Page />;
+});
 const page = () =>
   screen.getByRole("region", { name: "The page", hidden: true });
 const press = (name: string) =>
@@ -160,19 +186,12 @@ describe("FrappShell", () => {
   /** Drawn from the kept copy, the access check still out (#8691). */
   describe("before the access check answers", () => {
     const drawAt = (path: string, open: boolean) => {
-      address.path = path;
-      return (
-        <GateOpenProvider value={open}>
-          <FrappShell>
-            <section aria-label="The page" />
-          </FrappShell>
-        </GateOpenProvider>
-      );
+      setAddress(path);
+      return <GateOpenProvider value={open}>{shell()}</GateOpenProvider>;
     };
-    const page = () => screen.queryByRole("region", { name: "The page" });
-    afterEach(() => {
-      address.path = "/messages";
-    });
+    // Settings is over a page of its own.
+    const page = () =>
+      screen.queryAllByRole("region", { name: "The page" })[0] ?? null;
 
     it.each([
       "/chat",
@@ -211,11 +230,7 @@ describe("FrappShell", () => {
   });
 
   it("draws the shell's notices over the page, beside the sidebar", () => {
-    render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
+    render(shell());
     const notices = screen.getByRole("region", { name: "Shell notices" });
     const page = screen.getByRole("region", { name: "The page" });
     expect(
@@ -233,7 +248,6 @@ describe("FrappShell", () => {
       ask.access = "yes";
       ask.chapterId = "chapter-1";
       form.now = "wide";
-      address.path = "/messages";
     });
 
     it("docks a thread beside the page, told it is there, until it is closed", () => {
@@ -274,10 +288,9 @@ describe("FrappShell", () => {
     });
 
     it("stays while the page beside it changes", () => {
-      const { rerender } = render(shell());
+      render(shell());
       press("Ask");
-      address.path = "/members";
-      rerender(shell());
+      go("/members");
       expect(askPane()).toBeInTheDocument();
     });
 
@@ -285,17 +298,16 @@ describe("FrappShell", () => {
       form.now = "narrow";
       render(shell());
       press("Ask");
-      expect(page().parentElement).toHaveClass("fr:hidden");
+      expect(page().closest('[class="fr:hidden"]')).not.toBeNull();
       expect(page().dataset.beside).toBe("false");
       expect(askPane()?.dataset.back).toBe("Messages");
     });
 
     it("closes over the page when the member moves to another page", () => {
       form.now = "narrow";
-      const { rerender } = render(shell());
+      render(shell());
       press("Ask");
-      address.path = "/members";
-      rerender(shell());
+      go("/members");
       expect(askPane()).toBeNull();
     });
 
@@ -307,18 +319,19 @@ describe("FrappShell", () => {
       expect(askPane()).toBeInTheDocument();
       await userEvent.keyboard("{Escape}");
       await pickNew("New event");
-      expect(routerPush).toHaveBeenLastCalledWith("/events?new=1");
+      expect(address()).toBe("/events?new=1");
       expect(askPane()).toBeInTheDocument();
     });
 
     it("closes over the page when New's pick is the form already open under it", async () => {
       form.now = "narrow";
+      setAddress("/events?new=1");
+      drawn.page = (on) => (on.includes("new=1") ? <Page /> : <p>{on}</p>);
       render(shell());
       press("Ask");
-      // The address stays as it was, as it does for a form already open.
       await pickNew("New event");
       expect(askPane()).toBeNull();
-      expect(page().parentElement).not.toHaveClass("fr:hidden");
+      expect(page().closest('[class="fr:hidden"]')).toBeNull();
     });
 
     it("closes over the page when the page's own row is pressed again", () => {
@@ -349,31 +362,34 @@ describe("FrappShell", () => {
     });
   });
 
+  it("lights the row of the page under what is open, and folds the sidebar for one that fills the window", () => {
+    setAddress("/documents");
+    render(shell());
+    const sidebar = () => screen.getByRole("navigation", { name: "Sidebar" });
+    expect(sidebar().dataset).toMatchObject({ row: "resources", form: "full" });
+    go("/members");
+    go("/events?event=e1");
+    expect(sidebar().dataset.row).toBe("more");
+    act(() => resize({ size: "full" }));
+    expect(sidebar().dataset).toMatchObject({ row: "more", form: "rail" });
+  });
+
   it("routes FindDialog onOpenChannel with or without messageId via chatDeepLink", () => {
-    routerPush.mockClear();
     find.onOpenChannel = null;
-    render(
-      <FrappShell>
-        <section aria-label="The page" />
-      </FrappShell>,
-    );
+    render(shell());
     act(() => {
       screen.getByRole("button", { name: "Search" }).click();
     });
     expect(find.onOpenChannel).not.toBeNull();
-    find.onOpenChannel!("ch1", "m1");
-    expect(routerPush).toHaveBeenCalledWith("/chat?channel=ch1&message=m1");
-    routerPush.mockClear();
-    find.onOpenChannel!("ch1");
-    expect(routerPush).toHaveBeenCalledWith("/chat?channel=ch1");
+    act(() => find.onOpenChannel!("ch1", "m1"));
+    expect(address()).toBe("/chat?channel=ch1&message=m1");
+    act(() => find.onOpenChannel!("ch2"));
+    expect(address()).toBe("/chat?channel=ch2");
   });
 
   it("skips the sidebar with the first Tab, and moves the focus to the page (#8630)", async () => {
-    render(
-      <FrappShell>
-        <button type="button">On the page</button>
-      </FrappShell>,
-    );
+    drawn.page = () => <button type="button">On the page</button>;
+    render(shell());
     await userEvent.tab();
     const skip = screen.getByRole("link", { name: "Skip to content" });
     expect(document.activeElement).toBe(skip);

@@ -93,6 +93,8 @@ export function useTaskMenuRows({
   go: {
     task: (taskId: string) => void;
     edit: (taskId: string) => void;
+    /** Pick a date, where the app has a month to pick one from in place. */
+    pickDate?: (task: TaskRowModel) => void;
     reassign: (taskId: string) => void;
     duplicate: (taskId: string) => void;
   };
@@ -255,7 +257,10 @@ export function useTaskMenuRows({
   const deleting = asked?.kind === "delete" ? asked : null;
   return {
     rowFor,
-    /** Due date's Today, Tomorrow and Next week, then Edit's day field. */
+    /**
+     * Due date's Today, Tomorrow and Next week, then any other day: the app's
+     * own month (`go.pickDate`, saved with `moveDue`), or Edit's day field.
+     */
     dueRows: (
       task: TaskRowModel,
     ): { days: TaskMenuRow[]; pick: TaskMenuRow } => ({
@@ -268,9 +273,12 @@ export function useTaskMenuRows({
       })),
       pick: {
         label: TASK_MENU_WORDS.pickDate,
-        onSelect: () => go.edit(task.id),
+        onSelect: () => (go.pickDate ? go.pickDate(task) : go.edit(task.id)),
       },
     }),
+    /** Moves the task's due date to this day, with Undo. */
+    moveDue: (task: TaskRowModel, day: string) =>
+      quickDue(task, day, new Date(nowMs)),
     /** Puts away whichever of these three is open. */
     close,
     /** More time: the task it asks for, or null. */

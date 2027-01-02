@@ -4,6 +4,7 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
 } from "@repo/validation";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -12,7 +13,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openedFrom } from "@/tests/opened-from";
+import { setAddress } from "@/tests/address-search-params";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import {
   EVENT_PAGE_WORDS,
@@ -29,18 +31,13 @@ import { EventPage } from "./event-page";
 
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
-  params: new URLSearchParams(),
   decide: vi.fn(),
   send: vi.fn(),
   edit: vi.fn(),
   withdraw: vi.fn(),
-  replace: vi.fn(),
-  routerReplace: vi.fn(),
   push: vi.fn(),
-  pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
   /** Who can read the posted minutes, or that it is still being read. */
-  go: vi.fn(),
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
   liveRecordings: [] as { event_id: string; user_id: string }[],
@@ -78,6 +75,8 @@ const state = vi.hoisted(() => ({
   headDraft: null as unknown,
   /** The chapter's paid-write hold, or `null`. */
   hold: null as string | null,
+  /** How wide the page is, unmeasured in a test. */
+  width: null as number | null,
 }));
 
 // Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
@@ -114,6 +113,10 @@ vi.mock("./minutes-start", () => ({
     return state.minutesStart;
   },
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: state.width }),
+}));
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
@@ -121,21 +124,18 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/events",
-  useRouter: () => ({ push: state.push, replace: state.routerReplace }),
-  useSearchParams: () => state.params,
-}));
-vi.mock("@/lib/address/address", () => ({
-  replaceAddress: state.replace,
-  pushAddress: state.pushAddress,
-  closeAddress: state.push,
-  pushAddressHref: state.push,
-  // Off Calendar's own page, so each move is the router's.
-  backToAddress: () => false,
-  backToPage: () => false,
-  goWithinPage: () => false,
-}));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({ push: state.push, replace: vi.fn() }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
 }));
@@ -183,10 +183,6 @@ vi.mock("../minutes/minutes-writing", () => ({
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
-}));
-vi.mock("../shell/open-channel", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useGoToConversation: () => state.go,
 }));
 vi.mock("../chat/forward-picker", () => ({
   // A stand-in that names what it asks and picks where it is told to: what
@@ -348,7 +344,8 @@ beforeEach(() => {
   plan.chatOnly = false;
   state.recorder = noRecorder;
   state.hold = null;
-  state.params = new URLSearchParams();
+  state.width = null;
+  setAddress("/events?event=e1");
   state.liveRecordings = [];
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
@@ -366,16 +363,13 @@ beforeEach(() => {
   state.headDraft = null;
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
-  state.go.mockReset();
   takeStagedCard("none");
   for (const fn of [
     state.decide,
     state.send,
     state.edit,
     state.withdraw,
-    state.replace,
     state.push,
-    state.pushAddress,
   ]) {
     fn.mockReset();
   }
@@ -536,10 +530,10 @@ describe("the event page", () => {
 
   it("opens the ask from a link's ?excuse=1, once", () => {
     state.page = ready();
-    state.params = new URLSearchParams({ event: "e1", excuse: "1" });
+    setAddress("/events?event=e1&excuse=1");
     render(<EventPage eventId="e1" />);
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(state.replace).toHaveBeenCalledWith({ excuse: null });
+    expect(window.location.search).toBe("?event=e1");
   });
 
   it("shows a sent excuse with Edit and Withdraw", async () => {
@@ -627,7 +621,7 @@ describe("the event page", () => {
     // Take attendance is the page's one white button (#7006): it opens
     // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
+    expect(window.location.search).toBe("?event=e1&tab=people");
     // The organizer changes the name where it is read (Paul, 2026-12-16).
     expect(
       screen.getByRole("button", { name: "Rename: Chapter" }),
@@ -661,7 +655,7 @@ describe("the event page", () => {
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
-    expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
+    expect(window.location.search).toBe("?event=e1&tab=people");
   });
 
   it("drops Take attendance once everyone invited is marked, and keeps People for a change (#8045)", () => {
@@ -810,10 +804,10 @@ describe("the event page", () => {
   });
 
   it("takes an older Take attendance link to People", () => {
-    state.params = new URLSearchParams("attend=1");
+    setAddress("/events?event=e1&attend=1");
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     render(<EventPage eventId="e1" />);
-    expect(state.replace).toHaveBeenCalledWith({ attend: null, tab: "people" });
+    expect(window.location.search).toBe("?event=e1&tab=people");
   });
 
   it("says when the people couldn't be read, with a retry", async () => {
@@ -892,7 +886,7 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
     await userEvent.click(
       within(picker).getByRole("button", { name: "to brothers" }),
     );
-    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
     expect(takeStagedCard("c2")).toMatchObject({
       kind: "minutes",
       recordId: "meeting-1",
@@ -1048,7 +1042,7 @@ describe("the event's ⋯ (#7897)", () => {
     await userEvent.click(
       within(picker).getByRole("button", { name: "to brothers" }),
     );
-    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(state.push).toHaveBeenCalledWith("/chat?channel=c2");
     expect(takeStagedCard("c2")).toMatchObject({
       kind: "event",
       made: false,
@@ -1434,49 +1428,58 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
   });
 });
 
+/** The event beside Calendar's list, as the shell draws it. */
+const beside = (form?: "narrow") =>
+  inShell({
+    at: "/events?day=2026-12-06&event=e1",
+    form,
+    draw: ({ address }) =>
+      address.includes("event=") ? <EventPage eventId="e1" /> : <p>The days</p>,
+  });
+
 // Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
 // to the main calendar page" (#8138).
 describe("beside Calendar's list (#8138)", () => {
-  it("has an expand to its own page and an X, with no back arrow, on any day picked", async () => {
+  const head = () => screen.getByRole("heading", { level: 1 });
+
+  it("has an X and no back arrow, and closes to the day it was on", async () => {
     state.page = ready();
-    state.params = new URLSearchParams("event=e1");
-    render(<EventPage eventId="e1" side />);
+    beside();
+    expect(spotOf(head())).toBe("side");
+    expect(spotOf(screen.getByText("The days"))).toBe("middle");
     expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
-    cleanup();
-    state.params = new URLSearchParams("day=2026-12-06&event=e1");
-    render(<EventPage eventId="e1" side />);
-    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
-    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    // Closing keeps the list's day.
-    expect(state.routerReplace).toHaveBeenLastCalledWith(
-      "/events?day=2026-12-06",
-    );
+    expect(shown()).toMatchObject({
+      address: "/events?day=2026-12-06",
+      over: null,
+    });
   });
 
-  it("goes back to the page that opened it: its X, and a back arrow that names it (#8669)", async () => {
-    openedFrom("event=e1", "/chat?channel=c1");
+  it("takes the middle from the list, and then the window", async () => {
     state.page = ready();
-    state.params = new URLSearchParams("event=e1");
-    const { unmount } = render(<EventPage eventId="e1" side />);
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
-    unmount();
-    state.routerReplace.mockClear();
-    state.params = new URLSearchParams("event=e1&full=1");
-    render(<EventPage eventId="e1" />);
-    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
-    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
+    beside();
+    const expand = () =>
+      userEvent.click(screen.getByRole("button", { name: "Expand Chapter" }));
+    await expand();
+    expect(spotOf(head())).toBe("middle");
+    expect(spotOf(screen.getByText("The days"))).toBe("side");
+    await expand();
+    expect(spotOf(screen.getByText("The days"))).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Calendar" }),
+    );
+    expect(shown().address).toBe("/events?day=2026-12-06");
   });
 
   it("takes the list's place in a narrow window, with a back arrow to it", async () => {
     state.page = ready();
-    state.params = new URLSearchParams("event=e1");
-    render(<EventPage eventId="e1" side narrow />);
-    expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Calendar/ }));
-    expect(state.routerReplace).toHaveBeenLastCalledWith("/events");
+    beside("narrow");
+    expect(spotOf(head())).toBe("middle");
+    expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Calendar" }),
+    );
+    expect(shown().address).toBe("/events?day=2026-12-06");
   });
 });
 
@@ -1537,7 +1540,7 @@ describe("recording the meeting in this window (#8011)", () => {
     state.page = ready(live);
     state.recorder = recording;
     state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
-    render(<EventPage eventId="e1" />);
+    beside();
     const capsule = screen.getByText("Recorder");
     expect(
       capsule.compareDocumentPosition(
@@ -1622,10 +1625,11 @@ describe("recording the meeting in this window (#8011)", () => {
     expect(state.minutesSlot.recordingComing).toBe(false);
   });
 
-  it("draws it as a row under the bar beside Calendar, where the bar has no room", () => {
+  it("draws it as a row under the bar where the bar has no room", () => {
     state.page = ready(live);
     state.recorder = recording;
-    render(<EventPage eventId="e1" side />);
+    state.width = 360;
+    render(<EventPage eventId="e1" />);
     expect(screen.getByText("Recorder row")).toBeTruthy();
     expect(screen.queryByText("Recorder")).toBeNull();
   });
@@ -1637,14 +1641,14 @@ describe("recording the meeting in this window (#8011)", () => {
     const { rerender } = render(<EventPage eventId="e1" />);
     expect(tabs()).toEqual(["Agenda", "Notes", "People"]);
     expect(state.recorderAsked?.notesShown()).toBe(false);
-    state.params = new URLSearchParams("event=e1&tab=notes");
+    act(() => setAddress("/events?event=e1&tab=notes"));
     rerender(<EventPage eventId="e1" />);
     expect(screen.getByText("The notes taken")).toBeTruthy();
     expect(state.recorderAsked?.notesShown()).toBe(true);
     // A note saved from another tab leads here.
-    state.replace.mockClear();
-    state.recorderAsked?.onViewNotes();
-    expect(state.replace).toHaveBeenCalledWith({ tab: "notes" });
+    act(() => setAddress("/events?event=e1&tab=people"));
+    act(() => state.recorderAsked?.onViewNotes());
+    expect(window.location.search).toBe("?event=e1&tab=notes");
   });
 
   it("offers Record from Start minutes, except while another device records it", () => {

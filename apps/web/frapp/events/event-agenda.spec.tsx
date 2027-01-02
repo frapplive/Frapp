@@ -7,6 +7,7 @@ import {
   agendaPageFixture as page,
 } from "@repo/hooks/event-agenda-fixtures";
 import type { AgendaSuggestion, EventAgendaItem } from "@repo/validation";
+import { inShell, spotOf } from "@/tests/in-shell";
 import { EventAgenda } from "./event-agenda";
 
 /**
@@ -55,6 +56,7 @@ vi.mock("@repo/hooks/use-now", async () => {
   const { AGENDA_NOW } = await import("@repo/hooks/event-agenda-fixtures");
   return { useNow: () => AGENDA_NOW };
 });
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
@@ -156,7 +158,7 @@ describe("a meeting's agenda", () => {
     expect(within(list("Agenda")).getAllByRole("listitem")).toHaveLength(3);
   });
 
-  it("links an item that came from chat back to its message", () => {
+  it("opens the message an item came from beside the meeting", async () => {
     state.agenda = [
       {
         id: "a9",
@@ -166,9 +168,18 @@ describe("a meeting's agenda", () => {
         from_message: { channel_id: "c1", message_id: "m1" },
       },
     ];
-    render(<EventAgenda page={page(false)} />);
-    const link = screen.getByRole("link", { name: "From chat" });
-    expect(link.getAttribute("href")).toContain("m1");
+    inShell({
+      at: "/events?event=e1",
+      draw: ({ address }) =>
+        address === "/events?event=e1" ? (
+          <EventAgenda page={page(false)} />
+        ) : (
+          <p>{address}</p>
+        ),
+    });
+    await userEvent.click(screen.getByRole("link", { name: "From chat" }));
+    expect(spotOf(screen.getByText(/^\/chat\?.*m1/))).toBe("side");
+    expect(spotOf(list("Agenda"))).toBe("middle");
   });
 
   it("lets an editor add an item as the list's last row", async () => {

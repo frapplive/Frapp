@@ -1,0 +1,152 @@
+import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  PaneFrameContext,
+  useEscapeOut,
+  useOwnPane,
+  type PaneFrame,
+} from "./pane-frame";
+
+/**
+ * Where a page's own pane goes, and when Escape leaves, by what the shell
+ * says of the page's pane. Both in the real panes, with what is opened after
+ * them, are `shell/screen-panes.spec.tsx`'s.
+ */
+const frame = (over: Partial<PaneFrame> = {}): PaneFrame => ({
+  spot: "middle",
+  aside: false,
+  taken: false,
+  room: true,
+  back: null,
+  onClose: null,
+  resize: null,
+  top: false,
+  onNamed: vi.fn(),
+  onOwnPane: vi.fn(),
+  onClearSide: vi.fn(),
+  ...over,
+});
+
+afterEach(cleanup);
+
+describe("useOwnPane", () => {
+  const place = (at: PaneFrame | null, open: string | null = "thread") =>
+    renderHook((name: string | null) => useOwnPane(name), {
+      initialProps: open,
+      wrapper: ({ children }) => (
+        <PaneFrameContext value={at}>{children}</PaneFrameContext>
+      ),
+    });
+
+  it.each([
+    ["in the middle with room", frame(), "beside"],
+    ["in the middle of a narrow window", frame({ room: false }), "over"],
+    ["at the side", frame({ spot: "side" }), "over"],
+    ["with something it opened at its side", frame({ taken: true }), "hidden"],
+    ["outside the shell", null, "beside"],
+  ])("%s", (_, at, where) => {
+    expect(place(at, null).result.current).toBe(where);
+  });
+
+  it("takes the side only while it is open beside the page", () => {
+    const at = frame();
+    const { rerender, unmount } = place(at, null);
+    expect(at.onOwnPane).not.toHaveBeenCalled();
+    rerender("thread");
+    expect(at.onOwnPane).toHaveBeenLastCalledWith(true);
+    rerender(null);
+    expect(at.onOwnPane).toHaveBeenLastCalledWith(false);
+    rerender("thread");
+    unmount();
+    expect(at.onOwnPane).toHaveBeenLastCalledWith(false);
+
+    const narrow = frame({ room: false });
+    place(narrow);
+    expect(narrow.onOwnPane).not.toHaveBeenCalled();
+  });
+
+  it("closes what stands at the side when it is opened after it, and only then", () => {
+    const at = frame({ taken: true });
+    const { rerender } = place(at, "one thread");
+    expect(at.onClearSide).toHaveBeenCalledTimes(1);
+    rerender("one thread");
+    expect(at.onClearSide).toHaveBeenCalledTimes(1);
+    rerender("another thread");
+    expect(at.onClearSide).toHaveBeenCalledTimes(2);
+    rerender(null);
+    expect(at.onClearSide).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useEscapeOut", () => {
+  const leave = vi.fn();
+  function Page({ leaves = true }: { leaves?: boolean }) {
+    useEscapeOut(leaves ? leave : null);
+    return null;
+  }
+  const draw = (beside: ReactNode, leaves = true) =>
+    render(
+      <>
+        <Page leaves={leaves} />
+        {beside}
+      </>,
+    );
+  const escape = () => userEvent.keyboard("{Escape}");
+  beforeEach(() => leave.mockReset());
+
+  it("leaves from anywhere on the page", async () => {
+    draw(<button>A row</button>);
+    await escape();
+    screen.getByRole("button").focus();
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing for a pane Escape leaves alone", async () => {
+    draw(null, false);
+    await escape();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("does nothing from a field, or while a word is being composed", async () => {
+    draw(<input aria-label="A field" />);
+    await userEvent.click(screen.getByLabelText("A field"));
+    await escape();
+    (document.activeElement as HTMLElement).blur();
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        isComposing: true,
+      }),
+    );
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a menu", <div key="it" role="menu" />],
+    ["a dialog", <div key="it" role="dialog" />],
+    ["a question", <div key="it" role="alertdialog" />],
+    ["a toast", <div key="it" role="status" data-state="open" />],
+  ])("leaves the key to %s open over the page", async (_, over) => {
+    draw(over);
+    await escape();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("leaves the key to whatever used it first", async () => {
+    draw(<button onKeyDown={(event) => event.preventDefault()}>A row</button>);
+    screen.getByRole("button").focus();
+    await escape();
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("acts on a page that only loads", async () => {
+    // A status that is no toast: a skeleton says it is loading.
+    draw(<div role="status">Loading</div>);
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+});

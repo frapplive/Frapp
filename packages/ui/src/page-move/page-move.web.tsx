@@ -72,14 +72,21 @@ export function useSearchParams(): ReturnType<typeof useNextSearchParams> {
   return useContext(PageAddressContext)?.search ?? next;
 }
 
-/** Next's `Link`, which moves within the shell when the shell can. */
+/**
+ * Next's `Link`, which moves within the shell when the shell can. `at` says
+ * where the press puts it, as `useOpen` does for a button.
+ */
 export function Link({
   href,
   prefetch,
   replace,
+  at,
   onNavigate,
   ...rest
-}: Omit<ComponentProps<typeof NextLink>, "href"> & { href: string }) {
+}: Omit<ComponentProps<typeof NextLink>, "href"> & {
+  href: string;
+  at?: OpensAt;
+}) {
   const moves = useContext(PageMovesContext);
   return (
     <NextLink
@@ -95,7 +102,7 @@ export function Link({
             event.preventDefault();
           },
         });
-        if (!kept && moves?.go(href, replace ? "replace" : "push")) {
+        if (!kept && moves?.go(href, replace ? "replace" : "push", at)) {
           event.preventDefault();
         }
       }}

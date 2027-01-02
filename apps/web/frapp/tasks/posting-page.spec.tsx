@@ -1,7 +1,15 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openedFrom } from "@/tests/opened-from";
+import { Link } from "@repo/ui/web/page-move";
+import { setAddress } from "@/tests/address-search-params";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { PostingPage } from "./posting-page";
@@ -19,8 +27,6 @@ const state = vi.hoisted(() => ({
   readError: null as unknown,
   refetch: vi.fn(),
   permissions: [] as string[],
-  push: vi.fn(),
-  replace: vi.fn(),
   claim: vi.fn(),
   assign: vi.fn(),
   update: vi.fn(),
@@ -28,12 +34,22 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/events",
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-  useSearchParams: () =>
-    new URLSearchParams("view=tasks&whose=chapter&posting=open-1"),
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({
+      push: (href: string) => window.history.pushState(null, "", href),
+      replace: (href: string) => window.history.replaceState(null, "", href),
+    }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
@@ -163,12 +179,11 @@ function posting(extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  setAddress("/events?posting=open-1");
   state.postings = [posting()];
   state.readError = null;
   state.permissions = [];
   for (const mock of [
-    state.push,
-    state.replace,
     state.claim,
     state.assign,
     state.update,
@@ -183,6 +198,28 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const draw = () => render(<PostingPage postingId="open-1" />);
+
+const TASKS = "/events?view=tasks&whose=chapter";
+/** Opened from a row on `on`, which a page that says its address stands for. */
+const drawFrom = async (on: string) => {
+  inShell({
+    at: on,
+    draw: ({ address }) =>
+      address === "/events?posting=open-1" ? (
+        <PostingPage postingId="open-1" />
+      ) : (
+        <>
+          <p>{address}</p>
+          <Link href="/events?posting=open-1" at="side">
+            The posting
+          </Link>
+        </>
+      ),
+  });
+  await userEvent.click(screen.getByText("The posting"));
+};
+const closedTo = (address: string) =>
+  waitFor(() => expect(shown()).toMatchObject({ address, over: null }));
 
 describe("reading it", () => {
   it("waits on a skeleton while the list reads", () => {
@@ -200,21 +237,21 @@ describe("reading it", () => {
 
   it("says a posting claimed or taken down is gone, with a way back", async () => {
     state.postings = [];
-    draw();
+    await drawFrom(TASKS);
     expect(screen.getByText(POSTING_PAGE_WORDS.gone)).toBeTruthy();
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.backToTasks }),
     );
-    expect(state.replace).toHaveBeenCalledWith(
-      "/events?view=tasks&whose=chapter",
-    );
+    await closedTo(TASKS);
   });
 
-  it("closes to the page that opened it (#8669)", async () => {
-    openedFrom("posting=open-1", "/chat?channel=c1");
-    draw();
+  it("opens beside the page it was pressed on, and closes to it (#8669)", async () => {
+    await drawFrom("/chat?channel=c1");
+    expect(
+      spotOf(screen.getByRole("heading", { name: "Stock the pantry" })),
+    ).toBe("side");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    await closedTo("/chat?channel=c1");
   });
 
   it("draws its card: the name, the due and who it is open to", () => {
@@ -231,7 +268,7 @@ describe("reading it", () => {
 describe("a member", () => {
   it("claims it and lands on the new task, with no manager's moves", async () => {
     state.claim.mockResolvedValue({ id: "t-9" });
-    draw();
+    await drawFrom(TASKS);
     expect(
       screen.queryByRole("button", { name: POSTING_PAGE_WORDS.edit }),
     ).toBeNull();
@@ -244,9 +281,9 @@ describe("a member", () => {
       expect.objectContaining({ line: TASK_VIEW_WORDS.claimed }),
     );
     // In the posting's place, beside the same list: Back skips the posting.
-    expect(state.replace).toHaveBeenCalledWith(
-      "/events?view=tasks&whose=chapter&task=t-9",
-    );
+    expect(spotOf(screen.getByText("/events?task=t-9"))).toBe("side");
+    await goBack();
+    await closedTo(TASKS);
   });
 
   it("says a claim someone else got to first", async () => {
@@ -269,12 +306,12 @@ describe("a manager", () => {
   });
 
   it("opens Edit beside the list", async () => {
-    draw();
+    await drawFrom(TASKS);
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.edit }),
     );
-    expect(state.push).toHaveBeenCalledWith(
-      "/events?view=tasks&whose=chapter&posting=open-1&edit=1",
+    expect(spotOf(screen.getByText(`${TASKS}&posting=open-1&edit=1`))).toBe(
+      "side",
     );
   });
 
@@ -282,7 +319,7 @@ describe("a manager", () => {
     state.assign.mockImplementation((_body, options) =>
       options.onSuccess({ id: "t-7" }),
     );
-    draw();
+    await drawFrom(TASKS);
     await userEvent.click(
       screen.getByRole("button", {
         name: POSTING_PAGE_WORDS.assignLabel("Stock the pantry"),
@@ -298,9 +335,7 @@ describe("a manager", () => {
         line: POSTING_PAGE_WORDS.assigned("Stock the pantry", "Sam Lee"),
       }),
     );
-    expect(state.replace).toHaveBeenCalledWith(
-      "/events?view=tasks&whose=chapter&task=t-7",
-    );
+    expect(spotOf(screen.getByText("/events?task=t-7"))).toBe("side");
   });
 
   it("changes who can claim it once the finder closes", async () => {
@@ -329,7 +364,7 @@ describe("a manager", () => {
 
   it("takes it down once asked, and leaves", async () => {
     state.remove.mockImplementation((_id, options) => options.onSuccess());
-    draw();
+    await drawFrom(TASKS);
     await userEvent.click(
       screen.getByRole("button", { name: "More for Stock the pantry" }),
     );
@@ -342,9 +377,7 @@ describe("a manager", () => {
       within(dialog).getByRole("button", { name: POSTING_PAGE_WORDS.takeDown }),
     );
     expect(state.remove).toHaveBeenCalledWith("open-1", expect.anything());
-    expect(state.replace).toHaveBeenCalledWith(
-      "/events?view=tasks&whose=chapter",
-    );
+    await closedTo(TASKS);
   });
 
   it("hands it over once, however many names are ticked before the answer", async () => {

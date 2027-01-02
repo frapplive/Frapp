@@ -257,6 +257,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
             channel_id: fromMessage.channel_id,
             message_id: fromMessage.message_id,
           })}
+          at="side"
           className={`fr:font-semibold fr:text-accent-text fr:hover:underline ${FOCUS_CLASS}`}
         >
           {CHANNEL_MEETING_WORDS.fromChat}

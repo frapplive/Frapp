@@ -81,17 +81,19 @@ function draw(
   currentRow: "messages" | "chapters" | "calendar" | "more" | null = null,
 ) {
   const onNavigate = vi.fn();
+  const onOpenPlace = vi.fn();
   const view = render(
     <Sidebar
       form={form}
       currentRow={currentRow}
       onOpenChannel={vi.fn()}
       onNavigate={onNavigate}
+      onOpenPlace={onOpenPlace}
       onSearch={vi.fn()}
       bell={<button type="button">Notifications</button>}
     />,
   );
-  return { ...view, onNavigate };
+  return { ...view, onNavigate, onOpenPlace };
 }
 
 const places = () =>
@@ -126,7 +128,7 @@ describe("the sidebar's places", () => {
   it("puts the Directory, Recruitment and Photos under More for those who have them", async () => {
     data.permissions = ["members:view", "rush:view"];
     const user = userEvent.setup();
-    draw();
+    const { onOpenPlace } = draw();
     await user.click(screen.getByRole("button", { name: "More" }));
     const menu = await screen.findByRole("menu");
     expect(
@@ -134,6 +136,8 @@ describe("the sidebar's places", () => {
         .getAllByRole("menuitem")
         .map((row) => row.textContent),
     ).toEqual(["Directory", "Recruitment", "Photos"]);
+    await user.click(within(menu).getByText("Photos"));
+    expect(onOpenPlace).toHaveBeenCalledWith("/photos");
   });
 
   it("leaves out a place the chapter turned off", () => {

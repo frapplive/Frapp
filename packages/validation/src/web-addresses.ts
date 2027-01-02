@@ -136,8 +136,7 @@ export const WEB_ADDRESS_PARAMS = {
   councilChapters: { chapter: "chapter" },
   // A council's Calendar (#8909): an event in the page's place, one
   // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
-  // not `event`, which opens beside a chapter's Calendar
-  // (`place-address.ts` goes by the name).
+  // not `event`, which opens beside a chapter's Calendar.
   councilEvents: {
     event: COUNCIL_EVENT_PARAM,
     chapter: "chapter",

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FRESH_RELEASE_NOTE_CAPTION,
@@ -33,7 +39,6 @@ vi.mock("@repo/validation", async () => ({
 
 const state = vi.hoisted(() => ({
   record: vi.fn(),
-  push: vi.fn(),
   fresh: [] as readonly string[],
   pageSeen: true,
 }));
@@ -46,15 +51,15 @@ vi.mock("@/lib/whats-new-fresh", () => ({
   useFreshReleaseLines: () => state.fresh,
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/whats-new",
-  useRouter: () => ({ push: state.push }),
-}));
-vi.mock("@repo/hooks", () => ({
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useRecordWhatsNewSeen: () => ({ mutate: state.record }),
 }));
 
 import { readWhatsNewSeen, resetWhatsNewForTests } from "@/lib/whats-new";
+import { Link } from "@repo/ui/web/page-move";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
 import { WhatsNewPage } from "./whats-new-page";
 
 /** What's new as a page in the new Frapp (3H, #7693; board P3HWhatsNew). */
@@ -74,7 +79,6 @@ describe("WhatsNewPage", () => {
     window.localStorage.clear();
     resetWhatsNewForTests();
     state.record.mockReset();
-    state.push.mockReset();
     state.fresh = [];
   });
 
@@ -112,10 +116,23 @@ describe("WhatsNewPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("closes to chat, as every page that closes does", () => {
-    render(<WhatsNewPage />);
-    fireEvent.click(screen.getByRole("button", { name: /close/i }));
-    expect(state.push).toHaveBeenCalledWith("/chat");
+  it("is read on its own over the page it was opened from, and goes back to it", async () => {
+    inShell({
+      at: "/documents",
+      draw: ({ address }) =>
+        address === "/whats-new" ? (
+          <WhatsNewPage />
+        ) : (
+          <Link href="/whats-new">The news</Link>
+        ),
+    });
+    fireEvent.click(screen.getByText("The news"));
+    expect(spotOf(search())).toBe("middle");
+    expect(spotOf(screen.getByText("The news"))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Resources" }));
+    await waitFor(() =>
+      expect(shown()).toMatchObject({ address: "/documents", over: null }),
+    );
   });
 
   it("sets the lines the latest update brought in semibold, under one caption", () => {

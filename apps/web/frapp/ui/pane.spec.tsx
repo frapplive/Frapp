@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, useFocusFirst } from "./form-pane";
 import { FormTitle } from "@repo/ui/web/form-title";
 import { Pane, PaneBody } from "./pane";
+import type { OwnPanePlace } from "./pane-frame";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
@@ -20,7 +21,13 @@ function SidePane({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NewThing({ onClose }: { onClose: () => void }) {
+function NewThing({
+  onClose,
+  place = "beside",
+}: {
+  onClose: () => void;
+  place?: OwnPanePlace;
+}) {
   const guard = useUnsavedGuard({ changed: false });
   const title = useFocusFirst();
   return (
@@ -31,11 +38,12 @@ function NewThing({ onClose }: { onClose: () => void }) {
       pending={false}
       onAction={onClose}
       onClose={onClose}
+      back={{ to: "List", onBack: onClose }}
       restored={false}
       onDiscard={() => undefined}
       failure={null}
       guard={guard}
-      width="fill"
+      place={place}
       title={
         <FormTitle
           ref={title}
@@ -96,9 +104,14 @@ describe("closing gives the focus back", () => {
   });
 
   it("to a row under it, in a window too narrow for both", async () => {
-    render(<Page Opened={NewThing} covers />);
+    render(
+      <Page
+        Opened={({ onClose }) => <NewThing onClose={onClose} place="over" />}
+        covers
+      />,
+    );
     await pressSecondRow();
-    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to List" }));
     expect(document.activeElement?.textContent).toBe("Second row");
   });
 

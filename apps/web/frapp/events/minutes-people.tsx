@@ -11,9 +11,9 @@ import {
 import { CutSection } from "../minutes/cut-section";
 import { Face } from "@repo/ui/web/face";
 import { Group } from "@repo/ui/web/group";
-import { Row } from "@repo/ui/web/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { PersonRow } from "./person-press";
 
 /**
  * Who came to a meeting, as its minutes have it: Didn't come, then Came,
@@ -40,8 +40,9 @@ export function MinutesPeople({ people }: { people: People }) {
             {(shown) => (
               <Group>
                 {shown.map(({ userId, name, avatarUrl, status }) => (
-                  <Row
+                  <PersonRow
                     key={userId}
+                    userId={userId}
                     lead={
                       <Face
                         name={name}

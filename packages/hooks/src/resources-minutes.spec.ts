@@ -356,7 +356,9 @@ describe("minutesList", () => {
 
   it("finds the folder's own files by name in a search", () => {
     const result = list("Minutes", { query: "spring" });
-    expect(result.files.map((doc) => doc.title)).toEqual(["Spring minutes.pdf"]);
+    expect(result.files.map((doc) => doc.title)).toEqual([
+      "Spring minutes.pdf",
+    ]);
     expect(result.posted).toEqual([]);
     expect(result.series).toEqual([]);
   });
@@ -487,6 +489,7 @@ describe("where minutes open", () => {
     expect(minutesRowOpening(nov29 as never)).toEqual({
       kind: "event",
       eventId: "event-m-29",
+      meetingId: "m-29",
     });
     // It has no event: its own page in the new look (#7809).
     expect(minutesRowOpening(nov17 as never)).toEqual({
@@ -494,9 +497,10 @@ describe("where minutes open", () => {
       meetingId: "m-17",
     });
     // Not read yet: today's minutes page.
-    expect(
-      minutesRowOpening({ ...nov17, noEvent: false } as never),
-    ).toEqual({ kind: "today", meetingId: "m-17" });
+    expect(minutesRowOpening({ ...nov17, noEvent: false } as never)).toEqual({
+      kind: "today",
+      meetingId: "m-17",
+    });
     const draft = list("Minutes").notPosted.find((row) => row.kind === "draft");
     expect(minutesRowOpening(draft as never)).toEqual({
       kind: "editor",
@@ -508,6 +512,7 @@ describe("where minutes open", () => {
     expect(minutesOpening("m-29", meetings[0])).toEqual({
       kind: "event",
       eventId: "event-m-29",
+      meetingId: "m-29",
     });
     expect(minutesOpening("m-30", meetings[3])).toEqual({
       kind: "editor",
@@ -521,12 +526,6 @@ describe("where minutes open", () => {
     expect(
       minutesOpening("m-17", { event_id: null, status: "posted" }),
     ).toEqual({ kind: "meeting", meetingId: "m-17" });
-  });
-
-  it("gives minutes with no event their own address on the web (#7809)", () => {
-    expect(minutesOpeningWebHref({ kind: "meeting", meetingId: "m-17" })).toBe(
-      "/events?meeting=m-17",
-    );
   });
 });
 
@@ -552,15 +551,18 @@ describe("minutesFilterRow", () => {
 });
 
 describe("minutesOpeningWebHref", () => {
-  it("gives the meeting's page, the editor, or today's page", () => {
-    expect(minutesOpeningWebHref({ kind: "event", eventId: "e 1" })).toBe(
-      "/events?event=e%201",
-    );
-    expect(minutesOpeningWebHref({ kind: "editor", meetingId: "m-1" })).toBe(
-      "/events?minutes=m-1",
-    );
-    expect(minutesOpeningWebHref({ kind: "today", meetingId: "m-1" })).toBe(
-      "/meetings/m-1",
-    );
+  it("gives the minutes' own address, with an event or without, and a draft the editor", () => {
+    const href = (kind: "meeting" | "today" | "editor") =>
+      minutesOpeningWebHref({ kind, meetingId: "m-1" });
+    expect(
+      minutesOpeningWebHref({
+        kind: "event",
+        eventId: "e 1",
+        meetingId: "m-1",
+      }),
+    ).toBe("/meetings/m-1");
+    expect(href("meeting")).toBe("/meetings/m-1");
+    expect(href("today")).toBe("/meetings/m-1");
+    expect(href("editor")).toBe("/events?minutes=m-1");
   });
 });

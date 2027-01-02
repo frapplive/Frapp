@@ -38,22 +38,20 @@ describe("askSourceHref", () => {
     ).toBe("/chat?channel=c1&thread=x1&message=x2");
   });
 
-  it("opens minutes on their meeting's page, or a draft in the editor (3B12)", () => {
+  it("opens minutes at their own address, or a draft in the editor (3B12)", () => {
     const meeting = source({ type: "meeting", meeting_id: "m1" });
     const minutes = (event_id: string | null, status: "draft" | "posted") =>
       new Map([["m1", { event_id, status }]]);
     expect(askSourceHref(meeting, minutes("e1", "posted"))).toBe(
-      "/events?event=e1",
+      "/meetings/m1",
     );
     expect(askSourceHref(meeting, minutes("e1", "draft"))).toBe(
       "/events?minutes=m1",
     );
-    // Posted with no event: their own page (#7809).
     expect(askSourceHref(meeting, minutes(null, "posted"))).toBe(
-      "/events?meeting=m1",
+      "/meetings/m1",
     );
-    // Not read yet: their own address, which the new look hands on
-    // (`meeting-address.tsx`).
+    // Not read yet: the same address, which sends a draft on.
     expect(askSourceHref(meeting, new Map())).toBe("/meetings/m1");
   });
 

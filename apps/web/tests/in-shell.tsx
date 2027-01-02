@@ -40,6 +40,7 @@ export function inShell({
   draw,
   form = "wide",
   panel = null,
+  sidebar = null,
   wrapper: Wrapper = ({ children }) => children,
 }: {
   at: string;
@@ -48,6 +49,8 @@ export function inShell({
   form?: "wide" | "narrow" | "rail";
   /** Frapp Intelligence, open beside the page or over it. */
   panel?: "beside" | "over" | null;
+  /** What stands in the shell and in no pane, as the sidebar does. */
+  sidebar?: ReactNode;
   wrapper?: ComponentType<{ children: ReactNode }>;
 }): RenderResult {
   const width = window.innerWidth;
@@ -74,6 +77,7 @@ export function inShell({
     <Wrapper>
       <NextAt>
         <ScreenProvider>
+          {sidebar}
           <ScreenPanes panel={panel}>{null}</ScreenPanes>
         </ScreenProvider>
       </NextAt>

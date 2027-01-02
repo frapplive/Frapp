@@ -11,6 +11,7 @@ import { Glyph } from "../glyph/glyph.web";
 import { Labels } from "../label/label.web";
 import { webLook } from "../look/web";
 import { ContextMenu, type MenuEntries, MoreMenu } from "../menu/menu.web";
+import type { OpensAt } from "../page-move/page-move.web";
 import { Symbol, type SymbolName } from "../symbol/symbol.web";
 import { type CardTake, Take, TakePress } from "../take/take.web";
 import type { TaskCardLook } from "./task-card.look";
@@ -199,6 +200,7 @@ export function PressedTask({
   more = false,
   current = false,
   href,
+  at,
   warm,
   onOpen,
 }: {
@@ -225,6 +227,8 @@ export function PressedTask({
   /** One in the sidebar. */
   small?: boolean;
   href?: string;
+  /** Where `href` opens, when the press says. */
+  at?: OpensAt;
   /** `warmsAddress` of where `onOpen` goes. */
   warm?: { "data-warm": string };
   onOpen?: () => void;
@@ -253,7 +257,13 @@ export function PressedTask({
   const card = (
     <div className="fr:relative fr:min-w-0">
       {href ? (
-        <CardPress {...worn} track={track} href={href} aria-current={page}>
+        <CardPress
+          {...worn}
+          track={track}
+          href={href}
+          at={at}
+          aria-current={page}
+        >
           {drawn}
         </CardPress>
       ) : onOpen || menu ? (

@@ -41,11 +41,11 @@ const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
  * `askSourceOpenTarget`, shared with the phone and today's web; the
  * document's address is the app's one link shape (`frappLinkWebHref`), and a
  * message's is chat's (`chatDeepLink`). Minutes open where a press on them opens anywhere
- * in the new look (3B12, #7290; `minutesOpening`): posted on their
- * meeting's page, a draft in the editor, found in `minutes` (the list
- * `useMinutesMeetings` reads); minutes not in it yet keep their own
- * `/meetings/<id>`, which the new look hands on the same way
- * (`events/meeting-address.tsx`). A backwork file downloads instead.
+ * in the new look (3B12, #7290; `minutesOpening`): at their own
+ * `/meetings/<id>`, or a draft in the editor, found in `minutes` (the list
+ * `useMinutesMeetings` reads). One not in it yet goes to `/meetings/<id>`,
+ * which sends a draft on (`events/meeting-record.tsx`). A backwork file
+ * downloads instead.
  */
 export function askSourceHref(
   source: AskSource,

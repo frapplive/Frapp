@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES } from "@repo/validation";
 import { localIsoDate } from "@repo/formatting";
@@ -23,9 +24,13 @@ import {
   TASK_VIEW_WORDS,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
+import { recordAt } from "../shell/opens-as";
+import { moveTo } from "../shell/screen-history";
 import { calendarPostingPath } from "../tasks/task-paths";
-import { CalendarPanelHost } from "./calendar-panel";
+import { setAddress } from "@/tests/address-search-params";
+import { goBack, inShell, shown as onScreen, spotOf } from "@/tests/in-shell";
 import { CalendarPage } from "./calendar-page";
+import { CalendarPlace } from "./calendar-place";
 import { TasksPage } from "./tasks-page";
 
 /**
@@ -46,9 +51,6 @@ const state = vi.hoisted(() => ({
   nudge: vi.fn(),
   nudgeMany: vi.fn(),
   data: null as unknown,
-  params: new URLSearchParams(),
-  push: vi.fn(),
-  replace: vi.fn(),
   permissions: ["members:view", "events:create"] as string[],
   /** They are still being read, for the first time on this device. */
   permissionsOut: false,
@@ -95,11 +97,22 @@ vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
   useNudgeTasks: () => ({ mutate: state.nudgeMany, isPending: false }),
 }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/events",
-  useSearchParams: () => state.params,
-}));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async () => {
+  const { useAddressSearchParams } =
+    await import("@/tests/address-search-params");
+  return {
+    usePathname: () => {
+      useAddressSearchParams();
+      return window.location.pathname;
+    },
+    useRouter: () => ({
+      push: (href: string) => window.history.pushState(null, "", href),
+      replace: (href: string) => window.history.replaceState(null, "", href),
+    }),
+    useSearchParams: useAddressSearchParams,
+  };
+});
 vi.mock("../shell/read-only-row", () => ({
   ReadOnlyRow: () => (state.chatOnly ? "Read only" : null),
 }));
@@ -338,13 +351,12 @@ function calendar(
 let view: ReturnType<typeof render> | null = null;
 
 beforeEach(() => {
-  state.params = new URLSearchParams();
+  // A press opened it, not the Back an earlier test ended on.
+  moveTo("/events", { key: null, mode: "replace" });
   state.tasks = [];
   state.tasksRead = "read";
   state.width = null;
   state.data = calendar();
-  state.push.mockReset();
-  state.replace.mockReset();
   state.permissions = ["members:view", "events:create"];
   state.permissionsOut = false;
   state.hold = null;
@@ -368,6 +380,34 @@ afterEach(() => {
 function draw(page = <CalendarPage />) {
   view = render(page);
   return view;
+}
+
+/** The address on screen. */
+const address = () => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * Calendar in the shell's panes, and what a press opens over it as a page
+ * that only says its address. `redraw` draws it again, as a refetch does.
+ */
+function inPanes(
+  on: string,
+  form?: "narrow",
+): ReturnType<typeof render> & { redraw: () => void } {
+  let redraw = () => undefined as void;
+  function Place() {
+    const [, again] = useState(0);
+    useEffect(() => {
+      redraw = () => again((count) => count + 1);
+    }, []);
+    return <CalendarPlace key="place" />;
+  }
+  const drawn = inShell({
+    at: on,
+    form,
+    draw: ({ address: shownAt }) =>
+      recordAt(shownAt) ? <p>{shownAt}</p> : <Place />,
+  });
+  return { ...drawn, redraw: () => act(() => redraw()) };
 }
 
 /** What the word beside Calendar's name shows, and the list it opens. */
@@ -436,22 +476,23 @@ describe("the days", () => {
     expect(screen.getByText("Jordan Ellis's birthday")).toBeTruthy();
   });
 
-  it("opens an event beside the days, keeping the day picked (#8138)", () => {
-    state.params = new URLSearchParams({ day: day(1) });
-    draw();
-    expect(
-      screen
-        .getByRole("link", { name: /^Power Point Night/ })
-        .getAttribute("href"),
-    ).toBe(`/events?day=${day(1)}&event=power`);
+  it("opens an event beside the days, keeping the day picked (#8138)", async () => {
+    const on = `/events?day=${day(1)}`;
+    inPanes(on);
+    await userEvent.click(
+      screen.getByRole("link", { name: /^Power Point Night/ }),
+    );
+    expect(spotOf(screen.getByText("/events?event=power"))).toBe("side");
+    expect(spotOf(screen.getByRole("heading", { name: "Calendar" }))).toBe(
+      "middle",
+    );
+    expect(picked()).toBe(day(1));
+    await goBack();
+    expect(onScreen()).toMatchObject({ address: on, over: null });
   });
 
   it("holds the ticket of the event open beside it (#8138)", () => {
-    view = render(
-      <CalendarPanelHost open={{ kind: "event", id: "power" }}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
+    inPanes("/events?event=power");
     const held = screen
       .getAllByRole("link")
       .filter((link) => link.getAttribute("aria-current") === "true");
@@ -494,7 +535,7 @@ describe("the days", () => {
       screen.getByRole("button", { name: /^2 overdue tasks/ }),
     );
     // On the member's own, whichever scope they left on.
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=mine");
+    expect(address()).toBe("/events?view=tasks&whose=mine");
   });
 
   it("ticks a task on its day, and offers it back", async () => {
@@ -588,7 +629,7 @@ describe("the days", () => {
     await userEvent.click(
       screen.getByRole("button", { name: CALENDAR_WORDS.seeAll }),
     );
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks");
+    expect(address()).toBe("/events?view=tasks");
   });
 
   it("says it is loading rather than an empty month (#7607)", () => {
@@ -624,15 +665,6 @@ describe("what the word beside its name shows", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Power Point Night")).toBeNull();
     expect(onWall(/Power Point Night/)).toHaveLength(0);
-  });
-
-  it("goes to Tasks", async () => {
-    draw();
-    await openShown();
-    await userEvent.click(
-      screen.getByRole("button", { name: CALENDAR_WORDS.goToTasks }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks");
   });
 
   const required = (
@@ -688,18 +720,22 @@ describe("the days on the wall", () => {
   });
 
   it("picks a day, and today by picking it", async () => {
-    const drawn = draw();
+    draw();
     await userEvent.click(onWall(/House cleanup/)[0]!);
-    expect(state.replace).toHaveBeenLastCalledWith(`/events?day=${day(3)}`);
-    state.params = new URLSearchParams({ day: day(3), event: "power" });
-    drawn.rerender(<CalendarPage />);
+    expect(address()).toBe(`/events?day=${day(3)}`);
     expect(picked()).toBe(day(3));
     expect(screen.queryByRole("region", { name: /^Today/ })).toBeNull();
-    // What is open beside the days stays open.
     await userEvent.click(
       document.querySelector<HTMLElement>(`[data-day="${day(0)}"]`)!,
     );
-    expect(state.replace).toHaveBeenLastCalledWith("/events?event=power");
+    expect(address()).toBe("/events");
+  });
+
+  it("keeps what is open beside the days as the day is picked", async () => {
+    inPanes("/events?event=power");
+    await userEvent.click(onWall(/House cleanup/)[0]!);
+    expect(picked()).toBe(day(3));
+    expect(spotOf(screen.getByText("/events?event=power"))).toBe("side");
   });
 
   it("is a week over the days where there is no room beside them, and the month once pulled", async () => {
@@ -717,18 +753,18 @@ describe("the days on the wall", () => {
   });
 
   it("opens on the month a link's day is in, and turns", async () => {
-    state.params = new URLSearchParams({ day: "2027-01-12" });
+    setAddress("/events?day=2027-01-12");
     draw();
     expect(screen.getByRole("heading", { name: "January 2027" })).toBeTruthy();
     expect(picked()).toBe("2027-01-12");
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("heading", { name: "February 2027" })).toBeTruthy();
     // Turning the page picks nothing.
-    expect(state.replace).not.toHaveBeenCalled();
+    expect(address()).toBe("/events?day=2027-01-12");
   });
 
   it("reads a date the calendar doesn't have as no day", () => {
-    state.params = new URLSearchParams({ day: "2026-02-31" });
+    setAddress("/events?day=2026-02-31");
     draw();
     expect(picked()).toBe(day(0));
     expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
@@ -757,14 +793,23 @@ describe("states", () => {
   it("draws New event for who may make one, which opens today's form", async () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "New event" }));
-    expect(state.push).toHaveBeenCalledWith("/events?new=1");
+    expect(address()).toBe("/events?new=1");
   });
 
   it("starts New event on the day picked", async () => {
-    state.params = new URLSearchParams({ day: day(3) });
+    setAddress(`/events?day=${day(3)}`);
     draw();
     await userEvent.click(screen.getByRole("button", { name: "New event" }));
-    expect(state.push).toHaveBeenCalledWith(`/events?new=1&day=${day(3)}`);
+    expect(address()).toBe(`/events?new=1&day=${day(3)}`);
+  });
+
+  it("gives New event the middle, with the days at its side", async () => {
+    inPanes("/events");
+    await userEvent.click(screen.getByRole("button", { name: "New event" }));
+    expect(spotOf(screen.getByText("/events?new=1"))).toBe("middle");
+    expect(spotOf(screen.getByRole("heading", { name: "Calendar" }))).toBe(
+      "side",
+    );
   });
 
   it("takes New event away in a chat only chapter, and says Read only (#8877)", () => {
@@ -818,7 +863,7 @@ function posting(id: string, title: string, extra = {}) {
 }
 
 describe("Tasks (#7004)", () => {
-  const openTasks = async () => void draw(<TasksPage />);
+  const openTasks = async () => void draw(<TasksPage days="/events" />);
   const whose = () =>
     screen.getByRole("button", {
       name: new RegExp(`^${TASK_VIEW_WORDS.scope}`),
@@ -834,12 +879,56 @@ describe("Tasks (#7004)", () => {
       .map((h) => h.textContent);
   }
 
-  it("is a page under Calendar, which its name goes back to", async () => {
-    await openTasks();
+  it("is a page of Calendar's header, which the name before it goes back from, to the day it left", async () => {
+    const on = `/events?day=${day(3)}`;
+    inPanes(on);
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.tasks }),
+    );
+    expect(address()).toBe("/events?view=tasks");
+    // A page of its own, not something to close.
+    expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Calendar" }),
     );
-    expect(state.replace).toHaveBeenCalledWith("/events");
+    await waitFor(() => expect(picked()).toBe(day(3)));
+    expect(address()).toBe(on);
+  });
+
+  it.each([
+    ["New task", "/events?new=task", "side"],
+    // Minutes are read, in the middle; a task is checked beside Tasks.
+    [/^Chapter meeting, /, "/meetings/m-1", "middle"],
+    [/^Book the bus/, "/events?task=t-mine", "side"],
+  ])("opens %s where it belongs", async (name, opens, spot) => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.suggestions = [
+      {
+        id: "s-1",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-1" },
+        task: { title: "Book the venue" },
+      },
+    ];
+    state.meetings = [
+      {
+        id: "m-1",
+        event_id: "e-1",
+        event_name: "Chapter meeting",
+        event_start_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+      },
+    ];
+    state.tasks = [taskRead("t-mine", "Book the bus")];
+    inPanes("/events?view=tasks");
+    await userEvent.click(
+      screen.queryByRole("button", { name }) ??
+        screen.getByRole("link", { name }),
+    );
+    expect(spotOf(screen.getByText(opens))).toBe(spot);
+    expect(spotOf(screen.getByRole("heading", { name: "Tasks" }))).toBe(
+      spot === "side" ? "middle" : "side",
+    );
   });
 
   it("lists a member's own tasks by when they're due, and Up for grabs last", async () => {
@@ -1045,6 +1134,39 @@ describe("Tasks (#7004)", () => {
     );
   });
 
+  it("picks any other due date on a month over the list", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = [
+      taskRead("t-given", "Stack the chairs", {
+        assignee_id: "jordan",
+        created_by: "me",
+      }),
+    ];
+    await openTasks();
+    await pickWhose(TASK_VIEW_WORDS.given);
+    const on = address();
+    const card = screen.getByRole("link", { name: /Stack the chairs/ });
+    await userEvent.pointer({ keys: "[MouseRight]", target: card });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Due date" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Pick a date" }),
+    );
+    const month = await screen.findByRole("dialog", { name: "Due date" });
+    // No form took the list's place.
+    expect(address()).toBe(on);
+    await userEvent.click(
+      within(month).getByRole("gridcell", { name: /December 18/ }),
+    );
+    expect(state.updateTask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "t-given",
+        body: expect.objectContaining({ due_date: "2026-12-18" }),
+      }),
+      expect.anything(),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("claims from Up for grabs, and opens what was claimed", async () => {
     state.open = [posting("o-1", "Set up chairs")];
     state.claim.mockResolvedValue({ id: "t-new" });
@@ -1053,7 +1175,7 @@ describe("Tasks (#7004)", () => {
       screen.getByRole("button", { name: "Claim: Set up chairs" }),
     );
     expect(state.claim).toHaveBeenCalledWith("o-1");
-    expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
+    expect(address()).toBe("/events?task=t-new");
   });
 
   it("greys Claim and leaves no box to tick while a change can't be saved", async () => {
@@ -1201,11 +1323,10 @@ describe("Tasks (#7004)", () => {
     expect(headings()).toEqual(["This week", "Suggested"]);
     expect(
       screen.getByRole("link", { name: /^Chapter meeting, / }),
-    ).toHaveAttribute("href", "/events?event=e-1");
-    // Minutes with no event open on their own page (#7809).
+    ).toHaveAttribute("href", "/meetings/m-1");
     expect(
       screen.getByRole("link", { name: /^Exec meeting, / }),
-    ).toHaveAttribute("href", "/events?meeting=m-2");
+    ).toHaveAttribute("href", "/meetings/m-2");
     expect(screen.getByText("December 1 · 1 suggested task")).toBeTruthy();
   });
 
@@ -1317,8 +1438,7 @@ describe("Tasks (#7004)", () => {
     );
     const path = calendarPostingPath("o-10");
     expect(path).toBe("/events?view=tasks&whose=chapter&posting=o-10");
-    state.params = new URLSearchParams(path.split("?")[1]);
-    draw(<TasksPage />);
+    inPanes(path);
     expect(whose()).toHaveAccessibleName(
       `${TASK_VIEW_WORDS.scope}, ${TASK_VIEW_WORDS.upForGrabs}`,
     );
@@ -1335,8 +1455,7 @@ describe("Tasks (#7004)", () => {
   it("opens a posting on Up for grabs when its address names no scope (#7713 review)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     // The phone's shape of the address, without `whose`.
-    state.params = new URLSearchParams({ view: "tasks", posting: "o-1" });
-    draw(<TasksPage />);
+    inPanes("/events?view=tasks&posting=o-1");
     expect(whose()).toHaveAccessibleName(
       `${TASK_VIEW_WORDS.scope}, ${TASK_VIEW_WORDS.upForGrabs}`,
     );
@@ -1346,11 +1465,10 @@ describe("Tasks (#7004)", () => {
     state.open = Array.from({ length: 12 }, (_, index) =>
       posting(`o-${index}`, `Posting ${index}`),
     );
-    state.params = new URLSearchParams({ posting: "o-new" });
-    const view = draw(<TasksPage />);
+    const tasks = inPanes("/events?posting=o-new");
     expect(state.scrolled).toEqual([]);
     state.open = [...state.open, posting("o-new", "Fresh posting")];
-    view.rerender(<TasksPage />);
+    tasks.redraw();
     const held = screen.getAllByRole("link", { current: true });
     expect(held.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Fresh posting"),
@@ -1360,8 +1478,7 @@ describe("Tasks (#7004)", () => {
 
   it("holds no row for a posting that isn't up for grabs (#7713)", () => {
     state.open = [posting("o-1", "Set up chairs")];
-    state.params = new URLSearchParams({ posting: "o-gone" });
-    draw(<TasksPage />);
+    inPanes("/events?posting=o-gone");
     expect(screen.getByText("Set up chairs")).toBeTruthy();
     expect(screen.queryByRole("link", { current: true })).toBeNull();
     expect(state.scrolled).toEqual([]);
