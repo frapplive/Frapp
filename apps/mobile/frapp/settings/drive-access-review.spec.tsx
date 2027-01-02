@@ -30,6 +30,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import type { DriveAccessReview } from "@repo/hooks/drive-access";
+import { googleDriveKeys } from "@repo/hooks/use-google-drive";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { DriveAccessReviewScreen } from "@/frapp/settings/drive-access-review";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -141,9 +142,14 @@ describe("the phone's review of who can open the folders in Drive", () => {
       await new Promise((resolve) => setTimeout(resolve));
     });
   const draw = async () => {
+    // Google Drive's own screen, which it is pushed from, has read its status.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: 60_000 } },
+    });
+    queryClient.setQueryData(googleDriveKeys.chapter("c1"), { access: null });
     await act(async () => {
       tree = create(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={queryClient}>
           <FrappClientProvider client={api as never} chapterId="c1">
             <FrappUi>
               <DriveAccessReviewScreen />

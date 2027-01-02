@@ -638,7 +638,8 @@ export const NOTIFICATION_PLACE: Record<
   import: null,
   suggestions: null,
   council: null,
-  role: null,
+  // Your roles are on it. Whoever may open the role's own page gets that.
+  role: "profile",
   other: null,
 };
 
@@ -860,8 +861,9 @@ export const NOTIFICATION_PROMISES: Readonly<
   >
 > = {
   // A report to look at, a recording of the member's own and its minutes, or a
-  // role they have now, whose email needs a new password.
-  admin: ["reports", "event", "minutes", "role"],
+  // role they have now, whose email needs a new password: its page, or for
+  // whoever can't open that, their own Profile.
+  admin: ["reports", "event", "minutes", "role", "place"],
   announcements: ["chat"],
   billing: ["billing"],
   chat: ["chat", "message-request"],

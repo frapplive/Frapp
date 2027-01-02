@@ -235,7 +235,9 @@ export class GoogleDriveAccessRunService {
     }
     if ([...run.stuck.values()].includes('broken')) return 'google';
     if (run.stuck.size > 0) return 'folder';
-    return run.gone.size > 0 ? this.waitForCopy(run) : 'done';
+    if (run.gone.size > 0) return this.waitForCopy(run);
+    await this.forgetLeavers(run);
+    return 'done';
   }
 
   /** The copy is behind Drive: it goes again now, and this after it. */
@@ -502,6 +504,17 @@ export class GoogleDriveAccessRunService {
     );
   }
 
+  /** Once nobody else can open a folder, nobody else's address is needed. */
+  private async forgetLeavers(run: Run): Promise<void> {
+    const mailboxes = new Set(
+      run.inputs.seers.flatMap((seer) => seer.emails.map(mailboxOf)),
+    );
+    for (const mailbox of run.accounts.keys()) {
+      if (mailboxes.has(mailbox)) continue;
+      await this.access.forgetAccount(run.chapterId, mailbox);
+    }
+  }
+
   /** Google didn't make a change: why decides what the rest of the run does. */
   private async refused(
     run: Run,
@@ -691,10 +704,10 @@ function withoutGone(
 }
 
 /**
- * When a chapter with a problem is looked at again. What only a person can fix
- * waits for the daily check, or for them to ask; the rest is tried after 2
- * minutes, then 10, then every hour, and never later than 10 minutes while
- * someone who left can still open a folder.
+ * When a chapter with a problem is looked at again: after 2 minutes, then 10,
+ * then every hour, and never later than 10 minutes while someone who left can
+ * still open a folder. The copy says when it can see the folder again, and a
+ * Google sign-in marks the chapter, so neither is asked about here.
  */
 function nextTry(
   problem: ChapterDriveAccessProblem,
@@ -702,13 +715,7 @@ function nextTry(
   age: number,
   leavers: boolean,
 ): string | null {
-  const byHand: readonly ChapterDriveAccessProblem[] = [
-    'make_editor',
-    'shared_drive',
-    'no_access',
-    'nobody',
-  ];
-  if (byHand.includes(problem)) return null;
+  if (problem === 'no_access' || problem === 'nobody') return null;
   const minutes =
     age < 10 * 60_000 ? 2 : age < 60 * 60_000 || leavers ? 10 : 60;
   return new Date(now.getTime() + minutes * 60_000).toISOString();

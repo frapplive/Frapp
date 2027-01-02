@@ -510,6 +510,29 @@ describe("the review", () => {
     ]);
   });
 
+  it("goes straight back when it is on already, and asks for nothing", async () => {
+    state.access = ON;
+    await drawReview();
+    expect(onTurnedOn).toHaveBeenCalledTimes(1);
+    expect(asked("POST", REVIEW)).toBe(0);
+  });
+
+  it("goes back from Try again when someone else turned it on meanwhile", async () => {
+    api.POST.mockResolvedValue(
+      refused(409, "Access in Drive already follows Frapp."),
+    );
+    const { result } = await drawReview();
+    expect(result.current.review.failure).toEqual({
+      reason: "Access in Drive already follows Frapp.",
+    });
+    expect(onTurnedOn).not.toHaveBeenCalled();
+
+    state.access = ON;
+    act(() => result.current.review.retry());
+    await pass();
+    expect(onTurnedOn).toHaveBeenCalledTimes(1);
+  });
+
   it("reads the list again when someone else would lose access by now", async () => {
     const { result } = await ready();
     api.POST.mockImplementation(async (path: string) =>

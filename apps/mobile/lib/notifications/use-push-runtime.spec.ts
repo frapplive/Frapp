@@ -1298,13 +1298,15 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     });
   });
 
-  it("goes down to a tab, rather than stacking it", () => {
+  it.each([
+    ["points", "/profile?open=points"],
+    // A role they have now, whose page they can't open (#6598).
+    ["roles", "/profile"],
+  ])("goes down to a tab for %s, rather than stacking it", (target, path) => {
     mockState.pathname = "/channel";
-    mockState.launchResponse = tapOf({ screen: "points" });
+    mockState.launchResponse = tapOf({ screen: target });
     renderHook(() => usePushRuntime());
-    expect(mockState.router.dismissTo).toHaveBeenCalledWith(
-      "/profile?open=points",
-    );
+    expect(mockState.router.dismissTo).toHaveBeenCalledWith(path);
     expect(mockState.router.push).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { SCHOOL_CODE_MAX_ATTEMPTS, isEveryoneRole } from '@repo/validation';
+import {
+  SCHOOL_CODE_MAX_ATTEMPTS,
+  can,
+  isEveryoneRole,
+} from '@repo/validation';
+import { SystemPermissions } from '#domain/constants/permissions';
 import type { RoleEmail } from '#domain/entities/role-email.entity';
 import type { Role } from '#domain/entities/role.entity';
 import {
@@ -25,6 +30,7 @@ import {
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
 import { mailboxOf } from '#domain/utils/drive-access';
+import { flattenPermissionSets } from '#domain/utils/permissions';
 import { canReach, roleRank } from '#domain/utils/role-rank';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { SentSchoolCode } from './affiliation/school.service';
@@ -160,14 +166,24 @@ export class RoleEmailService {
       );
       if (kept.length === 0) return;
       const roles = await this.roles.findByChapter(chapterId);
+      const held = roles.filter((each) => after.includes(each.id));
+      // Nobody else can open the role's page: it leads them to their Profile.
+      const opensRoles = can(SystemPermissions.ROLES_MANAGE, [
+        ...flattenPermissionSets(held.map((each) => each.permissions)),
+      ]);
       for (const { role_id, email } of kept) {
-        const role = roles.find((each) => each.id === role_id);
+        const role = held.find((each) => each.id === role_id);
         if (!role) continue;
         await this.notifications.notifyUser(userId, chapterId, {
           title: `You’re now ${role.name}`,
-          body: `Change the password on ${email}`,
+          body: `Change ${email}’s password`,
           category: 'admin',
-          data: { target: { screen: 'roles', roleId: role.id } },
+          data: {
+            target: {
+              screen: 'roles',
+              ...(opensRoles ? { roleId: role.id } : {}),
+            },
+          },
         });
       }
     } catch (error) {

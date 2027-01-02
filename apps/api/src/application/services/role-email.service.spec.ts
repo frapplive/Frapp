@@ -379,12 +379,27 @@ describe('RoleEmailService', () => {
           CHAPTER_ID,
           {
             title: 'You’re now President',
-            body: 'Change the password on president@school.test',
+            body: 'Change president@school.test’s password',
             category: 'admin',
             data: { target: { screen: 'roles', roleId: ROLE.president } },
           },
         ],
       ]);
+    });
+
+    it('names no page for someone who can’t open the role’s', async () => {
+      keep(ROLE.socialChair, 'social@school.test');
+
+      await tell([ROLE.brother], [ROLE.brother, ROLE.socialChair]);
+
+      expect(notify).toHaveBeenCalledWith(
+        'user-new',
+        CHAPTER_ID,
+        expect.objectContaining({
+          title: 'You’re now Social chair',
+          data: { target: { screen: 'roles' } },
+        }),
+      );
     });
 
     it.each([

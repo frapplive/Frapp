@@ -381,7 +381,7 @@ describe("the bell", () => {
       {
         ...row("1", null),
         title: "You’re now Treasurer",
-        body: "Change the password on its email",
+        body: "Change treasurer@example.com’s password",
         data: { target: { screen: "roles", roleId: "r-1" } },
       },
     ];

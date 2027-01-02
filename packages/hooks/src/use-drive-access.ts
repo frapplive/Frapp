@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import { record } from "@repo/observability/identified-posthog";
 import {
@@ -209,10 +209,12 @@ export function useDriveAccessReview({
   const chapterId = useActiveChapterId();
   const write = useAccessWriter();
   const names = useMemberDisplayNames();
+  const status = useGoogleDriveStatus();
+  const on = status.data?.access?.state === "on";
   const [query, setQuery] = useState("");
   const read = useQuery({
     ...driveAccessReviewQuery(client, chapterId!),
-    enabled: !!chapterId,
+    enabled: !!chapterId && !status.isPending && !on,
     refetchInterval: ({ state: { data, status } }) =>
       status !== "error" && data && !data.ready && !data.problem
         ? READING_POLL_MS
@@ -256,6 +258,14 @@ export function useDriveAccessReview({
     }
   };
 
+  // Someone else turned it on, or its address was kept: nothing to review.
+  const alreadyOn = on && turnOn.isIdle;
+  useEffect(() => {
+    if (alreadyOn) onTurnedOn();
+    // Once, whichever function goes back by then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alreadyOn]);
+
   const rows = review?.ready ? driveAccessRows(review, names.nameFor) : null;
   const searched = rows !== null && driveAccessSearched(rows);
   const problem = review?.problem ?? null;
@@ -266,7 +276,10 @@ export function useDriveAccessReview({
       : problem
         ? { reason: driveAccessProblemLine(problem) }
         : null,
-    retry: () => void read.refetch(),
+    retry: () => {
+      void status.refetch();
+      void read.refetch();
+    },
     retrying: read.isFetching,
     /** While Frapp reads the folders: how many, and how far along. */
     progress: {

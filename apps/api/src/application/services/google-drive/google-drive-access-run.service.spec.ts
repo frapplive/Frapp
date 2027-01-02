@@ -237,6 +237,9 @@ class FakeAccess {
       saveAccount: async (account) => {
         this.accounts.set(account.email, account);
       },
+      forgetAccount: async (_chapter, mailbox) => {
+        this.accounts.delete(mailbox);
+      },
     } as Partial<IChapterDriveAccessRepository> as IChapterDriveAccessRepository;
   }
 }
@@ -553,6 +556,38 @@ describe('GoogleDriveAccessRunService', () => {
     expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
   });
 
+  it('forgets the address of someone who left once they are off every folder', async () => {
+    await run();
+    expect([...access.accounts.keys()]).toContain('tom@gmail.com');
+    for (const [email, permission_id] of [
+      ['ann@gmail.com', drive.idOf('ann@gmail.com')],
+      ['ray@campus.edu', null],
+    ] as const) {
+      access.accounts.set(email, {
+        chapter_id: 'chapter',
+        email,
+        permission_id,
+        refused_at: permission_id ? null : START.toISOString(),
+      });
+    }
+    inputs = { ...inputs, seers: [seer('Ann@gmail.com', 'actives')] };
+    drive.refuses = (change) =>
+      change.startsWith('take') && change.includes('tom')
+        ? new GoogleDriveApiError('forbidden', 403, 'forbidden')
+        : null;
+    access.touch();
+
+    await expect(run()).resolves.toBe('folder');
+    expect([...access.accounts.keys()]).toContain('tom@gmail.com');
+
+    drive.refuses = () => null;
+    access.touch();
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.opens('finance')).toEqual({});
+    expect([...access.accounts.keys()]).toEqual(['ann@gmail.com']);
+  });
+
   it('asks Google again about an address confirmed meanwhile', async () => {
     access.accounts.set('tom@gmail.com', {
       chapter_id: 'chapter',
@@ -609,7 +644,7 @@ describe('GoogleDriveAccessRunService', () => {
     expect(waits.at(-1)).toBe(60);
   });
 
-  it('says when Frapp was made a Viewer', async () => {
+  it('says when Frapp was made a Viewer, and looks again within minutes', async () => {
     drive.refuses = () => {
       drive.facts = { canShare: false, entries: [] };
       return new GoogleDriveApiError('forbidden', 403, 'insufficient');
@@ -617,7 +652,14 @@ describe('GoogleDriveAccessRunService', () => {
 
     await expect(run()).resolves.toBe('make_editor');
 
-    expect(access.row).toMatchObject({ problem: 'make_editor', due_at: null });
+    expect(access.row!.problem).toBe('make_editor');
+
+    drive.refuses = () => null;
+    drive.facts = {};
+    later(2);
+    expect(access.row!.due_at).toBe(new Date(clock).toISOString());
+    await expect(run()).resolves.toBe('done');
+    expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
   });
 
   it.each([
@@ -630,7 +672,7 @@ describe('GoogleDriveAccessRunService', () => {
     await expect(run()).resolves.toBe(problem);
 
     expect(drive.changes).toEqual([]);
-    expect(access.row).toMatchObject({ problem, due_at: null });
+    expect(access.row!.problem).toBe(problem);
   });
 
   it('has the copy look again when the connected folder is out of reach', async () => {

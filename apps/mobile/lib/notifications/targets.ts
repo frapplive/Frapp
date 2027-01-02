@@ -211,6 +211,9 @@ const BILLING: NotificationTarget = {
   params: { page: "billing" },
 };
 
+/** Your own Profile, which says your roles (#6598). */
+const PROFILE: NotificationTarget = { pathname: "/profile" };
+
 /** Your Hours on Study, which the flip map opens on your Profile. */
 const STUDY: NotificationTarget = { pathname: "/study" };
 
@@ -357,6 +360,8 @@ export function resolveNotificationTarget(
     return { ...FALLBACK, params: { [FALLBACK_SCREEN_PARAM]: screen } };
   }
   if (screen === "billing") return BILLING;
+  // A role they have now, sent without its page to whoever can't open that.
+  if (screen === "roles" && !str(target, "roleId")) return PROFILE;
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
   if (screen === "service" && str(target, "view") === "study") return STUDY;

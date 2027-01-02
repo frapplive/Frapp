@@ -501,7 +501,7 @@ describe("the phone's notifications", () => {
     await draw([
       row("a", {
         title: "You’re now Treasurer",
-        body: "Change the password on its email",
+        body: "Change treasurer@example.com’s password",
         data: { target: { screen: "roles", roleId: "r-1" } },
       }),
     ]);

@@ -162,8 +162,8 @@ A switch in Settings, **Access in Drive follows Frapp**, makes who can open each
 - A change that could move someone's access reaches Drive within a few minutes: a member, a role, a pledge class, a folder's lists or place, a role's email or a Google sign-in. Database triggers mark the chapter in the same save. Anything new that decides who sees a folder has to mark it too (`mark_drive_access_due`), or Drive is a day behind.
 - Every folder is read again about once a day, at a time of the chapter's own, so a change made by hand in Drive is put back then, or sooner when something changes in Frapp.
 - People who should open nothing any more come off first. After each change to Drive, nobody can open a folder they couldn't before and shouldn't, so a run can stop anywhere.
-- When Google refuses one folder, that one is left as it is, the others still follow, and Settings names it. Frapp tries again within minutes, then every hour.
-- What only a person can fix, such as Frapp made a Viewer again, waits for the daily check or the next change in Frapp.
+- When Google refuses one folder, that one is left as it is, the others still follow, and Settings names it.
+- Whatever stops it, such as Frapp made a Viewer again, is tried again within minutes, then every hour.
 - While someone who should open nothing can still open a folder, what Frapp can retry is tried at least every ten minutes, and a run that fails after fifteen reports it as an error.
 - An address Google says is no Google account gets nothing and is asked about again at the daily check.
 - With no Google account on any member or role, Frapp changes nothing, because following that would empty the Drive.

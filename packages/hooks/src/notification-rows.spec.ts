@@ -605,12 +605,16 @@ describe("notificationDestination", () => {
     expect(opens(at("billing"), nowhere)).toEqual({ to: "billing" });
     // "Recruitment cards stopped": Settings, not the pipeline (#8526).
     expect(opens(at("rush_settings"), nowhere)).toEqual({ to: "card-channel" });
-    // The role's page is in Settings too (#6598). One naming no role is nowhere.
+    // The role's page is in Settings too (#6598). Sent without it, to someone
+    // who can't open that page, it is their own Profile.
     expect(opens(at("roles", { roleId: "r1" }), nowhere)).toEqual({
       to: "role",
       roleId: "r1",
     });
-    expect(opens(at("roles"))).toBeNull();
+    expect(opens(at("roles"), nowhere)).toEqual({
+      to: "place",
+      place: "profile",
+    });
     expect(opens({})).toBeNull();
   });
 
@@ -683,6 +687,7 @@ describe("what a notification promises", () => {
     ["admin", { screen: "events", eventId: "e1" }, "event"],
     ["admin", { screen: "events", meetingId: "m1" }, "minutes"],
     ["admin", { screen: "roles", roleId: "r1" }, "role"],
+    ["admin", { screen: "roles" }, "place"],
     ["announcements", { screen: "chat", channelId: "c1" }, "chat"],
     ["billing", { screen: "billing" }, "billing"],
     ["chat", { screen: "chat", channelId: "c1", threadRootId: "m1" }, "chat"],
