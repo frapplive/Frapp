@@ -728,6 +728,14 @@ describe("a meeting's minutes on its event page", () => {
     expect(at()).toBe("/events?event=e1&part=people");
   });
 
+  it("draws no People row while how many came is being read", () => {
+    state.minutes = posted();
+    state.page = { ...page, count: null, countComing: "coming" };
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("20 topics")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "People" })).toBeNull();
+  });
+
   it("gives People a row while nobody was marked", async () => {
     state.minutes = posted();
     state.page = { ...page, count: null };

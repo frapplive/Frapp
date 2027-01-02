@@ -781,6 +781,11 @@ describe("an event's screen on the phone", () => {
     await draw();
     await press("People");
     expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
+    act(() => tree!.unmount());
+    // Neither while it is read, so no row is drawn only to go.
+    state.page = ready({ phase: "past", countComing: "coming" });
+    await draw();
+    expect(labelled("People")).toEqual([]);
   });
 
   it("sends a link to People on to its page once the meeting has minutes", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MinutesPeople } from "./event-minutes";
-import { countOpensPeople, eventOver } from "./event-over";
+import { eventOver, peopleOpenFrom } from "./event-over";
 
 const now = new Date(2026, 11, 26, 12);
 
@@ -70,13 +70,14 @@ describe("eventOver", () => {
     expect(over?.count).toBe("2 came");
   });
 
-  it("opens who came from the count, only once there is one", () => {
-    const opens = (over: Parameters<typeof page>[0]) =>
-      countOpensPeople(eventOver(page(over), null, now));
-    expect(opens({ countComing: "coming" })).toBe(false);
-    expect(opens({ count: null })).toBe(false);
-    expect(opens({})).toBe(!!eventOver(page({}), null, now)?.count);
-    expect(countOpensPeople(null)).toBe(false);
+  it("opens who came from the count or from a row of its own, and from neither while it is read", () => {
+    const from = (over: Parameters<typeof page>[0]) =>
+      peopleOpenFrom(eventOver(page(over), null, now));
+    expect(from({})).toBe("count");
+    expect(from({ count: null })).toBe("row");
+    expect(from({ count: null, countComing: "coming" })).toBeNull();
+    // Still on, its ticket says no count, so the row is there.
+    expect(peopleOpenFrom(null)).toBe("row");
   });
 
   it("holds the count's place while it is read, and says none when nobody can say", () => {

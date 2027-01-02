@@ -11,7 +11,7 @@ import {
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
 } from "@repo/hooks/event-minutes";
-import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
+import { eventOver, peopleOpenFrom } from "@repo/hooks/event-over";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
@@ -580,8 +580,8 @@ function ReadyBody({
   const over = eventOver(page, minutesPeople, new Date(useNow()));
   const minuted =
     minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
-  // How many came opens who did, where People is a page of its own.
-  const countOpens = minuted !== null && countOpensPeople(over);
+  // Under minutes, People is a page of its own.
+  const peopleFrom = minuted ? peopleOpenFrom(over) : null;
   const attachments = <EventAttachments page={page} agenda={agenda} />;
   return (
     <>
@@ -590,7 +590,9 @@ function ReadyBody({
         over={over}
         more={more}
         recording={recorder.recording}
-        onPeople={countOpens ? () => onOpenPart("people") : undefined}
+        onPeople={
+          peopleFrom === "count" ? () => onOpenPart("people") : undefined
+        }
       >
         {minutes.status === "draft" ? (
           <MinutesProperties
@@ -638,7 +640,7 @@ function ReadyBody({
             <MinutesRows
               rows={minutesPageRows(minuted.parts, {
                 agenda: agenda.visible,
-                people: !countOpens,
+                people: peopleFrom === "row",
               })}
               onOpen={onOpenPart}
             />
