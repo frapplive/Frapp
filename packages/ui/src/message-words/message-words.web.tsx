@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import type { MessageWordsLook } from "./message-words.look";
@@ -12,7 +12,7 @@ import {
   wordsPicks,
 } from "./message-words.model";
 import { OnOwnBubble, useWordsOn } from "./words-on";
-import { Link } from "../page-move/page-move.web";
+import { Link, type OpensAt } from "../page-move/page-move.web";
 
 export { OnBackground } from "./words-on";
 
@@ -126,15 +126,15 @@ export function MessageLink({
 export function MessageMention({
   tint,
   href,
+  at,
   onOpen,
-  onNavigate,
   children,
 }: {
   tint?: string | null;
   href?: string;
+  /** Where `href` opens, for one that can go either way (`OpensAt`). */
+  at?: OpensAt;
   onOpen?: ((at: HTMLElement) => void) | null;
-  /** For a link that opens somewhere other than where its address does. */
-  onNavigate?: ComponentProps<typeof Link>["onNavigate"];
   children?: ReactNode;
 }) {
   const { on } = useWordsOn();
@@ -155,9 +155,9 @@ export function MessageMention({
     return (
       <Link
         href={href}
+        at={at}
         className={PRESSED_CLASS}
         onClick={onOpen ? (event) => onOpen(event.currentTarget) : undefined}
-        onNavigate={onNavigate}
       >
         {named}
       </Link>

@@ -525,6 +525,11 @@ describe("notificationDestination", () => {
     expect(opens(at("events", { eventId: "e1", meetingId: "m1" }))).toEqual({
       to: "event",
       eventId: "e1",
+      meetingId: "m1",
+    });
+    expect(opens(at("events", { eventId: "e1" }))).toEqual({
+      to: "event",
+      eventId: "e1",
     });
     expect(opens(at("tasks", { taskId: "t1" }))).toEqual({
       to: "task",

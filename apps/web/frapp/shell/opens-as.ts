@@ -142,6 +142,7 @@ const EVENT_RECORD_PARAMS = [
   CALENDAR_POSTING_PARAM,
   events.duplicate,
   events.suggestion,
+  events.ask,
   events.who,
   events.council,
   NEW,
@@ -160,7 +161,7 @@ const inCalendar: Rows = (query, address) => {
   const id = (name: string) => query.get(name);
   const editing = query.has(events.edit);
   // A form that changes a record closes to it.
-  const changed = without(address, [events.edit, events.who]);
+  const changed = without(address, [events.edit, events.who, events.ask]);
   // A task to take, and a new one, are the Tasks page's.
   const tasks = query.has(events.view) ? undefined : CALENDAR_TASKS_PATH;
   const intent = id(NEW);

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,20 +18,7 @@ vi.mock("@repo/ui/web/page-move", async (actual) => ({
   ...(await actual<typeof import("@repo/ui/web/page-move")>()),
   usePrefetchPages: () => prefetch,
 }));
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-  }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: data.chapter }),
   useMyPermissions: () => ({ data: { permissions: data.permissions } }),
@@ -74,6 +60,8 @@ vi.mock("./recording-row", () => ({
 }));
 
 import { CHANNEL_LIST_WORDS, CHANNELS_HOME_WORDS } from "@repo/validation";
+import { inShell, goBack, shown } from "@/tests/in-shell";
+import { useGoToPlace } from "./kept-places";
 import { Sidebar } from "./sidebar";
 
 function draw(
@@ -87,6 +75,7 @@ function draw(
       currentRow={currentRow}
       onOpenChannel={vi.fn()}
       onNavigate={onNavigate}
+      onOpenPlace={vi.fn()}
       onSearch={vi.fn()}
       bell={<button type="button">Notifications</button>}
     />,
@@ -199,6 +188,57 @@ describe("the sidebar's places", () => {
   it("keeps the channel list in the full sidebar", () => {
     draw("full");
     expect(screen.getByText("The channel list")).toBeInTheDocument();
+  });
+});
+
+/** A row goes to its place, whole, whatever was open (`shell/screen.ts`). */
+describe("where a place's row leads", () => {
+  beforeEach(() => {
+    data.chapter = { enabled_modules: {}, kind: "chapter" };
+    data.permissions = ["members:view"];
+  });
+
+  function Placed({ open }: { open: (address: string) => void }) {
+    return (
+      <Sidebar
+        form="full"
+        currentRow="calendar"
+        onOpenChannel={vi.fn()}
+        onNavigate={open}
+        onOpenPlace={useGoToPlace()}
+        onSearch={vi.fn()}
+        bell={null}
+      />
+    );
+  }
+  const openAt = (at: string) =>
+    inShell({
+      at,
+      draw: ({ address }) => <h1>{address}</h1>,
+      sidebar: (open) => <Placed open={open} />,
+    });
+
+  it("shows the place alone, and Back what was open", async () => {
+    openAt("/events?event=e1");
+    await userEvent.click(screen.getByRole("link", { name: "Resources" }));
+    expect(shown()).toMatchObject({ address: "/documents", over: null });
+    await goBack();
+    expect(shown().address).toBe("/events?event=e1");
+  });
+
+  it("goes to the place itself from its own row, with nothing open over it", async () => {
+    openAt("/events?event=e1");
+    await userEvent.click(screen.getByRole("link", { name: /^Calendar/ }));
+    expect(shown()).toMatchObject({ address: "/events", over: null });
+  });
+
+  it("does the same from More", async () => {
+    openAt("/events?event=e1");
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Photos" }),
+    );
+    expect(shown()).toMatchObject({ address: "/photos", over: null });
   });
 });
 

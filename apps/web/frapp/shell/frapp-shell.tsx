@@ -48,7 +48,7 @@ import { KeepFrame } from "./keep-frame";
 import { MAIN_ID, SkipLink } from "./skip-link";
 import { WarmAhead } from "./warm-ahead";
 import { WhatsNewLater } from "./whats-new-later";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 const reloadForRing = () => reloadFor("ring");
 
@@ -114,6 +114,7 @@ function ShellBody({ children }: { children: ReactNode }) {
   const goToPlace = useGoToPlace();
   const router = useRouter();
   const go = useGoToConversation();
+  const open = useOpen();
   const form = useWindowForm();
   // What has the whole window (R4FileWide) folds the sidebar to its rail.
   const wide = underWindow(screen).size === "full";
@@ -153,6 +154,16 @@ function ShellBody({ children }: { children: ReactNode }) {
   const openChat = useCallback(
     (channelId: string) => go(chatAddress(channelId)),
     [go],
+  );
+  // One picked by name is gone to, and one a message was found in is opened
+  // in the middle to be read, with the page at its side.
+  const openFound = useCallback(
+    (channelId: string, messageId?: string) => {
+      uncover?.();
+      if (messageId) open(chatDeepLink({ channelId, messageId }), "middle");
+      else go(chatAddress(channelId));
+    },
+    [go, open, uncover],
   );
   const openSearch = useCallback(() => setFinding(true), [setFinding]);
   const bell = useMemo(() => <Bell onNavigate={openPage} />, [openPage]);
@@ -219,9 +230,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           open
           onOpenChange={setFinding}
           onNavigate={openPage}
-          onOpenChannel={(channelId, messageId) =>
-            go(chatDeepLink({ channelId, messageId }))
-          }
+          onOpenChannel={openFound}
         />
       ) : null}
       {checked ? <WhatsNewLater /> : null}

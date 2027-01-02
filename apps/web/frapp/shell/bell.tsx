@@ -103,14 +103,15 @@ function destinationAddress(opens: NotificationDestination): string {
     case "suggestion":
       return suggestionPath(opens.suggestionId);
     case "event":
-      return eventWebHref(opens.eventId);
+      // One about its minutes opens those, to read.
+      return opens.meetingId
+        ? minutesWebHref(opens.meetingId)
+        : eventWebHref(opens.eventId);
     case "task":
       return taskPagePath(opens.taskId);
     case "posting":
       return calendarPostingPath(opens.postingId);
     case "minutes":
-      // The minutes' own address, which hands them to their event's page or
-      // their own (#7809).
       return minutesWebHref(opens.meetingId);
     case "tasks":
       return CALENDAR_TASKS_PATH;
@@ -135,6 +136,9 @@ function destinationAddress(opens: NotificationDestination): string {
   }
 }
 
+/** Minutes to read, or a draft's editor. */
+const MINUTES_SCREENS = ["meetings/[id]", "events/minutes"];
+
 /**
  * The screens that are what a notice opens, each with those under it
  * (`moveScreenFor`'s names). Named by what the thing is and not read off
@@ -157,14 +161,13 @@ function screensOf(opens: NotificationDestination): readonly string[] {
     case "suggestion":
       return ["suggestions/suggestion"];
     case "event":
-      return ["events/event"];
+      return opens.meetingId ? MINUTES_SCREENS : ["events/event"];
     case "task":
       return ["events/task"];
     case "posting":
       return ["events/view/posting", "events/view/whose/posting"];
     case "minutes":
-      // Their event's page, their own, or a draft's editor.
-      return ["events/event", "events/meeting", "events/minutes"];
+      return MINUTES_SCREENS;
     case "tasks":
       return ["events/view"];
     case "member":

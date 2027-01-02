@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SetupChecklist, SetupRow as Line } from "@repo/hooks";
@@ -14,15 +14,10 @@ const h = vi.hoisted(() => ({
   asked: vi.fn(),
   setup: {} as unknown,
   hide: vi.fn(),
-  push: vi.fn(),
-  replace: vi.fn(),
-  pathname: "/chat",
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: h.push, replace: h.replace }),
-  usePathname: () => h.pathname,
-}));
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useSetupRow: (options: unknown) => {
@@ -34,6 +29,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useHideSetup: () => h.hide,
 }));
 
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { CHAT_PATH } from "./pages";
 import { SetupPage } from "./setup-page";
 import { SetupRow } from "./setup-row";
@@ -67,28 +63,34 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.row = { title: WORDS.title, list };
   h.setup = setup();
-  h.pathname = "/chat";
 });
 
 describe("the setup row over the channels", () => {
-  it("says how far along it is, and opens the page", async () => {
-    render(<SetupRow />);
+  const openRow = (at = "/chat") =>
+    inShell({
+      at,
+      draw: ({ address }) => <h1>{address}</h1>,
+      sidebar: () => <SetupRow />,
+    });
+
+  it("says how far along it is, and goes to its page, whole", async () => {
+    openRow("/events?event=e1");
+    expect(h.asked).toHaveBeenLastCalledWith({ pageOpen: false });
     await userEvent.click(
       screen.getByRole("button", { name: /First steps.*1 of 4 done/ }),
     );
-    expect(h.push).toHaveBeenCalledWith("/setup");
-    expect(h.asked).toHaveBeenLastCalledWith({ pageOpen: false });
+    expect(await screen.findByText("/setup")).toBeInTheDocument();
+    expect(shown()).toMatchObject({ address: "/setup", over: null });
   });
 
   it("is lit while its page is open, which holds a finished list", () => {
-    h.pathname = "/setup";
-    render(<SetupRow />);
+    openRow("/setup");
     expect(screen.getByRole("button")).toHaveAttribute("aria-current", "page");
     expect(h.asked).toHaveBeenLastCalledWith({ pageOpen: true });
   });
 
   it("hides from its right click", async () => {
-    render(<SetupRow />);
+    openRow();
     await userEvent.pointer({
       keys: "[MouseRight]",
       target: screen.getByRole("button"),
@@ -101,15 +103,21 @@ describe("the setup row over the channels", () => {
 
   it("isn't there for an officer who has none", () => {
     h.row = null;
-    const { container } = render(<SetupRow />);
-    expect(container).toHaveTextContent("");
+    openRow();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
 describe("the setup page", () => {
+  const openPage = () =>
+    inShell({
+      at: "/setup",
+      draw: ({ address }) =>
+        address === "/setup" ? <SetupPage /> : <h1>{address}</h1>,
+    });
+
   it("draws a part of the bar for each line, the done ones lit", () => {
-    const { container } = render(<SetupPage />);
+    const { container } = openPage();
     const bar = container.querySelector(".ui-progress-steps")!;
     expect(bar.children).toHaveLength(4);
     expect(bar.querySelectorAll(".ui-progress-step--step-done")).toHaveLength(
@@ -118,7 +126,7 @@ describe("the setup page", () => {
   });
 
   it("opens the page each line's work is done on, and says its state", () => {
-    render(<SetupPage />);
+    openPage();
     const links = within(screen.getByRole("list")).getAllByRole("link");
     expect(
       links.map((link) => [
@@ -135,31 +143,46 @@ describe("the setup page", () => {
         "Schedule the first event, not done, Nothing on the calendar",
         "/events?new=1",
       ],
-      ["Upload the bylaws, not done, Nothing in Resources", "/documents?new=1"],
+      [
+        "Upload the bylaws, not done, Nothing in Resources",
+        "/documents?panel=upload",
+      ],
     ]);
   });
 
-  it("closes to chat", async () => {
-    render(<SetupPage />);
-    await userEvent.click(screen.getByRole("button", { name: /close/i }));
-    expect(h.push).toHaveBeenCalledWith(CHAT_PATH);
+  it("opens its work over it: an event in the middle, a document at the side", async () => {
+    openPage();
+    const page = () => screen.getByRole("heading", { name: WORDS.title });
+    await userEvent.click(screen.getByRole("link", { name: /^Schedule/ }));
+    await waitFor(() =>
+      expect(spotOf(screen.getByText("/events?new=1"))).toBe("middle"),
+    );
+    expect(spotOf(page())).toBe("side");
+    await goBack();
+    expect(spotOf(page())).toBe("middle");
+    await userEvent.click(screen.getByRole("link", { name: /^Upload/ }));
+    await waitFor(() =>
+      expect(spotOf(screen.getByText("/documents?panel=upload"))).toBe("side"),
+    );
+    expect(spotOf(page())).toBe("middle");
   });
 
   it("offers a retry when its read fails", async () => {
     const retry = vi.fn();
     h.setup = setup({ list: null, failed: true, retry });
-    render(<SetupPage />);
+    openPage();
     expect(screen.getByText(WORDS.failed)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(retry).toHaveBeenCalled();
   });
 
-  it("goes back to chat once hidden, and waits until it knows", () => {
-    h.setup = setup({ offered: null, list: null });
-    const { rerender } = render(<SetupPage />);
-    expect(h.replace).not.toHaveBeenCalled();
-    h.setup = setup({ offered: false, list: null });
-    rerender(<SetupPage />);
-    expect(h.replace).toHaveBeenCalledWith(CHAT_PATH);
+  it.each([
+    ["stays until it knows whom it is for", null, "/setup"],
+    ["goes to chat once hidden", false, CHAT_PATH],
+  ])("%s", async (_what, offered, address) => {
+    h.setup = setup({ offered, list: null });
+    openPage();
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(shown().address).toBe(address);
   });
 });

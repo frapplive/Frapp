@@ -7,9 +7,9 @@ import { PressedTask } from "@repo/ui/web/task-card";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { cn } from "../ui/cn";
+import { useGoToPlace } from "./kept-places";
 import { PAGE_PATHS } from "./pages";
 import { usePlacePathname } from "./use-address";
-import { useRouter } from "@repo/ui/web/page-move";
 
 const sayHide = tellNoticeAs("setup-row: line");
 
@@ -29,7 +29,7 @@ export function useHideSetupEntry(): MenuEntry {
  * shows is `useSetupRow`'s, one rule with the phone.
  */
 export function SetupRow() {
-  const router = useRouter();
+  const goToPlace = useGoToPlace();
   const open = usePlacePathname() === PAGE_PATHS.setup;
   const row = useSetupRow({ pageOpen: open });
   const hide = useHideSetupEntry();
@@ -53,7 +53,7 @@ export function SetupRow() {
           icon="task"
           current={open && "page"}
           menu={[hide]}
-          onOpen={() => router.push(PAGE_PATHS.setup)}
+          onOpen={() => goToPlace(PAGE_PATHS.setup)}
         />
       </div>
     </HomePlace>

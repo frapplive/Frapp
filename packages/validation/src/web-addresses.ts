@@ -110,6 +110,10 @@ export const WEB_ADDRESS_PARAMS = {
     // event or New task filled in from the suggestion,
     // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
     suggestion: "suggestion",
+    // What Frapp Intelligence drafted, in the form it is changed in: a new
+    // event, `?new=1&ask=<suggestion>`, or a change or agenda items for one,
+    // `?event=<id>&edit=1&ask=<suggestion>`.
+    ask: "ask",
     // A task's Reassign (#8003): its Edit with the people picker open,
     // `?task=<id>&edit=1&who=1`.
     who: "who",
@@ -602,6 +606,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.duplicate,
       P.events.meeting,
       P.events.suggestion,
+      P.events.ask,
       P.events.council,
     ],
     // A suggestion is opened from Calendar's Tasks, where the phone hands
@@ -609,6 +614,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     frappMissing: {
       [P.events.suggestion]:
         "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+      [P.events.ask]:
+        "A card's Edit opens the form in the card itself on the phone.",
     },
     frapp: [
       COUNCIL_VISIT_SCREEN,

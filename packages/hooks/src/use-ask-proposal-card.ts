@@ -358,6 +358,23 @@ export interface AskCardEnds {
 export type AskCardFailure = ActionFailure & { of: "confirm" | "dismiss" };
 
 /**
+ * Ends a proposal whose event its form has saved. A new event is recorded on
+ * it. A change, or agenda items, can't be: the server makes those itself when
+ * it accepts one, and would make them a second time, so the proposal is taken
+ * down.
+ */
+export async function settleAskForm(
+  mutations: Parameters<typeof settleProposedEvent>[0],
+  suggestion: AiSuggestion,
+  eventId: string | null,
+): Promise<void> {
+  if (suggestion.new_event) {
+    return settleProposedEvent(mutations, suggestion.id, eventId);
+  }
+  await mutations.dismiss.mutateAsync(suggestion.id).catch(() => undefined);
+}
+
+/**
  * One waiting card's decisions (#7367): Confirm with the edits its fields
  * hold, Dismiss, and recording an event its Edit made in the event form.
  * `failure` is why a press was refused, for the card to say in an error
@@ -490,16 +507,21 @@ export function useAskProposalCard(
   }
 
   /**
-   * Create in the event form is the confirm: the form made the event through
-   * its own route, and the proposal records it (or is taken down). The event
-   * is made either way, so the card says so either way. What the form made
-   * is the form's, so the card keeps only its name.
+   * The form Edit opened is the confirm: it made or changed the event through
+   * the event's own route, and the proposal is settled after it. The event is
+   * saved either way, so the card says so either way. What the form saved is
+   * the form's, so the card keeps only the event it was for.
    */
   async function recordMadeEvent(eventId: string | null): Promise<void> {
     setDeciding(true);
-    await settleProposedEvent({ accept, dismiss }, suggestion.id, eventId);
+    await settleAskForm({ accept, dismiss }, suggestion, eventId);
     setDeciding(false);
-    ends.onDone(ACT_COPY.created, "events", { id: eventId });
+    const line = suggestion.agenda_items
+      ? ACT_COPY.done_agenda
+      : suggestion.event_change
+        ? ACT_COPY.done_event_change
+        : ACT_COPY.created;
+    ends.onDone(line, "events", { id: eventId });
   }
 
   /**

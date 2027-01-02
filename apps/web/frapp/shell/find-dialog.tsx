@@ -17,7 +17,6 @@ import {
   type FindKind,
   type FindResult,
 } from "@repo/hooks";
-import { useKeptMemory } from "@repo/hooks/kept-view";
 import {
   SEARCH_WORDS,
   askAboutLabel,
@@ -40,7 +39,6 @@ import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "@repo/ui/web/intelligence-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
-import { FOUND_FILE_KEY } from "./place-address";
 import { useShellPanel } from "./shell-panel";
 import { RowArrow } from "@repo/ui/web/row";
 import { useShellAccess } from "./use-shell-access";
@@ -106,9 +104,9 @@ function ResultRow({
  * while it is open, so each opening starts clean.
  *
  * What it finds, and when it is looking, empty or failed, is `useFind`, the
- * same as the phone's Search. A result opens the message, channel, member,
- * event, setting or file itself (falling back to its page when an id is
- * absent).
+ * same as the phone's Search. A channel picked by name is gone to. Anything
+ * else opens over the page Search was opened on, a message's conversation in
+ * the middle to be read. Without an id, a result goes to its page.
  *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question
@@ -149,7 +147,6 @@ export function FindDialog({
     debounceMs: timing.searchDebounce,
   });
 
-  const { write } = useKeptMemory();
   const close = () => onOpenChange(false);
   const openChannel = (channelId: string | null, messageId?: string | null) => {
     close();
@@ -174,7 +171,6 @@ export function FindDialog({
       const path = entry ? settingNewWebPath(entry) : null;
       if (path) onNavigate(path);
     } else if (target.type === "member") {
-      // The member's page, beside the Directory (3D3, #7435).
       onNavigate(
         target.userId ? memberAddress(target.userId) : PLACE_PATHS.directory,
       );
@@ -183,7 +179,6 @@ export function FindDialog({
         target.eventId ? eventWebHref(target.eventId) : PLACE_PATHS.calendar,
       );
     } else if (target.type === "document") {
-      write(FOUND_FILE_KEY, target.documentId);
       onNavigate(documentWebHref(target.documentId));
     }
   };

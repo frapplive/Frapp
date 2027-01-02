@@ -14,6 +14,7 @@ import {
 } from "react";
 import { onTestFinished, vi } from "vitest";
 import { closeBox } from "@/frapp/shell/box";
+import { useRouter } from "@repo/ui/web/page-move";
 import * as pageViews from "@/frapp/shell/page-views";
 import type { Screen } from "@/frapp/shell/screen";
 import { ScreenPanes, ScreenProvider } from "@/frapp/shell/screen-panes";
@@ -41,6 +42,8 @@ export function inShell({
   draw,
   form = "wide",
   panel = null,
+  shell,
+  sidebar,
   wrapper: Wrapper = ({ children }) => children,
 }: {
   at: string;
@@ -49,6 +52,10 @@ export function inShell({
   form?: "wide" | "narrow" | "rail";
   /** Frapp Intelligence, open beside the page or over it. */
   panel?: "beside" | "over" | null;
+  /** The whole shell, which draws the panes itself. */
+  shell?: ReactNode;
+  /** What stands in no pane, given the move the shell gives its sidebar. */
+  sidebar?: (open: (address: string) => void) => ReactNode;
   wrapper?: ComponentType<{ children: ReactNode }>;
 }): RenderResult {
   const width = window.innerWidth;
@@ -76,11 +83,20 @@ export function inShell({
     <Wrapper>
       <NextAt>
         <ScreenProvider>
-          <ScreenPanes panel={panel}>{null}</ScreenPanes>
+          {sidebar ? <FromSidebar draw={sidebar} /> : null}
+          {shell ?? <ScreenPanes panel={panel}>{null}</ScreenPanes>}
         </ScreenProvider>
       </NextAt>
     </Wrapper>,
   );
+}
+
+function FromSidebar({
+  draw,
+}: {
+  draw: (open: (address: string) => void) => ReactNode;
+}) {
+  return draw(useRouter().push);
 }
 
 /** What the window shows: `{ address, size, over }` (`shell/screen.ts`). */

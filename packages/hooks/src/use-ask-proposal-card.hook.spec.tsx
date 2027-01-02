@@ -106,7 +106,10 @@ describe("useAskProposalCard", () => {
     mutations.accept.mockRejectedValue({ code: "ai.suggestion.incomplete" });
     mutations.dismiss.mockResolvedValue({});
     const told = ends();
-    const { result } = renderHook(() => useAskProposalCard(TASK, told));
+    const event = { ...TASK, task: null, new_event: { name: "Formal" } };
+    const { result } = renderHook(() =>
+      useAskProposalCard(event as unknown as AiSuggestion, told),
+    );
     await act(() => result.current.recordMadeEvent("e-1"));
     expect(mutations.accept).toHaveBeenCalledWith({
       id: "s-1",
@@ -117,6 +120,26 @@ describe("useAskProposalCard", () => {
       id: "e-1",
     });
   });
+
+  // The server makes a change itself when it is accepted, a second time here.
+  it.each([
+    ["event_change", ACT_COPY.done_event_change],
+    ["agenda_items", ACT_COPY.done_agenda],
+  ])(
+    "takes an %s down once its form has saved, never accepting it",
+    async (kind, line) => {
+      mutations.dismiss.mockResolvedValue({});
+      const told = ends();
+      const change = { ...TASK, task: null, [kind]: {} };
+      const { result } = renderHook(() =>
+        useAskProposalCard(change as unknown as AiSuggestion, told),
+      );
+      await act(() => result.current.recordMadeEvent("e-1"));
+      expect(mutations.accept).not.toHaveBeenCalled();
+      expect(mutations.dismiss).toHaveBeenCalledWith("s-1");
+      expect(told.onDone).toHaveBeenCalledWith(line, "events", { id: "e-1" });
+    },
+  );
 
   it("keeps the card on a refusal, and gives why in its words", async () => {
     mutations.accept.mockRejectedValue({ code: "ai.suggestion.incomplete" });

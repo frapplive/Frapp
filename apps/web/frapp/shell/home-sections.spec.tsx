@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -52,9 +52,11 @@ const data = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push: data.push, replace: vi.fn() }),
 }));
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 // A new chapter's setup, over these, has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
 vi.mock("@repo/hooks/council-calendar", async (importOriginal) => ({
@@ -97,6 +99,7 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: data.held ? "ended" : null }),
 }));
 
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { HomeSections } from "./home-sections";
 
 /** The sections as the channel list holds them. */
@@ -301,6 +304,35 @@ describe("Now and Up next (#8304)", () => {
       events: false,
     });
   });
+});
+
+describe("where a row's own thing stands", () => {
+  const openOver = (row: RegExp) => {
+    inShell({
+      at: "/documents",
+      draw: ({ address }) => <h1>{address}</h1>,
+      sidebar: () => <Sections />,
+    });
+    return press(row);
+  };
+
+  it.each([
+    ["the next event", /^Chapter meeting/, "/events?event=e-1"],
+    ["a task", /^Book the bus/, "/events?task=t-1"],
+  ])(
+    "opens %s at the side of the page, and Back closes it",
+    async (_what, row, address) => {
+      data.shown = { kind: "next", rows: [ticket({})] };
+      data.list = { rows: [rows.task], reminders: [] };
+      await openOver(row);
+      await waitFor(() =>
+        expect(spotOf(screen.getByText(address))).toBe("side"),
+      );
+      expect(spotOf(screen.getByText("/documents"))).toBe("middle");
+      await goBack();
+      expect(shown()).toMatchObject({ address: "/documents", over: null });
+    },
+  );
 });
 
 describe("Needs you (#8301)", () => {

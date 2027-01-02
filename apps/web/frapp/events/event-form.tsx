@@ -58,9 +58,11 @@ import {
 import { useEventWhoReach } from "@repo/hooks/event-who-reach";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
+  ACT_COPY,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
+  EVENT_NOTES_MAX_LENGTH,
   eventTakesAttendance,
   eventTypeColorKeyOrNull,
   MAX_CHECK_IN_OPENS_MINUTES,
@@ -83,7 +85,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { TextArea, TextField } from "@repo/ui/web/field";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
 import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
@@ -145,24 +147,16 @@ export function NewEventPane({
   back,
   place,
   seed,
-  seedIn = "card",
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
   /** Opened filled in by a Find a time's Make the event (#7590). */
   template?: EventFormTemplateOpening;
   /**
-   * Opened from an Ask card's Edit (#7367): the card's event as the form's
-   * draft, kept under the card's own key. The form grows inside the card,
-   * and Cancel keeps what was typed, so Edit opens on it again.
+   * Filled in from a suggested task (#8159): its event as the form's draft,
+   * kept under the suggestion's own key, so closing it keeps what was typed.
    */
   seed?: { draft: EventFormDraft; key: string };
-  /**
-   * Where a seeded form opens: grown inside an Ask card (`card`), or as New
-   * event's own pane, filled in (`pane`: a suggested task's Create event,
-   * #8159). Either way the draft is kept under the seed's key.
-   */
-  seedIn?: "card" | "pane";
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
@@ -177,13 +171,12 @@ export function NewEventPane({
   const ownViewerId = useViewerUserId();
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
   const grants = useEventFormGrants();
-  const fromCard = Boolean(seed && seedIn === "card");
   const form = useNewEventForm({
     chat,
     prefill,
     template,
     seed,
-    fromCard,
+    fromCard: false,
     viewerId,
     grants,
     onClose,
@@ -226,7 +219,6 @@ export function NewEventPane({
       onClose={form.close}
       back={back}
       place={place}
-      inCard={fromCard}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}
@@ -244,6 +236,9 @@ function useEventFormGrants(): EventFormGrants {
 
 type Grants = EventFormGrants;
 
+/** A change Frapp Intelligence drafted, and what it is kept under. */
+type EventFormDrafted = Parameters<typeof useEditEventForm>[0]["drafted"];
+
 /**
  * Edit, which is "this same form" (R15Calendar), at
  * `/events?event=<id>&edit=1`. It opens once the event, its series' head and
@@ -252,10 +247,13 @@ type Grants = EventFormGrants;
  */
 export function EditEventPane({
   eventId,
+  drafted,
   onClose,
   onSaved,
 }: {
   eventId: string;
+  /** A change Frapp Intelligence drafted, which the form opens with. */
+  drafted?: EventFormDrafted;
   onClose: () => void;
   /** After a save; `leave` when the event on screen may be gone. */
   onSaved: (leave: boolean) => void;
@@ -288,6 +286,7 @@ export function EditEventPane({
       // A save, or anyone else's, opens the form on what is now stored.
       key={JSON.stringify(edit.target.event)}
       target={edit.target}
+      drafted={drafted}
       onClose={onClose}
       onSaved={onSaved}
     />
@@ -296,16 +295,19 @@ export function EditEventPane({
 
 function EditEventForm({
   target,
+  drafted,
   onClose,
   onSaved,
 }: {
   target: EventEditTarget<EditableEvent>;
+  drafted?: EventFormDrafted;
   onClose: () => void;
   onSaved: (leave: boolean) => void;
 }) {
   const grants = useEventFormGrants();
   const form = useEditEventForm({
     target,
+    drafted,
     onClose,
     onSaved,
     grants,
@@ -360,13 +362,10 @@ function EventFormFrame({
   failure,
   changed,
   onFindTime,
-  inCard,
   hold = null,
 }: {
   heading: string;
   actionLabel: string;
-  /** Grown inside an Ask card (`FormPane`'s `inCard`). */
-  inCard?: boolean;
   /** From a conversation: the first row, Find a time instead. */
   onFindTime?: () => void;
   draft: EventFormDraft;
@@ -431,7 +430,6 @@ function EventFormFrame({
       onClose={onClose}
       back={back}
       place={place}
-      inCard={inCard}
       restored={restored}
       onDiscard={onDiscard}
       failure={failure}
@@ -489,6 +487,17 @@ function EventFormFrame({
               {problemOf("details")}
             </p>
           ) : null}
+          {draft.notes === undefined ? null : (
+            <Field label={ACT_COPY.field_change.notes}>
+              <TextArea
+                maxLength={EVENT_NOTES_MAX_LENGTH}
+                value={draft.notes}
+                onChange={(event) =>
+                  update({ ...draft, notes: event.target.value })
+                }
+              />
+            </Field>
+          )}
           <div className="fr:flex fr:self-start">
             <LinkButton
               label={

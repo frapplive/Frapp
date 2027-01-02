@@ -1,54 +1,103 @@
-import { screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
-import { FrappClientProvider } from "@repo/hooks";
+import { describe, expect, it, vi } from "vitest";
 import type { AskSource } from "@repo/validation";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
-import { AskSourcesFold, SourceMention } from "./ask-sources";
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 
-const SAID: AskSource = {
-  id: "s1",
-  kind: "chat",
-  title: "#philanthropy",
-  detail: null,
-  date: null,
-  target: { type: "message", channel_id: "c2", message_id: "m9" },
-};
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+}));
 
-it("reads a message an answer came from in the middle, with the answer's conversation at its side", async () => {
-  const queryClient = new QueryClient();
-  inShell({
-    at: "/chat?channel=c1",
-    draw: ({ address }) =>
-      address === "/chat?channel=c1" ? (
-        <section aria-label="the answer">
-          <AskSourcesFold sources={[SAID]} />
-          <SourceMention source={SAID}>#philanthropy</SourceMention>
-        </section>
-      ) : (
-        <p>the message</p>
-      ),
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={queryClient}>
-        <FrappClientProvider client={{} as never} chapterId="chapter">
-          {children}
-        </FrappClientProvider>
-      </QueryClientProvider>
-    ),
+import { AskSourceList } from "./ask-sources";
+
+const source = (
+  title: string,
+  target: Record<string, unknown>,
+  kind = "document",
+): AskSource =>
+  ({ id: title, kind, title, detail: null, date: null, target }) as AskSource;
+
+const BYLAWS = source("Bylaws", { type: "document", document_id: "d1" });
+const MINUTES = source(
+  "Chapter",
+  { type: "meeting", meeting_id: "m1" },
+  "minutes",
+);
+const EXAM = source(
+  "Exam 2",
+  { type: "backwork", backwork_id: "b1" },
+  "backwork",
+);
+const MESSAGE = source(
+  "#cabinet",
+  { type: "message", channel_id: "c1", message_id: "x1" },
+  "chat",
+);
+const TASKS = source("Tasks", { type: "page", page: "tasks" }, "tasks");
+
+const sources = (
+  <AskSourceList
+    id="sources"
+    sources={[BYLAWS, MINUTES, EXAM, MESSAGE, TASKS]}
+  />
+);
+const press = (name: string) =>
+  userEvent.click(screen.getByRole("link", { name: new RegExp(name) }));
+
+/** Where a source opens: in the panel, and under an answer in a channel. */
+describe("an answer's sources", () => {
+  const ALONE = [
+    ["Bylaws", "/documents?document=d1"],
+    ["Chapter", "/meetings/m1"],
+    ["Exam 2", "/documents?view=backwork&document=b1"],
+    ["#cabinet", "/chat?channel=c1&message=x1"],
+  ] as const;
+
+  it.each(ALONE)(
+    "reads %s alone in the middle, the answer beside it, and Back goes to the page",
+    async (name, address) => {
+      inShell({
+        at: "/members",
+        panel: "beside",
+        draw: (page) => <h1>{page.address}</h1>,
+        sidebar: () => sources,
+      });
+      await press(name);
+      await waitFor(() =>
+        expect(spotOf(screen.getByText(address))).toBe("middle"),
+      );
+      expect(spotOf(screen.getByText("/members"))).toBeNull();
+      await goBack();
+      expect(shown()).toMatchObject({ address: "/members", over: null });
+    },
+  );
+
+  it("goes to Calendar's Tasks, whole, from live data", async () => {
+    inShell({
+      at: "/members",
+      panel: "beside",
+      draw: (page) => <h1>{page.address}</h1>,
+      sidebar: () => sources,
+    });
+    await press("Tasks");
+    expect(shown()).toMatchObject({
+      address: "/events?view=tasks",
+      over: null,
+    });
   });
-  const answer = screen.getByRole("region", { name: "the answer" });
-  await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
-  const row = screen.getByRole("link", { name: /^Source 1/ });
-  const named = screen.getByRole("link", { name: "#philanthropy" });
-  for (const press of [row, named]) {
-    await userEvent.click(press);
-    expect(spotOf(screen.getByText("the message"))).toBe("middle");
-    expect(spotOf(answer)).toBe("side");
-    await goBack();
-    expect(shown().address).toBe("/chat?channel=c1");
-    expect(screen.queryByText("the message")).toBeNull();
-  }
+
+  it("keeps the channel at the side of what an answer posted there opens", async () => {
+    inShell({
+      at: "/chat?channel=c9",
+      draw: (page) =>
+        page.address === "/chat?channel=c9" ? sources : <h1>{page.address}</h1>,
+    });
+    await press("Bylaws");
+    await waitFor(() =>
+      expect(spotOf(screen.getByText("/documents?document=d1"))).toBe("middle"),
+    );
+    expect(spotOf(screen.getByRole("list"))).toBe("side");
+  });
 });

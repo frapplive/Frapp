@@ -1,6 +1,5 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
 import {
   createContext,
   useContext,
@@ -8,18 +7,13 @@ import {
   useState,
   type ComponentPropsWithRef,
   type ReactNode,
-  type Ref,
 } from "react";
 import { askSourceSymbol } from "@repo/hooks/ask-symbols";
-import { useFetchBackworkResource, useMinutesMeetings } from "@repo/hooks";
 import {
   ASK_COPY,
-  ASK_SOURCE_OPEN_FAILED,
-  askSourceBackworkId,
   type AskAnswer,
   askSourceChip,
   askSourceSaid,
-  askSourceOpenTarget,
   type AskSource,
 } from "@repo/validation";
 import { MessageMention } from "@repo/ui/web/message-words";
@@ -28,13 +22,11 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { errorToast } from "@repo/ui/web/toast";
-import { saveBackworkFile } from "../resources/backwork/backwork-file";
-import { askSourceHref } from "./source-href";
+import { askSourceAt, askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Link, useOpen } from "@repo/ui/web/page-move";
-import { PaneKeyContext } from "../shell/use-address";
+import { Link } from "@repo/ui/web/page-move";
+
 /**
  * An answer's sources: the numbered marker after each cited sentence, and the
  * sources folded into a count under the words (Paul, 2026-12-15), each opening
@@ -56,27 +48,10 @@ export const SOURCE_PRESS_CLASS = cn(
 );
 
 /**
- * From an answer in a conversation, a message is read in the middle with that
- * conversation at its side. Every other source opens where its address does.
- */
-function useReadBeside(source: AskSource, href: string | null) {
-  const inPage = useContext(PaneKeyContext) !== null;
-  const open = useOpen();
-  if (!href || !inPage || askSourceOpenTarget(source)?.type !== "message") {
-    return undefined;
-  }
-  return (event: { preventDefault: () => void }) => {
-    event.preventDefault();
-    open(href, "middle");
-  };
-}
-
-/**
  * How one source opens, the one rule its marker and its row both follow: a
- * backwork file downloads, a source with a page opens it as a link that
- * counts `source_opened`, and any other is plain text. `children` is drawn
- * with whether a download is being fetched. Any other props (a `HoverWord`'s
- * ref and handlers) go on the element itself.
+ * source that opens something is a link that counts `source_opened`, and any
+ * other is plain text. Any other props (a `HoverWord`'s ref and handlers) go
+ * on the element itself.
  */
 function SourceOpener({
   source,
@@ -85,82 +60,38 @@ function SourceOpener({
   pressClassName,
   children,
   ...rest
-}: Omit<ComponentPropsWithRef<"button">, "children" | "className"> & {
+}: Omit<ComponentPropsWithRef<"a">, "className" | "href"> & {
   source: AskSource;
   /** Its accessible name: "Source 2: Chapter, Minutes, November 15". */
   label: string;
   className: string;
   /** Added when it opens something. */
   pressClassName: string;
-  children: (pending: boolean) => ReactNode;
 }) {
   const opened = useContext(SourceOpened);
-  const fetchResource = useFetchBackworkResource();
-  const [pending, setPending] = useState(false);
-  // Minutes open on their meeting's page (3B12, #7290), found in the
-  // minutes list, which is read only for a minutes source.
-  const minutes = useMinutesMeetings({
-    enabled: askSourceOpenTarget(source)?.type === "meeting",
-  });
-  const href = askSourceHref(source, minutes.byId);
-  const onNavigate = useReadBeside(source, href);
-  const backworkId = askSourceBackworkId(source);
-  const pressableClass = cn(className, pressClassName, FOCUS_CLASS);
-  if (backworkId) {
-    // The answer never carries a link: a press asks for a fresh signed one,
-    // so the member's access is checked again at that moment. The tab is
-    // opened inside the press, before the fetch, so a popup blocker lets it
-    // through; it is closed again if the file can't be had.
+  const href = askSourceHref(source);
+  if (!href) {
     return (
-      <button
-        type="button"
-        {...rest}
-        className={cn(pressableClass, "fr:cursor-pointer")}
-        aria-label={`${label}. Download`}
-        aria-busy={pending}
-        onClick={() => {
-          if (pending) return;
-          opened?.();
-          setPending(true);
-          void saveBackworkFile(fetchResource, backworkId)
-            .catch((error: unknown) =>
-              errorToast({
-                line: failureLine(error, ASK_SOURCE_OPEN_FAILED),
-                track: "ask-sources: ask source open failed",
-              }),
-            )
-            .finally(() => setPending(false));
-        }}
-      >
-        {children(pending)}
-      </button>
-    );
-  }
-  const { ref, ...props } = rest;
-  if (href) {
-    return (
-      <Link
-        {...(props as ComponentPropsWithRef<"a">)}
-        ref={ref as unknown as Ref<HTMLAnchorElement>}
-        href={href}
-        className={pressableClass}
+      <span
+        {...(rest as ComponentPropsWithRef<"span">)}
+        className={className}
         aria-label={label}
-        onClick={() => opened?.()}
-        onNavigate={onNavigate}
       >
-        {children(false)}
-      </Link>
+        {children}
+      </span>
     );
   }
   return (
-    <span
-      {...(props as ComponentPropsWithRef<"span">)}
-      ref={ref as unknown as Ref<HTMLSpanElement>}
-      className={className}
+    <Link
+      {...rest}
+      href={href}
+      at={askSourceAt(source)}
+      className={cn(className, pressClassName, FOCUS_CLASS)}
       aria-label={label}
+      onClick={() => opened?.()}
     >
-      {children(false)}
-    </span>
+      {children}
+    </Link>
   );
 }
 
@@ -189,7 +120,7 @@ export function CitationMarker({
         className={MARKER_CLASS}
         pressClassName="fr:hover:bg-house-gold-line"
       >
-        {() => number}
+        {number}
       </SourceOpener>
     </HoverWord>
   );
@@ -204,12 +135,11 @@ export function SourceMention({
   children: ReactNode;
 }) {
   const opened = useContext(SourceOpened);
-  const href = askSourceHref(source);
   return (
     <MessageMention
-      href={href ?? undefined}
+      href={askSourceHref(source) ?? undefined}
+      at={askSourceAt(source)}
       onOpen={opened}
-      onNavigate={useReadBeside(source, href)}
     >
       {children}
     </MessageMention>
@@ -219,7 +149,6 @@ export function SourceMention({
 /**
  * One source in the list: what kind it is by its sign, its name and the part
  * of it, and its day. The number its markers carry is in its accessible name.
- * A file is dimmed in place while its link is fetched: no spinner.
  */
 function SourceRow({
   number,
@@ -231,8 +160,6 @@ function SourceRow({
   said: string | null;
 }) {
   const { name, part, when, meta } = askSourceChip(source, usePointWords());
-  const symbol =
-    askSourceBackworkId(source) === null ? askSourceSymbol(source) : "download";
   return (
     <li>
       <SourceOpener
@@ -243,20 +170,18 @@ function SourceRow({
         className="fr:block"
         pressClassName={SOURCE_PRESS_CLASS}
       >
-        {() => (
-          <Source
-            icon={
-              <Symbol
-                name={symbol}
-                size="regular"
-                className="fr:text-text-muted"
-              />
-            }
-            name={name}
-            kind={part ?? said}
-            day={when}
-          />
-        )}
+        <Source
+          icon={
+            <Symbol
+              name={askSourceSymbol(source)}
+              size="regular"
+              className="fr:text-text-muted"
+            />
+          }
+          name={name}
+          kind={part ?? said}
+          day={when}
+        />
       </SourceOpener>
     </li>
   );

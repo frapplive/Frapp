@@ -19,11 +19,11 @@ const text = (row: Record<string, unknown>, key: string) =>
 
 /**
  * `GET /v1/events/:id` read loosely into what Edit compares against, or
- * `null` when the read isn't an event. The agenda and notes are left out on
- * purpose: the form has no field for them, so a save never sends them
- * (`eventEditPatch` skips a key the form leaves out). When check-in opens
- * and the check-in zone are read (#7897): More options edits them, and
- * opens on what is stored.
+ * `null` when the read isn't an event. The agenda is left out on purpose: the
+ * form has no field for it, so a save never sends it (`eventEditPatch` skips a
+ * key the form leaves out). The notes are read for a drafted change, which
+ * can add to them. When check-in opens and the check-in zone are read
+ * (#7897): More options edits them, and opens on what is stored.
  */
 export function editableEventOf(data: unknown): EditableEvent | null {
   if (!data || typeof data !== "object") return null;
@@ -42,6 +42,7 @@ export function editableEventOf(data: unknown): EditableEvent | null {
     recurrence_rule: text(row, "recurrence_rule"),
     location: text(row, "location"),
     description: text(row, "description"),
+    notes: text(row, "notes"),
     point_value: typeof row.point_value === "number" ? row.point_value : null,
     attendance: attendanceFieldsOf(row),
     event_type_id: text(row, "event_type_id"),

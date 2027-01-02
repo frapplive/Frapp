@@ -130,6 +130,12 @@ export interface EventFormDraft extends Omit<
   /** Points for coming, as typed. Blank reads as none. */
   pointsInput: string;
   description: string;
+  /**
+   * The organizer's notes, only where a drafted change writes them
+   * ({@link withEventFormChanges}). The form has no row for them otherwise,
+   * and never sends what it doesn't show.
+   */
+  notes?: string;
   /** More options: the event might not happen. */
   tentative: boolean;
   /**
@@ -447,6 +453,52 @@ export function eventFormDraftOf(
     zoneName: event.check_in_zone_name ?? "",
     zone: storedZonePoints(event.check_in_zone),
   };
+}
+
+/** One thing Frapp Intelligence drafted for an event already on the calendar. */
+export type EventFormDraftedChange = {
+  field:
+    "name" | "description" | "location" | "notes" | "start_time" | "end_time";
+  /** What it will hold. */
+  after: string | null;
+  /** Notes only: what is added to the end of them. */
+  added: string | null;
+};
+
+/**
+ * Edit's draft with a drafted change laid over it, to be read and put right
+ * before it is saved. Notes that are added to go on the end of the ones the
+ * event has now.
+ */
+export function withEventFormChanges(
+  draft: EventFormDraft,
+  changes: readonly EventFormDraftedChange[],
+  notesNow: string | null,
+): EventFormDraft {
+  return changes.reduce<EventFormDraft>((next, { field, after, added }) => {
+    switch (field) {
+      case "name":
+      case "description":
+      case "location":
+        return { ...next, [field]: after ?? "" };
+      case "notes":
+        return {
+          ...next,
+          notes: added
+            ? [notesNow?.trimEnd(), added].filter(Boolean).join("\n")
+            : (after ?? ""),
+        };
+      case "start_time":
+      case "end_time": {
+        if (!after) return next;
+        // Only a timed event is ever drafted another time.
+        const at = new Date(after);
+        return field === "start_time"
+          ? { ...next, date: localIsoDate(at), startTime: localClock(at) }
+          : { ...next, endDate: localIsoDate(at), endTime: localClock(at) };
+      }
+    }
+  }, draft);
 }
 
 /** A stored zone's corners as the form types them (`storedZone`'s reading). */
@@ -1465,7 +1517,7 @@ export function checkEventForm(
 /**
  * The draft as an edit's values, for `eventEditPatch` in `@repo/validation`
  * to turn into only what changed: a field the form doesn't draw (the
- * agenda, notes; Check-in for someone who can't set it) is never sent, so
+ * agenda, notes nothing drafted) is never sent, so
  * an edit can't wipe it. `series` is the series a Repeat change applies to
  * (`repeatEditSeriesOf`), for every event, a one-time one included: it is
  * what refuses a started event beginning a series, and anchors a change on
@@ -1491,6 +1543,7 @@ export function eventFormEditValues(
     attendance: attendanceToWire(draft.attendance),
     event_type_id: draft.eventTypeId,
     shows_in_channel_id: draft.showsIn,
+    notes: draft.notes,
   };
   if (eventFormDated(draft)) {
     values.start_date = draft.date;
@@ -1568,9 +1621,11 @@ export function eventFormSave(
   if (isEmptyEventPatch(patch)) return { kind: "unchanged" };
   const conflict = saveConflictFor(target, patch);
   if (conflict) return { kind: "conflict", problem: conflict };
+  const scope = saveScopeFor(target, patch, options.now);
   return {
     kind: "save",
-    scope: saveScopeFor(target, patch, options.now),
+    // Each meeting keeps notes of its own, so they never go to every one.
+    scope: scope === "ask" && patch.notes !== undefined ? "instance" : scope,
     patch,
   };
 }

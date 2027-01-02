@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"],
 }));
 
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
@@ -75,6 +76,7 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { Bell, openEntry } from "./bell";
 import { moveScreenFor } from "./move-screen";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -630,19 +632,78 @@ describe("where a notice opens", () => {
     );
   });
 
-  it("opens a minutes notice on its meeting's page, or its own address when it names no event (3B12, #7809)", async () => {
+  it("opens a minutes notice on the minutes, whether or not it names their event (3B12, #7809)", async () => {
     const minutes = (target: Record<string, unknown>) =>
       bellAddress({ target: { screen: "events", ...target } });
     expect(await minutes({ eventId: "e1", meetingId: "m1" })).toBe(
-      "/events?event=e1",
+      "/meetings/m1",
     );
-    // Minutes that name no event: their own address, which hands them on
-    // to their own page (#7809).
     expect(await minutes({ meetingId: "m1" })).toBe("/meetings/m1");
     // Calendar off: nowhere, as any Calendar notice.
     state.modules = { events: false };
     expect(await minutes({ eventId: "e1", meetingId: "m1" })).toBeNull();
     expect(await minutes({ meetingId: "m1" })).toBeNull();
+  });
+});
+
+/** What a row opens stands over the page the bell was pressed on. */
+describe("where what a notice opens stands", () => {
+  beforeEach(() => {
+    state.permissions = ["*"];
+    state.names = {};
+  });
+  afterEach(() => {
+    state.permissions = ["members:view"];
+  });
+
+  const pressOver = async (target: Record<string, unknown>) => {
+    state.rows = [{ ...row("n1", null), data: { target } }];
+    inShell({
+      at: "/photos",
+      draw: ({ address }) => <h1>{address}</h1>,
+      sidebar: (open) => <Bell onNavigate={open} />,
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    await user.click(screen.getByRole("button", { name: /Reminder n1/ }));
+  };
+
+  it.each([
+    ["an event", "side", { screen: "events", eventId: "e1" }],
+    ["a task", "side", { screen: "tasks", taskId: "t1" }],
+    ["a posted job", "side", { screen: "tasks", openTaskId: "p1" }],
+    [
+      "an event's minutes",
+      "middle",
+      { screen: "events", eventId: "e1", meetingId: "m1" },
+    ],
+    ["minutes", "middle", { screen: "events", meetingId: "m1" }],
+    ["your points", "side", { screen: "points" }],
+    ["a prospect", "side", { screen: "rush", candidateId: "p1" }],
+    ["a suggestion", "side", { screen: "suggestions", suggestionId: "s1" }],
+  ])("opens %s at the %s, and Back closes it", async (_what, at, target) => {
+    await pressOver(target);
+    await waitFor(() => expect(screen.getAllByRole("heading")).toHaveLength(2));
+    const { address } = shown();
+    expect(spotOf(screen.getByText(address))).toBe(at);
+    expect(spotOf(screen.getByText("/photos"))).toBe(
+      at === "side" ? "middle" : "side",
+    );
+    await goBack();
+    expect(shown()).toMatchObject({ address: "/photos", over: null });
+  });
+
+  it.each([
+    ["several tasks", { screen: "ai_suggestions" }],
+    ["who asked to join", { screen: "members", view: "invited" }],
+    ["a council's chapters", { screen: "council_chapters" }],
+    ["a place", { screen: "events" }],
+  ])("goes to the page of %s, whole", async (_what, target) => {
+    await pressOver(target);
+    await waitFor(() => expect(shown().address).not.toBe("/photos"));
+    expect(shown()).toMatchObject({ size: "middle", over: null });
+    await goBack();
+    expect(shown().address).toBe("/photos");
   });
 });
 
