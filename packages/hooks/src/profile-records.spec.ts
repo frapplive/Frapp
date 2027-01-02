@@ -135,6 +135,24 @@ describe("points", () => {
     expect(record.lines[2]).toMatchObject({ title: "Study", meta: "" });
   });
 
+  it("says what each line was for, where that has a page", () => {
+    const sourceOf = (metadata?: unknown) =>
+      pointsRecord({ transactions: [{ id: "t", amount: 1, metadata }] }, NOW)
+        .lines[0]!.source;
+    expect(sourceOf({ event_id: "e1", mark: true })).toEqual({
+      kind: "event",
+      id: "e1",
+    });
+    expect(sourceOf({ task_id: "k1" })).toEqual({ kind: "task", id: "k1" });
+    expect(sourceOf({ service_entry_id: "s1" })).toEqual({
+      kind: "service",
+      id: "s1",
+    });
+    // An officer's adjustment is its reason, which the line already says.
+    expect(sourceOf({ adjusted_by: "u1", reason: "Cleanup" })).toBeNull();
+    expect(sourceOf()).toBeNull();
+  });
+
   it("says a line's year where its day alone would name the wrong one", () => {
     const at = (created_at: string) =>
       pointsRecord(

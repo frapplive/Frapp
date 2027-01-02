@@ -129,10 +129,11 @@ export function Popover({
    */
   anchor?: ReactNode;
   /**
-   * What it floats from when that is an element drawn elsewhere: the name
-   * or row a member's card opened from. It follows the element as it moves.
+   * What it floats from when that is an element drawn elsewhere, or where one
+   * was: the name or row a member's card opened from. It follows it as it
+   * moves.
    */
-  anchorElement?: HTMLElement | null;
+  anchorElement?: { getBoundingClientRect: () => DOMRect } | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";

@@ -1,16 +1,42 @@
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { goBack, goForward, inShell, shown, spotOf } from "@/tests/in-shell";
-import { Link, useOpen, usePathname } from "@repo/ui/web/page-move";
+import { Link, useOpen, usePathname, useRouter } from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { usePaneFrame, useOwnPane } from "../ui/pane-frame";
+import { closeBox, type PersonBox } from "./box";
 import { isLevel, recordAt } from "./opens-as";
 import { useAddress, useCameBack, useOpenId } from "./use-address";
 
 vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("./box-views", () => {
+  const drawn = (words: (box: never) => string) => ({
+    warm: () => Promise.resolve(),
+    Draw: ({ box }: { box: object | null }) => {
+      const router = useRouter();
+      return box ? (
+        <div role="dialog" aria-label={words(box as never)}>
+          <button onClick={closeBox}>Done</button>
+          <button onClick={() => router.push("/events?task=t1")}>
+            Box to task
+          </button>
+        </div>
+      ) : null;
+    },
+  });
+  const BOXES = {
+    person: drawn(
+      ({ userId, anchor }: PersonBox) =>
+        `Card ${userId} on ${anchor?.element.textContent ?? "nothing"}`,
+    ),
+    invite: drawn(() => "Invite"),
+    "log-hours": drawn(() => "Log hours"),
+  };
+  return { BOXES, boxCode: () => BOXES.invite.warm, ALL_BOXES: [] };
+});
 
 const EVENT = "/events?event=e1";
 const TASK = "/events?task=t1";
@@ -355,5 +381,113 @@ describe("a pane of the page's own", () => {
     expect(
       screen.getByRole("button", { name: "Back to /documents" }),
     ).toBeVisible();
+  });
+});
+
+describe("what opens over a page", () => {
+  const CARD = "/members?member=u1";
+  const INVITE = "/members?new=1";
+  const LOG_HOURS = "/profile?open=service&new=1";
+  const box = () =>
+    screen.queryByRole("dialog")?.getAttribute("aria-label") ?? null;
+
+  /** A page with each of the three, and the sidebar with them too. */
+  const openAt = (
+    at: string,
+    options: Partial<Parameters<typeof inShell>[0]> = {},
+  ) => {
+    const links = [EVENT, CARD, INVITE, LOG_HOURS];
+    return inShell({
+      at,
+      draw: ({ address }) => {
+        const record = recordAt(address);
+        const name = record ? `${record.kind} ${record.id}` : address;
+        return <Page name={name} links={links} />;
+      },
+      ...options,
+    });
+  };
+
+  it.each([
+    [CARD, `Card u1 on /documents to ${CARD}`],
+    [INVITE, "Invite"],
+    [LOG_HOURS, "Log hours"],
+  ])(
+    "opens %s over the page, whose address and Back stay",
+    async (to, name) => {
+      openAt("/documents");
+      const steps = window.history.length;
+      await press(`/documents to ${to}`);
+      expect(box()).toBe(name);
+      expect(shown()).toMatchObject({ address: "/documents", over: null });
+      expect(window.history.length).toBe(steps);
+      await press("Done");
+      expect(box()).toBeNull();
+      expect(where("/documents")).toBe("middle");
+    },
+  );
+
+  it("opens from a record at the side, and sends what it opens from there", async () => {
+    openAt("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press(`event e1 to ${CARD}`);
+    expect(box()).toBe(`Card u1 on event e1 to ${CARD}`);
+    expect(where("event e1")).toBe("side");
+    await press("Box to task");
+    expect(where("task t1")).toBe("side");
+    // The page it was over changed, so it goes.
+    expect(box()).toBeNull();
+  });
+
+  it.each(["narrow", "rail"] as const)(
+    "opens over the page in a %s window",
+    async (form) => {
+      openAt("/documents", { form });
+      await press(`/documents to ${CARD}`);
+      expect(box()).toBe(`Card u1 on /documents to ${CARD}`);
+      expect(where("/documents")).toBe("middle");
+    },
+  );
+
+  it.each([
+    [CARD, "/members", "Card u1 on nothing"],
+    [INVITE, "/members", "Invite"],
+    [LOG_HOURS, "/profile?open=service", "Log hours"],
+  ])("lands a link to %s on %s with it open, once", async (at, home, name) => {
+    openAt(at);
+    expect(box()).toBe(name);
+    expect(shown().address).toBe(home);
+    await press("Done");
+    expect(shown().address).toBe(home);
+    expect(box()).toBeNull();
+  });
+
+  it("opens a card nothing was pressed for over the Directory", () => {
+    function Notice() {
+      const router = useRouter();
+      useEffect(() => {
+        window.addEventListener("focus", () => router.push(CARD), {
+          once: true,
+        });
+      }, [router]);
+      return null;
+    }
+    inShell({
+      at: "/documents",
+      draw: ({ address }) =>
+        address === "/documents" ? <Notice /> : <p>At {address}</p>,
+    });
+    act(() => void window.dispatchEvent(new Event("focus")));
+    expect(shown().address).toBe("/members");
+    expect(box()).toBe("Card u1 on nothing");
+  });
+
+  it("closes on Back", async () => {
+    openAt("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press(`event e1 to ${INVITE}`);
+    expect(box()).toBe("Invite");
+    await goBack();
+    expect(box()).toBeNull();
   });
 });

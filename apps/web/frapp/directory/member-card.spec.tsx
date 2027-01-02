@@ -1,11 +1,15 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
 import { nameCardColour } from "@repo/hooks/name-card";
+import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { memberPointsAddress } from "../shell/pages";
+import { moveTo } from "../shell/screen-history";
 import { MemberCard } from "./member-card";
+import { MemberPoints } from "./member-points";
 
 /**
  * A member's card (#6454, #9146): who they are on their name card, then a
@@ -16,7 +20,8 @@ import { MemberCard } from "./member-card";
 const state = vi.hoisted(() => ({
   member: undefined as Record<string, unknown> | undefined,
   memberError: false,
-  push: vi.fn(),
+  /** What the card and the points read the chapter's people from. */
+  dir: undefined as unknown,
   dm: vi.fn(),
   remove: vi.fn(),
   correct: vi.fn(),
@@ -50,8 +55,8 @@ const state = vi.hoisted(() => ({
   presenceLine: null as string | null,
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+vi.mock("./use-chapter-directory", () => ({
+  useChapterDirectory: () => state.dir,
 }));
 vi.mock("../chat/chapter-modules", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../chat/chapter-modules")>()),
@@ -90,6 +95,7 @@ vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: () => ({
+    nameFor: () => null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -223,6 +229,8 @@ function dir(overrides: Record<string, unknown> = {}) {
     name: `Role ${id}`,
   }));
   return {
+    status: "ready",
+    coming: false,
     viewerId: "22222222-2222-4222-8222-222222222222",
     chapterName: "Northfield",
     classWord: "Pledge class",
@@ -270,27 +278,34 @@ function dir(overrides: Record<string, unknown> = {}) {
   } as never;
 }
 
-function withClient(node: ReactNode) {
-  return (
-    <QueryClientProvider client={new QueryClient()}>
-      <FrappClientProvider client={{ GET: state.get } as never}>
-        {node}
-      </FrappClientProvider>
-    </QueryClientProvider>
-  );
-}
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <FrappClientProvider client={{ GET: state.get } as never}>
+      {children}
+    </FrappClientProvider>
+  </QueryClientProvider>
+);
 
+/** The card on a page of the shell's, with what it opens beside that page. */
 function open(overrides: Record<string, unknown> = {}, props = {}) {
-  return render(
-    withClient(
-      <MemberCard
-        userId={COLE.user_id}
-        dir={dir(overrides)}
-        onClose={vi.fn()}
-        {...props}
-      />,
-    ),
-  );
+  state.dir = dir(overrides);
+  return inShell({
+    at: "/chat",
+    wrapper: Providers,
+    draw: ({ address }) =>
+      address === "/chat" ? (
+        <MemberCard
+          userId={COLE.user_id}
+          dir={state.dir as never}
+          onClose={vi.fn()}
+          {...props}
+        />
+      ) : address.startsWith("/members") ? (
+        <MemberPoints />
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
 }
 
 beforeEach(() => {
@@ -308,7 +323,6 @@ beforeEach(() => {
   state.tasksModule = true;
   state.setRoles.mockResolvedValue({});
 });
-afterEach(cleanup);
 
 describe("MemberCard", () => {
   it("is cut from the color behind their letters", () => {
@@ -408,18 +422,23 @@ describe("MemberCard", () => {
     expect(screen.getByText(roles[13]!.name)).toBeInTheDocument();
   });
 
-  it("opens the conversation with them on Message", async () => {
+  it("opens the conversation with them at the side on Message, and closes", async () => {
     state.dm.mockImplementation(
       (_body: unknown, { onSuccess }: { onSuccess: (d: unknown) => void }) =>
         onSuccess({ id: "dm-1" }),
     );
-    open();
+    const onClose = vi.fn();
+    open({}, { onClose });
     await userEvent.click(screen.getByRole("button", { name: "Message" }));
     expect(state.dm).toHaveBeenCalledWith(
       { member_id: COLE.user_id },
       expect.anything(),
     );
-    expect(state.push).toHaveBeenCalledWith(expect.stringContaining("dm-1"));
+    expect(onClose).toHaveBeenCalled();
+    expect(spotOf(screen.getByText(/^At .*dm-1/))).toBe("side");
+    expect(spotOf(screen.getByRole("heading", { name: "Cole Hartman" }))).toBe(
+      "middle",
+    );
   });
 
   it("offers no Message for someone you blocked, or on your own page", () => {
@@ -815,9 +834,7 @@ describe("MemberCard", () => {
   it("says a member who left is gone", () => {
     state.member = undefined;
     state.memberError = true;
-    render(
-      withClient(<MemberCard userId="gone" dir={dir()} onClose={vi.fn()} />),
-    );
+    open({}, { userId: "gone" });
     expect(
       screen.getByText("This member isn't in the chapter anymore."),
     ).toBeInTheDocument();
@@ -1042,33 +1059,68 @@ describe("MemberCard", () => {
       ],
     };
 
-    it("opens a ledger reader every line behind the number from Points, and Back", async () => {
+    it("opens a ledger reader every line behind the number at the side from Points", async () => {
       state.permissions = ["points:view_all"];
       state.memberPoints = LEDGER;
-      open();
-      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      const onClose = vi.fn();
+      open({}, { onClose });
       await userEvent.click(
         screen.getByRole("button", { name: /^Points: 212/ }),
       );
-      // Focus stays in the card, on the way back, so the next Tab can't
-      // leave it and close it.
-      expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
+      expect(onClose).toHaveBeenCalled();
       const history = screen.getByRole("list", { name: "History" });
+      expect(spotOf(history)).toBe("side");
       const rows = within(history).getAllByRole("listitem");
       expect(rows).toHaveLength(2);
       expect(rows[0]).toHaveTextContent("Ran the philanthropy table");
       expect(rows[0]).toHaveTextContent("+15");
       expect(rows[1]).toHaveTextContent("-5");
-      // Reading only: no Adjust without points:adjust.
-      expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Back" }));
-      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(
-        screen.getByRole("button", { name: /^Points: 212/ }),
-      ).toHaveFocus();
+      // The page it opened over is beside it, so only its X closes it.
+      expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+      const pane = screen.getByRole("region", { name: "Cole Hartman" });
+      await userEvent.click(
+        within(pane).getByRole("button", { name: /^Close/ }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole("list", { name: "History" })).toBeNull(),
+      );
       expect(
         screen.getByRole("button", { name: "Message" }),
       ).toBeInTheDocument();
+    });
+
+    it("opens what a line of theirs was for in the same pane, with an arrow back", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = {
+        balance: 20,
+        transactions: [
+          {
+            id: "t3",
+            amount: 20,
+            category: "ATTENDANCE",
+            description: "Chapter meeting",
+            metadata: { event_id: "ev-1" },
+            created_at: "2026-11-20T15:00:00Z",
+          },
+        ],
+      };
+      open();
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Points: 212/ }),
+      );
+      await userEvent.click(screen.getByRole("link", { name: /Chapter/ }));
+      expect(spotOf(screen.getByText(/^At .*ev-1/))).toBe("side");
+    });
+
+    it("closes for a member with no points to read, and says nothing", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      open({ includes: (area: string) => area !== "points" });
+      act(() =>
+        moveTo(memberPointsAddress(COLE.user_id), { key: null, mode: "push" }),
+      );
+      await waitFor(() => expect(shown().address).toBe("/chat"));
+      expect(state.toast).not.toHaveBeenCalled();
     });
 
     it("opens the history when the leaderboard can't be read (#8216)", async () => {
@@ -1087,23 +1139,6 @@ describe("MemberCard", () => {
       expect(
         screen.getByText("Ran the philanthropy table"),
       ).toBeInTheDocument();
-    });
-
-    it("hands Escape its way back only while the history shows (#8216)", async () => {
-      state.permissions = ["points:view_all"];
-      state.memberPoints = LEDGER;
-      const stepBackRef: { current: (() => void) | null } = { current: null };
-      open({}, { stepBackRef });
-      expect(stepBackRef.current).toBeNull();
-      await userEvent.click(
-        screen.getByRole("button", { name: /^Points: 212/ }),
-      );
-      act(() => stepBackRef.current?.());
-      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(
-        screen.getByRole("button", { name: /^Points: 212/ }),
-      ).toHaveFocus();
-      expect(stepBackRef.current).toBeNull();
     });
 
     it("shows a member no one's ledger, only the place every member sees", () => {

@@ -731,6 +731,12 @@ describe("what the recorder is told of a press", () => {
     expect(said).toEqual(["pressed", "went", "/chat?channel=c1&message=m1"]);
   });
 
+  it("hears that no page opens for a member, whose card stands over this one", async () => {
+    state.names = { "u-1": "Jordan Ellis" };
+    await bellAddress({ target: { screen: "members" }, memberUserId: "u-1" });
+    expect(said).toEqual(["pressed", "stayed"]);
+  });
+
   it("tells one press from the next, and a window that was behind", () => {
     const task = { target: { screen: "tasks", taskId: "t1" } };
     openEntry(notice(task), "behind", go);

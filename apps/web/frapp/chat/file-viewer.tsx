@@ -3,16 +3,12 @@
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { useLinkRecord } from "@repo/hooks/file-opened";
 import { useHeldLink } from "@repo/hooks/held-link";
-import { CONTROL_WORDS, PHOTOS_COPY } from "@repo/validation";
-import { IconButton, IconLink } from "@repo/ui/web/icon-button";
-import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
+import { PHOTOS_COPY } from "@repo/validation";
+import { IconLink } from "@repo/ui/web/icon-button";
 import { FileSkeleton, PdfFile } from "../resources/file-view";
+import { FileViewer } from "../ui/file-viewer";
 
-/**
- * A message's PDF opened large, in the frame its photos open in and the viewer
- * Documents uses: its name, Download and Close over the pages. WhatsApp and
- * Slack open one over the conversation the same way.
- */
+/** A message's PDF opened large, in the viewer Documents uses, with Download. */
 export function MessageFileViewer({
   file,
   channelId,
@@ -24,36 +20,24 @@ export function MessageFileViewer({
   onClose: () => void;
 }) {
   return (
-    <Viewer open={file !== null} onClose={onClose} label={file?.filename ?? ""}>
+    <FileViewer
+      name={file?.filename ?? null}
+      onClose={onClose}
+      actions={
+        file ? (
+          <IconLink
+            symbol="download"
+            label={PHOTOS_COPY.download}
+            href={file.download_url}
+            download={file.filename}
+          />
+        ) : null
+      }
+    >
       {file ? (
-        <>
-          <header
-            data-viewer-chrome
-            className="fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-3 fr:pr-3.5 fr:pl-5"
-          >
-            <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold fr:text-text">
-              {file.filename}
-            </span>
-            <IconLink
-              symbol="download"
-              label={PHOTOS_COPY.download}
-              href={file.download_url}
-              download={file.filename}
-            />
-            <ViewerClose asChild>
-              <IconButton symbol="close" label={CONTROL_WORDS.close} />
-            </ViewerClose>
-          </header>
-          {/* A press beside a page is part of reading it, never a close. */}
-          <div
-            data-viewer-hold
-            className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col"
-          >
-            <OpenFile key={file.id} file={file} channelId={channelId} />
-          </div>
-        </>
+        <OpenFile key={file.id} file={file} channelId={channelId} />
       ) : null}
-    </Viewer>
+    </FileViewer>
   );
 }
 

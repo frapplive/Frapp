@@ -331,6 +331,24 @@ export function studyDoneFigure(done: number, owed: number): string {
 
 // ── Points (R9bRecord) ──────────────────────────────────────────────────
 
+/** What a line's points were for, where that has a page of its own. */
+export type PointSource = { kind: "event" | "task" | "service"; id: string };
+
+const POINT_SOURCES = [
+  ["event", "event_id"],
+  ["task", "task_id"],
+  ["service", "service_entry_id"],
+] as const satisfies readonly [PointSource["kind"], string][];
+
+function pointSourceOf(metadata: unknown): PointSource | null {
+  if (!isRecord(metadata)) return null;
+  for (const [kind, key] of POINT_SOURCES) {
+    const id = str(metadata, key);
+    if (id) return { kind, id };
+  }
+  return null;
+}
+
 export interface PointLine {
   id: string;
   /** The reason, or the category when there is none. */
@@ -344,6 +362,8 @@ export interface PointLine {
   amount: string;
   /** Taken away, for the amount's colour. */
   negative: boolean;
+  /** `null` for an officer's adjustment, whose reason is the whole of it. */
+  source: PointSource | null;
   /** For a screen reader: "Chapter meeting, Attendance · Sunday, November 29, plus 10 points". */
   spoken: string;
 }
@@ -390,6 +410,7 @@ export function pointsRecord(
         color: pointCategoryColor(str(row, "category")),
         amount: signedPoints(amount),
         negative: amount < 0,
+        source: pointSourceOf(row.metadata),
         spoken: `${title}${said ? `, ${said}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size, words)}`,
       },
     });

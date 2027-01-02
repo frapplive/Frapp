@@ -54,7 +54,7 @@ export type RowKit = {
   flair?: HolidayFlair;
   /**
    * Opens a member's card beside what was pressed (#3726,
-   * `chat/member-popout.tsx`): a name, a face or an `@` chip. `null` where
+   * `directory/member-popout.tsx`): a name, a face or an `@` chip. `null` where
    * nothing opens.
    */
   openProfile: ((userId: string, anchor: HTMLElement) => void) | null;

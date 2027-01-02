@@ -67,7 +67,7 @@ export function PointsPage() {
           className="fr:flex fr:flex-col fr:gap-1"
         >
           <SectionHeader title={WORDS.history} count={record.lines.length} />
-          <PointLines lines={record.lines} />
+          <PointLines lines={record.lines} own />
         </section>
       )}
     </div>

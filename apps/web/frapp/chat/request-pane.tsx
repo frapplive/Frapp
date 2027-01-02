@@ -30,7 +30,7 @@ import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { ConversationPaneFrame } from "./conversation-frame";
 import { PersonFace, PersonName } from "./conversation-header";
 import { DeclineDialog } from "./decline-dialog";
-import { MemberPopout, useMemberPopout } from "./member-popout";
+import { useOpenPerson, type PersonToOpen } from "../shell/box";
 import { MessageRow, type RowKit } from "./message-row";
 import { BlockDialog } from "./moderation-dialogs";
 import { ReportOutsideDialog } from "./report-dialog";
@@ -63,7 +63,7 @@ export function RequestPane({
 }) {
   const go = useGoToConversation();
   const density = useChatDensity(null);
-  const popout = useMemberPopout();
+  const openCard = useOpenPerson();
   const open = useOpenRequest(id, {
     supabase: getRealtimeClient(),
     openConversation: (channelId) =>
@@ -73,7 +73,10 @@ export function RequestPane({
     clear: () => clearFailure(ANSWER_FAILED),
   });
   const { state, name, person, face, message, line, failed } = open;
-  const kit = useRequestKit(open, popout.open);
+  /** Their card, in which a report or a block answers the request. */
+  const openFrom = (person: PersonToOpen) =>
+    openCard({ ...person, request: { id, onAnswered: open.answered } });
+  const kit = useRequestKit(open, openFrom);
 
   if (state === "loading") {
     return (
@@ -107,8 +110,7 @@ export function RequestPane({
   }
   const openPerson =
     person &&
-    ((anchor: HTMLElement) =>
-      popout.open({ ...person, anchor, side: "bottom" }));
+    ((anchor: HTMLElement) => openFrom({ ...person, anchor, side: "bottom" }));
   return (
     <>
       <Pane aria-label={name}>
@@ -170,11 +172,6 @@ export function RequestPane({
           <RequestAnswer accept={open.accept} decline={open.decline} />
         )}
       </Pane>
-      <MemberPopout
-        target={popout.target}
-        onClose={popout.close}
-        request={{ id, onAnswered: open.answered }}
-      />
       <DeclineDialog {...open.declining} />
       <ReportOutsideDialog
         of={open.reporting}
@@ -239,7 +236,7 @@ const nothing = () => undefined;
  */
 function useRequestKit(
   { state, request, name, face, person }: OpenRequest,
-  openCard: ReturnType<typeof useMemberPopout>["open"],
+  openCard: (person: PersonToOpen) => void,
 ): RowKit {
   const viewerId = useChatViewerId();
   const names = useMemberDisplayNames();

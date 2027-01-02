@@ -124,7 +124,15 @@ export const WEB_ADDRESS_PARAMS = {
     review: "review",
     extension: "extension",
   },
-  members: { tab: "tab", member: "member", sort: "sort" },
+  // `points=1` beside a member is their points history, for an officer who
+  // reads it, and `office` is the one opened in the list sorted by office.
+  members: {
+    tab: "tab",
+    member: "member",
+    sort: "sort",
+    points: "points",
+    office: "office",
+  },
   // `vote` is a vote on bids, in the page's place (#7674).
   rush: { view: "view", prospect: "prospect", vote: "vote" },
   // A council's Recruitment (#8788): the candidate or the chapter beside it.
@@ -158,7 +166,8 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     panel: "panel",
   },
-  profile: { open: "open" },
+  // `entry` is one of your service entries, over your hours.
+  profile: { open: "open", entry: "entry" },
   preferences: { section: "section" },
   settings: {
     tab: "tab",
@@ -732,7 +741,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.members.member],
         pathname: "/member",
         params: { [P.members.member]: "member" },
-        implied: [P.members.tab],
+        implied: [P.members.tab, P.members.points],
       },
       {
         when: [ONE_SHOT_ADDRESS_PARAMS.asks],
@@ -816,14 +825,20 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/profile",
     params: Object.values(P.profile),
+    ids: [P.profile.entry],
     // Your Profile tab, on the tab `?open=` names (3D7, #7439).
     frapp: [
       {
         when: [],
         pathname: "/profile",
         params: { [P.profile.open]: P.profile.open },
+        implied: [P.profile.entry],
       },
     ],
+    frappMissing: {
+      [P.profile.entry]:
+        "An entry opens over your hours there, and a link to one opens the hours.",
+    },
     phone: [{ pathname: "/you" }],
   },
   {

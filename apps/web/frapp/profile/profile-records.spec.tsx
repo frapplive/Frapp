@@ -1,21 +1,33 @@
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { FrappClientProvider } from "@repo/hooks";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
-import {
-  PROFILE_RECORDS_WORDS,
-  profileOpening,
-} from "@repo/hooks/profile-records";
+import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { Toaster } from "@repo/ui/web/toast";
-import { ProfilePane } from "./profile-pane";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { boxCode } from "../shell/box-views";
+import { LOG_HOURS_PATH } from "../shell/pages";
+import { Link } from "@repo/ui/web/page-move";
+import { ProfilePage } from "./profile-page";
 
 /**
  * Your Profile's Points and Hours tabs (#6454, 3D6, #7438; R9bRecord,
@@ -33,6 +45,9 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
+  /** Study sessions behind you, and the coming ones a host marks. */
+  sessions: [] as Record<string, unknown>[],
+  coming: [] as Record<string, unknown>[],
   standingComing: false,
   create: vi.fn(),
   requestUpload: vi.fn(),
@@ -60,9 +75,16 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => "/chat",
+vi.mock("../directory/use-chapter-directory", () => ({
+  useChapterDirectory: () => ({
+    viewerId: MAYA_ID,
+    classWord: "Pledge class",
+    classNameOf: () => null,
+    can: { invite: false, giveRole: false, seesPhoneReach: false },
+    roles: [],
+    givableRoles: [],
+    heldRolesOf: () => [],
+  }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
@@ -70,6 +92,9 @@ vi.mock("../chat/chapter-modules", () => ({
     isEnabled: (key: string) => state.modules.has(key),
   }),
   usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("../resources/file-view", () => ({
+  PdfFile: ({ url }: { url: string }) => <p>PDF at {url}</p>,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -100,21 +125,21 @@ vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   useCreateServiceEntry: () => ({ mutateAsync: state.create }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
 }));
-// Your study sessions and timer (#8758), with nothing pressed here.
+// Your study sessions and timer (#8758), whose own spec is `study-list.spec.tsx`.
 vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMyStudyHours: () => ({
-    data: { can_start: true, running: null, sessions: [] },
+    data: { can_start: true, running: null, sessions: state.sessions },
     isError: false,
   }),
-  useNextStudySessions: () => ({ sessions: [], coming: false }),
+  useNextStudySessions: () => ({ sessions: state.coming, coming: false }),
   useRefreshStudyHours: () => vi.fn(),
   useStartStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
   useStopStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveStudySession: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 // About's own reads (Pick your roles, More details) aren't this spec's:
-// `profile-pane.spec.tsx` covers them.
+// `profile-page.spec.tsx` covers them.
 vi.mock("@repo/hooks/use-self-assignable-roles", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePickableRoles: () => ({ roles: [], heldKnown: true }),
@@ -132,21 +157,31 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   usePermissionList: () => state.permissions,
 }));
 
-function dir() {
-  return {
-    viewerId: MAYA_ID,
-    classWord: "Pledge class",
-    classNameOf: () => null,
-    can: { invite: false, giveRole: false, seesPhoneReach: false },
-    roles: [],
-    givableRoles: [],
-    heldRolesOf: () => [],
-  } as never;
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <FrappClientProvider client={{} as never}>{children}</FrappClientProvider>
+  </QueryClientProvider>
+);
+
+/** Your Profile at the side, with a stand-in for every other page. */
+function open(at = "/profile", over = <p>The page</p>) {
+  return inShell({
+    at,
+    wrapper: Providers,
+    draw: ({ address }) =>
+      address.startsWith("/profile") ? (
+        <ProfilePage />
+      ) : address.startsWith("/members") || address === "/chat" ? (
+        over
+      ) : (
+        <p>At {address}</p>
+      ),
+  });
 }
 
-function open() {
-  return render(<ProfilePane dir={dir()} onClose={vi.fn()} />);
-}
+beforeAll(async () => {
+  await boxCode("log-hours")();
+});
 
 // A date is said without its year only in that year.
 beforeEach(() => {
@@ -165,6 +200,8 @@ beforeEach(() => {
   state.permissions = ["service:log"];
   state.workflows = undefined;
   state.entries = serviceEntriesFixture();
+  state.sessions = [];
+  state.coming = [];
   state.standingComing = false;
   state.create.mockReset().mockResolvedValue({});
   state.requestUpload.mockReset().mockResolvedValue({
@@ -177,7 +214,6 @@ beforeEach(() => {
   dropAllKeptDrafts();
   pointWords.current = { point: "point", points: "points" };
 });
-afterEach(cleanup);
 
 /** The three numbers under your name, by what each says aloud. */
 const POINTS = /^[\d,]+ (points|merits)$/;
@@ -210,14 +246,14 @@ describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
 
   it("open Hours on the one pressed: service hours or study hours", async () => {
     const user = userEvent.setup();
-    const shown = () => screen.getByRole("button", { name: VIEW_WORD });
+    const view = () => screen.getByRole("button", { name: VIEW_WORD });
     open();
     await user.click(screen.getByRole("button", { name: STUDY }));
     expect(onPage("Hours")).toBe(true);
-    expect(shown()).toHaveTextContent(/^Study$/);
-    await user.click(screen.getByRole("button", { name: /Profile/ }));
-    await user.click(screen.getByRole("button", { name: HOURS }));
-    expect(shown()).toHaveTextContent(/^Service$/);
+    expect(view()).toHaveTextContent(/^Study$/);
+    await user.click(screen.getByRole("button", { name: "Back to Profile" }));
+    await user.click(await screen.findByRole("button", { name: HOURS }));
+    expect(view()).toHaveTextContent(/^Service$/);
   });
 
   it("leave out a number whose module is off, and draw none with both off", () => {
@@ -238,18 +274,11 @@ describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
 });
 
 describe("a page from the address (3D7, #7439)", () => {
-  const pane = (
-    opening: ReturnType<typeof profileOpening>,
-    more: Partial<Parameters<typeof ProfilePane>[0]> = {},
-  ) => (
-    <ProfilePane dir={dir()} onClose={vi.fn()} opening={opening} {...more} />
-  );
-
   it("opens the page `?open=` names, Hours on the view it names", () => {
-    const { unmount } = render(pane(profileOpening("points")));
+    const { unmount } = open("/profile?open=points");
     expect(onPage("Points")).toBe(true);
     unmount();
-    render(pane(profileOpening("study")));
+    open("/profile?open=study");
     expect(onPage("Hours")).toBe(true);
     expect(screen.getByRole("button", { name: VIEW_WORD })).toHaveTextContent(
       /^Study$/,
@@ -258,69 +287,68 @@ describe("a page from the address (3D7, #7439)", () => {
 
   it("falls back to your Profile when the chapter turned the module off", () => {
     state.modules = new Set(["hours"]);
-    render(pane(profileOpening("points")));
+    open("/profile?open=points");
     expect(onPage("Profile")).toBe(true);
   });
 
-  it("moves to the page a new address names while open, and says a picked page back", async () => {
+  it("keeps each page in the Profile's own pane, with an arrow and Back to it", async () => {
     const user = userEvent.setup();
-    const onDoor = vi.fn();
-    const { rerender } = render(pane(profileOpening(null), { onDoor: onDoor }));
-    expect(onPage("Profile")).toBe(true);
-    rerender(pane(profileOpening("points"), { onDoor: onDoor }));
-    expect(onPage("Points")).toBe(true);
-    await user.click(screen.getByRole("button", { name: /Profile/ }));
-    expect(onDoor).toHaveBeenLastCalledWith(null);
-    await user.click(screen.getByRole("button", { name: HOURS }));
-    expect(onDoor).toHaveBeenLastCalledWith("service");
-    expect(onPage("Hours")).toBe(true);
-  });
-
-  it("opens Log hours once for New's mark, and drops the mark", () => {
-    const onLogOpened = vi.fn();
-    render(pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }));
+    open();
+    await user.click(screen.getByRole("button", { name: POINTS }));
     expect(
-      screen.getByRole("dialog", { name: "Log service hours" }),
-    ).toBeTruthy();
-    expect(onLogOpened).toHaveBeenCalledTimes(1);
+      spotOf(screen.getByRole("heading", { level: 1, name: "Points" })),
+    ).toBe("side");
+    expect(spotOf(screen.getByText("The page"))).toBe("middle");
+    expect(shown().address).toBe("/profile?open=points");
+    await user.click(screen.getByRole("button", { name: "Back to Profile" }));
+    await waitFor(() => expect(onPage("Profile")).toBe(true));
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    expect(
+      spotOf(screen.getByRole("heading", { level: 1, name: "Hours" })),
+    ).toBe("side");
+    await goBack();
+    expect(onPage("Profile")).toBe(true);
   });
 
-  it("opens no Log hours for a member who can't log", () => {
+  it("opens Log hours over your hours from a link, once", async () => {
+    open(LOG_HOURS_PATH);
+    expect(
+      await screen.findByRole("dialog", { name: "Log service hours" }),
+    ).toBeTruthy();
+    expect(shown().address).toBe("/profile?open=service");
+  });
+
+  it("opens Log hours over whatever page asks for it, whose address stays", async () => {
+    open("/chat", <Link href={LOG_HOURS_PATH}>Log some hours</Link>);
+    await userEvent.click(screen.getByRole("link", { name: "Log some hours" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Log service hours" }),
+    ).toBeTruthy();
+    expect(shown()).toMatchObject({ address: "/chat", over: null });
+  });
+
+  it("opens no Log hours for a member who can't log", async () => {
     state.permissions = [];
-    const onLogOpened = vi.fn();
-    render(pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }));
+    open(LOG_HOURS_PATH);
+    await act(async () => {});
+    expect(onPage("Hours")).toBe(true);
     expect(
       screen.queryByRole("dialog", { name: "Log service hours" }),
     ).toBeNull();
-    expect(onLogOpened).not.toHaveBeenCalled();
   });
 
   it("draws nothing under Hours' two numbers until they are here, so nothing moves", () => {
     state.standingComing = true;
-    render(pane(profileOpening("service")));
+    open("/profile?open=service");
     expect(
       screen.getByRole("status", { name: "Loading your hours" }),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: VIEW_WORD })).toBeNull();
   });
 
-  it("keeps an open Log hours as the numbers arrive under it", () => {
-    state.standingComing = true;
-    const { rerender } = render(pane(profileOpening("service", "1")));
-    const dialog = screen.getByRole("dialog", { name: "Log service hours" });
-    state.standingComing = false;
-    rerender(pane(profileOpening("service", "1")));
-    expect(screen.getByRole("dialog", { name: "Log service hours" })).toBe(
-      dialog,
-    );
-    expect(
-      screen.queryByRole("status", { name: "Loading your hours" }),
-    ).toBeNull();
-  });
-
   it("draws no Points until your place is known, so its card doesn't change", () => {
     state.standingComing = true;
-    render(pane(profileOpening("points")));
+    open("/profile?open=points");
     expect(
       screen.getByRole("status", { name: "Loading your points" }),
     ).toBeTruthy();
@@ -346,11 +374,25 @@ describe("Points", () => {
     expect(within(rows[0]!).getByText("29")).toBeTruthy();
     expect(within(rows[0]!).getByText("+10")).toBeTruthy();
     expect(
-      within(rows[0]!).getByText(
-        "Chapter meeting, Attendance · Sunday, November 29, plus 10 points",
-      ),
+      within(rows[0]!).getByRole("link", {
+        name: "Chapter meeting, Attendance · Sunday, November 29, plus 10 points",
+      }),
     ).toBeTruthy();
     expect(within(rows[1]!).getByText("-5")).toBeTruthy();
+  });
+
+  it("opens what a line was for in the Profile's pane, with an arrow back to your points", async () => {
+    const user = userEvent.setup();
+    open("/profile?open=points");
+    await user.click(screen.getByRole("link", { name: /^Chapter meeting, / }));
+    expect(spotOf(screen.getByText("At /events?event=ev-1"))).toBe("side");
+    expect(shown().from?.address).toBe("/profile?open=points");
+    await goBack();
+    expect(onPage("Points")).toBe(true);
+    // A fine has nothing to open, and is no link.
+    expect(
+      screen.queryByRole("link", { name: /^Missed house cleanup/ }),
+    ).toBeNull();
   });
 });
 
@@ -383,7 +425,7 @@ describe("Hours", () => {
     const list = screen.getByRole("list", { name: "Service" });
     expect(
       within(list)
-        .getAllByRole("button")
+        .getAllByRole("link")
         .map((row) => row.getAttribute("aria-label")),
     ).toEqual([
       "Campus cleanup, Sunday, November 22, 1 hour, Waiting for approval",
@@ -397,7 +439,7 @@ describe("Hours", () => {
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(
-      screen.getByRole("button", { name: /^Tabling for the toy drive, / }),
+      screen.getByRole("link", { name: /^Tabling for the toy drive, / }),
     );
     expect(
       screen.getByRole("heading", { name: "Tabling for the toy drive" }),
@@ -406,8 +448,9 @@ describe("Hours", () => {
     expect(
       screen.getByText("The toy drive table was a chapter event."),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "View proof" }));
-    expect(state.proofUrl).toHaveBeenCalledWith("no", expect.anything());
+    expect(
+      spotOf(screen.getByRole("heading", { level: 1, name: "Service entry" })),
+    ).toBe("side");
     await user.click(screen.getByRole("button", { name: "Log it again" }));
     expect(
       screen.getByRole("dialog", { name: "Log service hours" }),
@@ -417,11 +460,90 @@ describe("Hours", () => {
     ).toBe("Tabling for the toy drive");
   });
 
+  it("shows an entry's proof large over the page, and closes back to the entry", async () => {
+    const user = userEvent.setup();
+    state.proofUrl.mockResolvedValue({ url: "https://files.test/2.jpg" });
+    open("/profile?open=service&entry=no");
+    await user.click(screen.getByRole("button", { name: "View proof" }));
+    expect(state.proofUrl).toHaveBeenCalledWith("no");
+    const viewer = await screen.findByRole("dialog", {
+      name: "Tabling for the toy drive",
+    });
+    expect(viewer.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://files.test/2.jpg",
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(shown().address).toBe("/profile?open=service&entry=no");
+  });
+
+  it("shows a PDF proof the same way", async () => {
+    state.entries = [
+      { ...serviceEntriesFixture()[0], id: "pdf", proof_path: "p/3.pdf" },
+    ];
+    state.proofUrl.mockResolvedValue({ url: "https://files.test/3.pdf" });
+    open("/profile?open=service&entry=pdf");
+    await userEvent.click(screen.getByRole("button", { name: "View proof" }));
+    expect(
+      within(
+        await screen.findByRole("dialog", { name: "Campus cleanup" }),
+      ).getByText("PDF at https://files.test/3.pdf"),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["a coming study session", "coming"],
+    ["a past one a host marked", "sessions"],
+  ] as const)(
+    "opens %s in the Profile's pane, with an arrow back to your hours",
+    async (_which, list) => {
+      const session = {
+        coming: {
+          id: "ev-9",
+          when: "Tomorrow · 8:00 PM",
+          place: "Room 204",
+          day: { date: "31", month: "Dec" },
+          color: "coral",
+        },
+        sessions: {
+          kind: "hosted",
+          id: "s-1",
+          event_id: "ev-9",
+          name: "Study session",
+          location: "Main library",
+          starts_at: new Date(2026, 11, 29, 20).toISOString(),
+          ends_at: new Date(2026, 11, 29, 21).toISOString(),
+          minutes: 60,
+          marked_by_name: "Luke Anders",
+          removable: false,
+        },
+      };
+      state[list] = [session[list]];
+      open("/profile?open=study");
+      await userEvent.click(screen.getByRole("link"));
+      expect(spotOf(screen.getByText("At /events?event=ev-9"))).toBe("side");
+      expect(spotOf(screen.getByText("The page"))).toBe("middle");
+      expect(shown().from?.address).toBe("/profile?open=study");
+      await goBack();
+      expect(onPage("Hours")).toBe(true);
+    },
+  );
+
+  it("goes back from an entry to your hours by its arrow", async () => {
+    const user = userEvent.setup();
+    open("/profile?open=service");
+    await user.click(screen.getByRole("link", { name: /^Campus cleanup, / }));
+    expect(shown().address).toBe("/profile?open=service&entry=wait");
+    await user.click(screen.getByRole("button", { name: "Back to Hours" }));
+    await waitFor(() => expect(shown().address).toBe("/profile?open=service"));
+  });
+
   it("Withdraw on a waiting entry is last, red, and asked first", async () => {
     const user = userEvent.setup();
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
-    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
+    await user.click(screen.getByRole("link", { name: /^Campus cleanup, / }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
@@ -455,11 +577,13 @@ describe("who may log and withdraw", () => {
     await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
     await user.click(
-      screen.getByRole("button", { name: /^Tabling for the toy drive, / }),
+      screen.getByRole("link", { name: /^Tabling for the toy drive, / }),
     );
     expect(screen.queryByRole("button", { name: "Log it again" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Back/ }));
-    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
+    await user.click(
+      await screen.findByRole("link", { name: /^Campus cleanup, / }),
+    );
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["View proof"]);
@@ -471,7 +595,7 @@ describe("who may log and withdraw", () => {
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
+    await user.click(screen.getByRole("link", { name: /^Campus cleanup, / }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([

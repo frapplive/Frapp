@@ -279,6 +279,7 @@ export function Row({
   href,
   newTab = false,
   current = false,
+  expanded,
   wrap = false,
   menu,
   menuLabel,
@@ -295,6 +296,8 @@ export function Row({
     href?: string;
     /** With `href`: another site's address, which opens in its own tab. */
     newTab?: boolean;
+    /** With `onOpen`, for a row that lists more under itself: whether it does. */
+    expanded?: boolean;
     /**
      * The thing's menu, opened by a right click anywhere on the row: the same
      * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
@@ -363,6 +366,7 @@ export function Row({
             type="button"
             onClick={onOpen}
             aria-label={label}
+            aria-expanded={expanded}
             className={targetClass}
           >
             {words}

@@ -7,8 +7,8 @@ import {
   useMemberByUserId,
   useMyPoints,
   usePickableRoles,
+  useServiceEntries,
   DIRECTORY_WORDS,
-  type Directory,
 } from "@repo/hooks";
 import {
   ADD_FOCUS,
@@ -18,13 +18,14 @@ import {
 } from "@repo/hooks/own-profile";
 import {
   ownProfileComing,
+  PROFILE_RECORDS_WORDS,
   profileFigures,
+  profileOpening,
   profileTabs,
+  serviceEntries,
+  type HoursView,
   type ProfileDoor,
-  type ProfileOpening,
-  type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
-import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { FigureBars, Figures } from "@repo/ui/web/figures";
 import { useChapterModules } from "../chat/chapter-modules";
@@ -35,7 +36,10 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { Skeleton } from "@repo/ui/web/skeleton";
+import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { useAddress } from "../shell/use-address";
+import { useChapterDirectory } from "../directory/use-chapter-directory";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { EditProfile } from "./edit-profile";
@@ -46,55 +50,37 @@ import { usePhotoChange } from "./photo-change";
 import { PickRolesDialog } from "./pick-roles";
 import { PointsPage } from "./points-page";
 import { ProfileBars } from "./profile-bars";
-import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
-import { pointsTitle } from "@repo/validation";
+import { pointsTitle, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { FactBars, FactRow, Facts } from "@repo/ui/web/fact";
 
+const P = WEB_ADDRESS_PARAMS.profile;
+
 /**
- * Your own Profile (#9149), opened beside the Directory at `/profile`, where
- * anyone else's opens at `/members?member=<id>`.
+ * Your own Profile (#9149), at the side of whatever page is open.
  *
  * It leads with the name card every member's page leads with: your
  * photo, which opens Change photo, your name, your status, which opens the
- * four statuses and your own line, your bio, and your roles, which open the
- * whole list and, for an officer who may give roles, Add role. Under it your
- * points, service hours and study hours, each opening its page here with a
- * back arrow (3D6, #7438) and each only where the chapter uses its module;
- * then the facts you have and your chapter's own fields. Each fact you can
- * change opens Edit profile on it.
- * Edit profile, Set a status and Pick your roles (while your chapter offers
- * any) sit behind the gear (Paul, 2026-12-14: a settings symbol, not "...").
+ * four statuses and your own line, your bio, and your roles, every one of
+ * them there, with Add role for an officer who may give roles. Under it your
+ * points, service hours and study hours, each only where the chapter uses its
+ * module; then the facts you have and your chapter's own fields. Each you can
+ * change opens its form here (`edit-frame.tsx`). Edit profile, Set a status
+ * and Pick your roles (while your chapter offers any) sit behind the gear
+ * (a settings symbol, not "...").
  *
- * An address opens a page (3D7, #7439): `opening` is what `?open=` (and
- * New's `&new=1`) names, read by the page, `profileOpening`. Today's
- * `/points`, `/service` and `/study` send there, and so do the bell's Points
- * and Service hours notices. A page the chapter turned off shows your
- * Profile. The pane says the page back through `onDoor` so a reload or Back
- * lands on it. A service entry opens in this same pane, back to Hours.
- *
- * Edit profile opens in this same pane (R9bEdit): `edit-profile.tsx`.
+ * A number opens its page in this same pane with an arrow back (3D6, #7438;
+ * 3D7, #7439), and one of your service entries opens over the page it was
+ * pressed on. The address names both (`?open=`, `&entry=`), so Back, a reload
+ * and the bell's notices land on them. A page the chapter turned off shows
+ * your Profile.
  */
-export function ProfilePane({
-  dir,
-  onClose,
-  back,
-  opening,
-  onDoor,
-  onLogOpened,
-}: {
-  dir: Directory;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  /** The page the address names, when the route reads one. */
-  opening?: ProfileOpening;
-  /** The page shown, as the address names it (`null` for your Profile). */
-  onDoor?: (door: ProfileDoor | null) => void;
-  /** New's Log hours is open: drop its mark from the address. */
-  onLogOpened?: () => void;
-}) {
+export function ProfilePage() {
+  const params = useSearchParams();
+  const address = useAddress();
+  const dir = useChapterDirectory();
   const words = usePointWords();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
@@ -105,15 +91,10 @@ export function ProfilePane({
   const [editing, setEditing] = useState<{ focus: string | null } | null>(() =>
     draftWaiting ? { focus: null } : null,
   );
-  const [asking, setAsking] = useState<
-    "status" | "role" | "roles" | "pick" | null
-  >(null);
+  const [asking, setAsking] = useState<"status" | "role" | "pick" | null>(null);
   const pickable = usePickableRoles();
-  const { tab, hoursView, pickTab, pickHoursView } = useProfileOpening(
-    opening,
-    onDoor,
-  );
-  const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
+  const { tab, hoursView } = profileOpening(params.get(P.open));
+  const open = (door: ProfileDoor) => address.push({ [P.open]: door });
   const photo = usePhotoChange();
   const details = useOwnDetailRows();
   const modules = useChapterModules();
@@ -139,13 +120,8 @@ export function ProfilePane({
 
   if (!profile) {
     return (
-      <Pane width={back ? "fill" : "side"}>
-        <PaneHeader
-          title={WORDS.title}
-          compact
-          back={back}
-          onClose={back ? undefined : onClose}
-        />
+      <Pane>
+        <PaneHeader title={WORDS.title} compact />
         <PaneBody>
           {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
         </PaneBody>
@@ -154,7 +130,6 @@ export function ProfilePane({
   }
 
   const name = profile.displayName ?? "";
-  const width = back ? "fill" : "side";
   const roleIds = member?.role_ids ?? [];
   // The roles you may give yourself, by the rank rules too (#7534), as
   // the Directory's member pane works them out for anyone else.
@@ -173,42 +148,43 @@ export function ProfilePane({
         focus={editing.focus}
         photo={photo}
         onClose={() => setEditing(null)}
-        width={width}
       />
     );
   }
-
-  if (entry && shownTab === "hours") {
-    return (
-      <ServiceEntryPane
-        entry={entry}
-        width={back ? "fill" : "side"}
-        onBack={() => setEntry(null)}
-      />
-    );
-  }
+  if (details.form) return details.form;
 
   // Points and Hours are pages of their own, opened from the numbers,
   // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
   if (shownTab !== "about") {
+    const title = shownTab === "points" ? pointsTitle(words) : WORDS.hours;
+    const entryId = hoursOn ? params.get(P.entry) : null;
+    if (entryId) {
+      return (
+        <OwnServiceEntry
+          key={entryId}
+          id={entryId}
+          userId={profile.id}
+          back={{ to: title, onBack: () => address.close([P.entry]) }}
+        />
+      );
+    }
     return (
-      <Pane width={width}>
+      <Pane>
         <PaneHeader
-          title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
+          title={title}
           compact
-          back={{ to: WORDS.title, onBack: () => pickTab("about") }}
-          onClose={back ? undefined : onClose}
+          back={{
+            to: WORDS.title,
+            onBack: () => address.close([P.open]),
+          }}
         />
         <PaneBody>
           {shownTab === "points" ? (
             <PointsPage />
           ) : (
             <HoursPage
-              onOpenEntry={setEntry}
-              view={hoursView}
-              onView={pickHoursView}
-              logRequested={opening?.logHours ?? false}
-              onLogOpened={onLogOpened}
+              view={hoursView ?? "service"}
+              onView={(view: HoursView) => address.replace({ [P.open]: view })}
             />
           )}
         </PaneBody>
@@ -244,13 +220,13 @@ export function ProfilePane({
     words,
   });
   const numbers = [
-    { key: "points", number: figures.points, open: () => pickTab("points") },
+    { key: "points", number: figures.points, open: () => open("points") },
     {
       key: "service",
       number: figures.hours,
-      open: () => pickHoursView("service"),
+      open: () => open("service"),
     },
-    { key: "study", number: figures.study, open: () => pickHoursView("study") },
+    { key: "study", number: figures.study, open: () => open("study") },
   ].flatMap(({ number, ...each }) => (number ? [{ ...each, ...number }] : []));
   const facts = ownFacts({
     profile,
@@ -262,14 +238,12 @@ export function ProfilePane({
   const roles = dir.heldRolesOf(roleIds);
 
   return (
-    <Pane width={width}>
+    <Pane>
       <PaneHeader
         title={WORDS.title}
         compact
-        back={back}
         more={settings}
         moreIsSettings={{ label: WORDS.profileSettings }}
-        onClose={back ? undefined : onClose}
       />
       <PaneBody>
         {nameComing ? (
@@ -281,10 +255,9 @@ export function ProfilePane({
               own={own}
               isAlumni={member?.is_alumni}
               roles={roles}
-              canAddRole={Boolean(addRole)}
               photoEntries={photo.entries(Boolean(profile.photoUrl))}
               onCustomStatus={() => setAsking("status")}
-              onRoles={() => setAsking("roles")}
+              onAddRole={addRole}
             />
             {figuresComing ? (
               <FigureBars />
@@ -342,22 +315,9 @@ export function ProfilePane({
         )}
       </PaneBody>
       {photo.input}
-      {details.editors}
       <StatusDialog
         open={asking === "status"}
         onOpenChange={(open) => setAsking(open ? "status" : null)}
-      />
-      <RolesDialog
-        open={asking === "roles"}
-        onOpenChange={(open) => setAsking(open ? "roles" : null)}
-        roles={roles}
-        onAddRole={
-          addRole
-            ? () => {
-                setAsking("role");
-              }
-            : undefined
-        }
       />
       {member ? (
         <MemberRolesDialog
@@ -374,6 +334,46 @@ export function ProfilePane({
         open={asking === "pick"}
         onOpenChange={(open) => setAsking(open ? "pick" : null)}
       />
+    </Pane>
+  );
+}
+
+/** One of your service entries, as your hours hold it. */
+function OwnServiceEntry({
+  id,
+  userId,
+  back,
+}: {
+  id: string;
+  userId: string;
+  back: { to: string; onBack: () => void };
+}) {
+  const read = useServiceEntries(userId);
+  const entry = serviceEntries(read.data).find((each) => each.id === id);
+  return entry ? (
+    <ServiceEntryPane entry={entry} back={back} />
+  ) : (
+    <Pane>
+      <PaneHeader
+        title={PROFILE_RECORDS_WORDS.entryTitle}
+        compact
+        back={back}
+      />
+      <PaneBody>
+        {read.data === undefined && !read.isError ? (
+          <Skeleton label={PROFILE_RECORDS_WORDS.loadingHours}>
+            <SkeletonTicket />
+          </Skeleton>
+        ) : (
+          <EmptyLine
+            line={
+              read.isError
+                ? PROFILE_RECORDS_WORDS.hoursFailed
+                : PROFILE_RECORDS_WORDS.entryGone
+            }
+          />
+        )}
+      </PaneBody>
     </Pane>
   );
 }

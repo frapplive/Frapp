@@ -21,6 +21,7 @@ import {
   type LevelKind,
   type RecordKind,
 } from "./opens-as";
+import { ALL_BOXES } from "./box-views";
 import { view, warmQuietly, type View } from "./page-code";
 
 /**
@@ -100,8 +101,14 @@ const backworkUpload = view(() =>
     (page) => page.BackworkUploadPage,
   ),
 );
-const directory = view<{ own?: boolean }>(() =>
+const directory = view(() =>
   import("../directory/directory-page").then((page) => page.DirectoryPage),
+);
+const memberPoints = record(() =>
+  import("../directory/member-points").then((page) => page.MemberPoints),
+);
+const profile = record(() =>
+  import("../profile/profile-page").then((page) => page.ProfilePage),
 );
 const recruitment = view(() =>
   import("../recruitment/recruitment-page").then(
@@ -154,10 +161,6 @@ const PAGES: Readonly<Record<string, Drawn>> = {
   "/documents": drawnBy(resources),
   "/backwork/upload": drawnBy(backworkUpload),
   "/members": drawnBy(directory),
-  "/profile": {
-    warm: directory.warm,
-    draw: () => <directory.Draw own />,
-  },
   "/rush": drawnBy(recruitment),
   "/photos": drawnBy(photos),
   "/suggestions": drawnBy(suggestions),
@@ -193,10 +196,8 @@ const RECORDS: Readonly<
   "import-folder": drawnBy(importFolder),
   "drive-settings": drawnBy(driveSettings),
   "new-minutes": drawnBy(newMinutes),
-  profile: {
-    warm: directory.warm,
-    draw: () => <directory.Draw own />,
-  },
+  profile: drawnBy(profile),
+  "member-points": drawnBy(memberPoints),
   prospect: drawnBy(recruitment),
   "bid-vote": drawnBy(recruitment),
   candidate: drawnBy(councilRecruitment),
@@ -224,6 +225,7 @@ const ALL_PAGES: readonly (() => Promise<unknown>)[] = [
     ...[...Object.values(PAGES), ...Object.values(RECORDS)].map(
       ({ warm }) => warm,
     ),
+    ...ALL_BOXES,
     ...ALL_SETTINGS_PAGES,
   ]),
 ];

@@ -4,6 +4,7 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
+import type { ProfileDoor } from "@repo/hooks/profile-records";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
 import { addressWith } from "@/lib/address/address";
 import {
@@ -47,6 +48,7 @@ export type RecordKind =
   | "album"
   | "conversation"
   | "profile"
+  | "member-points"
   | "prospect"
   | "bid-vote"
   | "candidate"
@@ -109,6 +111,8 @@ const {
   photos,
   rush,
   chat,
+  members,
+  profile,
   councilRecruitment,
   councilChapters,
   councilEvents,
@@ -328,6 +332,22 @@ const inSuggestions: Rows = (query, address) => {
       };
 };
 
+/**
+ * The Directory: someone's points, for an officer who reads them. The member
+ * alone is their card, which opens over any page ({@link boxAt}).
+ */
+const inDirectory: Rows = (query, address) => {
+  const id = query.get(members.member);
+  return id && query.has(members.points)
+    ? {
+        kind: "member-points",
+        id,
+        at: "side",
+        home: without(address, [members.member, members.points]),
+      }
+    : null;
+};
+
 /** Each place that something opens over. */
 const AT_PLACES: Readonly<Record<string, Rows>> = {
   [CHAT_PATH]: conversationOn(CHAT_PATH),
@@ -352,6 +372,7 @@ const AT_PLACES: Readonly<Record<string, Rows>> = {
   ]),
   [PAGE_PATHS.councilCalendar]: inCouncilCalendar,
   [PAGE_PATHS.suggestions]: inSuggestions,
+  [PLACE_PATHS.directory]: inDirectory,
   // Your Profile, over the Directory from a link.
   [PAGE_PATHS.profile]: () => ({
     kind: "profile",
@@ -448,8 +469,9 @@ const IN_THE_SAME_PANE: Readonly<
   task: ["task", "edit-task"],
   posting: ["edit-posting"],
   minutes: ["edit-minutes"],
-  // A study session in your hours.
-  profile: ["event"],
+  // A study session in your hours, and what a line of points was for.
+  profile: ["event", "task"],
+  "member-points": ["event", "task"],
   // A chapter's candidate, a candidate's chapter, an event a chapter came to.
   candidate: ["recruiting-chapter"],
   "recruiting-chapter": ["candidate"],
@@ -462,3 +484,44 @@ const IN_THE_SAME_PANE: Readonly<
 
 export const opensInPlaceOf = (from: RecordKind, to: RecordKind): boolean =>
   IN_THE_SAME_PANE[from]?.includes(to) ?? false;
+
+/**
+ * What opens over whatever page a member is on and leaves its address alone:
+ * someone's card, hung from what was pressed, and the two short forms.
+ */
+export type AddressedBox =
+  | { kind: "person"; userId: string }
+  | { kind: "invite" }
+  | { kind: "log-hours" };
+
+/**
+ * The box an address opens, and the page a link from outside opens it over;
+ * `null` for an address that opens a page.
+ */
+export function boxAt(
+  address: string,
+): { box: AddressedBox; home: string } | null {
+  const { pathname, query } = partsOf(address);
+  if (pathname === PLACE_PATHS.directory) {
+    const userId = query.get(members.member);
+    if (userId) {
+      return query.has(members.points)
+        ? null
+        : {
+            box: { kind: "person", userId },
+            home: without(address, [members.member]),
+          };
+    }
+    return query.has(NEW)
+      ? { box: { kind: "invite" }, home: without(address, [NEW]) }
+      : null;
+  }
+  return pathname === PAGE_PATHS.profile &&
+    query.has(NEW) &&
+    query.get(profile.open) === LOG_HOURS_DOOR
+    ? { box: { kind: "log-hours" }, home: without(address, [NEW]) }
+    : null;
+}
+
+/** The part of your Profile that hours are logged on. */
+const LOG_HOURS_DOOR: ProfileDoor = "service";

@@ -37,6 +37,7 @@ import { errorToast } from "@repo/ui/web/toast";
 import { UnreadDot } from "@repo/ui/web/unread";
 import { countLabel } from "@repo/validation";
 import { moveScreenFor } from "./move-screen";
+import { boxAt } from "./opens-as";
 import { requestAddress } from "./open-channel";
 import {
   CHAT_PATH,
@@ -218,9 +219,10 @@ function openPressed(
   }));
   const address = opens && destinationAddress(opens);
   const to = address && new URL(address, window.location.href);
-  // One that is in front already draws no other screen.
-  if (to && placeOf(to) !== placeOf(window.location)) press?.went();
-  else press?.stayed();
+  // One that is in front already draws no other screen, nor does a card over it.
+  if (to && !boxAt(address!) && placeOf(to) !== placeOf(window.location)) {
+    press?.went();
+  } else press?.stayed();
   if (address) go(address);
 }
 
