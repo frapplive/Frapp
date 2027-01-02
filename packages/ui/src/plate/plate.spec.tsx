@@ -63,6 +63,21 @@ describe.each([
   });
 });
 
+it("gives a long value the room its label leaves, never over it", () => {
+  const [opensWith] = Object.values(plateStates);
+  const [value] = opened(Web, {
+    ...opensWith!,
+    rows: [{ label: "Day", value: "Thursday, December 24, 2026" }],
+  }).findAll(
+    ({ type, children }) =>
+      typeof type === "string" && String(children).startsWith("Thursday"),
+  );
+  // A part's text never shrinks by itself on web.
+  expect(value!.props.className.split(" ")).toEqual(
+    expect.arrayContaining(["fr:min-w-0", "fr:shrink", "fr:break-words"]),
+  );
+});
+
 /** What a chapter can pick or type: the ends of the scale, and between. */
 const COLOURS = [
   "#000000",
