@@ -34,7 +34,7 @@ import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { useReadFailure } from "../ui/use-read-failure";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast } from "@repo/ui/web/toast";
 import { AddPhotosPane, useDropGoneAlbums } from "./add-photos";
@@ -106,12 +106,10 @@ function AlbumsPage() {
   const { still, unread } = useStillAlbums(albumsQuery);
   const albums: StillAlbum[] | undefined =
     albumsQuery.data ?? still ?? undefined;
-  useFailureToast(
-    unread && openId === null
-      ? actionFailure(unread.error, PHOTOS_COPY.loadFailed)
-      : null,
-    { track: "photos: read failed", retry: unread?.retry },
-  );
+  useReadFailure(openId === null ? unread : null, {
+    line: PHOTOS_COPY.loadFailed,
+    track: "photos: read failed",
+  });
   const listed = albumsQuery.data?.find((album) => album.id === openId) ?? null;
   const gone = useGoneAfterRecheck(openId, albumsQuery, (data, id) =>
     data.some((album) => album.id === id),

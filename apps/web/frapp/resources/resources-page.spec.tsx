@@ -835,6 +835,16 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     ).toBeInTheDocument();
   });
 
+  it("waits for a folder just made, which the list hasn't got yet", () => {
+    state.params = new URLSearchParams("folder=folder-made");
+    state.data = { ...(state.data as ResourcesData), retrying: true };
+    render(<ResourcesPage />);
+    expect(screen.queryByText(RESOURCES_WORDS.noSuchFolder)).toBeNull();
+    expect(
+      screen.getByRole("status", { name: RESOURCES_WORDS.loading }),
+    ).toBeInTheDocument();
+  });
+
   it("says so when the folder isn't there, with the way back", async () => {
     state.params = new URLSearchParams("folder=folder-gone");
     render(<ResourcesPage />);

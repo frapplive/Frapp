@@ -59,7 +59,8 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { useReadFailure } from "../ui/use-read-failure";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import {
   AskMoreTimeDialog,
@@ -100,10 +101,10 @@ export function TaskPage({ taskId }: { taskId: string }) {
   // Drawn from the list's row and its own read failed: the page stays, and
   // the toast says it isn't up to date.
   const unread = page.status === "ready" ? page.unread : null;
-  useFailureToast(
-    unread ? actionFailure(unread.error, TASK_PAGE_WORDS.cantLoad) : null,
-    { track: "task-page: read failed", retry: unread?.retry },
-  );
+  useReadFailure(unread, {
+    line: TASK_PAGE_WORDS.cantLoad,
+    track: "task-page: read failed",
+  });
   const nowMs = useNow();
   const [open, setOpen] = useState<TaskPageOpen>(null);
   const hold = usePaidWriteHold();

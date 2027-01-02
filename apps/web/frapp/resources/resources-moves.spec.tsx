@@ -68,6 +68,7 @@ const state = vi.hoisted(() => ({
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
   backwork: [] as unknown[],
+  fileReads: undefined as "failed" | undefined,
   drive: undefined as unknown,
   made: undefined as unknown,
   rereadMinutes: () => {},
@@ -382,6 +383,7 @@ beforeEach(() => {
   state.permissions = [];
   state.meetings = [];
   state.toWrite = [];
+  state.fileReads = undefined;
   state.backwork = [BACKWORK_MIDTERM];
   state.drive = undefined;
   state.startMinutes.mockReset();
@@ -430,6 +432,32 @@ describe("a file", () => {
     expect(spotOf(screen.getByText("Chat page"))).toBe("side");
     await press("button", "Back to Chat");
     await waitFor(() => expect(pane("Rush budget")).toBeNull());
+  });
+
+  it("says once that it didn't load, not for the list kept under it too", async () => {
+    const down = { statusCode: 503, message: "down" };
+    state.data = {
+      ...library(),
+      index: null,
+      still: library().index,
+      failed: true,
+      error: down,
+      unread: { error: down, retrying: false, retry: vi.fn() },
+    };
+    state.fileReads = "failed";
+    open("/documents?document=d-budget");
+    expect(
+      await screen.findByText(RESOURCES_WORDS.cantShowFile),
+    ).toBeInTheDocument();
+    expect(state.toast).not.toHaveBeenCalled();
+    cleanup();
+    // The same list in sight does say it.
+    open("/documents");
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: RESOURCES_WORDS.cantLoad }),
+      ),
+    );
   });
 
   it("closes to the folder once it is deleted from its own menu", async () => {
@@ -489,6 +517,49 @@ describe("a folder", () => {
 });
 
 describe("Permissions", () => {
+  /** A folder inside another is headed by its path, so the pane is asked for. */
+  const openMoreIn = (title: string) =>
+    userEvent.click(
+      within(screen.getByRole("group", { name: title })).getByRole("button", {
+        name: `More for ${title}`,
+      }),
+    );
+  /** Deletes what the pane with this name on top shows. */
+  const removeIn = async (title: string) => {
+    await openMoreIn(title);
+    await press("menuitem", "Delete");
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+  };
+  const permissionsIn = async (title: string) => {
+    await openMoreIn(title);
+    await press("menuitem", "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+  };
+
+  // The list still has what was deleted until it is read again.
+  it("leave with the folder they are for, before the list is read again", async () => {
+    open("/documents?folder=folder-House%20%2F%20Kitchen");
+    await permissionsIn("Kitchen");
+    await removeIn("Kitchen");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    expect(shown().address).toBe("/documents?folder=folder-House");
+  });
+
+  it("leave with the file they are for, before the list is read again", async () => {
+    open("/documents?folder=House");
+    await press("link", /^Rush budget/);
+    await waitFor(() => expect(pane("Rush budget")).toBe("middle"));
+    await permissionsIn("Rush budget");
+    await removeIn("Rush budget");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    await waitFor(() => expect(pane("Rush budget")).toBeNull());
+    expect(list(/^Bylaws/)).toBe("middle");
+  });
+
   it("stand beside the list they were opened from, and close once saved", async () => {
     open("/documents?folder=House");
     await fromMenuOf(/^Rush budget/, "Permissions");

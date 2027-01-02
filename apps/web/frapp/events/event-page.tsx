@@ -36,7 +36,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useAddress } from "../shell/use-address";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { useReadFailure } from "../ui/use-read-failure";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
@@ -120,10 +120,10 @@ export function EventPage({ eventId }: { eventId: string }) {
   // Drawn from Calendar's row and its own read failed: the page stays, and
   // the toast says it isn't up to date.
   const unread = page.status === "ready" ? page.unread : null;
-  useFailureToast(
-    unread ? actionFailure(unread.error, EVENT_PAGE_WORDS.cantLoad) : null,
-    { track: "event-page: read failed", retry: unread?.retry },
-  );
+  useReadFailure(unread, {
+    line: EVENT_PAGE_WORDS.cantLoad,
+    track: "event-page: read failed",
+  });
   const minutes = useEventMinutes(eventId, { fromList: true });
   const minutesMeeting =
     minutes.status === "posted" || minutes.status === "draft"

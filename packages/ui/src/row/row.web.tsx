@@ -129,7 +129,11 @@ export function RowFrame({
   // to what is left. A line under the name may run to any length, so there
   // the value has its own width instead, up to half the row.
   const gives = trailingGives || (valued && !meta && !detail);
-  const endClass = gives ? GIVES_CLASS : valued ? HALF_CLASS : HOLDS_CLASS;
+  const endClass = gives
+    ? GIVES_CLASS
+    : valued && !trailingFolds
+      ? HALF_CLASS
+      : HOLDS_CLASS;
   const words = (
     <>
       <div
