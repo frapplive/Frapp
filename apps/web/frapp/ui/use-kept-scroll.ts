@@ -25,6 +25,19 @@ const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 type Axis = keyof typeof AXES;
 
 /**
+ * Where a box was left, for each width it was drawn at since it was scrolled,
+ * the one it was scrolled at first. The same rows are at another number in a
+ * page drawn narrower, so the number of one width means nothing at another.
+ */
+type Places = readonly { width: number; at: number }[];
+
+/** `places` with the same rows at `at` in a box of this `width`. */
+const alsoAt = (places: Places, width: number, at: number): Places =>
+  places.some((place) => place.width === width)
+    ? places.map((place) => (place.width === width ? { width, at } : place))
+    : [...places, { width, at }];
+
+/**
  * What stands at the top of a box: the smallest thing there, and what it is
  * in, smallest first, with how far the top of each is from the box's.
  */
@@ -82,8 +95,8 @@ function putBack(box: HTMLElement, { rows, at, width }: Held): void {
 }
 
 /**
- * Puts `box` at `target` and says where it is from then on. The rows may
- * still be loading, so it holds the place as they arrive, until they reach
+ * Puts `box` where it was `left` and keeps where it is from then on. The rows
+ * may still be loading, so it holds the place as they arrive, until they reach
  * it, the member scrolls, or something else moves the list (a held row
  * scrolled to). Returns how to stop.
  *
@@ -96,11 +109,15 @@ function putBack(box: HTMLElement, { rows, at, width }: Held): void {
 function holdScroll(
   box: HTMLElement,
   axis: Axis,
-  target: number,
-  onMoved: (to: number) => void,
+  left: Places | undefined,
+  keep: (to: Places) => void,
 ): () => void {
   const [at, whole, shows] = AXES[axis];
+  let places = left ?? [];
+  const start = places[0]?.at ?? box[at];
   let placed: number | null = null;
+  /** How much the box held once it was all the way there. */
+  let reached: number | null = null;
   let restoring = true;
   let held: Held | null = null;
   let hidden = false;
@@ -115,14 +132,19 @@ function holdScroll(
     }
     place();
     follow();
+    hidden = false;
   });
   function settle() {
     restoring = false;
     rows.disconnect();
   }
-  /** Moved since it was placed, and not by its rows getting shorter. */
+  /**
+   * Moved since it was placed, and not by its rows getting shorter, or by the
+   * browser as a page that has just been measured is drawn again for its width.
+   */
   function moved() {
     if (placed === null) return false;
+    if (reached !== null && box[whole] !== reached) return false;
     const end = box[whole] - box[shows];
     return box[at] > placed + 1 || (box[at] < placed - 1 && box[at] < end - 1);
   }
@@ -132,9 +154,14 @@ function holdScroll(
       settle();
       return;
     }
+    const { clientWidth } = box;
+    const target =
+      places.find(({ width }) => width === clientWidth)?.at ?? start;
     box[at] = target;
     placed = box[at];
-    if (placed >= target - 1) settle();
+    // It is there once the browser says it scrolled, which at its top it won't.
+    if (placed >= target - 1) reached = box[whole];
+    if (target <= 0) settle();
   }
   /** Keeps the held row at the top once the box is drawn another way. */
   function follow() {
@@ -145,8 +172,10 @@ function holdScroll(
       for (const child of box.children) size.observe(child);
     }
     hidden = byHand = false;
+    placed = null;
     putBack(box, held);
     put = { at: box[at], whole: box[whole], width: box.clientWidth };
+    keep((places = alsoAt(places, put.width, put.at)));
   }
   function onHand() {
     settle();
@@ -168,10 +197,18 @@ function holdScroll(
       put = null;
       for (const child of box.children) size.unobserve(child);
     }
+    const there = restoring && !moved();
+    if (there) place();
     if (axis === "down") held = heldAtTop(box);
-    if (restoring && !moved()) return;
+    if (there) {
+      if (reached !== null) settle();
+      return;
+    }
     if (restoring) settle();
-    onMoved(box[at]);
+    // The browser says so where it was put too, which is no one's scroll.
+    else if (placed !== null && Math.abs(box[at] - placed) <= 1) return;
+    placed = null;
+    keep((places = [{ width: box.clientWidth, at: box[at] }]));
   }
   rows.observe(box, { childList: true, subtree: true });
   // A box drawn again after being hidden changes its own size.
@@ -188,6 +225,9 @@ function holdScroll(
     for (const hand of HANDS) box.removeEventListener(hand, onHand);
   };
 }
+
+/** At its top, or its first column, however wide it is. */
+const AT_START: Places = [{ width: 0, at: 0 }];
 
 const keyOf = (axis: Axis, name: string) => `scroll:${axis}:${name}`;
 
@@ -214,9 +254,9 @@ export function useKeptScroll(
     shown.current = name;
     if (!node || name === undefined) return;
     const key = keyOf(axis, name);
-    if (fresh) write(key, 0);
-    const target = read<number>(key) ?? (switched ? 0 : node[AXES[axis][0]]);
-    return holdScroll(node, axis, target, (to) => write(key, to));
+    if (fresh) write(key, AT_START);
+    const left = read<Places>(key) ?? (switched ? AT_START : undefined);
+    return holdScroll(node, axis, left, (to) => write(key, to));
   }, [box, name, axis, fresh, read, write]);
 }
 
@@ -264,7 +304,7 @@ export function useLeftScroll(): {
   const { read, write } = useKeptMemory();
   return useMemo(
     () => ({
-      at: (name) => read<number>(keyOf("down", name)),
+      at: (name) => read<Places>(keyOf("down", name))?.[0]?.at,
       forget: (name) => write(keyOf("down", name), undefined),
     }),
     [read, write],
@@ -280,19 +320,25 @@ export function useScrollOnReturn(
   box: RefObject<HTMLElement | null>,
   enabled: boolean,
 ): void {
-  const kept = useKeptForReturn<number>("scroll:down");
+  const kept = useKeptForReturn<Places>("scroll:down");
   const { key } = kept;
   const keeps = enabled && kept.keeps;
   const left = useEffectEvent(kept.left);
   const keep = useEffectEvent(kept.keep);
+  const last = useRef<Places>(AT_START);
   useLayoutEffect(() => {
     const node = box.current;
     if (!node || !keeps) return;
-    return holdScroll(node, "down", left() ?? node.scrollTop, keep);
+    const from = left();
+    last.current = from ?? AT_START;
+    return holdScroll(node, "down", from, (to) => {
+      last.current = to;
+      keep(to);
+    });
   }, [box, keeps]);
-  // The same body at another address, once a mark is taken off it.
+  // Under each address it is at: a mark is taken off it, and one it was at
+  // before may have been left elsewhere.
   useLayoutEffect(() => {
-    const node = box.current;
-    if (node && keeps && node.scrollTop > 0) keep(node.scrollTop);
-  }, [box, keeps, key]);
+    if (keeps) keep(last.current);
+  }, [keeps, key]);
 }

@@ -184,6 +184,15 @@ describe("a record's body", () => {
     expect(box().scrollTop).toBe(0);
   });
 
+  it("opens at its top once gone back to, where it wasn't scrolled this time", () => {
+    const first = render(<Record at="event=e4" back={false} />);
+    scrollTo(300);
+    first.unmount();
+    render(<Record at="event=e4" back={false} />).unmount();
+    render(<Record at="event=e4" back />);
+    expect(box().scrollTop).toBe(0);
+  });
+
   it("keeps its place as a mark is taken off its address", () => {
     const first = render(<Record at="event=e3&attend=1" back={false} />);
     scrollTo(300);
@@ -206,8 +215,10 @@ describe("a list drawn at another width and back", () => {
   let width = 1000;
   let shown = true;
   let report: () => void = () => {};
+  /** How much taller the rows are until the page has measured itself. */
+  let unmeasured = 0;
   const narrow = () => width < 500;
-  const rowsTop = () => (narrow() ? WALL : 0);
+  const rowsTop = () => (narrow() ? WALL : 0) + unmeasured;
   const rowHeight = () => (narrow() ? ROW * 2 : ROW);
   const whole = (node: Element) =>
     rowsTop() + node.querySelectorAll("li").length * rowHeight();
@@ -242,6 +253,7 @@ describe("a list drawn at another width and back", () => {
   beforeEach(() => {
     width = 1000;
     shown = true;
+    unmeasured = 0;
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -342,8 +354,67 @@ describe("a list drawn at another width and back", () => {
     expect(atTop()).toEqual([5, 10]);
   });
 
+  it("is at the same row when it is drawn again, at the side and then whole", () => {
+    const first = render(<Wall rows={50} />);
+    scrollTo(710);
+    drawAt(364);
+    first.unmount();
+    const side = render(<Wall rows={50} />);
+    expect(atTop()).toEqual([17, 30]);
+    fireEvent.scroll(box());
+    side.unmount();
+    const again = render(<Wall rows={50} />);
+    expect(atTop()).toEqual([17, 30]);
+    fireEvent.scroll(box());
+    drawAt(1000);
+    expect(box().scrollTop).toBe(710);
+    again.unmount();
+    render(<Wall rows={50} />);
+    expect(box().scrollTop).toBe(710);
+  });
+
+  it("is where it was whole, drawn whole again after it was at the side", () => {
+    const first = render(<Wall rows={50} />);
+    scrollTo(710);
+    drawAt(364);
+    first.unmount();
+    width = 1000;
+    render(<Wall rows={50} />);
+    expect(box().scrollTop).toBe(710);
+  });
+
+  it("is at the same row once a page that is drawn again has measured itself", () => {
+    const first = render(<Wall rows={50} />);
+    scrollTo(710);
+    drawAt(364);
+    first.unmount();
+    unmeasured = 4000;
+    const side = render(<Wall rows={50} />);
+    // The browser moves it as what was over the rows is gone.
+    unmeasured = 0;
+    scrollTo(900);
+    expect(atTop()).toEqual([17, 30]);
+    fireEvent.scroll(box());
+    side.unmount();
+    render(<Wall rows={50} />);
+    expect(atTop()).toEqual([17, 30]);
+  });
+
+  it("is where it was last scrolled to, at whichever width", () => {
+    const first = render(<Wall rows={50} />);
+    scrollTo(710);
+    drawAt(364);
+    fireEvent.wheel(box());
+    scrollTo(WALL + 5 * ROW * 2 + 10);
+    drawAt(1000);
+    first.unmount();
+    render(<Wall rows={50} />);
+    expect(atTop()).toEqual([5, 10]);
+  });
+
   it("stays at its top", () => {
     render(<Wall rows={50} />);
+    scrollTo(0);
     drawAt(364);
     drawAt(1000);
     expect(box().scrollTop).toBe(0);

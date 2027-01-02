@@ -6,6 +6,7 @@ import {
   type AddressChanges,
 } from "@/lib/address/address";
 import {
+  isLevel,
   pageNameAt,
   partsOf,
   placeBy,
@@ -522,6 +523,20 @@ function goBack(steps: number, to: Screen): void {
 }
 
 /**
+ * The last entry under this one that shows `screen`'s page over what it is
+ * over, wherever that page was then, or -1.
+ */
+function lastOfVisit(screen: Screen, entries = under()): number {
+  const key = paneKeyOf(screen);
+  return lastUnder(
+    entries,
+    ([address, over]) =>
+      over === (screen.over?.address ?? null) &&
+      paneKeyOf({ ...screen, address }) === key,
+  );
+}
+
+/**
  * Closes to `to`: Back to the entry that shows it, when this tab opened what
  * is over it. When that page has moved since (a folder opened at the side),
  * Back to where it was and then on to where it is. From a link there is no
@@ -544,13 +559,7 @@ function closeTo(to: Screen): void {
     goBack(entries.length - shows, to);
     return;
   }
-  const key = paneKeyOf(to);
-  const was = lastUnder(
-    entries,
-    ([address, over]) =>
-      over === (to.over?.address ?? null) &&
-      paneKeyOf({ ...to, address }) === key,
-  );
+  const was = lastOfVisit(to, entries);
   if (was === -1) {
     write("replace", to, entries);
     cameBack = true;
@@ -802,8 +811,26 @@ export function isFromOutside(key: string | null): boolean {
 }
 
 /**
+ * Whether `pane` was opened at the very part it shows (who was there, from a
+ * meeting's minutes), by a press on another page: the record itself wasn't
+ * open there. A level of a place or of Settings leads up whoever opened it.
+ */
+function openedAtPart(pane: Screen): boolean {
+  const record = recordAt(pane.address);
+  return (
+    pane.over !== null &&
+    record !== null &&
+    record.at !== "window" &&
+    !isLevel(record.kind) &&
+    under().length > 0 &&
+    lastOfVisit(pane) === -1
+  );
+}
+
+/**
  * Closes the page in the pane `key` to `address`, one it was opened over, or
- * to the last one it was at that `or` picks.
+ * to the last one it was at that `or` picks. Opened at a part of itself, it
+ * is left whole, for what that was pressed on, as Back leaves it.
  */
 export function closeAt(
   key: string | null,
@@ -815,6 +842,10 @@ export function closeAt(
   const address = lastAt(key, or) ?? href;
   if (!pane || address === pane.address) return;
   if (pane.over && paneKeyOf({ ...pane, address }) !== paneKeyOf(pane)) {
+    leave(key);
+    return;
+  }
+  if (pane === now && openedAtPart(pane)) {
     leave(key);
     return;
   }

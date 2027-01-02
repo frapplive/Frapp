@@ -2,6 +2,7 @@ import {
   BACKWORK_VIEW,
   DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
+  MINUTES_START_COPY,
   MINUTES_TYPE_PARAM_VALUE,
   RECORD_MENTION_KIND_NAMES,
   REQUESTS_ALL,
@@ -610,17 +611,67 @@ export const isUnderPlace = (address: string): boolean =>
 export const isChat = (address: string): boolean =>
   partsOf(address).pathname === CHAT_PATH;
 
-/** What a record is called until it says its own name, as its page does. */
-const RECORD_NAMES: Partial<Record<RecordKind, string>> = {
+/** What is at a path of its own, or a level of its place, is named by that. */
+type NamedByPath =
+  | LevelKind
+  | "minutes"
+  | "transcript"
+  | "profile"
+  | "suggestions"
+  | "service-review"
+  | "channel-reports"
+  | "whats-new"
+  | "settings";
+
+/**
+ * What every other record is called until it says its own name, as its page
+ * does. It is at the address of its place, whose name isn't its own.
+ *
+ * Most are written out: a page's own words are in the page's code, which would
+ * all come with the shell for them. `opens-as.spec.ts` holds each to its
+ * page's word.
+ */
+const RECORD_NAMES: Record<Exclude<RecordKind, NamedByPath>, string> &
+  Partial<Record<NamedByPath, never>> = {
   event: RECORD_MENTION_KIND_NAMES.event,
+  "edit-event": "Edit event",
+  "new-event": "New event",
+  "council-visit": "Council event",
   task: RECORD_MENTION_KIND_NAMES.task,
+  "edit-task": "Edit task",
+  "new-task": "New task",
   posting: TASK_AUDIENCE_COPY.upForGrabs,
+  "edit-posting": "Edit task",
+  "edit-minutes": MEETING_PAGE_TITLES.minutes,
+  "new-minutes": MINUTES_START_COPY.heading,
+  file: RECORD_MENTION_KIND_NAMES.document,
+  "backwork-file": RESOURCES_WORDS.backwork,
+  permissions: "Permissions",
+  upload: "Upload",
+  "import-folder": "Import a folder",
+  "drive-settings": "Google Drive",
+  "drive-access": "Review access in Drive",
+  "form-responses": "Responses",
+  "member-points": "Points",
+  prospect: "Prospect",
+  "bid-vote": "Bid vote",
+  "signup-form": "Sign-up form",
+  "signup-code": "Code",
+  candidate: "Candidate",
+  "recruiting-chapter": "Chapter",
+  "council-form": "Sign-up form",
+  "council-chapter": "Chapter",
+  "council-event": RECORD_MENTION_KIND_NAMES.event,
+  "edit-council-event": "Edit event",
+  "new-council-event": "New event",
   suggestion: SUGGESTION_WORDS.one,
+  "edit-suggestion": SUGGESTION_WORDS.edit,
+  "new-suggestion": SUGGESTION_WORDS.add,
 };
 
 /**
- * What the page at an address is called before it is drawn, where it says so
- * itself: an arrow can lead to a page that isn't on screen yet.
+ * What the page at an address is called, `undefined` where nothing says: in
+ * the tab, and on an arrow to a page that isn't on screen yet.
  */
 export function pageNameAt(address: string): string | undefined {
   const { pathname, query } = partsOf(address);
@@ -636,12 +687,6 @@ export function pageNameAt(address: string): string | undefined {
       return RESOURCES_WORDS.backwork;
     }
   }
-  return pageTitleAt(address);
-}
-
-/** What the tab says at an address, `undefined` where its page has no name. */
-export function pageTitleAt(address: string): string | undefined {
-  const { pathname } = partsOf(address);
   const meeting = meetingAt(pathname);
   return meeting
     ? MEETING_PAGE_TITLES[meeting.part]
