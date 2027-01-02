@@ -287,7 +287,7 @@ export function useNewEventForm({
         seed?.key ??
         template?.key ??
         chat?.channelId ??
-        calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
+        calendarFormKey(chapterId, prefill?.date, Boolean(prefill?.name)),
       onDone: () =>
         onCreated
           ? onCreated(createdId.current, createdName.current)

@@ -80,6 +80,10 @@ const state = vi.hoisted(() => ({
     line: string;
     action?: { label: string; onAction: () => void };
   }[],
+  /** A delete that lands at once, of a task or an event. */
+  remove: vi.fn((_id: unknown, { onSuccess }: { onSuccess: () => void }) =>
+    onSuccess(),
+  ),
   updateTask:
     vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
@@ -218,7 +222,7 @@ vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
-  useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteTask: () => ({ mutate: state.remove, isPending: false }),
   useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({
     mutate: state.updateTask,
@@ -244,7 +248,7 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
-  useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteEvent: () => ({ mutate: state.remove, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -553,6 +557,43 @@ describe("the days", () => {
       "Delete event",
     ]);
   });
+
+  it.each([
+    ["an event", /^Power Point Night/, "/events?event=power", "Delete event"],
+    ["a task", /housing form/, "/events?task=housing", "Delete task"],
+  ])(
+    "closes %s open beside the list once the list deletes it",
+    async (_, name, page, row) => {
+      state.permissions = ["*", "tasks:manage"];
+      state.tasks = [
+        taskRead("housing", "Submit your spring housing form", {
+          created_by: "me",
+        }),
+      ];
+      inPanes("/events");
+      const remove = async () => {
+        await userEvent.pointer({
+          keys: "[MouseRight]",
+          target: screen.getByRole("link", { name }),
+        });
+        await userEvent.click(screen.getByRole("menuitem", { name: row }));
+        await userEvent.click(
+          within(screen.getByRole("dialog")).getByRole("button", {
+            name: /^Delete/,
+          }),
+        );
+        await act(() => new Promise((done) => setTimeout(done, 20)));
+      };
+      await userEvent.click(screen.getByRole("link", { name }));
+      expect(onScreen().address).toBe(page);
+      await remove();
+      expect(onScreen()).toMatchObject({ address: "/events", over: null });
+      // Something else that is open beside it stays.
+      act(() => moveTo("/events?council=v1", { key: null, mode: "push" }));
+      await remove();
+      expect(onScreen().address).toBe("/events?council=v1");
+    },
+  );
 
   it("sums several overdue tasks up in one note, which goes to Tasks", async () => {
     state.data = calendar(

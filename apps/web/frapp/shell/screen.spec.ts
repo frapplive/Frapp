@@ -109,6 +109,17 @@ describe("a press", () => {
     expect(next.insteadOver).toBe(chat);
   });
 
+  it("on another day's New event takes the place of the one that is open", () => {
+    const on = (day: string) => `/events?new=event&day=${day}`;
+    const first = opened(place("/events"), "/events", on("2026-08-04"))!.to;
+    // From the day at the side, and from New over the sidebar.
+    for (const key of ["/events", null]) {
+      const next = opened(first, key, on("2026-08-05"))!;
+      expect(seen(next.to)).toBe(`${on("2026-08-05")} | /events`);
+      expect(next.insteadOver?.address).toBe("/events");
+    }
+  });
+
   it("that takes the middle from a page with something at its side keeps both for the way back", () => {
     const now = after(EVENT);
     for (const [address, where] of [

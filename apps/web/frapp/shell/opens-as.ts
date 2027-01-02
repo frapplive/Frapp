@@ -96,6 +96,9 @@ const LEVELS: readonly RecordKind[] = [
 export const isLevel = (kind: RecordKind): kind is LevelKind =>
   LEVELS.includes(kind);
 
+/** A form that makes something, rather than one that changes a record. */
+export const makesOne = (kind: RecordKind): boolean => kind.startsWith("new-");
+
 /** Where a record opens when the press doesn't say. */
 type RecordAt =
   /** Beside the page, which stays in the middle. */
@@ -116,7 +119,8 @@ export type OpenRecord = {
   id: string;
   /**
    * The pane it is drawn in, the same for as long as the record is the same:
-   * a part of an event is still the event.
+   * a part of an event is still the event. A form that makes one is the same
+   * while all that fills it in is ({@link filledIn}).
    */
   key: string;
   /** `null`: as a place, unless the press says where (a conversation). */
@@ -168,8 +172,32 @@ const without = (address: string, names: readonly string[]) =>
 
 type Row = Omit<OpenRecord, "home" | "key"> & { key?: string; home?: string };
 
+/**
+ * The pane of a form that makes something, by all of its address that fills it
+ * in. On another day, or from another meeting's line, it is another form: it
+ * opens afresh, and what was typed in the first stays in that one's draft.
+ */
+const filledIn = (
+  kind: RecordKind,
+  query: URLSearchParams,
+  names: readonly string[],
+): Pick<Row, "kind" | "key"> => ({
+  kind,
+  key: [kind, ...names.map((name) => query.get(name) ?? "")].join(":"),
+});
+
 /** What a place's address opens over it, `null` when that is the place. */
 type Rows = (query: URLSearchParams, address: string) => Row | null;
+
+/** What fills in New event and New task. */
+const FILLS_IN = [
+  events.day,
+  events.minutes,
+  events.suggestion,
+  events.item,
+  events.duplicate,
+  events.ask,
+] as const;
 
 /** What Calendar's address opens over its list, most specific first. */
 const inCalendar: Rows = (query, address) => {
@@ -186,13 +214,19 @@ const inCalendar: Rows = (query, address) => {
     const made = minutes
       ? ({ at: "side", home: minutesWebHref(minutes) } as const)
       : null;
-    // What fills it in: filled in from something else, it is another form.
     const from = [events.suggestion, events.item, events.duplicate, events.ask]
       .map(id)
       .find(Boolean);
+    const filled = (kind: RecordKind) => filledIn(kind, query, FILLS_IN);
     return intent === NEW_TASK_INTENT
-      ? { kind: "new-task", id: from ?? "", at: "side", home: tasks, ...made }
-      : { kind: "new-event", id: from ?? "", at: "middle", ...made };
+      ? {
+          ...filled("new-task"),
+          id: from ?? "",
+          at: "side",
+          home: tasks,
+          ...made,
+        }
+      : { ...filled("new-event"), id: from ?? "", at: "middle", ...made };
   }
   if (minutes) {
     return {
@@ -350,7 +384,7 @@ const inCouncilCalendar: Rows = (query, address) => {
   const closed = (...names: string[]) => without(address, names);
   if (query.has(NEW)) {
     return {
-      kind: "new-council-event",
+      ...filledIn("new-council-event", query, [councilEvents.day]),
       id: "",
       at: "middle",
       home: closed(NEW, councilEvents.day),

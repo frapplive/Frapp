@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   chapterListingLine,
   chapterSettingsPages,
@@ -39,14 +39,13 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useListSteps } from "../shell/list-steps";
 import { PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useOpenId } from "../shell/use-address";
+import { finishRecord, useOpenId } from "../shell/use-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import {
   Option,
@@ -90,7 +89,6 @@ const ROWS_OPEN = ["council-chapter"] as const;
 export function ChaptersPage() {
   const router = useRouter();
   const page = shellPage(PAGE_PATHS.chapters);
-  const frame = usePaneFrame();
   const { access } = useShellAccess();
   const permissions = access.permissions ?? [];
   const canInviteDelegates = can("members:invite", permissions);
@@ -116,16 +114,9 @@ export function ChaptersPage() {
   );
   const onOfficers = view.officers && list === "officers";
   const openId = useOpenId("council-chapter");
-  const openNow = useRef(openId);
-  useEffect(() => {
-    openNow.current = openId;
-  }, [openId]);
   const { steps, questions } = useChapterSteps({
     held,
-    // Its page goes with it, unless another has been opened since.
-    onEnded: (id) => {
-      if (openNow.current === id) frame?.onClearSide();
-    },
+    onEnded: (id) => finishRecord("council-chapter", id),
   });
   const rowSteps = useListSteps(ROWS_OPEN);
   const [picking, setPicking] = useState(false);

@@ -151,7 +151,7 @@ What an address opens, and where, is one table, [`opens-as.ts`](../../../apps/we
 - **A level of a place** (a folder, a class, an album) opens in the place's own pane. From another page it opens over that page.
 - **A link from outside** opens the thing over its own place: an event beside Calendar, minutes alone with an arrow to Meetings.
 
-A page that is out of sight is still mounted, so nothing in it may act as though it is being looked at: a conversation under a file marks nothing read.
+A page that is out of sight is still mounted, so nothing in it may act as though it is being looked at: a conversation under a file marks nothing read, and a recording's controls give way to the sidebar's row for it. Settings covers that row too, so it shows the same row at the foot of its own list, or of the page where there is no list beside it.
 
 ## Addresses
 
@@ -169,11 +169,11 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 ### History rules
 
 - **Push:** a page; a named view; a folder, a record or a form; a conversation, a thread or one of a conversation's own panes on `/chat` and `/messages`, and a search jump there.
-- **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, and every expand or trade. A conversation's pane pressed for with others open takes the place of them all, so Back is the conversation. Another row takes the place of everything opened from the last one, so Back is the list in one press.
+- **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, and every expand or trade. A conversation's pane pressed for with others open takes the place of them all, so Back is the conversation. Another row takes the place of everything opened from the last one, so Back is the list in one press. So does another new form of the same kind, as another day's New event is: it opens afresh, and what was typed in the first is kept as the draft for its own day.
 - **Closing.** An arrow, X or Escape on something opened in this tab goes Back to the entry that shows what was under it, so Forward opens it again and Back never does.
   On something that arrived from a link, a notification or a reload, it replaces the address with what is under it.
 - **What is opened large** (a photo, a PDF, a service hours proof, a sign-up code) is a step of Back with no address of its own: Back closes it and leaves the page as it was, and Forward doesn't open it again. An album's photo has an address, so Forward does.
-- **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does.
+- **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does. A record deleted from a list's menu closes its page too, wherever that is open.
 - **One-shot marks erase themselves** with a replace once acted on: `&message=` once the jump lands, `&excuse=1` and `?setting=`.
 - **A dead or forbidden id** keeps its address. Its pane is headed with the kind of thing it was for (Prospect, Event) and says in one line that it is gone. A card or a level of a page (a member, an album) is said in a toast or a line, and its parameter is replaced away.
 

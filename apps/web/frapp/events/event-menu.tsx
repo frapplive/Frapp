@@ -54,9 +54,9 @@ const ICONS: Record<EventMenuKey, SymbolName> = {
 export function useEventMenu({
   onDeleted,
 }: {
-  /** After a delete lands: the event's page is done with. */
-  onDeleted?: (eventId: string) => void;
-} = {}) {
+  /** After a delete lands: the event's page is done with, where it is open. */
+  onDeleted: (eventId: string) => void;
+}) {
   const router = useRouter();
   const [sending, setSending] = useState<EventMenuEvent | null>(null);
   const menu = useEventMenuModel<MenuEntry>({

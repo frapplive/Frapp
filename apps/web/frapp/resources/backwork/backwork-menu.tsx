@@ -18,7 +18,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
-import { useOpenId } from "../../shell/use-address";
+import { finishRecord, useOpenId } from "../../shell/use-address";
 import { KindTile, MenuRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
 import {
@@ -102,7 +102,6 @@ export function useBackworkMenu(
   viewer: BackworkViewer,
   /** Why a paid write can't be made right now, or null. */
   hold: string | null,
-  onDeleted?: () => void,
 ) {
   const fetchResource = useFetchBackworkResource();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -225,7 +224,7 @@ export function useBackworkMenu(
         row={dialog?.kind === "delete" ? dialog.row : null}
         hold={hold}
         onClose={close}
-        onDeleted={onDeleted}
+        onDeleted={(id) => finishRecord("backwork-file", id)}
       />
       <TaxonomyRenameDialog
         target={dialog?.kind === "rename" ? dialog.target : null}

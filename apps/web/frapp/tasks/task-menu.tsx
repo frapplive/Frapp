@@ -16,6 +16,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
+import { finishRecord } from "../shell/use-address";
 import { usePickDue } from "./pick-due";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
@@ -57,10 +58,10 @@ const ICONS: Record<TaskActionKey, SymbolName> = {
  * What each row says and does is `useTaskMenuRows`, the phone's too. Render
  * `dialogs` once beside them.
  *
- * `onGone` runs once the task leaves the viewer (deleted, given back): the
- * page is done with, a row has nothing to do.
+ * Once the task leaves the viewer (deleted, given back), its page closes,
+ * whichever of the two menus it left by.
  */
-export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
+export function useTaskMenu(): {
   entryFor: (
     key: TaskActionKey,
     task: TaskRowModel,
@@ -86,7 +87,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       reassign: (id) => router.push(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
     },
-    onGone,
+    onGone: (id) => finishRecord("task", id),
   });
 
   const entryFor = (

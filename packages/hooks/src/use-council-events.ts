@@ -194,7 +194,10 @@ export function useCouncilEventForm({
   const councilId = useActiveChapterId();
   const queryClient = useQueryClient();
   const drafts = useKeptDraftKeys();
-  const form = editing ? `council-event-edit:${editing.id}` : "council-event";
+  const form = editing
+    ? `council-event-edit:${editing.id}`
+    : // One for each day, so a form never opens on what was typed for another.
+      ["council-event", day].filter(Boolean).join(":");
   const [start] = useState<CouncilEventDraft>(() =>
     editing
       ? councilEventDraftOf(editing)

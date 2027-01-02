@@ -3,6 +3,7 @@ import {
   isChat,
   isLevel,
   isUnderPlace,
+  makesOne,
   opensInPlaceOf,
   partsOf,
   recordAt,
@@ -387,6 +388,15 @@ export function opened(
     return opener && !at && opensInPlaceOf(opener.kind, record.kind)
       ? { to: trimmed({ ...shown, address, from: shown, beside: undefined }) }
       : { to: over(shown) };
+  }
+  // New event again, from New: it takes the place of the one that is open, as
+  // it does from the page that one was opened on.
+  if (
+    shown.over &&
+    makesOne(record.kind) &&
+    recordAt(shown.address)?.kind === record.kind
+  ) {
+    return { to: { ...shown, address }, insteadOver: shown.over };
   }
   // From the sidebar: the page in the middle stays.
   return {

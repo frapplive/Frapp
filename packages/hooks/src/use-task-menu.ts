@@ -99,7 +99,7 @@ export function useTaskMenuRows({
     duplicate: (taskId: string) => void;
   };
   /** Runs once the task leaves the viewer (deleted, given back). */
-  onGone?: () => void;
+  onGone?: (taskId: string) => void;
 }) {
   const nowMs = useNow();
   const moves = useTaskStatusMoves();
@@ -205,7 +205,7 @@ export function useTaskMenuRows({
             release.mutate(task.id, {
               onSuccess: () => {
                 toast({ line: TASK_PAGE_WORDS.givenBack });
-                onGone?.();
+                onGone?.(task.id);
               },
               onError: failed,
             }),
@@ -323,7 +323,7 @@ export function useTaskMenuRows({
             onSuccess: () => {
               close();
               toast({ line: TASK_PAGE_WORDS.deleted });
-              onGone?.();
+              onGone?.(deleting.task.id);
             },
             onError: failed,
           },

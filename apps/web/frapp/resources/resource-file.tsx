@@ -21,7 +21,6 @@ import {
   WEB_ADDRESS_PARAMS,
   isDriveCopy,
 } from "@repo/validation";
-import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane } from "../ui/pane";
@@ -99,14 +98,9 @@ export function FilePane({
 
 function ResourceFile({ id }: { id: string }) {
   const router = useRouter();
-  const { finish } = useAddress();
   const data = useResourcesData();
   const { index } = data;
-  const menu = useResourceMenu(data, {
-    onDeletedFile: (doc) => {
-      if (doc.id === id) finish();
-    },
-  });
+  const menu = useResourceMenu(data);
   const { doc, waiting, failed } = useResourceFile(id, index, {
     opening: true,
   });
