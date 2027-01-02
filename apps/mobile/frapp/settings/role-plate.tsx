@@ -84,7 +84,6 @@ export function RolePlate({
         <HeldBy data={data} role={role} writable={view.writable} />
         {email.offered ? (
           <RoleEmail
-            data={data}
             role={role}
             view={view}
             kept={email}

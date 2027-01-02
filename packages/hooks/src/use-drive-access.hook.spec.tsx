@@ -358,7 +358,7 @@ describe("the review", () => {
     state.looks = [ok(reading(27)), ok(READY)];
     const { result } = await drawReview();
     expect(result.current.review).toMatchObject({
-      error: null,
+      failure: null,
       progress: { line: "0 of 54 folders", share: 0 },
       rows: null,
       turnOn: { ready: false },
@@ -383,16 +383,16 @@ describe("the review", () => {
     state.looks = [ok({ ...reading(27), problem: "no_access" })];
     const { result } = await drawReview();
     await pass(2_000);
-    expect(result.current.review.error).toBe(
-      "Frapp can't see it in Google Drive",
-    );
+    expect(result.current.review.failure).toEqual({
+      reason: "Frapp can't see it in Google Drive",
+    });
     await pass(20_000);
     expect(asked("GET", REVIEW)).toBe(1);
 
     act(() => result.current.review.retry());
     await pass();
     expect(asked("POST", REVIEW)).toBe(2);
-    expect(result.current.review.error).toBeNull();
+    expect(result.current.review.failure).toBeNull();
   });
 
   it.each([
@@ -408,7 +408,7 @@ describe("the review", () => {
       await pass(2_000);
       expect(asked("POST", REVIEW)).toBe(2);
       expect(result.current.review).toMatchObject({
-        error: null,
+        failure: null,
         progress: { line: "5 of 54 folders" },
       });
       await pass(2_000);
@@ -421,12 +421,12 @@ describe("the review", () => {
     state.looks = [offline(), offline(), offline(), ok(READY)];
     const { result } = await drawReview();
     await pass(2_010);
-    expect(result.current.review.error).not.toBeNull();
+    expect(result.current.review.failure).not.toBeNull();
     await pass(20_000);
     expect(asked("GET", REVIEW)).toBe(3);
     act(() => result.current.review.retry());
     await pass();
-    expect(result.current.review.error).toBeNull();
+    expect(result.current.review.failure).toBeNull();
     expect(result.current.review.turnOn.ready).toBe(true);
   });
 
@@ -435,7 +435,7 @@ describe("the review", () => {
       "Only someone who can see every folder can change who opens them in Drive.";
     api.POST.mockResolvedValue(refused(403, line));
     const { result } = await drawReview();
-    expect(result.current.review.error).toBe(line);
+    expect(result.current.review.failure).toEqual({ reason: line });
     expect(asked("POST", REVIEW)).toBe(1);
   });
 
@@ -458,6 +458,25 @@ describe("the review", () => {
     ).toEqual(["kai20@example.com"]);
     // Still there, to clear it.
     expect(result.current.review.search?.query).toBe("kai20");
+  });
+
+  it("shows everyone again once the list is too short to search", async () => {
+    const many = Array.from({ length: 21 }, (_, at) => ({
+      ...READY.losing[0],
+      kind: "account",
+      user_id: null,
+      address: `kai${at}@example.com`,
+    }));
+    api.POST.mockResolvedValueOnce(ok({ ...READY, losing: many }));
+    const { result } = await drawReview();
+    act(() => result.current.review.search!.setQuery("kai20"));
+    api.POST.mockResolvedValueOnce(ok(READY));
+    act(() => result.current.review.retry());
+    await pass();
+    expect(result.current.review.search).toBeNull();
+    expect(
+      result.current.review.rows!.losing.map(({ title }) => title),
+    ).toEqual(["Ana Ortiz"]);
   });
 
   const ready = async () => {

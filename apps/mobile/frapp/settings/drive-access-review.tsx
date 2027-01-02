@@ -48,14 +48,14 @@ export function DriveAccessReviewScreen() {
       settingsPageRoute({ id: "resources" }, { view: "drive" }),
     ),
   });
-  const { error, progress, rows, turnOn } = review;
+  const { failure, progress, rows, turnOn } = review;
   // Nothing says why before the folders are counted, so it only waits.
   const counting = !turnOn.ready && !progress.line;
   return (
     <Screen
       bar={{
         backTo: DRIVE_SETTINGS_WORDS.title,
-        main: error
+        main: failure
           ? null
           : {
               label: WORDS.turnOn,
@@ -71,11 +71,10 @@ export function DriveAccessReviewScreen() {
       }}
       header={<Header title={WORDS.review} />}
     >
-      {error ? (
+      {failure ? (
         <ErrorCard
           title={WORDS.failed}
-          // A failure with no reason to give is the title alone.
-          body={error === WORDS.failed ? null : error}
+          body={failure.reason}
           onRetry={review.retry}
           retrying={review.retrying}
         />

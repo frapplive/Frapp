@@ -86,7 +86,7 @@ A role can keep a Google account of its own, such as the president's, that is ha
 - Whoever may edit the role sets, changes or removes it ([§ Rank](#rank)), so the President's is only the President's to set.
 - Every role but Everyone can have one, one each. It can be set only once a Google Drive folder is connected, because it is for nothing else.
 - A six-digit code sent to the address proves it, under the same limits as a member's contact email. The address before it stays until the code is confirmed.
-- Whoever newly gets a role that has one is told to change its password ([`notifications.md`](notifications.md#what-a-push-says)), because the last officer knows it. Frapp can't change it, and never holds it. That covers an officer giving the role, a transfer and a claim. Someone who gets it by joining on an invite, or picks it themselves, isn't told.
+- Whoever newly gets a role that has one is told to change its password ([`notifications.md`](notifications.md#what-a-push-says)), because the last officer knows it. Frapp can't change it, and never holds it. That covers an officer giving the role, an invite that carries it, a transfer and a claim. Someone who picks a role themselves isn't told.
 - Deleting the role deletes its email, and the address comes off the Drive folders. Disconnecting Drive keeps it.
 - Setting and removing one are in the chapter's audit log, with the address before and after.
 

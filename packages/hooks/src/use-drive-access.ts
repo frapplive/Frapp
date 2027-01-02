@@ -40,6 +40,10 @@ const READING_POLL_MS = 2_000;
 /** The routes' refusals are sentences for the officer reading them. */
 const AS_SENT = { serverWritesForMembers: true } as const;
 
+/** What a refusal says of itself, or null. */
+const reasonOf = (error: unknown): string | null =>
+  errorCopy(error, "", AS_SENT) || null;
+
 const recordAs = (action: "review" | "on" | "off") => ({
   onSuccess: () => record("drive-access", { action, ok: true }),
   onError: () => record("drive-access", { action, ok: false }),
@@ -253,12 +257,15 @@ export function useDriveAccessReview({
   };
 
   const rows = review?.ready ? driveAccessRows(review, names.nameFor) : null;
+  const searched = rows !== null && driveAccessSearched(rows);
   const problem = review?.problem ?? null;
   return {
-    /** Why there is no list: a refusal, or what stops Frapp. */
-    error: read.isError
-      ? errorCopy(read.error, WORDS.failed, AS_SENT)
-      : problem && driveAccessProblemLine(problem),
+    /** There is no list, and why, when a refusal or what stops Frapp says so. */
+    failure: read.isError
+      ? { reason: reasonOf(read.error) }
+      : problem
+        ? { reason: driveAccessProblemLine(problem) }
+        : null,
     retry: () => void read.refetch(),
     retrying: read.isFetching,
     /** While Frapp reads the folders: how many, and how far along. */
@@ -269,9 +276,10 @@ export function useDriveAccessReview({
           ? review.folders_done / review.folders_total
           : 0,
     },
-    rows: rows && searchDriveAccessRows(rows, query),
+    // What was typed stops counting once the list is too short to search.
+    rows: searched ? searchDriveAccessRows(rows, query) : rows,
     /** The search, once the list is long enough for one. */
-    search: rows && driveAccessSearched(rows) ? { query, setQuery } : null,
+    search: searched ? { query, setQuery } : null,
     faces: names,
     turnOn: {
       ready: rows !== null,

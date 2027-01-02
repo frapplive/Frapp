@@ -54,11 +54,6 @@ export function RolePlate({
   const { lockedReason } = view;
   const shade = roleColorOrNull(role.color);
   const email = useRoleEmail(role, data.canManage);
-  // Nothing else about the President's role changes here, but whoever holds it
-  // sets its email.
-  const changesEmail = view.wildcard
-    ? data.canManage && data.reach.wildcard
-    : view.editable;
   return (
     <Plate
       color={data.hues.get(role.id) ?? UNCOLORED}
@@ -92,7 +87,7 @@ export function RolePlate({
           role={role}
           kept={email}
           isOffline={isOffline}
-          mayChange={changesEmail}
+          mayChange={view.emailEditable}
           lockedReason={lockedReason}
         />
       ) : null}

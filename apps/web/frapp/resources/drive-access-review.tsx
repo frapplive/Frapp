@@ -50,13 +50,13 @@ export function DriveAccessReview({
 }) {
   const { isOffline } = useNetwork();
   const review = useDriveAccessReview({ tell, onTurnedOn: onDone });
-  const { error, rows, turnOn } = review;
-  if (error) {
+  const { failure, progress, rows, turnOn } = review;
+  if (failure) {
     return frame(
       null,
       <ErrorCard
         title={WORDS.failed}
-        body={error === WORDS.failed ? null : error}
+        body={failure.reason}
         onRetry={review.retry}
         retrying={review.retrying}
       />,
@@ -69,13 +69,15 @@ export function DriveAccessReview({
       variant="main"
       pending={turnOn.busy}
       disabled={!turnOn.ready}
-      unmet={isOffline ? OFFLINE_WORD : undefined}
+      unmet={
+        isOffline ? OFFLINE_WORD : (!turnOn.ready && progress.line) || undefined
+      }
       onClick={turnOn.press}
     />,
     rows ? (
       <Lists rows={rows} search={review.search} faces={review.faces} />
     ) : (
-      <Reading progress={review.progress} />
+      <Reading progress={progress} />
     ),
   );
 }

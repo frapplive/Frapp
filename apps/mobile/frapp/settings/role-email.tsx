@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { TieredRole } from "@repo/hooks/role-tiers";
-import type { RolesPageData } from "@repo/hooks/roles-page";
 import {
   ROLE_EMAIL_WORDS as WORDS,
   useRemoveRoleEmail,
@@ -29,13 +28,11 @@ const tell = tellAs("role-email: line");
  * set. Web's is `apps/web/frapp/settings/role-email.tsx`.
  */
 export function RoleEmail({
-  data,
   role,
   view,
   kept: { email, notGoogle },
   isOffline,
 }: {
-  data: RolesPageData;
   role: TieredRole;
   view: RoleView;
   kept: ReturnType<typeof useRoleEmail>;
@@ -58,9 +55,7 @@ export function RoleEmail({
     setTyping(title);
   };
 
-  const mayChange =
-    view.editable || (data.canManage && view.wildcard && data.reach.wildcard);
-  if (!mayChange) {
+  if (!view.emailEditable) {
     return (
       <PlateRow
         label={WORDS.label}
