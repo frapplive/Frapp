@@ -10,13 +10,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { opensThread } from "@repo/chat-core/message-actions";
 import { normalizeRow } from "@repo/chat-core/types";
-import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CONVERSATION_MENU_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
 import { MessageRow, type RowKit } from "./message-row";
 import { pointAtRows } from "@/tests/message-rows";
 import {
-  paneNamed,
+  paneName,
   paneParams,
-  sidePaneFor,
+  panesNamed,
+  panesOpen,
   useMembersShown,
   withMessage,
   withThread,
@@ -48,79 +54,75 @@ describe("withMessage", () => {
   });
 });
 
-describe("sidePaneFor", () => {
-  it("opens the pane asked for from the header, over Members", () => {
-    for (const asked of ["search", "pinned", "details"] as const) {
+describe("panesOpen", () => {
+  const MEMBERS = { kind: "members" as const };
+  const THREAD = { kind: "thread" as const, rootId: "m1" };
+
+  it("opens the pane asked for from the header, in place of Members", () => {
+    for (const kind of ["search", "pinned", "details"] as const) {
       expect(
-        sidePaneFor({
+        panesOpen({
           ...OPEN,
           threadId: null,
           membersShown: true,
-          asked: { kind: asked },
+          asked: [{ kind }],
         }),
-      ).toEqual({ kind: asked });
+      ).toEqual([{ kind }]);
     }
   });
 
-  it("lets a thread take the pane from a search, and gives it back when the thread closes", () => {
-    const search = {
-      ...OPEN,
-      membersShown: true,
-      asked: { kind: "search" as const },
-    };
-    expect(sidePaneFor({ ...search, threadId: "m1" })).toEqual({
-      kind: "thread",
-      rootId: "m1",
-    });
-    expect(sidePaneFor({ ...search, threadId: null })).toEqual({
-      kind: "search",
-    });
+  it("stands a thread over the pane it was opened from, and not over Members", () => {
+    const shown = { ...OPEN, membersShown: true };
+    const search = { kind: "search" as const };
+    expect(panesOpen({ ...shown, asked: [search], threadId: "m1" })).toEqual([
+      search,
+      THREAD,
+    ]);
+    expect(panesOpen({ ...shown, threadId: "m1" })).toEqual([THREAD]);
   });
 
-  it("opens the thread the address names, over Members", () => {
+  it("stands what a card in a thread opened over the thread", () => {
+    const form = { kind: "form" as const, messageId: "m2" };
     expect(
-      sidePaneFor({ ...OPEN, threadId: "m1", membersShown: true }),
-    ).toEqual({ kind: "thread", rootId: "m1" });
+      panesOpen({ ...OPEN, threadId: "m1", membersShown: true, asked: [form] }),
+    ).toEqual([THREAD, form]);
   });
 
   it("opens Members where the member left them shown, and nothing else", () => {
-    expect(
-      sidePaneFor({ ...OPEN, threadId: null, membersShown: true }),
-    ).toEqual({ kind: "members" });
-    expect(
-      sidePaneFor({ ...OPEN, threadId: null, membersShown: false }),
-    ).toBeNull();
+    expect(panesOpen({ ...OPEN, threadId: null, membersShown: true })).toEqual([
+      MEMBERS,
+    ]);
+    expect(panesOpen({ ...OPEN, threadId: null, membersShown: false })).toEqual(
+      [],
+    );
   });
 
   it("opens no thread where the conversation has none, whatever the address says", () => {
     // A one-to-one conversation, or the audit log (`allowsThreads`).
-    expect(
-      sidePaneFor({
-        threads: false,
-        hasMembers: false,
-        threadId: "m1",
-        membersShown: true,
-      }),
-    ).toBeNull();
-    expect(
-      sidePaneFor({
-        threads: false,
-        hasMembers: true,
-        threadId: "m1",
-        membersShown: true,
-      }),
-    ).toEqual({ kind: "members" });
+    const none = { threads: false, threadId: "m1", membersShown: true };
+    expect(panesOpen({ ...none, hasMembers: false })).toEqual([]);
+    expect(panesOpen({ ...none, hasMembers: true })).toEqual([MEMBERS]);
   });
 
   it("has no Members in a one-to-one conversation", () => {
     expect(
-      sidePaneFor({
+      panesOpen({
         threads: false,
         hasMembers: false,
         threadId: null,
         membersShown: true,
       }),
-    ).toBeNull();
+    ).toEqual([]);
+  });
+});
+
+describe("paneName", () => {
+  it("calls a group's members its people, as their own pane does", () => {
+    const pane = { kind: "members" as const };
+    expect(paneName(pane, { group: true })).toBe(
+      CONVERSATION_MENU_WORDS.people,
+    );
+    expect(paneName(pane, { group: false })).toBe(SIDE_PANE_WORDS.members);
   });
 });
 
@@ -128,30 +130,30 @@ const CHANNEL = { channel: true, members: true, between: false };
 const ONE_TO_ONE = { channel: false, members: false, between: false };
 const BETWEEN = { channel: false, members: true, between: true };
 const named = (query: string, has = CHANNEL) =>
-  paneNamed(new URLSearchParams(query), has)?.kind ?? null;
+  panesNamed(new URLSearchParams(query), has).map(({ kind }) => kind);
 
-describe("paneNamed", () => {
+describe("panesNamed", () => {
   it("searches a direct conversation and lists its pins, but it has no details", () => {
-    expect(named("pane=search", ONE_TO_ONE)).toBe("search");
-    expect(named("pane=pinned", ONE_TO_ONE)).toBe("pinned");
-    expect(named("pane=details", ONE_TO_ONE)).toBeNull();
-    expect(named("pane=details&item=links", ONE_TO_ONE)).toBeNull();
-    expect(named("pane=members", ONE_TO_ONE)).toBeNull();
+    expect(named("pane=search", ONE_TO_ONE)).toEqual(["search"]);
+    expect(named("pane=pinned", ONE_TO_ONE)).toEqual(["pinned"]);
+    expect(named("pane=details", ONE_TO_ONE)).toEqual([]);
+    expect(named("pane=details&item=links", ONE_TO_ONE)).toEqual([]);
+    expect(named("pane=members", ONE_TO_ONE)).toEqual([]);
   });
 
-  it("opens the details' own lists in a channel (#7590)", () => {
-    expect(named("pane=details")).toBe("details");
-    expect(named("pane=details&item=links")).toBe("links");
-    expect(named("pane=details&item=members")).toBe("members");
+  it("opens the details' own lists over them in a channel (#7590)", () => {
+    expect(named("pane=details")).toEqual(["details"]);
+    expect(named("pane=details&item=links")).toEqual(["details", "links"]);
+    expect(named("pane=details&item=members")).toEqual(["details", "members"]);
   });
 
   it("has a search, a poll, forms and members between chapters, and no pins", () => {
     for (const pane of ["search", "poll", "members"]) {
-      expect(named(`pane=${pane}`, BETWEEN)).toBe(pane);
+      expect(named(`pane=${pane}`, BETWEEN)).toEqual([pane]);
     }
-    expect(named("pane=form&item=m1", BETWEEN)).toBe("form");
-    expect(named("pane=pinned", BETWEEN)).toBeNull();
-    expect(named("pane=task", BETWEEN)).toBeNull();
+    expect(named("pane=form&item=m1", BETWEEN)).toEqual(["form"]);
+    expect(named("pane=pinned", BETWEEN)).toEqual([]);
+    expect(named("pane=task", BETWEEN)).toEqual([]);
   });
 
   it("finds what a card filled in again, and nothing for one it never did", () => {
@@ -159,10 +161,10 @@ describe("paneNamed", () => {
     const params = paneParams({ kind: "suggested-task", form });
     expect(params).toEqual({ pane: "suggested-task", item: "s1" });
     expect(
-      paneNamed(new URLSearchParams("pane=suggested-task&item=s1"), CHANNEL),
-    ).toEqual({ kind: "suggested-task", form });
-    expect(named("pane=suggested-task&item=s2")).toBeNull();
-    expect(named("pane=schedule&item=s1")).toBeNull();
+      panesNamed(new URLSearchParams("pane=suggested-task&item=s1"), CHANNEL),
+    ).toEqual([{ kind: "suggested-task", form }]);
+    expect(named("pane=suggested-task&item=s2")).toEqual([]);
+    expect(named("pane=schedule&item=s1")).toEqual([]);
   });
 });
 

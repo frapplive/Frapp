@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ComponentType, type ReactNode } from "react";
 import {
   act,
   cleanup,
@@ -32,6 +32,7 @@ import type { ConversationChecks } from "./conversation-checks";
 import type { RowKit } from "./message-row";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Timeline } from "./timeline";
+import { Pane } from "../ui/pane";
 
 /**
  * The conversation's list and today's "New" line (`useNewMessages`, #6052):
@@ -147,6 +148,7 @@ const MARK: NewMessagesMark = {
 function draw(
   messages: ChatMessage[],
   overrides: Partial<Parameters<typeof Timeline>[0]> = {},
+  wrapper?: ComponentType<{ children: ReactNode }>,
 ) {
   const loadOlder = vi.fn();
   const timeline = (extra: Partial<Parameters<typeof Timeline>[0]> = {}) => (
@@ -171,7 +173,7 @@ function draw(
       {...extra}
     />
   );
-  const view = render(timeline());
+  const view = render(timeline(), { wrapper });
   return {
     loadOlder,
     /** Draws it again with other props, as the conversation would. */
@@ -268,6 +270,18 @@ describe("Timeline's New line", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
     expect(rowUnderNewLine()).toContain("words of b");
     expect(loadOlder).not.toHaveBeenCalled();
+  });
+});
+
+describe("the edge Timeline's messages keep", () => {
+  it.each([
+    ["fill", "fr:px-pane-pad"],
+    ["side", "fr:px-side-pane-pad"],
+  ] as const)("is the title's, in a %s pane", (paneWidth, edge) => {
+    draw([message("a", "10:00")], { mark: null }, ({ children }) => (
+      <Pane width={paneWidth}>{children}</Pane>
+    ));
+    expect(screen.getByRole("list").parentElement).toHaveClass(edge);
   });
 });
 
@@ -378,7 +392,9 @@ describe("a pane that changes width under the messages", () => {
     pane.top = 0;
     const proto = HTMLElement.prototype;
     vi.spyOn(proto, "clientWidth", "get").mockImplementation(() => pane.width);
-    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(VIEW);
+    vi.spyOn(proto, "clientHeight", "get").mockImplementation(() =>
+      pane.width > 0 ? VIEW : 0,
+    );
     vi.spyOn(proto, "scrollHeight", "get").mockImplementation(
       () => COUNT * rowHeight(),
     );
@@ -460,9 +476,18 @@ describe("a pane that changes width under the messages", () => {
   it("keeps it while the conversation is out of sight", () => {
     pane.top = 630;
     fireEvent.scroll(scroller());
-    pane.width = 0;
-    act(() => resized());
+    // At no size the browser takes it to its top, and it hears that too.
+    wrapAt(0, 0);
     wrapAt(364, 0);
+    expect(atTop()).toBe(10.5);
+    expect(jumpPill()).not.toBeNull();
+  });
+
+  it("keeps it as it is shown again at the width it had, where the browser moved it", () => {
+    pane.top = 630;
+    fireEvent.scroll(scroller());
+    wrapAt(0, 0);
+    wrapAt(720, 1400);
     expect(atTop()).toBe(10.5);
   });
 });
@@ -613,6 +638,7 @@ describe("a scroll (#9145)", () => {
     const box = (top: number) =>
       ({ top, height: 100, bottom: top + 100 }) as DOMRect;
     list.getBoundingClientRect = () => box(0);
+    Object.defineProperty(list, "clientHeight", { value: 100 });
     list.querySelectorAll<HTMLElement>("[data-row-index]").forEach((row, n) => {
       row.getBoundingClientRect = () => box(n * 100 - list.scrollTop);
     });

@@ -40,6 +40,7 @@ export function InSidePane({
         place={over ? "over" : "beside"}
         heading={heading}
         onClose={onClose}
+        top
       >
         {children}
       </SidePaneFrame>

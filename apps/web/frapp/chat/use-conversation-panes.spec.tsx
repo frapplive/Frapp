@@ -18,12 +18,17 @@ const page = vi.hoisted(() => ({
   /** What the shell says of the page, over a wide window's middle. */
   frame: {} as object,
   overAPage: false,
+  /** What is open over the page was found by its search. */
+  showsResult: false,
   panelOpen: false,
   cleared: 0,
   shellClosed: 0,
   closed: [] as string[][],
-  /** Each move, as a step in history or in the last one's place. */
-  moved: [] as ("push" | "replace")[],
+  /**
+   * Each move: a step in history, one in the last one's place, or one in the
+   * place of every step a pane here had taken.
+   */
+  moved: [] as ("push" | "replace" | "instead")[],
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => page.params }));
 vi.mock("../shell/use-address", () => {
@@ -44,13 +49,26 @@ vi.mock("../shell/use-address", () => {
     now: () => `/chat?${page.params}`,
     push: moves("push"),
     replace: moves("replace"),
+    instead: (
+      changes: Record<string, string | null>,
+      names: readonly string[],
+    ) => {
+      page.moved.push("instead");
+      set({
+        ...Object.fromEntries(names.map((name) => [name, null])),
+        ...changes,
+      });
+    },
     close: (names: readonly string[]) => {
       page.closed.push([...names]);
       set(Object.fromEntries(names.map((name) => [name, null])));
     },
     consume: (name: string) => set({ [name]: null }),
   };
-  return { useAddress: () => address };
+  return {
+    useAddress: () => address,
+    useShowsResult: () => page.showsResult,
+  };
 });
 vi.mock("@repo/ui/web/window-form", () => ({
   useWholeWindowForm: () => page.form,
@@ -151,6 +169,7 @@ beforeEach(() => {
   page.form = "wide";
   page.frame = {};
   page.overAPage = false;
+  page.showsResult = false;
   page.cleared = 0;
   page.shellClosed = 0;
   page.panelOpen = false;
@@ -187,10 +206,10 @@ describe("Members", () => {
   it("remembers being closed in a wide window's channel alone", () => {
     const group = open(GROUP);
     expect(group.after((panes) => panes.showMembers())).toBe("members");
-    expect(group.after((panes) => panes.closeMembers())).toBeNull();
+    expect(group.after((panes) => panes.closeSide())).toBeNull();
     expect(open().kind()).toBe("members");
     const channel = open();
-    expect(channel.after((panes) => panes.closeMembers())).toBeNull();
+    expect(channel.after((panes) => panes.closeSide())).toBeNull();
     expect(open().kind()).toBeNull();
   });
 
@@ -213,8 +232,24 @@ describe("a pane from the header", () => {
     expect(page.shellClosed).toBe(1);
     expect(channel.after((panes) => panes.toggle("pinned"))).toBe("pinned");
     // One step to go Back over, whichever of them is open.
-    expect(page.moved).toEqual(["push", "replace"]);
+    expect(page.moved).toEqual(["push", "instead"]);
     expect(channel.after((panes) => panes.toggle("pinned"))).toBe("members");
+  });
+
+  it("takes the place of all that is open, however many were opened over each other", () => {
+    const channel = open();
+    channel.after((panes) => panes.toggle("details"));
+    channel.after((panes) => panes.openFromDetails("links"));
+    channel.after((panes) => panes.toggle("pinned"));
+    expect(page.moved).toEqual(["push", "push", "instead"]);
+    expect(page.params.toString()).toBe("pane=pinned");
+    expect(channel.now().drawn).toMatchObject([
+      { pane: { kind: "pinned" }, back: null },
+    ]);
+    page.params = new URLSearchParams("thread=m1&message=m2&pane=form&item=m3");
+    channel.after((panes) => panes.toggle("search"));
+    expect(page.params.toString()).toBe("pane=search");
+    expect(channel.after((panes) => panes.closeSide())).toBe("members");
   });
 
   it("takes the place of a thread, whose reply leaves the address with it", () => {
@@ -230,13 +265,19 @@ describe("a pane from the header", () => {
     channel.after((panes) => panes.toggle("search"));
     expect(channel.after((panes) => panes.openThread(MESSAGE))).toBe("thread");
     expect(channel.after((panes) => panes.closeSide())).toBe("search");
+    channel.after((panes) => panes.openThread(MESSAGE));
+    // Its arrow says what it goes back to, which every way out of it does.
+    expect(channel.now().drawn).toMatchObject([
+      { pane: { kind: "search" }, place: "hidden" },
+      { pane: { kind: "thread" }, back: { to: SIDE_PANE_WORDS.search } },
+    ]);
     channel.after((panes) => panes.openForm(MESSAGE, "fill"));
     channel.after((panes) => panes.openThread(MESSAGE));
     expect(channel.after((panes) => panes.closeSide())).toBe("members");
   });
 });
 
-describe("a pane that took another's place", () => {
+describe("a pane opened over another", () => {
   it("goes back to the details it was opened from", () => {
     const channel = open();
     channel.after((panes) => panes.toggle("details"));
@@ -254,12 +295,13 @@ describe("a pane that took another's place", () => {
     channel.after((panes) => panes.openFromDetails("members"));
     expect(channel.after(back)).toBe("details");
     channel.after((panes) => panes.openFromDetails("links"));
-    // Its X closes both.
+    // Its X takes it off them too, and theirs closes them.
+    expect(channel.after((panes) => panes.closeSide())).toBe("details");
     channel.after((panes) => panes.closeSide());
     expect(channel.now().drawn).toMatchObject([{ pane: { kind: "members" } }]);
   });
 
-  it("goes back to the thread whose card opened it, and closes with it", () => {
+  it("goes back to the thread whose card opened it", () => {
     page.params = new URLSearchParams("thread=m1");
     const channel = open();
     expect(
@@ -275,6 +317,7 @@ describe("a pane that took another's place", () => {
       "thread",
     );
     channel.after((panes) => panes.openFormInThread(MESSAGE, "fill"));
+    expect(channel.after((panes) => panes.closeSide())).toBe("thread");
     expect(channel.after((panes) => panes.closeSide())).toBe("members");
     expect(page.params.toString()).toBe("");
   });
@@ -345,6 +388,20 @@ describe("something opened from the conversation", () => {
     page.frame = at;
   };
 
+  it("gives the conversation the middle for a message in it, with the search at its side", () => {
+    const channel = open();
+    channel.after((panes) => panes.toggle("search"));
+    page.showsResult = true;
+    atItsSide({ spot: "side", aside: true, room: false });
+    channel.after(() => undefined);
+    channel.after((panes) => panes.goToUnder("m7"));
+    expect(page.cleared).toBe(1);
+    expect(page.params.toString()).toBe("pane=search&message=m7");
+    page.showsResult = false;
+    atItsSide({});
+    expect(channel.after(() => undefined)).toBe("search");
+  });
+
   it("hides the pane beside it, which is back when that closes", () => {
     const channel = open();
     channel.after((panes) => panes.toggle("search"));
@@ -370,7 +427,7 @@ describe("something opened from the conversation", () => {
     expect(channel.after(() => undefined)).toBeNull();
     atItsSide({});
     channel.after(() => undefined);
-    channel.after((panes) => panes.keepSearch());
+    page.showsResult = true;
     atItsSide({ spot: "side", aside: true, room: false });
     expect(channel.after(() => undefined)).toBe("search");
     expect(channel.now().quiet).toBe(true);
@@ -423,7 +480,7 @@ describe("the pane Escape leaves", () => {
 
   it("is not one beside a conversation at the side, or under the shell's panel", () => {
     const channel = open();
-    channel.after((panes) => panes.keepSearch());
+    page.showsResult = true;
     channel.after((panes) => panes.toggle("search"));
     page.frame = { spot: "side", aside: true, room: false };
     channel.after(() => undefined);
@@ -472,7 +529,7 @@ describe("a narrow window", () => {
     expect(channel.after((panes) => panes.uncover())).toBeNull();
   });
 
-  it("goes to a message from a pane over it in one move, which gives its place back", () => {
+  it("goes to a message from a pane over it in a step, so Back is the pane again", () => {
     const wide = open();
     wide.after((panes) => panes.toggle("search"));
     expect(wide.after((panes) => panes.uncover())).toBe("search");
@@ -481,5 +538,6 @@ describe("a narrow window", () => {
     narrow.after((panes) => panes.toggle("search"));
     expect(narrow.after((panes) => panes.goToUnder("m7"))).toBeNull();
     expect(page.params.toString()).toBe("message=m7");
+    expect(page.moved.at(-1)).toBe("push");
   });
 });

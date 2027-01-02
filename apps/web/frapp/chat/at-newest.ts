@@ -4,6 +4,12 @@ import { firstBelow } from "./rows-in-view";
 /** How near its end a list still counts as reading the newest. */
 const AT_NEWEST_WITHIN = 80;
 
+/**
+ * Whether a list is on screen. One under another pane is laid out at no size:
+ * it reads as being at its end, and holds no place to keep.
+ */
+const isShown = (node: HTMLElement) => node.clientHeight > 0;
+
 /** How much of a list is below what shows. */
 const below = (node: HTMLElement) =>
   node.scrollHeight - node.scrollTop - node.clientHeight;
@@ -37,7 +43,8 @@ function topRowOf(node: HTMLElement): TopRow | null {
  * Every row wraps again when the pane changes width, and the browser moves the
  * list as it does. That is no one's scroll either, and it can be heard before
  * the size is: a list at its newest stays there, and one scrolled up keeps the
- * message at its top.
+ * message at its top. So does one that was under another pane, which the
+ * browser can move as it is shown again at the width it had.
  *
  * The caller owns the scrolling element: it reads each scroll (`onScroll`),
  * pins the list when what it holds changes (`pin`, while `isThere()`), and
@@ -47,8 +54,8 @@ export function useAtNewest() {
   const there = useRef(true);
   // Where the list was last put when it followed the newest.
   const pinnedTop = useRef<number | null>(null);
-  // The width the rows were last laid out at, and where a member who has
-  // scrolled up is among them.
+  // The width the rows were last laid out at, none while it is out of sight,
+  // and where a member who has scrolled up is among them.
   const width = useRef(0);
   const topRow = useRef<TopRow | null>(null);
 
@@ -75,8 +82,8 @@ export function useAtNewest() {
   const isThere = useCallback(() => there.current, []);
 
   /**
-   * Puts the list back where it was once its width has changed, and says
-   * whether it had. A pane out of sight has no width to go by.
+   * Puts the list back where it was once its width has changed, or it is
+   * shown again, and says whether it had.
    */
   const rewrapped = useCallback(
     (node: HTMLElement) => {
@@ -96,7 +103,7 @@ export function useAtNewest() {
 
   const onScroll = useCallback(
     (node: HTMLElement) => {
-      if (rewrapped(node)) return;
+      if (!isShown(node) || rewrapped(node)) return;
       const own =
         there.current &&
         pinnedTop.current !== null &&
@@ -120,10 +127,11 @@ export function useAtNewest() {
       const rows = node.firstElementChild;
       if (!rows || typeof ResizeObserver === "undefined") return undefined;
       const observer = new ResizeObserver(() => {
-        if (!rewrapped(node)) {
+        // Out of sight, what it last knew stands.
+        if (!isShown(node)) width.current = 0;
+        else if (!rewrapped(node)) {
           if (there.current) pin(node);
-          // Out of sight it has no rows to read: what it last knew stands.
-          else topRow.current = topRowOf(node) ?? topRow.current;
+          else topRow.current = topRowOf(node);
         }
         after?.();
       });

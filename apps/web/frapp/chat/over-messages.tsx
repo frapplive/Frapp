@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { cn } from "../ui/cn";
+import { usePaneEdge } from "../ui/pane";
 
 /**
  * Where a notice floats over the top of the messages, so nothing moves as it
@@ -13,12 +15,16 @@ export function OverMessages({
   role?: "status";
   children: ReactNode;
 }) {
+  const edgeClass = usePaneEdge();
   return (
     <div className="fr:relative fr:z-sticky">
       <div
         role={role}
         aria-live="polite"
-        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad fr:*:pointer-events-auto"
+        className={cn(
+          "fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:*:pointer-events-auto",
+          edgeClass,
+        )}
       >
         {children}
       </div>

@@ -69,15 +69,17 @@ export function ConversationPaneFrame({
   "aria-label"?: string;
 }) {
   const frame = usePaneFrame();
+  const side = frame?.spot === "side";
   return (
     <Pane {...pane}>
       {frame?.back || frame?.onClose ? (
         <PaneHeader
           title={LOADING_WORDS.label}
+          arrow={back}
           titleMark={<SkeletonLine width="short" />}
         />
       ) : (
-        <div className="fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-3 fr:px-pane-pad">
+        <div className="fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-pane-pad">
           {back ? <PaneBack {...back} /> : null}
           <SkeletonLine width="short" />
         </div>
@@ -85,12 +87,16 @@ export function ConversationPaneFrame({
       <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
         <ChatBackground background={background} />
         <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
-          <ConversationSkeleton density={density} />
+          <ConversationSkeleton density={density} side={side} />
         </div>
       </div>
       <div
         aria-hidden="true"
-        className={cn("fr:shrink-0", COMPOSER_PLACE_CLASS)}
+        className={cn(
+          "fr:shrink-0",
+          paneEdgeClass(side ? "side" : "fill"),
+          COMPOSER_PLACE_CLASS,
+        )}
       >
         <div className={COMPOSER_BOX_CLASS} />
       </div>

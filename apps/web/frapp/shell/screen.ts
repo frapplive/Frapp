@@ -29,6 +29,11 @@ export type Screen = {
   /** In the middle alone: the page at its side was closed. */
   alone?: boolean;
   /**
+   * It was found by a search the page it is over has open, which stands at its
+   * side in place of that page.
+   */
+  result?: boolean;
+  /**
    * What its arrow goes back to, when that isn't the page it is over: the
    * record it took the pane from, or Settings, from a place too.
    */
@@ -185,11 +190,17 @@ function trimmed(screen: Screen, left = DEEPEST): Screen {
 const sizeFor = (
   record: OpenRecord,
   at: OpensAt | undefined,
-): Pick<Screen, "size" | "alone"> => {
+): Pick<Screen, "size" | "alone" | "result"> => {
   const where = at ?? record.at ?? "middle";
-  return where === "alone"
-    ? { size: "middle", alone: true }
-    : { size: where, alone: undefined };
+  const plain = { alone: undefined, result: undefined };
+  switch (where) {
+    case "alone":
+      return { ...plain, size: "middle", alone: true };
+    case "result":
+      return { ...plain, size: "middle", result: true };
+    default:
+      return { ...plain, size: where };
+  }
 };
 
 /** What a press shows, and how it joins the browser's history. */

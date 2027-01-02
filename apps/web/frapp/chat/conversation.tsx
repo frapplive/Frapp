@@ -90,6 +90,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { OnBackground } from "@repo/ui/web/message-words";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import type { MenuEntry } from "@repo/ui/web/menu";
+import { cn } from "../ui/cn";
 import { Pane } from "../ui/pane";
 import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -141,6 +142,7 @@ import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import { TaskBesideContext } from "../ask/task-beside";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
@@ -872,6 +874,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const heading = direct ? title : `# ${title}`;
   // What it opened beside itself last is what Escape leaves.
   const frame = usePaneFrame();
+  const edgeClass = useSidePaneEdge();
   const escapesSide = panes.top && !meetingOver;
   const ownFrame = useMemo(
     () => (frame && escapesSide ? { ...frame, top: false } : frame),
@@ -934,7 +937,12 @@ function OpenConversation({ channel, back }: ConversationProps) {
             <OnBackground.Provider value={background !== null}>
               <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
                 {chat.loadError && chat.messages.length === 0 ? (
-                  <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
+                  <div
+                    className={cn(
+                      "fr:flex fr:flex-1 fr:items-center fr:justify-center",
+                      edgeClass,
+                    )}
+                  >
                     <ErrorCard
                       title={CHANNEL_VIEW_WORDS.failed}
                       error={chat.loadError}
@@ -948,9 +956,17 @@ function OpenConversation({ channel, back }: ConversationProps) {
                 ) : peopleComing ||
                   (chat.isLoading && chat.messages.length === 0) ||
                   (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-                  <ConversationSkeleton density={density} />
+                  <ConversationSkeleton
+                    density={density}
+                    side={frame?.spot === "side"}
+                  />
                 ) : rows.length === 0 && thread.heldCount === 0 ? (
-                  <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:px-pane-pad fr:pb-4">
+                  <div
+                    className={cn(
+                      "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:pb-4",
+                      edgeClass,
+                    )}
+                  >
                     <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
                     {/* Someone writing the first message still shows. */}
                     {typing}

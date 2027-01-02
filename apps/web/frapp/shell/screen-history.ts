@@ -14,6 +14,7 @@ import {
   screenIn,
   stepped,
   toPlace,
+  underWindow,
   withAddressIn,
   withNames,
   without,
@@ -248,6 +249,62 @@ function openInstead(base: Screen, to: Screen): void {
   }
   arriving = () => push(to);
   window.history.go(at - entries.length);
+}
+
+/**
+ * Opens `href`, the page in the pane `key` with something else of its own open
+ * (a conversation's search for its pinned messages), in the place of all it
+ * had open, which is what `closed` takes off its address. A thing that stood
+ * at the page's side goes too. Back is then the page with none of them, as the
+ * new one's arrow is. From a link there may be no such entry, and it takes the
+ * place of the first of them.
+ */
+export function openInPlaceOf(
+  key: string | null,
+  href: string,
+  closed: AddressChanges,
+): void {
+  const now = named();
+  const pane = (key === null ? null : screenIn(now, key)) ?? now;
+  const front = underWindow(now);
+  const clears = pane !== front && front.size === "side";
+  const shows = (address: string): Screen =>
+    clears
+      ? { ...pane, address }
+      : withAddressIn(now, paneKeyOf(pane), address);
+  const to = shows(addressWith(href, {}));
+  const base = entryOf(shows(addressWith(pane.address, closed)));
+  // Which of an entry's two addresses is the page's.
+  const at = clears || pane === now ? 0 : 1;
+  const isBase = (entry: Entry) => sameEntry(entry, base);
+  const isOpen = (entry: Entry | undefined) => {
+    const address = entry?.[at];
+    if (!entry || !address || isBase(entry)) return false;
+    const bare: Entry = [...entry];
+    bare[at] = addressWith(address, closed);
+    return isBase(bare);
+  };
+  const entries = under();
+  const own = clears
+    ? lastUnder(entries, (entry) => isBase(entry) || isOpen(entry))
+    : -1;
+  // The first of the entries `to` takes the place of.
+  let first = own === -1 ? entries.length : own + 1;
+  while (isOpen(entries[first - 1])) first -= 1;
+  const steps = entries.length - first;
+  if (steps === 0) {
+    replace(to);
+    cameBack = false;
+    changed();
+    return;
+  }
+  const based = first > 0 && isBase(entries[first - 1]!);
+  arriving = () => {
+    if (based) push(to);
+    else replace(to);
+    cameBack = false;
+  };
+  window.history.go(-(based ? steps + 1 : steps));
 }
 
 /** Whether the window has room for one pane only, as the shell measures it. */

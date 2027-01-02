@@ -120,8 +120,7 @@ function SidePaneBody({
     }
     // Another conversation is read in the middle, at the message, and the
     // results stay here to go on to the next from.
-    panes.keepSearch();
-    open(chatDeepLink(hit), "middle");
+    open(chatDeepLink(hit), "result");
   };
   if (side.kind === "thread") {
     return (

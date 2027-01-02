@@ -18,6 +18,7 @@ import {
   lastAt,
   leave,
   moveTo,
+  openInPlaceOf,
   takeMiddle,
   wasCameBackTo,
 } from "./screen-history";
@@ -42,6 +43,12 @@ export type PageAddressMoves = {
   push: (changes: AddressChanges) => void;
   /** Moves through something in place: a day, a sort, a dead id dropped. */
   replace: (changes: AddressChanges) => void;
+  /**
+   * Opens something in the place of all the page has open of its own, which
+   * `names` are the parameters of, and of what is at the page's side: however
+   * many steps those were, Back goes to the page with none of them.
+   */
+  instead: (changes: AddressChanges, names: readonly string[]) => void;
   /**
    * Closes something: the address without `names`, going Back to it when
    * this tab opened it from there, so Forward opens it again.
@@ -78,6 +85,9 @@ export type PageAddressMoves = {
   takeMiddle: () => void;
 };
 
+const without = (names: readonly string[]): AddressChanges =>
+  Object.fromEntries(names.map((name) => [name, null]));
+
 function movesOf(key: string | null): PageAddressMoves {
   const now = () => addressIn(key);
   const to = (changes: AddressChanges) => addressWith(now(), changes);
@@ -87,8 +97,9 @@ function movesOf(key: string | null): PageAddressMoves {
     now,
     push: (changes) => moveTo(to(changes), { key, mode: "push" }),
     replace,
-    close: (names) =>
-      closeIn(key, Object.fromEntries(names.map((name) => [name, null]))),
+    instead: (changes, names) =>
+      openInPlaceOf(key, to({ ...without(names), ...changes }), without(names)),
+    close: (names) => closeIn(key, without(names)),
     closeTo: (href, or) => closeAt(key, addressWith(href, {}), or),
     lastAt: (is) => lastAt(key, is),
     consume: (name, expected) => {
@@ -135,6 +146,15 @@ export function useOpenedOver(): string | null {
     return here && !here.alone ? (here.over?.address ?? null) : null;
   });
   return over;
+}
+
+/**
+ * Whether what is open over a page was found by the search the page has open
+ * (`OpensAt`), which then stands at its side.
+ */
+export function useShowsResult(): boolean {
+  const screen = useContext(ScreenContext);
+  return screen !== null && underWindow(screen).result === true;
 }
 
 /** The record a form changes, where that is what is open. */

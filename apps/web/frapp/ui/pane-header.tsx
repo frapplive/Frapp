@@ -95,7 +95,9 @@ import { Symbol } from "@repo/ui/web/symbol";
  *
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
- * line, drawn by the page (R3Task). The way back to where the page was opened
+ * line, drawn by the page (R3Task). One that keeps its own title, as a
+ * conversation opened from Messages' list does, passes `arrow` instead, drawn
+ * before it. The way back to where the page was opened
  * from, its expand and its X are the shell's (`PaneFrame`): a page passes
  * `back` only for a level of its own, and `onClose` only in a pane it opened
  * beside itself. The shell's arrow is the crumb for a page that draws its own
@@ -349,6 +351,11 @@ type PaneHeaderProps = {
   /** For a page under another: where back goes. Replaces the big title. */
   back?: { to: string; onBack: () => void };
   /**
+   * The same for one that keeps its title: an arrow before it. It takes the
+   * place of the shell's.
+   */
+  arrow?: { to: string; onBack: () => void };
+  /**
    * For a view inside a page: the page's name before the title, as the
    * first step of a path that goes back to it (R11History).
    */
@@ -378,6 +385,8 @@ type PaneHeaderProps = {
    * Profile, Paul 2026-12-14).
    */
   moreIsSettings?: { label: string };
+  /** What its "..." is called, where the title is too long to say again. */
+  moreSays?: string;
   /**
    * The one main action: a `NewButton`, or a main `Button` that names the
    * thing. An empty page draws its own instead (`EmptyPlace`).
@@ -426,6 +435,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     metaLinks = [],
     lead,
     back: ownBack,
+    arrow: ownArrow,
     path,
     word,
     views,
@@ -434,6 +444,7 @@ export function PaneHeader(given: PaneHeaderProps) {
     panes,
     more,
     moreIsSettings,
+    moreSays,
     action: pageAction,
     onClose: ownClose,
     compact: wantsCompact = false,
@@ -444,13 +455,13 @@ export function PaneHeader(given: PaneHeaderProps) {
   const compact = wantsCompact || frame?.spot === "side";
   const framed = frame?.back;
   const out =
-    framed && !ownBack
+    framed && !ownBack && !ownArrow
       ? { to: framed.to, onBack: () => onLeave(framed.onBack, "back") }
       : undefined;
   // A page that draws its own name has the arrow say where it goes. Any other
   // keeps its name, and the arrow before it says so on hover.
   const back = ownBack ?? (titleHidden ? out : undefined);
-  const arrow = titleHidden ? undefined : out;
+  const arrow = ownArrow ?? (titleHidden ? undefined : out);
   const framedClose = frame?.onClose;
   const onClose =
     ownClose ?? (framedClose ? () => onLeave(framedClose, "close") : undefined);
@@ -542,7 +553,7 @@ export function PaneHeader(given: PaneHeaderProps) {
 
   const moreMenu = moreEntries ? (
     <MoreMenu
-      label={moreIsSettings?.label ?? moreLabel(title)}
+      label={moreIsSettings?.label ?? moreSays ?? moreLabel(title)}
       entries={moreEntries}
       symbol={moreIsSettings ? "settings" : "more"}
     />
@@ -873,8 +884,9 @@ export function PaneHeader(given: PaneHeaderProps) {
 }
 
 /**
- * A pane's back arrow, starting on its edge. A header draws it for `back`;
- * a pane that keeps its own title beside it passes it as `lead`.
+ * A pane's back arrow, starting on its edge. A header draws its own for
+ * `back` and `arrow`; this is for what stands in for one while it loads, and
+ * for a list beside its page, which passes it as `lead`.
  */
 export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
   return (
