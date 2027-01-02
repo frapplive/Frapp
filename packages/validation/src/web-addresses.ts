@@ -25,9 +25,8 @@ import { isOnOneOfOrigins } from "./native-app";
  * editor, a Settings page, a named view). Typing, filter chips, menus and
  * dialogs are never in the address.
  *
- * The parameter names live here, not in `apps/web`: the web's own names
- * (`EVENT_PARAM`, `TASKS_TASK_PARAM` and the rest) are read from here, and
- * the phone maps a web link to its own screen from the same rows
+ * The parameter names live here, not in `apps/web`: the web reads its own
+ * from here, and the phone maps a web link to its own screen from the same rows
  * (`apps/mobile/lib/links/web-address-link.ts`: a link tapped in a message,
  * and `app/+native-intent.tsx`, #6050), so a rename can't split the two apps.
  * The chat names stay `CHAT_LINK_*` (`./message-link`), which the phone
@@ -240,7 +239,7 @@ export function tasksWebHref(whose: "mine" | "given" | "chapter"): string {
 /** The Directory. */
 export const MEMBERS_LINK_PATH = "/members";
 
-/** `/members?member=<userId>`: a member's page beside the Directory. */
+/** `/members?member=<userId>`: someone's card, over the Directory from a link. */
 export function memberWebHref(userId: string): string {
   return `${MEMBERS_LINK_PATH}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
 }
@@ -273,7 +272,9 @@ export const DOCUMENTS_NO_FOLDER_PARAM_VALUE = " ";
 /**
  * Marks a page acts on once and then takes off the address with a replace,
  * so a reload or Back doesn't act again (§ Addresses, "One-shot marks").
- * `message` is chat's search jump, dropped once it lands.
+ * `message` is chat's search jump, dropped once it lands. `new` is such a mark
+ * on the phone; on web it stays for as long as its form is open, and a reload
+ * opens the form again.
  */
 export const ONE_SHOT_ADDRESS_PARAMS = {
   new: "new",
@@ -772,8 +773,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/activity",
         params: { [P.events.task]: "task" },
       },
-      // A posting: today's Activity, which hands it on to the new
-      // Calendar's Tasks with it held (`activityHandoff`, #7713).
+      // A posting: the old Activity, which the phone's flip map sends on to
+      // Tasks with it held (`activityArrival`, #7713).
       {
         when: [P.events.posting],
         pathname: "/activity",

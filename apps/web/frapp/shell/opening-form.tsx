@@ -26,16 +26,24 @@ export function OpeningForm({ heading }: { heading: string }) {
 }
 
 /**
- * What {@link useLeaveUnopened} is told once the suggestion a form is filled
- * in from was decided while it was open. Who decided it here has just been
- * told so where they pressed.
+ * Answers the suggestion a form is filled in from being decided while the
+ * form is open. Decided here, the form leaves: the member has just been told
+ * so where they pressed. Decided by someone else, that is said and the form
+ * stays, because the suggestion's row is gone and nothing else would open
+ * what was typed again.
  */
-export const leavesDecided = (decided: SuggestionDecided): string | boolean =>
-  decided === "elsewhere" ? LAST_YEAR_COPY.gone : decided === "here";
+export function useSuggestionAnswered(decided: SuggestionDecided): void {
+  useLeaveUnopened(decided === "here");
+  const elsewhere = decided === "elsewhere";
+  useEffect(() => {
+    if (!elsewhere) return;
+    errorToast({ line: LAST_YEAR_COPY.gone, track: "opening-form: decided" });
+  }, [elsewhere]);
+}
 
 /**
- * Leaves a form its address opened that can't open, or can't be made any
- * more, back to where it was opened from: `line` says why, and a viewer who may not use it is told
+ * Leaves a form its address opened that can't open, back to where it was
+ * opened from: a line says why, and a viewer who may not use it is told
  * nothing (`true`), as no button offered it.
  */
 export function useLeaveUnopened(cant: string | boolean | null): void {

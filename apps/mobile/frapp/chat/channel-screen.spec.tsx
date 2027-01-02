@@ -3,7 +3,7 @@ import {
   sharedDocumentCard,
   sharedEventCard,
 } from "@repo/hooks/composer-form-cards";
-import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageCard, receiveStagedCard } from "@repo/chat-core/staged-card";
 import { stageWords } from "@repo/chat-core/staged-words";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { minutesArrivalRoute } from "../resources/open-file";
@@ -947,7 +947,7 @@ import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
 import { resetLockedChannelsForTests } from "@repo/chat-core/density";
 import {
   stageForward,
-  takeStagedForward,
+  receiveStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
   CLOSE_SIGNUP_CONFIRM_BODY,
@@ -1133,8 +1133,8 @@ describe("a channel on the phone", () => {
     state.mergedInto = [];
     state.offline = false;
     state.house = undefined;
-    takeStagedForward("nowhere");
-    takeStagedCard("nowhere");
+    receiveStagedForward("nowhere", () => {})();
+    receiveStagedCard("nowhere", () => {})();
     state.setReminder.mockReset();
     state.background = {};
     state.chapterDefault = undefined;
@@ -3948,7 +3948,9 @@ describe("a channel on the phone", () => {
       expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
       expect(strip()).toHaveLength(0);
       expect(push()).not.toHaveBeenCalled();
-      expect(takeStagedForward("ch2")).toBeNull();
+      const box = vi.fn();
+      receiveStagedForward("ch2", box)();
+      expect(box).not.toHaveBeenCalled();
       expect(state.forwardSend).not.toHaveBeenCalled();
     });
 
@@ -3959,7 +3961,9 @@ describe("a channel on the phone", () => {
       act(() => blur());
       act(() => refocus());
       expect(strip()).toHaveLength(0);
-      expect(takeStagedForward("ch2")).toBeNull();
+      const box = vi.fn();
+      receiveStagedForward("ch2", box)();
+      expect(box).not.toHaveBeenCalled();
     });
 
     it("doesn't name the author of a copy the member's block list hides", async () => {
@@ -4069,7 +4073,9 @@ describe("a channel on the phone", () => {
       stageCard("ch2", BYLAWS());
       await draw();
       expect(screenText(tree!)).not.toContain("Bylaws");
-      expect(takeStagedCard("ch2")).toBeNull();
+      const box = vi.fn();
+      receiveStagedCard("ch2", box)();
+      expect(box).not.toHaveBeenCalled();
     });
 
     it("says how many here can't open a document", async () => {
@@ -4251,7 +4257,9 @@ describe("a channel on the phone", () => {
       const said = screenText(tree!);
       expect(said).toContain("Chapter");
       expect(said).toContain("Sunday, November 29 · 2 decisions · 1 task");
-      expect(takeStagedCard("ch1")).toBeNull();
+      const box = vi.fn();
+      receiveStagedCard("ch1", box)();
+      expect(box).not.toHaveBeenCalled();
     });
 
     it("open the minutes from their card", async () => {

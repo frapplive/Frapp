@@ -47,7 +47,7 @@ export type UploadRow<F> = {
 };
 
 /** A picked file, or one the app's own check refused before sending. */
-export type PickedUpload<F> = {
+type PickedUpload<F> = {
   name: string;
   file: F;
   /** The type or size check's words: the row shows refused at once. */

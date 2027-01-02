@@ -54,14 +54,13 @@ import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { leavesDecided, useLeaveUnopened } from "../shell/opening-form";
+import { useSuggestionAnswered } from "../shell/opening-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "@repo/ui/web/date-field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Face } from "@repo/ui/web/face";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
-import type { OwnPanePlace } from "../ui/pane-frame";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "@repo/ui/web/picker";
@@ -93,11 +92,7 @@ function useTaskFormKit(): TaskFormKit {
  * (`chat`). What it does is `useNewTaskForm`, which the phone's twin
  * (`apps/mobile/frapp/tasks/task-form-screen.tsx`) draws from too.
  */
-export function NewTaskPane({
-  back,
-  place,
-  ...options
-}: {
+export function NewTaskPane(options: {
   chat?: TaskFormChat;
   prefill?: Parameters<typeof taskFormDraftFrom>[0];
   /** A task's Duplicate (#7897): New task filled in from it. */
@@ -105,11 +100,9 @@ export function NewTaskPane({
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
 }) {
   const form = useNewTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} place={place} />;
+  return <TaskFormFrame form={form} />;
 }
 
 /** A suggested task as Change before creating opens it. */
@@ -137,9 +130,7 @@ export function SuggestionTaskPane({
   onCreated: () => void;
 }) {
   const accept = useAcceptAiSuggestion();
-  useLeaveUnopened(
-    !accept.isPending && !accept.isSuccess && leavesDecided(decided),
-  );
+  useSuggestionAnswered(accept.isPending || accept.isSuccess ? null : decided);
   const { suggestionId, assigneeIds, audience, due } = seed;
   const form = useSuggestionTaskForm(useTaskFormKit(), {
     seed: {
@@ -249,16 +240,12 @@ export function EditPostingPane({
  */
 function TaskFormFrame({
   form,
-  back,
-  place,
   inCard,
   openWho = false,
 }: {
   form: TaskFormModel;
   /** In a card's place (`FormPane`'s `inCard`). */
   inCard?: boolean;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
   /** The people picker starts open: a task's Reassign (#8003). */
   openWho?: boolean;
 }) {
@@ -293,8 +280,6 @@ function TaskFormFrame({
       pending={form.pending}
       onAction={written.act}
       onClose={form.onClose}
-      back={back}
-      place={place}
       inCard={inCard}
       restored={form.restored}
       onDiscard={form.onDiscard}

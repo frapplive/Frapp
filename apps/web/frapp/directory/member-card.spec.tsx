@@ -1123,6 +1123,20 @@ describe("MemberCard", () => {
       expect(state.toast).not.toHaveBeenCalled();
     });
 
+    it("closes on an old link to someone who left, and says so", async () => {
+      state.permissions = ["points:view_all"];
+      open({ rowFor: () => null });
+      act(() =>
+        moveTo(memberPointsAddress(COLE.user_id), { key: null, mode: "push" }),
+      );
+      await waitFor(() => expect(shown().address).toBe("/chat"));
+      expect(state.toast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          line: "This member isn't in the chapter anymore.",
+        }),
+      );
+    });
+
     it("opens the history when the leaderboard can't be read (#8216)", async () => {
       state.standingsFailed = true;
       state.memberPoints = LEDGER;

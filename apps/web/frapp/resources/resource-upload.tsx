@@ -325,12 +325,13 @@ function ResourceUploadPane({
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) =>
+              onChange={(value) => {
+                clearFailure(NOT_UPLOADED);
                 set({
                   folder: value === TOP_FOLDER_VALUE ? null : value,
                   gone: false,
-                })
-              }
+                });
+              }}
             />
           </div>
           {types.length > 0 ? (
@@ -344,11 +345,12 @@ function ResourceUploadPane({
                 disabled={queue.sending}
                 align="end"
                 options={documentTypeChoices(types)}
-                onChange={(value) =>
+                onChange={(value) => {
+                  clearFailure(NOT_UPLOADED);
                   set({
                     documentType: value === NO_DOCUMENT_TYPE ? null : value,
-                  })
-                }
+                  });
+                }}
               />
             </div>
           ) : null}

@@ -183,4 +183,30 @@ describe("This time last year on the phone (#7811)", () => {
     ]);
     expect(onLeave).toHaveBeenCalled();
   });
+
+  it("says someone else decided it, and leaves the form open with what was typed", async () => {
+    const onLeave = vi.fn();
+    const screen = () => (
+      <FrappUi>
+        <LastYearEventScreen
+          suggestionId="ly-event"
+          onLeave={onLeave}
+          onMade={vi.fn()}
+        />
+      </FrappUi>
+    );
+    const ready = { status: "ready", template: {}, made: state.made };
+    state.form = { ...ready, decided: null };
+    await act(async () => {
+      tree = create(screen());
+    });
+    expect(state.toasts).toEqual([]);
+    state.form = { ...ready, decided: "elsewhere" };
+    await act(async () => tree!.update(screen()));
+    expect(state.toasts).toEqual([
+      expect.objectContaining({ line: "That suggestion was already decided." }),
+    ]);
+    expect(screenText(tree!)).toContain("New event");
+    expect(onLeave).not.toHaveBeenCalled();
+  });
 });

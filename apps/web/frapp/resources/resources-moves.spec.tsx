@@ -824,6 +824,32 @@ describe("what was picked for Upload", () => {
       ),
     );
   });
+
+  it("takes down a failed run's Try again once the folder is changed, so the form's own sends them there", async () => {
+    state.confirmUpload.mockRejectedValueOnce(new Error("no"));
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"));
+    await press("button", "Upload 1 file");
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: "1 file not uploaded" }),
+      ),
+    );
+    const { track } = state.toast.mock.lastCall![0];
+    state.clearFailure.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: /^Folder/ }));
+    await userEvent.click(
+      screen.getByRole("option", { name: RESOURCES_WORDS.top }),
+    );
+    expect(state.clearFailure).toHaveBeenCalledExactlyOnceWith(track);
+    await press("button", "Try again");
+    await waitFor(() =>
+      expect(
+        state.confirmUpload.mock.calls.map(([file]) => file.folder),
+      ).toEqual(["House", undefined]),
+    );
+  });
 });
 
 describe("Upload, as its folder changes beside it", () => {

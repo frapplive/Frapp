@@ -58,12 +58,10 @@ export function useProfileOpening(
 }
 
 /**
- * What an address hands your Profile (3D7, #7439), on web
- * (`/profile?open=&new=`, `directory-page.tsx`) and the phone (the Profile
- * tab's route): the tab it opens, and the writes that keep the address
- * true to it. `read` gets a parameter's one value; `write` sets parameters
- * in place (`null` removes one): `useAddress` on web, `setParams` on
- * the phone.
+ * What the phone's Profile tab is handed from its route (3D7, #7439): the
+ * tab it opens, and the writes that keep the route true to it. `read` gets a
+ * parameter's one value; `write` sets parameters in place (`null` removes
+ * one), as the router's `setParams` does.
  */
 export function profileAddressProps(
   read: (name: string) => string | null,

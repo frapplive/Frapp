@@ -227,9 +227,8 @@ export function profileTabs(on: {
 
 /**
  * The doors an address opens your Profile on (`?open=` on web, the same
- * route parameter on the phone): today's `/points`, `/service` and `/study`
- * pages, which became panels of today's Profile with #5950 and are tabs of
- * the new one (3D7, #7439). Today's `standingHref` mints the same values.
+ * route parameter on the phone), where the old `/points`, `/service` and
+ * `/study` pages went (3D7, #7439).
  */
 const PROFILE_DOORS = ["points", "service", "study"] as const;
 export type ProfileDoor = (typeof PROFILE_DOORS)[number];

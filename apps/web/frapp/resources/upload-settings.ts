@@ -12,7 +12,11 @@ import {
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { clearFailure } from "@repo/ui/web/toast";
 
-/** Files that didn't go up, taken down as they are sent again. */
+/**
+ * Files that didn't go up. Taken down as they are sent again, and as the
+ * folder or the type changes: its Try again sends them as they were set when
+ * they failed, and the form's own as they are set.
+ */
 export const NOT_UPLOADED = "resource-upload: not uploaded";
 
 /** What is set for the files, and a Drive link not added yet. */

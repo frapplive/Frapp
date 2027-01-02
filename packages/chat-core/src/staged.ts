@@ -14,14 +14,7 @@ export function stagedFor<What>() {
   let staged: { channelId: string; what: What } | null = null;
   const boxes = new Map<string, Receive>();
 
-  /** What waits for `channelId`, handed over once. Anything else is dropped. */
-  const take = (channelId: string): What | null => {
-    const waiting = staged;
-    staged = null;
-    return waiting?.channelId === channelId ? waiting.what : null;
-  };
   return {
-    take,
     /** Hands it to `channelId`'s open box, or holds it until that opens. */
     stage: (channelId: string, what: What): void => {
       const receive = boxes.get(channelId);
@@ -29,13 +22,15 @@ export function stagedFor<What>() {
       receive?.(what);
     },
     /**
-     * Takes what is sent to `channelId`, now and while its box is open.
-     * Returns what to call as the box goes.
+     * Takes what is sent to `channelId`, now and while its box is open. What
+     * waited for another conversation is dropped. Returns what to call as the
+     * box goes.
      */
     receive: (channelId: string, receive: Receive): (() => void) => {
       boxes.set(channelId, receive);
-      const waiting = take(channelId);
-      if (waiting !== null) receive(waiting);
+      const waiting = staged;
+      staged = null;
+      if (waiting?.channelId === channelId) receive(waiting.what);
       return () => {
         if (boxes.get(channelId) === receive) boxes.delete(channelId);
       };

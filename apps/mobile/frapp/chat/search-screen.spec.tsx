@@ -282,9 +282,7 @@ describe("a search inside a conversation on the phone", () => {
     await draw();
     expect(
       pressables().some(
-        (node) =>
-          node.props.accessibilityLabel ===
-          `${SIDE_PANE_WORDS.date}, ${SIDE_PANE_WORDS.date}`,
+        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.date,
       ),
     ).toBe(true);
   });

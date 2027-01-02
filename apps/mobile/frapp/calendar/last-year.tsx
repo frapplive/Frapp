@@ -111,7 +111,9 @@ export function LastYearCard({
  * in from last year's event once it is read (`useLastYearEventForm`, which
  * web's form reads too), the screen's own frame and a skeleton until then.
  * Made, the suggestion records the new event and its screen opens. One no
- * longer waiting, or an event that can't be read, says so and goes back.
+ * longer waiting, or an event that can't be read, says so and goes back. One
+ * someone else decides while the form is open is said and the form stays:
+ * its card is gone, so nothing would open what was typed again.
  */
 export function LastYearEventScreen({
   suggestionId,
@@ -127,17 +129,17 @@ export function LastYearEventScreen({
   useEffect(() => {
     leave.current = onLeave;
   });
-  const failure =
-    form.status === "failed"
-      ? form.line
-      : form.status === "ready" && form.decided
-        ? LAST_YEAR_COPY.gone
-        : null;
+  const failure = form.status === "failed" ? form.line : null;
   useEffect(() => {
     if (!failure) return;
     errorToast({ line: failure, track: "last-year: failure" });
     leave.current();
   }, [failure]);
+  const decided = form.status === "ready" && form.decided === "elsewhere";
+  useEffect(() => {
+    if (!decided) return;
+    errorToast({ line: LAST_YEAR_COPY.gone, track: "last-year: decided" });
+  }, [decided]);
   if (form.status !== "ready") {
     return (
       <Screen bar={{ onBack: onLeave }} refreshable>
