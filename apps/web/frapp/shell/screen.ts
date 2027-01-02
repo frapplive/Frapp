@@ -163,6 +163,17 @@ export function swapped(screen: Screen, was: string, to: Screen): Screen {
     : { ...screen, over, ...(from ? { from } : {}) };
 }
 
+/** `screen` with every page in it that is at `was` at the address `to`. */
+export function readdressed(screen: Screen, was: string, to: string): Screen {
+  const under = (next: Screen) => readdressed(next, was, to);
+  return {
+    ...screen,
+    address: screen.address === was ? to : screen.address,
+    over: screen.over && under(screen.over),
+    ...(screen.from ? { from: under(screen.from) } : {}),
+  };
+}
+
 /** `screen` and what it is over, each with what it is called written on it. */
 export function withNames(
   screen: Screen,

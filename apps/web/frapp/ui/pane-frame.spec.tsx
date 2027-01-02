@@ -85,6 +85,25 @@ describe("useOwnPane", () => {
     expect(at.onClearSide).toHaveBeenCalledTimes(1);
   });
 
+  it("closes nothing as the pane under it shows again", () => {
+    const at = frame({ taken: true });
+    const { rerender } = renderHook(
+      ({ open, under }: { open: string; under: string[] }) =>
+        useOwnPane(open, under),
+      {
+        initialProps: { open: "form", under: ["members", "thread"] },
+        wrapper: ({ children }) => (
+          <PaneFrameContext value={at}>{children}</PaneFrameContext>
+        ),
+      },
+    );
+    rerender({ open: "thread", under: ["members"] });
+    rerender({ open: "members", under: [] });
+    expect(at.onClearSide).not.toHaveBeenCalled();
+    rerender({ open: "thread", under: ["members"] });
+    expect(at.onClearSide).toHaveBeenCalledTimes(1);
+  });
+
   it("closes nothing when the page comes back to the middle with its own pane open", () => {
     const aside = frame({ spot: "side" });
     const middle = frame({ taken: true });

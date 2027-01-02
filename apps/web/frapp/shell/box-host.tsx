@@ -75,16 +75,19 @@ function KeptForm({
 }
 
 /**
- * A box goes with the page it stood over: when another opens there, and on
- * Back. What a page does to its own address meanwhile leaves it.
+ * A box goes with the page it stood over: when the member opens another
+ * there, and on Back. What a page does itself meanwhile leaves it: its address
+ * moves, or a form beside it is saved and closes.
  */
 function useClosesOnMove(box: OpenBox | null): void {
   const open = box !== null;
   useEffect(() => {
     if (!open) return;
-    const over = paneKeyOf(readScreen());
-    const unfollow = followScreen(() => {
-      if (paneKeyOf(readScreen()) !== over) closeBox();
+    let over = paneKeyOf(readScreen());
+    const unfollow = followScreen((opened) => {
+      const now = paneKeyOf(readScreen());
+      if (opened && now !== over) closeBox();
+      over = now;
     });
     const stop = onBack(closeBox);
     return () => {

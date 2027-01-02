@@ -121,13 +121,12 @@ export function useConversationPanes({
     members: hasMembers,
     between,
   });
-  const stack = panesOpen({
-    threadId: threadNamed,
+  const beside = {
     threads,
     hasMembers,
     membersShown: remembers && membersShown,
-    asked,
-  });
+  };
+  const stack = panesOpen({ ...beside, threadId: threadNamed, asked });
   const open = stack.at(-1) ?? null;
   /** What it was opened over, which every way out of it shows again. */
   const under = stack.at(-2);
@@ -158,8 +157,15 @@ export function useConversationPanes({
     if (threadSeek) pressed();
   }
 
-  const openKey = open && `${presses}:${open.kind}:${idOf(open)}`;
-  const own = useOwnPane(openKey);
+  const keyOf = (pane: SidePane) => `${presses}:${pane.kind}:${idOf(pane)}`;
+  const openKey = open && keyOf(open);
+  // What shows again once it closes, Members left open too: no one pressed
+  // for that, so it takes the place of nothing opened since.
+  const underKeys = [
+    ...panesOpen({ ...beside, threadId: null }),
+    ...stack.slice(0, -1),
+  ].map(keyOf);
+  const own = useOwnPane(openKey, underKeys);
   // With the conversation at the side of what was opened from it, or with
   // Frapp Intelligence beside it, the one column left is the conversation's:
   // what it had open waits out of sight, as a member reads it beside the
@@ -168,11 +174,13 @@ export function useConversationPanes({
   const [waits, setWaits] = useState({
     squeezed,
     key: frame?.aside ? openKey : null,
+    under: underKeys,
   });
   if (waits.squeezed !== squeezed) {
-    setWaits({ squeezed, key: squeezed ? openKey : null });
+    setWaits({ squeezed, key: squeezed ? openKey : null, under: underKeys });
   } else if (waits.key !== null && waits.key !== openKey) {
-    setWaits({ squeezed, key: null });
+    const shownAgain = openKey !== null && waits.under.includes(openKey);
+    setWaits({ squeezed, key: shownAgain ? openKey : null, under: underKeys });
   }
   // A search whose result took the middle stays, to go on to the next from.
   const quiet = showsResult && frame?.aside === true && open?.kind === "search";

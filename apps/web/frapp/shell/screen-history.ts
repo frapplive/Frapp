@@ -19,6 +19,7 @@ import {
   opened,
   paneKeyOf,
   panesOf,
+  readdressed,
   screenIn,
   screenUnder,
   stepped,
@@ -71,8 +72,20 @@ const MOVED_KEY = "frappMoved";
 /** The state key of how many entries this tab pushed before this one. */
 const DEPTH_KEY = "frappDepth";
 
-/** The page that was at `was` is `to` in its own place. */
-type Moved = { was: string; to: Screen };
+/**
+ * The page that was at `was` is `to` in its own place. An address alone is
+ * where the page is at every step that shows it, under a place too: what it
+ * had open there is finished with (`finishOwn`).
+ */
+type Moved = { was: string; to: Screen | string };
+
+const isFinished = ({ to }: Moved): boolean => typeof to === "string";
+
+/** What `screen` shows once a page in it has moved. */
+const withMove = (screen: Screen, { was, to }: Moved): Screen =>
+  typeof to === "string"
+    ? readdressed(screen, was, to)
+    : swapped(screen, was, to);
 
 /** `at` is the page it opened; `from` and `to`, the address and name under it. */
 export type Opener = { at: string; from: string; to: string };
@@ -106,7 +119,7 @@ function under(): Entry[] {
 }
 
 /** What the entries under this one show, with a page under it moved. */
-function entriesWith(entries: Entry[], { was, to }: Moved): Entry[] {
+function entriesWith(entries: Entry[], move: Moved): Entry[] {
   const plain = (address: string, over: Screen | null): Screen => ({
     address,
     size: "middle",
@@ -116,23 +129,28 @@ function entriesWith(entries: Entry[], { was, to }: Moved): Entry[] {
   for (let at = next.length - 1; at >= 0; at -= 1) {
     const [address, over] = next[at]!;
     next[at] = entryOf(
-      swapped(
-        plain(address, over === null ? null : plain(over, null)),
-        was,
-        to,
-      ),
+      withMove(plain(address, over === null ? null : plain(over, null)), move),
     );
     // Under a place, another visit begins.
-    if (over === null) break;
+    if (over === null && !isFinished(move)) break;
   }
   return next;
 }
 
 /** The moves of `moved`, and then `last`. */
 const movedOn = (moved: Moved[], last: Moved): Moved[] => [
-  ...moved.map(({ was, to }) => ({ was, to: swapped(to, last.was, last.to) })),
+  ...moved.map(({ was, to }) => ({
+    was,
+    to: typeof to === "string" ? to : withMove(to, last),
+  })),
   // An entry still has where the page was first, not each place on the way.
-  ...(moved.some(({ to }) => to.address === last.was) ? [] : [last]),
+  ...(moved.some(({ was, to }) =>
+    typeof to === "string"
+      ? was === last.was && to === last.to
+      : to.address === last.was,
+  )
+    ? []
+    : [last]),
 ];
 
 /** How deep this entry is, and what moved under it. */
@@ -151,7 +169,7 @@ function lastUnder(entries: Entry[], is: (entry: Entry) => boolean): number {
   return at;
 }
 
-const listeners = new Set<() => void>();
+const listeners = new Set<(opened: boolean) => void>();
 /** The screen last read, kept the same object for as long as it is the same. */
 let last: Screen | null = null;
 
@@ -162,18 +180,30 @@ export function readScreen(): Screen {
   return last;
 }
 
-/** Calls `onChange` after every move, by us, by Back or by Forward. */
-export function followScreen(onChange: () => void): () => void {
+/**
+ * Whether the move being made opens something the member pressed, or goes on
+ * to another place. Any other is the app's own: a form that is saved leaves,
+ * or is replaced by what it made.
+ */
+let opens = false;
+
+/**
+ * Calls `onChange` after every move, by us, by Back or by Forward, with
+ * whether something was opened.
+ */
+export function followScreen(onChange: (opened: boolean) => void): () => void {
   listeners.add(onChange);
   return () => {
     listeners.delete(onChange);
   };
 }
 
-function changed(): void {
+function changed(opened = opens): void {
+  // On its way to where that opens, it hasn't opened yet.
+  if (!arriving) opens = false;
   const here = largeHere();
-  large.forEach((onGone, id) => id !== here && onGone());
-  listeners.forEach((listener) => listener());
+  large.forEach(({ onGone }, id) => id !== here && onGone());
+  listeners.forEach((listener) => listener(opened));
 }
 
 /** What each page on screen is called, by its pane. */
@@ -272,8 +302,8 @@ let arriving: (() => void) | null = null;
  */
 const LARGE_KEY = "frappLarge";
 
-/** What is large now, and how to close it. */
-const large = new Map<string, () => void>();
+/** What is large now: the pane it was opened in, and how to close it. */
+const large = new Map<string, { pane: string | null; onGone: () => void }>();
 
 /** What this entry is the step of. */
 const largeHere = (): string | undefined =>
@@ -297,9 +327,24 @@ function offLarge(then: (() => void) | null = arriving): boolean {
 const offEmptyLarge = (): boolean =>
   !large.has(largeHere() ?? "") && offLarge();
 
-/** `PageMoves.openLarge`. */
-export function openLarge(id: string, onGone: () => void): () => void {
-  large.set(id, onGone);
+/**
+ * Whether what is large was opened from a page that `shows` still has: a move
+ * the app makes under it (a form beside that page is saved) leaves it up.
+ */
+function staysLarge(shows: Screen): boolean {
+  const up = leavingLarge ? undefined : large.get(largeHere() ?? "");
+  return (
+    up !== undefined && (up.pane === null || screenIn(shows, up.pane) !== null)
+  );
+}
+
+/** `PageMoves.openLarge`, from the pane `key`. */
+export function openLarge(
+  key: string | null,
+  id: string,
+  onGone: () => void,
+): () => void {
+  large.set(id, { pane: key, onGone });
   if (largeHere() !== id) {
     window.history.pushState(
       {
@@ -369,7 +414,7 @@ export function followHistory(): () => void {
 }
 
 /** Next moved the address itself: to a page that isn't the shell's. */
-export const screenMayHaveMoved = changed;
+export const screenMayHaveMoved = (): void => changed(true);
 
 function write(
   mode: "push" | "replace",
@@ -420,14 +465,16 @@ function replace(to: Screen): void {
  */
 function settle(was: Screen, to: Screen): void {
   const now = named();
-  if (was.address === now.address) {
-    replace(to);
-    return;
-  }
   const moved: Moved = { was: was.address, to };
-  const shows = swapped(now, moved.was, to);
-  if (sameEntry(under().at(-1), entryOf(shows))) goBack(1, shows);
-  else {
+  const shows = swapped(now, was.address, to);
+  // What is large has a step over the page's own, which Back comes to next.
+  const lifted = staysLarge(shows);
+  if (!lifted && offLarge(() => settle(was, to))) return;
+  if (!lifted && was.address === now.address) {
+    replace(to);
+  } else if (!lifted && sameEntry(under().at(-1), entryOf(shows))) {
+    goBack(1, shows);
+  } else {
     write(
       "replace",
       shows,
@@ -441,16 +488,15 @@ function settle(was: Screen, to: Screen): void {
 /** Back from an entry under which `moved` had, this one shows that too. */
 function catchUp(moved: Moved[]): void {
   if (moved.length === 0) return;
-  const to = moved.reduce(
-    (screen, { was, to }) => swapped(screen, was, to),
-    readScreen(),
-  );
+  const to = moved.reduce(withMove, readScreen());
+  // Under a place, another visit begins.
+  const goesOn = (moves: Moved[]) =>
+    to.over ? moves : moves.filter(isFinished);
   write(
     "replace",
     to,
     moved.reduce(entriesWith, under()),
-    // Under a place, another visit begins.
-    to.over ? moved.reduce(movedOn, current.moved) : [],
+    goesOn(moved).reduce(movedOn, goesOn(current.moved)),
   );
 }
 
@@ -473,6 +519,12 @@ function goBack(steps: number, to: Screen): void {
  */
 function closeTo(to: Screen): void {
   if (arriving) return;
+  if (staysLarge(to)) {
+    settle(readScreen(), to);
+    cameBack = true;
+    changed();
+    return;
+  }
   if (offLarge(() => closeTo(to))) return;
   const entries = under();
   let shows = lastUnder(entries, (entry) => sameEntry(entry, entryOf(to)));
@@ -575,6 +627,7 @@ export function openInPlaceOf(
   let first = own === -1 ? entries.length : own + 1;
   while (isOpen(entries[first - 1])) first -= 1;
   const steps = entries.length - first;
+  opens = true;
   if (steps === 0) {
     replace(to);
     cameBack = false;
@@ -621,6 +674,7 @@ export function showPlace(address: string): void {
   if (offLarge(() => showPlace(address))) return;
   const move = toPlace(readScreen(), addressWith(address, {}));
   if (!move) return;
+  opens = true;
   push(move.to);
   cameBack = true;
   changed();
@@ -648,6 +702,7 @@ export function moveTo(
   } else {
     const move = opened(now, key, address, { at, single });
     if (!move) return;
+    opens = true;
     if (move.insteadOver) openInstead(move.insteadOver, move.to);
     else push(move.to);
   }
@@ -803,4 +858,38 @@ export function finish(
     cameBack = true;
     changed();
   }
+}
+
+/**
+ * What a page had open of its own is finished with, once the member has gone
+ * on from it: a form in a conversation, posted from another one since. Every
+ * step back to an address `is` picks is without what `closed` takes off it,
+ * whatever was opened on the way. It is left alone where it is open again.
+ */
+export function finishOwn(
+  is: (address: string) => boolean,
+  closed: AddressChanges,
+): void {
+  if (arriving) {
+    const then = arriving;
+    arriving = () => {
+      then();
+      finishOwn(is, closed);
+    };
+    return;
+  }
+  const now = readScreen();
+  for (let at: Screen | null = now; at; at = at.over) {
+    if (is(at.address)) return;
+  }
+  const done = [...new Set(under().flat())]
+    .filter((address) => address !== null && is(address))
+    .map((was) => ({ was: was!, to: addressWith(was!, closed) }));
+  if (done.length === 0) return;
+  write(
+    "replace",
+    done.reduce(withMove, now),
+    done.reduce(entriesWith, under()),
+    done.reduce(movedOn, current.moved),
+  );
 }

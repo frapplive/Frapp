@@ -5088,14 +5088,15 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
     expect(screen.getByTestId("pane").textContent).toBe("new event");
     const pane = page.eventPane as {
       template: { key: string; channelId: string; draft: { name: string } };
-      onCreated: (id: string | null, name: string) => void;
+      onClose: () => void;
+      settle: (id: string | null, name: string) => void;
     };
     expect(pane.template).toMatchObject({
       key: "find-time:f1:o1",
       channelId: "c1",
       draft: { name: "Formal planning" },
     });
-    act(() => pane.onCreated("ev-1", "Formal planning"));
+    act(() => pane.settle("ev-1", "Formal planning"));
     expect(page.linkFindTime).toHaveBeenCalledWith({
       channelId: "c1",
       messageId: "f1",
@@ -5103,6 +5104,7 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
       threadRootId: null,
       eventId: "ev-1",
     });
+    act(() => pane.onClose());
     await waitFor(() => expect(screen.queryByText("new event")).toBeNull());
   });
 
@@ -5126,9 +5128,9 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
       (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
     );
     const pane = page.eventPane as {
-      onCreated: (id: string | null, name: string) => void;
+      settle: (id: string | null, name: string) => void;
     };
-    act(() => pane.onCreated(null, "Formal planning"));
+    act(() => pane.settle(null, "Formal planning"));
     expect(page.linkFindTime).not.toHaveBeenCalled();
     expect(page.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({
