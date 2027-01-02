@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["FrappChatVideoModule"]
+  },
+  "android": {
+    "modules": ["live.frapp.chatvideo.FrappChatVideoModule"]
+  }
+}

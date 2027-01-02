@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    The embedded photo picker is a service in the system's photo picker, and
+    Android shows an app only the packages it declares it looks for. Without
+    this the session never opens (EmbeddedPhotoPickerProvider's reference).
+  -->
+  <queries>
+    <intent>
+      <action android:name="com.android.photopicker.core.embedded.EmbeddedService.BIND" />
+    </intent>
+  </queries>
+</manifest>

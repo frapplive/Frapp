@@ -92,6 +92,11 @@ on:
         description: The most of one core the app's JS thread (the whole process when no JS thread is found) may use while idle on Chat home, in percent
         type: string
         default: "30"
+      api_level:
+        description: The Android the emulator runs. 36 has the photo library that stands inside a chat; 34 opens the whole one.
+        type: choice
+        options: ["34", "36"]
+        default: "34"
   # Seeds the base APK. Broader than the native inputs, so an evicted cache comes
   # back with the next phone change: with nothing to build it takes a minute.
   push:
@@ -150,7 +155,7 @@ jobs:
       # API 34 x86_64 with Google APIs (Play services for Google sign-in):
       # a recent image, not the floor (the app inherits React Native's
       # minSdk 24). Chosen, not measured against older ones.
-      API_LEVEL: "34"
+      API_LEVEL: ${{ inputs.api_level || '34' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

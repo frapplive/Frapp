@@ -47,10 +47,9 @@
 //      installed one the map lists (so `expo-server-sdk` can't be listed, and
 //      a stale entry fails).
 //
-// Out of scope, on purpose: `@sentry/react-native` and `@stripe/stripe-react-
-// native` are in the bundled map too and are held AHEAD of it deliberately.
-// Whether that is right is #2336's decision; checking them here, or allowlisting
-// them, would be making it. The `react-native*` family moves with React
+// Out of scope, on purpose: `@sentry/react-native` is in the bundled map too and
+// is held AHEAD of it deliberately. Whether that is right is #2336's decision;
+// checking it here, or allowlisting it, would be making it. The `react-native*` family moves with React
 // (AGENTS.md § Gotchas), not by this map.
 //
 // What a green run does NOT prove: that a package inside its range compiles, or

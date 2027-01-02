@@ -186,14 +186,11 @@ test("a declared package the lockfile doesn't install fails", () => {
   assert.match(violations[0], /not in package-lock.json/);
 });
 
-test("leaves Sentry and Stripe to #2336, though the map lists them", () => {
+test("leaves Sentry to #2336, though the map lists it", () => {
   const violations = sdkLineViolations({
-    declared: { "@sentry/react-native": "^8.28.0", "@stripe/stripe-react-native": "0.78.0" },
-    bundled: { "@sentry/react-native": "~7.11.0", "@stripe/stripe-react-native": "0.64.0" },
-    copies: copiesOf({
-      "@sentry/react-native": "8.28.0",
-      "@stripe/stripe-react-native": "0.78.0",
-    }),
+    declared: { "@sentry/react-native": "^8.28.0" },
+    bundled: { "@sentry/react-native": "~7.11.0" },
+    copies: copiesOf({ "@sentry/react-native": "8.28.0" }),
   });
   assert.deepEqual(violations, []);
 });
