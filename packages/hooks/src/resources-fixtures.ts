@@ -344,21 +344,28 @@ export function minutesListMocks(
   return {
     useEventTypeColours: () => ({ colourOf, settled: true }),
     useLastMeeting: (
-      ...[index, now, { still } = {}]: Parameters<typeof useLastMeeting>
-    ): ReturnType<typeof useLastMeeting> => ({
-      row: still
+      ...[index, now, { still, writes } = {}]: Parameters<typeof useLastMeeting>
+    ): ReturnType<typeof useLastMeeting> => {
+      const all = index ? minutesRootPlace(index) : null;
+      const row = still
         ? null
         : lastMeeting({
             index,
-            meetings: source.meetings,
+            // Read where there are minutes, or for someone who writes them.
+            meetings: writes || all ? source.meetings : [],
             viewerId: "user-viewer",
             nameFor,
             colourOf,
             now,
-          }),
-      all: index ? minutesRootPlace(index) : null,
-      waiting: !!still || source.minutesReads === "waiting",
-    }),
+          });
+      return {
+        row,
+        all,
+        failed: source.minutesReads === "failed" && !row,
+        reread: source.rereadMinutes,
+        waiting: !!still || source.minutesReads === "waiting",
+      };
+    },
     useMinutesMeetings: () => ({
       meetings: source.meetings,
       byId: new Map(source.meetings.map((row) => [row.id, row])),

@@ -15,6 +15,8 @@ export type SectionHeaderProps = {
    * for one of what is new, drawn as the bar draws it.
    */
   countTone?: "warn" | "unread";
+  /** Its add button, right after the title and count. */
+  add?: ReactNode;
   /** One quiet action at the far edge: a `LinkButton` ("Add people"). */
   action?: ReactNode;
   /** With `onFoldedChange`: whether the section is folded away. */

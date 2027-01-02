@@ -126,6 +126,7 @@ describe('GoogleDriveService', () => {
         folder_name: 'Chapter files',
         folder_url: `https://drive.google.com/drive/folders/${FOLDER_ID}`,
         status: 'active',
+        connected_at: '2026-11-16T15:00:00.000Z',
         last_synced_at: '2026-11-16T15:45:00.000Z',
         synced_count: 12,
         skipped_count: 1,
@@ -649,8 +650,12 @@ describe('GoogleDriveService', () => {
     await expect(service.connect('ch-1', 'user-1', FOLDER_ID)).rejects.toThrow(
       UnavailableError,
     );
-    await expect(service.status('ch-1')).resolves.toMatchObject({
+    repo.findLive.mockResolvedValue(live());
+    await expect(
+      service.status('ch-1', new Date('2026-12-20T00:00:00.000Z')),
+    ).resolves.toMatchObject({
       available: false,
+      connection: { status: 'active', syncing: false },
     });
   });
 

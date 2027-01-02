@@ -9,6 +9,8 @@ import {
   styleOnPhone,
   words,
 } from "../../testing/parts";
+import { AddButton as PhoneAdd } from "../add-button/add-button.phone";
+import { AddButton as WebAdd } from "../add-button/add-button.web";
 import { EdgeTaken } from "../edge/edge.phone";
 import { REACH_CLASS } from "../focus/focus.web";
 import { LinkButton as PhoneLink } from "../link-button/link-button.phone";
@@ -20,16 +22,23 @@ import { SectionHeader as PhoneHeader } from "./section-header.phone";
 import { sectionHeaderStates } from "./section-header.states";
 import { SectionHeader as WebHeader } from "./section-header.web";
 
+vi.mock("../haptics/haptics.phone", () => ({ pressHaptic: vi.fn() }));
+
 describe.each(Object.entries(sectionHeaderStates))(
   "%s",
-  (_, { props, draws, symbols = [], action }) => {
+  (_, { props, draws, symbols = [], action, add }) => {
+    const adds = add
+      ? [{ icon: "plus" as const, label: add, onSelect: vi.fn() }]
+      : [];
     it("draws its parts and its words, in one look on both", () => {
       const web = draw(WebHeader, {
         ...props,
+        add: add && <WebAdd label={add} adds={adds} />,
         action: action && <WebLink label={action} />,
       });
       const phone = draw(PhoneHeader, {
         ...props,
+        add: add && <PhoneAdd label={add} adds={adds} />,
         action: action && <PhoneLink label={action} onPress={vi.fn()} />,
       });
       expect(partsOnWeb(sectionHeaderLook, web)).toEqual(draws);

@@ -93,6 +93,9 @@ export const RESOURCES_WORDS = {
   noSuchFolder: "This folder isn't here, or you can't see it",
   backToResources: "Back to Resources",
   upload: "Upload",
+  /** The plus beside Files, and what it lists. */
+  addFiles: "Add files",
+  uploadFiles: "Upload files",
   newFolder: "New folder",
   /** The menu's answers. */
   linkCopied: "Link copied",

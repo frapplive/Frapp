@@ -194,13 +194,11 @@ const WEB_PLUMBING_MODULES = [
   // batch per tab whichever app is showing, so these are one
   // implementation, not a copy per tree.
   "backwork-zip",
-  "parse-guarded-int",
   "bulk-upload/queue",
   "bulk-upload/stall",
   "bulk-upload/hash",
   "bulk-upload/collect-files",
   "backwork-bulk/session",
-  "backwork-bulk/fields",
   "backwork-bulk/finish",
   "backwork-bulk/geometry",
   "backwork-bulk/pdf",

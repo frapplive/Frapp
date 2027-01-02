@@ -51,7 +51,8 @@ const LINK_LEASE_SECONDS = 30 * 60;
  * folder goes to one. A tick claims only what it can start on, so a chapter
  * whose Drive takes long to copy holds up one of the places, not the others'
  * turns. While Google Drive is switched off on this server (the key unset) it
- * does nothing.
+ * syncs nothing, and says so once: something was due, so a chapter is waiting
+ * on it.
  */
 @Injectable()
 export class GoogleDriveSyncSweepService {
@@ -59,6 +60,7 @@ export class GoogleDriveSyncSweepService {
   /** Passes under way, counting places a claim is being made for. */
   private syncing = 0;
   private runningLinks = false;
+  private saidOff = false;
 
   constructor(
     @Inject(CHAPTER_DRIVE_REPOSITORY)
@@ -104,7 +106,10 @@ export class GoogleDriveSyncSweepService {
       stopped: 0,
       error: 0,
     };
-    if (!this.sync.isAvailable()) return tally;
+    if (!this.sync.isAvailable()) {
+      await this.sayOff('google_drive_folders');
+      return tally;
+    }
     const free = GOOGLE_DRIVE_SYNCS_AT_ONCE - this.syncing;
     if (free <= 0) return tally;
     this.syncing += free;
@@ -140,6 +145,22 @@ export class GoogleDriveSyncSweepService {
     return tally;
   }
 
+  /** Said of a folder or a linked file that is due, never of a read that failed. */
+  private async sayOff(
+    key: 'google_drive_folders' | 'google_drive_links',
+  ): Promise<void> {
+    const waiting = await this.work.foundDue(key);
+    // Read after the wait: both ticks ask in the same minute.
+    if (!waiting || this.saidOff) return;
+    this.saidOff = true;
+    reportCaughtFailure(this.logger, {
+      level: 'error',
+      site: 'google-drive-sync-off',
+      message:
+        'A chapter has Google Drive connected, but this server has no service account for it, so nothing syncs',
+    });
+  }
+
   /**
    * Files added by link (#5434): each due one is checked against Drive and
    * copied again when it changed. A link is due 15 minutes after its last
@@ -157,7 +178,10 @@ export class GoogleDriveSyncSweepService {
       gone: 0,
       error: 0,
     };
-    if (!this.links.isAvailable()) return tally;
+    if (!this.links.isAvailable()) {
+      await this.sayOff('google_drive_links');
+      return tally;
+    }
     const claimed = await this.linkRepo.claim(
       now,
       GOOGLE_DRIVE_LINK_BATCH,

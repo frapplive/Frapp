@@ -224,18 +224,33 @@ export function useDeleteBackworkResource() {
   });
 }
 
+/**
+ * The chapter an upload began in, for one that must stay there however the
+ * member moves while it runs. Left out, a request goes to the chapter that is
+ * open as it is sent.
+ */
+type InChapter = { chapterId?: string | null };
+const chapterHeader = (chapterId: string | null | undefined) =>
+  chapterId ? { "x-chapter-id": chapterId } : undefined;
+
 export function useRequestBackworkUploadUrl() {
   const client = useFrappClient();
   return useMutation({
     mutationKey: ["backwork", "request-backwork-upload-url"],
     // `size_bytes` lets the API refuse an oversized file before the PUT
     // (its 100 MB backwork ceiling) rather than storage refusing it after.
-    mutationFn: async (body: {
+    mutationFn: async ({
+      chapterId,
+      ...body
+    }: {
       filename: string;
       content_type: string;
       size_bytes?: number;
-    }) => {
-      const result = await client.POST("/v1/backwork/upload-url", { body });
+    } & InChapter) => {
+      const result = await client.POST("/v1/backwork/upload-url", {
+        body,
+        headers: chapterHeader(chapterId),
+      });
       // On the status (see `throwUnlessOk`): an empty-bodied failure must not
       // read as a signed URL.
       throwUnlessOk(result);
@@ -249,7 +264,10 @@ export function useConfirmBackworkUpload() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["backwork", "confirm-backwork-upload"],
-    mutationFn: async (body: {
+    mutationFn: async ({
+      chapterId,
+      ...body
+    }: {
       storage_path: string;
       file_hash: string;
       title?: string;
@@ -283,8 +301,11 @@ export function useConfirmBackworkUpload() {
        * it or it can be published.
        */
       pages_checked?: boolean;
-    }) => {
-      const result = await client.POST("/v1/backwork", { body });
+    } & InChapter) => {
+      const result = await client.POST("/v1/backwork", {
+        body,
+        headers: chapterHeader(chapterId),
+      });
       // On the status (see `throwUnlessOk`): an empty-bodied failure must not
       // read as a filed document, which bulk upload would then mark done.
       throwUnlessOk(result);

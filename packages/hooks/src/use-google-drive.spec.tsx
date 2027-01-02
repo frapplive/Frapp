@@ -19,6 +19,7 @@ const status = (
     folder_name: "Chapter files",
     folder_url: "https://drive.google.com/drive/folders/drive-1",
     status: "active",
+    connected_at: "2026-11-01T12:00:00Z",
     last_synced_at: null,
     synced_count: 0,
     skipped_count: 0,

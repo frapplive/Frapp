@@ -12,6 +12,7 @@ import {
   GOOGLE_DRIVE_SYNCS_AT_ONCE,
   GoogleDriveSyncSweepService,
 } from './google-drive-sync-sweep.service';
+import * as failures from '../../infrastructure/observability/report-caught-failure';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = new Date('2026-11-16T15:00:00.000Z');
@@ -112,10 +113,47 @@ describe('GoogleDriveSyncSweepService', () => {
     await folders;
   });
 
-  it('does nothing while Google Drive is off on this server', async () => {
+  it('syncs nothing while Google Drive is off on this server, and says so once', async () => {
+    const report = jest
+      .spyOn(failures, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
     sync.isAvailable.mockReturnValue(false);
+    links.isAvailable.mockReturnValue(false);
     await sweep.sweep(NOW);
+    await sweep.sweep(NOW);
+    await sweep.sweepLinks(NOW);
     expect(repo.claim).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls[0][1]).toMatchObject({
+      level: 'error',
+      site: 'google-drive-sync-off',
+    });
+    report.mockRestore();
+  });
+
+  it('says nothing of a chapter when it could only not read what is due', async () => {
+    const report = jest
+      .spyOn(failures, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const work = workDue();
+    work.foundDue.mockResolvedValueOnce(false);
+    const off = new GoogleDriveSyncSweepService(
+      repo as unknown as IChapterDriveRepository,
+      {
+        ...sync,
+        isAvailable: () => false,
+      } as unknown as GoogleDriveSyncService,
+      linkRepo as unknown as IChapterDriveLinkRepository,
+      links as unknown as GoogleDriveLinkService,
+      work,
+    );
+    await off.handleGoogleDriveSync();
+    expect(report).not.toHaveBeenCalled();
+    // A folder really waiting is still said, once, on a later tick.
+    await off.handleGoogleDriveSync();
+    await off.handleGoogleDriveSync();
+    expect(report).toHaveBeenCalledTimes(1);
+    report.mockRestore();
   });
 
   it('claims as many folders as it can start on, and tallies each outcome, a broken one included', async () => {

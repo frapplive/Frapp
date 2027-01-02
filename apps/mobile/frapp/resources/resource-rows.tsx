@@ -17,6 +17,7 @@ import {
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { paper } from "@repo/theme/paper";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { AddButton, type AddButtonProps } from "@repo/ui/phone/add-button";
 import { FileTile } from "@repo/ui/phone/file-tile";
 import { moreLabel } from "@repo/validation";
 import { asRoute } from "@/lib/href";
@@ -197,11 +198,14 @@ export function FolderHeading({
   audience,
   pinned = false,
   entries,
+  add,
 }: {
   place: ResourcesPlace;
   audience: ResourcesData["audience"];
   pinned?: boolean;
   entries: readonly MenuEntry[];
+  /** What its plus adds to it (`folderAdds`). */
+  add: Pick<AddButtonProps, "label" | "adds">;
 }) {
   const box = useRef<View>(null);
   const thing = useThingMenu(entries, { label: place.label, box });
@@ -237,7 +241,7 @@ export function FolderHeading({
         <RowArrow />
         {pinned ? <PinMark /> : null}
         {who ? (
-          <View style={styles.who}>
+          <View style={[styles.who, !open && styles.whoSays]}>
             <AudienceMark open={open} />
             {open ? null : (
               <Text style={styles.count} numberOfLines={1}>
@@ -247,6 +251,7 @@ export function FolderHeading({
           </View>
         ) : null}
       </Pressable>
+      <AddButton {...add} surface="plain" />
       {thing.has ? (
         <IconButton
           symbol="more"
@@ -267,7 +272,8 @@ const styles = StyleSheet.create({
   headingLine: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space[2],
+    // Two small buttons stand here, and a finger answers past each.
+    gap: space[3],
     paddingLeft: size.screenInset,
     paddingRight: size.screenInset + size.controlInset,
   },
@@ -286,6 +292,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[1],
     marginLeft: "auto",
-    flexShrink: 1,
   },
+  // The words give way beside a long name; the mark never does.
+  whoSays: { flexShrink: 1 },
 });
