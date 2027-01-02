@@ -307,6 +307,8 @@ export const FEATURE_EVENTS = {
     feature: 'backwork',
     properties: ['count', 'failed_count'],
   },
+  // One per call that takes files off the upload page (#9572).
+  'backwork-drafts-deleted': { feature: 'backwork', properties: ['count'] },
 
   // Recruitment
   'rush-candidate-added': {

@@ -286,7 +286,7 @@ export class BackworkDraftFileUrlDto {
   url: string;
 }
 
-/** Ids of the caller's own drafts, for an edit or a publish. */
+/** Ids of the caller's own drafts, for an edit, a publish or a delete. */
 class BackworkDraftIdsDto {
   @ApiProperty({
     type: [String],
@@ -374,6 +374,17 @@ export class PublishBackworkDraftsResponseDto {
 
   @ApiProperty({ type: [BackworkDraftFailureDto] })
   failed: BackworkDraftFailureDto[];
+}
+
+export class DeleteBackworkDraftsDto extends BackworkDraftIdsDto {}
+
+export class DeleteBackworkDraftsResponseDto {
+  @ApiProperty({
+    type: [String],
+    description:
+      "The drafts that were deleted. One left out wasn't the caller's draft, or was already gone.",
+  })
+  deleted_ids: string[];
 }
 
 export class UpdateDepartmentDto {

@@ -61,6 +61,8 @@ import {
   UpdateBackworkDraftsDto,
   PublishBackworkDraftsDto,
   PublishBackworkDraftsResponseDto,
+  DeleteBackworkDraftsDto,
+  DeleteBackworkDraftsResponseDto,
   CheckBackworkDraftDto,
   BackworkDraftFileUrlDto,
 } from '../dtos/backwork.dto';
@@ -322,6 +324,38 @@ export class BackworkController {
     return this.backworkService.publishDrafts(chapterId, userId, dto.ids);
   }
 
+  // A POST because a selection's ids are a body, which a DELETE may drop.
+  @Post('drafts/delete')
+  @HttpCode(200)
+  @FreeTier()
+  @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
+  @ApiOperation({
+    summary: "Delete several of the caller's drafts and their files",
+  })
+  @ApiOkResponse({ type: DeleteBackworkDraftsResponseDto })
+  @FeatureEvent(
+    'backwork-drafts-deleted',
+    ({
+      result,
+    }: FeatureEventInput<
+      DeleteBackworkDraftsDto,
+      DeleteBackworkDraftsResponseDto
+    >) => ({ count: result?.deleted_ids?.length ?? 0 }),
+  )
+  async deleteDrafts(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: DeleteBackworkDraftsDto,
+  ): Promise<DeleteBackworkDraftsResponseDto> {
+    return {
+      deleted_ids: await this.backworkService.deleteDrafts(
+        dto.ids,
+        chapterId,
+        userId,
+      ),
+    };
+  }
+
   // Checking a draft's pages (#5252): the uploader's device fetches the stored
   // file to show its pages, then marks the draft checked, swapping in a file
   // made again when they changed its boxes.
@@ -383,6 +417,7 @@ export class BackworkController {
     );
   }
 
+  // Only for apps from before `drafts/delete`; goes with the others in #9548.
   @Delete('drafts/:id')
   @FreeTier()
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)

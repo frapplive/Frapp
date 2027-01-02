@@ -72,7 +72,7 @@ export function createBackworkSession<
       lasting?: boolean;
     }) => number;
     dismissToast: (id: number) => void;
-    /** Called as there comes to be something to lose, and as there is none. */
+    /** Called as leaving comes to cut something off, and as it no longer does. */
     holdApp: (holding: boolean) => void;
     onEnd?: () => void;
   },
@@ -117,10 +117,10 @@ export function createBackworkSession<
   let failed = new Set<string>();
   let failureToast: number | null = null;
   batch.subscribe(() => {
-    const unsaved = !ended && batch.unsaved() > 0;
-    if (unsaved !== holding) {
-      holding = unsaved;
-      app.holdApp(unsaved);
+    const hold = !ended && (batch.unsaved() > 0 || batch.removing());
+    if (hold !== holding) {
+      holding = hold;
+      app.holdApp(hold);
     }
     const now = new Set(
       batch

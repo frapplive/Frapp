@@ -405,9 +405,13 @@ describe('SupabaseBackworkResourceRepository — drafts', () => {
     ).resolves.toBeNull();
     await expect(
       harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.deleteDraft(THEIRS_B, CHAPTER_B, USER_SHARED),
+        repo.deleteDrafts(
+          [THEIRS_B, PUBLISHED_B, MINE_B],
+          CHAPTER_B,
+          USER_SHARED,
+        ),
       ),
-    ).resolves.toBe(false);
+    ).resolves.toEqual([expect.objectContaining({ id: MINE_B })]);
 
     const theirs = harness
       .rows('backwork_resources')

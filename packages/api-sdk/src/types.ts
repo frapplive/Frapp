@@ -4388,6 +4388,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/backwork/drafts/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several of the caller's drafts and their files */
+        post: operations["BackworkController_deleteDrafts_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/backwork/drafts/{id}/file": {
         parameters: {
             query?: never;
@@ -16419,6 +16436,14 @@ export interface components {
             /** @description The filed resources. */
             published: Record<string, never>[];
             failed: components["schemas"]["BackworkDraftFailureDto"][];
+        };
+        DeleteBackworkDraftsDto: {
+            /** @description The caller's drafts. Other ids are left out. */
+            ids: string[];
+        };
+        DeleteBackworkDraftsResponseDto: {
+            /** @description The drafts that were deleted. One left out wasn't the caller's draft, or was already gone. */
+            deleted_ids: string[];
         };
         BackworkDraftFileUrlDto: {
             /** @description A link to the draft's stored file, good for five minutes, for the uploader's browser to show its pages. */
@@ -34335,6 +34360,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublishBackworkDraftsResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BackworkController_deleteDrafts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBackworkDraftsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteBackworkDraftsResponseDto"];
                 };
             };
             /** @description Error */

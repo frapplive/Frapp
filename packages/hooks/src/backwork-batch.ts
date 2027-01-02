@@ -165,7 +165,7 @@ export type BackworkCalls = {
       pages_checked: boolean;
     },
   ): Promise<unknown>;
-  remove(id: string): Promise<unknown>;
+  remove(ids: string[]): Promise<unknown>;
   /** The drafts as the server has them now. */
   drafts(): Promise<BackworkDraft[]>;
 };
@@ -226,6 +226,8 @@ export type BackworkBatchState<F extends BackworkFile = BackworkFile> = {
   sorting: BackworkSorting;
   /** The files on their way, and how many are done; null when none are. */
   progress: { done: number; total: number } | null;
+  /** Goes up when files couldn't be removed, so the list is adopted again. */
+  putBack: number;
 };
 
 /** A file that will be turned down again however often it is sent. */
@@ -311,6 +313,10 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private turnedAway: readonly BackworkTurnedAway[] = [];
   private sorting: BackworkSorting = "on";
   private readonly running = new Set<string>();
+  /** Drafts of files taken off the page that are still to be deleted. */
+  private readonly discarding = new Set<string>();
+  private discardRun: Promise<void> | null = null;
+  private putBack = 0;
   /** Files started since the page last had none on their way. */
   private wave = 0;
   private state: BackworkBatchState<F>;
@@ -388,7 +394,12 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     }).length;
   }
 
-  /** Ends it: nothing more is read or sent. */
+  /** Files taken off the page are still being deleted. */
+  removing(): boolean {
+    return this.discarding.size > 0;
+  }
+
+  /** Ends it: nothing more is read or sent, but for what is being removed. */
   stop(): void {
     this.stopped = true;
     for (const { abort } of this.behind.values()) abort.abort();
@@ -633,21 +644,44 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       this.publish();
       return;
     }
-    const { draftId } = item;
     this.drop(id);
+    if (item.draftId) void this.discard(item.draftId);
     this.publish();
-    if (!draftId) return;
-    void (async () => {
-      try {
-        await this.deps.guard();
-        await this.deps.calls().remove(draftId);
-      } catch (error) {
-        if (statusOf(error) === 404) return;
-        this.left.delete(draftId);
-        this.changeLost(error);
-        this.deps.onSaved();
+  }
+
+  /** Deletes the draft of a file taken off the page, with any others going. */
+  private discard(draftId: string): Promise<void> {
+    this.left.add(draftId);
+    this.discarding.add(draftId);
+    this.discardRun ??= this.discardAll();
+    return this.discardRun;
+  }
+
+  /**
+   * Not held to the chapter in use, as other calls are (`patiently`): it goes
+   * to the one the upload began in, and was asked for before they left it.
+   */
+  private async discardAll(): Promise<void> {
+    // The rest of a selection is removed right behind its first file.
+    await Promise.resolve();
+    try {
+      while (this.discarding.size > 0) {
+        const ids = [...this.discarding].slice(0, MAX_BACKWORK_DRAFT_BATCH);
+        await waitOutRateLimit(() => this.deps.calls().remove(ids), {
+          sleep: this.deps.sleep,
+        });
+        for (const id of ids) this.discarding.delete(id);
       }
-    })();
+    } catch (error) {
+      // The rest would fail the same way. They all come back, said once.
+      for (const id of this.discarding) this.left.delete(id);
+      this.discarding.clear();
+      this.putBack += 1;
+      this.changeLost(error);
+      this.deps.onSaved();
+    }
+    this.discardRun = null;
+    this.publish();
   }
 
   /** Published ones leave; the rest say why they stayed. */
@@ -1024,7 +1058,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     const now = this.item(id);
     if (!now) {
       // Taken off the page while it was on its way.
-      await this.deps.calls().remove(draft.id);
+      await this.discard(draft.id);
       return;
     }
     this.patch(id, { stage: "saved", draftId: draft.id, covered: cover });
@@ -1425,6 +1459,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       sorting: this.sorting,
       progress:
         running === 0 ? null : { done: this.wave - running, total: this.wave },
+      putBack: this.putBack,
     };
   }
 

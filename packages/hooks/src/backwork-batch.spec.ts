@@ -128,7 +128,7 @@ function setUp({
     })),
     edit: vi.fn<BackworkCalls["edit"]>(async () => undefined),
     check: vi.fn<BackworkCalls["check"]>(async () => undefined),
-    remove: vi.fn(async () => undefined),
+    remove: vi.fn<BackworkCalls["remove"]>(async () => undefined),
     drafts: vi.fn(async () => [...server.values()]),
   };
   const deps = {
@@ -299,7 +299,46 @@ describe("a folder on its way in", () => {
     batch.remove(item("a.pdf").id);
     await settle();
     expect(batch.getState().items).toEqual([]);
-    expect(calls.remove).toHaveBeenCalledWith("saved-1");
+    expect(calls.remove).toHaveBeenCalledWith(["saved-1"]);
+  });
+
+  it.each([
+    ["waits out the limit", 429, 2, 0],
+    ["says so once when it can't be", 500, 1, 1],
+  ])(
+    "%s to delete one removed while it was saving",
+    async (_, status, asked, said) => {
+      const { batch, calls, deps, item, server } = setUp();
+      calls.remove.mockRejectedValueOnce(refusal(status));
+      batch.add([file("a.pdf")], null);
+      await vi.advanceTimersByTimeAsync(900);
+      batch.remove(item("a.pdf").id);
+      await vi.advanceTimersByTimeAsync(1_000);
+      batch.adopt([...server.values()]);
+      // It comes back only once it is known to be staying.
+      expect(batch.getState().items).toHaveLength(said);
+      await settle();
+      expect(calls.remove).toHaveBeenCalledTimes(asked);
+      expect(deps.onChangeLost).toHaveBeenCalledTimes(said);
+    },
+  );
+
+  it("still deletes one removed while it was saving after they move on", async () => {
+    const { batch, calls, deps } = setUp();
+    const save = calls.save.getMockImplementation()!;
+    calls.save.mockImplementationOnce(async (files) => {
+      await new Promise((done) => setTimeout(done, 5_000));
+      return save(files);
+    });
+    batch.add([file("a.pdf")], null);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(calls.save).toHaveBeenCalledTimes(1);
+    deps.guard.mockImplementation(() => {
+      throw new Error("Switched");
+    });
+    batch.stop();
+    await settle();
+    expect(calls.remove).toHaveBeenCalledWith(["saved-1"]);
   });
 });
 
@@ -871,19 +910,51 @@ describe("drafts from before", () => {
         refusal: "Say which copy it is.",
       }),
     ]);
-    expect(calls.remove).toHaveBeenCalledWith("d3");
+    expect(calls.remove).toHaveBeenCalledWith(["d3"]);
   });
 
-  it("come back when removing one fails", async () => {
+  it("go fifty to a call however many are removed, and wait out the limit", async () => {
     const { batch, calls, deps } = setUp();
-    calls.remove.mockRejectedValueOnce(refusal(500));
-    batch.adopt([draft("d1")]);
-    batch.remove("draft-d1");
+    const all = Array.from({ length: 120 }, (_, at) => draft(`d${at}`));
+    calls.remove.mockRejectedValueOnce(refusal(429));
+    batch.adopt(all);
+    for (const { id } of batch.getState().items) batch.remove(id);
+    expect(batch.getState().items).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(batch.removing()).toBe(true);
+    await settle();
+    expect(batch.removing()).toBe(false);
+    expect(calls.remove.mock.calls.map(([ids]) => ids.length)).toEqual([
+      50, 50, 50, 20,
+    ]);
+    expect(new Set(calls.remove.mock.calls.flatMap(([ids]) => ids)).size).toBe(
+      120,
+    );
+    expect(deps.onChangeLost).not.toHaveBeenCalled();
+    batch.adopt(all);
+    expect(batch.getState().items).toEqual([]);
+  });
+
+  it("come back when removing them fails, and it is said once", async () => {
+    const { batch, calls, deps } = setUp();
+    const all = Array.from({ length: 120 }, (_, at) => draft(`d${at}`));
+    calls.remove.mockResolvedValueOnce(undefined);
+    calls.remove.mockRejectedValue(refusal(500));
+    batch.adopt(all);
+    const { putBack } = batch.getState();
+    for (const { id } of batch.getState().items) batch.remove(id);
     await settle();
     expect(deps.onChangeLost).toHaveBeenCalledTimes(1);
     expect(deps.onSaved).toHaveBeenCalledTimes(1);
-    batch.adopt([draft("d1")]);
-    expect(batch.getState().items).toHaveLength(1);
+    expect(batch.getState().putBack).not.toBe(putBack);
+    batch.adopt(all);
+    expect(batch.getState().items).toHaveLength(70);
+    // Removing them again is a run of its own.
+    calls.remove.mockResolvedValue(undefined);
+    for (const { id } of batch.getState().items) batch.remove(id);
+    await settle();
+    batch.adopt(all);
+    expect(batch.getState().items).toEqual([]);
   });
 
   it("never undo a change that is still on its way", () => {

@@ -136,7 +136,7 @@ describe('BackworkService', () => {
       replaceDraftFile: jest.fn(),
       countByStoragePath: jest.fn().mockResolvedValue(0),
       publishDraft: jest.fn(),
-      deleteDraft: jest.fn(),
+      deleteDrafts: jest.fn(),
       claimAiFill: jest.fn(),
       releaseAiFill: jest.fn(),
     };
@@ -2018,34 +2018,47 @@ describe('BackworkService', () => {
       ]);
     });
 
-    it("deletes the row before the file, and only the caller's draft", async () => {
+    it("deletes the rows before the files, and only the caller's drafts", async () => {
       const calls: string[] = [];
-      mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
-      mockResourceRepo.deleteDraft.mockImplementation(async () => {
-        calls.push('row');
-        return true;
+      mockResourceRepo.deleteDrafts.mockImplementation(async () => {
+        calls.push('rows');
+        return [
+          draftRow({
+            id: 'draft-1',
+            storage_path: 'chapters/ch-1/backwork/1/a.pdf',
+          }),
+          draftRow({
+            id: 'draft-2',
+            storage_path: 'chapters/ch-1/backwork/2/b.pdf',
+          }),
+        ];
       });
       mockStorageProvider.deleteFiles.mockImplementation(async () => {
         calls.push('file');
       });
 
-      await service.deleteDraft('draft-1', 'ch-1', 'user-1');
+      await expect(
+        service.deleteDrafts(
+          ['draft-1', 'draft-2', 'theirs'],
+          'ch-1',
+          'user-1',
+        ),
+      ).resolves.toEqual(['draft-1', 'draft-2']);
 
-      expect(mockResourceRepo.deleteDraft).toHaveBeenCalledWith(
-        'draft-1',
+      expect(mockResourceRepo.deleteDrafts).toHaveBeenCalledWith(
+        ['draft-1', 'draft-2', 'theirs'],
         'ch-1',
         'user-1',
       );
-      expect(calls).toEqual(['row', 'file']);
+      expect(calls).toEqual(['rows', 'file', 'file']);
     });
 
-    it("answers 404 for a draft that is not the caller's", async () => {
-      mockResourceRepo.findDraftsByIds.mockResolvedValue([]);
+    it("answers 404 for one draft that is not the caller's", async () => {
+      mockResourceRepo.deleteDrafts.mockResolvedValue([]);
 
       await expect(
         service.deleteDraft('draft-1', 'ch-1', 'user-2'),
       ).rejects.toThrow(NotFoundError);
-      expect(mockResourceRepo.deleteDraft).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 

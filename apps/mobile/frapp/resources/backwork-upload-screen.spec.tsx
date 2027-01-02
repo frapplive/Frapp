@@ -315,6 +315,9 @@ describe("Add to Backwork on the phone", () => {
     await press("Remove");
     expect(session.batch.getState().items).toHaveLength(1);
     expect(text()).toContain("For all");
+    await vi.waitFor(() =>
+      expect(session.calls.remove.mock.calls).toEqual([[["Exam 1", "Exam 2"]]]),
+    );
   });
 
   it("folds a long section", async () => {

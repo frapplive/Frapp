@@ -148,13 +148,14 @@ export function backworkCalls({
     ),
     check: (id, replacement) =>
       check({ id, body: replacement ?? { pages_checked: true } }),
-    remove: call("delete-backwork-draft", async (id: string) => {
-      const result = await client.DELETE("/v1/backwork/drafts/{id}", {
-        params: { path: { id } },
+    remove: call("delete-backwork-drafts", async (ids: string[]) => {
+      const result = await client.POST("/v1/backwork/drafts/delete", {
+        body: { ids },
         headers,
       });
       throwUnlessOk(result);
-      await keep((drafts) => drafts.filter((row) => row.id !== id));
+      // One the server left out wasn't a draft any more.
+      await keep((drafts) => drafts.filter((row) => !ids.includes(row.id)));
     }),
     drafts: async () => {
       const result = await client.GET("/v1/backwork/drafts", { headers });

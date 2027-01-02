@@ -484,7 +484,11 @@ describe("a folder of files", () => {
     expect(calls.remove).not.toHaveBeenCalled();
     await remove("Remove");
     expect(list()).toHaveAccessibleName("2 files");
-    expect(calls.remove).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(calls.remove).toHaveBeenCalledTimes(1));
+    expect(calls.remove).toHaveBeenCalledWith([
+      expect.any(String),
+      expect.any(String),
+    ]);
   });
 
   it("publishes what is ready and leaves the rest open", async () => {
