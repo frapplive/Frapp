@@ -5,13 +5,18 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
+import {
+  EMPTY_MEETING_CONTENT,
+  MINUTES_AUTOSAVE_MS,
+  MINUTES_EDITOR_COPY,
+} from "@repo/validation";
 import {
   useMinutesFailureToast,
   useMinutesEditor,
   type MinutesEditorRead,
 } from "./minutes-editor";
 import { dropAllKeptDrafts } from "./kept-drafts";
+import { sayLateFailuresWith } from "./use-failure-line";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -128,6 +133,28 @@ describe("words left unsent", () => {
     expect(ready(back.result).restored).toBe(false);
     back.unmount();
     expect(ready(open().result).restored).toBe(false);
+  });
+
+  it("keeps what was typed after Save, when left before it lands", async () => {
+    state.meeting = posted();
+    const answer = state.update;
+    let land = () => {};
+    state.update = vi.fn(
+      (...sent: Parameters<typeof answer>) =>
+        new Promise((resolve) => {
+          land = () => resolve(answer(...sent));
+        }),
+    );
+    const { result, rerender, unmount } = open();
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    act(() => void ready(result).save());
+    act(() => ready(result).edit({ tldr: "Formal moves to May" }));
+    rerender();
+    unmount();
+    await act(async () => land());
+    const back = open();
+    expect(ready(back.result)).toMatchObject({ restored: true, unsent: true });
+    expect(ready(back.result).draft.content.tldr).toBe("Formal moves to May");
   });
 
   it("keeps them when the save they left during is refused", async () => {
@@ -389,6 +416,47 @@ describe("useMinutesEditor", () => {
     expect(state.update).toHaveBeenCalledTimes(1);
     expect(errorToast).toHaveBeenCalledTimes(1);
     expect(ready(result).failure?.kind).toBe("save");
+  });
+
+  it("says what didn't save once the editor has gone, until Try again saves it", async () => {
+    const errorToast = vi.fn<
+      (said: { line: string; retry?: () => void }) => number
+    >(() => 1);
+    sayLateFailuresWith({ errorToast, clearFailure: vi.fn() });
+    const fails = (error: unknown) =>
+      vi.fn(async () => {
+        throw error;
+      });
+    const saves = state.update;
+    const leave = async (error: unknown) => {
+      errorToast.mockClear();
+      state.update = fails(error);
+      const { result, rerender, unmount } = renderHook(() =>
+        useMinutesEditor("m1"),
+      );
+      act(() => ready(result).edit({ tldr: "Formal moves" }));
+      rerender();
+      unmount();
+      await act(async () => {});
+      expect(errorToast).toHaveBeenCalledOnce();
+      return errorToast.mock.calls[0]![0];
+    };
+    const said = await leave(new TypeError("Failed to fetch"));
+    expect(said.line).toContain(MINUTES_EDITOR_COPY.saveFailedTitle);
+    state.update.mockImplementation(saves);
+    await act(async () => said.retry!());
+    expect(state.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          content: expect.objectContaining({ tldr: "Formal moves" }),
+        }),
+      }),
+    );
+    expect(await leave({ status: 409, code: "meeting.stale" })).toMatchObject({
+      line: MINUTES_EDITOR_COPY.saveBeaten,
+      retry: undefined,
+    });
+    sayLateFailuresWith(null);
   });
 
   it("reports a failed post and keeps every word", async () => {

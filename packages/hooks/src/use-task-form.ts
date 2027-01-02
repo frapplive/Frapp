@@ -96,6 +96,7 @@ import {
   type OpenTask,
 } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
+import { useSaveFailure } from "./use-failure-line";
 import { useTaskPage } from "./use-task-page";
 import { useCreateTask, useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -400,7 +401,7 @@ function useSeededTaskForm(
   };
   const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, clear, say } = useSaveFailure("task-form: not created");
 
   const submit = async (sent: TaskFormDraft = draft) => {
     const checked = checkSeededTaskForm(
@@ -413,7 +414,7 @@ function useSeededTaskForm(
       return;
     }
     setProblem(null);
-    setFailure(null);
+    clear();
     setPending(true);
     try {
       const refused = await submitSeededTaskForm(checked.body, sent, {
@@ -423,7 +424,7 @@ function useSeededTaskForm(
         track,
       });
       if (refused !== null) {
-        setFailure(refused);
+        say(refused, () => void submit(sent));
         return;
       }
       keep(undefined);

@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+} from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -67,6 +71,7 @@ const state = vi.hoisted(() => ({
   startMinutes: vi.fn(),
   deleteFile: vi.fn(),
   confirmUpload: vi.fn(),
+  setLevels: vi.fn(async (): Promise<unknown> => null),
   toast: vi.fn(),
 }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
@@ -196,7 +201,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       isSuccess: true,
     }),
     useSetDocumentAccess: done(() => null),
-    useSetFolderLevels: done(() => null),
+    useSetFolderLevels: () => useMutation({ mutationFn: state.setLevels }),
     useCreateDocumentFolder: done(() => state.made),
     useDeleteDocument: done(() => null, state.deleteFile),
     useDeleteDocumentFolder: done(() => null),
@@ -546,6 +551,30 @@ describe("Permissions", () => {
     await userEvent.click(level());
     await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
     await xAsks();
+  });
+
+  it("leave a save going when the X is pressed, and keep its changes until it has landed", async () => {
+    let fail: () => void = () => undefined;
+    state.setLevels.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = () => reject(new TypeError("Failed to fetch"));
+      }),
+    );
+    open("/documents?folder=House");
+    const level = () => screen.getByRole("button", { name: /^Treasurer/ });
+    await fromMenuOf(/^Kitchen/, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    await userEvent.click(level());
+    await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
+    await press("button", "Save");
+    await waitFor(() => expect(state.setLevels).toHaveBeenCalledOnce());
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    await act(async () => fail());
+    await fromMenuOf(/^Kitchen/, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    expect(level()).toHaveTextContent("Can edit");
   });
 
   it("leave for someone who can't set them", async () => {

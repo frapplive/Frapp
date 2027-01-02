@@ -92,7 +92,8 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
         title={ready ? ready.meeting.event_name : MINUTES_PAGE_COPY.title}
         titleHidden
         onLeave={(go, way) => {
-          if (way === "back" || !ready?.unsent) go();
+          // What is being saved goes on, and says so if it doesn't land.
+          if (way === "back" || !ready?.unsent || ready.saving) go();
           else
             guard.attempt(() => {
               ready.revert();

@@ -1,5 +1,5 @@
 import { size } from "@repo/theme/phone";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import {
   draw,
@@ -94,6 +94,25 @@ it("keeps its words in one piece, which an action goes under", () => {
   }).children as (typeof web)[];
   expect(words(head!).map(String)).toEqual(["Signed up today", "4"]);
   expect(words(action!)).toEqual(["Give to recruiters"]);
+});
+
+it("holds an action to its own width, so a long picker there shortens", () => {
+  const props = { title: "Books", count: 2 };
+  const web = draw(WebHeader, { ...props, action: <WebLink label="Add" /> });
+  const box = (
+    web.findByProps({ className: "ui-section-header-frame" })
+      .children as (typeof web)[]
+  )[1]!;
+  expect(box.props.className.split(" ")).toEqual(
+    expect.arrayContaining(["fr:max-w-full", "fr:min-w-0"]),
+  );
+  const phone = draw(PhoneHeader, {
+    ...props,
+    action: <PhoneLink label="Add" onPress={vi.fn()} />,
+  });
+  expect(
+    phone.findAllByType(View).map((box) => box.props.style),
+  ).toContainEqual(expect.objectContaining({ maxWidth: "100%" }));
 });
 
 it("adds the screen's inset, and none where a box has", () => {

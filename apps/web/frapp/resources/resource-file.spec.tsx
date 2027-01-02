@@ -21,8 +21,10 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { PageAddressContext } from "@repo/ui/web/page-move";
 import { landsAs, opened, paneKeyOf } from "../shell/screen";
 import { PaneKeyContext, ScreenContext } from "../shell/use-address";
+import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
 import { FileDidntArrive } from "../ui/pdf-pieces";
 import { FileRecord } from "./resource-file";
 import { useNoteFoundFile } from "./file-from";
@@ -1107,6 +1109,100 @@ describe("drawing only what is near", () => {
     resize(600);
     expect(tall()).toBeLessThan(wide);
     expect(stage.scrollTop).toBeCloseTo(19.5 * tall(), 0);
+  });
+});
+
+describe("going back to a PDF", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** One of 1,000 wide, whose pages jsdom places by the height they ask for. */
+  async function opens(back: boolean) {
+    const view = render(
+      <PageAddressContext
+        value={{
+          pathname: "/documents",
+          search: new URLSearchParams("document=d-bylaws") as never,
+        }}
+      >
+        <PaneFrameContext
+          value={
+            {
+              spot: "middle",
+              back: null,
+              onClose: null,
+              resize: null,
+              top: true,
+              cameBack: () => back,
+              onNamed: vi.fn(),
+              onOwnPane: vi.fn(),
+              onClearSide: vi.fn(),
+            } as unknown as PaneFrame
+          }
+        >
+          <FileRecord />
+        </PaneFrameContext>
+      </PageAddressContext>,
+    );
+    const first = (
+      await screen.findAllByRole("img", { name: /^Bylaws, page / })
+    )[0]!;
+    return {
+      view,
+      stage: first.closest<HTMLElement>("[tabindex='0']")!,
+      tall: () => parseFloat(first.style.height),
+    };
+  }
+
+  it("opens where it was left, at its zoom, and anew from its top", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private told: (entries: object[]) => void) {}
+        observe() {
+          this.told([{ contentRect: { width: 1_000 } }]);
+        }
+        disconnect() {}
+      },
+    );
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientHeight", "get").mockReturnValue(700);
+    vi.spyOn(proto, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const page = this.dataset.page && (this.firstElementChild as HTMLElement);
+      return page ? parseFloat(page.style.height) : 0;
+    });
+    vi.spyOn(proto, "offsetTop", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (Number(this.dataset.page ?? 1) - 1) * this.offsetHeight;
+    });
+    proto.scrollTo = function (this: HTMLElement, to: ScrollToOptions) {
+      this.scrollTop = to.top!;
+    } as never;
+    open("d-bylaws");
+
+    const left = await opens(false);
+    const fitted = left.tall();
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const zoomed = left.tall();
+    expect(zoomed).toBeGreaterThan(fitted);
+    left.stage.scrollTop = 11.25 * zoomed;
+    fireEvent.scroll(left.stage);
+    left.view.unmount();
+
+    const again = await opens(true);
+    expect(again.tall()).toBe(zoomed);
+    expect(again.stage.scrollTop).toBeCloseTo(11.25 * zoomed, 0);
+    again.view.unmount();
+
+    const anew = await opens(false);
+    expect(anew.tall()).toBe(fitted);
+    expect(anew.stage.scrollTop).toBe(0);
+    delete (proto as Partial<HTMLElement>).scrollTo;
   });
 });
 

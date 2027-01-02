@@ -219,10 +219,8 @@ function FolderAccessForm({
     inside,
     save,
     reread,
-    onSaved: (line) => {
-      toast({ line, track: "resource-access-screen: line" });
-      onClose();
-    },
+    tell: (line) => toast({ line, track: "resource-access-screen: line" }),
+    onSaved: onClose,
   });
   const { state, covers } = form;
   useFailureToast(form.failure, {
@@ -382,10 +380,8 @@ function FileAccessForm({
     doc,
     locked,
     save: useSetDocumentAccess(),
-    onSaved: (line) => {
-      toast({ line, track: "resource-access-screen: line" });
-      onClose();
-    },
+    tell: (line) => toast({ line, track: "resource-access-screen: line" }),
+    onSaved: onClose,
   });
   const { mode } = form;
   useFailureToast(form.failure, {

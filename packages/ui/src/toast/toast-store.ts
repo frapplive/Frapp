@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { tellWith } from "@repo/hooks/use-failure-line";
+import { sayLateFailuresWith, tellWith } from "@repo/hooks/use-failure-line";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import { ERROR_CARD_WORDS, TOAST_UNDO_WORD } from "@repo/validation";
@@ -181,6 +181,9 @@ export function clearFailure(track: string): void {
   if (current?.tone !== "error") return;
   if ((current.track ?? current.line) === track) publish(null);
 }
+
+// A save that fails once its form has gone is said by these.
+sayLateFailuresWith({ errorToast, clearFailure });
 
 /** The screens before the app go away: only what was said for the app stays. */
 export function keepForApp(): void {

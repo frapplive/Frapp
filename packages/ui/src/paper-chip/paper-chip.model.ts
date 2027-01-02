@@ -10,7 +10,10 @@ export type PaperChipProps = {
   roleColor?: string | null;
   /** Before the word in the dot's place: who may read something. */
   lead?: ReactNode;
-  /** After the word: the mark of one that opens a pick. */
+  /**
+   * After the word: the mark of one that opens a pick. A control stays on one
+   * line, so its word ends in an ellipsis where a plain pill's wraps.
+   */
   end?: ReactNode;
   size?: "small";
 };

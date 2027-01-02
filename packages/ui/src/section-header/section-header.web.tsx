@@ -66,7 +66,11 @@ export function SectionHeader({
         )}
         {add}
       </div>
-      {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
+      {action ? (
+        <div className="fr:ml-auto fr:flex fr:max-w-full fr:min-w-0">
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }

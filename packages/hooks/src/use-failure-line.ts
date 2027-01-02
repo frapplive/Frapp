@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import { toastLine } from "@repo/validation";
 import { canTryAgain } from "./error-copy";
+import { useStillHere } from "./still-here";
 
 /** The two calls of a kit's toast that a failure line needs. */
 export type FailureToasts = {
@@ -18,6 +19,59 @@ export type { ActionFailure };
 /** `line`, with Try again when `error` is one that trying again can fix. */
 export function actionFailure(error: unknown, line: string): ActionFailure {
   return { line, retry: canTryAgain(error) };
+}
+
+/**
+ * How a failure is said once the form it was of has gone: the app's own error
+ * toast, and taking down the one said under a name. Nothing until an app's
+ * toasts load, which is before any form is drawn.
+ */
+type LateToasts = Pick<FailureToasts, "errorToast"> & {
+  clearFailure: (track: string) => void;
+};
+let late: LateToasts | null = null;
+
+export function sayLateFailuresWith(toasts: LateToasts | null): void {
+  late = toasts;
+}
+
+/**
+ * Why a form's save failed. A save goes on when its form has gone, so its
+ * failure is the form's to say (`failure`, for `useFailureLine`) while it is
+ * `here`, and is said under `track` wherever the member is once it isn't,
+ * where Try again does `again`.
+ *
+ * A form opened again holds what wasn't saved and has a Save of its own, so
+ * that toast is taken down.
+ */
+export function useSaveFailure<Failure extends ActionFailure = ActionFailure>(
+  track: string,
+) {
+  const here = useStillHere();
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const takeDown = useCallback(() => {
+    late?.clearFailure(track);
+  }, [track]);
+  useEffect(takeDown, [takeDown]);
+  const clear = useCallback(() => {
+    setFailure(null);
+    takeDown();
+  }, [takeDown]);
+  return {
+    failure,
+    here,
+    clear,
+    say: (next: Failure, again?: () => void) => {
+      if (here.current) setFailure(next);
+      else {
+        late?.errorToast({
+          line: next.line,
+          track,
+          retry: next.retry ? again : undefined,
+        });
+      }
+    },
+  };
 }
 
 /**

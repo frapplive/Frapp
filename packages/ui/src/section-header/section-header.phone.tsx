@@ -142,4 +142,6 @@ export function SectionHeader({
   );
 }
 
-const styles = StyleSheet.create({ action: { marginLeft: "auto" } });
+const styles = StyleSheet.create({
+  action: { marginLeft: "auto", maxWidth: "100%" },
+});

@@ -38,7 +38,13 @@ export function PaperChip(props: PaperChipProps) {
         />
       ) : null}
       {props.lead}
-      <span className={uiClass("word", { state }, "fr:shrink")}>
+      <span
+        className={uiClass(
+          "word",
+          { state },
+          props.end ? "fr:shrink fr:truncate" : "fr:shrink",
+        )}
+      >
         {props.word}
       </span>
       {props.end}
