@@ -26,7 +26,7 @@
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@types/node": "^26.6.12",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "pdfjs-dist": "6.5.438",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

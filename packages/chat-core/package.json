@@ -19,8 +19,8 @@
     "@repo/formatting": "*",
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",
-    "@supabase/supabase-js": "^2.120.1",
-    "@tanstack/react-query": "^5.108.9"
+    "@supabase/supabase-js": "^2.121.0",
+    "@tanstack/react-query": "^5.109.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
