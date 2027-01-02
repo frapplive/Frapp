@@ -123,8 +123,8 @@ export const DRIVE_STATUS_WORDS = {
   connectTitle: "Connect Google Drive",
   connectLine: (email: string | null) =>
     email
-      ? `Share the folder with ${email} as a Viewer, then paste its link.`
-      : "Share the folder with Frapp as a Viewer, then paste its link.",
+      ? `Share the folder with ${email} as an Editor, then paste its link.`
+      : "Share the folder with Frapp as an Editor, then paste its link.",
   folderLink: "Folder link",
   folderLinkPlaceholder: "https://drive.google.com/drive/folders/…",
   connect: "Connect",
@@ -143,7 +143,7 @@ export const DRIVE_STATUS_WORDS = {
   useLink: "Paste a folder link instead",
   usePicker: "Choose it in Google Drive instead",
   /** The one step Google leaves to the officer: share it with Frapp. */
-  shareTitle: "Share it with Frapp as a Viewer",
+  shareTitle: "Share it with Frapp as an Editor",
   shareLine: "Share this folder in Drive and it connects here.",
   waiting: "Waiting for the share",
   checkShare: "Check again",

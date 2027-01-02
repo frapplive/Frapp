@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JOIN_REQUESTS_EMAILED } from "./join-request";
 import {
+  DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
   REQUESTS_ALL,
   WEB_ADDRESSES,
@@ -291,6 +292,10 @@ describe("new-look phone screens (#7609)", () => {
     `/events?event=${ID}&day=2026-12-10`,
     `/events?day=2026-12-10`,
     `/documents?type=minutes`,
+    // Google Drive's settings and its review, over Resources (#6598).
+    `/documents?panel=${DOCKED_PANELS.documents.drive}`,
+    `/documents?panel=${DOCKED_PANELS.documents.driveAccess}`,
+    "/settings/chapter/resources?tab=documents&view=drive-access",
     `/members`,
     `/meetings/${ID}`,
     `/settings?tab=roles&role=${ID}`,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TieredRole } from "@repo/hooks/role-tiers";
+import { useRoleEmail } from "@repo/hooks/use-role-emails";
 import { useRoleHolders, type RoleHolder } from "@repo/hooks/use-role-holders";
 import {
   type RoleTierChoices,
@@ -29,13 +30,14 @@ import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "@repo/ui/web/toast";
 import { RoleColorPicker } from "./role-color";
+import { RoleEmailRow } from "./role-email";
 import { failed } from "./roles-parts";
 import { SavedOnPlate } from "./saved-field";
 
 /**
  * A role on a card of its own color: its name and the color, then who holds
- * it, its tier and how it can be used, each changed where it stands. What
- * can't be changed says so after its value. The phone's is
+ * it, its email (#6598), its tier and how it can be used, each changed where
+ * it stands. What can't be changed says so after its value. The phone's is
  * `apps/mobile/frapp/settings/role-plate.tsx`.
  */
 export function RolePlate({
@@ -51,6 +53,12 @@ export function RolePlate({
 }) {
   const { lockedReason } = view;
   const shade = roleColorOrNull(role.color);
+  const email = useRoleEmail(role, data.canManage);
+  // Nothing else about the President's role changes here, but whoever holds it
+  // sets its email.
+  const changesEmail = view.wildcard
+    ? data.canManage && data.reach.wildcard
+    : view.editable;
   return (
     <Plate
       color={data.hues.get(role.id) ?? UNCOLORED}
@@ -79,6 +87,15 @@ export function RolePlate({
       }
     >
       <HeldBy data={data} role={role} writable={view.writable} />
+      {email.offered ? (
+        <RoleEmailRow
+          role={role}
+          kept={email}
+          isOffline={isOffline}
+          mayChange={changesEmail}
+          lockedReason={lockedReason}
+        />
+      ) : null}
       <PlateRow label={data.words.Singular}>
         <TierPicker
           label={data.words.Singular}

@@ -378,7 +378,7 @@ function ShareByHand({
 }
 
 /** Frapp's address, to share the folder with, and its Copy. */
-function ShareAddress({ email }: { email: string }) {
+export function ShareAddress({ email }: { email: string }) {
   return (
     <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
       <code className="fr:min-w-0 fr:flex-1 fr:truncate fr:select-all fr:text-meta">

@@ -163,6 +163,14 @@ vi.mock("./folder-import", () => ({
     </button>
   ),
 }));
+// Access in Drive has its own spec (`drive-access.spec.tsx`): here, only
+// which address opens the review, and for whom.
+vi.mock("@repo/hooks/use-drive-access", () => ({
+  useDriveAccessSwitch: () => ({ shown: false, askingForEditor: false }),
+}));
+vi.mock("./drive-access-review", () => ({
+  DriveAccessReview: () => <p>The review</p>,
+}));
 vi.mock("./backwork/backwork-cleanup", () => ({
   BackworkCleanupPane: ({
     onBack,
@@ -1952,6 +1960,16 @@ describe("Google Drive (3C11)", () => {
     expect(
       screen.queryByRole("button", { name: "More for Chapter files" }),
     ).toBeNull();
+  });
+
+  it("opens who would lose access at ?panel=drive-access, only for a manager", () => {
+    state.params = new URLSearchParams("panel=drive-access");
+    const view = render(<ResourcesPage />);
+    expect(screen.getByText("The review")).toBeInTheDocument();
+    view.unmount();
+    state.data = resources({ ...officerLibrary(), manages: false });
+    render(<ResourcesPage />);
+    expect(screen.queryByText("The review")).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {
