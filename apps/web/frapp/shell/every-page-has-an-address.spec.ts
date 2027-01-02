@@ -138,6 +138,10 @@ const SYSTEM: Readonly<Record<string, string>> = {
  * § Addresses (#6460): once a row lands, its line here fails and goes.
  */
 const OWED_A_ROW: Readonly<Record<string, string>> = {
+  "/service-review":
+    "The service hours waiting for an approver, beside the page they were " +
+    "pressed on.",
+  "/channel-reports": "A channel's reports, beside its conversation.",
   "/settings/appearance":
     "Appearance (#6720): a member's own density, a page of the Settings " +
     "window under User since 3F10 (#7452).",

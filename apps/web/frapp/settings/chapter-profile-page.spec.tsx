@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { inSettings } from "@/tests/in-settings";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import {
@@ -255,13 +256,17 @@ describe("Chapter profile", () => {
     ["School and council", "IFC Fraternity"],
     ["Vocabulary", "Points term"],
   ])("opens %s, and goes back", async (row, inside) => {
-    render(<ChapterProfilePage />);
+    inSettings("/settings/chapter/profile", (level) => (
+      <ChapterProfilePage {...level} />
+    ));
     await userEvent.click(screen.getByRole("button", { name: row }));
     expect(screen.getAllByText(inside).length).toBeGreaterThan(0);
     await userEvent.click(
       screen.getByRole("button", { name: "Chapter profile" }),
     );
-    expect(field("Name")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Name" }),
+    ).toBeInTheDocument();
   });
 
   it("picks its color beside the pill, without leaving the page", async () => {
@@ -289,14 +294,18 @@ describe("Chapter profile", () => {
   });
 
   it("opens the colors for a search once, not on every way back", async () => {
-    render(<ChapterProfilePage view="accent" />);
+    inSettings("/settings/chapter/profile?view=accent", (level) => (
+      <ChapterProfilePage {...level} />
+    ));
     expect(field("Custom color")).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Vocabulary" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Chapter profile" }),
     );
-    expect(field("Name")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Name" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
   });
 
@@ -568,22 +577,30 @@ describe("Council profile", () => {
   });
 
   it("lands a search for the logo on it, and comes back to the card", async () => {
-    render(<ChapterProfilePage context={context} view="mark" />);
+    inSettings("/settings/chapter/profile?view=mark", (level) => (
+      <ChapterProfilePage context={context} {...level} />
+    ));
     expect(screen.getByText("Logo")).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: /Council profile/ }),
     );
-    expect(field("Name")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Name" }),
+    ).toBeInTheDocument();
   });
 
   it("opens its logo from its mark, with no letters, and comes back", async () => {
-    render(<ChapterProfilePage context={context} />);
+    inSettings("/settings/chapter/profile", (level) => (
+      <ChapterProfilePage context={context} {...level} />
+    ));
     await userEvent.click(screen.getByRole("button", { name: /Chapter mark/ }));
     expect(screen.getByText("Logo")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Short name" })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /Council profile/ }),
     );
-    expect(field("Name")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Name" }),
+    ).toBeInTheDocument();
   });
 });

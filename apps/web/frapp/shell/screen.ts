@@ -30,7 +30,7 @@ export type Screen = {
   alone?: boolean;
   /**
    * What its arrow goes back to, when that isn't the page it is over: the
-   * record it took the pane from, or Settings.
+   * record it took the pane from, or Settings, from a place too.
    */
   from?: Screen;
   /** What it was called when something opened over it, for that one's arrow. */
@@ -166,9 +166,10 @@ export function withAddressIn(
 const DEEPEST = 8;
 
 function trimmed(screen: Screen, left = DEEPEST): Screen {
-  if (!screen.over) return screen;
-  const over = left === 0 ? rootOf(screen) : trimmed(screen.over, left - 1);
+  if (!screen.over && !screen.from) return screen;
   const { from, ...rest } = screen;
+  const over =
+    screen.over && trimmed(left > 0 ? screen.over : rootOf(screen), left - 1);
   return {
     ...rest,
     over,
@@ -233,11 +234,20 @@ export function opened(
         };
 
   if (pressedIn && same(pressedIn)) return moved(pressedIn);
-  if (!record || (record.at === null && !at)) return toPlace(now, address);
+  /** Pressed in Settings, which closes, and the arrow goes back to it. */
+  const fromWindow = now !== shown && pressedIn === now;
+  if (!record || (record.at === null && !at)) {
+    return fromWindow
+      ? { to: trimmed({ ...placeAt(address), from: now }), mode: "push" }
+      : toPlace(now, address);
+  }
 
   // On screen already. Out of sight, it comes back with what hid it closed.
   const seen = panesOf(now, single);
   const there = [now, shown, shown.over].find((each) => each && same(each));
+  if (there && fromWindow) {
+    return { to: trimmed({ ...there, address, from: now }), mode: "push" };
+  }
   if (there) {
     const hidden = seen.some(
       (pane) => pane.screen === there && pane.spot === "hidden",
@@ -248,10 +258,8 @@ export function opened(
   const over = (to: Screen, rest: Partial<Screen> = {}): Screen =>
     trimmed({ address, ...sizeFor(record, at), over: to, ...rest });
   if (record.at === "window") return { to: over(now), mode: "push" };
-  // From Settings: over the page under it, and its arrow goes to Settings.
-  if (now !== shown && pressedIn === now) {
-    return { to: over(shown, { from: now }), mode: "push" };
-  }
+  // From Settings: over the page under it.
+  if (fromWindow) return { to: over(shown, { from: now }), mode: "push" };
   if (pressedIn && pressedIn === shown.over) {
     // The page at the side stays there, and this opens in the middle too.
     const kept =

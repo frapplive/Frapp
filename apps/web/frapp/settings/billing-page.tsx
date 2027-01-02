@@ -26,6 +26,7 @@ import {
   useFreeMonths,
 } from "@repo/hooks/free-months";
 import type { PlanChange } from "@repo/hooks/use-billing";
+import type { SettingsPageView } from "@repo/hooks";
 import {
   BILLING_INTERVALS,
   FRAPP_TEAM_EMAIL,
@@ -58,7 +59,9 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useCopying } from "@repo/ui/web/copy";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
+import { openInTab } from "../ui/open-in-tab";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -76,11 +79,11 @@ import { SkeletonSection } from "./skeleton-section";
  * Cancel or close keep the element ids Search lands on (`plan-panel-heading`,
  * `plan-cancel-or-close`).
  */
-export function BillingPage() {
+export function BillingPage({ view }: { view?: SettingsPageView }) {
   const { isOffline } = useNetwork();
   const plan = usePlanBilling(isOffline, true);
   const stripeReturn = useStripeReturn(plan.status);
-  const [view, setView] = useState<"page" | "plan">("page");
+  const levels = useLevels();
   const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
   const ofChapter = !plan.council;
@@ -91,7 +94,7 @@ export function BillingPage() {
       <LinkButton
         label={WORDS.title}
         symbol="back"
-        onClick={() => setView("page")}
+        onClick={() => levels.back()}
       />
     </div>
   );
@@ -138,7 +141,7 @@ export function BillingPage() {
                       <Row
                         size="compact"
                         title={planMatrixTitle(plan.onPaidPlan)}
-                        onOpen={() => setView("plan")}
+                        onOpen={() => levels.open("plan")}
                         value={WORDS.modules(planMatrixModuleCount())}
                       />
                     ) : null}
@@ -146,7 +149,7 @@ export function BillingPage() {
                       <Row
                         size="compact"
                         title={WORDS.receipts}
-                        onOpen={() => handoff.go({ to: "portal" })}
+                        onOpen={handoff.openReceipts}
                         trailing={<RowArrow />}
                       />
                     ) : null}
@@ -267,16 +270,32 @@ function useStripeReturn(status: Plan["status"]) {
 
 type StripeReturn = ReturnType<typeof useStripeReturn>;
 
-/** Sends the browser to Stripe, or says why it couldn't. */
+/**
+ * Sends the browser to Stripe, or says why it couldn't. Paying goes in this
+ * tab, which Stripe sends back; receipts open in one of their own.
+ */
 function useHandoff() {
   const stripe = useStripeHandoff();
-  const go = async (to: StripeHandoff) => {
-    if (stripe.pending) return;
+  const linkTo = async (to: StripeHandoff): Promise<string> => {
     const result = await stripe.start(to, window.location.origin);
-    if ("url" in result) window.location.assign(result.url);
-    else errorToast({ line: result.failed, track: "billing-page: failed" });
+    if ("url" in result) return result.url;
+    throw new Error(result.failed);
   };
-  return { pending: stripe.pending, go: (to: StripeHandoff) => void go(to) };
+  const failed = (error: Error) =>
+    errorToast({ line: error.message, track: "billing-page: failed" });
+  return {
+    pending: stripe.pending,
+    go: (to: StripeHandoff) => {
+      if (stripe.pending) return;
+      void linkTo(to)
+        .then((url) => window.location.assign(url))
+        .catch(failed);
+    },
+    openReceipts: () => {
+      if (stripe.pending) return;
+      void openInTab(() => linkTo({ to: "portal" })).catch(failed);
+    },
+  };
 }
 
 type Handoff = ReturnType<typeof useHandoff>;

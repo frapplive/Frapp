@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import {
   FEATURE_PAGE_WORDS,
   featurePage,
@@ -14,7 +14,11 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
-import type { ModuleSettings } from "@repo/hooks/module-settings";
+import {
+  modulePermissions,
+  type ModuleSettings,
+} from "@repo/hooks/module-settings";
+import { settingsPageView } from "@repo/hooks/settings-pages";
 import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
 import {
   usePathname,
@@ -33,6 +37,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { PermissionView, WhoCanGroup } from "./who-can";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels, type OpenLevel, type SettingsLevel } from "./use-levels";
 
 /**
  * A feature page of Settings (3F7, #7449; R12Chapter): one of the seven
@@ -58,11 +63,12 @@ export type FeatureTabParts = {
   more?: ReactNode;
 };
 
-/** A view opened from a row: a tool, or one permission. */
+/** A page inside it, opened from a row: a tool, or one permission. */
 export type FeatureView = {
-  key: string;
   title: string;
   body: ReactNode;
+  /** The level it goes back to, when that isn't the tab. */
+  under?: { title: string; level: SettingsLevel };
   /**
    * The body draws its own way back and title (`useFeatureViewBack`): a
    * view with an action beside its title, or a page inside it.
@@ -78,44 +84,40 @@ const FeatureViewBack = createContext<{ to: string; onBack: () => void }>({
 /** Where a `whole` view goes back to: the tab it opened from. */
 export const useFeatureViewBack = () => useContext(FeatureViewBack);
 
-export type OpenFeatureView = (view: FeatureView) => void;
-
 export function FeaturePage({
   id,
   parts,
   opened,
 }: {
   id: SettingsPageId;
-  parts: (tab: FeatureTab, open: OpenFeatureView) => FeatureTabParts;
-  /** A view the address opens straight to (`?view=`). */
+  parts: (tab: FeatureTab, open: OpenLevel) => FeatureTabParts;
+  /** What the address opens of the page's own (`?view=`). */
   opened?: FeatureView;
 }) {
   const page = featurePage(id);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const levels = useLevels();
   const tab = featureTabFrom(page, params.get("tab"));
-  const [held, setView] = useState<FeatureView | null>(opened ?? null);
-  // The address's own view is drawn as it is now, so one that follows the
-  // address (Study hours' person) isn't left at what it opened on.
-  const view = held && opened?.key === held.key ? opened : held;
+  const view = opened ?? permissionView(page, tab, params);
 
-  if (view?.whole) {
-    return (
-      <FeatureViewBack value={{ to: tab.title, onBack: () => setView(null) }}>
-        {view.body}
-      </FeatureViewBack>
-    );
-  }
   if (view) {
+    const back = {
+      to: view.under?.title ?? tab.title,
+      onBack: () => levels.back(view.under?.level),
+    };
+    if (view.whole) {
+      return <FeatureViewBack value={back}>{view.body}</FeatureViewBack>;
+    }
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
         <div className="fr:mb-2">
           <LinkButton
-            label={tab.title}
+            label={back.to}
             symbol="back"
             track="feature-page: tab title"
-            onClick={() => setView(null)}
+            onClick={back.onBack}
           />
         </div>
         <SectionHeader title={view.title} />
@@ -125,7 +127,11 @@ export function FeaturePage({
   }
 
   const body = (shown: FeatureTab) => (
-    <FeatureTabBody tab={shown} parts={parts(shown, setView)} open={setView} />
+    <FeatureTabBody
+      tab={shown}
+      parts={parts(shown, levels.open)}
+      open={levels.open}
+    />
   );
   const tabs = featureTabs(page);
   if (tabs.length === 1) return body(tab);
@@ -150,6 +156,26 @@ export function FeaturePage({
   );
 }
 
+/** The permission the address opens (`?view=permission&item=`). */
+function permissionView(
+  page: ReturnType<typeof featurePage>,
+  tab: FeatureTab,
+  params: URLSearchParams,
+): FeatureView | undefined {
+  if (settingsPageView(params.get("view")) !== "permission") return undefined;
+  const key = params.get("item");
+  // The tab it was opened from first: a link may not say which.
+  const permission = [tab, ...featureTabs(page)]
+    .flatMap(({ module }) => (module ? modulePermissions(module.key) : []))
+    .find((each) => each.permission === key);
+  return (
+    permission && {
+      title: permission.label,
+      body: <PermissionView permission={permission} />,
+    }
+  );
+}
+
 /** One tab: its switch, then its sections in R12Chapter's order. */
 function FeatureTabBody({
   tab,
@@ -158,7 +184,7 @@ function FeatureTabBody({
 }: {
   tab: FeatureTab;
   parts: FeatureTabParts;
-  open: OpenFeatureView;
+  open: OpenLevel;
 }) {
   const switched = useFeatureModule(tab.module);
   const shown = featureTabOpen(tab, switched.on);
@@ -192,13 +218,7 @@ function FeatureTabBody({
               {tab.module ? (
                 <WhoCanGroup
                   moduleKey={tab.module.key}
-                  onOpen={(row) =>
-                    open({
-                      key: `can-${row.permission}`,
-                      title: row.label,
-                      body: <PermissionView row={row} />,
-                    })
-                  }
+                  onOpen={(permission) => open("permission", permission)}
                 />
               ) : null}
             </>
@@ -218,11 +238,6 @@ const section = (title: string, body: ReactNode) =>
   ) : null;
 
 /**
- * The module's switch (R12Chapter): "On" beside it while on. An always-on
- * module (Chat, Announcements) shows a lock and "Always on" instead. Off, the
- * line under it says nothing was deleted.
- */
-/**
  * A module's switch on a page that isn't a feature page (Reports and data,
  * #7900): the same section, reading the module itself.
  */
@@ -235,6 +250,11 @@ export function ModuleSwitchSection({
   return <SwitchSection settings={settings} module={switched} />;
 }
 
+/**
+ * The module's switch (R12Chapter): "On" beside it while on. An always-on
+ * module (Chat, Announcements) shows a lock and "Always on" instead. Off, the
+ * line under it says nothing was deleted.
+ */
 function SwitchSection({
   settings,
   module,

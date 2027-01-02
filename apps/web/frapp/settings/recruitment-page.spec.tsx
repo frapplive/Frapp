@@ -1,6 +1,8 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
+import { goBack } from "@/tests/in-shell";
 import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { RUSH_SETTINGS_COPY } from "@repo/validation";
 
@@ -28,7 +30,6 @@ const state = vi.hoisted(() => ({
   form: null as unknown,
   voting: {} as Record<string, unknown>,
   search: "",
-  consumed: vi.fn(),
   seen: vi.fn(),
   scrollWithin: vi.fn(),
 }));
@@ -45,10 +46,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/settings/chapter/recruitment",
   useSearchParams: () => new URLSearchParams(state.search),
-}));
-vi.mock("@/lib/address/address", async (original) => ({
-  ...(await original<typeof import("@/lib/address/address")>()),
-  consumeAddressParam: state.consumed,
 }));
 vi.mock("@repo/ui/web/scroll-within", () => ({
   scrollWithin: state.scrollWithin,
@@ -275,13 +272,14 @@ describe("Settings › Chapter › Recruitment", () => {
     state.stagesSave.mockResolvedValue(STAGES);
     toast.mockReset();
     state.search = "";
-    state.consumed.mockReset();
     state.scrollWithin.mockReset();
   });
 
   it("opens at the card channel a notice named, and reads that notice (#8526)", () => {
-    state.search = "setting=card-channel";
-    const { container } = render(<RecruitmentPage />);
+    const { container } = inSettings(
+      "/settings/chapter/recruitment?setting=card-channel",
+      (level) => <RecruitmentPage {...level} />,
+    );
     expect(state.scrollWithin.mock.calls).toEqual([
       [
         container.querySelector('[data-setting="card-channel"]'),
@@ -290,7 +288,7 @@ describe("Settings › Chapter › Recruitment", () => {
     ]);
     expect(state.scrollWithin.mock.calls[0]![0]).not.toBeNull();
     // The row leaves the address, so Back from a tool doesn't scroll again.
-    expect(state.consumed.mock.calls).toEqual([["setting", "card-channel"]]);
+    expect(window.location.search).toBe("");
     expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
       enabled: true,
     });
@@ -299,7 +297,6 @@ describe("Settings › Chapter › Recruitment", () => {
   it("stays at its top when the address names no row", () => {
     render(<RecruitmentPage />);
     expect(state.scrollWithin).not.toHaveBeenCalled();
-    expect(state.consumed).not.toHaveBeenCalled();
   });
 
   it("draws nothing under the rules until they are in (#9265)", () => {
@@ -585,6 +582,23 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(state.formUpdate).toHaveBeenCalledWith({
       questions: [expect.objectContaining({ id: "q1", title: "Minor" })],
     });
+  });
+
+  it("opens a question as a page under the form, with one way back (#7897)", async () => {
+    inSettings("/settings/chapter/recruitment?view=interest-form", (level) => (
+      <RecruitmentPage {...level} />
+    ));
+    const row = () => screen.findByRole("button", { name: /^Major/ });
+    await userEvent.click(await row());
+    expect(screen.getByLabelText("Question")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recruitment" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Sign-up form" }));
+    expect(await row()).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=interest-form");
+    // The browser's Back goes up one page too.
+    await userEvent.click(await row());
+    await goBack();
+    expect(await row()).toBeInTheDocument();
   });
 
   it("holds a question back until it has words", async () => {

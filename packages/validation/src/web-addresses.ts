@@ -175,6 +175,8 @@ export const WEB_ADDRESS_PARAMS = {
   },
   // `entry` is one of your service entries, over your hours.
   profile: { open: "open", entry: "entry" },
+  // The reports waiting on one channel, beside its conversation.
+  channelReports: { channel: CHAT_LINK_CHANNEL_PARAM },
   preferences: { section: "section" },
   settings: {
     tab: "tab",

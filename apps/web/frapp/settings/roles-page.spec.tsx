@@ -683,9 +683,7 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Recruitment Chair" }),
       );
       expect(window.location.search).toBe("?view=role&item=r-rec");
-      await userEvent.click(
-        screen.getByRole("button", { name: "Roles and permissions" }),
-      );
+      await userEvent.click(screen.getByRole("button", { name: "Chairs" }));
       // As it was left: its roles still open.
       expect(
         await screen.findByRole("button", { name: "Recruitment Chair" }),

@@ -45,6 +45,7 @@ import { PageLock } from "./page-lock";
 import { ConfirmDelete } from "./roles-parts";
 import { CopyButton } from "@repo/ui/web/copy-button";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels } from "./use-levels";
 
 const say = tellAs("members-page: line");
 
@@ -55,7 +56,7 @@ const say = tellAs("members-page: line");
  * which opens the Directory's Invited list (Paul's 2:38 PM pick: this page
  * keeps no list of its own), and "Role for new invites", picked in place.
  * Members: "Member fields" with its count and the chapter's pledge classes
- * under the newest one's name, each opening as a view of this page
+ * under the newest one's name, each opening as a level of this page
  * (`fields`, `classes`), and the switch for members changing their own
  * name. Every row saves at once, and a row the viewer can't
  * change isn't drawn (`membersPageRows`).
@@ -66,32 +67,22 @@ const say = tellAs("members-page: line");
  */
 export function MembersPage({
   context,
-  view: opened,
+  view,
   item,
 }: {
   context: SettingsPagesContext;
   view?: SettingsPageView;
   item?: string;
 }) {
-  // A search for a list (`home.view`), or a link to one, opens it.
-  const [view, setView] = useState<"page" | "fields" | "classes">(
-    opened === "fields" || opened === "classes" ? opened : "page",
-  );
-  // The address's item opens only the first view opened from the address:
-  // Back to the overview and into the list again opens the list itself.
-  const [addressItem, setAddressItem] = useState(item);
-  const back = () => {
-    setAddressItem(undefined);
-    setView("page");
-  };
+  const levels = useLevels();
   const rows = membersPageRows(context);
   if (view === "fields") {
     return (
       <PageLock page="members" view="fields">
         <MemberFieldsView
           allowed={rows.fields}
-          item={opened === "fields" ? addressItem : undefined}
-          onBack={back}
+          item={item}
+          onBack={() => levels.back()}
         />
       </PageLock>
     );
@@ -102,8 +93,8 @@ export function MembersPage({
         <PledgeClassesView
           allowed={rows.classes}
           mayMention={can("roles:manage", context.permissions)}
-          item={opened === "classes" ? addressItem : undefined}
-          onBack={back}
+          item={item}
+          onBack={() => levels.back()}
         />
       </PageLock>
     );
@@ -114,8 +105,8 @@ export function MembersPage({
       side={
         <Members
           rows={rows}
-          onOpenFields={() => setView("fields")}
-          onOpenClasses={() => setView("classes")}
+          onOpenFields={() => levels.open("fields")}
+          onOpenClasses={() => levels.open("classes")}
         />
       }
     />

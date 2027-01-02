@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES } from "@repo/validation";
@@ -49,6 +49,10 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 }));
 const downloadBlob = vi.hoisted(() => vi.fn());
 vi.mock("../download", () => ({ downloadBlob }));
+// Its pages are drawn by their own spec.
+vi.mock("../resources/file-view", () => ({
+  PdfFile: ({ url }: { url: string }) => <p>{url}</p>,
+}));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -450,18 +454,38 @@ describe("Service history", () => {
     expect(screen.getByText("2 entries")).toBeInTheDocument();
   });
 
-  it("opens proof in a new tab through a fresh link", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
-    state.proof.mockResolvedValue({ url: "https://storage.example/proof" });
+  it("opens proof large over the page through a fresh link", async () => {
+    state.proof.mockResolvedValue({
+      url: "https://storage.example/proof.jpg?token=1",
+    });
     render(<ServiceHistoryView />);
     await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
     expect(state.proof).toHaveBeenCalledWith("e1");
-    expect(open).toHaveBeenCalledWith(
-      "https://storage.example/proof",
-      "_blank",
-      "noopener,noreferrer",
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).getByRole("img")).toHaveAttribute(
+      "src",
+      "https://storage.example/proof.jpg?token=1",
     );
-    open.mockRestore();
+    await userEvent.click(
+      within(viewer).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("opens a PDF's pages the same way", async () => {
+    state.proof.mockResolvedValue({
+      url: "https://storage.example/proof.pdf?token=1",
+    });
+    render(<ServiceHistoryView />);
+    await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
+    const viewer = await screen.findByRole("dialog");
+    expect(
+      within(viewer).getByText("https://storage.example/proof.pdf?token=1"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(viewer).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("says when proof doesn't open", async () => {

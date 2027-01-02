@@ -36,6 +36,7 @@ import {
   useGoogleCalendarRow,
 } from "./linked-apps-actions";
 import { ClaudePage } from "./claude-page";
+import { useLevels } from "./use-levels";
 import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
@@ -52,9 +53,8 @@ import { CopyWordsButton } from "@repo/ui/web/copy-button";
  * green. Claude is there for whoever may connect one, and opens its own page
  * (`claude-page.tsx`). The phone's page is `apps/mobile/frapp/settings/linked-apps-screen.tsx`.
  */
-export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
-  // A search for Claude (`home.view`) opens the page on it.
-  const [view, setView] = useState(opened);
+export function LinkedAppsPage({ view }: { view?: SettingsPageView }) {
+  const levels = useLevels();
   const chapter = useCurrentChapter().data as
     { name?: string | null } | undefined;
   const google = useGoogleCalendarRow();
@@ -66,7 +66,7 @@ export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
   const loading =
     google.status.isLoading || discord.link.isLoading || claude.apps.isLoading;
   if (view === "claude" && claude.allowed) {
-    return <ClaudePage onBack={() => setView(undefined)} />;
+    return <ClaudePage onBack={() => levels.back()} />;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
@@ -87,7 +87,7 @@ export function LinkedAppsPage({ view: opened }: { view?: SettingsPageView }) {
           <CalendarAppsRow calendar={calendar} />
           <DiscordRow discord={discord} />
           {claude.allowed ? (
-            <ClaudeRow claude={claude} onOpen={() => setView("claude")} />
+            <ClaudeRow claude={claude} onOpen={() => levels.open("claude")} />
           ) : null}
         </div>
       )}

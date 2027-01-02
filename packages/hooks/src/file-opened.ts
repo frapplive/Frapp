@@ -10,6 +10,7 @@ const FILE_FROM = [
   "find",
   "hours",
   "ask",
+  "service",
   "link",
 ] as const;
 export type FileFrom = (typeof FILE_FROM)[number];

@@ -15,6 +15,7 @@ import {
   closeAt,
   closeIn,
   finish,
+  lastAt,
   leave,
   moveTo,
   takeMiddle,
@@ -51,6 +52,8 @@ export type PageAddressMoves = {
    * to the last one it was at that `or` picks.
    */
   closeTo: (href: string, or?: (address: string) => boolean) => void;
+  /** The last address it was at before that `is` picks, as `closeTo`'s `or`. */
+  lastAt: (is: (address: string) => boolean) => string | undefined;
   /**
    * Takes a one-shot mark (`&message=`, `?setting=`) off once it has been
    * acted on. With `expected`, only while it still holds that value, so a
@@ -87,6 +90,7 @@ function movesOf(key: string | null): PageAddressMoves {
     close: (names) =>
       closeIn(key, Object.fromEntries(names.map((name) => [name, null]))),
     closeTo: (href, or) => closeAt(key, addressWith(href, {}), or),
+    lastAt: (is) => lastAt(key, is),
     consume: (name, expected) => {
       const value = new URL(now(), window.location.href).searchParams.get(name);
       if (value === null) return;

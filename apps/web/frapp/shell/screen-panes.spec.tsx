@@ -183,6 +183,21 @@ describe("what opens where", () => {
     expect(window.location.search).toBe("?event=e1");
   });
 
+  it("opens a place from Settings with an arrow, and Escape, back to it", async () => {
+    open("/documents");
+    await press("/documents to /settings");
+    await press("settings to /chat");
+    expect(where("/chat")).toBe("middle");
+    expect(where("/documents")).toBe("gone");
+    await leave("/chat", /^Back to/);
+    expect(screen.getByText("settings body")).toBeInTheDocument();
+    expect(where("/documents")).toBe("middle");
+    await press("settings to /chat");
+    await userEvent.keyboard("{Escape}");
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.getByText("settings body")).toBeInTheDocument();
+  });
+
   it("keeps two at most: a third takes the place of the page", async () => {
     open("/documents");
     await press(`/documents to ${MINUTES}`);

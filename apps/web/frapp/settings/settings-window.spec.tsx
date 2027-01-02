@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Link } from "@repo/ui/web/page-move";
+import { inShell } from "@/tests/in-shell";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
@@ -18,18 +20,20 @@ const state = vi.hoisted(() => ({
   logsBroken: false,
   failed: undefined as unknown,
   retry: vi.fn(),
-  push: vi.fn(),
-  prefetch: vi.fn(),
   warm: vi.fn(),
   scrollWithin: vi.fn(),
   ring: undefined as string | undefined,
   chatOnly: false,
 }));
 
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 // The window reads where it is from the address (#7605): here, jsdom's own,
-// which `goWithinPage` moves as the browser would.
+// which the router moves as Next's would.
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, prefetch: state.prefetch }),
+  useRouter: () => ({
+    push: (href: string) => window.history.pushState(null, "", href),
+    replace: (href: string) => window.history.replaceState(null, "", href),
+  }),
   usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
@@ -206,8 +210,6 @@ describe("the Settings window", () => {
     state.chatOnly = false;
     vi.unstubAllEnvs();
     state.retry.mockReset();
-    state.push.mockReset();
-    state.prefetch.mockReset();
     state.warm.mockReset();
     window.history.replaceState(null, "", "/");
   });
@@ -268,7 +270,9 @@ describe("the Settings window", () => {
       "quiet",
     );
     await userEvent.click(screen.getByRole("button", { name: /Quiet hours/ }));
-    expect(state.push).toHaveBeenCalledWith("/settings/notifications");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/notifications",
+    );
     // The search clears, so the page shows even when it was already open.
     expect(screen.getByPlaceholderText("Search settings")).toHaveValue("");
     expect(screen.getByText("notifications page")).toBeInTheDocument();
@@ -283,7 +287,9 @@ describe("the Settings window", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Blocked members/ }),
     );
-    expect(state.push).toHaveBeenCalledWith("/settings/chat?view=blocked");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chat?view=blocked",
+    );
   });
 
   it("hands the page the list its address names", () => {
@@ -498,7 +504,9 @@ describe("the Settings window", () => {
     expect(screen.getByText("chat inner page")).toBeInTheDocument();
     // The same address: only the window can tell the page to start over.
     await userEvent.click(list().getByRole("button", { name: "Chat" }));
-    expect(state.push).toHaveBeenCalledWith("/settings/chat");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chat",
+    );
     expect(
       screen.getByRole("button", { name: "chat page" }),
     ).toBeInTheDocument();
@@ -510,7 +518,9 @@ describe("the Settings window", () => {
     await userEvent.click(
       list().getByRole("button", { name: "Roles and permissions" }),
     );
-    expect(state.push).toHaveBeenCalledWith("/settings/chapter/roles");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chapter/roles",
+    );
   });
 
   it("says so at a page the viewer has nothing on", () => {
@@ -605,14 +615,13 @@ describe("the Settings window", () => {
 
   // #7605: a switch inside the window never asks the web server for a page.
   describe("at a Settings address", () => {
-    it("opens another page in place, the router never asked", async () => {
+    it("opens another page in place", async () => {
       state.permissions = ["*"];
       window.history.replaceState(null, "", "/settings/chat");
       const { rerender } = render(
         <SettingsWindow area="personal" slug="chat" />,
       );
       await userEvent.click(list().getByRole("button", { name: "Logs" }));
-      expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chapter/logs");
       // Next re-renders on the move; the server's props stay where they were.
       rerender(<SettingsWindow area="personal" slug="chat" />);
@@ -652,7 +661,6 @@ describe("the Settings window", () => {
       await userEvent.click(
         screen.getAllByRole("button", { name: /blocked/i })[0]!,
       );
-      expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chat");
     });
   });
@@ -914,17 +922,43 @@ describe("the Settings window", () => {
     expect(state.scrollWithin).toHaveBeenCalledTimes(1);
   });
 
-  it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {
-    render(<SettingsWindow area="personal" />);
-    expect(state.prefetch).toHaveBeenCalledWith("/chat", { kind: "full" });
-  });
+  describe("over the page it was opened on", () => {
+    const over = async () => {
+      const user = userEvent.setup();
+      inShell({
+        at: "/documents?folder=Bylaws",
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="personal" />
+          ) : (
+            <Link href="/settings/chat">Settings over {address}</Link>
+          ),
+      });
+      await user.click(screen.getByRole("link"));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      // Another page of it, so closing leaves more than one step behind.
+      await user.click(list().getByRole("button", { name: "Notifications" }));
+      return user;
+    };
+    const closed = async () => {
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.pathname + window.location.search).toBe(
+        "/documents?folder=Bylaws",
+      );
+      expect(screen.getByRole("link")).toBeInTheDocument();
+    };
 
-  it("closes back to chat", async () => {
-    render(<SettingsWindow area="personal" />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close settings" }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/chat");
+    it("closes to that page by its X", async () => {
+      const user = await over();
+      await user.click(screen.getByRole("button", { name: "Close settings" }));
+      await closed();
+    });
+
+    it("closes to that page by Escape", async () => {
+      const user = await over();
+      await user.keyboard("{Escape}");
+      await closed();
+    });
   });
 
   it("says its version at the foot of the list, and Beta only to a member on it (#7339)", () => {

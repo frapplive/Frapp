@@ -57,8 +57,6 @@ type OpenChannelDesk = {
    */
   paneAsked: PaneAsk | null;
   askPane: (channelId: string, pane: AskablePane) => void;
-  /** `askPane(channelId, "details")`. */
-  askDetails: (channelId: string) => void;
   paneOpened: () => void;
 };
 
@@ -75,7 +73,6 @@ const OpenChannelDeskContext = createContext<OpenChannelDesk>({
   show: () => undefined,
   paneAsked: null,
   askPane: () => undefined,
-  askDetails: () => undefined,
   paneOpened: () => undefined,
 });
 
@@ -100,8 +97,6 @@ export function OpenChannelProvider({ children }: { children: ReactNode }) {
       paneAsked,
       askPane: (id: string, pane: AskablePane) =>
         setPaneAsked({ channelId: id, pane }),
-      askDetails: (id: string) =>
-        setPaneAsked({ channelId: id, pane: "details" }),
       paneOpened: () => setPaneAsked(null),
     }),
     [show, paneAsked],

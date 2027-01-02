@@ -97,6 +97,13 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "/suggestions?suggestion=s1",
   ],
   ["/suggestions?panel=new", "new-suggestion  side", "/suggestions"],
+  ["/service-review", "service-review  side", "/chat"],
+  [
+    "/channel-reports?channel=c1",
+    "channel-reports c1 side",
+    "/chat?channel=c1",
+  ],
+  ["/channel-reports", "channel-reports  side", "/chat"],
   ["/whats-new", "whats-new  alone", "/chat"],
   ["/settings/roles", "settings  window", "/chat"],
 ];

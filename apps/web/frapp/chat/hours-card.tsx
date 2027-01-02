@@ -7,7 +7,6 @@ import {
   cardOffersReview,
   SERVICE_REVIEW_WORDS,
 } from "@repo/hooks/points-tools";
-import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import {
@@ -17,6 +16,7 @@ import {
   CardType,
   ChatCard,
 } from "@repo/ui/web/chat-card";
+import { PAGE_PATHS } from "../shell/pages";
 import type { RowKit } from "./row-kit";
 import { WordLink } from "@repo/ui/web/link-button";
 
@@ -29,7 +29,7 @@ import { WordLink } from "@repo/ui/web/link-button";
  * (`canReadCardServiceEntry` in `@repo/hooks`, today's card's rule);
  * everyone else, and every card before its read is in, has no status.
  * An approver's card for an entry still waiting carries Review, which opens
- * Settings › Points and hours › Waiting for review (#7897).
+ * every entry waiting beside the conversation (#7897).
  */
 export function HoursCard({
   payload,
@@ -74,7 +74,7 @@ function ReviewLink({
     <CardButtons>
       <WordLink
         label={SERVICE_REVIEW_WORDS.review}
-        href={serviceReviewWebPath()}
+        href={PAGE_PATHS.serviceReview}
       />
     </CardButtons>
   );
