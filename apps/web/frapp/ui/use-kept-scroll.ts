@@ -4,6 +4,7 @@ import {
   useContext,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type RefObject,
@@ -250,6 +251,24 @@ export function useLeftAt<T>(
   const { left, keep } = useKeptForReturn<T>(what);
   const [was] = useState(left);
   return [was, keep];
+}
+
+/**
+ * Where `useKeptScroll` last had a list (`at`), and how to open one at its top
+ * however it was left (`forget`): a page picked anew, not gone back to.
+ */
+export function useLeftScroll(): {
+  at: (name: string) => number | undefined;
+  forget: (name: string) => void;
+} {
+  const { read, write } = useKeptMemory();
+  return useMemo(
+    () => ({
+      at: (name) => read<number>(keyOf("down", name)),
+      forget: (name) => write(keyOf("down", name), undefined),
+    }),
+    [read, write],
+  );
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   type RefCallback,
   type RefObject,
 } from "react";
+import { useKeptMemory } from "@repo/hooks/kept-view";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { lastInputWasPointer } from "@repo/ui/web/last-input";
 
@@ -25,15 +26,14 @@ function focused(): HTMLElement | null {
 const before = new WeakMap<Element, HTMLElement>();
 
 /**
- * What is being pressed, for the focus to go back to. A row of a menu, of
- * Search or of the bell's list goes with it, so it is what opened that.
+ * `control`, or what opened the list it is in (a menu, Search, the bell's
+ * panel), which goes with it. `box` is a window `control` is at home in.
  */
-function pressedNow(): HTMLElement | null {
-  const at = focused();
-  const layer = at?.closest('[role="menu"], [role="dialog"]');
-  const had = (at && before.get(at)) ?? (layer && before.get(layer));
+function staying(control: HTMLElement, box?: HTMLElement): HTMLElement | null {
+  const layer = control.closest('[role="menu"], [role="dialog"]');
+  if (!layer || layer === box) return control;
+  const had = before.get(layer);
   if (had) return had;
-  if (!layer) return at;
   // Its button: a menu is named for it, and a panel is what it controls.
   const menuFor =
     layer.role === "menu" && layer.getAttribute("aria-labelledby");
@@ -42,8 +42,14 @@ function pressedNow(): HTMLElement | null {
       menuFor
         ? `#${CSS.escape(menuFor)}`
         : `[aria-controls="${CSS.escape(layer.id)}"]`,
-    ) ?? at
+    ) ?? control
   );
+}
+
+/** What is being pressed, for the focus to go back to. */
+function pressedNow(): HTMLElement | null {
+  const at = focused();
+  return at && (before.get(at) ?? staying(at));
 }
 
 /** Focuses `opener`, first showing the row whose hover controls it is in. */
@@ -198,4 +204,44 @@ export function useTakesFocus(
     drawn.focus({ preventScroll: true });
   });
   useLayoutEffect(() => take(), []);
+}
+
+/** The controls of `box` that say `words`, in the page's order. */
+const saying = (box: HTMLElement, words: string | null) =>
+  [...box.querySelectorAll<HTMLElement>("a[href], button")].filter(
+    (control) => wordsOf(control) === words,
+  );
+
+/**
+ * Keeps which control of `box` had the focus last under `name`, and gives it
+ * the focus once `box` is drawn again on the way back. For a window that
+ * comes off the screen while a page opened from it shows: what was pressed
+ * went with it, and is drawn afresh. It is found by its words, and its place
+ * among others that say the same (two lines of a log).
+ *
+ * `name` says what the window shows, so a page in it gets its own back too.
+ */
+export function useFocusOnReturn(
+  box: HTMLElement | null,
+  name: string,
+  cameBack: () => boolean,
+): void {
+  const { read, write } = useKeptMemory();
+  useLayoutEffect(() => {
+    if (!box) return;
+    const key = `focus:${name}`;
+    const left = read<{ words: string | null; nth: number }>(key);
+    const at = document.activeElement;
+    if (left && cameBack() && (at === box || !box.contains(at))) {
+      saying(box, left.words)[left.nth]?.focus({ preventScroll: true });
+    }
+    const keep = ({ target }: FocusEvent) => {
+      const control = staying(target as HTMLElement, box);
+      const words = control && wordsOf(control);
+      const nth = control ? saying(box, words).indexOf(control) : -1;
+      if (nth !== -1) write(key, { words, nth });
+    };
+    box.addEventListener("focusin", keep);
+    return () => box.removeEventListener("focusin", keep);
+  }, [box, name, cameBack, read, write]);
 }

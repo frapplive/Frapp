@@ -44,6 +44,17 @@ export function readKeptDraft<T>(key: string): T | undefined {
   return drafts.get(key) as T | undefined;
 }
 
+/** The first draft left under a key starting with `prefix` that `is` picks. */
+export function findKeptDraft<T>(
+  prefix: string,
+  is: (draft: T) => boolean,
+): T | undefined {
+  for (const [key, draft] of drafts) {
+    if (key.startsWith(prefix) && is(draft as T)) return draft as T;
+  }
+  return undefined;
+}
+
 /** The form's own edit; `null` when nothing is left worth keeping. */
 export function writeKeptDraft(key: string, value: unknown): void {
   if (value === null || value === undefined) drafts.delete(key);

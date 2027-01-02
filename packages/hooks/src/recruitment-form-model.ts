@@ -4,6 +4,8 @@ import {
   newInterestFormId,
 } from "./interest-form-questions";
 import {
+  findKeptDraft,
+  hasKeptDraft,
   readKeptDraft,
   useKeptDraftKeys,
   useKeptFormDraft,
@@ -52,8 +54,10 @@ export function addQuestionUnmet(
  * when the question is gone from the form.
  *
  * What isn't saved, because the save failed or the question isn't ready, is
- * kept for when it is opened again (`restored`). It stays kept while it is on
- * its way: it carries its own id, so sending it twice adds it once.
+ * kept for when it is opened again (`restored`), a new one for the next time
+ * one is added. It is kept by the question's own id, so several wait apart.
+ * One on its way isn't kept: the form's list has it, and adding another opens
+ * an empty one.
  */
 export function useInterestQuestionDraft(
   item: string,
@@ -61,24 +65,40 @@ export function useInterestQuestionDraft(
   locked: boolean,
 ) {
   const keys = useKeptDraftKeys();
-  // A new question is kept as one until it's on the form, then by its own id.
-  const [keptAs, setKeptAs] = useState(item);
-  const form = `interest-question:${keptAs}`;
-  const fresh = (): InterestFormQuestion | null =>
-    editor.questions.find((question) => question.id === keptAs) ??
-    (keptAs === NEW_QUESTION ? newInterestQuestion() : null);
+  const keyOf = (id: string) => keys.draft(`interest-question:${id}`);
+  const onForm = (id: string) =>
+    editor.questions.find((question) => question.id === id);
+  const fresh = (id: string): InterestFormQuestion | null =>
+    onForm(id) ?? (item === NEW_QUESTION ? newInterestQuestion() : null);
   const [opening] = useState(() =>
-    readKeptDraft<InterestFormQuestion>(keys.draft(form)),
+    item === NEW_QUESTION
+      ? findKeptDraft<InterestFormQuestion>(
+          keyOf(""),
+          (question) => !onForm(question.id),
+        )
+      : readKeptDraft<InterestFormQuestion>(keyOf(item)),
   );
-  const [draft, setDraft] = useState(() => opening ?? fresh());
+  const [draft, setDraft] = useState(() => opening ?? fresh(item));
   const [touched, setTouched] = useState(false);
-  const kept = useKeptFormDraft(form, draft !== null, draft, {
-    restoredAtMount: opening !== undefined,
-  });
+  const id = draft?.id ?? item;
+  const kept = useKeptFormDraft(
+    `interest-question:${id}`,
+    draft !== null,
+    draft,
+    { restoredAtMount: opening !== undefined },
+  );
   const latest = useRef(draft);
   useEffect(() => {
     latest.current = draft;
   });
+  const sent = useRef<InterestFormQuestion | null>(null);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const options = draft?.options ?? [];
 
   /** The question as changed: shown at once, saved once it's ready. */
@@ -86,11 +106,18 @@ export function useInterestQuestionDraft(
     setDraft(next);
     setTouched(true);
     if (locked || questionProblem(next)) return;
+    sent.current = next;
+    kept.hold();
     void editor.saveQuestion(next).then((saved) => {
-      // What was changed since it was sent is still to be saved.
-      if (!saved || latest.current !== next) return;
-      kept.discard();
-      setKeptAs(next.id);
+      // A later change is on its way, and says what becomes of both.
+      if (sent.current !== next) return;
+      if (saved && latest.current === next) {
+        if (here.current) kept.discard();
+        return;
+      }
+      // It failed, or was changed since it was sent: that is still to be
+      // saved. One opened again meanwhile may have kept a newer change.
+      if (!hasKeptDraft(keyOf(id))) kept.release();
     });
   };
   /** A typed change, saved on blur through `commit`. */
@@ -102,15 +129,13 @@ export function useInterestQuestionDraft(
     draft,
     problem: draft && touched ? questionProblem(draft) : null,
     /** Already on the form, rather than new here. */
-    onForm:
-      draft !== null &&
-      editor.questions.some((question) => question.id === draft.id),
+    onForm: onForm(id) !== undefined,
     options,
     /** It opened on what an earlier visit couldn't save. */
     restored: kept.restored,
     discard: () => {
       kept.discard();
-      setDraft(fresh());
+      setDraft(fresh(id));
       setTouched(false);
     },
     /** It was deleted, so nothing of it is kept. */
