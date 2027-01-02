@@ -51,21 +51,22 @@ export function isSettledRefusal(error: unknown): boolean {
  * A page's own read over the row it started from (#7607). A read that fails
  * takes its placeholder with it, which would swap the page someone is reading
  * for an error card, so the row stays and `failed` says so. A refusal drops
- * it: what is gone, or not theirs, is not kept on screen.
+ * it, and what was read before it: what is gone, or not theirs, is not kept on
+ * screen.
  */
 export function overHeldRow<T>(
   read: PageRead<T>,
   /** The held row, asked for only when the read has failed; `null` for none. */
   row: (() => T | undefined) | null,
 ): { data: T | undefined; answered: boolean; failed: HeldRowFailure | null } {
-  if (read.data !== undefined) {
+  const refused = read.isError && isSettledRefusal(read.error);
+  if (read.data !== undefined && !refused) {
     return {
       data: read.data,
       answered: !read.isPlaceholderData,
       failed: null,
     };
   }
-  const refused = isSettledRefusal(read.error);
   const kept = read.isError && !refused ? row?.() : undefined;
   if (kept === undefined) {
     return { data: undefined, answered: false, failed: null };

@@ -744,17 +744,26 @@ export function clearSide(key: string): void {
  * deleted. What was opened over it meanwhile stays, over what the page's own
  * arrow went back to. `opener`: and so is the record of that kind it was
  * opened from: what was deleted, or what the save made again under another id.
+ * `gone`: and so are the records of these ids, however many of them in a row
+ * the arrow would go back through.
  */
 export function finish(
   key: string | null,
-  { opener }: { opener?: RecordKind } = {},
+  { opener, gone = [] }: { opener?: RecordKind; gone?: readonly string[] } = {},
 ): void {
   const now = readScreen();
   const pane = pageIn(key, now);
   const from = pane && backOf(pane);
   if (!from) return;
-  const done = opener && recordAt(from.address)?.kind === opener;
-  const to = (done ? backOf(from) : null) ?? from;
+  const openerDone = opener && recordAt(from.address)?.kind === opener;
+  let to = (openerDone ? backOf(from) : null) ?? from;
+  for (
+    let back = backOf(to);
+    back && gone.includes(recordAt(to.address)?.id ?? "");
+    back = backOf(to)
+  ) {
+    to = back;
+  }
   if (pane === now) closeTo(to);
   else {
     // A window is over everything, so what it is over shows instead.

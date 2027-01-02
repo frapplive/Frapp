@@ -13,6 +13,7 @@ import {
 } from "./council-visits";
 import { canTryAgain, failureLine } from "./error-copy";
 import type { WhoChoice, WhoSubmit } from "./event-who-choices";
+import { overHeldRow } from "./held-row";
 import { useTaskWhoChoices } from "./task-who-finder";
 import {
   actionFailure,
@@ -69,7 +70,7 @@ export function useManagesCouncilVisits({ enabled = true } = {}): boolean {
 export function useCouncilVisit(id: string) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  return useQuery({
+  const read = useQuery({
     queryKey: keys.visit(chapterId, id),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council-events/{id}", {
@@ -83,6 +84,7 @@ export function useCouncilVisit(id: string) {
     refetchInterval: (query) =>
       councilEventPollMs(query.state.data, Date.now()),
   });
+  return { ...read, data: overHeldRow(read, null).data };
 }
 
 /** Whether the read failed because the event is gone, not because it didn't load. */

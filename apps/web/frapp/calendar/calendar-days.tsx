@@ -246,7 +246,7 @@ export function CalendarDays({
 }) {
   const ticks = useDayTicks(schedule.days, taskRows, sayTicked);
   const menu = useEventMenu({
-    onDeleted: (id) => finishRecord("event", id),
+    onDeleted: (ids) => finishRecord("event", ...ids),
   });
   const { earlier, overdue } = schedule;
   if (

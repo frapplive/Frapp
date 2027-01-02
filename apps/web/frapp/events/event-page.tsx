@@ -136,7 +136,9 @@ export function EventPage({ eventId }: { eventId: string }) {
   const openPartOf = useOpenPart();
   const openPart = (part: MinutesPart) =>
     openPartOf(minutesMeeting?.id ?? null, part);
-  const menu = useEventMenu({ onDeleted: () => address.finish() });
+  const menu = useEventMenu({
+    onDeleted: (gone) => address.finish({ gone }),
+  });
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves it,
   // as Edit's does.

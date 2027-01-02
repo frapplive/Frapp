@@ -49,7 +49,7 @@ export function useEventMenu({
   onDeleted,
 }: {
   /** After a delete lands: the event screen goes back. */
-  onDeleted?: (eventId: string) => void;
+  onDeleted?: () => void;
 } = {}) {
   const router = useRouter();
   const go = (path: string) => router.push(asRoute(path));

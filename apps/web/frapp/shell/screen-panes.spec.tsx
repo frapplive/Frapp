@@ -577,6 +577,17 @@ describe("a record deleted from somewhere else", () => {
     expect(where("event e1")).toBe("side");
   });
 
+  it("closes another of several that went at once, and steps back past the rest", async () => {
+    open("/documents");
+    await press(`/documents to ${EVENT}`);
+    await act(async () => finishRecord("event", "e2", "e3"));
+    expect(where("event e1")).toBe("side");
+    await press("event e1 to /events?event=e2");
+    await act(async () => finishRecord("event", "e3", "e1", "e2"));
+    await settled();
+    expect(shown()).toMatchObject({ address: "/documents", over: null });
+  });
+
   it("closes its form with it", async () => {
     open("/events");
     await press(`/events to ${EVENT}`);

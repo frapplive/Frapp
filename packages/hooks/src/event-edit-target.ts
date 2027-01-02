@@ -9,6 +9,8 @@ import {
   type EventEditTarget,
   type SeriesEventFields,
 } from "@repo/validation";
+import { statusOf } from "@repo/api-sdk";
+import { overHeldRow } from "./held-row";
 import { useEvent, useEvents } from "./use-events";
 
 /** An event as Edit reads it: what the save compares and where it sends. */
@@ -62,7 +64,8 @@ export function editableEventOf(data: unknown): EditableEvent | null {
  * phone: the event, its series' rule and head (a generated meeting reads its
  * parent) and the series' real next meetings, so a Repeat change steps from
  * the meeting still to come, as today's editors do. `ready` waits for the
- * parent and the list, so nothing steps from a guess while they load.
+ * parent and the list, so nothing steps from a guess while they load. An event
+ * deleted since it was read is `gone`: a form over it could never save.
  */
 export function useEventEditTarget(
   eventId: string,
@@ -71,14 +74,13 @@ export function useEventEditTarget(
 ): {
   target: EventEditTarget<EditableEvent> | null;
   ready: boolean;
+  gone: boolean;
   failed: boolean;
   retry: () => void;
 } {
   const eventQuery = useEvent(eventId);
-  const event = useMemo(
-    () => editableEventOf(eventQuery.data),
-    [eventQuery.data],
-  );
+  const { data: read } = overHeldRow(eventQuery, null);
+  const event = useMemo(() => editableEventOf(read), [read]);
   const parentQuery = useEvent(enabled ? (event?.parent_event_id ?? "") : "");
   const parent = useMemo(
     () => editableEventOf(parentQuery.data),
@@ -102,7 +104,8 @@ export function useEventEditTarget(
   return {
     target,
     ready,
-    failed: eventQuery.isError && eventQuery.data === undefined,
+    gone: statusOf(eventQuery.error) === 404,
+    failed: eventQuery.isError && read === undefined,
     retry: () => void eventQuery.refetch(),
   };
 }

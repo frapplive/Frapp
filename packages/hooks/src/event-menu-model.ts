@@ -86,11 +86,15 @@ export function useEventMenuModel<E>({
     isPending: boolean;
     mutate: (
       target: { id: string; scope: EventEditScope },
-      handlers: { onSuccess: () => void; onError: (error: unknown) => void },
+      handlers: {
+        onSuccess: (deleted: string[]) => void;
+        onError: (error: unknown) => void;
+      },
     ) => void;
   };
   tell: Tell;
-  onDeleted?: (eventId: string) => void;
+  /** The events that went: every meeting still to come, for a series. */
+  onDeleted?: (eventIds: readonly string[]) => void;
 }) {
   const [deleting, setDeleting] = useState<{
     event: EventMenuEvent;
@@ -156,10 +160,10 @@ export function useEventMenuModel<E>({
       remove.mutate(
         { id: event.id, scope },
         {
-          onSuccess: () => {
+          onSuccess: (deleted) => {
             setDeleting(null);
             tell(EVENT_MENU_WORDS.deleted(event.name));
-            onDeleted?.(event.id);
+            onDeleted?.(deleted);
           },
           onError: (error) =>
             tell(failureLine(error, EVENT_MENU_WORDS.deleteFailed), "failed"),

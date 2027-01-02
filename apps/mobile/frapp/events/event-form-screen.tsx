@@ -52,6 +52,7 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
   useWhoChoices,
   withNoBaseRoleChoice,
@@ -103,6 +104,7 @@ import { PaperField } from "@repo/ui/phone/paper-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { toast } from "@repo/ui/phone/toast";
@@ -291,7 +293,9 @@ export function EditEventScreen({
         header={<SpokenTitle title={EVENT_FORM_LABELS.editTitle} />}
       >
         <View style={styles.form}>
-          {edit.failed ? (
+          {edit.gone ? (
+            <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+          ) : edit.failed ? (
             <ErrorCard
               title={EVENT_FORM_LABELS.cantOpen}
               retrying={false}

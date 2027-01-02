@@ -81,9 +81,17 @@ const state = vi.hoisted(() => ({
     action?: { label: string; onAction: () => void };
   }[],
   /** A delete that lands at once, of a task or an event. */
-  remove: vi.fn((_id: unknown, { onSuccess }: { onSuccess: () => void }) =>
-    onSuccess(),
+  remove: vi.fn(
+    (
+      target: string | { id: string },
+      { onSuccess }: { onSuccess: (ids: string[]) => void },
+    ) =>
+      onSuccess(
+        typeof target === "string" ? [target] : [target.id, ...state.withIt],
+      ),
   ),
+  /** What else a delete of a whole series takes with it. */
+  withIt: [] as string[],
   updateTask:
     vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
@@ -594,6 +602,35 @@ describe("the days", () => {
       expect(onScreen().address).toBe("/events?council=v1");
     },
   );
+
+  it("closes another meeting of a series open beside the list once the list deletes them all", async () => {
+    state.permissions = ["*"];
+    state.withIt = ["power-later"];
+    inPanes("/events");
+    act(() =>
+      moveTo("/events?event=power-later", {
+        key: "event:power-later",
+        mode: "push",
+      }),
+    );
+    expect(onScreen().over).not.toBeNull();
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: /^Power Point Night/ }),
+    });
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete event" }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /^Delete/,
+      }),
+    );
+    await waitFor(() =>
+      expect(onScreen()).toMatchObject({ address: "/events", over: null }),
+    );
+    state.withIt = [];
+  });
 
   it("sums several overdue tasks up in one note, which goes to Tasks", async () => {
     state.data = calendar(

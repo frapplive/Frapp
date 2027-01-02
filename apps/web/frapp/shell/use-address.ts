@@ -93,9 +93,10 @@ export type PageAddressMoves = {
   /**
    * The page is done with: its form is saved, or what it shows is deleted.
    * Leaves as `leave` does, unless something was opened over it since.
-   * `opener`: a record of that kind it was opened from is done with too.
+   * `opener`: a record of that kind it was opened from is done with too, and
+   * `gone`: so are these wherever its arrow leads through one.
    */
-  finish: (also?: { opener?: RecordKind }) => void;
+  finish: (also?: { opener?: RecordKind; gone?: readonly string[] }) => void;
   /**
    * The page takes the middle, and what it was beside moves to its side: it
    * was opened to check, and now it is written in.
@@ -210,16 +211,19 @@ export function useOpenId(...kinds: readonly RecordKind[]): string | null {
 const shownIn = ({ kind }: OpenRecord): RecordKind => CHANGED_BY[kind] ?? kind;
 
 /**
- * The record `id` is gone, deleted from wherever: its page, or the form that
- * changes it, closes if it is open, and anything else that is open stays.
+ * The records `ids` are gone, deleted from wherever (a series takes every
+ * meeting of it): the page of one that is open, or the form that changes it,
+ * closes, and anything else that is open stays.
  */
-export function finishRecord(kind: RecordKind, id: string): void {
+export function finishRecord(
+  kind: RecordKind,
+  ...ids: readonly string[]
+): void {
   for (let screen: Screen | null = readScreen(); screen; screen = screen.over) {
     const open = recordAt(screen.address);
-    if (open?.id !== id || shownIn(open) !== kind) continue;
+    if (!open?.id || !ids.includes(open.id) || shownIn(open) !== kind) continue;
     // A form was opened from the record, which is done with too.
-    const opener = open.kind === kind ? undefined : kind;
-    finish(paneKeyOf(screen), { opener });
+    finish(paneKeyOf(screen), { gone: ids });
     return;
   }
 }
