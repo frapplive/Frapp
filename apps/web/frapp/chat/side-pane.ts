@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import {
+  CHAT_CHANNEL_PARAM,
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+} from "@/lib/chat/chat-links";
 import { MEMBERS_HIDDEN_COOKIE } from "@/lib/shell-cache/frame-copy";
 import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
 import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
@@ -19,6 +23,7 @@ import {
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import type { SuggestedTaskForm } from "../ask/task-beside";
+import { partsOf } from "../shell/opens-as";
 
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
@@ -90,6 +95,19 @@ export function paneParams(pane: OpenedPane): Record<string, string | null> {
     default:
       return { [PANE_PARAM]: pane.kind, [ITEM_PARAM]: null };
   }
+}
+
+/** Picks an address of that conversation's with `pane` open. */
+export function namesPane(
+  channelId: string,
+  pane: SidePane,
+): (address: string) => boolean {
+  if (pane.kind === "thread") return () => false;
+  const wants = { [CHAT_CHANNEL_PARAM]: channelId, ...paneParams(pane) };
+  return (address) => {
+    const { query } = partsOf(address);
+    return Object.entries(wants).every(([name, is]) => query.get(name) === is);
+  };
 }
 
 /** One of the details' own lists, in their place, with an arrow back to them. */

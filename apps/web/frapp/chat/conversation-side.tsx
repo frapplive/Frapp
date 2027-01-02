@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
@@ -9,8 +9,9 @@ import { isCouncilRow, isGroupRow } from "@repo/hooks/shared-conversations";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import { CONVERSATION_MENU_WORDS, isGroupConversation } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { chatDeepLink } from "@/lib/chat/chat-links";
+import { chatDeepLink, PANE_PARAMS } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
+import { MovePageContext, type MovePage } from "@repo/hooks/still-here";
 import { useOpen } from "@repo/ui/web/page-move";
 import { toast } from "@repo/ui/web/toast";
 import { AskTaskPane } from "../tasks/task-form";
@@ -24,7 +25,8 @@ import { MeetingPane } from "./meeting-pane";
 import { MembersPane, SharedMembersPane } from "./members-pane";
 import { PinnedPane } from "./pinned-pane";
 import { SearchPane, type SearchHit } from "./search-pane";
-import type { SidePane } from "./side-pane";
+import { finishOwn } from "../shell/screen-history";
+import { namesPane, type SidePane } from "./side-pane";
 import { SidePaneFrame } from "./side-pane-frame";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ConversationPanes, DrawnPane } from "./use-conversation-panes";
@@ -39,7 +41,7 @@ export function ConversationSide({
   drawn: { pane, place, back, top },
   ...rest
 }: SideProps & { drawn: DrawnPane }) {
-  const { panes, heading } = rest;
+  const { panes, heading, channel } = rest;
   return (
     <SidePaneFrame
       place={place}
@@ -49,8 +51,29 @@ export function ConversationSide({
       top={top}
       onClose={panes.closeSide}
     >
-      <SidePaneBody {...rest} side={pane} seen={place !== "hidden"} />
+      <MovePageContext value={useFinishesPane(channel.id, pane)}>
+        <SidePaneBody {...rest} side={pane} seen={place !== "hidden"} />
+      </MovePageContext>
     </SidePaneFrame>
+  );
+}
+
+/**
+ * How a form in the pane leaves once its post lands. The pane is part of the
+ * conversation's address, so the steps back to that are without it too: the
+ * member may have gone on to another conversation while it was posting.
+ */
+function useFinishesPane(channelId: string, pane: SidePane): MovePage {
+  const movePage = useContext(MovePageContext);
+  return useCallback(
+    (move, here) => {
+      movePage(move, here);
+      finishOwn(
+        namesPane(channelId, pane),
+        Object.fromEntries(PANE_PARAMS.map((name) => [name, null])),
+      );
+    },
+    [movePage, channelId, pane],
   );
 }
 
@@ -74,6 +97,8 @@ type SideProps = {
   /** The card waiting in the box, while this pane is its own form again. */
   editingCard: ComposerCard | null;
   stageCard: (card: ComposerCard | null) => void;
+  /** A form is posting here: its message is at the newest. */
+  onPosting: () => void;
   /** Goes to one of the conversation's messages. */
   onGo: (messageId: string) => void;
   onOpenMember: (userId: string, anchor: HTMLElement) => void;
@@ -98,6 +123,7 @@ function SidePaneBody({
   seeded,
   editingCard,
   stageCard,
+  onPosting,
   onGo,
   onOpenMember,
   openMemberId,
@@ -113,6 +139,14 @@ function SidePaneBody({
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
   );
+  // As what the composer sends: wherever the list is, it goes to the newest,
+  // so the member sees what they posted.
+  const posting =
+    <Args extends unknown[], Posted>(post: (...args: Args) => Posted) =>
+    (...args: Args) => {
+      onPosting();
+      return post(...args);
+    };
   const openHit = (hit: SearchHit) => {
     if (hit.channelId === channelId) {
       onGo(hit.messageId);
@@ -147,10 +181,10 @@ function SidePaneBody({
         stage={stageCard}
         editing={editingCard?.draft}
         posts={{
-          poll: (poll) => chat.sendPoll(channelId, poll),
-          event: (input) => chat.postEvent(channelId, input),
-          task: (input) => chat.postTask(channelId, input),
-          findTime: (card) => chat.sendFindTime(channelId, card),
+          poll: posting((poll) => chat.sendPoll(channelId, poll)),
+          event: posting((input) => chat.postEvent(channelId, input)),
+          task: posting((input) => chat.postTask(channelId, input)),
+          findTime: posting((card) => chat.sendFindTime(channelId, card)),
         }}
         onDone={panes.close}
       />
@@ -202,7 +236,7 @@ function SidePaneBody({
         <ScheduledNewEventPane
           key={side.schedule.template.key}
           schedule={side.schedule}
-          chat={chat}
+          chat={{ ...chat, trackEventCard: posting(chat.trackEventCard) }}
           viewerId={viewerId}
           onDone={panes.close}
         />

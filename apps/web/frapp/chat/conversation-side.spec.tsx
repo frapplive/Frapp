@@ -1,8 +1,12 @@
-import { render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
+import { useContext } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { MovePageContext, type MovePage } from "@repo/hooks/still-here";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { setAddress } from "@/tests/address-search-params";
+import { followHistory, moveTo, readScreen } from "../shell/screen-history";
 import { ConversationSide } from "./conversation-side";
 import { rememberFormRow } from "./form-rows";
 import type { SidePane } from "./side-pane";
@@ -16,6 +20,7 @@ const seen = vi.hoisted(() => ({
   opened: vi.fn(),
   taken: null as string | null,
   takenOf: null as object | null,
+  movePage: null as MovePage | null,
 }));
 const standIn = vi.hoisted(() => (props: Record<string, unknown>) => {
   seen.props = props;
@@ -35,7 +40,12 @@ vi.mock("./create-pane", async () => {
     },
   };
 });
-vi.mock("./form-pages", () => ({ FormPagePane: standIn }));
+vi.mock("./form-pages", () => ({
+  FormPagePane: (props: Record<string, unknown>) => {
+    seen.movePage = useContext(MovePageContext);
+    return standIn(props);
+  },
+}));
 vi.mock("./meeting-pane", () => ({ MeetingPane: standIn }));
 vi.mock("./details-pane", () => ({ DetailsPane: standIn }));
 vi.mock("../events/event-form", () => ({ NewEventPane: standIn }));
@@ -65,11 +75,13 @@ const chat = {
   messages: [LIVE, message("m2", { is_pinned: true })],
   scheduleFindTime: vi.fn(async () => undefined),
   setPinned: vi.fn(async () => undefined),
+  trackEventCard: vi.fn(),
   postEvent: vi.fn(async () => ({ ok: true })),
   postTask: vi.fn(async () => ({ ok: true })),
 };
 const panes = { close: vi.fn(), closeSide: vi.fn() };
 const onGo = vi.fn();
+const onPosting = vi.fn();
 
 const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
   <ConversationSide
@@ -89,6 +101,7 @@ const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
     seeded={seeded}
     editingCard={null}
     stageCard={vi.fn()}
+    onPosting={onPosting}
     onGo={onGo}
     onOpenMember={vi.fn()}
     openMemberId={null}
@@ -117,6 +130,22 @@ describe("ConversationSide", () => {
     });
   });
 
+  it("takes a form off the steps back to it once it is sent, wherever the member is", async () => {
+    const stop = followHistory();
+    const go = (to: string) => moveTo(to, { key: null, mode: "push" });
+    setAddress("/chat?channel=c1");
+    go("/chat?channel=c1&pane=form&item=m1");
+    draw({ kind: "form", messageId: "m1" });
+    go("/chat?channel=c2");
+    const move = vi.fn();
+    act(() => seen.movePage!(move, { current: false }));
+    expect(move).not.toHaveBeenCalled();
+    expect(readScreen().address).toBe("/chat?channel=c2");
+    window.history.back();
+    await waitFor(() => expect(readScreen().address).toBe("/chat?channel=c1"));
+    stop();
+  });
+
   it("unpins from the list, and Undo pins it again", async () => {
     const { onUnpin } = draw({ kind: "pinned" }) as {
       onUnpin: (id: string) => void;
@@ -137,6 +166,18 @@ describe("ConversationSide", () => {
     expect(chat.postTask).toHaveBeenCalledWith("c1", made);
     posts.event(made);
     expect(chat.postEvent).toHaveBeenCalledWith("c1", made);
+    expect(onPosting).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a Schedule's event is being posted here", () => {
+    const { template } = draw({
+      kind: "schedule",
+      schedule: { template: { key: "k" }, link: {} } as never,
+    }) as { template: { track: (channelId: string, name: string) => void } };
+    expect(onPosting).not.toHaveBeenCalled();
+    template.track("c1", "Formal");
+    expect(chat.trackEventCard).toHaveBeenCalledWith("c1", "Formal");
+    expect(onPosting).toHaveBeenCalledTimes(1);
   });
 
   it("opens the form afresh for a second typed command, which fills it again", () => {

@@ -6,7 +6,7 @@ import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import { Link, useRouter } from "@repo/ui/web/page-move";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { leave } from "./screen-history";
+import { finishOwn, leave, openLarge } from "./screen-history";
 import {
   showInstead,
   useAddress,
@@ -339,6 +339,77 @@ describe.each(ROOMS)("with room for %s", (_, room) => {
         expect(shown().address).toBe(EVENT_2);
         expect(cameBack(EVENT_2)).toBe("false");
       }
+    });
+  });
+
+  describe("what a page had open of its own, finished with after it was left", () => {
+    const FILLS = "/chat?pane=form&item=m1";
+    const post = () =>
+      finishOwn((address) => address === FILLS, { pane: null, item: null });
+
+    it("is out of every step back, past the places between", async () => {
+      open("/documents", room);
+      await press("Sidebar /chat");
+      await move(() => of("/chat").address.push({ pane: "form", item: "m1" }));
+      await press(`/chat to ${EVENT}`);
+      expect(chain()).toEqual([EVENT, FILLS]);
+      await move(() => of(EVENT).address.leave());
+      expect(chain()).toEqual([FILLS]);
+      await press("/chat to /documents");
+      await press(`/documents to ${TASK}`);
+      const before = shown();
+      const steps = window.history.length;
+      await move(post);
+      expect(shown()).toEqual(before);
+      expect(window.history.length).toBe(steps);
+      await goBack();
+      expect(chain()).toEqual(["/documents"]);
+      await goBack();
+      await settled();
+      // Once: its own step shows the page it was opened in, as the one before.
+      expect(chain()).toEqual(["/chat"]);
+      await goBack();
+      expect(chain()).toEqual(["/documents"]);
+    });
+
+    it("stays where it is open again, to type in", async () => {
+      open("/chat", room);
+      await move(() => of("/chat").address.push({ pane: "form", item: "m1" }));
+      await press(`Sidebar ${TASK}`);
+      const before = shown();
+      await move(post);
+      expect(shown()).toEqual(before);
+      await arrow();
+      expect(chain()).toEqual([FILLS]);
+    });
+  });
+
+  describe("something large over the page", () => {
+    it("stays as what is beside that page is saved, and Back closes it alone", async () => {
+      open("/documents", room);
+      await press("Sidebar /chat");
+      await press(`/chat to ${FORM}`);
+      const gone = vi.fn();
+      await move(() => void openLarge("/chat", "photo", gone));
+      await move(() => of(FORM).address.finish());
+      expect(gone).not.toHaveBeenCalled();
+      expect(chain()).toEqual(["/chat"]);
+      await goBack();
+      await settled();
+      expect(gone).toHaveBeenCalledTimes(1);
+      expect(chain()).toEqual(["/chat"]);
+      await goBack();
+      expect(chain()).toEqual(["/documents"]);
+    });
+
+    it("goes with the page it was opened in", async () => {
+      open("/chat", room);
+      await press(`/chat to ${FORM}`);
+      const gone = vi.fn();
+      await move(() => void openLarge("new-event", "photo", gone));
+      await move(() => of(FORM).address.finish());
+      expect(gone).toHaveBeenCalled();
+      expect(chain()).toEqual(["/chat"]);
     });
   });
 

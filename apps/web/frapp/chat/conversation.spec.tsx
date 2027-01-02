@@ -109,6 +109,7 @@ import {
   minutesComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { JUMP_SEEKING_COPY } from "@repo/chat-core/jump";
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { TaskBesideContext, type SuggestedTaskForm } from "../ask/task-beside";
@@ -794,6 +795,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    sendFindTime: vi.fn(async () => ({ ok: true as const })),
     sendCard: page.sendCard,
     dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
@@ -3676,6 +3678,21 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     expect(await taken(() => composer().onForward!("m1", "", []))).toBe(1);
   });
 
+  it("goes to the newest for what a form of the plus posts", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    act(() => (page.composer!.create as ComposerCreate).onOpen("find_time"));
+    await user.type(
+      await screen.findByRole("textbox", { name: FIND_TIME_FORM_WORDS.name }),
+      "Exec dinner",
+    );
+    expect(page.timeline!.follow).toBe(0);
+    await user.click(
+      screen.getByRole("button", { name: FIND_TIME_FORM_WORDS.send }),
+    );
+    await waitFor(() => expect(page.timeline!.follow).toBe(1));
+  });
+
   describe("looks for what it sent, a second later", () => {
     const looks = vi.fn();
     beforeEach(() => {
@@ -5088,14 +5105,15 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
     expect(screen.getByTestId("pane").textContent).toBe("new event");
     const pane = page.eventPane as {
       template: { key: string; channelId: string; draft: { name: string } };
-      onCreated: (id: string | null, name: string) => void;
+      onClose: () => void;
+      settle: (id: string | null, name: string) => void;
     };
     expect(pane.template).toMatchObject({
       key: "find-time:f1:o1",
       channelId: "c1",
       draft: { name: "Formal planning" },
     });
-    act(() => pane.onCreated("ev-1", "Formal planning"));
+    act(() => pane.settle("ev-1", "Formal planning"));
     expect(page.linkFindTime).toHaveBeenCalledWith({
       channelId: "c1",
       messageId: "f1",
@@ -5103,6 +5121,7 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
       threadRootId: null,
       eventId: "ev-1",
     });
+    act(() => pane.onClose());
     await waitFor(() => expect(screen.queryByText("new event")).toBeNull());
   });
 
@@ -5126,9 +5145,9 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
       (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
     );
     const pane = page.eventPane as {
-      onCreated: (id: string | null, name: string) => void;
+      settle: (id: string | null, name: string) => void;
     };
-    act(() => pane.onCreated(null, "Formal planning"));
+    act(() => pane.settle(null, "Formal planning"));
     expect(page.linkFindTime).not.toHaveBeenCalled();
     expect(page.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({

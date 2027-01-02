@@ -433,6 +433,31 @@ describe("something opened from the conversation", () => {
     expect(channel.after(() => undefined)).toBe("search");
   });
 
+  it("stays as the form it was opened over is posted, until Members is pressed for", () => {
+    const channel = open();
+    channel.after((panes) => panes.openPane("find_time"));
+    atItsSide({ taken: true });
+    channel.after(() => undefined);
+    // Members, left open, is under it again, and nobody asked for that.
+    channel.after((panes) => panes.close());
+    expect(page.params.toString()).toBe("");
+    expect(channel.place()).toBe("hidden");
+    expect(page.cleared).toBe(0);
+    channel.after((panes) => panes.showMembers());
+    expect(page.cleared).toBe(1);
+  });
+
+  it("isn't covered by the thread a form was opened from, once that is posted", () => {
+    const channel = open();
+    channel.after((panes) => panes.openThread(MESSAGE));
+    channel.after((panes) => panes.openFormInThread(MESSAGE, "fill"));
+    atItsSide({ spot: "side", aside: true, room: false });
+    expect(channel.after(() => undefined)).toBeNull();
+    expect(channel.after((panes) => panes.close())).toBeNull();
+    atItsSide({});
+    expect(channel.after(() => undefined)).toBe("thread");
+  });
+
   it("gives its place to a pane pressed for after it", () => {
     const channel = open();
     atItsSide({ taken: true });

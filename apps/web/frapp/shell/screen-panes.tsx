@@ -135,7 +135,7 @@ function movesFrom(key: string | null): PageMoves {
       const box = boxAt(to.address);
       warmQuietly(box ? boxCode(box.box.kind) : to.page.warm);
     },
-    openLarge,
+    openLarge: (id, onGone) => openLarge(key, id, onGone),
     closeLarge,
     onBack,
   };

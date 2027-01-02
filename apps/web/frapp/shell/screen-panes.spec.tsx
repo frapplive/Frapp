@@ -1271,6 +1271,23 @@ describe("what opens over a page", () => {
     expect(box()).toBe("Card u1 on nothing");
   });
 
+  it.each([CARD, LOG_HOURS])(
+    "keeps %s as the page beside is finished with, until another is opened",
+    async (to) => {
+      openAt("/documents");
+      await press(`/documents to ${EVENT}`);
+      await press(`/documents to ${to}`);
+      const name = box();
+      await press("event e1 done");
+      await settled();
+      expect(where("event e1")).toBe("gone");
+      expect(box()).toBe(name);
+      await press("Box to task");
+      expect(where("task t1")).toBe("side");
+      expect(box()).toBeNull();
+    },
+  );
+
   it("closes on Back", async () => {
     openAt("/documents");
     await press(`/documents to ${EVENT}`);

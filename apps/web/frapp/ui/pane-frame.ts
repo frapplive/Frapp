@@ -76,9 +76,13 @@ export type OwnPanePlace = "beside" | "over" | "hidden";
 /**
  * Where a page puts a pane of its own that opens beside it: a thread, a
  * conversation's details. It takes the side from whatever is there, so
- * there are never three. `open` names the one that is open, `null` for none.
+ * there are never three. `open` names the one that is open, `null` for none,
+ * and `under` what shows again once that one closes.
  */
-export function useOwnPane(open: string | null): OwnPanePlace {
+export function useOwnPane(
+  open: string | null,
+  under: readonly string[] = [],
+): OwnPanePlace {
   const frame = usePaneFrame();
   const place: OwnPanePlace =
     !frame || (frame.spot === "middle" && frame.room)
@@ -95,9 +99,10 @@ export function useOwnPane(open: string | null): OwnPanePlace {
   }, [takesSide, onOwnPane]);
   // Opened after what is at the side, it takes that one's place. What the page
   // came with was open before, and waits under it: as it was drawn, or as it
-  // came back to the middle.
+  // came back to the middle. So does one that shows again because the one over
+  // it has closed (a form that is posted), which nobody pressed for.
   const spot = frame?.spot;
-  const was = useRef({ open, spot });
+  const was = useRef({ open, under, spot });
   // Clearing goes Back, which lands after this: once is enough.
   const clearing = useRef(false);
   const onOpened = useEffectEvent(() => {
@@ -109,10 +114,11 @@ export function useOwnPane(open: string | null): OwnPanePlace {
     if (place !== "hidden") clearing.current = false;
   }, [place]);
   useEffect(() => {
-    const stayed = was.current.spot === spot;
-    if (stayed && open !== null && open !== was.current.open) onOpened();
-    was.current = { open, spot };
-  }, [open, spot]);
+    const before = was.current;
+    was.current = { open, under, spot };
+    if (open === null || open === before.open || spot !== before.spot) return;
+    if (!before.under.includes(open)) onOpened();
+  });
   return place;
 }
 
