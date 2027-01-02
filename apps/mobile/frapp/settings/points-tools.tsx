@@ -545,6 +545,9 @@ export function ServiceReviewScreen() {
                   key={entry.id}
                   title={queue.nameOf(entry.userId)}
                   meta={pendingEntryMeta(entry)}
+                  // What was done is read whole before it is approved, and
+                  // nowhere else.
+                  wrap="whole"
                   menu={menu}
                   more={menu.length > 0}
                   trailing={

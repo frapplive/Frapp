@@ -6,8 +6,6 @@ import type { RecorderPlace, RecorderQuestion } from "@repo/hooks/recorder-row";
 import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import {
-  eventWebHref,
-  minutesEditorWebHref,
   MINUTES_NOT_YET_COPY,
   WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
@@ -25,7 +23,6 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
-import { useOpen } from "@repo/ui/web/page-move";
 
 const toasts = { toast, errorToast, dismissToast };
 
@@ -102,7 +99,6 @@ export function useEventRecorder({
   /** Shows them: where a note saved from another tab leads. */
   onViewNotes: () => void;
 }): EventRecorder {
-  const openAt = useOpen();
   const { isOffline } = useNetwork();
   const ai = useAiSurfaces({
     council: useShellAccess().access.kind === "council",
@@ -126,13 +122,6 @@ export function useEventRecorder({
     isOffline,
     gate: { ensureConsent, asking },
     place,
-    openOther: (other) =>
-      openAt(
-        other.eventId
-          ? eventWebHref(other.eventId)
-          : minutesEditorWebHref(other.meetingId),
-        "side",
-      ),
     toasts,
   });
   const { view, status } = page;

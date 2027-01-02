@@ -190,6 +190,7 @@ describe("new-look phone screens (#7609)", () => {
       "view",
       "whose",
       "who",
+      "item",
     ],
     "/activity": ["view"],
     "/members": ["tab", "sort", "points", "office", "asks"],

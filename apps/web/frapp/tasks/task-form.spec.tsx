@@ -246,6 +246,53 @@ describe("a task's Edit", () => {
     expect(state.updateTask).toHaveBeenCalledWith({ id: "t1", body });
   });
 
+  it("says others have a task given to several people, whose copies Save changes too", async () => {
+    const user = userEvent.setup();
+    const edit = (total: number | null) =>
+      render(
+        <EditTaskPane
+          task={{
+            ...weekly(),
+            series: null,
+            groupId: total === null ? null : "g1",
+            group:
+              total === null
+                ? null
+                : {
+                    audience: "people",
+                    targetId: null,
+                    targetName: null,
+                    total,
+                    done: 0,
+                    confirmed: 0,
+                  },
+          }}
+          onClose={vi.fn()}
+        />,
+      );
+    const one = edit(null);
+    expect(screen.queryByText(/this task too$/)).toBeNull();
+    one.unmount();
+    const two = edit(2);
+    expect(screen.getByText("1 other person has this task too")).toBeTruthy();
+    two.unmount();
+    edit(3);
+    expect(screen.getByText("2 others have this task too")).toBeTruthy();
+    await user.type(
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
+      " now",
+    );
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
+    await waitFor(() =>
+      expect(state.updateTask).toHaveBeenCalledWith({
+        id: "t1",
+        body: { title: "Take out the recycling now", scope: "group" },
+      }),
+    );
+  });
+
   it("closes without a write when nothing changed", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

@@ -179,6 +179,8 @@ export type TaskViewRow =
       kind: "task";
       key: string;
       taskId: string;
+      /** `RowInput.copiesOf`. */
+      copies: readonly string[];
       title: string;
       meta: string;
       overdue: boolean;
@@ -199,6 +201,8 @@ export type TaskViewRow =
       key: string;
       /** A copy to open: the group's page is any copy's. */
       taskId: string;
+      /** `RowInput.copiesOf`. */
+      copies: readonly string[];
       title: string;
       meta: string;
       overdue: boolean;
@@ -474,10 +478,19 @@ export function tickOf(row: TaskRowModel): TaskRowModel | null {
     : null;
 }
 
-function taskRow(
-  row: TaskRowModel,
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
-): TaskViewRow {
+type RowInput = {
+  viewerId: string | null;
+  nameOf: (id: string) => string;
+  /**
+   * Everyone's copies of a task given to many, done ones too, else its own id
+   * alone: its page goes from one person's to the next, and its row is the
+   * open one for each of them.
+   */
+  copiesOf: (row: TaskRowModel) => readonly string[];
+  now: Date;
+};
+
+function taskRow(row: TaskRowModel, input: RowInput): TaskViewRow {
   const mine = row.assigneeId === input.viewerId;
   const due = row.isDone
     ? doneLine(row, input.now)
@@ -486,6 +499,7 @@ function taskRow(
     kind: "task",
     key: `task:${row.id}`,
     taskId: row.id,
+    copies: input.copiesOf(row),
     title: row.title,
     meta: [
       due,
@@ -508,7 +522,7 @@ function taskRow(
  */
 function foldGroups(
   rows: readonly TaskRowModel[],
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+  input: RowInput,
 ): { item: TaskViewRow; lead: TaskRowModel }[] {
   const groups = new Map<string, TaskRowModel[]>();
   const out: { item: TaskViewRow; lead: TaskRowModel }[] = [];
@@ -536,6 +550,7 @@ function foldGroups(
         kind: "group",
         key: `group:${groupId}`,
         taskId: lead.id,
+        copies: input.copiesOf(lead),
         title: lead.title,
         meta: [
           formatDueLabel(dueOf(lead), input.now),
@@ -559,7 +574,7 @@ function foldGroups(
 /** Open tasks in due sections: Overdue, Today, This week, Later, No due date. */
 function dueSections(
   rows: readonly TaskRowModel[],
-  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+  input: RowInput,
   keyPrefix: string,
   { nudgeOverdue = false }: { nudgeOverdue?: boolean } = {},
 ): TaskViewSection[] {
@@ -788,10 +803,15 @@ export function calendarTaskView(input: {
   const { tasks, scope, viewerId, canManage, now } = input;
   const words = input.pointWords ?? DEFAULT_POINT_WORDS;
   const open = selectOpenTasks([...input.open]);
-  const lines = {
+  const copies = new Map<string, string[]>();
+  for (const { id, groupId } of tasks) {
+    if (groupId) copies.set(groupId, [...(copies.get(groupId) ?? []), id]);
+  }
+  const lines: RowInput = {
     viewerId,
-    nameOf: (userId: string) =>
-      memberLabel(input.nameFor(userId) ?? null, userId),
+    nameOf: (userId) => memberLabel(input.nameFor(userId) ?? null, userId),
+    copiesOf: ({ id, groupId }) =>
+      (groupId !== null && copies.get(groupId)) || [id],
     now,
   };
 
@@ -829,6 +849,8 @@ export function calendarTaskView(input: {
           kind: "task",
           key: `waiting:${row.id}`,
           taskId: row.id,
+          // One person's, whoever else has it.
+          copies: [row.id],
           title: row.title,
           meta: waitingLine(row, input.nameFor),
           overdue: false,

@@ -410,6 +410,15 @@ function inPanes(
   return { ...drawn, redraw: () => act(() => redraw()) };
 }
 
+/** Whether the card that says this is the open one's. */
+const lit = (name: RegExp) =>
+  screen.getByRole("link", { name }).getAttribute("aria-current") === "true";
+/** Goes from one task to another, as a press in the first one's page does. */
+const step = (from: string, to: string) =>
+  act(() =>
+    moveTo(`/events?task=${to}`, { key: `task:${from}`, mode: "push" }),
+  );
+
 /** What the word beside Calendar's name shows, and the list it opens. */
 const shown = (word: string) => `${CALENDAR_WORDS.shown}, ${word}`;
 const openShown = () =>
@@ -499,6 +508,32 @@ describe("the days", () => {
     expect(held.map((link) => link.textContent)).toEqual([
       expect.stringContaining("Power Point Night"),
     ]);
+  });
+
+  it("holds the card of a task given to many, whoever's copy is open beside it", async () => {
+    const given = {
+      ...task("t-a", "Housing form", 0),
+      kind: "assigned",
+      assignees: ["t-a", "t-b"].map((taskId) => ({
+        taskId,
+        userId: taskId,
+        groupId: "g-1",
+        state: "open",
+        label: "To do",
+      })),
+      doneCount: 0,
+      progress: "0 of 2 done",
+    } as CalendarTask;
+    state.data = calendar({ scope: "chapter" }, { tasks: [given] });
+    inPanes("/events");
+    const held = () => lit(/^Housing form/);
+    expect(held()).toBe(false);
+    await userEvent.click(screen.getByRole("link", { name: /^Housing form/ }));
+    expect(held()).toBe(true);
+    step("t-a", "t-b");
+    expect(held()).toBe(true);
+    step("t-b", "t-else");
+    expect(held()).toBe(false);
   });
 
   it("opens the event's own menu on a right click (#7897)", async () => {
@@ -929,6 +964,7 @@ describe("Tasks (#7004)", () => {
     expect(spotOf(screen.getByRole("heading", { name: "Tasks" }))).toBe(
       spot === "side" ? "middle" : "side",
     );
+    if (name instanceof RegExp) expect(lit(name)).toBe(true);
   });
 
   it("lists a member's own tasks by when they're due, and Up for grabs last", async () => {
@@ -1283,6 +1319,38 @@ describe("Tasks (#7004)", () => {
       screen.getAllByRole("link", { name: /^Housing form, / }),
     ).toHaveLength(1);
     expect(screen.getByText(/3 people/)).toBeTruthy();
+  });
+
+  it("holds that card lit whoever's copy is open beside it", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = ["a", "b", "done"].map((who) =>
+      taskRead(`t-g-${who}`, "Housing form", {
+        assignee_id: who,
+        group_id: "g-1",
+        created_by: "me",
+        ...(who === "done"
+          ? {
+              status: "COMPLETED",
+              stored_status: "COMPLETED",
+              points_awarded: true,
+            }
+          : {}),
+      }),
+    );
+    inPanes("/events?view=tasks&whose=given");
+    const held = () => lit(/^Housing form, /);
+    expect(held()).toBe(false);
+    await userEvent.click(
+      screen.getByRole("link", { name: /^Housing form, / }),
+    );
+    expect(held()).toBe(true);
+    // Another person's, pressed under People on the task's page.
+    step("t-g-a", "t-g-b");
+    expect(held()).toBe(true);
+    step("t-g-b", "t-g-done");
+    expect(held()).toBe(true);
+    step("t-g-done", "t-else");
+    expect(held()).toBe(false);
   });
 
   it("lists the minutes whose suggested tasks wait after an officer's own (#7460)", async () => {

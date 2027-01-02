@@ -173,6 +173,7 @@ export function PressedMeeting({
   menu = [],
   href,
   replace,
+  current = false,
   pick,
   ...drawn
 }: {
@@ -188,6 +189,8 @@ export function PressedMeeting({
   href?: string;
   /** It takes this page's place, which Back then never comes to again. */
   replace?: boolean;
+  /** What it goes to is open beside it. */
+  current?: boolean;
   pick?: {
     value: string;
     picked: boolean;
@@ -223,7 +226,13 @@ export function PressedMeeting({
           {ticket}
         </CardPress>
       ) : href ? (
-        <CardPress track={track} label={label} href={href} replace={replace}>
+        <CardPress
+          track={track}
+          label={label}
+          ring={current ? "current" : undefined}
+          href={href}
+          replace={replace}
+        >
           {ticket}
         </CardPress>
       ) : (

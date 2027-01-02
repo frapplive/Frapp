@@ -62,8 +62,7 @@ export type MinutesEvent = { id: string; name: string; start: string };
  * - someone else is writing them: the row says who, and offers nothing;
  * - whoever takes the minutes: the start card (notes, Draft the minutes,
  *   Upload a transcript, Own notes only, the note-takers);
- * - their own minutes being drafted: one status row; written but not posted:
- *   Minutes · Draft · Not posted yet, and Open.
+ * - their own minutes being drafted: one status row.
  */
 export function MinutesNotYet({
   event,
@@ -90,7 +89,6 @@ export function MinutesNotYet({
   onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const state = useMinutesNotYet(event.id);
-  const openEditor = useOpenMinutesEditor();
   const { takeMiddle } = useAddress();
   // The card that started the minutes stays the same card while the page
   // catches up with them: re-keyed, or dropped for a loading pass, it would
@@ -150,19 +148,6 @@ export function MinutesNotYet({
       return <AskRow state={shown} />;
     case "others":
       return <MinutesRow line={shown.line} />;
-    case "draft":
-      return (
-        <MinutesRow
-          line={COPY.draftRow}
-          trailing={
-            <Button
-              label={COPY.open}
-              size="small"
-              onClick={() => openEditor(shown.meetingId)}
-            />
-          }
-        />
-      );
     case "drafting":
       // The recorder's own status row, so a draft from notes or a transcript
       // reads like one from a recording. One that failed returns to the

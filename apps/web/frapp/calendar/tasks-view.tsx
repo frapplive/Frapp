@@ -28,6 +28,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
 import { LastYearCard } from "./last-year";
 import { WaitingCard } from "./waiting-card";
+import { useMeetingOpen } from "../events/open-meeting";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { useOpenId } from "../shell/use-address";
@@ -353,6 +354,12 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   );
 }
 
+/** Whether the task's page is the one open, on anyone's copy of it. */
+function useIsOpen({ copies }: { copies: readonly string[] }): boolean {
+  const openId = useOpenId("task");
+  return openId !== null && copies.includes(openId);
+}
+
 /** A task given to many people: a right click acts on every copy (#8003). */
 function GroupCard({ row }: { row: RowOf<"group"> }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
@@ -364,7 +371,7 @@ function GroupCard({ row }: { row: RowOf<"group"> }) {
       line={row.meta}
       late={row.overdue}
       href={taskPagePath(row.taskId)}
-      current={row.taskId === useOpenId("task")}
+      current={useIsOpen(row)}
       end={
         <FaceStack>
           {row.faces.map((userId) => (
@@ -415,7 +422,7 @@ function PersonCard({
       line={row.meta}
       late={row.overdue}
       href={taskPagePath(row.taskId)}
-      current={row.taskId === useOpenId("task")}
+      current={useIsOpen(row)}
       {...useTaskRowMenu({
         taskId: row.taskId,
         title: row.title,
@@ -430,13 +437,18 @@ function PersonCard({
  * the suggestion card.
  */
 function SuggestedCard({ row }: { row: RowOf<"suggested"> }) {
+  const { opening } = row;
   return (
     <PressedTask
       track="Tasks suggested"
       icon={"suggested"}
       title={row.title}
       line={row.meta}
-      href={minutesOpeningWebHref(row.opening)}
+      href={minutesOpeningWebHref(opening)}
+      current={useMeetingOpen(
+        opening.kind === "event" ? opening.eventId : null,
+        opening.meetingId,
+      )}
     />
   );
 }

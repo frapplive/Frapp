@@ -21,7 +21,7 @@ import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
-import { useAddress } from "../shell/use-address";
+import { useAddress, useOpenId } from "../shell/use-address";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { PressedTask } from "@repo/ui/web/task-card";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -84,6 +84,7 @@ export function LastYearCard({
       title={row.title}
       line={row.meta}
       href={form ?? undefined}
+      current={useOpenId("new-event", "new-task") === row.suggestionId}
       menu={entries}
       menuLabel={LAST_YEAR_COPY.more(row.title)}
       more

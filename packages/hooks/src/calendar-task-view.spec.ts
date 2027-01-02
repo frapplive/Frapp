@@ -229,6 +229,15 @@ describe("Calendar's Tasks view (#7004)", () => {
             group,
           }),
         ),
+        read("g-d", {
+          assignee_id: "d",
+          created_by: "me",
+          group_id: "g-1",
+          group,
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          points_awarded: true,
+        }),
       ],
       [posting("mine-posted", { created_by: "me" }), posting("theirs")],
       true,
@@ -243,6 +252,8 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(open.rows[0]).toMatchObject({
       kind: "group",
       faces: ["a", "b", "c"],
+      // Its page opens any of them, the one who is done too.
+      copies: ["g-a", "g-b", "g-c", "g-d"],
     });
     expect(open.rows[0]!.kind === "group" && open.rows[0]!.meta).toMatch(
       /3 people · 1 done/,

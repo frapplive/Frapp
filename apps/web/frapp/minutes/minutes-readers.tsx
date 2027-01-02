@@ -117,13 +117,19 @@ function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
         />
       }
     >
-      <ReadersList picker={picker} />
+      <ReadersList picker={picker} onClose={() => setOpen(false)} />
     </Popover>
   );
 }
 
 /** The list under the pill: the heading, a row a group, the folder's list. */
-function ReadersList({ picker }: { picker: MinutesReadersPicker }) {
+function ReadersList({
+  picker,
+  onClose,
+}: {
+  picker: MinutesReadersPicker;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const view = picker.view;
   if (picker.status === "error" || (!view && picker.error)) {
@@ -183,7 +189,11 @@ function ReadersList({ picker }: { picker: MinutesReadersPicker }) {
             <LinkButton
               label={C.editFolder}
               size="meta"
-              onClick={() => router.push(accessPath(folder.id, folder.name))}
+              onClick={() => {
+                // The minutes stay on screen beside the folder's page.
+                onClose();
+                router.push(accessPath(folder.id, folder.name));
+              }}
             />
           </div>
         ) : null}

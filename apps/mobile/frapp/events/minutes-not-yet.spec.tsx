@@ -481,14 +481,6 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(retryNotes).toHaveBeenCalled();
   });
 
-  it("opens the member's own draft from its row", async () => {
-    state.slot = { status: "draft", meetingId: "m1" };
-    await draw();
-    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.draftRow);
-    await press(MINUTES_NOT_YET_COPY.open);
-    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
-  });
-
   it("holds its place while it loads", async () => {
     state.slot = { status: "loading", own: false };
     await draw();

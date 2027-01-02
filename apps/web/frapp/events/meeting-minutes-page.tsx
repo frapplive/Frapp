@@ -17,12 +17,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import {
-  SuggestedTaskCard,
-  SuggestionFormPane,
-  useSuggestionForm,
-  type SuggestionOpening,
-} from "./suggested-task-card";
+import { SuggestedTaskCard } from "./suggested-task-card";
 import { useOpenPart } from "./open-part";
 
 /**
@@ -44,7 +39,6 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
     onDeleted: () => finish(),
   });
   const openPart = useOpenPart();
-  const { opening, place, open, close } = useSuggestionForm();
 
   const posted = minutes.status === "posted" ? minutes : null;
   const title = posted ? posted.meeting.event_name : MINUTES_PAGE_COPY.title;
@@ -59,50 +53,37 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
       ]
     : undefined;
   return (
-    <>
-      <Pane hidden={opening !== null && place === "over"} aria-label={title}>
-        <PaneHeader title={title} titleHidden more={more} />
-        <PaneBody>
-          {posted ? (
-            <PostedBody
-              minutes={posted}
-              onOpenPart={(part) => openPart(posted.meeting.id, part)}
-              onChangeSuggestion={open}
-            />
-          ) : minutes.status === "none" ? (
-            <EmptyLine line={MINUTES_PAGE_COPY.gone} />
-          ) : minutes.status === "error" ? (
-            <ErrorCard
-              title={MINUTES_PAGE_COPY.cantLoad}
-              error={minutes.error}
-              retrying={minutes.retrying}
-              onRetry={minutes.retry}
-            />
-          ) : (
-            <MinutesBars ticket />
-          )}
-        </PaneBody>
-        {minutesMenu.dialogs}
-      </Pane>
-      {opening ? (
-        <SuggestionFormPane
-          opening={opening}
-          place={place}
-          back={{ to: title, onBack: close }}
-          onClose={close}
-        />
-      ) : null}
-    </>
+    <Pane aria-label={title}>
+      <PaneHeader title={title} titleHidden more={more} />
+      <PaneBody>
+        {posted ? (
+          <PostedBody
+            minutes={posted}
+            onOpenPart={(part) => openPart(posted.meeting.id, part)}
+          />
+        ) : minutes.status === "none" ? (
+          <EmptyLine line={MINUTES_PAGE_COPY.gone} />
+        ) : minutes.status === "error" ? (
+          <ErrorCard
+            title={MINUTES_PAGE_COPY.cantLoad}
+            error={minutes.error}
+            retrying={minutes.retrying}
+            onRetry={minutes.retry}
+          />
+        ) : (
+          <MinutesBars ticket />
+        )}
+      </PaneBody>
+      {minutesMenu.dialogs}
+    </Pane>
   );
 }
 
 function PostedBody({
   minutes,
-  onChangeSuggestion,
   onOpenPart,
 }: {
   minutes: PostedMinutes;
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   onOpenPart: (part: MinutesPart) => void;
 }) {
   const { meeting, parts, writtenBy } = minutes;
@@ -111,7 +92,7 @@ function PostedBody({
       <MinutesTicket meeting={meeting}>
         {meeting.can_edit ? <LinkMeeting meeting={meeting} /> : null}
       </MinutesTicket>
-      <SuggestedTaskCard meeting={meeting} onOpen={onChangeSuggestion} />
+      <SuggestedTaskCard meeting={meeting} />
       <MinutesRead minutes={minutes} />
       <MinutesRows rows={parts} onOpen={onOpenPart} />
       <MinutesFoot meeting={meeting} writtenBy={writtenBy} />

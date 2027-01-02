@@ -21,7 +21,7 @@ import {
 } from "@repo/validation";
 import { Link } from "@repo/ui/web/page-move";
 import { setAddress } from "@/tests/address-search-params";
-import { inShell, shown, spotOf } from "@/tests/in-shell";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { CalendarRecord } from "../events/calendar-record";
 import { accessPath } from "../resources/resource-paths";
 
@@ -895,6 +895,11 @@ describe("who can read them (#7891)", () => {
       ),
     ).toBe("side");
     expect(spotOf(decisionField())).toBe("middle");
+    // The card closes with the press, and isn't open again after Back.
+    const card = { name: MINUTES_READERS_COPY.permissions };
+    expect(screen.queryByRole("list", card)).toBeNull();
+    await goBack();
+    expect(screen.queryByRole("list", card)).toBeNull();
   });
 
   it("leaves where a draft is filed to its posting", () => {

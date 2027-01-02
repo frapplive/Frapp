@@ -221,13 +221,6 @@ describe("a meeting with no posted minutes", () => {
     expect(screen.getByRole("textbox")).toBeTruthy();
   });
 
-  it("opens the member's own draft from its row", async () => {
-    show({ status: "draft", meetingId: "m1" });
-    expect(screen.getByText("Draft")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(state.push).toHaveBeenCalledWith("/events?minutes=m1");
-  });
-
   it("shows one status row while the minutes are drafted (#8045)", () => {
     show({ status: "drafting", meetingId: "m1" });
     expect(

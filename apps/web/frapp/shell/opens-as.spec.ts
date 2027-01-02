@@ -16,7 +16,14 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "/events?day=2026-08-04",
   ],
   // What Frapp Intelligence drafted, in the form it is changed in.
-  ["/events?new=1&ask=s1", "new-event  middle", "/events"],
+  ["/events?new=1&ask=s1", "new-event s1 middle", "/events"],
+  // One made from a line of minutes stands beside them.
+  [
+    "/events?new=1&minutes=m1&suggestion=s1",
+    "new-event s1 side",
+    "/meetings/m1",
+  ],
+  ["/events?new=task&minutes=m1&item=0", "new-task 0 side", "/meetings/m1"],
   [
     "/events?event=e1&edit=1&ask=s1",
     "edit-event e1 middle",

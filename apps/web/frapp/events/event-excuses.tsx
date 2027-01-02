@@ -74,6 +74,9 @@ export function EventExcuses({
             }
             title={row.name}
             meta={row.meta}
+            // The reason is read whole before it is decided, and nowhere else.
+            wrap="whole"
+            trailingFolds
             trailing={
               row.decidable ? (
                 <div className="fr:flex fr:gap-2">

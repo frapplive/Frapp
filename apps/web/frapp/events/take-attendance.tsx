@@ -141,12 +141,14 @@ function RollCall({ page }: { page: Ready }) {
         <EmptyLine line={TAKE_ATTENDANCE_WORDS.nobody} />
       ) : (
         <>
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder={TAKE_ATTENDANCE_WORDS.find}
-            label={TAKE_ATTENDANCE_WORDS.find}
-          />
+          <div className="fr:shrink-0">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder={TAKE_ATTENDANCE_WORDS.find}
+              label={TAKE_ATTENDANCE_WORDS.find}
+            />
+          </div>
           {found ? (
             <section className="fr:flex fr:flex-col fr:gap-2">
               <SectionHeader

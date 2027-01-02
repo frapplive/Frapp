@@ -45,10 +45,8 @@ const state = vi.hoisted(() => ({
   undoEnd: vi.fn(),
   place: null as null | RecorderPlace,
   notes: [] as NoteRow[],
-  push: vi.fn(),
   toast: vi.fn<(said?: object) => number>(() => 7),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMeeting: (id: string | null) => ({

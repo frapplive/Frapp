@@ -47,6 +47,7 @@ import { readComingUpEvents } from "./coming-up-tracking";
 import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { useEvents } from "./use-events";
+import { useMeeting } from "./use-meetings";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import type { TaskPickedWho } from "./task-who-finder";
 import { useMyPermissions } from "./use-user";
@@ -486,10 +487,12 @@ export interface SuggestedTaskCard {
 /**
  * The card for one meeting's waiting suggestions, or null with nothing
  * waiting (the server lists them only for someone who could create them,
- * so nobody else gets a card).
+ * so nobody else gets a card). `only` is the id of the one to show, for the
+ * form it is changed in: null once it waits no more.
  */
 export function useSuggestedTaskCard(
   given: { id: string; event_start_time: string } | null,
+  only?: string,
 ): SuggestedTaskCard | null {
   // Nothing to decide while the chapter is chat only (#8877).
   const meeting = useChatOnly() ? null : given;
@@ -498,8 +501,11 @@ export function useSuggestedTaskCard(
     enabled: !!meeting,
   });
   const items = useMemo(
-    () => (meeting ? (list.data?.items ?? []).filter(isWaitingTask) : []),
-    [list.data, meeting],
+    () =>
+      (meeting ? (list.data?.items ?? []) : [])
+        .filter(isWaitingTask)
+        .filter((item) => only === undefined || item.id === only),
+    [list.data, meeting, only],
   );
   const membersQuery = useMembers({ enabled: items.length > 0 });
   const members = useMemo(
@@ -805,6 +811,39 @@ export function useSuggestedTaskCard(
         };
       }),
   };
+}
+
+/** What a form filled in from one of a meeting's suggestions waits for. */
+export type MeetingSuggestion =
+  | { status: "loading" }
+  /** It waits no more, or never did. */
+  | { status: "gone" }
+  | { status: "error" }
+  | { status: "ready"; card: SuggestedTaskCard };
+
+/**
+ * One of a meeting's waiting suggestions by its id, as its card stands on
+ * the minutes, for the form an address opens on it. It is kept as the form
+ * opened on it: the form's own Create takes it off the list, and that must
+ * not read as someone else deciding it.
+ */
+export function useMeetingSuggestion(
+  meetingId: string,
+  suggestionId: string,
+): MeetingSuggestion {
+  const meeting = useMeeting(meetingId);
+  const list = useAiSuggestions({
+    source: { type: "meeting", id: meetingId },
+  });
+  const card = useSuggestedTaskCard(meeting.data ?? null, suggestionId);
+  // Who Frapp guesses it is for is read from the members.
+  const guesses = !useMembers().isPending;
+  const [found, setFound] = useState<SuggestedTaskCard | null>(null);
+  if (card && guesses && !found) setFound(card);
+  if (found) return { status: "ready", card: found };
+  if (card) return { status: "loading" };
+  if (meeting.data && list.data) return { status: "gone" };
+  return { status: meeting.isError || list.isError ? "error" : "loading" };
 }
 
 /**

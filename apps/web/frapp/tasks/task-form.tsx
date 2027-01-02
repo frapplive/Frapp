@@ -117,33 +117,37 @@ export interface SuggestionFormSeed extends TaskFormSeed {
   guessed?: AiSuggestionGuess;
 }
 
-/** Change before creating a suggested task (`useSuggestionTaskForm`). */
+/**
+ * Change before creating a suggested task (`useSuggestionTaskForm`). What is
+ * typed is kept under who and when its card said, so another pick there opens
+ * on that pick.
+ */
 export function SuggestionTaskPane({
   seed,
   onClose,
   onCreated,
-  back,
-  place,
 }: {
   seed: SuggestionFormSeed;
   onClose: () => void;
   onCreated: () => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
 }) {
   const accept = useAcceptAiSuggestion();
+  const { suggestionId, assigneeIds, audience, due } = seed;
   const form = useSuggestionTaskForm(useTaskFormKit(), {
-    seed,
+    seed: {
+      ...seed,
+      keptAs: `suggestion:${JSON.stringify([suggestionId, assigneeIds, audience, due])}`,
+    },
     accept: (task) =>
       accept.mutateAsync({
-        id: seed.suggestionId,
+        id: suggestionId,
         guessed: seed.guessed,
         task,
       }),
     onClose,
     onCreated,
   });
-  return <TaskFormFrame form={form} back={back} place={place} />;
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -176,20 +180,17 @@ export function AskTaskPane({
 }
 
 /** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */
-export function ActionItemTaskPane({
-  back,
-  place,
-  ...options
-}: {
+export function ActionItemTaskPane(options: {
   meetingId: string;
   row: Pick<MinutesTaskRow, "index" | "item">;
   onClose: () => void;
   onCreated: () => void;
-  back?: { to: string; onBack: () => void };
-  place?: OwnPanePlace;
 }) {
-  const form = useActionItemTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} place={place} />;
+  const form = useActionItemTaskForm(useTaskFormKit(), {
+    ...options,
+    keptAs: `minutes:${options.meetingId}:${options.row.index}`,
+  });
+  return <TaskFormFrame form={form} />;
 }
 
 /**

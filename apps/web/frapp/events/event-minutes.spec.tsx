@@ -32,6 +32,7 @@ import {
 } from "@repo/validation";
 import { setAddress } from "@/tests/address-search-params";
 import { goBack, inShell, spotOf } from "@/tests/in-shell";
+import { PaneHeader } from "../ui/pane-header";
 import { EventPage } from "./event-page";
 import { CalendarRecord } from "./calendar-record";
 import { MeetingRecord } from "./meeting-record";
@@ -256,10 +257,13 @@ vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
           }
         : "open",
 }));
-// The card's rules are `suggested-task-card.spec.ts`'s; this draws it.
+// The card's rules are `suggested-task-card.spec.ts`'s; this draws it, and the
+// forms its suggestion opens.
 vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
   useSuggestedTaskCard: () => state.card,
+  useMeetingSuggestion: () =>
+    state.card ? { status: "ready", card: state.card } : { status: "gone" },
 }));
 // The task finder's chapter (2026-12-17): its people, read as the app reads them.
 vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
@@ -344,16 +348,14 @@ vi.mock("./event-form", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./event-form")>()),
   NewEventPane: ({
     seed,
-    place,
     onCreated,
   }: {
     seed?: { key: string };
-    place?: string;
     onCreated?: (id: string | null, name: string) => void;
   }) => (
     <div>
+      <PaneHeader title="New event" />
       <p>New event on {seed?.key}</p>
-      <p>{place}</p>
       <button
         type="button"
         onClick={() => onCreated?.("e9", "Rush postering night")}
@@ -457,9 +459,21 @@ const tasksPart = (tasks: PostedMinutes["tasks"] = TASKS): MinutesPartData => ({
   body: { kind: "tasks", tasks },
 });
 
-/** Read by an officer who may give tasks (#6062). */
+/** Read by an officer who may give tasks (#6062), and the form on the line. */
 function makeable(item: Partial<MeetingActionItem> = {}): MinutesPartData {
   const row: MinutesTaskRow = TASKS.notTasks[0]!;
+  state.permissions = ["tasks:manage", "members:view"];
+  state.meeting = {
+    event_id: "e1",
+    status: "posted",
+    content: {
+      action_items: Array.from({ length: row.index + 1 }, (_, index) =>
+        index === row.index
+          ? { ...row.item, ...item }
+          : { ...row.item, text: "Another" },
+      ),
+    },
+  };
   return tasksPart({
     ...TASKS,
     notTasks: [{ ...row, item: { ...row.item, ...item }, makeable: true }],
@@ -556,6 +570,7 @@ function posted(
 
 beforeEach(() => {
   state.card = null;
+  state.meeting = undefined;
   state.make.mockReset();
   state.tick.mockReset();
   state.permissions = [];
@@ -572,9 +587,13 @@ afterEach(cleanup);
 /** The address on screen. */
 const at = () => `${window.location.pathname}${window.location.search}`;
 
+/** A form the minutes fill in, which `CalendarRecord` draws as it does them. */
+const FORM = /^\/events\?new=.*&minutes=/;
+
 /**
- * The meeting beside Calendar, as the shell draws it. What its presses open
- * is a page that only says its address.
+ * The meeting beside Calendar, as the shell draws it, with the forms its
+ * minutes fill in. What else its presses open is a page that only says its
+ * address.
  */
 const beside = (on = "/events?event=e1", form?: "narrow") =>
   inShell({
@@ -583,7 +602,7 @@ const beside = (on = "/events?event=e1", form?: "narrow") =>
     draw: ({ address }) =>
       address.startsWith("/meetings/") ? (
         <MeetingRecord />
-      ) : address.startsWith("/events?event=e1") ? (
+      ) : address.startsWith("/events?event=e1") || FORM.test(address) ? (
         <CalendarRecord />
       ) : (
         <p>{address}</p>
@@ -719,6 +738,22 @@ describe("a meeting's minutes on its event page", () => {
     setAddress(`/events?event=e1&${old}`);
     render(<EventPage eventId="e1" />);
     await waitFor(() => expect(at()).toBe(`/events?event=e1&part=${part}`));
+  });
+
+  it("goes to People from an old Take attendance link pressed with the meeting on screen", async () => {
+    state.minutes = posted();
+    inShell({
+      at: "/events?event=e1",
+      draw: ({ address }) =>
+        address === "/events" ? (
+          <Link href="/events?event=e1&attend=1">Who was there</Link>
+        ) : (
+          <CalendarRecord />
+        ),
+    });
+    expect(screen.getByText("In short")).toBeTruthy();
+    await userEvent.click(screen.getByText("Who was there"));
+    await waitFor(() => expect(at()).toBe("/events?event=e1&part=people"));
   });
 
   it("stays on the meeting for an old address to a part it doesn't have", async () => {
@@ -1048,16 +1083,14 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
 
   it("makes a task from the row's button on New task's form, saved through the minutes (#6062)", async () => {
     // The minutes' day stands even once it has passed (2020: always past).
-    state.part = makeable({ owner_user_id: "sam", due_date: "2020-12-18" });
-    setAddress("/events?event=e1&part=tasks");
+    const owner = "6f1d2c3b-4a59-4e68-8f77-0a1b2c3d4e5f";
+    state.part = makeable({ owner_user_id: owner, due_date: "2020-12-18" });
     state.make.mockResolvedValue({
       index: 9,
-      task: { id: "t9", who: { assignee_ids: ["sam"] } },
+      task: { id: "t9", who: { assignee_ids: [owner] } },
     });
-    render(<CalendarRecord />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Make a task of Think about spring" }),
-    );
+    beside("/events?event=e1&part=tasks");
+    await userEvent.click(row("Make a task of Think about spring"));
     expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
@@ -1073,16 +1106,17 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
         index: 9,
         body: {
           text: "Think about spring",
-          assignee_ids: ["sam"],
+          assignee_ids: [owner],
           title: "Think about spring",
           due_date: "2020-12-18",
         },
       }),
     );
-    // Back on the meeting.
+    // Back on the meeting's Tasks.
     await waitFor(() =>
       expect(screen.queryByRole("heading", { name: "Make a task" })).toBeNull(),
     );
+    expect(at()).toBe("/events?event=e1&part=tasks");
   });
 
   it("shows a reader who came and who didn't", () => {
@@ -1620,7 +1654,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     const shown = card();
     state.card = shown;
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Bring two folding tables" }),
     );
@@ -1632,9 +1667,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Change before creating" }),
     );
-    expect(
-      screen.getByRole("heading", { name: "Change before creating" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "New task" })).toBeTruthy();
     expect(
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
         .value,
@@ -1693,7 +1726,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       whoLabel: "Everyone invited",
     });
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Bring two folding tables" }),
     );
@@ -1835,7 +1869,8 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     });
     state.card = shown;
     state.minutes = posted();
-    render(<EventPage eventId="e1" />);
+    state.permissions = ["events:create", "members:view"];
+    beside();
     expect(screen.getByText("Rush postering night")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Same event" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create task" })).toBeNull();
@@ -1847,16 +1882,17 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(shown.eventSeed).toHaveBeenCalledWith(
       `${window.location.origin}/meetings/m1`,
     );
-    // The page draws New event in the minutes' place, on the card's seed.
+    // New event opens beside the minutes, on the card's seed.
     expect(
       await screen.findByText("New event on suggestion-event:s1"),
     ).toBeTruthy();
-    // Making the event there names it on the suggestion, and the page comes back.
+    // Making the event there names it on the suggestion, and the form closes.
     await userEvent.click(screen.getByRole("button", { name: "Make it" }));
     expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Rush postering night");
-    expect(
-      await screen.findByRole("region", { name: "Suggested tasks" }),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByText("New event on suggestion-event:s1")).toBeNull(),
+    );
+    expect(at()).toBe("/events?event=e1");
   });
 });
 
@@ -1947,12 +1983,6 @@ describe("where a press in the minutes opens", () => {
   const spots = (...things: Element[]) => things.map(spotOf);
   /** A close is the browser's Back, which answers a moment later. */
   const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
-  /** The minutes have the middle, and a pane of their own the side. */
-  const standsBeside = (name: string, minutes: string) => {
-    expect(screen.getByRole("button", { name: `Close ${name}` })).toBeTruthy();
-    expect(spotOf(head(minutes))).toBe("middle");
-    expect(spotOf(screen.getByText("/events"))).toBeNull();
-  };
   const TASKS_PART = "/events?event=e1&part=tasks";
 
   beforeEach(() => {
@@ -2075,57 +2105,130 @@ describe("where a press in the minutes opens", () => {
     ]);
   });
 
-  it("opens Make a task beside the meeting's Tasks, and over them with no room", async () => {
+  it("opens Make a task over the meeting's Tasks with no room beside them", async () => {
     state.part = makeable();
-    const press = () =>
-      userEvent.click(row("Make a task of Think about spring"));
-    const form = () => screen.getByRole("heading", { name: "Make a task" });
-    const wide = beside(TASKS_PART);
-    await press();
-    expect(form()).toBeTruthy();
-    standsBeside("Make a task", "Tasks");
-    wide.unmount();
-
     beside(TASKS_PART, "narrow");
-    await press();
-    expect(form()).toBeTruthy();
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "Tasks" }),
-    ).toBeNull();
+    await userEvent.click(row("Make a task of Think about spring"));
+    expect(screen.getByRole("heading", { name: "Make a task" })).toBeTruthy();
+    expect(spotOf(head("Tasks"))).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Tasks" }),
     );
-    expect(head("Tasks")).toBeTruthy();
+    await settle();
+    expect(spotOf(head("Tasks"))).toBe("middle");
   });
 
-  it.each([
+  const makeATask = async () => {
+    state.part = makeable();
+    beside(TASKS_PART);
+    await userEvent.click(row("Make a task of Think about spring"));
+  };
+  const changeFirst = async () => {
+    state.card = card();
+    state.permissions = ["tasks:manage", "members:view"];
+    beside();
+    await userEvent.click(row("More for Bring two folding tables"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+  };
+  const createEvent = async () => {
+    state.card = card({ kind: "event", eventName: "Rush postering night" });
+    state.permissions = ["events:create", "members:view"];
+    beside();
+    await userEvent.click(row("Create event"));
+  };
+  const taskForm = () => screen.queryByRole("textbox", { name: "Task name" });
+  const eventForm = () =>
+    screen.queryByText("New event on suggestion-event:s1");
+
+  describe.each([
+    [
+      "Make a task",
+      makeATask,
+      taskForm,
+      "/events?new=task&minutes=m1&item=9",
+      { on: TASKS_PART, head: "Tasks" },
+    ],
     [
       "Change before creating",
-      () => card(),
-      async () => {
-        await userEvent.click(row("More for Bring two folding tables"));
-        await userEvent.click(
-          screen.getByRole("menuitem", { name: "Change before creating" }),
-        );
-      },
-      () => screen.getByRole("heading", { name: "Change before creating" }),
-      () => standsBeside("Change before creating", "Chapter"),
+      changeFirst,
+      taskForm,
+      "/events?new=task&minutes=m1&suggestion=s1",
+      { on: "/events?event=e1", head: "Chapter" },
     ],
     [
       "Create event",
-      () => card({ kind: "event", eventName: "Rush postering night" }),
-      () => userEvent.click(row("Create event")),
-      () => screen.getByText("New event on suggestion-event:s1"),
-      // Its form is a stand-in, which says where it was put.
-      () => expect(screen.getByText("beside")).toBeTruthy(),
+      createEvent,
+      eventForm,
+      "/events?new=1&minutes=m1&suggestion=s1",
+      { on: "/events?event=e1", head: "Chapter" },
     ],
-  ])("opens %s beside them", async (_, suggested, press, form, stands) => {
-    state.card = suggested();
-    beside();
-    await press();
-    expect(form()).toBeTruthy();
-    stands();
-    expect(spotOf(head("Chapter"))).toBe("middle");
+  ])("%s", (_, press, form, address, minutes) => {
+    it("opens its form beside them, at an address of its own", async () => {
+      await press();
+      expect(at()).toBe(address);
+      expect(spots(form()!, head(minutes.head))).toEqual(["side", "middle"]);
+    });
+
+    it.each([
+      ["Back", goBack],
+      [
+        "Escape",
+        async () => {
+          // In a field, the key is the field's.
+          act(() => (document.activeElement as HTMLElement).blur());
+          await userEvent.keyboard("{Escape}");
+          await settle();
+        },
+      ],
+    ])("closes only the form on %s", async (_way, leave) => {
+      await press();
+      await leave();
+      expect(form()).toBeNull();
+      expect(at()).toBe(minutes.on);
+      expect(spots(head(minutes.head), screen.getByText("/events"))).toEqual([
+        "side",
+        "middle",
+      ]);
+    });
+
+    it("opens again from its address", async () => {
+      await press();
+      cleanup();
+      beside(address);
+      expect(form()).toBeTruthy();
+    });
+  });
+
+  it("keeps what was typed in a suggestion's form for when it is opened again", async () => {
+    await changeFirst();
+    await userEvent.type(taskForm()!, " and chairs");
+    await goBack();
+    await userEvent.click(row("More for Bring two folding tables"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+    expect(taskForm()).toHaveProperty(
+      "value",
+      "Bring two folding tables and chairs",
+    );
+    // The X asks before it is let go.
+    await userEvent.click(row("Close New task"));
+    expect(screen.getByText(UNSAVED_CHANGES_WORDS.title)).toBeTruthy();
+  });
+
+  it("leaves a suggestion someone decided, and says so", async () => {
+    state.permissions = ["tasks:manage", "members:view"];
+    beside("/events?new=task&minutes=m1&suggestion=s1");
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "That suggestion was already decided.",
+        }),
+      ),
+    );
+    expect(at()).toBe("/meetings/m1");
   });
 
   it("opens a look-alike, or the one a suggestion became, beside them", async () => {

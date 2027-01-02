@@ -108,8 +108,12 @@ export const WEB_ADDRESS_PARAMS = {
     duplicate: "duplicate",
     // This time last year's Add to calendar or Create task (#7811): New
     // event or New task filled in from the suggestion,
-    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`.
+    // `?new=1&suggestion=<id>` or `?new=task&suggestion=<id>`. With
+    // `minutes=<id>` it is one that meeting's minutes suggest.
     suggestion: "suggestion",
+    // New task filled in from a line of a meeting's minutes, by its place in
+    // them: `?new=task&minutes=<id>&item=<index>`.
+    item: "item",
     // What Frapp Intelligence drafted, in the form it is changed in: a new
     // event, `?new=1&ask=<suggestion>`, or a change or agenda items for one,
     // `?event=<id>&edit=1&ask=<suggestion>`.
@@ -610,11 +614,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.ask,
       P.events.council,
     ],
-    // A suggestion is opened from Calendar's Tasks, where the phone hands
-    // the form what it holds; a link names only the web's (#7811).
+    // A suggestion is opened from Calendar's Tasks or its meeting's minutes,
+    // where the phone hands the form what it holds; a link names only the
+    // web's (#7811).
     frappMissing: {
       [P.events.suggestion]:
-        "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
+        "A suggestion's form opens from the list or the minutes that suggest it (#7811)",
       [P.events.ask]:
         "A card's Edit opens the form in the card itself on the phone.",
     },

@@ -54,7 +54,6 @@ const state = vi.hoisted(() => ({
   canNote: true,
   draft: "",
   add: vi.fn(() => true),
-  push: vi.fn(),
   toast: vi.fn<(said?: object) => number>(() => 7),
   dismissToast: vi.fn(),
   screenReader: false,
@@ -69,9 +68,6 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
-}));
-vi.mock("expo-router", () => ({
-  useRouter: () => ({ push: state.push, back: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
@@ -1057,13 +1053,9 @@ describe("a recording that has stopped, above the page's tabs", () => {
       sent: 1,
       total: 4,
     };
-    state.actions = [
-      { label: "Record", does: "record" },
-      { label: "Open", does: "open_other" },
-    ];
+    state.actions = [{ label: "Record", does: "record" }];
     await draw("m1");
     expect(button("Record")).toBeUndefined();
-    expect(button("Open")).toBeUndefined();
   });
 });
 

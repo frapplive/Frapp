@@ -66,11 +66,6 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import type { EventHeadEditing } from "./event-head-edit";
 import { OpenedEvent } from "./opened-event";
 import { useOpenPart } from "./open-part";
-import {
-  SuggestionFormPane,
-  useSuggestionForm,
-  type SuggestionOpening,
-} from "./suggested-task-card";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { useSearchParams } from "@repo/ui/web/page-move";
@@ -114,8 +109,7 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * their own (`/events?minutes=<id>`, #7288). Edit opens the event's form
  * (`&edit=1`, 3A9, #7008). Every reader of posted minutes also gets Send in
  * chat in the ⋯ (#7285, #8187), from the minutes' own rows
- * (`minutes-menu.tsx`). A suggested task's Change before creating opens New
- * task's form on it beside the page.
+ * (`minutes-menu.tsx`).
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const address = useAddress();
@@ -160,7 +154,6 @@ export function EventPage({ eventId }: { eventId: string }) {
   // changed in place.
   const heldEdit = mayEdit && hold.hold ? hold.hold : null;
   const [asking, setAsking] = useState(false);
-  const suggestion = useSuggestionForm();
   /** The page is its minutes', and the agenda and People open off its rows. */
   const minuted = draft !== null || minutes.status === "posted";
   const minutesMenu = useMinutesMenu({
@@ -247,9 +240,12 @@ export function EventPage({ eventId }: { eventId: string }) {
   const wantsAttend = params.get(ATTEND_PARAM) !== null;
   useEffect(() => {
     if (wantsAttend) {
-      address.replace({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
+      address.replace({
+        [ATTEND_PARAM]: null,
+        [minuted ? PART_PARAM : TAB_PARAM]: "people",
+      });
     }
-  }, [address, wantsAttend]);
+  }, [address, wantsAttend, minuted]);
 
   // Take attendance: People, where it is marked.
   const openPeople = () => (minuted ? openPart("people") : openTab("people"));
@@ -322,108 +318,91 @@ export function EventPage({ eventId }: { eventId: string }) {
   ) : null;
   const capsule = recorderRow ? null : recorder.capsule?.(false);
   return (
-    <>
-      <Pane
-        ref={paneRef}
-        hidden={suggestion.opening !== null && suggestion.place === "over"}
-        aria-label={title}
-      >
-        <PaneHeader
-          title={title}
-          // Its ticket says the name large.
-          titleHidden
-          onLeave={(go) => guard.attempt(go)}
-          action={
-            page.status === "ready" && draft && !draftHeld ? (
-              <div className="fr:flex fr:items-center fr:gap-2">
-                {loneButton}
-                <PostMinutes editor={draft.editor} />
-              </div>
-            ) : heldEdit && !recorder.capsule ? (
-              <div className="fr:flex fr:items-center fr:gap-2">
-                {loneButton}
-                <Button label={EVENT_PAGE_WORDS.edit} unmet={heldEdit} />
-              </div>
-            ) : capsule || loneButton ? (
-              <>
-                {capsule}
-                {loneButton}
-              </>
-            ) : undefined
-          }
-          more={lone ? undefined : more}
+    <Pane ref={paneRef} aria-label={title}>
+      <PaneHeader
+        title={title}
+        // Its ticket says the name large.
+        titleHidden
+        onLeave={(go) => guard.attempt(go)}
+        action={
+          page.status === "ready" && draft && !draftHeld ? (
+            <div className="fr:flex fr:items-center fr:gap-2">
+              {loneButton}
+              <PostMinutes editor={draft.editor} />
+            </div>
+          ) : heldEdit && !recorder.capsule ? (
+            <div className="fr:flex fr:items-center fr:gap-2">
+              {loneButton}
+              <Button label={EVENT_PAGE_WORDS.edit} unmet={heldEdit} />
+            </div>
+          ) : capsule || loneButton ? (
+            <>
+              {capsule}
+              {loneButton}
+            </>
+          ) : undefined
+        }
+        more={lone ? undefined : more}
+      />
+      {recorderRow && recorder.capsule ? (
+        // The body's own scrollbar gutter, so the two line up at both edges.
+        // The gutter clips, so the top keeps room for a focused button's ring.
+        <div
+          data-scroll-gutter
+          className={cn(
+            "fr:-mt-1 fr:shrink-0 fr:overflow-hidden fr:pt-1 fr:pb-3",
+            paneEdgeClass(side ? "side" : "fill"),
+          )}
+        >
+          {recorder.capsule(true)}
+        </div>
+      ) : null}
+      <PaneBody>
+        <ReadOnlyRow />
+        <EventPageBody
+          page={page}
+          minutes={minutes}
+          minutesPeople={minutesPeople}
+          editing={editsInPlace ? headEdit : null}
+          editingSoon={mayEdit && !hold.hold && !headEdit.ready && !unread}
+          onAsk={() => setAsking(true)}
+          onAttend={openPeople}
+          onOpenPart={openPart}
+          recorder={{
+            status: recorder.status,
+            notes: recorder.notes,
+            // Recorded here, the top bar says it, and when it ends.
+            recording: recordingNow && !recorder.here,
+            record,
+            coming: recorder.coming,
+            onShownTab: (tab) => {
+              shownTab.current = tab;
+            },
+          }}
+          start={{ ...start, offered: start.shown && !minutesUnderWay }}
         />
-        {recorderRow && recorder.capsule ? (
-          // The body's own scrollbar gutter, so the two line up at both edges.
-          // The gutter clips, so the top keeps room for a focused button's ring.
-          <div
-            data-scroll-gutter
-            className={cn(
-              "fr:-mt-1 fr:shrink-0 fr:overflow-hidden fr:pt-1 fr:pb-3",
-              paneEdgeClass(side ? "side" : "fill"),
-            )}
-          >
-            {recorder.capsule(true)}
-          </div>
-        ) : null}
-        <PaneBody>
-          <ReadOnlyRow />
-          <EventPageBody
-            page={page}
-            minutes={minutes}
-            minutesPeople={minutesPeople}
-            editing={editsInPlace ? headEdit : null}
-            editingSoon={mayEdit && !hold.hold && !headEdit.ready && !unread}
-            onAsk={() => setAsking(true)}
-            onAttend={openPeople}
-            onOpenPart={openPart}
-            onChangeSuggestion={suggestion.open}
-            recorder={{
-              status: recorder.status,
-              notes: recorder.notes,
-              // Recorded here, the top bar says it, and when it ends.
-              recording: recordingNow && !recorder.here,
-              record,
-              coming: recorder.coming,
-              onShownTab: (tab) => {
-                shownTab.current = tab;
-              },
-            }}
-            start={{ ...start, offered: start.shown && !minutesUnderWay }}
-          />
-        </PaneBody>
-        {recorder.dialogs}
-        {guard.dialog}
-        {menu.dialogs}
-        {minutesMenu.dialogs}
-        <SeriesQuestion
-          open={headEdit.asking !== null}
-          line={headEdit.asking?.line ?? ""}
-          thisDay={headEdit.asking?.thisDay ?? ""}
-          onCancel={headEdit.cancel}
-          onPick={headEdit.answer}
-        />
-        {page.status === "ready" ? (
-          <AskExcuseDialog
-            eventId={eventId}
-            subtitle={page.askSubtitle}
-            editing={
-              page.myExcuse.kind === "sent" ? page.myExcuse.reason : null
-            }
-            open={asking}
-            onOpenChange={setAsking}
-          />
-        ) : null}
-      </Pane>
-      {suggestion.opening ? (
-        <SuggestionFormPane
-          opening={suggestion.opening}
-          place={suggestion.place}
-          back={{ to: title, onBack: suggestion.close }}
-          onClose={suggestion.close}
+      </PaneBody>
+      {recorder.dialogs}
+      {guard.dialog}
+      {menu.dialogs}
+      {minutesMenu.dialogs}
+      <SeriesQuestion
+        open={headEdit.asking !== null}
+        line={headEdit.asking?.line ?? ""}
+        thisDay={headEdit.asking?.thisDay ?? ""}
+        onCancel={headEdit.cancel}
+        onPick={headEdit.answer}
+      />
+      {page.status === "ready" ? (
+        <AskExcuseDialog
+          eventId={eventId}
+          subtitle={page.askSubtitle}
+          editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
+          open={asking}
+          onOpenChange={setAsking}
         />
       ) : null}
-    </>
+    </Pane>
   );
 }
 
@@ -452,7 +431,6 @@ function EventPageBody({
   onAsk,
   onAttend,
   onOpenPart,
-  onChangeSuggestion,
   recorder,
   start,
 }: {
@@ -466,7 +444,6 @@ function EventPageBody({
   onAsk: () => void;
   onAttend: () => void;
   onOpenPart: (part: MinutesPart) => void;
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   recorder: RecorderParts;
   start: StartMinutes;
 }) {
@@ -514,7 +491,6 @@ function EventPageBody({
           onAsk={onAsk}
           onAttend={onAttend}
           onOpenPart={onOpenPart}
-          onChangeSuggestion={onChangeSuggestion}
           recorder={recorder}
           start={start}
         />
@@ -531,7 +507,6 @@ function ReadyBody({
   onAsk,
   onAttend,
   onOpenPart,
-  onChangeSuggestion,
   recorder,
   start,
 }: {
@@ -544,7 +519,6 @@ function ReadyBody({
   onAsk: () => void;
   onAttend: () => void;
   onOpenPart: (part: MinutesPart) => void;
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   recorder: RecorderParts;
   start: StartMinutes;
 }) {
@@ -623,7 +597,6 @@ function ReadyBody({
             name: page.event.name,
             start: page.event.start_time,
           }}
-          onChangeSuggestion={onChangeSuggestion}
         />
       )}
       {page.excuses && page.excuses.rows.length > 0 ? (

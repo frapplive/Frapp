@@ -470,7 +470,6 @@ const recorderCopy = (on: {
     lost: `The recording could no longer be found on this ${on.device}.`,
     elsewhere: (eventName: string) =>
       `This ${on.device} holds a recording of ${eventName}. Finish that one first.`,
-    openElsewhere: "Open it",
     otherDevice:
       "A recording is being uploaded from another device. It shows here once it arrives.",
     transcribing: (seconds: number) =>

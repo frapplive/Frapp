@@ -676,15 +676,20 @@ describe("a meeting's ticket", () => {
       "Event",
       "side",
     ],
-  ] as const)("opens %s", async (_what, ticket, title, spot) => {
-    open("/documents?folder=Minutes");
-    await press("link", ticket);
-    await waitFor(() => expect(pane(title)).toBe(spot));
-    expect(list(ticket)).toBe(spot === "middle" ? "side" : "middle");
-    await goBack();
-    await waitFor(() => expect(pane(title)).toBeNull());
-    expect(shown().address).toBe("/documents?folder=Minutes");
-  });
+  ] as const)(
+    "opens %s, its ticket lit",
+    async (_what, ticket, title, spot) => {
+      open("/documents?folder=Minutes");
+      await press("link", ticket);
+      await waitFor(() => expect(pane(title)).toBe(spot));
+      expect(list(ticket)).toBe(spot === "middle" ? "side" : "middle");
+      expect(lit(ticket)).toBe(true);
+      await goBack();
+      await waitFor(() => expect(pane(title)).toBeNull());
+      expect(lit(ticket)).toBe(false);
+      expect(shown().address).toBe("/documents?folder=Minutes");
+    },
+  );
 });
 
 describe("Backwork", () => {

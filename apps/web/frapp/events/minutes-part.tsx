@@ -10,7 +10,6 @@ import {
   useMinutesPeople,
   type MinutesOwnPart,
   type MinutesPartPage as MinutesPartData,
-  type MinutesTaskRow,
   type TranscriptSpeaker,
 } from "@repo/hooks/event-minutes";
 import {
@@ -32,7 +31,7 @@ import {
 } from "@repo/validation";
 import { MinutesTasks } from "../minutes/minutes-tasks";
 import { useAddress } from "../shell/use-address";
-import { ActionItemTaskPane } from "../tasks/task-form";
+import { minutesFormPath } from "../tasks/task-paths";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
@@ -40,7 +39,6 @@ import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { useOwnPane } from "../ui/pane-frame";
 import { meetingAt } from "../shell/opens-as";
 import { LitMark } from "@repo/ui/web/lit";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -52,7 +50,7 @@ import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
 import { PersonPress } from "./person-press";
 import { AttendanceMarking } from "./take-attendance";
-import { usePathname } from "@repo/ui/web/page-move";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
@@ -182,39 +180,15 @@ function LoosePart({
 }
 
 function MinutesPartPane({ page }: { page: MinutesPartData }) {
-  // Make a task (#6062): New task's form on the item, beside the list.
-  const [making, setMaking] = useState<MinutesTaskRow | null>(null);
   const ready = page.status === "ready" ? page : null;
-  const form = ready ? making : null;
-  const place = useOwnPane(form ? `task:${form.index}` : null);
-  const { takeMiddle } = useAddress();
-  const make = (row: MinutesTaskRow) => {
-    takeMiddle();
-    setMaking(row);
-  };
-  const done = () => setMaking(null);
   return (
     <PartPane
       title={ready?.title ?? null}
       from={ready?.eventName ?? null}
       line={ready?.subtitle ?? null}
-      covered={form !== null && place === "over"}
-      beside={
-        ready && form ? (
-          <ActionItemTaskPane
-            key={form.index}
-            meetingId={ready.meetingId}
-            row={form}
-            place={place}
-            back={{ to: ready.title, onBack: done }}
-            onClose={done}
-            onCreated={done}
-          />
-        ) : null
-      }
     >
       {ready ? (
-        <PartRead page={ready} onMakeTask={make} />
+        <PartRead page={ready} />
       ) : page.status === "loading" ? (
         <PartBars />
       ) : page.status === "error" ? (
@@ -236,44 +210,36 @@ function PartPane({
   title,
   from,
   line,
-  covered = false,
-  beside,
   children,
 }: {
   title: string | null;
   /** The meeting it is of. */
   from: string | null;
   line: string | null;
-  /** `beside` has its room. */
-  covered?: boolean;
-  beside?: ReactNode;
   children: ReactNode;
 }) {
   const { close } = useAddress();
   // At an address of its own, its way back is the shell's.
   const own = meetingAt(usePathname() ?? "")?.part === "transcript";
   return (
-    <>
-      <Pane hidden={covered}>
-        <PaneHeader
-          title={title ?? MINUTES_PAGE_COPY.title}
-          titleHidden
-          back={
-            own
-              ? undefined
-              : {
-                  to: from ?? MINUTES_PAGE_COPY.title,
-                  onBack: () => close([PART_PARAM]),
-                }
-          }
-        />
-        <PaneBody>
-          {title && line ? <PageName title={title} line={line} /> : null}
-          {children}
-        </PaneBody>
-      </Pane>
-      {beside}
-    </>
+    <Pane>
+      <PaneHeader
+        title={title ?? MINUTES_PAGE_COPY.title}
+        titleHidden
+        back={
+          own
+            ? undefined
+            : {
+                to: from ?? MINUTES_PAGE_COPY.title,
+                onBack: () => close([PART_PARAM]),
+              }
+        }
+      />
+      <PaneBody>
+        {title && line ? <PageName title={title} line={line} /> : null}
+        {children}
+      </PaneBody>
+    </Pane>
   );
 }
 
@@ -287,18 +253,19 @@ function PartBars() {
 
 function PartRead({
   page: { body, meetingId },
-  onMakeTask,
 }: {
   page: Extract<MinutesPartData, { status: "ready" }>;
-  onMakeTask: (row: MinutesTaskRow) => void;
 }) {
+  const { push } = useRouter();
   switch (body.kind) {
     case "tasks":
       return (
         <MinutesTasks
           meetingId={meetingId}
           tasks={body.tasks}
-          onMakeTask={onMakeTask}
+          onMakeTask={({ index }) =>
+            push(minutesFormPath(meetingId, { what: "task", item: index }))
+          }
         />
       );
     case "transcript":
@@ -392,11 +359,13 @@ function Transcript({
   const found = transcriptFind(turns, query);
   return (
     <>
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        placeholder={MINUTES_PAGE_COPY.transcript.find}
-      />
+      <div className="fr:shrink-0">
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder={MINUTES_PAGE_COPY.transcript.find}
+        />
+      </div>
       {found.length === 0 ? (
         <EmptyLine line={MINUTES_PAGE_COPY.transcript.noMatch(query)} />
       ) : (

@@ -53,7 +53,6 @@ import { usePermissionList, useViewerUserId } from "./use-user";
  * - `loading`: someone who records minutes always gets a row, so it holds
  *   its place while the reads answer.
  * - `drafting`: the member's own minutes are being drafted: one status row.
- * - `draft`: the member's own minutes have words in them: open the editor.
  * - `start`: the start card, for whoever records minutes on an event with
  *   none (`meetingId` null until the first keystroke starts them), on their
  *   own empty draft, or for a note-taker the author added.
@@ -74,7 +73,6 @@ export type MinutesNotYet =
       status: "drafting";
       meetingId: string;
     }
-  | { status: "draft"; meetingId: string }
   | {
       status: "start";
       /** Null until the minutes start, on the first keystroke or press. */
@@ -159,9 +157,11 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
         : { status: "loading", own: true };
     }
     const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
+    // One with words in it is the event page's own (`useEventMinutes`), which
+    // draws it in this row's place as soon as it knows Frapp isn't drafting it.
     return empty
       ? { status: "start", meetingId: ownDraft.id, role: "author", authorName: null }
-      : { status: "draft", meetingId: ownDraft.id };
+      : { status: "loading", own: true };
   }
 
   if (taking.isPending || live.isPending) {

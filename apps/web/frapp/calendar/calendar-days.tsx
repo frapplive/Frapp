@@ -95,6 +95,11 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
   const names = useMemberDisplayNames();
   const id = calendarTaskOpenId(row.task);
   const openId = useOpenId("task");
+  // Its page goes from one person's copy to the next.
+  const copies =
+    row.task.kind === "mine"
+      ? [row.task.taskId]
+      : row.task.assignees.map(({ taskId }) => taskId);
   // A card of one group's copies acts on every copy; one that merged copies
   // of different tasks by title has no menu (`calendarTaskMenuTarget`).
   const target = calendarTaskMenuTarget(row.task);
@@ -120,7 +125,7 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
         ) : undefined
       }
       href={id && taskPagePath(id)}
-      current={id !== undefined && id === openId}
+      current={openId !== null && copies.includes(openId)}
       {...menu}
     />
   );

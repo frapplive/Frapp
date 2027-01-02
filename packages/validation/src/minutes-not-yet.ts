@@ -10,12 +10,6 @@ import { MINUTES_HEADINGS } from "./minutes-layout";
  * Requested: legacy is frozen, and the boards' words are the new tree's.
  */
 const ONLY_YOU = "Only you";
-/**
- * A draft isn't posted: members can't read it, but officers who edit
- * minutes can open it (`meetings.md` § Who can read minutes), so the words say
- * where it stands rather than "Only you can see it", which wasn't true (#7532).
- */
-const NOT_POSTED_YET = "Draft";
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
@@ -24,8 +18,13 @@ export const MINUTES_NOT_YET_COPY = {
    * minutes for (Paul, 2026-12-16: the card was "way too prominent").
    */
   takeNotes: "Take meeting notes",
-  /** The event page's row, and the phone's draft bar's line under Draft. */
-  notPosted: NOT_POSTED_YET,
+  /**
+   * The event page's row, and the phone's draft bar's line under Draft. A
+   * draft isn't posted: members can't read it, but officers who edit minutes
+   * can open it (`meetings.md` § Who can read minutes), so the word says where
+   * it stands rather than "Only you can see it", which wasn't true (#7532).
+   */
+  notPosted: "Draft",
   ask: "Ask for them",
   asked: "Asked",
   /** Named for a screen reader once the member asked. */
@@ -58,8 +57,6 @@ export const MINUTES_NOT_YET_COPY = {
   addNoteTaker: "Add a note-taker",
   addNoteTakerFailed: "Couldn't add them.",
   startFailed: "Couldn't start the minutes",
-  /** The note-taker's own draft, written or drafted, not posted. */
-  draftRow: NOT_POSTED_YET,
   /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
   someone: "Someone",
   /** The start failed because someone else started these minutes first. */

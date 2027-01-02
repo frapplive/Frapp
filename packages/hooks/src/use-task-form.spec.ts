@@ -276,12 +276,43 @@ describe("a suggestion's form", () => {
     made.unmount();
     expect(open("ask:s-1").result.current.restored).toBe(false);
 
-    // A meeting's form keeps nothing, so leaving it asks first.
-    const meeting = open();
-    type(meeting, "Wash the van");
-    expect(meeting.result.current.changed).toBe(true);
-    meeting.unmount();
+    // With nowhere to keep it, leaving loses it.
+    const unkept = open();
+    type(unkept, "Wash the van");
+    unkept.unmount();
     expect(open().result.current.draft.title).toBe("Wash the rags");
+  });
+
+  it("keeps a meeting's, and still asks before its X throws it away", () => {
+    const open = () =>
+      renderHook(() =>
+        useSuggestionTaskForm(kit(), {
+          seed: {
+            title: "Wash the rags",
+            description: null,
+            assigneeIds: ["sam"],
+            due: "2099-12-06",
+            keptAs: "suggestion:s-1",
+          },
+          accept: vi.fn(),
+          onClose: vi.fn(),
+          onCreated: vi.fn(),
+        }),
+      );
+    const first = open();
+    expect(first.result.current).toMatchObject({
+      heading: "New task",
+      changed: false,
+    });
+    act(() =>
+      first.result.current.update({
+        ...first.result.current.draft,
+        title: "Wash the van",
+      }),
+    );
+    expect(first.result.current.changed).toBe(true);
+    first.unmount();
+    expect(open().result.current.draft.title).toBe("Wash the van");
   });
 
   it("keeps Ask's task up for grabs in its role, or from its group", async () => {

@@ -4,6 +4,7 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   REQUESTS_ALL,
   WEB_ADDRESS_PARAMS,
+  minutesWebHref,
 } from "@repo/validation";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import { isSettingsPath } from "@repo/hooks/settings-pages";
@@ -99,7 +100,10 @@ type RecordAt =
 
 export type OpenRecord = {
   kind: RecordKind;
-  /** The record's own id, or "" for a form that makes one. */
+  /**
+   * The record's own id. A form that makes one has the id of what it is
+   * filled in from, or "".
+   */
   id: string;
   /**
    * The pane it is drawn in, the same for as long as the record is the same:
@@ -143,6 +147,7 @@ const EVENT_RECORD_PARAMS = [
   CALENDAR_POSTING_PARAM,
   events.duplicate,
   events.suggestion,
+  events.item,
   events.ask,
   events.who,
   events.council,
@@ -166,12 +171,20 @@ const inCalendar: Rows = (query, address) => {
   // A task to take, and a new one, are the Tasks page's.
   const tasks = query.has(events.view) ? undefined : CALENDAR_TASKS_PATH;
   const intent = id(NEW);
-  if (intent !== null) {
-    return intent === NEW_TASK_INTENT
-      ? { kind: "new-task", id: "", at: "side", home: tasks }
-      : { kind: "new-event", id: "", at: "middle" };
-  }
   const minutes = id(events.minutes);
+  if (intent !== null) {
+    // One made from a line of minutes is filled in beside them.
+    const made = minutes
+      ? ({ at: "side", home: minutesWebHref(minutes) } as const)
+      : null;
+    // What fills it in: filled in from something else, it is another form.
+    const from = [events.suggestion, events.item, events.duplicate, events.ask]
+      .map(id)
+      .find(Boolean);
+    return intent === NEW_TASK_INTENT
+      ? { kind: "new-task", id: from ?? "", at: "side", home: tasks, ...made }
+      : { kind: "new-event", id: from ?? "", at: "middle", ...made };
+  }
   if (minutes) {
     return {
       kind: "edit-minutes",

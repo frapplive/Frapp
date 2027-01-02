@@ -544,6 +544,10 @@ export function ServiceReviewView() {
                 key={entry.id}
                 title={name}
                 meta={pendingEntryMeta(entry)}
+                // What was done is read whole before it is approved, and
+                // nowhere else.
+                wrap="whole"
+                trailingFolds
                 menu={entries}
                 menuLabel={SERVICE_REVIEW_WORDS.more(name)}
                 trailing={

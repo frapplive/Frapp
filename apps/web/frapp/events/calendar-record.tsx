@@ -44,6 +44,11 @@ import { TaskPage } from "../tasks/task-page";
 import { CouncilVisitPage } from "./council-visit-page";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
+import {
+  MinutesItemForm,
+  SuggestedEventForm,
+  SuggestedTaskForm,
+} from "./minutes-forms";
 import { MinutesPartPage } from "./minutes-part";
 
 const P = WEB_ADDRESS_PARAMS.events;
@@ -125,8 +130,13 @@ function NewEvent() {
   const made = (id: string | null) =>
     id ? router.replace(eventWebHref(id)) : finish();
   const suggestion = params.get(P.suggestion);
+  const minutes = params.get(P.minutes);
   if (suggestion) {
-    return <LastYearEventForm suggestionId={suggestion} onCreated={made} />;
+    return minutes ? (
+      <SuggestedEventForm meetingId={minutes} suggestionId={suggestion} />
+    ) : (
+      <LastYearEventForm suggestionId={suggestion} onCreated={made} />
+    );
   }
   const drafted = params.get(P.ask);
   if (drafted) {
@@ -225,7 +235,24 @@ function NewTask() {
   const opens = useFormOpens(TASK_CREATE_PERMISSIONS);
   if (!opens) return <OpeningForm heading={TASK_FORM_LABELS.newTitle} />;
   const suggestion = params.get(P.suggestion);
-  if (suggestion) return <LastYearTaskForm suggestionId={suggestion} />;
+  const minutes = params.get(P.minutes);
+  if (suggestion) {
+    return minutes ? (
+      <SuggestedTaskForm meetingId={minutes} suggestionId={suggestion} />
+    ) : (
+      <LastYearTaskForm suggestionId={suggestion} />
+    );
+  }
+  const item = params.get(P.item);
+  if (minutes && item) {
+    return (
+      <MinutesItemForm
+        key={`${minutes}:${item}`}
+        meetingId={minutes}
+        index={Number(item)}
+      />
+    );
+  }
   const duplicateOf = params.get(P.duplicate);
   if (duplicateOf) return <DuplicateTask taskId={duplicateOf} />;
   const day = validDayParam(params.get(P.day));

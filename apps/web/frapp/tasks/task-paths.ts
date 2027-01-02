@@ -90,6 +90,25 @@ export function lastYearFormPath(
 }
 
 /**
+ * What a meeting's minutes fill a form in from, beside them: one of their
+ * suggestions as a task or an event, `&minutes=<id>&suggestion=<id>`, or a
+ * line of theirs as a task, `&minutes=<id>&item=<index>`.
+ */
+export function minutesFormPath(
+  meetingId: string,
+  from:
+    | { what: "event" | "task"; suggestionId: string }
+    | { what: "task"; item: number },
+): string {
+  const intent = from.what === "task" ? NEW_TASK_INTENT : "1";
+  const filled =
+    "item" in from
+      ? `${P.item}=${from.item}`
+      : `${P.suggestion}=${encodeURIComponent(from.suggestionId)}`;
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}&${P.minutes}=${encodeURIComponent(meetingId)}&${filled}`;
+}
+
+/**
  * `/events?new=task&duplicate=<id>`: New task filled in from that task, a
  * task's Duplicate (#7897), as `duplicateEventPath` is an event's.
  */
