@@ -211,10 +211,11 @@ export function filesOnTheirWay<Own>(
     const files = filesOf(row.clientId);
     if (files.length !== row.files.length) return;
     const requeued = resumeHeldMessage(ctx, row);
-    watch(ctx, { ...row, status: "waiting", final: undefined });
     for (const { key, status } of files) {
       if (status === "failed") uploads.retry(key);
     }
+    // Once they all go again: one still waiting for its turn reads as failed.
+    watch(ctx, { ...row, status: "waiting", final: undefined });
     await requeued;
     check(row.clientId);
   }

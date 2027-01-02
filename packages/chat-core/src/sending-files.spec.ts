@@ -15,6 +15,7 @@ import { deviceDisk } from "./test/device-disk";
 import {
   attached,
   claim,
+  failingOnline,
   file,
   heard,
   network,
@@ -247,6 +248,28 @@ describe("a file that doesn't go up", () => {
       OUTBOX_ANALYTICS_EVENTS.queued,
     ]);
   }, 10_000);
+
+  it("sends every failed file up again together, and says nothing more", async () => {
+    const [a, b] = [file("a"), file("b")];
+    here.stage(a, b);
+    await here.send("Look", "m1");
+    await failingOnline(async () => {
+      a.run().settle(refused("No answer.", true));
+      b.run().settle(refused("No answer.", true));
+    });
+    expect(here.failures).toHaveLength(1);
+    expect(here.message("m1")).toMatchObject({ _status: "failed" });
+
+    here.failures[0]!.retry!();
+    await heard();
+    expect([a, b].map(({ upload }) => upload.mock.calls.length)).toEqual([
+      2, 2,
+    ]);
+    // The second was still to go when the first went: it isn't a new failure.
+    expect(here.failures).toHaveLength(1);
+    expect(here.message("m1")).toMatchObject({ _status: "pending" });
+    expect(await here.row("m1")).toMatchObject({ status: "waiting" });
+  });
 
   it("fails it for good when the file would be refused again", async () => {
     const a = file("a");
