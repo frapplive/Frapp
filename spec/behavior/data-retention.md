@@ -50,6 +50,7 @@ A line marked *(untested)* is built but no test pins it.
 - Their recruitment information goes the way the withdraw link's "Delete my recruitment information" takes it ([`ifc-recruitment.md`](ifc-recruitment.md#the-pnms-own-view)): the record and form answers are deleted, and each chapter's card closes, without the name if their own form gave it.
 - An Ask photo's row goes at once, but the file waits for the hourly sweep, which deletes it once it is a day old.
 - The Google Calendar link is only marked for disconnection, because Frapp still needs the token to delete its calendar from the person's Google account. It gives up after three days and deletes the row anyway.
+- Where a chapter's Google Drive follows Frapp, the person's Google account comes off its folders within minutes of their membership going ([`chapter-docs.md` § Access in Google Drive](chapter-docs.md#access-in-google-drive)). The address Frapp kept with Google's id for it (`chapter_drive_access_accounts`) goes only when that is turned off or the folder is disconnected.
 - Report exports are dropped for every chapter the person is in now, whole, because one person can't be cut out of a PDF. Exports can be made again and no row points at them.
 - Two exports can outlive this: one whose stored date storage never reported, and one in a folder the sweep can't read. Someone has to delete those by hand.
 - Clearing the Discord name on imported messages is part of the scrub, because clients fall back to that name when the sender isn't on the roster, and a deleted member never is.
@@ -65,6 +66,7 @@ A line marked *(untested)* is built but no test pins it.
 - Text that members typed is never rewritten, even when it names the person. Only names Frapp itself wrote are: system cards, the sender name on forwarded messages, and the cards copied into reports.
 - A report whose message was hard-deleted keeps its old text, because its card can no longer be read again *(untested)*.
 - Chat attachments are not deleted *(untested)*, except with a whole conversation between chapters, above.
+- [A role's email](rbac.md#a-roles-email) stays, even when the person set it or held the role, because it is the role's and goes to the next officer.
 - Service-hour proof files are not deleted, though one can show a face or a name *(untested)*. Whether they should be is open in #3425.
 - The meeting's once-a-day limit on asking for minutes outlives the asker's row, so deleting an account can't be used to send another reminder.
 - Three short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again. Minutes just deleted are held for Undo for two minutes, and the next sweep empties them; deleting the account of anyone they name empties them at once.
