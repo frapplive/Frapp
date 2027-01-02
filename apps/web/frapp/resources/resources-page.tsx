@@ -52,7 +52,5 @@ export function ResourcesPage() {
       />
     );
   }
-  return (
-    <LibraryPage hold={hold} chatOnly={chatOnly} backworkViewer={viewer} />
-  );
+  return <LibraryPage hold={hold} backworkViewer={viewer} />;
 }

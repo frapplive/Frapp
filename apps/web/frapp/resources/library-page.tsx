@@ -6,7 +6,6 @@ import {
   RESOURCES_WORDS,
   isMinutesPlace,
   minutesPlaceName,
-  mayUploadDocuments,
   placeFromAddress,
   useBackworkLibrary,
   useMinutesList,
@@ -72,12 +71,10 @@ import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
  */
 export function LibraryPage({
   hold,
-  chatOnly,
   backworkViewer: viewer,
 }: {
   /** Why a paid write can't be made right now, or null. */
   hold: string | null;
-  chatOnly: boolean;
   /** What the member may do in Backwork, null for one without it. */
   backworkViewer: BackworkViewer | null;
 }) {
@@ -156,7 +153,6 @@ export function LibraryPage({
     setMinutesFilter,
   );
 
-  const mayUpload = mayUploadDocuments(data.viewer);
   const upload = () => menu.uploadTo(place?.folder?.name ?? folderParam);
   const newMinutes = () => router.push(NEW_MINUTES_PATH);
 
