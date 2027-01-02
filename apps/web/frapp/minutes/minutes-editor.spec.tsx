@@ -19,6 +19,7 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   type MeetingContent,
 } from "@repo/validation";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { Link } from "@repo/ui/web/page-move";
 import { setAddress } from "@/tests/address-search-params";
 import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
@@ -324,7 +325,10 @@ beforeEach(() => {
   state.remove = vi.fn(async () => {});
   state.toast.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  dropAllKeptDrafts();
+});
 
 const MEETING = "/events?event=e1";
 /**
@@ -685,17 +689,18 @@ describe("writing minutes by hand", () => {
       "Three people on each kitchen crew mine",
     );
     expect(screen.getByText("Draft · Not saved")).toBeTruthy();
-    // A draft refused as stale is the one draft whose words a leave would
-    // lose: Back asks first.
+    // Nothing stored them, so leaving keeps them, and they are back with it.
     await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
-    stays();
-    await userEvent.click(
-      within(
-        screen.getByRole("dialog", { name: "Discard your changes?" }),
-      ).getByRole("button", { name: "Keep editing" }),
+    await leftTo();
+    await userEvent.click(screen.getByText("Write them"));
+    expect((decisionField() as HTMLInputElement).value).toBe(
+      "Three people on each kitchen crew mine",
     );
     await userEvent.click(
-      within(banner).getByRole("button", { name: MEETING_COPY.loadTheirs }),
+      within(await screen.findByRole("alert", {}, { timeout: 3000 })).getByRole(
+        "button",
+        { name: MEETING_COPY.loadTheirs },
+      ),
     );
     await waitFor(() =>
       expect((decisionField() as HTMLInputElement).value).toBe(
@@ -760,14 +765,53 @@ describe("editing a posted set", () => {
     expect((decisionField() as HTMLInputElement).value).toBe(
       "Three people on each kitchen crew!",
     );
-    await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(
       within(
         screen.getByRole("dialog", { name: "Discard your changes?" }),
       ).getByRole("button", { name: "Discard" }),
     );
     await leftTo();
+    // Let go, they are not kept either.
+    await userEvent.click(screen.getByText("Write them"));
+    expect(screen.queryByText("Draft restored")).toBeNull();
   });
+
+  it.each([
+    ["the browser's Back", async () => goBack()],
+    [
+      "the arrow",
+      () => userEvent.click(screen.getByRole("button", { name: /^Back to/ })),
+    ],
+    [
+      "Escape",
+      async () => {
+        (document.activeElement as HTMLElement).blur();
+        await userEvent.keyboard("{Escape}");
+      },
+    ],
+  ])(
+    "keeps an edit it is left with by %s, until Discard",
+    async (_name, leave) => {
+      await writeFrom();
+      await userEvent.type(decisionField(), "!");
+      await leave();
+      await leftTo();
+      await userEvent.click(screen.getByText("Write them"));
+      expect((decisionField() as HTMLInputElement).value).toBe(
+        "Three people on each kitchen crew!",
+      );
+      const mark = screen.getByText("Draft restored").parentElement!;
+      await userEvent.click(
+        within(mark).getByRole("button", { name: "Discard" }),
+      );
+      expect((decisionField() as HTMLInputElement).value).toBe(
+        "Three people on each kitchen crew",
+      );
+      expect(screen.queryByText("Draft restored")).toBeNull();
+      expect(state.update).not.toHaveBeenCalled();
+    },
+  );
 
   it("leaves at once with nothing changed", async () => {
     await writeFrom();
@@ -777,6 +821,16 @@ describe("editing a posted set", () => {
 });
 
 describe("who can read them (#7891)", () => {
+  // jsdom lays nothing out, so what is checked is the rule the pill carries.
+  it("gives its words the symbol's room on a narrow ticket, and never runs past its arrow", () => {
+    render(<CalendarRecord />);
+    const pill = readersPill();
+    expect(pill.className).toContain("fr:break-words");
+    expect(
+      pill.querySelector('[class~="fr:@max-ticket-narrow/day:hidden"] svg'),
+    ).toBeTruthy();
+  });
+
   const readersPill = () =>
     screen.getByRole("button", { name: "Permissions, Actives" });
   const list = () =>

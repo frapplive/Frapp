@@ -322,7 +322,6 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
-  UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
@@ -438,6 +437,8 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
         },
       },
       dirty: false,
+      unsent: false,
+      restored: false,
       stale: false,
       saving: false,
       posting: false,
@@ -844,14 +845,13 @@ describe("an event's screen on the phone", () => {
     );
   });
 
-  it("asks before its back leaves words someone else's save kept from saving", async () => {
+  it("leaves words someone else's save kept from saving without asking: they are kept", async () => {
     state.page = ready({ phase: "past" });
-    state.minutes = draftMinutes({ stale: true, dirty: true });
+    state.minutes = draftMinutes({ stale: true, dirty: true, unsent: true });
     await draw();
     const leave = vi.fn();
     await act(async () => bar().guard!(leave));
-    expect(leave).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
+    expect(leave).toHaveBeenCalled();
   });
 
   it("sends a link to People on once the draft behind it is read", async () => {

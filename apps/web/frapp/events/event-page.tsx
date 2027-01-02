@@ -131,15 +131,11 @@ export function EventPage({ eventId }: { eventId: string }) {
       : null;
   const minutesPeople = useMinutesPeople(page, minutesMeeting);
   const hold = usePaidWriteHold();
-  // A draft saves itself as it is typed, unless someone else's save refused
-  // it: then leaving would lose what came after.
   const draft = minutes.status === "draft" ? minutes : null;
-  const guard = useUnsavedGuard({
-    changed: !!draft?.editor.stale && draft.editor.dirty,
-  });
+  const guard = useUnsavedGuard({ changed: !!draft?.editor.unsent });
   const openPartOf = useOpenPart();
   const openPart = (part: MinutesPart) =>
-    guard.attempt(() => openPartOf(minutesMeeting?.id ?? null, part));
+    openPartOf(minutesMeeting?.id ?? null, part);
   const menu = useEventMenu({ onDeleted: () => address.finish() });
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves it,
@@ -321,7 +317,14 @@ export function EventPage({ eventId }: { eventId: string }) {
         title={title}
         // Its ticket says the name large, once there is one.
         titleHidden={page.status !== "gone" && page.status !== "error"}
-        onLeave={(go) => guard.attempt(go)}
+        onLeave={(go, way) => {
+          if (way === "back" || !draft?.editor.unsent) go();
+          else
+            guard.attempt(() => {
+              draft.editor.revert();
+              go();
+            });
+        }}
         action={
           page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">

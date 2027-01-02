@@ -215,11 +215,7 @@ export function EventScreen({
   useMinutesFailureToast(errorToast, draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
-  // A draft saves itself as it is typed, unless someone else's save refused
-  // it: then leaving would lose what came after.
-  const guard = useUnsavedGuard({
-    changed: notesUnsaved || (!!draft?.editor.stale && draft.editor.dirty),
-  });
+  const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
   const menu = useEventMenu({ onDeleted: () => router.back() });
   // The link's ask waits until the page knows whether one can be asked, then
