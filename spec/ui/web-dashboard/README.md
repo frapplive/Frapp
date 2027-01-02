@@ -87,8 +87,9 @@ Who sees the page, and what the phone shows: [`settings/README.md` § Plan and b
 ### Settings
 - The list of pages is drawn at once, from the grants this browser last had, and the live ones correct it. Nothing waits to learn whether the server has AI: its pages are listed until the answer says there is none. A page opens only by the live grants.
 - The page that is opened loads first. The code of the others comes while the app is idle, or as the pointer rests on a row.
-- In a window too narrow for the list and a page side by side, Settings shows one of them: the list at its own address, a page at the page's, with an arrow back to the list. A link straight to a page opens that page.
-- A page opened from another page of Settings, as from a line of Logs, has an arrow back to it, which finds it as it was left.
+- In a window too narrow for the list and a page side by side, Settings shows one of them: the list at its own address, a page at the page's, with an arrow back to the list. A level inside a page has one arrow too, to the level above it. A link straight to a page opens that page.
+- A page opened from another page of Settings, as from a line of Logs, has an arrow back to it, which finds it as it was left. The arrow is there again when Back returns to that page.
+- A member's card, and anything else drawn over the window, leaves it open: only a press on the dark beside the window, its X or Escape closes it.
 - With the room, a page's groups stand in two columns that fill the window, and hold their places while they load. In one column they keep the order they are read in, Permissions last on a feature's page.
 - View as a role is for looking only. The API still answers as the officer, so pages show the officer's data; the client refuses every write but the app's own bookkeeping (`BOOKKEEPING_WRITES`, shared with the phone), and Ask, Do and Catch me up are off because each starts with a request the preview would refuse. It lives in memory only.
 - Rank controls are disabled with their reason from shared code the phone also reads, but the API stays the authority.
@@ -151,6 +152,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, a conversation's pane opened in place of its last, and every expand or trade. Another row takes the place of everything opened from the last one, so Back is the list in one press.
 - **Closing.** An arrow, X or Escape on something opened in this tab goes Back to the entry that shows what was under it, so Forward opens it again and Back never does.
   On something that arrived from a link, a notification or a reload, it replaces the address with what is under it.
+- **What is opened large** (a photo, a PDF, a service hours proof, a sign-up code) is a step of Back with no address of its own: Back closes it and leaves the page as it was, and Forward doesn't open it again. An album's photo has an address, so Forward does.
 - **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does.
 - **One-shot marks erase themselves** with a replace once acted on: `&message=` once the jump lands, `&excuse=1` and `?setting=`.
 - **A dead or forbidden id** keeps its address. Its pane is headed with the kind of thing it was for (Prospect, Event) and says in one line that it is gone. A card or a level of a page (a member, an album) is said in a toast or a line, and its parameter is replaced away.

@@ -72,6 +72,8 @@ export type PhotoViewerProps = Omit<Shared<string | null>, "photos"> & {
   refresh?: (id: string) => Promise<string | null>;
   /** What stands in the place of one whose link is still coming. */
   coming?: ReactNode;
+  /** The page's address names the photo shown (an album's). */
+  addressed?: boolean;
 };
 
 /** What a press may land on and stay in the viewer's own controls. */
@@ -122,8 +124,8 @@ export function swipeStep(
  * - The top bar: what it is from, which one of how many, what can be done with
  *   it, and the close at the right edge, as Google Photos and Slack put
  *   theirs.
- * - Closing: the close, Escape, or a click anywhere that isn't the photo or
- *   a control, the dark around it included (`Viewer`).
+ * - Closing: the close, Escape, the browser's Back, or a click anywhere that
+ *   isn't the photo or a control, the dark around it included (`Viewer`).
  * - Stepping: the whole height of each side is a Previous or Next button,
  *   so the target is the side of the window, not a small arrow; the arrow
  *   keys and a swipe step too. All of them wrap at the ends, so a press
@@ -161,6 +163,7 @@ export function PhotoViewer({
   tileAttribute,
   refresh,
   coming = null,
+  addressed,
 }: PhotoViewerProps) {
   const total = photos.length;
   const index =
@@ -314,6 +317,7 @@ export function PhotoViewer({
     <Viewer
       open={photo !== undefined}
       onClose={onClose}
+      addressed={addressed}
       label={label ?? photo?.label ?? ""}
       onKeyDown={onKeyDown}
       onEscapeKeyDown={(event) => {

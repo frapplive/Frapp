@@ -53,6 +53,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "@repo/ui/web/toast";
+import { LevelBack } from "./level-back";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -91,11 +92,7 @@ export function BillingPage({ view }: { view?: SettingsPageView }) {
   const cancels = plan.canManage && plan.canCancel;
   const back = (
     <div>
-      <LinkButton
-        label={WORDS.title}
-        symbol="back"
-        onClick={() => levels.back()}
-      />
+      <LevelBack to={WORDS.title} onBack={() => levels.back()} />
     </div>
   );
   if (view === "plan") {

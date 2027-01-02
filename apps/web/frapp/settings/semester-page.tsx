@@ -33,6 +33,7 @@ import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
+import { LevelBack } from "./level-back";
 import { useLevels } from "./use-levels";
 
 /**
@@ -208,7 +209,7 @@ function NewSemester({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton label={COPY.title} symbol="back" onClick={onBack} />
+        <LevelBack to={COPY.title} onBack={onBack} />
       </div>
       <SectionHeader title={COPY.newTitle} />
       <Plate

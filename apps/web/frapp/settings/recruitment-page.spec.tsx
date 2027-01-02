@@ -192,7 +192,13 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useInterestFormSettings: () => query(state.form, state.formFailed),
-  useUpdateInterestForm: () => mutation(state.formUpdate),
+  // A change to the questions is told the list as it is when it is sent.
+  useUpdateInterestForm: () =>
+    mutation((change) =>
+      state.formUpdate(
+        typeof change === "function" ? change(QUESTIONS) : change,
+      ),
+    ),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(state.removeLabel),
   useReplaceInterestForm: () => ({
@@ -226,6 +232,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 
 import { RecruitmentPage } from "./recruitment-page";
 
+const QUESTIONS = [
+  { id: "q1", type: "short_answer", title: "Major", required: false },
+];
 const FORM = {
   offered: true,
   labels: [
@@ -239,9 +248,7 @@ const FORM = {
     blurb: null,
     ask_referrer: false,
     updated_at: "",
-    questions: [
-      { id: "q1", type: "short_answer", title: "Major", required: false },
-    ],
+    questions: QUESTIONS,
   },
 };
 

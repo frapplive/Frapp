@@ -55,13 +55,17 @@ export function useInterestFormSettings(options?: { enabled?: boolean }) {
 
 /**
  * Every settings write answers the whole settings view, which replaces the
- * cached one, so a switch, the blurb and the QR list stay in step.
+ * cached one, so a switch, the blurb and the QR list stay in step. They go
+ * one at a time, in the order they were made, so neither the form nor the
+ * cached view is ever put back to an earlier one by a write that lands late.
  */
 function useSettingsWrite<V>(
   key: string,
   write: (
     client: ReturnType<typeof useFrappClient>,
     value: V,
+    /** The view once the writes before this one have landed. */
+    settings: InterestFormSettings | undefined,
   ) => Promise<InterestFormSettings>,
 ) {
   const client = useFrappClient();
@@ -69,20 +73,50 @@ function useSettingsWrite<V>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["interest-form", key],
-    mutationFn: (value: V) => write(client, value),
+    scope: { id: `interest-form:${chapterId ?? "none"}` },
+    mutationFn: (value: V) =>
+      write(
+        client,
+        value,
+        queryClient.getQueryData(interestFormKeys.settings(chapterId)),
+      ),
     onSuccess: (settings) => {
       queryClient.setQueryData(interestFormKeys.settings(chapterId), settings);
     },
   });
 }
 
+/**
+ * A change to the form. One to its questions sends the whole list, so it says
+ * what it does to the list as it is when its turn comes: made from the list on
+ * screen, it would undo a change still on its way.
+ */
+export type InterestFormChange =
+  | InterestFormUpdate
+  | ((questions: readonly InterestFormQuestion[]) => InterestFormUpdate);
+
+/** The form's questions; none for a chapter that has no form. */
+export const questionsOf = (
+  settings: InterestFormSettings | undefined,
+): InterestFormQuestion[] => settings?.form?.questions ?? [];
+
+function bodyOf(
+  change: InterestFormChange,
+  settings: InterestFormSettings | undefined,
+): InterestFormUpdate {
+  if (typeof change !== "function") return change;
+  // Sent as the whole list, it would empty a form that isn't held.
+  if (!settings) throw new Error("The form's questions aren't read yet.");
+  return change(questionsOf(settings));
+}
+
 /** Open or close, blurb, questions, the referrer question, contacts. */
 export function useUpdateInterestForm() {
-  return useSettingsWrite<InterestFormUpdate>(
+  return useSettingsWrite<InterestFormChange>(
     "update",
-    async (client, body) => {
+    async (client, change, settings) => {
       const { data, error } = await client.PATCH("/v1/rush/interest-form", {
-        body,
+        body: bodyOf(change, settings),
       });
       if (error) throw error;
       return data;

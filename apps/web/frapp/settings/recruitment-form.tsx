@@ -33,6 +33,7 @@ import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { LevelBack } from "./level-back";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -42,7 +43,6 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "@repo/ui/web/add-line";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -381,11 +381,10 @@ export function QuestionView({ item }: { item: string }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       <div className="fr:mb-2">
-        <LinkButton
-          label={to}
-          symbol="back"
+        <LevelBack
+          to={to}
           track="recruitment-form: back to form"
-          onClick={onBack}
+          onBack={onBack}
         />
       </div>
       {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}

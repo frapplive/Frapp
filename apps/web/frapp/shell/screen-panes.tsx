@@ -23,6 +23,7 @@ import {
   useSearchParams,
   type PageMoves,
 } from "@repo/ui/web/page-move";
+import { HoldContent } from "@repo/ui/web/hold-content";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { heldPage, keepOwnPagesOnBack } from "@/lib/address/address";
 import { PaneFrameContext, type PaneFrame } from "../ui/pane-frame";
@@ -47,6 +48,7 @@ import {
 } from "./screen";
 import {
   arriveAt,
+  closeLarge,
   followHistory,
   followNames,
   followScreen,
@@ -55,6 +57,7 @@ import {
   moveTo,
   nameOf,
   nameScreen,
+  openLarge,
   readScreen,
   resize,
   sameScreen,
@@ -119,6 +122,8 @@ function movesFrom(key: string | null): PageMoves {
       const box = boxAt(to.address);
       warmQuietly(box ? boxCode(box.box.kind) : to.page.warm);
     },
+    openLarge,
+    closeLarge,
   };
 }
 
@@ -322,11 +327,14 @@ function PageHost({
   paneKey,
   screen: { address },
   shown = true,
+  waiting,
   children,
 }: {
   paneKey: string;
   screen: Screen;
   shown?: boolean;
+  /** What stands in for code that is gone (`PageBoundary`). */
+  waiting?: ReactNode;
   children: ReactNode;
 }) {
   const at = useMemo(() => {
@@ -342,7 +350,9 @@ function PageHost({
     <PaneKeyContext value={paneKey}>
       <PageAddressContext value={at}>
         <PageMovesContext value={moves}>
-          <PageBoundary pathname={at.pathname}>{children}</PageBoundary>
+          <PageBoundary pathname={at.pathname} waiting={waiting}>
+            {children}
+          </PageBoundary>
           {shown ? <ReadsNotices /> : null}
         </PageMovesContext>
       </PageAddressContext>
@@ -447,7 +457,11 @@ function Framed({
 function WindowHost({ screen }: { screen: Screen }) {
   return (
     <div className="fr:absolute fr:inset-0 fr:flex fr:empty:hidden">
-      <PageHost paneKey={paneKeyOf(screen)} screen={screen}>
+      <PageHost
+        paneKey={paneKeyOf(screen)}
+        screen={screen}
+        waiting={<HoldContent />}
+      >
         <PaneFrameContext value={null}>
           {drawnAt(screen.address)?.draw()}
         </PaneFrameContext>

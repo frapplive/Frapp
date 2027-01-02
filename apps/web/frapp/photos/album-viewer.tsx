@@ -134,6 +134,7 @@ export function AlbumViewer({
       onClose={onClose}
       title={albumTitle}
       label={albumTitle}
+      addressed
       tileAttribute={ALBUM_TILE_ATTRIBUTE}
       coming={
         read.isFetchNextPageError ? (

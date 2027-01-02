@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { SettingsPageView } from "@repo/hooks";
 import { addressWith } from "@/lib/address/address";
 import { useAddress } from "../shell/use-address";
@@ -12,19 +12,6 @@ const addressing = (level?: SettingsLevel) => ({
   view: level?.view ?? null,
   item: level?.item ?? null,
 });
-
-/** An arrow: what it is named for, and where it goes. */
-type WayBack = { to: string; onBack: () => void };
-
-/**
- * The page of the window that the level shown was opened from, where that is
- * another page than the one it is in: a role, from a line of Logs.
- */
-export const OpenedFromContext = createContext<WayBack | null>(null);
-
-/** A level's arrow: back to where it was opened from, else up to `own`. */
-export const useWayBack = (own: WayBack): WayBack =>
-  useContext(OpenedFromContext) ?? own;
 
 /** Opens one from a row. */
 export type OpenLevel = (view: SettingsPageView, item?: string) => void;

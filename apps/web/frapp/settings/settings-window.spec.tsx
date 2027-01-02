@@ -8,8 +8,10 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { Link } from "@repo/ui/web/page-move";
+import { Link, useOpen } from "@repo/ui/web/page-move";
 import { goBack, inShell } from "@/tests/in-shell";
+import { boxCode } from "../shell/box-views";
+import { memberAddress } from "../shell/pages";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
@@ -46,6 +48,8 @@ vi.mock("@repo/hooks", async () => {
       data: state.meKnown ? { display_name: "Elias Brandt" } : undefined,
       isError: false,
     }),
+    useMemberDisplayNames: () => ({ nameFor: () => "Cole Hartman" }),
+    useViewerUserId: () => "me",
     useWarmSettingsPages: () => state.warm,
     useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
@@ -138,9 +142,35 @@ vi.mock("./logs-page", () => ({
         <Link href="/settings/chapter/roles?view=role&item=r-1">
           A line about a role
         </Link>
+        <Link href={memberAddress("u1")}>A line about a member</Link>
       </>
     );
   },
+}));
+vi.mock("../directory/member-card", () => ({
+  MemberCard: ({ onClose }: { onClose: () => void }) => {
+    const open = useOpen();
+    return (
+      <>
+        <button type="button">Copy email</button>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            open("/chat?channel=dm-1", "side");
+          }}
+        >
+          Message
+        </button>
+        <button type="button" onClick={onClose}>
+          Close card
+        </button>
+      </>
+    );
+  },
+}));
+vi.mock("../directory/use-chapter-directory", () => ({
+  useChapterDirectory: () => ({}),
 }));
 vi.mock("./roles-page", async () => {
   const { ViewHead } = await import("./roles-parts");
@@ -1054,6 +1084,20 @@ describe("the Settings window", () => {
       expect(tops.at(-1)).toBe(420);
     });
 
+    it("keeps the arrow when another page was opened since and left by Back", async () => {
+      await openLogs();
+      await line("A line about a role");
+      await userEvent.click(list().getByRole("button", { name: "Calendar" }));
+      expect(arrows()).toEqual([]);
+      await goBack();
+      expect(await screen.findByText("role r-1")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Logs"]);
+      await userEvent.click(
+        within(column()).getByRole("button", { name: "Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+    });
+
     it("has none once the page is picked from the list", async () => {
       await openLogs();
       await line("A line about billing");
@@ -1074,6 +1118,71 @@ describe("the Settings window", () => {
       );
       expect(await screen.findByText("logs page")).toBeInTheDocument();
       expect(arrows()).toEqual(["Back to Settings"]);
+    });
+
+    it("has one arrow, up one level, in a phone's window", async () => {
+      await openLogs("rail");
+      await line("A line about a role");
+      expect(arrows()).toEqual(["Logs"]);
+      await userEvent.click(screen.getByRole("button", { name: "Its tier" }));
+      expect(arrows()).toEqual(["Roles and permissions"]);
+      await goBack();
+      await userEvent.click(screen.getByRole("button", { name: "Logs" }));
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Back to Settings"]);
+    });
+
+    describe("a member's card, over the window", () => {
+      beforeAll(async () => {
+        await boxCode("person")();
+      });
+      const card = () => screen.findByRole("dialog", { name: "Cole Hartman" });
+      const pressIn = async (name: string) =>
+        userEvent.click(within(await card()).getByRole("button", { name }));
+      const noCard = () =>
+        waitFor(() =>
+          expect(
+            screen.queryByRole("dialog", { name: "Cole Hartman" }),
+          ).toBeNull(),
+        );
+
+      it("takes its own presses, and leaves Settings as it is", async () => {
+        await openLogs();
+        await line("A line about a member");
+        await pressIn("Copy email");
+        expect(await card()).toBeInTheDocument();
+        await pressIn("Close card");
+        await noCard();
+        await line("A line about a member");
+        await card();
+        await userEvent.keyboard("{Escape}");
+        await noCard();
+        expect(window.location.pathname).toBe("/settings/chapter/logs");
+        expect(screen.getByText("logs page")).toBeInTheDocument();
+      });
+
+      it("opens what is pressed in it over the page, with a way back to Settings", async () => {
+        await openLogs();
+        await line("A line about a member");
+        await pressIn("Message");
+        await waitFor(() =>
+          expect(window.location.search).toBe("?channel=dm-1"),
+        );
+        expect(screen.queryByText("logs page")).toBeNull();
+        await goBack();
+        expect(await screen.findByText("logs page")).toBeInTheDocument();
+      });
+
+      it("still closes Settings on a press on the dim around it", async () => {
+        await openLogs();
+        const dim = screen
+          .getByRole("dialog", { name: "Settings" })
+          .parentElement!.querySelector<HTMLElement>('[class*="bg-scrim"]')!;
+        await userEvent.click(dim);
+        await waitFor(() =>
+          expect(window.location.pathname).toBe("/documents"),
+        );
+      });
     });
   });
 

@@ -43,7 +43,6 @@ import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -52,6 +51,7 @@ import { TimeField } from "@repo/ui/web/time-field";
 import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import { TwoColumns } from "../ui/two-columns";
+import { LevelBack } from "./level-back";
 import { useLevels } from "./use-levels";
 
 /** The names their error toasts go by: a new try takes the last one down. */
@@ -452,11 +452,7 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton
-          label={NOTIFICATION_PAGE_WORDS.back}
-          symbol="back"
-          onClick={onBack}
-        />
+        <LevelBack to={NOTIFICATION_PAGE_WORDS.back} onBack={onBack} />
       </div>
       <SectionHeader title={NOTIFICATION_PAGE_WORDS.conversations} />
       {failed ? (

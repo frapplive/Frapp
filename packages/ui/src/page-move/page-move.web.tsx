@@ -38,6 +38,15 @@ export type PageMoves = {
   ) => boolean;
   /** Fetches the page's code ahead of the move. */
   warm: (href: string) => void;
+  /**
+   * Makes what is opened large over the page (`Viewer`) a step of the
+   * browser's Back, which then closes it and leaves the page as it is.
+   * `onGone` runs once that step is left, by Back or by a move elsewhere.
+   * Returns how to stop hearing of it.
+   */
+  openLarge: (id: string, onGone: () => void) => () => void;
+  /** It was closed another way, so its step goes too. */
+  closeLarge: (id: string) => void;
 };
 
 export const PageMovesContext = createContext<PageMoves | null>(null);
