@@ -227,7 +227,7 @@ describe("the pages the shell draws", () => {
     // Beside the page it was pressed on.
     expect(screen.getByText("Chat page")).toBeInTheDocument();
     expect(window.location.href).toContain("/events?event=e1");
-    expect(document.title).toBe("Calendar · Frapp");
+    expect(document.title).toBe("Event · Frapp");
     await go("/profile");
     expect(await screen.findByText("Your profile")).toBeInTheDocument();
     await go("/meetings/m1/transcript");

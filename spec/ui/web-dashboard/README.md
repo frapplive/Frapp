@@ -114,7 +114,7 @@ Who sees the page, and what the phone shows: [`settings/README.md` § Plan and b
 
 - `app/error.tsx` reports to Sentry. Catching render errors here without `captureException` would make the product look better and report less.
 - The recovery prop is `retry`, not `reset`. Both exist, so `reset` from memory type-checks and ships a Retry that replays the same failed render against the same cache.
-- One title template, `"%s · Frapp"`, so no route spells the product name.
+- One title template, `"%s · Frapp"`, so no route spells the product name. The tab is named for what was opened last: an event is Event, and its form Edit event, not the Calendar they are over.
 
 ### Get the app (phones)
 

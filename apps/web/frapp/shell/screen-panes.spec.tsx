@@ -221,10 +221,18 @@ describe("what opens where", () => {
       await waitFor(() => expect(document.title).toBe(`${title} · Frapp`));
     };
     await opens(`/chat to ${MINUTES}`, "Minutes");
-    await opens(`minutes m1 to ${EVENT}`, "Calendar");
+    await opens(`minutes m1 to ${EVENT}`, "Event");
     await opens(`event e1 to ${MINUTES}/transcript`, "Transcript");
     await opens(`transcript m1 to ${MINUTES}/notes`, "Your notes");
     await opens("minutes m1 to /documents", "Resources");
+  });
+
+  it("keeps the tab's name when the route's own title is written after it", async () => {
+    document.title = "Calendar · Frapp";
+    open("/events?minutes=m1");
+    await waitFor(() => expect(document.title).toBe("Minutes · Frapp"));
+    document.title = "Calendar · Frapp";
+    await waitFor(() => expect(document.title).toBe("Minutes · Frapp"));
   });
 
   it("shows a place whole, with no way out of it", async () => {

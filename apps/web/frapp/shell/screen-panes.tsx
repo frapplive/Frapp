@@ -38,7 +38,7 @@ import { BoxHost } from "./box-host";
 import { boxCode } from "./box-views";
 import { ReadsNotices } from "./reads-notices";
 import { inStepList } from "./list-steps";
-import { boxAt, pageTitleAt, partsOf } from "./opens-as";
+import { boxAt, pageNameAt, partsOf } from "./opens-as";
 import { PageBoundary } from "./page-boundary";
 import { warmQuietly } from "./page-code";
 import { drawnAt, isOwnPage, type Drawn } from "./page-views";
@@ -520,12 +520,24 @@ function useBoxArrival(address: string, waits: boolean): void {
  */
 function useTitleFollowsAddress(screen: Screen) {
   const page = (at: Screen | null): string | undefined =>
-    at ? (pageTitleAt(at.address) ?? page(at.over)) : undefined;
+    at ? (pageNameAt(at.address) ?? page(at.over)) : undefined;
   // A dead address keeps the title its own page has.
   const name = drawnAt(screen.address) ? page(screen) : undefined;
   useEffect(() => {
     if (!name) return;
-    const at = document.title.lastIndexOf(" · ");
-    document.title = at === -1 ? name : name + document.title.slice(at);
-  }, [name, screen.address]);
+    const keep = () => {
+      const at = document.title.lastIndexOf(" · ");
+      const title = at === -1 ? name : name + document.title.slice(at);
+      if (document.title !== title) document.title = title;
+    };
+    keep();
+    // On a fresh page Next writes the route's own title again after this.
+    const written = new MutationObserver(keep);
+    written.observe(document.head, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => written.disconnect();
+  }, [name]);
 }

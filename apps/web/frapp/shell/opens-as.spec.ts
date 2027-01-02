@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { boxAt, recordAt } from "./opens-as";
+import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
+import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
+import { COUNCIL_CHAPTER_WORDS } from "@repo/hooks/council-chapter-page";
+import { COUNCIL_EVENT_WORDS } from "@repo/hooks/council-events";
+import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
+import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
+import { COUNCIL_VISIT_WORDS } from "@repo/hooks/council-visits";
+import { DRIVE_ACCESS_WORDS } from "@repo/hooks/drive-access";
+import { DRIVE_SETTINGS_WORDS } from "@repo/hooks/drive-settings";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
+import { ACCESS_WORDS } from "@repo/hooks/resource-access";
+import { UPLOAD_WORDS } from "@repo/hooks/resource-upload";
+import { RUSH_BID_VOTE_WORDS } from "@repo/hooks/rush-bid-vote-words";
+import { RUSH_SIGNUPS_WORDS } from "@repo/hooks/rush-signups";
+import { boxAt, pageNameAt, recordAt, type RecordKind } from "./opens-as";
 
 /** What each address opens, where, and the place a link to it opens it over. */
 const OPENS: readonly [address: string, opens: string, home: string][] = [
@@ -70,6 +86,17 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "backwork-file b1 middle",
     "/documents?view=backwork",
   ],
+  [
+    "/documents?folder=f1&panel=import",
+    "import-folder  side",
+    "/documents?folder=f1",
+  ],
+  ["/documents?panel=drive", "drive-settings  side", "/documents"],
+  [
+    "/documents?panel=drive-access",
+    "drive-access  middle",
+    "/documents?panel=drive",
+  ],
   ["/photos?album=a1", "album  middle", "/photos"],
   ["/messages?channel=c1", "conversation c1 null", "/messages"],
   ["/messages?new=1", "conversation  null", "/messages"],
@@ -117,6 +144,9 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
     "new-council-event  middle",
     "/council-events",
   ],
+  ["/recruitment?chapter=c1", "recruiting-chapter c1 side", "/recruitment"],
+  ["/suggestions", "suggestions  alone", "/chat"],
+  ["/suggestions?suggestion=s1", "suggestion s1 side", "/suggestions"],
   [
     "/suggestions?suggestion=s1&edit=1",
     "edit-suggestion s1 side",
@@ -162,6 +192,102 @@ describe("what opens over a page", () => {
     "/profile?open=service",
     "/events?new=event",
   ])("%s opens a page", (address) => expect(boxAt(address)).toBeNull());
+});
+
+/**
+ * What the tab says, for every kind there is, in its page's own word. A level of a place and a page of
+ * Settings are called what their address is, so they have no one name here.
+ */
+const TITLES: Readonly<
+  Record<
+    Exclude<RecordKind, "folder" | "album" | "conversation" | "settings">,
+    string
+  >
+> = {
+  event: EVENT_PAGE_WORDS.title,
+  "edit-event": EVENT_FORM_LABELS.editTitle,
+  "new-event": EVENT_FORM_LABELS.newTitle,
+  "council-visit": COUNCIL_VISIT_WORDS.eyebrow,
+  task: "Task",
+  "edit-task": TASK_FORM_LABELS.editTitle,
+  "new-task": TASK_FORM_LABELS.newTitle,
+  posting: POSTING_PAGE_WORDS.title,
+  "edit-posting": POSTING_PAGE_WORDS.editTitle,
+  minutes: "Minutes",
+  "edit-minutes": "Minutes",
+  transcript: "Transcript",
+  file: "Document",
+  "backwork-file": "Backwork",
+  permissions: ACCESS_WORDS.title,
+  upload: UPLOAD_WORDS.title,
+  "import-folder": UPLOAD_WORDS.importFolder,
+  "drive-settings": DRIVE_SETTINGS_WORDS.title,
+  "drive-access": DRIVE_ACCESS_WORDS.review,
+  "new-minutes": "New minutes",
+  "form-responses": FORM_PAGE_WORDS.responses,
+  profile: "Profile",
+  "member-points": "Points",
+  prospect: "Prospect",
+  "bid-vote": RUSH_BID_VOTE_WORDS.title,
+  "signup-form": RUSH_SIGNUPS_WORDS.form,
+  "signup-code": RUSH_SIGNUPS_WORDS.code,
+  candidate: COUNCIL_RECRUITMENT_WORDS.candidate,
+  "recruiting-chapter": COUNCIL_RECRUITMENT_WORDS.chapter,
+  "council-form": COUNCIL_FORM_WORDS.title,
+  "council-chapter": COUNCIL_CHAPTER_WORDS.title,
+  "council-event": EVENT_PAGE_WORDS.title,
+  "edit-council-event": COUNCIL_EVENT_WORDS.editTitle,
+  "new-council-event": COUNCIL_EVENT_WORDS.newTitle,
+  suggestions: "Suggestions for Frapp",
+  suggestion: "Suggestion",
+  "edit-suggestion": "Edit suggestion",
+  "new-suggestion": "New suggestion",
+  "service-review": "Waiting for review",
+  "channel-reports": "Reports",
+  "whats-new": "What's new",
+};
+
+describe("what the tab says", () => {
+  const inTable = OPENS.map(([address]) => ({
+    address,
+    kind: recordAt(address)!.kind,
+  }));
+
+  it("is what the page is, at every address in the table", () => {
+    const said = inTable.flatMap(({ address, kind }) =>
+      // The meeting's own page, where its notes are.
+      kind in TITLES && !address.endsWith("/notes")
+        ? [[address, pageNameAt(address)]]
+        : [],
+    );
+    expect(said).toEqual(
+      said.map(([address]) => [
+        address,
+        TITLES[recordAt(address!)!.kind as keyof typeof TITLES],
+      ]),
+    );
+    // Every kind in the table has an address here.
+    const kinds = new Set<string>(inTable.map(({ kind }) => kind));
+    expect(Object.keys(TITLES).filter((kind) => !kinds.has(kind))).toEqual([]);
+  });
+
+  it.each([
+    ["/meetings/m1/notes", "Your notes"],
+    ["/events", "Calendar"],
+    ["/events?view=tasks", "Tasks"],
+    ["/documents", "Resources"],
+    ["/documents?folder=f1", "Resources"],
+    ["/documents?type=minutes", "Meetings"],
+    ["/documents?view=backwork", "Backwork"],
+    ["/photos?album=a1", "Photos"],
+    ["/messages?channel=c1", "Messages"],
+    ["/chat?channel=c1", "Chat"],
+    ["/members", "Directory"],
+    ["/rush?view=signups", "Recruitment"],
+    ["/recruitment", "Recruitment"],
+    ["/settings/roles", "Settings"],
+    ["/settings/appearance", "Appearance"],
+  ])("%s is %s", (address, title) => expect(pageNameAt(address)).toBe(title));
 });
 
 describe("what each address opens", () => {
