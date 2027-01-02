@@ -56,7 +56,7 @@ import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { EMAIL_PROVIDER } from '#domain/adapters/email.interface';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -88,6 +88,7 @@ import {
   NotFoundError,
   RateLimitedError,
 } from '#domain/errors/domain-error';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 
 /**
  * What an invite is for, read without using it up (#3352). Only what the

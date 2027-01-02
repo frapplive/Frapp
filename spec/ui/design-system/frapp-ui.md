@@ -162,7 +162,7 @@ At a phone's width (a header below 472 in a pane that fills) the title holds a f
 
 ### SectionHeader
 
-The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
+The small, muted, sentence-case title over a group, with its count, at most one plus right after it ([§ AddButton](#addbutton)), and at most one action, drawn as a link in the chapter's colour.
 A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
 `size="label"` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
@@ -196,6 +196,13 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
 It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a round button over a drawn sky ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is the bar's main button (§ Viewer).
+
+### AddButton
+
+[`packages/ui/src/add-button`](../../../packages/ui/src/add-button). The plus beside a heading, which adds to what the heading names: Resources' Last meeting, Backwork, Files and each folder.
+With one thing to add, a press starts it. With more, it opens the list of them, so nobody meets a menu of one. Someone who may add nothing there has no plus.
+It stands on the grey fill after a heading's name and count, and is bare (`surface="plain"`) beside a "..." that has none.
+A page whose headings carry their own has no main button for the same things. Inside one of them (a folder, a class) its page's main button adds there instead.
 
 ### NewButton
 
@@ -243,9 +250,11 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 [`packages/ui/src/sortable`](../../../packages/ui/src/sortable) and [`add-line`](../../../packages/ui/src/add-line): rows a person puts in order (#7283; R15Meetings' agenda), the same component on both apps. Where a row lands and which slide aside is one sum for both ([`drag-list`](../../../packages/ui/src/drag-list)), which web's channel list and the Directory's order drag by too.
 
 - Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`packages/ui/src/scroll-lock`).
+- Held near the top or the foot of what scrolls, a row scrolls the list, only as far as there are places to put it and what stays over the first of them. Escape puts it back. Every drag and step is recorded as `reorder-ended`.
+- A list may move a heading with the rows under it (`onMoveGroup`): web's channel list and the phone's Arrange channels (Paul, 2027-01-01). Only the heading held folds, with a count of the rows that go with it; the others make room for it where it would land, and the list scrolls just enough to show the group once it is dropped.
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
-- On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move in groups says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
+- On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move only among some of the others says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
 - `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button. What couldn't be added stays on the line. It also ends a `Group` whose rows aren't in an order (a tier's roles, the tags).
 - A row that is alone in its kind (a recruitment stage) stays where it is, with no grip, and keeps the room of one.
 - Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
@@ -272,7 +281,7 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap.
 Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps.
-Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock or an exclamation mark cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
+Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock, an exclamation mark or two bars cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
 
 ### StatusMark
 
@@ -587,7 +596,7 @@ Whose something is and how it stands, each one look on web and the phone:
 - [`LiveDot`](../../../packages/ui/src/live-dot) says whether something is being recorded now: red and breathing while it is, gray while paused, amber while it still has to be sent. It holds still under reduced motion.
 - [`DoneMark`](../../../packages/ui/src/done-mark) is before each step of getting set up: an empty ring, or a green one with a tick once it is done.
 - [`EditBadge`](../../../packages/ui/src/edit-badge) is the pencil on the corner of a picture a press changes: in the chapter's color over your own photo, small and pale over the chapter's mark.
-- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock or an exclamation mark, each in its own color.
+- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock, an exclamation mark or, once it has stopped syncing, two red bars.
 - [`KindTile`](../../../packages/ui/src/kind-tile) shows or hides one kind of thing on the calendar: its picture, its name and the dot it has on the days, filled while it shows.
 - [`Swatch`](../../../packages/ui/src/swatch) is one color to pick, with a ring round the picked one: `whole` in a role's grid, `ticked` for the chapter's color in Settings, `ringed` in the founder's color step. The check is dark on a pale color and white on a dark one.
 - [`CompareTable`](../../../packages/ui/src/compare-table) is two records that may be one person, side by side, with what merging drops crossed out: a real table on web, rows that scroll under the two names on the phone.

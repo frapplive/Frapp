@@ -8,6 +8,7 @@
 --
 -- 1. `chapter_document_folders.drive_parent_id`: the Drive folder a synced
 --    folder sits in. Names can't say: a deep one is shortened with "…".
+--    `create_drive_folder_inside` writes it too.
 -- 2. `role_emails`: one Google account per role, such as the president's, that
 --    passes from officer to officer. Proved by the same emailed code as a
 --    member's contact email, so `contact_email_codes` gains `role_id`, and the
@@ -35,8 +36,9 @@
 -- scripts/db-restore.sh.
 -- Rollback: a forward migration that drops the three tables, `role_emails`, the
 -- functions and triggers named here, and re-runs the two code functions of
--- 20261224022932 and `scheduled_work_due` of 20261207034842. Drive keeps
--- whatever access it has.
+-- 20261224022932, `scheduled_work_due` of 20261207034842 and
+-- `create_drive_folder_inside` of 20270102002850. Drive keeps whatever access
+-- it has.
 
 -- Creating a trigger waits for writes to its table and holds new ones back.
 -- Give up after 5 seconds instead of holding every save.
@@ -49,6 +51,36 @@ alter table public.chapter_document_folders
 
 comment on column public.chapter_document_folders.drive_parent_id is
   'The Drive folder this one sits in, written by the sync; null on the connected folder, on one made in Frapp, and until the sync next reads it.';
+
+-- As 20270102002850's, and the folder it goes in is where it sits in Drive too.
+create or replace function public.create_drive_folder_inside(
+  p_chapter_id uuid,
+  p_parent_id uuid,
+  p_name text,
+  p_sort_order integer,
+  p_drive_folder_id text
+)
+returns setof public.chapter_document_folders
+language sql
+security invoker
+set search_path = public, pg_temp
+as $$
+  with parent as (
+    select f.who_can_see, f.can_edit, f.can_manage, f.drive_folder_id
+      from public.chapter_document_folders f
+     where f.id = p_parent_id
+       and f.chapter_id = p_chapter_id
+       for update
+  )
+  insert into public.chapter_document_folders
+    (chapter_id, name, sort_order, who_can_see, can_edit, can_manage,
+     drive_folder_id, drive_parent_id)
+  select p_chapter_id, p_name, p_sort_order,
+         p.who_can_see, p.can_edit, p.can_manage,
+         p_drive_folder_id, p.drive_folder_id
+    from parent p
+  returning *;
+$$;
 
 -- 2. ------------------------------------------------------------------------
 
@@ -596,10 +628,11 @@ as $$
 $$;
 
 -- The chapters the worker takes next, each leased so two API copies never write
--- one Drive at once. A run works from folders read in the last ten minutes, so an
--- older reading starts again. When the daily check is due, the next falls 18 to 30
--- hours on, at a minute nobody picked. A review's `check_due_at` is when it is
--- dropped, so it is left as it is.
+-- one Drive at once. A run works from folders read lately, so once none was read
+-- for ten minutes the reading starts again. While one was, it goes on: a Drive of
+-- thousands takes more than one run to read. When the daily check is due, the next
+-- falls 18 to 30 hours on, at a minute nobody picked. A review's `check_due_at` is
+-- when it is dropped, so it is left as it is.
 create or replace function public.claim_chapter_drive_access(
   p_now timestamptz,
   p_limit integer,
@@ -624,7 +657,12 @@ as $$
      set lease_until = p_now + make_interval(secs => p_lease_seconds),
          lease_token = gen_random_uuid(),
          read_since = case
-           when due.starts_check or a.read_since < p_now - interval '10 minutes' then p_now
+           when due.starts_check then p_now
+           when a.read_since < p_now - interval '10 minutes' and not exists (
+             select 1 from public.chapter_drive_access_folders f
+              where f.chapter_id = a.chapter_id
+                and f.read_at > p_now - interval '10 minutes'
+           ) then p_now
            else a.read_since
          end,
          due_at = case when due.starts_check then least(a.due_at, p_now) else a.due_at end,

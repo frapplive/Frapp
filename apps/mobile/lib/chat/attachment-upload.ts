@@ -443,6 +443,8 @@ export interface ImagePickOptions {
    * animation is worth less than a size the model takes.
    */
   jpeg?: boolean;
+  /** The largest it may be, where that isn't the shared upload cap. */
+  maxBytes?: number;
   /** The sentences a refusal reads as, in the caller's own words. */
   copy: {
     /** Library access was refused and the prompt can be shown again. */
@@ -705,11 +707,15 @@ async function preparePickedAsset(
 
   // Gate before minting, so an oversized or wrong-typed pick costs no request
   // and reads as a sentence rather than a raw storage error.
-  const inspected = inspectUploadFile(kind, {
-    name: uploadable.filename,
-    type: uploadable.contentType,
-    size,
-  });
+  const inspected = inspectUploadFile(
+    kind,
+    {
+      name: uploadable.filename,
+      type: uploadable.contentType,
+      size,
+    },
+    options.maxBytes,
+  );
   if (!inspected.ok) {
     return {
       status: "refused",

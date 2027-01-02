@@ -2,18 +2,19 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  BACKWORK_COPY_LABELS,
   BACKWORK_UPLOAD_WORDS as W,
   type BackworkDraft,
   type BackworkDraftFields,
+  type BackworkFields,
 } from "@repo/hooks";
 import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,
   SEMESTERS,
+  guardIntDraft,
   isUnredactedStudentCopy,
 } from "@repo/validation";
-import type { BulkFields } from "@/lib/backwork-bulk/fields";
-import { guardIntDraft } from "@/lib/parse-guarded-int";
 import {
   cellPatch,
   cellText,
@@ -25,13 +26,6 @@ import { Choice } from "@repo/ui/web/segments";
 
 /** A cleared pick: the kit's options need a value, and none is blank. */
 const NONE = "\u0000none";
-
-/** The board's words for the three copies (P3HBackworkUpload). */
-const COPY_LABELS: Record<(typeof DOCUMENT_VARIANTS)[number], string> = {
-  "Student Copy": "Student copy",
-  "Blank Copy": "Blank",
-  "Answer Key": "Answer key",
-};
 
 const choices = (values: readonly string[]) => [
   { value: NONE, label: W.none },
@@ -136,7 +130,10 @@ function FieldsLayout({
           label={ai("document_variant") ? W.aiFilled(W.copy) : W.copy}
           options={DOCUMENT_VARIANTS.filter(
             (variant) => !(studentCopyOff && variant === "Student Copy"),
-          ).map((variant) => ({ value: variant, label: COPY_LABELS[variant] }))}
+          ).map((variant) => ({
+            value: variant,
+            label: BACKWORK_COPY_LABELS[variant],
+          }))}
           value={(copy || null) as (typeof DOCUMENT_VARIANTS)[number] | null}
           onChange={(next) => pick("document_variant", next)}
         />
@@ -157,11 +154,11 @@ export function DocumentFieldsForm({
   onChange,
   disabled,
 }: {
-  value: BulkFields;
-  onChange: (next: BulkFields) => void;
+  value: BackworkFields;
+  onChange: (next: BackworkFields) => void;
   disabled: boolean;
 }) {
-  const set = (key: keyof BulkFields, next: string) =>
+  const set = (key: keyof BackworkFields, next: string) =>
     onChange({ ...value, [key]: next });
   return (
     <FieldsLayout

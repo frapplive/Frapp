@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { guardIntDraft, parseGuardedInt } from "./parse-guarded-int";
+import { guardIntDraft, parseGuardedInt } from "./guarded-int";
 
 /**
- * The guards `apps/web`'s numeric inputs go through (#2206). A
+ * The guards a typed number goes through (#2206). A
  * `type="number"` input reports text it can't parse as `""`, but these take
  * the raw text anyway, so a field that isn't `type="number"` is covered too.
  */

@@ -12,7 +12,6 @@ import {
   useCreateCategory,
   useCreateChannel,
   useDeleteCategory,
-  useReorderCategories,
   useUpdateCategory,
 } from "./use-chat";
 import { usePermissionList, useViewerUserId } from "./use-user";
@@ -78,7 +77,6 @@ export const CHAPTER_CHANNELS_WORDS = {
   createFailed: "Couldn't create the category.",
   renameFailed: "Couldn't rename the category.",
   deleteFailed: "Couldn't delete the category.",
-  arrangeFailed: "Couldn't save the order.",
   categoriesFailed: "Couldn't load the categories.",
   nameTooLong: (max: number) => `Keep it to ${max} characters.`,
   newChannel: "New channel",
@@ -162,21 +160,6 @@ export function categoryNameProblem(draft: string): string | null {
     : null;
 }
 
-/** `ids` with the one at `from` moved to `to`'s place. */
-export function movedIds(
-  ids: readonly string[],
-  from: number,
-  to: number,
-): string[] {
-  const next = [...ids];
-  if (from < 0 || from >= next.length || to < 0 || to >= next.length) {
-    return next;
-  }
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved!);
-  return next;
-}
-
 /** A list read's rows, or none while it loads or fails. */
 export function asRows<T>(data: unknown): T[] {
   return Array.isArray(data) ? (data as T[]) : [];
@@ -225,7 +208,7 @@ export function useChannelTree() {
 }
 
 /**
- * New category, rename, delete and arrange, each saying how it went through
+ * New category, rename and delete, each saying how it went through
  * `tell` (the app's toast). Each answers whether it went through, so a
  * dialog closes only on success.
  */
@@ -236,13 +219,8 @@ export function useCategoryActions(
   const create = useCreateCategory();
   const update = useUpdateCategory();
   const remove = useDeleteCategory();
-  const reorder = useReorderCategories();
   return {
-    waiting:
-      create.isPending ||
-      update.isPending ||
-      remove.isPending ||
-      reorder.isPending,
+    waiting: create.isPending || update.isPending || remove.isPending,
     /** False (and nothing sent) for a blank or too-long name. */
     create: (draft: string): boolean => {
       const name = draft.trim();
@@ -283,23 +261,6 @@ export function useCategoryActions(
         tell(failureLine(error, CHAPTER_CHANNELS_WORDS.deleteFailed), "failed");
         return false;
       }
-    },
-    /** A drop in the Categories list; the list moves at once and reverts on a failure. */
-    move: (from: number, to: number) => {
-      if (from === to) return;
-      const ids = movedIds(
-        categories.map((category) => category.id),
-        from,
-        to,
-      );
-      reorder
-        .mutateAsync(ids)
-        .catch((error: unknown) =>
-          tell(
-            failureLine(error, CHAPTER_CHANNELS_WORDS.arrangeFailed),
-            "failed",
-          ),
-        );
     },
   };
 }

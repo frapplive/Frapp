@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
-import { MAX_UPLOAD_BYTES } from '@repo/validation';
+import { DOCUMENT_FOLDER_NAME_MAX, MAX_UPLOAD_BYTES } from '@repo/validation';
 import { ChapterDocumentService } from './chapter-document.service';
 import { safeObjectFilename } from '#domain/constants/storage';
 import { CHAPTER_DOCUMENT_REPOSITORY } from '#domain/repositories/chapter-document.repository.interface';
@@ -151,6 +151,7 @@ describe('ChapterDocumentService', () => {
       findByStoragePath: jest.fn().mockResolvedValue(null),
       create: jest.fn(),
       delete: jest.fn(),
+      deleteMany: jest.fn(),
       findDriveCopies: jest.fn().mockResolvedValue([]),
       findDriveCopiesWithList: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
@@ -236,6 +237,7 @@ describe('ChapterDocumentService', () => {
       deleteMovingDocuments: jest.fn().mockResolvedValue(true),
       setPinnedAt: jest.fn(),
       setAccess: jest.fn(),
+      createSyncedInside: jest.fn(),
       createInside: jest.fn(),
     };
 
@@ -4207,7 +4209,7 @@ describe('ChapterDocumentService', () => {
             'ch-1',
             'Flyers',
             null,
-            100,
+            DOCUMENT_FOLDER_NAME_MAX,
           );
           expect(mockFolderRepo.create).not.toHaveBeenCalled();
           expect(made).toMatchObject({ my_level: 'edit', my_can_add: true });
@@ -4220,9 +4222,9 @@ describe('ChapterDocumentService', () => {
           await expect(
             inside('Flyers', 'folder-rush', ['role:vp']),
           ).rejects.toBeInstanceOf(InvalidInputError);
-          await expect(inside('x'.repeat(94))).rejects.toThrow(
-            'That name is too long',
-          );
+          await expect(
+            inside('x'.repeat(DOCUMENT_FOLDER_NAME_MAX - 6)),
+          ).rejects.toThrow('That name is too long');
           folders = [{ ...rush, drive_folder_id: 'drive-1' }];
           await expect(inside('Flyers')).rejects.toBeInstanceOf(ConflictError);
           expect(mockFolderRepo.createInside).not.toHaveBeenCalled();
@@ -4448,9 +4450,10 @@ describe('ChapterDocumentService', () => {
 
     it('counts a name inside a folder in characters, as the routes and the database do', async () => {
       editor();
-      const emoji = '🏛'.repeat(50);
+      const half = DOCUMENT_FOLDER_NAME_MAX / 2;
+      const emoji = '🏛'.repeat(half);
       folders = [{ ...rush, name: emoji }];
-      // 50 + 3 + 6 = 59 characters, though 109 UTF-16 units.
+      // Half the limit in characters, though all of it in UTF-16 units.
       await service.createFolder(
         'ch-1',
         'Flyers',
@@ -4463,7 +4466,7 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.createFolder(
           'ch-1',
-          'x'.repeat(48),
+          'x'.repeat(half - 2),
           undefined,
           'user-1',
           undefined,

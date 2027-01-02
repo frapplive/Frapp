@@ -128,7 +128,7 @@ console.log(
       ],
       [
         "a new synced folder",
-        `insert into chapter_document_folders (chapter_id, name, drive_folder_id, drive_parent_id) values ('${C}', 'Top / In', 'in', 'top')`,
+        `select create_drive_folder_inside('${C}', (select id from chapter_document_folders where chapter_id = '${C}' and drive_folder_id = 'top'), 'Top / In', 1, 'in')`,
       ],
       [
         "a synced folder moved in Drive",
@@ -225,7 +225,32 @@ console.log(
         lapsed.reads_again === false,
       { held, lapsed },
     );
+    // The reading began at T. Each claim is past the lease before it.
+    const readAt = (at) =>
+      db.exec(`
+        insert into chapter_drive_access_folders (chapter_id, drive_folder_id, limited, entries, read_at)
+          values ('${C}', 'top', false, '[]', ${at})
+        on conflict (chapter_id, drive_folder_id) do update set read_at = excluded.read_at;`);
+    await readAt(`${T} + interval '11 minutes'`);
+    const goesOn = await claim(`${T} + interval '20 minutes'`);
+    const startsOver = await claim(`${T} + interval '22 minutes'`);
+    check(
+      "a reading too long for one run goes on, and starts again once none was read for ten minutes",
+      goesOn?.reads_again === false && startsOver?.reads_again === true,
+      { goesOn, startsOver },
+    );
     await db.exec("rollback to savepoint claim;");
+
+    const [inside] = await rows(
+      `select drive_parent_id from create_drive_folder_inside('${C}',
+         (select id from chapter_document_folders where chapter_id = '${C}' and drive_folder_id = 'top'),
+         'Top / In', 1, 'in')`,
+    );
+    check(
+      "a synced folder made inside another is placed in that one's Drive folder",
+      inside?.drive_parent_id === "top",
+      inside,
+    );
 
     // A role's code.
     const start = async (email, role, hash) =>

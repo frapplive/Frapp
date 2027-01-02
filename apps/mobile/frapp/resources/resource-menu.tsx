@@ -213,6 +213,10 @@ export function useResourceMenu(
         }),
     );
 
+  /** Upload into a folder. */
+  const uploadTo = (folder: string | null) =>
+    router.push(asRoute(resourceUploadPath(folder)));
+
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
     menuEntries(
       folderMenu(place.folder, {
@@ -226,8 +230,7 @@ export function useResourceMenu(
       (action) =>
         menu.folderAction(place, action, {
           open: (at) => router.push(asRoute(resourcesPath(at.key))),
-          uploadHere: (folder) =>
-            router.push(asRoute(resourceUploadPath(folder.name))),
+          uploadHere: (folder) => uploadTo(folder.name),
           access: (folder) =>
             router.push(asRoute(resourceAccessPath(folder.id))),
         }),
@@ -289,6 +292,7 @@ export function useResourceMenu(
     openInDrive: menu.openInDrive,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
+    uploadTo,
     dialogs,
   };
 }

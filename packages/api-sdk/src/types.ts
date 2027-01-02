@@ -23067,14 +23067,19 @@ export interface components {
             status: "active" | "no_access";
             /**
              * Format: date-time
+             * @description When the folder was connected
+             */
+            connected_at: string;
+            /**
+             * Format: date-time
              * @description When the last sync finished. Null before the first.
              */
             last_synced_at: string | null;
             /** @description Files the last sync left in Documents */
             synced_count: number;
-            /** @description Files the last sync left out: a type Documents does not take, over 25 MB, or past 500 files */
+            /** @description Files the last sync left out: a type Documents does not take, over 25 MB, or one Google would not hand over */
             skipped_count: number;
-            /** @description The top-most folders the last sync did not read, because they sit more than nine levels below the connected folder or past its first 1,000 folders. They and any folders inside them, and their files, are not in Documents; folders inside them are not counted. */
+            /** @description Folders Google would not open for the last sync. Anything in them that was not in Documents already is missing, and folders inside them are not counted. */
             folders_left_out: number;
             /** @description Whether a sync is due or running now */
             syncing: boolean;

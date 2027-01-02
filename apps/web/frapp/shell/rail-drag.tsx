@@ -1,20 +1,20 @@
 "use client";
 
-import { failureLine } from "@repo/hooks/error-copy";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
-  ARRANGE_CHANNELS_WORDS,
   arrangeEntries,
-  movedAnnouncement,
-  useReorderChannels,
+  useArrangeChannels,
   type ArrangeCategoryInput,
   type ArrangeChannelInput,
 } from "@repo/hooks";
 import {
+  railCategoryMove,
   railChannelMove,
+  railGroupMovable,
   railRowMovable,
   type RailItem,
 } from "@repo/hooks/rail-arrange";
+import { categorySectionKey } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -25,7 +25,7 @@ import {
   useDragList,
 } from "@repo/ui/web/drag-list";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "@repo/ui/web/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /** The rows a drawn section gives the rail, in order: its heading, then its channels. */
 export function railItems(
@@ -45,35 +45,31 @@ export function railItems(
 }
 
 /**
- * Hides a row's # while its grip shows in the same place: only when the
- * keyboard is on the grip, never on hover (Paul, 2026-12-14).
- */
-export const RAIL_LEAD_UNDER_GRIP_CLASS =
-  "fr:group-has-[[data-rail-grip]:focus-visible]/rail-row:opacity-hidden";
-
-/**
  * Drag to arrange the chapter's channels in the rail (#7899 row 13), for
  * whoever may manage channels, as the phone's Arrange channels does
  * (`apps/mobile/frapp/chat/arrange-screen.tsx`). The row itself is what a
  * mouse drags, as in Discord's and Slack's sidebars: a press that moves a
- * few pixels picks it up, and one that doesn't opens the channel. Nothing
- * changes under the pointer, since a member passes over these rows far
- * more often than anyone arranges them (Paul, 2026-12-14: the grip that
- * took the #'s place on hover went). The rows it passes slide out of its
- * way (the kit's `useDragList`, as Settings' categories drag), and a
- * channel dropped under another heading moves into that category. A grip
- * over the # shows only when the keyboard reaches it, and on a touch
- * screen a finger drags by it (unseen, over the #): its up and down
- * arrows move the channel a row, over a heading into the next
- * section, and where it landed is said ("general moved to 2 of 3 in
- * Committees").
+ * few pixels picks it up, and one that doesn't opens the channel or folds the
+ * category. Nothing changes under the pointer, since a member passes over
+ * these rows far more often than anyone arranges them (Paul, 2026-12-14: the
+ * grip that took the #'s place on hover went). The rows it passes slide out of
+ * its way (the kit's `useDragList`, as Settings' categories drag).
+ *
+ * A channel dropped under another heading moves into that category. A
+ * category dragged by its heading takes its channels with it: they fold away
+ * under it while it is held, and the other groups stay as they are (Paul,
+ * 2027-01-01). Pinned and Channels stay first.
+ *
+ * A grip over the row's own symbol shows only when the keyboard reaches it:
+ * its up and down arrows move the channel a row, over a heading into the next
+ * section, or the category one place. On a touch screen a finger drags a channel
+ * by it, unseen; a finger on a heading folds it and no more.
  *
  * The drop is read against the rows drawn and saved against the chapter's
- * whole order (`railChannelMove`), at once, through `useReorderChannels`,
- * which shows the new order straight away and puts it back if the server
- * refuses. A channel in Pinned or System has no grip, and the grips wait
- * while offline or while a save is out. Unread only draws no headings, so
- * it draws no grips.
+ * whole order (`railChannelMove`, `railCategoryMove`), at once, and its toast
+ * says where it landed and offers Undo (`useArrangeChannels`). A channel in Pinned or System has no
+ * grip, and nothing moves while offline or while a save is out. Unread only
+ * draws no headings, so it draws no grips.
  */
 export function useRailDrag({
   items,
@@ -88,105 +84,80 @@ export function useRailDrag({
   /** `channels:manage`, with headings drawn. */
   enabled: boolean;
 }) {
-  const reorder = useReorderChannels();
+  const arrange = useArrangeChannels({ toast, errorToast });
   const { isOffline } = useNetwork();
-  const [said, setSaid] = useState("");
   const entries = useMemo(
     () => arrangeEntries(channels, categories),
     [channels, categories],
   );
-  const waiting = isOffline || reorder.isPending;
-  // The moved channel's grip takes the focus back once the list has redrawn
-  // with it in its new place.
-  const refocus = useRef<string | null>(null);
-  useEffect(() => {
-    const id = refocus.current;
-    if (!id) return;
-    const grip = document.querySelector<HTMLElement>(
-      `[data-rail-grip="${CSS.escape(id)}"]`,
-    );
-    // One try: a row the list no longer draws (filed into a folded
-    // category) mustn't take the focus on some later redraw.
-    refocus.current = null;
-    grip?.focus();
-  }, [channels]);
+  // A category alone in the rail has nothing to move among.
+  const groupsMove = items.filter(railGroupMovable).length > 1;
+  const movable = (item: RailItem | undefined) =>
+    enabled && (railRowMovable(item) || (groupsMove && railGroupMovable(item)));
 
   const sortable = useDragList({
-    count: items.length,
-    disabled: !enabled || waiting,
-    onMove: (from, to) => {
-      const held = items[from];
-      const moved = railChannelMove(items, from, to, entries);
-      if (!moved || held?.kind !== "channel") return;
-      if (
-        typeof document !== "undefined" &&
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement.dataset.railGrip === held.id
-      ) {
-        refocus.current = held.id;
-      }
-      setSaid(
-        movedAnnouncement(
-          moved.entries,
-          moved.entries.findIndex(
-            (entry) => entry.kind === "channel" && entry.id === held.id,
-          ),
-        ),
-      );
-      reorder.mutateAsync(moved.write).catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, ARRANGE_CHANNELS_WORDS.saveFailed),
-          track: "rail-drag: save failed",
-        }),
-      );
-    },
+    list: "Chat's channels",
+    rows: items.map((item) => ({
+      key: railKey(item),
+      head:
+        item.kind === "channel" ? undefined : movable(item) ? "moves" : "stays",
+    })),
+    disabled: !enabled || isOffline || arrange.waiting,
+    onMove: (from, to) =>
+      arrange.moveChannel(entries, railChannelMove(items, from, to, entries)),
+    onMoveGroup: (from, place) =>
+      arrange.moveCategory(
+        categories,
+        railCategoryMove(items, from, place, categories),
+      ),
   });
 
   /**
    * Row `index` of the rail, wrapped so it can be measured and slide, with
-   * the grip over its # when it's a channel that can move. `after` rides
-   * along under the row (a channel's threads, #8210): it slides with it,
-   * and follows the grip in the tab order, but the grip covers the row only.
+   * the grip over its symbol when it can move. `after` rides along under the
+   * row (a channel's threads, #8210): it slides with it, and follows the grip
+   * in the tab order, but the grip covers the row only.
    */
   function row(
     index: number,
-    key: string,
     label: string,
     node: ReactNode,
     after?: ReactNode,
   ) {
-    const item = items[index];
-    const movable = enabled && railRowMovable(item);
-    const dragging = sortable.dragging === index;
-    const handle = movable ? sortable.handleProps(index, label) : null;
-    const draggable = handle && item?.kind === "channel";
+    const item = items[index]!;
+    const heading = item.kind === "heading";
+    const drags = movable(item);
     return (
       <div
-        key={key}
+        key={railKey(item)}
         ref={sortable.rowRef(index)}
         style={sortable.rowStyle(index)}
-        {...(draggable ? sortable.rowDragProps(index, label) : {})}
+        {...(drags ? sortable.rowDragProps(index, label) : {})}
         className={cn(
           "fr:group/rail-row fr:relative fr:shrink-0",
-          draggable && "fr:select-none",
-          dragging
-            ? cn(HELD_ROW_CLASS, "fr:rounded-control")
-            : SLIDING_ROW_CLASS,
+          drags && "fr:select-none",
+          sortable.dragging !== index
+            ? SLIDING_ROW_CLASS
+            : // A heading draws its own (`ListHeading`), under the gap over it.
+              !heading && cn(HELD_ROW_CLASS, "fr:rounded-control"),
         )}
       >
         {node}
         {/* The row drags under a mouse; this grip is the keyboard's. */}
-        {handle && item?.kind === "channel" ? (
+        {drags ? (
           <button
             type="button"
-            {...handle}
-            data-rail-grip={item.id}
+            {...sortable.handleProps(index, label)}
+            data-rail-grip=""
             className={cn(
-              "fr:absolute fr:top-0 fr:left-1 fr:h-nav-row-dense fr:text-text-faint",
+              "fr:absolute fr:left-1 fr:text-text-faint",
               GRIP_CLASS,
               // A mouse drags the row and clicks through to it; a touch
               // screen, with no hover to show anything, drags by this grip.
-              "fr:pointer-events-none fr:pointer-coarse:pointer-events-auto fr:opacity-hidden fr:focus-visible:opacity-shown",
+              "fr:pointer-events-none fr:opacity-hidden fr:focus-visible:opacity-shown",
+              heading
+                ? "fr:bottom-0 fr:h-chip"
+                : "fr:top-0 fr:h-nav-row-dense fr:pointer-coarse:pointer-events-auto",
               FOCUS_CLASS,
             )}
           >
@@ -200,13 +171,30 @@ export function useRailDrag({
 
   return {
     row,
-    /** Whether row `index` shows a grip, so its # makes way. */
-    grips: (index: number) => enabled && railRowMovable(items[index]),
-    /** Where the last move landed, for a screen reader. */
-    live: enabled ? (
-      <p aria-live="polite" className="fr:sr-only">
-        {said}
-      </p>
-    ) : null,
+    /**
+     * How many channels go with the heading at `index` while it is held, all
+     * of the category's own; none for any other row.
+     */
+    heldCount: (index: number) => {
+      const item = items[index];
+      if (sortable.dragging !== index || item?.kind !== "heading")
+        return undefined;
+      return entries.filter(
+        (entry) =>
+          entry.kind === "channel" &&
+          entry.categoryId !== null &&
+          categorySectionKey(entry.categoryId) === item.sectionKey,
+      ).length;
+    },
+    /** One is held, or let go on a place the list hasn't drawn yet. */
+    holding: sortable.dragging !== null,
   };
+}
+
+/**
+ * A drawn row's own key. A channel is in one section at a time, and keeps its
+ * row, and the keyboard's place on it, when it moves into another.
+ */
+function railKey(item: RailItem): string {
+  return item.kind === "heading" ? `section-${item.sectionKey}` : item.id;
 }

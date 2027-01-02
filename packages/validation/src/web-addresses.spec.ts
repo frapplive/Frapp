@@ -198,6 +198,7 @@ describe("new-look phone screens (#7609)", () => {
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
     "/backwork": ["panel"],
+    "/backwork/upload": ["department", "number"],
     "/council-events": ["edit"],
     "/suggestions": ["view", "edit", "panel"],
   };

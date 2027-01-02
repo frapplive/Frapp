@@ -28,6 +28,11 @@ export class GoogleDriveConnectionDto {
   })
   status: 'active' | 'no_access';
   @ApiProperty({
+    format: 'date-time',
+    description: 'When the folder was connected',
+  })
+  connected_at: string;
+  @ApiProperty({
     type: String,
     nullable: true,
     format: 'date-time',
@@ -38,12 +43,12 @@ export class GoogleDriveConnectionDto {
   synced_count: number;
   @ApiProperty({
     description:
-      'Files the last sync left out: a type Documents does not take, over 25 MB, or past 500 files',
+      'Files the last sync left out: a type Documents does not take, over 25 MB, or one Google would not hand over',
   })
   skipped_count: number;
   @ApiProperty({
     description:
-      'The top-most folders the last sync did not read, because they sit more than nine levels below the connected folder or past its first 1,000 folders. They and any folders inside them, and their files, are not in Documents; folders inside them are not counted.',
+      'Folders Google would not open for the last sync. Anything in them that was not in Documents already is missing, and folders inside them are not counted.',
   })
   folders_left_out: number;
   @ApiProperty({ description: 'Whether a sync is due or running now' })

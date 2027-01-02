@@ -279,7 +279,7 @@ export class GoogleDriveAccessService {
     };
   }
 
-  /** The connected folder, once its files have all been copied. */
+  /** The connected folder, once every folder in it has been read. */
   private async copiedFolder(
     chapterId: string,
   ): Promise<ChapterDriveConnection> {
@@ -300,9 +300,12 @@ export class GoogleDriveAccessService {
         'Frapp is still copying the folder. Try again when it’s done.',
       );
     }
-    if (connection.folders_left_out > 0) {
+    const closed = connection.folders_left_out;
+    if (closed > 0) {
       throw new ConflictError(
-        'This folder holds more folders than Frapp can look after. Connect one with up to 1,000 folders in it.',
+        closed === 1
+          ? 'Frapp can’t open 1 folder in it. Share it with Frapp in Google Drive first.'
+          : `Frapp can’t open ${closed} folders in it. Share them with Frapp in Google Drive first.`,
       );
     }
     return connection;

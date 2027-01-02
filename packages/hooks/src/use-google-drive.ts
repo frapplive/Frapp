@@ -44,8 +44,8 @@ export function googleDriveStatusQuery(
 
 /**
  * The chapter's Drive folder. While a sync is due or running it is re-read
- * every few seconds, and when one finishes the document list is refreshed,
- * so the files appear without a reload.
+ * every few seconds, and the document list is refreshed as it says more files
+ * are in and when it finishes, so they appear without a reload.
  */
 export function useGoogleDriveStatus(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -62,18 +62,26 @@ export function useGoogleDriveStatus(options: { enabled?: boolean } = {}) {
 
   const syncing = query.data?.connection?.syncing ?? false;
   const lastSynced = query.data?.connection?.last_synced_at ?? null;
-  const seen = useRef<{ syncing: boolean; lastSynced: string | null } | null>(
-    null,
-  );
+  const files = query.data?.connection?.synced_count ?? 0;
+  const seen = useRef<{
+    syncing: boolean;
+    lastSynced: string | null;
+    files: number;
+  } | null>(null);
   useEffect(() => {
     const before = seen.current;
-    seen.current = { syncing, lastSynced };
+    seen.current = { syncing, lastSynced, files };
     if (!before) return;
-    // A pass finished (or one ran between reads): the list has new copies.
-    if ((before.syncing && !syncing) || before.lastSynced !== lastSynced) {
+    // A pass brought files in, finished, or ran between two reads: the list
+    // has new copies.
+    if (
+      (before.syncing && !syncing) ||
+      before.lastSynced !== lastSynced ||
+      before.files !== files
+    ) {
       void queryClient.invalidateQueries({ queryKey: ["documents"] });
     }
-  }, [syncing, lastSynced, queryClient]);
+  }, [syncing, lastSynced, files, queryClient]);
 
   return query;
 }

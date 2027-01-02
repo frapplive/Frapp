@@ -389,14 +389,19 @@ describe('GoogleDriveAccessService', () => {
         'Share it with Frapp again first',
       ],
       [
-        'its files are still being copied',
+        'its first copy is still going',
         { last_synced_at: null },
         'still copying the folder',
       ],
       [
-        'it holds over 1,000 folders',
+        'Google won’t open a folder in it',
         { folders_left_out: 1 },
-        'up to 1,000 folders',
+        'Frapp can’t open 1 folder in it. Share it with Frapp in Google Drive first.',
+      ],
+      [
+        'Google won’t open some folders in it',
+        { folders_left_out: 3 },
+        'Frapp can’t open 3 folders in it. Share them with Frapp in Google Drive first.',
       ],
     ])('refuses while %s', async (_, over, words) => {
       connection = { ...CONNECTION, ...over };

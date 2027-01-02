@@ -1107,8 +1107,9 @@ export interface Database {
         Returns: ChapterDriveLink[];
       };
       /**
-       * `20261116164304` (#5157) — Google Drive folders to sync or clean up
-       * next, each leased; `returns setof chapter_drive_connections`.
+       * `20270102002850`: Google Drive folders to sync or clean up next, each
+       * leased under a token of its own; `returns setof
+       * chapter_drive_connections`.
        */
       claim_chapter_drive_syncs: {
         Args: { p_now: string; p_limit: number; p_lease_seconds: number };
@@ -1438,6 +1439,21 @@ export interface Database {
           p_name_max: number;
         };
         Returns: ChapterDocumentFolderInsideResult;
+      };
+      /**
+       * `20270102002850`: the folder a Google Drive folder is mirrored by, made
+       * inside another with its three lists, under the parent's lock;
+       * `returns setof chapter_document_folders`, none when the parent is gone.
+       */
+      create_drive_folder_inside: {
+        Args: {
+          p_chapter_id: string;
+          p_parent_id: string;
+          p_name: string;
+          p_sort_order: number;
+          p_drive_folder_id: string;
+        };
+        Returns: ChapterDocumentFolder[];
       };
       /** `20261117172019` — `p_invites` is `jsonb`; `returns jsonb`. */
       create_emailed_invites: {

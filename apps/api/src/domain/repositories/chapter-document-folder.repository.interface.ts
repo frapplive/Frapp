@@ -61,12 +61,22 @@ export interface IChapterDocumentFolderRepository {
     who_can_see?: string[] | null;
     /** For a folder Drive sync mirrors (#5220). */
     drive_folder_id?: string | null;
-    /** The Drive folder that one sits in (#6598). */
-    drive_parent_id?: string | null;
-    /** A synced folder starts with its parent's levels (#6449). */
-    can_edit?: string[];
-    can_manage?: string[];
   }): Promise<ChapterDocumentFolder>;
+  /**
+   * Makes the folder that mirrors `driveFolderId` inside `parentId`, starting
+   * with its three lists, read under the parent's lock
+   * (`create_drive_folder_inside`), and placed in its Drive folder (#6598).
+   * `name` is the whole path. Null when the parent isn't in the chapter any
+   * more. A name the chapter uses is a unique
+   * violation (23505).
+   */
+  createSyncedInside(
+    parentId: string,
+    chapterId: string,
+    name: string,
+    sortOrder: number,
+    driveFolderId: string,
+  ): Promise<ChapterDocumentFolder | null>;
   /**
    * Makes a folder inside `parentId`, named under the parent's name and
    * starting with its three lists, read and written under the parent's lock

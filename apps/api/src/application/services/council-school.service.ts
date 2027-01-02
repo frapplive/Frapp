@@ -47,10 +47,11 @@ import {
   type ISchoolRepository,
 } from '#domain/repositories/school.repository.interface';
 import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AnalyticsService } from './analytics.service';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 import { MemberService, type MemberRosterEntry } from './member.service';
 
 const SWEEP_BATCH = 20;

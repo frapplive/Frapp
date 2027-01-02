@@ -20,6 +20,9 @@
   .ui-drive-mark-frame:where(.ui-drive-mark-frame--state-lost) {
     color: var(--fr-color-bad);
   }
+  .ui-drive-mark-frame:where(.ui-drive-mark-frame--state-stopped) {
+    color: var(--fr-color-bad);
+  }
   .ui-drive-mark-line {
     position: relative;
     margin: 0;
@@ -40,6 +43,9 @@
     color: var(--fr-color-warn);
   }
   .ui-drive-mark-line:where(.ui-drive-mark-line--state-lost) {
+    color: var(--fr-color-bad);
+  }
+  .ui-drive-mark-line:where(.ui-drive-mark-line--state-stopped) {
     color: var(--fr-color-bad);
   }
   .ui-drive-mark-mark {
@@ -64,6 +70,9 @@
     fill: var(--fr-color-warn);
   }
   .ui-drive-mark-disc:where(.ui-drive-mark-disc--state-lost) {
+    fill: var(--fr-color-bad);
+  }
+  .ui-drive-mark-disc:where(.ui-drive-mark-disc--state-stopped) {
     fill: var(--fr-color-bad);
   }
   .ui-drive-mark-sign {

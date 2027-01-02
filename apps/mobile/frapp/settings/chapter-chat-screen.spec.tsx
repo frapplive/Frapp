@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   createCategory: vi.fn(() => true),
   removeCategory: vi.fn(async () => true),
   saveChannel: vi.fn(),
+  moveCategory: vi.fn(),
   reportsAsked: [] as { status: string; enabled: boolean }[],
   permissionsLoaded: true,
 }));
@@ -63,7 +64,11 @@ vi.mock("@repo/hooks", async () => {
       create: state.createCategory,
       rename: vi.fn(async () => true),
       remove: state.removeCategory,
-      move: vi.fn(),
+    }),
+    useArrangeChannels: () => ({
+      waiting: false,
+      moveChannel: vi.fn(),
+      moveCategory: state.moveCategory,
     }),
     useNewChannelForm: () => ({
       name: "study",
@@ -261,6 +266,27 @@ describe("the phone's Chapter › Chat", () => {
       enabled: true,
       channel: "c9",
     });
+  });
+
+  it("moves a category a place, saving the chapter's whole order", async () => {
+    state.categories = [
+      { id: "k1", name: "Social", display_order: 0 },
+      { id: "k2", name: "Committees", display_order: 1 },
+    ];
+    await draw(<ChannelsScreen />);
+    const row = tree!.root.findAll(
+      ({ props }) =>
+        props.accessibilityActions && props.accessibilityLabel === "Social",
+    )[0]!;
+    await act(async () =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "moveDown" },
+      }),
+    );
+    expect(state.moveCategory).toHaveBeenCalledWith(
+      state.categories,
+      expect.objectContaining({ ids: ["k2", "k1"] }),
+    );
   });
 
   it("puts each channel under its category, with the categories to arrange", async () => {

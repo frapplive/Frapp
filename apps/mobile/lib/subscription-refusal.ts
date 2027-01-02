@@ -56,4 +56,7 @@ export const SUBSCRIPTION_REFUSAL_COPY = {
   /** `POST /v1/documents/upload-url` and `POST /v1/documents`, s21 (#3399). */
   document:
     "Your chapter's subscription isn't active, so documents can't be uploaded. An officer can sort this out for the chapter.",
+  /** `POST /v1/backwork/upload-url` and `POST /v1/backwork`. */
+  backwork:
+    "Your chapter's subscription isn't active, so backwork can't be uploaded. An officer can sort this out for the chapter.",
 } as const;

@@ -69,10 +69,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Whoever adds a file from a Google Drive link can choose who sees it.",
       "Turning off Tasks or Events stops their reminders too.",
       "Recruitment has a bounty board.",
+      "Who can see or read a channel, file, folder or set of minutes is now called Permissions.",
+      "Folders deep in a connected Google Drive now show up in Resources.",
+      "Officers can drag a whole channel category to a new place, and undo any move.",
     ],
     web: [
       "Settings keeps what you type while an earlier change is still saving.",
       "A backwork upload that fails, or a file it could not take, now stays on screen until you close it.",
+      "New now opens a menu right under its button.",
     ],
     phone: [
       "If you leave the app while a chat photo is uploading, it finishes when you come back.",

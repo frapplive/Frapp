@@ -72,6 +72,7 @@ export interface GoogleDriveStatus {
     folder_name: string;
     folder_url: string;
     status: 'active' | 'no_access';
+    connected_at: string;
     last_synced_at: string | null;
     synced_count: number;
     skipped_count: number;
@@ -122,7 +123,7 @@ export class GoogleDriveService {
             app_id: picker.appId,
           }
         : null,
-      connection: live ? toStatus(live, now) : null,
+      connection: live ? toStatus(live, now, available) : null,
       access: live ? await this.access.status(chapterId, now) : null,
     };
   }
@@ -341,9 +342,7 @@ export class GoogleDriveService {
       // folder or its drive), not an outage: retrying won't change it.
       if (
         error instanceof GoogleDriveApiError &&
-        (error.kind === 'forbidden' ||
-          error.kind === 'not_found' ||
-          error.status === 400)
+        (error.outOfReach || error.status === 400)
       ) {
         // A 403 never reaches Sentry or the request's row with its cause, and
         // this one is Google's setting, not ours: record Google's reason so
@@ -509,8 +508,7 @@ export class GoogleDriveService {
     } catch (error) {
       if (
         error instanceof GoogleDriveApiError &&
-        (error.kind === 'not_found' ||
-          error.kind === 'forbidden' ||
+        (error.outOfReach ||
           // Made with the officer's own sign-in (`asMember`): a 401 is that
           // sign-in expiring or revoked, which picking again fixes. As the
           // service account it is a setup fault, for the logs.
@@ -587,19 +585,23 @@ function isUniqueViolationOrConflict(error: unknown): boolean {
 function toStatus(
   live: ChapterDriveConnection,
   now: Date,
+  available: boolean,
 ): NonNullable<GoogleDriveStatus['connection']> {
   return {
     folder_id: live.folder_id,
     folder_name: live.folder_name,
     folder_url: `https://drive.google.com/drive/folders/${live.folder_id}`,
     status: live.status === 'no_access' ? 'no_access' : 'active',
+    connected_at: live.created_at,
     last_synced_at: live.last_synced_at,
     synced_count: live.synced_count,
     skipped_count: live.skipped_count,
     folders_left_out: live.folders_left_out,
     who_can_see: live.who_can_see,
     // Due already (just connected, Sync now, or more to copy) or mid-pass.
+    // With no Drive to read from, what is due never starts.
     syncing:
+      available &&
       live.status === 'active' &&
       (Date.parse(live.sync_due_at) <= now.getTime() ||
         (live.sync_lease_until !== null &&

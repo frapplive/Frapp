@@ -40,6 +40,7 @@ export function SectionHeader({
   lead,
   count,
   countTone,
+  add,
   action,
   folded = false,
   onFoldedChange,
@@ -133,6 +134,7 @@ export function SectionHeader({
           {count}
         </Text>
       )}
+      {add}
       {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
