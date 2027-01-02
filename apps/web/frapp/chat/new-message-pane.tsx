@@ -31,6 +31,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -90,6 +91,7 @@ export function NewMessagePane({
   back?: { to: string; onBack: () => void };
 }) {
   const { isOffline } = useNetwork();
+  const frame = usePaneFrame();
   const form = useNewMessage({
     conversations,
     // The one known from the last visit until the live read answers.
@@ -218,7 +220,8 @@ export function NewMessagePane({
         compact
         title={NEW_MESSAGE_TITLE}
         back={back}
-        onClose={back ? undefined : onClose}
+        // Over another page its pane has an X of its own.
+        onClose={back || frame?.onClose || frame?.back ? undefined : onClose}
       />
       <div className={cn("fr:shrink-0", edgeClass)}>
         <ToField

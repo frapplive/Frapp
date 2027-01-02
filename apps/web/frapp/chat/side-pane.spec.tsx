@@ -54,7 +54,7 @@ describe("sidePaneFor", () => {
           ...OPEN,
           threadId: null,
           membersShown: true,
-          asked,
+          asked: { kind: asked },
           channel: true,
         }),
       ).toEqual({ kind: asked });
@@ -62,7 +62,11 @@ describe("sidePaneFor", () => {
   });
 
   it("lets a thread take the pane from a search, and gives it back when the thread closes", () => {
-    const search = { ...OPEN, membersShown: true, asked: "search" as const };
+    const search = {
+      ...OPEN,
+      membersShown: true,
+      asked: { kind: "search" as const },
+    };
     expect(sidePaneFor({ ...search, threadId: "m1", channel: true })).toEqual({
       kind: "thread",
       rootId: "m1",
@@ -80,14 +84,14 @@ describe("sidePaneFor", () => {
       membersShown: false,
       channel: false,
     };
-    expect(sidePaneFor({ ...direct, asked: "search" })).toEqual({
+    expect(sidePaneFor({ ...direct, asked: { kind: "search" } })).toEqual({
       kind: "search",
     });
     // Opened from its three dots (Paul, 2026-12-03, #6450).
-    expect(sidePaneFor({ ...direct, asked: "pinned" })).toEqual({
+    expect(sidePaneFor({ ...direct, asked: { kind: "pinned" } })).toEqual({
       kind: "pinned",
     });
-    expect(sidePaneFor({ ...direct, asked: "details" })).toBeNull();
+    expect(sidePaneFor({ ...direct, asked: { kind: "details" } })).toBeNull();
   });
 
   it("opens Links only in a channel (#7590)", () => {
@@ -98,8 +102,10 @@ describe("sidePaneFor", () => {
       membersShown: false,
       channel: false,
     };
-    expect(sidePaneFor({ ...direct, asked: "links" })).toBeNull();
-    expect(sidePaneFor({ ...direct, channel: true, asked: "links" })).toEqual({
+    expect(sidePaneFor({ ...direct, asked: { kind: "links" } })).toBeNull();
+    expect(
+      sidePaneFor({ ...direct, channel: true, asked: { kind: "links" } }),
+    ).toEqual({
       kind: "links",
     });
   });

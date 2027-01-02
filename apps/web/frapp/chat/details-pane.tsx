@@ -42,7 +42,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Menu } from "@repo/ui/web/menu";
 import { Picker } from "@repo/ui/web/picker";
@@ -64,6 +64,7 @@ import { errorToast, dismissToast, toast } from "@repo/ui/web/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { channelReportsAddress } from "../shell/pages";
 import { RolePills } from "./role-pills";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { notificationEntries } from "./notification-entries";
 
@@ -109,26 +110,11 @@ const SETTING_ROW_CLASS =
  * replacing "role names are an officer's to read"). There's no "Made" row
  * (Paul, 12-13: not needed).
  */
-export function DetailsPane({
-  channel,
-  onClose,
-  back,
-  ...details
-}: ChannelDetailsProps & {
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
-}) {
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+export function DetailsPane({ channel, ...details }: ChannelDetailsProps) {
+  const edgeClass = useSidePaneEdge();
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.details}>
-      <PaneHeader
-        compact
-        title={`# ${channel.name}`}
-        back={back}
-        onClose={back ? undefined : onClose}
-      />
+    <Pane aria-label={SIDE_PANE_WORDS.details}>
+      <PaneHeader compact title={`# ${channel.name}`} />
       <div
         data-scroll-gutter
         className={cn(
@@ -153,7 +139,7 @@ type ChannelDetailsProps = {
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
   /** Opens this channel's Links in its place (#7590). */
-  onSeeList?: (list: "links") => void;
+  onSeeLinks?: () => void;
   /** Settings' own page of this channel's reports, where that is drawn. */
   onSeeReports?: () => void;
 };
@@ -165,7 +151,7 @@ export function ChannelDetails({
   canLockDisplay = false,
   canSetBackground = false,
   onSeeMembers,
-  onSeeList,
+  onSeeLinks,
   onSeeReports,
 }: ChannelDetailsProps) {
   const channelId = channel.id;
@@ -201,7 +187,6 @@ export function ChannelDetails({
       )}
     </ChannelFact>
   );
-  const links = onSeeList ? () => onSeeList("links") : null;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -228,9 +213,9 @@ export function ChannelDetails({
         </p>
       ) : null}
 
-      {links || reviews ? (
+      {onSeeLinks || reviews ? (
         <Group>
-          {links ? (
+          {onSeeLinks ? (
             <Row
               size="compact"
               lead={
@@ -242,7 +227,7 @@ export function ChannelDetails({
               }
               title={LINKS_PANE_WORDS.links}
               trailing={<RowArrow />}
-              onOpen={links}
+              onOpen={onSeeLinks}
             />
           ) : null}
           {reviews ? (

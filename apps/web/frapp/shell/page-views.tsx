@@ -61,6 +61,11 @@ const chat = view(() =>
 const messages = view(() =>
   import("../chat/chat-pages").then((page) => page.MessagesPage),
 );
+const formResponses = record(() =>
+  import("../chat/form-responses-record").then(
+    (page) => page.FormResponsesRecord,
+  ),
+);
 const calendar = view(() =>
   import("../calendar/calendar-place").then((page) => page.CalendarPlace),
 );
@@ -228,6 +233,7 @@ const RECORDS: Readonly<
   "import-folder": drawnBy(importFolder),
   "drive-settings": drawnBy(driveSettings),
   "new-minutes": drawnBy(newMinutes),
+  "form-responses": drawnBy(formResponses),
   profile: drawnBy(profile),
   "member-points": drawnBy(memberPoints),
   prospect: drawnBy(recruitmentRecord),

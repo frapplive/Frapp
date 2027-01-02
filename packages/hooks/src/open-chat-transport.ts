@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { RealtimeTransportStatus } from "@repo/validation";
 
 /**
  * The realtime transport of the chat that is open right now, or `null` when
- * no chat is.
+ * no chat is. The web can have two open at once; they share one connection,
+ * and the one that is worse off is the one worth saying.
  *
  * The open chat reports it here, and the one connection indicator reads it
  * (`connectionIndicator` in `@repo/validation`,
@@ -17,10 +18,18 @@ import type { RealtimeTransportStatus } from "@repo/validation";
  * above it, or beside it in a portal, on both surfaces.
  */
 
+/** What each open chat last said. */
+const reports = new Map<symbol, RealtimeTransportStatus>();
 let current: RealtimeTransportStatus | null = null;
 const listeners = new Set<() => void>();
 
-function publish(next: RealtimeTransportStatus | null): void {
+const WORST_FIRST = ["offline", "polling", "reconnecting", "live"] as const;
+
+function report(chat: symbol, status: RealtimeTransportStatus | null): void {
+  if (status === null) reports.delete(chat);
+  else reports.set(chat, status);
+  const said = new Set(reports.values());
+  const next = WORST_FIRST.find((each) => said.has(each)) ?? null;
   if (next === current) return;
   current = next;
   for (const listener of listeners) listener();
@@ -47,13 +56,12 @@ export function useOpenChatTransport(): RealtimeTransportStatus | null {
 export function useReportOpenChatTransport(
   status: RealtimeTransportStatus | null,
 ): void {
-  useEffect(() => {
-    publish(status);
-  }, [status]);
-  useEffect(() => () => publish(null), []);
+  const [chat] = useState(() => Symbol("open chat"));
+  useEffect(() => report(chat, status), [chat, status]);
+  useEffect(() => () => report(chat, null), [chat]);
 }
 
 /** Test seam: reset the store between specs. */
 export function resetOpenChatTransportForTests(): void {
-  publish(null);
+  for (const chat of [...reports.keys()]) report(chat, null);
 }

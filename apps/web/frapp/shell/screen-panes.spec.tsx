@@ -43,11 +43,22 @@ const TASK = "/events?task=t1";
 const MINUTES = "/meetings/m1";
 
 /** Each opens a pane, and says where it stands. */
-function Page({ name, links }: { name: string; links: readonly string[] }) {
+function Page({
+  name,
+  links,
+  threadOpen = false,
+}: {
+  name: string;
+  links: readonly string[];
+  /** It comes with its thread open, as an address may name one. */
+  threadOpen?: boolean;
+}) {
   const { finish, takeMiddle, push } = useAddress();
   const open = useOpen();
   const frame = usePaneFrame();
-  const [thread, setThread] = useState<string | null>(null);
+  const [thread, setThread] = useState<string | null>(
+    threadOpen ? "one" : null,
+  );
   const place = useOwnPane(thread);
   return (
     <>
@@ -388,6 +399,32 @@ describe("a pane of the page's own", () => {
         .getByRole("heading", { name: "Thread", hidden: true })
         .closest("section"),
     ).not.toBeVisible();
+  });
+
+  it("waits under what is at the side when the page comes with it open", async () => {
+    inShell({
+      at: EVENT,
+      draw: ({ address }) => (
+        <Page
+          name={address === EVENT ? "event" : "calendar"}
+          links={[]}
+          threadOpen={address !== EVENT}
+        />
+      ),
+    });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(where("event")).toBe("side");
+    await leave("event", /^Close/);
+    expect(screen.getByRole("heading", { name: "Thread" })).toBeVisible();
+  });
+
+  it("is left alone with Escape where it covers what was opened", async () => {
+    open("/documents", { form: "narrow" });
+    await press(`/documents to ${EVENT}`);
+    await press("event e1 thread");
+    await userEvent.keyboard("{Escape}");
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(where("event e1")).toBe("middle");
   });
 
   it("covers the page with an arrow back where there is room for one", async () => {

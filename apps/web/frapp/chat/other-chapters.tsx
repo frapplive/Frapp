@@ -38,6 +38,7 @@ import {
 import { tellAs } from "@repo/ui/web/toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 
 /** How many chapters' marks stand before the row's name. */
@@ -156,6 +157,28 @@ function useOpensFocused() {
   return pane;
 }
 
+/**
+ * The header of a level over New message. Its arrow goes one level up, and
+ * takes the place of the one its pane would have over another page.
+ */
+function LevelHeader({
+  title,
+  back,
+}: {
+  title: string;
+  back: { to: string; onBack: () => void };
+}) {
+  const framed = Boolean(usePaneFrame()?.back);
+  return (
+    <PaneHeader
+      compact
+      title={title}
+      back={framed ? back : undefined}
+      lead={framed ? undefined : <PaneBack {...back} />}
+    />
+  );
+}
+
 function ChapterList({
   list,
   query,
@@ -246,11 +269,7 @@ function ChapterList({
       className="fr:outline-none"
       onKeyDown={paneEscape(onBack)}
     >
-      <PaneHeader
-        compact
-        title={title}
-        lead={<PaneBack to={NEW_MESSAGE_TITLE} onBack={onBack} />}
-      />
+      <LevelHeader title={title} back={{ to: NEW_MESSAGE_TITLE, onBack }} />
       <PaneBody keep="other-chapters" className="fr:gap-4">
         {body}
       </PaneBody>
@@ -281,7 +300,7 @@ function ChapterPage({
       className="fr:outline-none"
       onKeyDown={paneEscape(back.onBack)}
     >
-      <PaneHeader compact title={WORDS.chapter} lead={<PaneBack {...back} />} />
+      <LevelHeader title={WORDS.chapter} back={back} />
       <PaneBody className="fr:gap-6">
         {chapter ? (
           <Plate

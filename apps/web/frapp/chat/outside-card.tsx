@@ -28,7 +28,7 @@ import {
   SkeletonNameCard,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
-import { useOpen, useRouter } from "@repo/ui/web/page-move";
+import { useOpen } from "@repo/ui/web/page-move";
 import { tellAs } from "@repo/ui/web/toast";
 import { MEMBER_CARD_CLASS } from "../directory/member-card";
 import {
@@ -106,12 +106,12 @@ function Person({
   const [asking, setAsking] = useState<OutsideAction | null>(null);
   const { src, tint } = useOutsideFace()(card);
   const open = useOpen();
-  const router = useRouter();
+  const openBeside = (address: string) => open(address, "side");
   const write = useWriteToOutside(useChatViewerId(), {
     openConversation: (channelId) =>
-      open(chatAddress(channelId, "direct"), "side"),
-    openRequest: (requestId) => router.push(requestAddress(requestId)),
-    openNewMessage: () => router.push(NEW_MESSAGE_ADDRESS),
+      openBeside(chatAddress(channelId, "direct")),
+    openRequest: (requestId) => openBeside(requestAddress(requestId)),
+    openNewMessage: () => openBeside(NEW_MESSAGE_ADDRESS),
     tell: tellAs("outside-card: already asked"),
   });
   const { user_id: userId, name, chapter } = card;

@@ -68,8 +68,8 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   notifications open other-chapter other-chapters other-person others page pane
   panel part photo-album photos points
   points-and-hours posting profile reports request resource-access resource-file
-  resource-upload resources review role roles search season section semester
-  service-entry setting settings settings-page setup sign-in sort
+  resource-upload resources responses review role roles search season section
+  semester service-entry setting settings settings-page setup sign-in sort
   start-council suggestion suggestions tab task task-edit task-new tasks terms
   thread tier tool transcript type upload view vote welcome whats-new who
   whose`.split(/\s+/),

@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useImperativeHandle,
+  useMemo,
   useRef,
   type ComponentPropsWithRef,
 } from "react";
@@ -94,30 +95,40 @@ export function Pane({
   useFocusBack(box);
   const frame = usePaneFrame();
   const width = own ?? (frame?.spot === "side" ? "side" : "fill");
-  const pane = (
-    <PaneWidthContext value={width}>
-      <MainActionPlace>
-        <section
-          ref={box}
-          hidden={hidden}
-          className={cn(
-            // A hidden pane stays mounted (a conversation under its thread in a
-            // narrow window), so its class must not draw it back as a flex box.
-            hidden
-              ? "fr:hidden"
-              : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-            !hidden && PANE_WIDTH_CLASSES[width],
-            className,
-          )}
-          {...props}
-        />
-      </MainActionPlace>
-    </PaneWidthContext>
+  const apart = own !== undefined && own !== "fill";
+  // Under a pane the page drew over it, it leaves Escape to that one.
+  const inside = useMemo(
+    () =>
+      apart || !frame
+        ? null
+        : hidden && frame.top
+          ? { ...frame, top: false }
+          : frame,
+    [apart, frame, hidden],
   );
-  return own === undefined || own === "fill" ? (
-    pane
-  ) : (
-    <PaneFrameContext value={null}>{pane}</PaneFrameContext>
+  return (
+    // Always, so a pane that goes from beside the page to over it stays the
+    // same pane.
+    <PaneFrameContext value={inside}>
+      <PaneWidthContext value={width}>
+        <MainActionPlace>
+          <section
+            ref={box}
+            hidden={hidden}
+            className={cn(
+              // A hidden pane stays mounted (a conversation under its thread in a
+              // narrow window), so its class must not draw it back as a flex box.
+              hidden
+                ? "fr:hidden"
+                : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+              !hidden && PANE_WIDTH_CLASSES[width],
+              className,
+            )}
+            {...props}
+          />
+        </MainActionPlace>
+      </PaneWidthContext>
+    </PaneFrameContext>
   );
 }
 

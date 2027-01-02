@@ -148,14 +148,17 @@ export function SuggestionTaskPane({
 
 /**
  * What Edit on Frapp Intelligence's own suggested task opens, in its card's
- * place. Its card makes the task (`onCreate`), so it says it was made.
+ * place or beside the conversation the card is in. Its card makes the task (`onCreate`), so it says it was made.
  */
 export function AskTaskPane({
   onCreate,
   onClose,
   seed,
   openWho,
+  inCard = true,
 }: {
+  /** In the card's place, rather than a pane. */
+  inCard?: boolean;
   seed: TaskFormSeed;
   /** Opens on whom it is for: the card asked, and Pick someone was pressed. */
   openWho: boolean;
@@ -169,7 +172,7 @@ export function AskTaskPane({
     onClose,
     onCreated: onClose,
   });
-  return <TaskFormFrame form={form} inCard openWho={openWho} />;
+  return <TaskFormFrame form={form} inCard={inCard} openWho={openWho} />;
 }
 
 /** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */

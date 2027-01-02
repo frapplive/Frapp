@@ -95,6 +95,7 @@ vi.mock("./open-channel", async (importOriginal) => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  usePathname: () => "/chat",
 }));
 
 // The row menu's model reads these inside `@repo/hooks`, so they are mocked

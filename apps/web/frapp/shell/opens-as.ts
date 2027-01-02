@@ -2,6 +2,7 @@ import {
   BACKWORK_VIEW,
   DOCKED_PANELS,
   ONE_SHOT_ADDRESS_PARAMS,
+  REQUESTS_ALL,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
@@ -47,6 +48,7 @@ export type RecordKind =
   | "new-minutes"
   | "album"
   | "conversation"
+  | "form-responses"
   | "profile"
   | "member-points"
   | "prospect"
@@ -115,6 +117,7 @@ const {
   photos,
   rush,
   chat,
+  messages,
   members,
   profile,
   councilRecruitment,
@@ -255,12 +258,37 @@ const levelOf = (path: string, kind: LevelKind): Row => ({
 const inPhotos: Rows = (query) =>
   query.has(photos.album) ? levelOf(PLACE_PATHS.photos, "album") : null;
 
-/** A conversation is a place, unless the press says to open it beside one. */
+/**
+ * A conversation is a place, unless the press says to open it beside one. So
+ * is what one may still become: a new message, and a request between chapters.
+ */
 const conversationOn =
   (path: string): Rows =>
-  (query) => {
+  (query, address) => {
     const id = query.get(chat.channel);
-    return id ? { kind: "conversation", id, at: null, home: path } : null;
+    const form = id && query.get(chat.responses);
+    if (form) {
+      return {
+        kind: "form-responses",
+        id: form,
+        at: "middle",
+        home: without(address, [chat.responses]),
+      };
+    }
+    const conversation = (of: string, key?: string): Row => ({
+      kind: "conversation",
+      id: of,
+      key,
+      at: null,
+      home: path,
+    });
+    if (query.has(NEW)) return conversation("", "conversation:new");
+    const request = query.get(messages.request);
+    // Every request waiting is a list.
+    if (request && request !== REQUESTS_ALL) {
+      return conversation(request, `conversation:request:${request}`);
+    }
+    return id ? conversation(id) : null;
   };
 
 /** The first of these the address names, closing to the address without it. */

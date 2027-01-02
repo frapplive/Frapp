@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -68,6 +69,7 @@ import { Choice } from "@repo/ui/web/segments";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { SOURCE_PRESS_CLASS } from "./ask-sources";
 import { ReportAnswerDialog } from "./report-answer-dialog";
+import { TaskBesideContext } from "./task-beside";
 import { memberFace } from "@repo/hooks/member-face";
 import { AnswerPills } from "@repo/ui/web/answer-pills";
 import { useRouter } from "@repo/ui/web/page-move";
@@ -82,7 +84,8 @@ import { useRouter } from "@repo/ui/web/page-move";
  *
  * What a card still needs is asked in words over it. Edit opens New event's
  * or New task's own form in the card's place (Paul, 2026-11-22), filled in
- * from it, and Cancel puts the card back as it was.
+ * from it, and Cancel puts the card back as it was. In a conversation, New
+ * task opens beside it instead (`TaskBesideContext`).
  */
 
 /** Where a finished change opens. */
@@ -550,7 +553,17 @@ function CardForm({ children }: { children: ReactNode }) {
 function GiveCard(state: AskCardState) {
   const { card } = state;
   const view = useAskTaskCard(state);
+  const openBeside = useContext(TaskBesideContext);
   const [editing, setEditing] = useState<"all" | "who" | null>(null);
+  const edit = (what: "all" | "who") =>
+    openBeside
+      ? openBeside({
+          suggestionId: state.suggestion.id,
+          seed: view.formSeed(),
+          openWho: what === "who",
+          onCreate: (edits) => card.acceptFromForm(edits),
+        })
+      : setEditing(what);
   if (editing) {
     return (
       <CardForm>
@@ -558,9 +571,7 @@ function GiveCard(state: AskCardState) {
           seed={view.formSeed()}
           openWho={editing === "who"}
           onClose={() => setEditing(null)}
-          onCreate={async (edits) => {
-            await card.acceptFromForm(edits);
-          }}
+          onCreate={(edits) => card.acceptFromForm(edits)}
         />
       </CardForm>
     );
@@ -575,14 +586,14 @@ function GiveCard(state: AskCardState) {
             line={ACT_COPY.ask_who}
             answer={ACT_COPY.pick_someone}
             busy={card.busy}
-            onAnswer={() => setEditing("who")}
+            onAnswer={() => edit("who")}
           />
         ) : null
       }
       action={ACT_COPY.create_task}
       unmet={view.unmet}
       onConfirm={() => void view.confirm()}
-      onEdit={() => setEditing("all")}
+      onEdit={() => edit("all")}
     />
   );
 }

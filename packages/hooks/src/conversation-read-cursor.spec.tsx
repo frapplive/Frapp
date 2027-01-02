@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
-import { readingChannelId, viewedChannelId } from "./chat-activity";
+import { readingChannelIds, viewedChannelId } from "./chat-activity";
 import {
   chatFeedDown,
   chatFeedUp,
@@ -121,11 +121,11 @@ describe("useReadCursor", () => {
     );
     // On screen, but what lands in it isn't read yet either.
     expect(viewedChannelId()).toBe("general");
-    expect(readingChannelId()).toBeNull();
+    expect(readingChannelIds()).toEqual([]);
     rerender({ id: "rush" });
     await settle();
     expect(calls.stamp.mock.calls).toEqual([["rush"]]);
-    expect(readingChannelId()).toBe("rush");
+    expect(readingChannelIds()).toEqual(["rush"]);
     unmount();
   });
 

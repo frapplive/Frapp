@@ -51,6 +51,10 @@ vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),
   useGoToConversation: () => page.go,
 }));
+vi.mock("@repo/ui/web/page-move", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/page-move")>()),
+  useOpen: () => page.go,
+}));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,

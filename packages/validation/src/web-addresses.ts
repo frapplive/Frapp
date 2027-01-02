@@ -44,11 +44,14 @@ export const WEB_ADDRESS_PARAMS = {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
+    /** Everyone's answers to a form, by the id of the message it is in. */
+    responses: "responses",
   },
   messages: {
     channel: CHAT_LINK_CHANNEL_PARAM,
     thread: "thread",
     message: CHAT_LINK_MESSAGE_PARAM,
+    responses: "responses",
     /**
      * Over New message, the other chapters someone can write to
      * ({@link OTHER_CHAPTERS_ALL}) or one of them, by its id.
@@ -459,6 +462,9 @@ function conversationScreens(names: {
   ];
 }
 
+const RESPONSES_ON_THE_PHONE =
+  "A form's responses open from its card on the phone, in the conversation.";
+
 /**
  * Every dashboard route that draws, and the address it owns. A route kept
  * only to send old links on (`/tasks` to Activity, `/billing` to Chapter
@@ -469,8 +475,9 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/chat",
     params: Object.values(P.chat),
-    ids: [P.chat.channel, P.chat.thread, P.chat.message],
+    ids: [P.chat.channel, P.chat.thread, P.chat.message, P.chat.responses],
     frapp: conversationScreens(P.chat),
+    frappMissing: { [P.chat.responses]: RESPONSES_ON_THE_PHONE },
     phone: [
       {
         when: [P.chat.channel, P.chat.thread],
@@ -504,11 +511,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.messages.channel,
       P.messages.thread,
       P.messages.message,
+      P.messages.responses,
       P.messages.others,
       P.messages.request,
     ],
     frapp: [REQUEST_SCREEN, ...conversationScreens(P.messages)],
     frappMissing: {
+      [P.messages.responses]: RESPONSES_ON_THE_PHONE,
       [P.messages.others]:
         "It stands over New message, which no link opens on the phone: a link here opens Messages.",
     },

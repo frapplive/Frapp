@@ -47,6 +47,7 @@ Conversations with people in other chapters have their own page: [Messages betwe
 - Chat lands once, only after the member's identity and channel list are known. This keeps `#general` from being opened and marked read along the way.
 - A chat the channel list lacks is called gone only by a list read since it was asked for, because a notification or a link can name one newer than the list held. When that read fails, the screen says the list didn't load and offers Try again; offline, it waits for the connection. A list that fails to refresh leaves the open chat on screen.
 - The phone opens on chat home, never in a channel, and web's Direct messages opens only the DM that was last open, because opening something the member didn't pick marks it read.
+- On the web two conversations can be on screen at once: the one the page is, and one opened over a page. Only what the member can see is marked read, so one that is out of sight isn't, and one opened over a page never becomes where Chat or Messages opens next.
 - A conversation shorter than the screen starts under the header and grows down, as iMessage's does, because a new chat was a screen of empty space with its first words at the foot (Shawn, 2026-12-25, #9180). Once it is taller than the screen it opens at the newest message, resting over the message box.
 
 ## Chat density
@@ -167,6 +168,7 @@ Conversations with people in other chapters have their own page: [Messages betwe
 - A forward reads only its snapshot, never the original live. It names the source channel only when the viewer can see that channel. *(untested guard)*
 - Deleting the original blanks every forward's snapshot, and search indexes only the forwarder's own comment. So a forward never keeps deleted content alive and never surfaces a blocked author's words.
 - Each app has its own send code for forwards, so a change must be made in both.
+- Picking where sends nothing. A forward, or what Send in chat was pressed on, waits at the message box of the conversation picked until the member presses Send there.
 
 ## Typing, member list, presence
 - Typing never counts the viewer or anyone they blocked.

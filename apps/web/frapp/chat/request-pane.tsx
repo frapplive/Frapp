@@ -24,6 +24,7 @@ import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useGoToConversation } from "../shell/open-channel";
 import { cn } from "../ui/cn";
 import { Pane, PaneBody } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { ComposerClosed } from "./composer-held";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
@@ -62,6 +63,7 @@ export function RequestPane({
   onAnswered: (to: "requests" | "messages") => void;
 }) {
   const go = useGoToConversation();
+  const frame = usePaneFrame();
   const density = useChatDensity(null);
   const openCard = useOpenPerson();
   const open = useOpenRequest(id, {
@@ -90,7 +92,9 @@ export function RequestPane({
   if (!message || !face) {
     return (
       <Pane aria-label={WORDS.requests}>
-        {back ? <PaneHeader title={WORDS.requests} back={back} /> : null}
+        {back || frame?.back || frame?.onClose ? (
+          <PaneHeader title={WORDS.requests} back={back} />
+        ) : null}
         <PaneBody
           className={cn("fr:justify-center", !failed && "fr:items-center")}
         >

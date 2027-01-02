@@ -154,9 +154,9 @@ export type RowKit = {
    */
   agenda?: RowAgendaKit | null;
   /**
-   * Opens a form card's form to answer, or its creator's Responses, in the
-   * pane beside the conversation (#7590 part 3b). Absent where nothing
-   * hosts it, and the card then offers neither.
+   * Opens a form card's form to answer, in the pane beside the conversation
+   * (#7590 part 3b), or its creator's Responses, in the middle. Absent where
+   * nothing hosts it, and the card then offers neither.
    */
   openForm?: ((message: ChatMessage, view: FormPageView) => void) | null;
   /**

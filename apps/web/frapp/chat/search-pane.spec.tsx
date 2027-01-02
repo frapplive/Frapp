@@ -5,6 +5,7 @@ import { SEARCH_MIN_QUERY_LENGTH, type SearchFilters } from "@repo/hooks";
 import { SEARCH_WORDS, SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
 import { SearchPane } from "./search-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * Search inside a conversation (#6450's third slice, R15Messages). The
@@ -98,13 +99,14 @@ function answer(messages: unknown[], timedOut = false): Answer {
 
 function pane(onOpen = vi.fn(), onClose = vi.fn()) {
   render(
-    <SearchPane
-      channelId="c1"
-      name="Brothers"
-      direct={false}
-      onOpen={onOpen}
-      onClose={onClose}
-    />,
+    <InSidePane onClose={onClose}>
+      <SearchPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        onOpen={onOpen}
+      />
+    </InSidePane>,
   );
   return { onOpen, onClose };
 }

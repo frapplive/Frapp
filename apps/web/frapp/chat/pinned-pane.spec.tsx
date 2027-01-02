@@ -104,7 +104,7 @@ const withClient = ({ children }: { children: ReactNode }) => (
 );
 
 function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
-  const handlers = { onGo: vi.fn(), onUnpin: vi.fn(), onClose: vi.fn() };
+  const handlers = { onGo: vi.fn(), onUnpin: vi.fn() };
   const view = render(
     <PinnedPane channelId="c1" canManage={false} {...handlers} {...props} />,
     { wrapper: withClient },

@@ -204,9 +204,7 @@ export function NewEventPane({
         viewerId={viewerId}
         post={chat.findTime}
         onBackToEvent={() => setFinding(false)}
-        onClose={onClose}
-        back={back}
-        place={place}
+        onDone={onClose}
       />
     );
   }
