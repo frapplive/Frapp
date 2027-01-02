@@ -728,6 +728,14 @@ describe("a meeting's minutes on its event page", () => {
     expect(at()).toBe("/events?event=e1&part=people");
   });
 
+  it("draws no People row while how many came is being read", () => {
+    state.minutes = posted();
+    state.page = { ...page, count: null, countComing: "coming" };
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("20 topics")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "People" })).toBeNull();
+  });
+
   it("gives People a row while nobody was marked", async () => {
     state.minutes = posted();
     state.page = { ...page, count: null };
@@ -1388,18 +1396,30 @@ describe("the author's own draft, written on its meeting's page (3B7)", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
-  it("asks before leaving words someone else's save kept from saving", async () => {
+  it("asks before its X lets go of words someone else's save kept from saving", async () => {
     const { discard, keep, title } = UNSAVED_CHANGES_WORDS;
-    state.minutes = draftMinutes(items, { stale: true, dirty: true });
+    const revert = vi.fn();
+    state.minutes = draftMinutes(items, { stale: true, unsent: true, revert });
     beside();
     const back = screen.getByRole("button", { name: "Close Chapter" });
     await userEvent.click(back);
     expect(at()).toBe("/events?event=e1");
     expect(screen.getByText(title)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: keep }));
+    expect(revert).not.toHaveBeenCalled();
     await userEvent.click(back);
     await userEvent.click(screen.getByRole("button", { name: discard }));
+    expect(revert).toHaveBeenCalled();
     expect(at()).toBe("/events");
+  });
+
+  it("leaves by Escape without asking: the words are kept", async () => {
+    const revert = vi.fn();
+    state.minutes = draftMinutes(items, { stale: true, unsent: true, revert });
+    beside();
+    await userEvent.keyboard("{Escape}");
+    expect(at()).toBe("/events");
+    expect(revert).not.toHaveBeenCalled();
   });
 
   it("says someone else saved, and offers their version", async () => {

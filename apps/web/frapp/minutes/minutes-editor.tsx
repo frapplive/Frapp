@@ -22,7 +22,11 @@ import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast, toast } from "@repo/ui/web/toast";
-import { useLeaveWarning, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
+import {
+  DraftRestored,
+  useLeaveWarning,
+  useUnsavedGuard,
+} from "@repo/ui/web/unsaved-guard";
 import { LinkMeeting } from "./link-meeting";
 import { MinutesBars } from "./minutes-bars";
 import { useMinutesMenu } from "./minutes-menu";
@@ -43,7 +47,8 @@ const COPY = MINUTES_PAGE_EDITOR_COPY;
  *
  * What it holds and does is `useMinutesEditor` (`@repo/hooks/minutes-editor`):
  * a draft saves itself once typing rests and says when; posted minutes keep
- * Cancel and Save, since an edit changes what members already read; a save
+ * Cancel and Save, since an edit changes what members already read, and what
+ * was typed is kept until one of them, as a form's is (`FormPane`); a save
  * someone else's save beat keeps every word typed and offers Load their
  * version. Minutes with no meeting can't be posted until one is linked.
  * Every way out goes back to where they were opened from.
@@ -59,11 +64,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   useEffect(() => {
     if (readsAt) router.replace(readsAt);
   }, [router, readsAt]);
-  // Posted minutes lose an edit on leaving; a draft saves itself as it goes
-  // (`useMinutesEditor` sends what waits as the page closes), unless someone
-  // else's save refused it.
-  const atRisk = !!ready && ready.dirty && (!ready.isDraft || ready.stale);
-  const guard = useUnsavedGuard({ changed: atRisk });
+  const guard = useUnsavedGuard({ changed: !!ready?.unsent });
   useLeaveWarning(!!ready?.dirty);
 
   useMinutesFailureToast(errorToast, ready);
@@ -90,7 +91,14 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={ready ? ready.meeting.event_name : MINUTES_PAGE_COPY.title}
         titleHidden
-        onLeave={(go) => guard.attempt(go)}
+        onLeave={(go, way) => {
+          if (way === "back" || !ready?.unsent) go();
+          else
+            guard.attempt(() => {
+              ready.revert();
+              go();
+            });
+        }}
         action={
           ready ? (
             <div className="fr:flex fr:items-center fr:gap-2">
@@ -195,6 +203,7 @@ function EditorBody({ editor }: { editor: MinutesEditor }) {
   const { meeting, isDraft, saveReaders } = editor;
   return (
     <>
+      {editor.restored ? <DraftRestored onDiscard={editor.revert} /> : null}
       <MinutesTicket meeting={meeting}>
         {/* Who reads them and their folder follow from the meeting. */}
         {meeting.event_id ? (

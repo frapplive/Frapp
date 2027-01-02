@@ -11,6 +11,7 @@ import {
   useMinutesEditor,
   type MinutesEditorRead,
 } from "./minutes-editor";
+import { dropAllKeptDrafts } from "./kept-drafts";
 
 type Meeting = Record<string, unknown> & { updated_at: string };
 
@@ -86,6 +87,124 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  dropAllKeptDrafts();
+});
+
+describe("words left unsent", () => {
+  const posted = (overrides: Partial<Meeting> = {}) =>
+    minutes({ status: "posted", ...overrides });
+  const open = () => renderHook(() => useMinutesEditor("m1"));
+  /** Types in the minutes, and leaves. */
+  const leave = (tldr: string) => {
+    const { result, unmount } = open();
+    act(() => ready(result).edit({ tldr }));
+    unmount();
+  };
+  const stale = { code: "meeting.stale", status: 409 };
+
+  it("keeps what was typed in posted minutes, and lets it go on Cancel or the mark's Discard", () => {
+    state.meeting = posted();
+    leave("Formal moves");
+    const back = open();
+    expect(ready(back.result)).toMatchObject({ restored: true, unsent: true });
+    expect(ready(back.result).draft.content.tldr).toBe("Formal moves");
+    act(() => ready(back.result).revert());
+    expect(ready(back.result)).toMatchObject({
+      restored: false,
+      unsent: false,
+    });
+    back.unmount();
+    expect(ready(open().result)).toMatchObject({
+      restored: false,
+      dirty: false,
+    });
+  });
+
+  it("keeps none once they are saved", async () => {
+    state.meeting = posted();
+    leave("Formal moves");
+    const back = open();
+    await act(async () => void (await ready(back.result).save()));
+    expect(ready(back.result).restored).toBe(false);
+    back.unmount();
+    expect(ready(open().result).restored).toBe(false);
+  });
+
+  it("keeps them when the save they left during is refused", async () => {
+    state.meeting = posted();
+    state.update = vi.fn(async () => {
+      throw stale;
+    });
+    const { result, unmount } = open();
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    await act(async () => {
+      const saving = ready(result).save();
+      unmount();
+      await saving;
+    });
+    expect(ready(open().result).draft.content.tldr).toBe("Formal moves");
+  });
+
+  it("never goes over someone else's newer words: it says so, and a save names the version it was typed on", async () => {
+    state.meeting = posted();
+    leave("Formal moves");
+    const theirs = posted({
+      updated_at: "2026-11-29T22:10:00.000Z",
+      content: { ...EMPTY_MEETING_CONTENT, tldr: "Theirs" },
+    });
+    state.meeting = theirs;
+    state.update = vi.fn(async () => {
+      throw stale;
+    });
+    const { result } = open();
+    expect(ready(result)).toMatchObject({ stale: true, restored: true });
+    expect(ready(result).draft.content.tldr).toBe("Formal moves");
+    await act(async () => void (await ready(result).save()));
+    expect(state.update.mock.calls[0]?.[0].body.expected_updated_at).toBe(
+      "2026-11-29T22:00:00.000Z",
+    );
+    // Discard shows theirs, and nothing is left to say of it.
+    act(() => ready(result).revert());
+    expect(ready(result)).toMatchObject({ stale: false, restored: false });
+    expect(ready(result).draft.content.tldr).toBe("Theirs");
+  });
+
+  it("goes on over a newer version whose words are the ones it was typed on", async () => {
+    state.meeting = posted();
+    leave("Formal moves");
+    state.meeting = posted({
+      updated_at: "2026-11-29T22:10:00.000Z",
+      meeting_type: "exec",
+    });
+    const { result } = open();
+    expect(ready(result)).toMatchObject({ stale: false, restored: true });
+    await act(async () => void (await ready(result).save()));
+    expect(state.update.mock.calls[0]?.[0].body).toMatchObject({
+      expected_updated_at: "2026-11-29T22:10:00.000Z",
+      meeting_type: "exec",
+    });
+  });
+
+  it("keeps a draft's words when what it sends on leaving doesn't land, and sends them once it is back", async () => {
+    state.update = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    leave("Formal moves");
+    await act(async () => {});
+    state.update = vi.fn(async ({ body }) =>
+      minutes({
+        updated_at: "2026-11-29T22:05:00.000Z",
+        content: body.content,
+      }),
+    );
+    const back = open();
+    expect(ready(back.result).draft.content.tldr).toBe("Formal moves");
+    // It saves itself, so nothing is marked as waiting.
+    expect(ready(back.result).restored).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS));
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(ready(back.result).dirty).toBe(false);
+  });
 });
 
 describe("useMinutesEditor", () => {

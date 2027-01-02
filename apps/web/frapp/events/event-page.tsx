@@ -16,7 +16,7 @@ import {
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
 import { useEventHeadEdit } from "@repo/hooks/event-head-edit";
-import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
+import { eventOver, peopleOpenFrom } from "@repo/hooks/event-over";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
 import { useMinutesFailureToast } from "@repo/hooks/minutes-editor";
@@ -131,15 +131,11 @@ export function EventPage({ eventId }: { eventId: string }) {
       : null;
   const minutesPeople = useMinutesPeople(page, minutesMeeting);
   const hold = usePaidWriteHold();
-  // A draft saves itself as it is typed, unless someone else's save refused
-  // it: then leaving would lose what came after.
   const draft = minutes.status === "draft" ? minutes : null;
-  const guard = useUnsavedGuard({
-    changed: !!draft?.editor.stale && draft.editor.dirty,
-  });
+  const guard = useUnsavedGuard({ changed: !!draft?.editor.unsent });
   const openPartOf = useOpenPart();
   const openPart = (part: MinutesPart) =>
-    guard.attempt(() => openPartOf(minutesMeeting?.id ?? null, part));
+    openPartOf(minutesMeeting?.id ?? null, part);
   const menu = useEventMenu({ onDeleted: () => address.finish() });
   // The head's name, when, where and details change where they are read
   // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves it,
@@ -321,7 +317,14 @@ export function EventPage({ eventId }: { eventId: string }) {
         title={title}
         // Its ticket says the name large, once there is one.
         titleHidden={page.status !== "gone" && page.status !== "error"}
-        onLeave={(go) => guard.attempt(go)}
+        onLeave={(go, way) => {
+          if (way === "back" || !draft?.editor.unsent) go();
+          else
+            guard.attempt(() => {
+              draft.editor.revert();
+              go();
+            });
+        }}
         action={
           page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">
@@ -535,8 +538,8 @@ function ReadyBody({
   const over = eventOver(page, minutesPeople, new Date(useNow()));
   const minuted =
     minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
-  // How many came opens who did, where People is a page of its own.
-  const countOpens = minuted !== null && countOpensPeople(over);
+  // Under minutes, People is a page of its own.
+  const peopleFrom = minuted ? peopleOpenFrom(over) : null;
   const attachments = <EventAttachments page={page} agenda={agenda} />;
   const starts = start.offered && !!start.node;
   const live = page.phase === "live";
@@ -557,7 +560,9 @@ function ReadyBody({
         editing={editing}
         editingSoon={editingSoon}
         recording={recorder.recording}
-        onPeople={countOpens ? () => onOpenPart("people") : undefined}
+        onPeople={
+          peopleFrom === "count" ? () => onOpenPart("people") : undefined
+        }
       >
         {minutes.status === "draft" ? (
           <MinutesProperties
@@ -615,7 +620,7 @@ function ReadyBody({
           <MinutesRows
             rows={minutesPageRows(minuted.parts, {
               agenda: agenda.visible,
-              people: !countOpens,
+              people: peopleFrom === "row",
             })}
             onOpen={onOpenPart}
           />

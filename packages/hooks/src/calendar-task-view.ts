@@ -43,7 +43,7 @@ import {
   type AiSuggestion,
 } from "./use-ai-suggestions";
 import { useKeptShell } from "./kept-shell";
-import { onFirstTry } from "./first-try";
+import { onFirstTry, useFirstHold } from "./first-try";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useChatOnly } from "./chapter-gates";
@@ -52,6 +52,7 @@ import { useMemberDisplayNames } from "./use-members";
 import { useNow, useNowSelect } from "./use-now";
 import { usePointWords } from "./use-point-words";
 import { useShellLook } from "./shell-look";
+import { useActiveChapterId } from "./use-frapp-client";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { useOwnOpenTasks, useTasks } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -985,7 +986,8 @@ export function taskViewScopes(
 export function useCalendarTaskView(asked: TaskViewScope) {
   const nowMs = useNow();
   const viewerId = useViewerUserId();
-  const permissions = useMyPermissions().data?.permissions as
+  const permissionsQuery = useMyPermissions();
+  const permissions = permissionsQuery.data?.permissions as
     readonly string[] | undefined;
   const shownPermissions = useShellLook().access.permissions;
   // Named from what this device kept until the live ones land, so an
@@ -1009,14 +1011,13 @@ export function useCalendarTaskView(asked: TaskViewScope) {
   const suggestionsQuery = useAiSuggestions({
     enabled: readsSuggestions,
   });
-  const meetingsQuery = useMeetings({
-    enabled:
-      readsSuggestions &&
-      canManage &&
-      (suggestionsQuery.data?.items ?? []).some(
-        (item) => isWaitingTask(item) && item.source.type === "meeting",
-      ),
-  });
+  const readsMeetings =
+    readsSuggestions &&
+    canManage &&
+    (suggestionsQuery.data?.items ?? []).some(
+      (item) => isWaitingTask(item) && item.source.type === "meeting",
+    );
+  const meetingsQuery = useMeetings({ enabled: readsMeetings });
   const { nameFor } = useMemberDisplayNames();
   // Read by its two words, so the list isn't rebuilt on every render.
   const { point, points } = usePointWords();
@@ -1056,18 +1057,25 @@ export function useCalendarTaskView(asked: TaskViewScope) {
       points,
     ],
   );
+  const unread = tasksQuery.data === undefined && !tasksQuery.isError;
+  // An officer's view also waits for Suggested, which stands beside the rest
+  // on a wide page, so nothing makes room for it as it arrives. Another page
+  // can read the minutes at any time, so only a read this one asked for holds
+  // it, and nothing takes the list away once it is drawn.
+  const held = useFirstHold(
+    unread ||
+      onFirstTry(permissionsQuery) ||
+      (readsSuggestions && onFirstTry(suggestionsQuery)) ||
+      (readsMeetings && onFirstTry(meetingsQuery)),
+    useActiveChapterId() ?? undefined,
+  );
   return {
     sections,
     canManage,
     scopes,
     /** The one shown: the one asked for, or yours when it isn't offered. */
     scope,
-    // An officer's view also waits for Suggested, which stands beside the rest
-    // on a wide page, so nothing makes room for it as it arrives.
-    loading:
-      (tasksQuery.data === undefined && !tasksQuery.isError) ||
-      (readsSuggestions && suggestionsQuery.isLoading) ||
-      (canManage && meetingsQuery.isLoading),
+    loading: unread || held,
     failed: tasksQuery.data === undefined && tasksQuery.isError,
     retrying: tasksQuery.isFetching,
     retry: () => {
