@@ -525,7 +525,9 @@ describe("Members and invites", () => {
     it("saves Sensitive as itself, and who can see the field", async () => {
       render(<MembersPage context={context()} view="fields" item="f1" />);
       await userEvent.click(screen.getByRole("switch", { name: "Sensitive" }));
-      await userEvent.click(screen.getByRole("button", { name: /Visible to/ }));
+      await userEvent.click(
+        screen.getByRole("button", { name: /Permissions/ }),
+      );
       const other = (await screen.findAllByRole("option")).find(
         (option) => option.getAttribute("aria-selected") !== "true",
       )!;

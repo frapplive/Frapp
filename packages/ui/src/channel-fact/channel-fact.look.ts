@@ -9,7 +9,7 @@ export const channelFactLook = look({
       base: {
         flexDirection: "row",
         alignItems: "flex-start",
-        gap: 3,
+        gap: 2,
         minHeight: "rowCompact",
         paddingVertical: 2.5,
         paddingLeft: "controlInset",

@@ -87,7 +87,7 @@ export const SYMBOLS = {
   phone: "phone",
   email: "mail",
   qrCode: "qr-code",
-  verified: "shield-check",
+  permissions: "shield-check",
   public: "globe",
   everyone: "globe",
   // Messages

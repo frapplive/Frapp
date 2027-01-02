@@ -4,7 +4,6 @@ import { CHANNEL_ACCESS_LIST_MAX, LOCKED_WORDS, can } from "@repo/validation";
 import { takesChannelAccessLists } from "./channel-access";
 import { withAccessEntry, withoutAccessEntry } from "./channel-details-edit";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
-import { ACCESS_WORDS } from "./resource-access";
 import { useChannels, useUpdateChannel } from "./use-chat";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -65,7 +64,7 @@ export const ROLE_CHANNELS_WORDS = {
   added: (role: string, channel: string) => `${role} can see #${channel}`,
   removed: (role: string, channel: string) =>
     `${role} can no longer see #${channel}`,
-  failed: ACCESS_WORDS.cantSave,
+  failed: "Couldn't change the channel's permissions",
   /** A fresh read found the channel opened to everyone since the list was drawn. */
   nowOpen: (channel: string) => `#${channel} is open to everyone now`,
 } as const;

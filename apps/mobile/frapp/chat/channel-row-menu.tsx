@@ -65,7 +65,7 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
     case "arrange":
       return "handle";
     case "category-access":
-      return "lock";
+      return "permissions";
     case "delete":
     case "delete-category":
       return "delete";

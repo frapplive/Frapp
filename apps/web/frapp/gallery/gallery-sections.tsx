@@ -1722,7 +1722,7 @@ function useFileMenu(): {
       icon: "pin",
       onSelect: noop,
     },
-    { label: "Permissions", icon: "people", onSelect: noop },
+    { label: "Permissions", icon: "permissions", onSelect: noop },
     "separator",
     {
       label: "Delete",

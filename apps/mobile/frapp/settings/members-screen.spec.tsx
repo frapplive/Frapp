@@ -439,7 +439,7 @@ describe("the phone's Members and invites", () => {
     await draw(<MembersPageScreen view="fields" item="f1" />);
     await type("Name", "Home town");
     await type("Longest answer", "40");
-    await act(async () => control("Visible to", "onChange").onChange("exec"));
+    await act(async () => control("Permissions", "onChange").onChange("exec"));
     await act(async () => toggle("Required").props.onValueChange(true));
     expect(state.updateField.mock.calls.map(([sent]) => sent)).toEqual([
       { id: "f1", body: { label: "Home town" } },

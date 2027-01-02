@@ -1,1 +1,1 @@
-A file, folder, channel or set of minutes now has Permissions instead of Who can see.
+Who can see or read a channel, file, folder or set of minutes is now called Permissions.

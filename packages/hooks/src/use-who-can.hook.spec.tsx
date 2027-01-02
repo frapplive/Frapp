@@ -1,4 +1,4 @@
-/** A feature page's Who can rows while its roles are read (#9265). */
+/** A feature page's Permissions rows while its roles are read (#9265). */
 import { renderHook } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";

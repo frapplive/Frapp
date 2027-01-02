@@ -144,7 +144,7 @@ describe("member fields", () => {
       });
     });
 
-    it("says a failed Visible to or Sensitive in the same words", async () => {
+    it("says a failed Permissions or Sensitive in the same words", async () => {
       state.update.mockRejectedValue(nope);
       const controls = edit();
       await act(async () => controls.setVisibility("exec"));
