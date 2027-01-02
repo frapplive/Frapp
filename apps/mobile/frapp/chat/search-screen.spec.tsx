@@ -217,7 +217,7 @@ describe("a search inside a conversation on the phone", () => {
     search.answer = answer([hit("m1", "c1", "u2", "Dues are due Friday")]);
     const jumped: string[] = [];
     function Listener() {
-      useJumpRequests("c1", (id) => jumped.push(id), true);
+      useJumpRequests("c1", (id) => jumped.push(id), vi.fn(), true);
       return null;
     }
     await draw();

@@ -494,7 +494,8 @@ function Conversation({
   );
   // Each send takes the list to the newest first (`Timeline`'s `follow`).
   const [follow, setFollow] = useState(0);
-  // A GIF from the plus, and a forward that landed, go to the newest too.
+  // A GIF from the plus, a forward that landed, and a card a form pushed over
+  // this put here (`requestNewest`) go to the newest too.
   const followSend = useCallback(() => setFollow((count) => count + 1), []);
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   // What New message or Send in chat left for this box goes in once chat can
@@ -777,7 +778,7 @@ function Conversation({
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 
-  useJumpRequests(channel.id, jumping.jumpTo, focused);
+  useJumpRequests(channel.id, jumping.jumpTo, followSend, focused);
 
   // Today's "1 important message" (#4186), over the top of the messages
   // (#7871): rows count as seen only while this screen is in front and the

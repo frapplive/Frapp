@@ -69,6 +69,7 @@ import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePlusCreateContext } from "./plus-create-context";
 import { FindTimeScreen } from "./find-time-form";
+import { requestNewest } from "./jump-request";
 import { useScreenChannel } from "./screen-channel";
 
 /**
@@ -447,6 +448,7 @@ function ChatFormScreen({
       Sentry.captureException(result.cause, {
         tags: { plus_menu_form: "find_time" },
       });
+    if (result.ok) requestNewest(channelId);
     return result;
   };
   if (kind === "find_time") {
