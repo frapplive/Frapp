@@ -1,17 +1,17 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import {
   MINUTES_LIST_WORDS,
   RESOURCES_WORDS,
   isMinutesPlace,
+  minutesPlaceName,
   mayUploadDocuments,
   placeFromAddress,
   useBackworkLibrary,
   useMinutesList,
   useNowDate,
   usePlaceFiles,
-  useResourceFile,
   useResourceSearchLibrary,
   useResourcesData,
   type BackworkViewer,
@@ -27,13 +27,8 @@ import {
   resourcesHeaderShape,
   type ResourcesHeaderAction,
 } from "@repo/hooks/resources-page-model";
-import {
-  ONE_SHOT_ADDRESS_PARAMS,
-  WEB_ADDRESS_PARAMS,
-  availableNewActions,
-  type ShellAccess,
-} from "@repo/validation";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
@@ -50,32 +45,15 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
-import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
-import { FolderImportPane } from "./folder-import";
-import { NewMinutesPane } from "./new-minutes";
-import {
-  AccessFailedPane,
-  AccessWaitingPane,
-  FileAccessPane,
-  FolderAccessPane,
-} from "./resource-access";
-import { ResourceFile } from "./resource-file";
 import { useResourceMenu } from "./resource-menu";
-import {
-  MINUTES_PATH,
-  NEW_MINUTES_INTENT,
-  NEW_MINUTES_PATH,
-  folderPath,
-  importPath,
-  uploadPath,
-} from "./resource-paths";
-import { ResourceUploadPane } from "./resource-upload";
+import { NEW_MINUTES_PATH, uploadPath } from "./resource-paths";
 import { ResourcesBars, ResourcesFoundBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
+import { startsMinutes } from "./starts-minutes";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
@@ -83,10 +61,6 @@ const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
   "new-folder": "newFolder",
   "new-minutes": "minutes",
 };
-
-function startsMinutes(access: ShellAccess): boolean {
-  return availableNewActions(access).includes("newMinutes");
-}
 
 /**
  * Documents' half of Resources (`/documents`): Resources' own page, or a
@@ -100,13 +74,8 @@ function startsMinutes(access: ShellAccess): boolean {
  * Exec | Committees as the header's Filter. Both the filter and the search
  * are the page's own state, never the address.
  *
- * The pane turns into the job an address names: `?document=<id>` a file
- * (`resource-file.tsx`), `?panel=upload` Upload over the place,
- * `?panel=import` Import a folder, `?panel=drive` Drive's settings,
- * `?access=<id>` a folder's or a file's Permissions, and
- * `?type=minutes&new=minutes` New minutes, for whoever may do each.
- * `?type=minutes` alone stands in the Minutes folder, and New's `?new=1` is
- * replaced by Upload over the place.
+ * A file, and each form over a place (Upload, Permissions, New minutes), is a
+ * pane of its own (`shell/opens-as.ts`), so this page stays as it was left.
  *
  * Beside Upload, the header's actions (New folder, New minutes) draw as one
  * symbol button when there is one and the "..." when there are more, so no
@@ -137,16 +106,7 @@ export function LibraryPage({
       : undefined,
   );
   const { place } = files;
-  const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
-  const menu = useResourceMenu(data, place?.key ?? null, fileParam);
-  const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
-  const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
-  const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
-  // Its own read only for an id that is no folder's.
-  const accessFile = useResourceFile(
-    accessFolder ? "" : (accessParam ?? ""),
-    data.index,
-  );
+  const menu = useResourceMenu(data, { standingKey: place?.key });
   // Resources' own page: where the address leads once the library says, since
   // it may name a folder that isn't there yet (`?type=minutes`).
   const atTop = data.index
@@ -154,7 +114,7 @@ export function LibraryPage({
     : folderParam === null && typeParam === null;
   // Until the library is here, its own page draws the names this device kept.
   const index = data.index ?? (atTop ? data.still : null);
-  const unread = atTop && !fileParam ? data.unread : null;
+  const unread = atTop ? data.unread : null;
   useFailureToast(
     unread ? actionFailure(unread.error, RESOURCES_WORDS.cantLoad) : null,
     { track: "resources: read failed", retry: unread?.retry },
@@ -207,83 +167,8 @@ export function LibraryPage({
   );
 
   const mayUpload = mayUploadDocuments(data.viewer);
-  // New's Upload (`?new=1`): once the library has read, so the place it
-  // stands in is the one Upload opens over.
-  const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
-  const opensUpload = newIntent !== null && newIntent !== NEW_MINUTES_INTENT;
-  const uploadOver = place?.folder?.name ?? folderParam;
-  const upload = () => router.push(uploadPath(uploadOver));
-  const settled = !!data.index || data.failed;
-  useEffect(() => {
-    if (opensUpload && settled) router.replace(uploadPath(uploadOver));
-  }, [opensUpload, settled, uploadOver, router]);
-  if (fileParam) {
-    return <ResourceFile id={fileParam} data={data} menu={menu} />;
-  }
-
-  // New minutes (#7713): `new` is a one-shot mark, so leaving replaces the
-  // address, and Back never opens the form again.
-  if (newIntent === NEW_MINUTES_INTENT && mayStartMinutes) {
-    return <NewMinutesPane onBack={() => router.replace(MINUTES_PATH)} />;
-  }
-
-  // Back from Upload or Permissions: the place it was opened over.
-  const backToPlace = () => router.push(folderPath(folderParam));
-  // Upload opens for whoever may add a file anywhere: Upload documents, or
-  // Can edit in a folder (Upload here). It waits for the library, so the
-  // folder it stood in is the one it opens on.
-  const mayAddSomewhere =
-    mayUpload ||
-    (!chatOnly && (data.folderRows ?? []).some((row) => row.my_can_add));
-  if (panelParam === "upload" && mayAddSomewhere && data.index) {
-    return (
-      <ResourceUploadPane
-        data={data}
-        folder={place?.folder?.name ?? null}
-        onBack={backToPlace}
-        onImportFolder={
-          mayUpload
-            ? () => router.push(importPath(place?.folder?.name ?? folderParam))
-            : undefined
-        }
-      />
-    );
-  }
-  // Import a folder (#7900 row 6), for whoever may upload documents: from
-  // Upload's Import a folder, or today's `?panel=import`.
-  if (panelParam === "import" && mayUpload && data.index) {
-    return <FolderImportPane data={data} onBack={backToPlace} />;
-  }
-  // Drive's settings, for whoever manages the documents (3C13, #7505): the
-  // Drive symbol's Drive settings for one without Settings' Resources page.
-  if (panelParam === "drive" && data.viewer.manages) {
-    return <DrivePane onBack={backToPlace} />;
-  }
-  if (accessParam && data.index) {
-    if (accessFolder && accessFolder.my_level === "manage") {
-      return (
-        <FolderAccessPane
-          folder={accessFolder}
-          data={data}
-          onBack={backToPlace}
-        />
-      );
-    }
-    if (accessFile.doc) {
-      return <FileAccessPane doc={accessFile.doc} onBack={backToPlace} />;
-    }
-    if (accessFile.failed) {
-      return (
-        <AccessFailedPane failed={accessFile.failed} onBack={backToPlace} />
-      );
-    }
-    // A folder just made (New folder opens its access straight away) isn't
-    // in the list until the folders' re-read lands: wait for it, as the
-    // phone's access screen does, rather than say there is no such folder.
-    if (accessFile.waiting || data.retrying) {
-      return <AccessWaitingPane onBack={backToPlace} />;
-    }
-  }
+  const upload = () =>
+    router.push(uploadPath(place?.folder?.name ?? folderParam));
 
   let body;
   if (data.failed && !index) {
@@ -453,6 +338,8 @@ export function LibraryPage({
     <Pane>
       <PaneHeader
         title={page.title}
+        // A file's arrow goes back to the folder it was in, by its name.
+        name={place ? minutesPlaceName(place) : page.title}
         filter={
           minutesList && minutesList.total > 0 ? (
             <FilterButton count={minutesFilter === "all" ? 0 : 1}>
@@ -476,7 +363,6 @@ export function LibraryPage({
             />
           ) : undefined
         }
-        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody keep={`resources:${placeAddress}`}>
         <ReadOnlyRow />

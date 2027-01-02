@@ -165,6 +165,12 @@ describe("parseFrappAppLink", () => {
     expect(
       parseFrappAppLink("https://app.frapp.live/documents?document=d1"),
     ).toEqual({ kind: "document", document_id: "d1" });
+    // A Backwork file is no document.
+    expect(
+      parseFrappAppLink(
+        "https://app.frapp.live/documents?view=backwork&document=b1",
+      ),
+    ).toBeNull();
     expect(
       parseFrappAppLink(
         "https://app.staging.frapp.live/events?event=e1",

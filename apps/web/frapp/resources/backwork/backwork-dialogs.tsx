@@ -91,10 +91,12 @@ export function DeleteBackworkDialog({
   row,
   hold,
   onClose,
+  onDeleted,
 }: {
   row: LibraryRow | null;
   hold: string | null;
   onClose: () => void;
+  onDeleted?: () => void;
 }) {
   const remove = useDeleteBackworkResource();
   return (
@@ -123,6 +125,7 @@ export function DeleteBackworkDialog({
                 onSuccess: () => {
                   toast({ line: BACKWORK_WORDS.deleted });
                   onClose();
+                  onDeleted?.();
                 },
                 onError: (error) =>
                   errorToast({

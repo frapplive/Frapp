@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openedFrom } from "@/tests/opened-from";
 import {
   RESOURCES_WORDS,
   buildResourceIndex,
@@ -23,16 +22,17 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { useKeptMemory } from "@repo/hooks/kept-view";
-import { FOUND_FILE_KEY } from "../shell/place-address";
-import { ShellWideProvider, useShellWideState } from "../shell/shell-wide";
+import { landsAs, opened, paneKeyOf } from "../shell/screen";
+import { PaneKeyContext, ScreenContext } from "../shell/use-address";
 import { FileDidntArrive } from "../ui/pdf-pieces";
-import { ResourcesPage } from "./resources-page";
+import { FileRecord } from "./resource-file";
+import { FOUND_FILE_KEY } from "./resource-paths";
 
 /**
  * The file viewer (3C7, #7299; boards R4File, R4FileWide): a file opened by
  * its address, its 56 row, the floating control, a PDF fetched once
- * however it is zoomed, a photo, a file that can't be previewed, and the
- * ways in and out.
+ * however it is zoomed, a photo, and a file that can't be previewed. The
+ * ways in and out are `resources-moves.spec.tsx`'s.
  */
 
 const state = vi.hoisted(() => ({
@@ -214,17 +214,21 @@ function open(id: string) {
   state.params = new URLSearchParams(`document=${id}`);
 }
 
-/** The page drawn in the shell's switch for Full width, as the shell reads it. */
-function WideProbe() {
-  return <span data-testid="wide">{String(useShellWideState())}</span>;
-}
+const draw = () => render(<FileRecord />);
 
-function draw() {
+/** The same, over the page at `address`, where the file was pressed. */
+function drawOver(address: string) {
+  const over = opened(
+    landsAs(address),
+    null,
+    `/documents?${state.params.toString()}`,
+  )!.to;
   return render(
-    <ShellWideProvider>
-      <ResourcesPage />
-      <WideProbe />
-    </ShellWideProvider>,
+    <ScreenContext value={over}>
+      <PaneKeyContext value={paneKeyOf(over)}>
+        <FileRecord />
+      </PaneKeyContext>
+    </ScreenContext>,
   );
 }
 
@@ -275,7 +279,7 @@ afterEach(() => {
 });
 
 describe("opening a file by its address", () => {
-  it("draws the 56 row: Back to its folder, the name and the Drive mark (R4File)", async () => {
+  it("draws the 56 row: its name and the Drive mark (R4File)", async () => {
     open("d-letters");
     draw();
     const title = screen.getByRole("heading", { level: 1 });
@@ -284,19 +288,6 @@ describe("opening a file by its address", () => {
       within(title).getByRole("img", { name: "From Google Drive" }),
     ).toBeInTheDocument();
     await screen.findByText(`Page 1 of ${PAGES}`);
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to House" }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
-  });
-
-  it("goes back to the page that opened it, and names it (#8669)", async () => {
-    openedFrom("document=d-letters", "/chat?channel=c1");
-    open("d-letters");
-    draw();
-    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
-    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   const menuOf = async (name: string) => {
@@ -369,11 +360,7 @@ describe("opening a file by its address", () => {
       expect(name()).toBeDisabled();
 
       state.data = data();
-      rerender(
-        <ShellWideProvider>
-          <ResourcesPage />
-        </ShellWideProvider>,
-      );
+      rerender(<FileRecord />);
       expect(name()).toBeEnabled();
       // The list arriving never starts the file over.
       expect(pdf.openPdf).toHaveBeenCalledTimes(1);
@@ -456,7 +443,7 @@ describe("opening a file by its address", () => {
     open("d-minutes");
     draw();
     // Where Resources' rows open them: the meeting's page.
-    expect(state.replace).toHaveBeenCalledWith("/events?event=event-1");
+    expect(state.replace).toHaveBeenCalledWith("/meetings/meeting-1");
   });
 });
 
@@ -474,7 +461,7 @@ describe("a PDF", () => {
     expect(pdf.loadPdfJs).not.toHaveBeenCalled();
   });
 
-  it("is fetched once, however it is zoomed, fitted or widened", async () => {
+  it("is fetched once, however it is zoomed or fitted", async () => {
     open("d-bylaws");
     draw();
     const controls = await screen.findByRole("toolbar", {
@@ -497,9 +484,6 @@ describe("a PDF", () => {
     );
     await user.click(
       within(controls).getByRole("button", { name: "Fit to width" }),
-    );
-    await user.click(
-      within(controls).getByRole("button", { name: "Use the full width" }),
     );
 
     expect(pdf.openPdf).toHaveBeenCalledTimes(1);
@@ -558,32 +542,6 @@ describe("a PDF", () => {
     expect(
       within(controls).getByRole("button", { name: "Fit" }),
     ).toBeInTheDocument();
-  });
-
-  it("gives the file the window with Full width, and the window back on leaving", async () => {
-    open("d-bylaws");
-    const view = draw();
-    const controls = await screen.findByRole("toolbar", {
-      name: "Page and zoom",
-    });
-    expect(screen.getByTestId("wide")).toHaveTextContent("false");
-    await userEvent.click(
-      within(controls).getByRole("button", { name: "Use the full width" }),
-    );
-    expect(screen.getByTestId("wide")).toHaveTextContent("true");
-    expect(
-      within(controls).getByRole("button", { name: "Leave full width" }),
-    ).toHaveAttribute("aria-pressed", "true");
-
-    // Back in the folder: the sidebar comes back.
-    state.params = new URLSearchParams("folder=House");
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-        <WideProbe />
-      </ShellWideProvider>,
-    );
-    expect(screen.getByTestId("wide")).toHaveTextContent("false");
   });
 
   it("names each page for a screen reader", async () => {
@@ -827,9 +785,8 @@ describe("the record of a file opened", () => {
     ["/documents?view=backwork", "backwork"],
     ["/members", "link"],
   ])("says it was opened from %s", async (address, from) => {
-    openedFrom("document=d-bylaws", address);
     open("d-bylaws");
-    draw();
+    drawOver(address);
     await waitFor(() =>
       expect(recorded()).toEqual([
         expect.objectContaining({ outcome: "shown", from }),
@@ -838,11 +795,10 @@ describe("the record of a file opened", () => {
   });
 
   it("says it was opened from Search, over whatever page that was", async () => {
-    openedFrom("document=d-bylaws", "/chat?channel=c1");
     const { result } = renderHook(() => useKeptMemory());
     act(() => result.current.write(FOUND_FILE_KEY, "d-bylaws"));
     open("d-bylaws");
-    draw();
+    drawOver("/chat?channel=c1");
     await waitFor(() =>
       expect(recorded()).toEqual([
         expect.objectContaining({ outcome: "shown", from: "find" }),
@@ -928,11 +884,7 @@ describe("a Word, Excel or PowerPoint file", () => {
     expect(state.queried.every((query) => !query.enabled)).toBe(true);
 
     state.preview = { state: "ready", url: "https://storage/copy" };
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-      </ShellWideProvider>,
-    );
+    view.rerender(<FileRecord />);
     expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
     expect(pdf.openPdf.mock.calls[0]![0]).toBe("https://storage/copy");
     await waitFor(() =>
@@ -948,7 +900,7 @@ describe("a Word, Excel or PowerPoint file", () => {
       state.preview = { state: "ready", url: "https://storage/copy" };
     });
     open("d-sheet");
-    draw();
+    const view = draw();
     expect(screen.getByText("The file didn't load")).toBeInTheDocument();
     // The file itself is still there to be had.
     expect(
@@ -958,6 +910,8 @@ describe("a Word, Excel or PowerPoint file", () => {
       screen.getByRole("button", { name: "Download" }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    // The copy's read says so itself; this stand-in only when asked again.
+    view.rerender(<FileRecord />);
     expect(await screen.findByText(`Page 1 of ${PAGES}`)).toBeInTheDocument();
   });
 
@@ -969,11 +923,7 @@ describe("a Word, Excel or PowerPoint file", () => {
     now.mockReturnValue(14_000);
     state.preview = { state: "ready", url: "https://storage/copy" };
     pdf.openPdf.mockRejectedValueOnce(new FileDidntArrive());
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-      </ShellWideProvider>,
-    );
+    view.rerender(<FileRecord />);
     await screen.findByText("The file didn't load");
     expect(recorded()).toEqual([
       expect.objectContaining({ outcome: "failed", ms: 4_000 }),
@@ -1187,82 +1137,24 @@ describe("following the reader", () => {
   });
 });
 
-describe("moving between files", () => {
-  it("opens the other file's pages on Back, never keeping the last one's", async () => {
-    state.links = {
-      "d-bylaws": "https://storage/bylaws",
-      "d-letters": "https://storage/letters",
-    };
-    open("d-bylaws");
-    const view = draw();
-    await screen.findByText(`Page 1 of ${PAGES}`);
-    state.params = new URLSearchParams("document=d-letters");
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-        <WideProbe />
-      </ShellWideProvider>,
-    );
-    await waitFor(() =>
-      expect(pdf.openPdf).toHaveBeenLastCalledWith(
-        "https://storage/letters",
-        expect.anything(),
-      ),
-    );
-    state.params = new URLSearchParams("document=d-bylaws");
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-        <WideProbe />
-      </ShellWideProvider>,
-    );
-    await waitFor(() =>
-      expect(pdf.openPdf).toHaveBeenLastCalledWith(
-        "https://storage/bylaws",
-        expect.anything(),
-      ),
-    );
-    expect(
-      await screen.findByRole("img", { name: `Bylaws, page 1 of ${PAGES}` }),
-    ).toBeInTheDocument();
-  });
-
+describe("a file that changes while it is open", () => {
   it("keeps a photo, and its zoom, when its link is renewed", async () => {
     state.links = { "d-photo": "https://storage/photo-1" };
     open("d-photo");
     const view = draw();
     const controls = screen.getByRole("toolbar", { name: "Page and zoom" });
     await userEvent.click(
-      within(controls).getByRole("button", { name: "Use the full width" }),
+      within(controls).getByRole("button", { name: "Zoom in" }),
     );
     state.links = { "d-photo": "https://storage/photo-2" };
-    view.rerender(
-      <ShellWideProvider>
-        <ResourcesPage />
-        <WideProbe />
-      </ShellWideProvider>,
-    );
+    view.rerender(<FileRecord />);
     expect(screen.getByRole("img", { name: "House photo" })).toHaveAttribute(
       "src",
       "https://storage/photo-1",
     );
-    expect(screen.getByTestId("wide")).toHaveTextContent("true");
-  });
-
-  it("goes back to the file's folder once it is deleted from its own menu", async () => {
-    open("d-bylaws");
-    draw();
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Bylaws" }),
-    );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Delete",
-      }),
-    );
-    expect(state.deleteFile).toHaveBeenCalledWith("d-bylaws");
-    expect(state.replace).toHaveBeenCalledWith("/documents?folder=House");
+    expect(
+      within(controls).getByRole("button", { name: "110%, Back to fit" }),
+    ).toBeInTheDocument();
   });
 
   it("names an image it can't draw as a file, not a photo", () => {

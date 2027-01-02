@@ -242,7 +242,7 @@ export function ResourcesPlaceList({
           doc={doc}
           showDrive
           entries={menu.fileEntries(index, doc)}
-          onOpen={() => menu.openFile(doc)}
+          href={menu.fileHref(doc)}
         />
       ))}
     </Group>

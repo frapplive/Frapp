@@ -42,7 +42,6 @@ import {
   useShellPanelView,
 } from "./shell-panel";
 import { FrappLoading } from "./system-pages";
-import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
 import { KeepFrame } from "./keep-frame";
@@ -64,8 +63,8 @@ const reloadForRing = () => reloadFor("ring");
  * `useChapterAccent`, the hook the phone's provider reads.
  *
  * The shell follows the window's width (`useWindowForm`): under the second
- * fold the sidebar becomes its rail, as it does while a file has the whole
- * window (`shell-wide.tsx`). What a page does with its own columns
+ * fold the sidebar becomes its rail, as it does while a page has the whole
+ * window (`screen.ts`). What a page does with its own columns
  * under the first fold is the page's to do; `useWindowForm` is exported
  * for it. Nothing in the shell ever slides over a page.
  *
@@ -97,9 +96,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
           <AskHost>
             <ShellPanelProvider>
               <AwayHostProvider>
-                <ShellWideProvider>
-                  <ShellBody>{children}</ShellBody>
-                </ShellWideProvider>
+                <ShellBody>{children}</ShellBody>
               </AwayHostProvider>
             </ShellPanelProvider>
           </AskHost>
@@ -119,7 +116,7 @@ function ShellBody({ children }: { children: ReactNode }) {
   const go = useGoToConversation();
   const form = useWindowForm();
   // What has the whole window (R4FileWide) folds the sidebar to its rail.
-  const wide = useShellWideState() || underWindow(screen).size === "full";
+  const wide = underWindow(screen).size === "full";
   const page = shellPageFor(partsOf(screen.address).pathname);
   const checked = useGateOpen();
   const [finding, setFinding] = useState(false);

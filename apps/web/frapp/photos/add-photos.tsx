@@ -39,7 +39,7 @@ import {
 } from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { PaneBody } from "../ui/pane";
+import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "@repo/ui/web/picker";
 import { Choice } from "@repo/ui/web/segments";
@@ -76,8 +76,8 @@ let uploadKeys = 0;
 
 /**
  * Add photos (`spec/behavior/photos.md` § Screens; P3HAlbum's main action):
- * the album's pane turned to the add flow (`&panel=add`), its back crumb
- * going back to the album, since it holds a growing grid.
+ * a pane in the album's place (`&panel=add`), with an arrow back to the
+ * album, since it holds a growing grid.
  * Two sources, as GroupMe's album and Google Photos' shared album offer
  * them: **Upload** (several at once, or dropped onto the pane) and
  * **Channel** (one of the channels the member reads, a locked one with its
@@ -95,7 +95,6 @@ export function AddPhotosPane({
   albumId,
   onBack,
   onDone,
-  onClose,
 }: {
   albumTitle: string;
   albumId: string;
@@ -103,7 +102,6 @@ export function AddPhotosPane({
   onBack: () => void;
   /** Added: back to the album, which now holds them. */
   onDone: () => void;
-  onClose?: () => void;
 }) {
   const [source, setSource] = useState<Source>("upload");
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
@@ -228,7 +226,7 @@ export function AddPhotosPane({
   });
 
   return (
-    <>
+    <Pane aria-label={PHOTOS_COPY.addPhotos}>
       <PaneHeader
         title={PHOTOS_COPY.addPhotos}
         back={{ to: albumTitle, onBack }}
@@ -242,7 +240,6 @@ export function AddPhotosPane({
             onClick={() => void commit()}
           />
         }
-        onClose={onClose}
       />
       <PaneBody
         aria-busy={busy || undefined}
@@ -295,7 +292,7 @@ export function AddPhotosPane({
           )}
         </div>
       </PaneBody>
-    </>
+    </Pane>
   );
 }
 

@@ -389,6 +389,17 @@ export function documentWebHref(documentId: string): string {
   return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(documentId)}`;
 }
 
+/** `/documents?view=backwork` is Backwork, inside Resources. */
+export const DOCUMENTS_VIEW_PARAM = "view";
+export const BACKWORK_VIEW = "backwork";
+/**
+ * A Backwork file on the web: `/documents?view=backwork&document=<id>`. The
+ * view comes first, and says the id is no document's.
+ */
+export function backworkFileWebHref(resourceId: string): string {
+  return `${DOCUMENT_LINK_PATH}?${DOCUMENTS_VIEW_PARAM}=${BACKWORK_VIEW}&${DOCUMENT_LINK_PARAM}=${encodeURIComponent(resourceId)}`;
+}
+
 /** `/events?event=<id>` opens that event's sheet on the web. */
 export const EVENT_LINK_PATH = "/events";
 export const EVENT_LINK_PARAM = "event";
@@ -486,7 +497,11 @@ export function parseFrappAppLink(
     appLinkParams(href, all, path)?.get(name)?.trim() || null;
 
   const documentId = param(DOCUMENT_LINK_PATH, DOCUMENT_LINK_PARAM);
-  if (documentId) return { kind: "document", document_id: documentId };
+  // A Backwork file is no document, so its address stays a web link.
+  const inBackwork =
+    param(DOCUMENT_LINK_PATH, DOCUMENTS_VIEW_PARAM) === BACKWORK_VIEW;
+  if (documentId && !inBackwork)
+    return { kind: "document", document_id: documentId };
 
   const eventId = param(EVENT_LINK_PATH, EVENT_LINK_PARAM);
   if (eventId) return { kind: "event", event_id: eventId };

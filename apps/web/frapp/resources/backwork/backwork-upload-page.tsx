@@ -41,12 +41,13 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { usePaidWriteHold } from "../../chat/chapter-modules";
 import { shellPage } from "../../shell/pages";
 import { useShellAccess } from "../../shell/use-shell-access";
-import { useWindowForm } from "../../shell/use-window-form";
+import { useAddress } from "../../shell/use-address";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Face } from "@repo/ui/web/face";
 import { TextField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { useOwnPane } from "../../ui/pane-frame";
 import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";
 import { Picker } from "@repo/ui/web/picker";
@@ -62,7 +63,6 @@ import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
-import { useRouter } from "@repo/ui/web/page-move";
 
 type Item = QueueItem<Prepared, Submission>;
 
@@ -98,9 +98,10 @@ export function BackworkUploadPage() {
   const { access } = useShellAccess();
   const permissionsRead = useMyPermissions();
   const viewer = backworkViewer(access.permissions);
-  const router = useRouter();
+  const { closeTo } = useAddress();
   const page = shellPage(BACKWORK_UPLOAD_PATH);
-  const back = () => router.push(BACKWORK_VIEW_PATH);
+  // Backwork whole, not over this page.
+  const back = () => closeTo(BACKWORK_VIEW_PATH);
 
   let body: ReactNode = null;
   if (!chapterId) body = <EmptyLine line={W.noChapter} />;
@@ -168,7 +169,6 @@ function UploadWorkspace({
     }
     ws.addCollected(pdfs);
   };
-  const single = useWindowForm() !== "wide";
   // A saved draft opened beside the list, by id so it follows the cache.
   const [openId, setOpenId] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -247,6 +247,13 @@ function UploadWorkspace({
     </>
   );
 
+  const describing = review.checking
+    ? null
+    : selecting && selected.length > 0
+      ? "selected"
+      : (opened?.id ?? (ws.current ? "document" : null));
+  // With no room beside it, the side's content joins the list's own pane.
+  const single = useOwnPane(describing) !== "beside";
   const side = review.checking ? null : selecting && selected.length > 0 ? (
     <SelectedPane
       review={review}

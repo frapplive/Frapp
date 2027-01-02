@@ -17,6 +17,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { type SymbolName } from "@repo/ui/web/symbol";
+import { useAddress } from "../../shell/use-address";
 import { MenuRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
@@ -26,6 +27,7 @@ import {
   type DeleteTarget,
   type TaxonomyTarget,
 } from "./backwork-dialogs";
+import { BACKWORK_VIEW_PATH } from "./backwork-paths";
 
 type Open =
   | { kind: "rename"; target: TaxonomyTarget }
@@ -47,12 +49,11 @@ type Open =
  */
 export function BackworkCleanupPane({
   hold,
-  onBack,
 }: {
   /** Why a paid write can't be made right now, or null. */
   hold: string | null;
-  onBack: () => void;
 }) {
+  const { closeTo } = useAddress();
   const library = useBackworkLibrary(true);
   const { rows, departments, professors, courses } = library;
   const lists = useMemo(
@@ -198,7 +199,10 @@ export function BackworkCleanupPane({
     <Pane aria-label={BACKWORK_WORDS.cleanUp}>
       <PaneHeader
         title={BACKWORK_WORDS.cleanUpTitle}
-        back={{ to: BACKWORK_WORDS.backToBackwork, onBack }}
+        back={{
+          to: BACKWORK_WORDS.backToBackwork,
+          onBack: () => closeTo(BACKWORK_VIEW_PATH),
+        }}
         compact
       />
       <PaneBody className="fr:gap-4">{body}</PaneBody>

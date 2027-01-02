@@ -3,8 +3,8 @@
 import { useState } from "react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
-  RESOURCES_WORDS,
   useDriveSettings,
+  useResourcesData,
 } from "@repo/hooks";
 import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -19,7 +19,9 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
 import { ConnectDriveDialog } from "./drive-connect";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
 import { accessPath } from "./resource-paths";
+import { useDocumentsOpen } from "./resources-open";
 
 const tell = tellAs("drive-settings: line");
 
@@ -31,7 +33,7 @@ const tell = tellAs("drive-settings: line");
  * a rare action is never a loud button on the page).
  *
  * Drawn in Settings › Chapter › Resources (`settings/resources-page.tsx`,
- * `?view=drive`) and over Resources (`?panel=drive`, `DrivePane`) for a
+ * `?view=drive`) and over Resources (`?panel=drive`, `DriveRecord`) for a
  * Documents officer without the chapter's config permissions. Its
  * Permissions row opens the connected folder's own (3C9), the
  * place today's page set it too. The phone's twin is
@@ -167,15 +169,22 @@ export function DriveSettingsView() {
   );
 }
 
-/** Drive's settings in place of the Resources pane (`?panel=drive`). */
-export function DrivePane({ onBack }: { onBack: () => void }) {
+/** Drive's settings over Resources (`?panel=drive`), for whoever manages the documents. */
+export function DriveRecord() {
+  return useDocumentsOpen() ? (
+    <OpenDrive />
+  ) : (
+    <OpeningForm heading={WORDS.title} />
+  );
+}
+
+function OpenDrive() {
+  const { manages } = useResourcesData().viewer;
+  useLeaveUnopened(!manages);
+  if (!manages) return <OpeningForm heading={WORDS.title} />;
   return (
     <Pane aria-label={WORDS.title}>
-      <PaneHeader
-        title={WORDS.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
-        compact
-      />
+      <PaneHeader title={WORDS.title} compact />
       <PaneBody className="fr:gap-4">
         <DriveSettingsView />
       </PaneBody>

@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAlbumReadTo, type AlbumPhoto, type AlbumRead } from "@repo/hooks";
 import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import { useSearchParams } from "@repo/ui/web/page-move";
+import { useAddress } from "../shell/use-address";
 import { cn } from "../ui/cn";
 import { useCopyImage } from "../ui/copy-image";
+import { usePaneFrame } from "../ui/pane-frame";
 import { PhotoViewer, type WebViewerPhoto } from "@repo/ui/web/photo-viewer";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { PHOTO_CORNER_CLASS } from "./album-image";
@@ -15,32 +18,52 @@ export const ALBUM_TILE_ATTRIBUTE = "data-album-photo";
 /** How many photos past the one shown are read, so the next is there. */
 const READ_AHEAD = 10;
 
+/** The open photo's id, in the album's address. */
+const PHOTO_PARAM = "photo";
+
 /**
- * Which photo is open, by its place in the album. It is followed by its id,
- * because the album can be read again under it: a channel's reads newest
- * first, so a photo posted since moves every other one down, and one that is
- * no longer there closes. One stepped to before it was read has only its
- * place until it is.
+ * Which photo is open, by its place in the album. The address holds it, so
+ * Back closes the photo and not the album. It is followed by its id, because
+ * the album can be read again under it: a channel's reads newest first, so a
+ * photo posted since moves every other one down, and one that is no longer
+ * there closes. One stepped to before it was read has only its place until
+ * it is.
  */
 export function useOpenPhoto(photos: readonly AlbumPhoto[] | undefined): {
   index: number | null;
   show: (index: number) => void;
   close: () => void;
 } {
-  const [open, setOpen] = useState<{ at: number; id: string | null } | null>(
-    null,
-  );
-  const placed = (at: number) => ({ at, id: photos?.[at]?.id ?? null });
-  if (open && photos) {
-    const at =
-      open.id === null ? open.at : photos.findIndex(({ id }) => id === open.id);
-    const now = at < 0 ? null : placed(at);
-    if (now?.at !== open.at || now.id !== open.id) setOpen(now);
-  }
+  const { push, replace, close } = useAddress();
+  const shown = useSearchParams().get(PHOTO_PARAM);
+  const [coming, setComing] = useState<number | null>(null);
+  const came = coming === null ? undefined : photos?.[coming]?.id;
+  if (coming !== null && (shown === null || shown === came)) setComing(null);
+
+  const at =
+    shown === null
+      ? -1
+      : (coming ?? photos?.findIndex(({ id }) => id === shown) ?? -1);
+  const gone = shown !== null && photos !== undefined && at === -1;
+  useEffect(() => {
+    if (gone) replace({ [PHOTO_PARAM]: null });
+    else if (came) replace({ [PHOTO_PARAM]: came });
+  }, [gone, came, replace]);
+
+  // Something opened meanwhile (a notification) is never under the photo.
+  const frame = usePaneFrame();
+  const covered =
+    !!frame && (frame.taken || frame.aside || frame.spot === "hidden");
   return {
-    index: open?.at ?? null,
-    show: (index) => setOpen(placed(index)),
-    close: () => setOpen(null),
+    index: at === -1 || covered ? null : at,
+    show: (index) => {
+      const id = photos?.[index]?.id;
+      setComing(id ? null : index);
+      if (!id) return;
+      if (shown === null) push({ [PHOTO_PARAM]: id });
+      else replace({ [PHOTO_PARAM]: id });
+    },
+    close: () => close([PHOTO_PARAM]),
   };
 }
 

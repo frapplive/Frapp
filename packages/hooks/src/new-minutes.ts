@@ -53,8 +53,6 @@ export const NEW_MINUTES_WORDS = {
   showOlder: "Show older",
   loading: "Loading meetings",
   cantLoad: "Meetings didn't load",
-  /** Back goes to the Minutes folder it opened over. */
-  backTo: "Minutes",
 } as const;
 
 /** One meeting in the list. */

@@ -72,6 +72,29 @@ const meeting = record(() =>
 const resources = view(() =>
   import("../resources/resources-page").then((page) => page.ResourcesPage),
 );
+const file = record(() =>
+  import("../resources/resource-file").then((page) => page.FileRecord),
+);
+const backworkFile = record(() =>
+  import("../resources/backwork/backwork-file-record").then(
+    (page) => page.BackworkFileRecord,
+  ),
+);
+const permissions = record(() =>
+  import("../resources/resource-access").then((page) => page.PermissionsRecord),
+);
+const upload = record(() =>
+  import("../resources/resource-upload").then((page) => page.UploadRecord),
+);
+const importFolder = record(() =>
+  import("../resources/folder-import").then((page) => page.ImportRecord),
+);
+const driveSettings = record(() =>
+  import("../resources/drive-settings").then((page) => page.DriveRecord),
+);
+const newMinutes = record(() =>
+  import("../resources/new-minutes").then((page) => page.NewMinutesRecord),
+);
 const backworkUpload = view(() =>
   import("../resources/backwork/backwork-upload-page").then(
     (page) => page.BackworkUploadPage,
@@ -163,12 +186,13 @@ const RECORDS: Readonly<
   minutes: drawnBy(meeting),
   transcript: drawnBy(meeting),
   "edit-minutes": drawnBy(calendarRecord),
-  file: drawnBy(resources),
-  permissions: drawnBy(resources),
-  upload: drawnBy(resources),
-  "import-folder": drawnBy(resources),
-  "drive-settings": drawnBy(resources),
-  "new-minutes": drawnBy(resources),
+  file: drawnBy(file),
+  "backwork-file": drawnBy(backworkFile),
+  permissions: drawnBy(permissions),
+  upload: drawnBy(upload),
+  "import-folder": drawnBy(importFolder),
+  "drive-settings": drawnBy(driveSettings),
+  "new-minutes": drawnBy(newMinutes),
   profile: {
     warm: directory.warm,
     draw: () => <directory.Draw own />,

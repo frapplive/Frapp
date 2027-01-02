@@ -1,4 +1,4 @@
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { BACKWORK_VIEW, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../../shell/pages";
 
 /**
@@ -6,8 +6,6 @@ import { PLACE_PATHS } from "../../shell/pages";
  * `&class=MATH 2010` for one class. The old `/backwork` is sent there
  * (`flip-map.js`). Bulk upload keeps its address.
  */
-export const BACKWORK_VIEW = "backwork";
-
 export const BACKWORK_VIEW_PATH = `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.view}=${BACKWORK_VIEW}`;
 
 /** One class, by its key (`backworkClassKey`). */
