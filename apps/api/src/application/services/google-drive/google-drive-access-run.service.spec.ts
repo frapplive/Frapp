@@ -42,6 +42,8 @@ class FakeDrive {
   readonly ids = new Map<string, string>();
   refuses: (change: string) => GoogleDriveApiError | null = () => null;
   limitsIgnored = new Set<string>();
+  /** Folders Frapp is only a Viewer on. */
+  viewOnly = new Set<string>();
   facts: Partial<GoogleDriveFolderAccess> = {};
   /** Runs before each change, as someone else would act meanwhile. */
   before: (change: string) => void = () => undefined;
@@ -132,11 +134,11 @@ class FakeDrive {
         }
         return {
           limited: folder.limited,
-          canShare: true,
+          canShare: !this.viewOnly.has(id),
           canLimit: true,
           inSharedDrive: false,
           trashed: false,
-          entries,
+          entries: this.viewOnly.has(id) ? [] : entries,
           ...this.facts,
         };
       }),
@@ -225,6 +227,7 @@ class FakeAccess {
       findFolders: async () =>
         [...this.folders.values()].map((each) => structuredClone(each)),
       saveFolder: async (folder) => {
+        if (!this.row) throw new Error('violates foreign key constraint');
         this.folders.set(folder.drive_folder_id, structuredClone(folder));
       },
       deleteFolder: async (_chapter, id) => {
@@ -367,6 +370,22 @@ describe('GoogleDriveAccessRunService', () => {
     expect(drive.reads).toEqual([]);
   });
 
+  it('keeps Frapp in a folder it only reached by the link', async () => {
+    drive = new FakeDrive()
+      .add('top', null, { link: 'writer' })
+      .add('finance', 'top', {});
+    api = drive.api();
+    connect();
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(drive.changes[0]).toBe(`give top ${FRAPP} writer`);
+    expect(drive.opens('top')).toEqual({
+      'ann@gmail.com': 'reader',
+      'tom@gmail.com': 'writer',
+    });
+  });
+
   it('puts right what someone changed by hand in Drive at the next check', async () => {
     await run();
     drive.folders.get('finance')!.on.set('anyoneWithLink', {
@@ -472,6 +491,20 @@ describe('GoogleDriveAccessRunService', () => {
     expect(access.row!.lease_token).toBe('theirs');
   });
 
+  it('stops without a word when it is turned off while a change goes out', async () => {
+    const error = jest
+      .spyOn(service['logger'], 'error')
+      .mockImplementation(() => undefined);
+    drive.before = () => {
+      access.row = null;
+    };
+
+    await expect(run()).resolves.toBe('lost');
+
+    expect(drive.changes).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it('gives the chapter back after the change it is making when the server stops', async () => {
     drive.before = () => service.stop();
 
@@ -517,6 +550,23 @@ describe('GoogleDriveAccessRunService', () => {
     drive.refuses = () => null;
     later(24 * 60);
     await expect(run()).resolves.toBe('done');
+    expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
+  });
+
+  it('asks Google again about an address confirmed meanwhile', async () => {
+    access.accounts.set('tom@gmail.com', {
+      chapter_id: 'chapter',
+      email: 'tom@gmail.com',
+      permission_id: null,
+      refused_at: START.toISOString(),
+    });
+    drive.before = () => {
+      if (!access.accounts.delete('tom@gmail.com')) return;
+      access.touch();
+    };
+
+    await expect(run()).resolves.toBe('done');
+
     expect(drive.opens('finance')).toEqual({ 'tom@gmail.com': 'writer' });
   });
 
@@ -637,6 +687,19 @@ describe('GoogleDriveAccessRunService', () => {
     await expect(run()).resolves.toBe('done');
 
     expect(drive.opens('finance')).toEqual({});
+  });
+
+  it('lets go of a folder moved to where Frapp can’t change it', async () => {
+    await run();
+    drive.folders.get('finance')!.parent = null;
+    drive.viewOnly.add('finance');
+    inputs = { ...inputs, documents: [inputs.documents[0]] };
+    later(60);
+
+    await expect(run()).resolves.toBe('done');
+
+    expect(access.folders.has('finance')).toBe(false);
+    expect(access.row).toMatchObject({ problem: null, due_at: null });
   });
 
   it('never limits a folder it was just taken off', async () => {

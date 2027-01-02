@@ -205,6 +205,23 @@ describe('SupabaseChapterDriveAccessRepository — tenant scope', () => {
     expect(harness.rows('chapter_drive_access_accounts')).toHaveLength(1);
   });
 
+  it('reads every Google account, past the rows one answer holds', async () => {
+    const data = ['a', 'b', 'b', 'c', 'd'].map((user_id, index) => ({
+      user_id,
+      email: `${index}@example.com`,
+    }));
+    harness = createTenantHarness({
+      tables: {},
+      maxRows: 2,
+      rpc: { chapter_google_accounts: { data } },
+    });
+    repo = new SupabaseChapterDriveAccessRepository(harness.client);
+
+    await expect(
+      inChapterA(() => repo.findGoogleAccounts(CHAPTER_A)),
+    ).resolves.toEqual(data);
+  });
+
   it('claims across chapters, for the worker', async () => {
     await expect(repo.claim(NOW, 3, 180)).resolves.toEqual([]);
     expect(harness.rpcCalls).toEqual([

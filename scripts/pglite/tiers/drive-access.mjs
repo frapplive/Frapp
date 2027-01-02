@@ -17,6 +17,8 @@ console.log(
   const SCHOOL = "a6598000-0000-4000-8000-0000000000a4";
   const ROLE = "a6598000-0000-4000-8000-0000000000b1";
   const OTHER = "a6598000-0000-4000-8000-0000000000b2";
+  const TIER = "a6598000-0000-4000-8000-0000000000b3";
+  const CLASS = "a6598000-0000-4000-8000-0000000000b4";
   const auth = (id) => id.replace("a6598000", "a6598001");
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
@@ -43,6 +45,12 @@ console.log(
       ${person(SCHOOL, "four@school.test")}
       insert into roles (id, chapter_id, name, permissions)
         values ('${ROLE}', '${C}', 'President here', '{}'), ('${OTHER}', '${C}', 'Treasurer here', '{}');
+      insert into role_tiers (id, chapter_id, position, name)
+        values ('${TIER}', '${C}', 1, 'Officers');
+      update roles set tier_id = '${TIER}' where id = '${OTHER}';
+      insert into chapter_pledge_classes (id, chapter_id, name, position)
+        values ('${CLASS}', '${C}', 'Fall 2026', 0);
+      update members set role_ids = '{${OTHER}}' where chapter_id = '${C}' and user_id = '${GOOGLE}';
       insert into chapter_drive_connections (chapter_id, folder_id, folder_name, connected_by, status)
         values ('${C}', 'top', 'Top', '${OFFICER}', 'active');
       insert into chapter_document_folders (chapter_id, name, drive_folder_id)
@@ -98,6 +106,23 @@ console.log(
         `update roles set permissions = '{members:view}' where id = '${ROLE}'`,
       ],
       [
+        "a permission turned on for one role",
+        `update roles set permission_overrides = '{"chapter_docs:manage": true}' where id = '${ROLE}'`,
+      ],
+      [
+        "a tier's permissions",
+        `update role_tiers set permissions = '{chapter_docs:manage}' where id = '${TIER}'`,
+      ],
+      [
+        "a role moved to a tier",
+        `update roles set tier_id = '${TIER}' where id = '${ROLE}'`,
+      ],
+      ["a deleted role", `select delete_role('${C}', '${OTHER}')`],
+      [
+        "a member's pledge class",
+        `update members set pledge_class_id = '${CLASS}' where chapter_id = '${C}' and user_id = '${GMAIL}'`,
+      ],
+      [
         "a synced folder's list",
         `update chapter_document_folders set who_can_see = '{role:${ROLE}}' where chapter_id = '${C}' and drive_folder_id = 'top'`,
       ],
@@ -106,12 +131,24 @@ console.log(
         `insert into chapter_document_folders (chapter_id, name, drive_folder_id, drive_parent_id) values ('${C}', 'Top / In', 'in', 'top')`,
       ],
       [
+        "a synced folder moved in Drive",
+        `update chapter_document_folders set drive_parent_id = 'elsewhere' where chapter_id = '${C}' and drive_folder_id = 'top'`,
+      ],
+      [
         "a role's email",
         `insert into role_emails (role_id, chapter_id, email, set_by) values ('${ROLE}', '${C}', 'president@school.test', '${OFFICER}')`,
       ],
       [
         "a member signing in with Google",
         identity(SCHOOL, "google", "four@school.test"),
+      ],
+      [
+        "a member's Google account changing its address",
+        `update auth.identities set identity_data = '{"email": "new@gmail.com"}' where user_id = '${auth(GOOGLE)}' and provider = 'google'`,
+      ],
+      [
+        "a member unlinking Google",
+        `delete from auth.identities where user_id = '${auth(GOOGLE)}' and provider = 'google'`,
       ],
       [
         "the folder shared with Frapp again",
@@ -156,6 +193,9 @@ console.log(
       `update chapter_drive_connections set status = 'disconnecting' where chapter_id = '${C}'`,
     );
     check("disconnecting the folder ends it", gone === "gone", gone);
+
+    const deleted = await marks(`delete from chapters where id = '${C}'`);
+    check("the chapter can still be deleted", deleted === "gone", deleted);
 
     await db.exec("savepoint claim;");
     const claim = async (now) =>

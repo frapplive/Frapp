@@ -497,10 +497,12 @@ create trigger members_change_marks_drive_access
   execute function public.drive_access_row_changed();
 
 -- A deleted role leaves its members' `role_ids` and the folders' lists in the
--- same transaction, and those triggers mark it.
+-- same transaction, and those triggers mark it. `permission_overrides` is what
+-- a role's page saves: `permissions` follows from it in a trigger, and that
+-- alone doesn't count as an update of the column.
 drop trigger if exists roles_mark_drive_access on public.roles;
 create trigger roles_mark_drive_access
-  after update of tier_id, permissions on public.roles
+  after update of tier_id, permissions, permission_overrides on public.roles
   for each row
   when (old.tier_id is distinct from new.tier_id
         or old.permissions is distinct from new.permissions)

@@ -8,7 +8,8 @@
  * the one it sits in is limited, one as wide takes its people from there, and
  * one wider adds the rest itself.
  *
- * Two promises hold after every single change, whatever fails next:
+ * Three promises hold after every single change, whatever fails next:
+ * - Frapp keeps every folder it has, or it couldn't put a mistake right.
  * - Nobody can open a folder they couldn't before and shouldn't. Before someone
  *   is added, every folder that would pass them on is checked.
  * - Nobody who should open a folder loses it on the way, so an account is added
@@ -96,7 +97,17 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
   }
   const leaving = steps.length;
 
-  // 2. Limit the folders narrower than the one they sit in, deepest first, each
+  // 2. Frapp itself, where only a link or a group lets it in: taking that off
+  // would shut it out.
+  for (const folder of tree.folders) {
+    if (folder.parent && !folder.limited) continue;
+    for (const [account, email] of tree.keepers) {
+      if (tree.reach(folder, account) >= driveRank('writer')) continue;
+      list(folder, account, { role: 'writer', email });
+    }
+  }
+
+  // 3. Limit the folders narrower than the one they sit in, deepest first, each
   // once everyone who keeps it, and keeps a folder below it, is listed.
   for (const folder of [...tree.folders].reverse()) {
     if (folder.stuck || folder.limited || !mustLimit(tree, folder)) continue;
@@ -109,18 +120,19 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
     folder.limited = true;
   }
 
-  // 3. Whoever has too much somewhere is first listed where they stay,
+  // 4. Whoever has too much somewhere is first listed where they stay, and
+  // everyone is before a link or a group goes, which may be their way in,
   const tooMuch = (folder: DriveTreeFolder) =>
     [...folder.direct].filter(
       ([account, { rank }]) =>
         tree.managed(account, rank) && rank > driveWanted(folder, account),
     );
-  const moving = new Set(
-    tree.folders.flatMap((folder) => tooMuch(folder).map(([who]) => who)),
-  );
+  const going = tree.folders.flatMap(tooMuch);
+  const moving = new Set(going.map(([account]) => account));
+  const shared = going.some(([, { type }]) => type !== 'user');
   for (const folder of tree.folders) {
     for (const [account, want] of listedOn(tree, folder, folder.limited)) {
-      if (moving.has(account)) list(folder, account, want);
+      if (shared || moving.has(account)) list(folder, account, want);
     }
   }
   // then lowered or taken off where they don't.
@@ -137,7 +149,7 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
     }
   }
 
-  // 4. Folders as wide as the one they sit in take their people from there
+  // 5. Folders as wide as the one they sit in take their people from there
   // again, once nobody comes with them who shouldn't.
   for (const folder of tree.folders) {
     if (folder.stuck || !folder.limited || mustLimit(tree, folder)) continue;
@@ -146,7 +158,7 @@ export function planDriveAccess(input: DriveTreeInput): DriveAccessPlan {
     folder.limited = false;
   }
 
-  // 5. Everyone else who should open a folder, from the top down.
+  // 6. Everyone else who should open a folder, from the top down.
   for (const folder of tree.folders) {
     for (const [account, want] of listedOn(tree, folder, folder.limited)) {
       list(folder, account, want);
