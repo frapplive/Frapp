@@ -28,6 +28,7 @@ import { scheduleOnUI } from "react-native-worklets";
 import { isExpoGo } from "./expo-go";
 import { useKeyboardUp } from "./use-keyboard-up";
 import { createIsolatedModule } from "./isolated-module";
+import { noteKeyboardStood, seatHeight, usePanelSeat } from "./keyboard-panel";
 
 /**
  * Isolation module for `react-native-keyboard-controller`
@@ -156,6 +157,10 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * React Native's view gave a screen in a bottom-padded `SafeAreaView` (its
  * overlap with the keyboard was the keyboard less that inset). Expo Go is
  * unchanged.
+ *
+ * **A panel in the keyboard's place** (#9544). An `atScreenBottom` area rises by
+ * the larger of the keyboard and the panel its screen has out
+ * (`./keyboard-panel.tsx`), on both paths.
  */
 export function KeyboardAvoidingArea({
   children,
@@ -182,6 +187,11 @@ export function KeyboardAvoidingArea({
         </ScreenBottomKeyboardArea>
       );
     }
+    return (
+      <FallbackScreenBottomArea {...viewProps}>
+        {children}
+      </FallbackScreenBottomArea>
+    );
   }
 
   const keyboardController =
@@ -335,6 +345,14 @@ function KeyboardSeat({
     },
     [],
   );
+  // How tall it stood, for a panel that opens in its place.
+  const { KeyboardEvents } = keyboardController;
+  useEffect(() => {
+    const stood = KeyboardEvents.addListener("keyboardDidShow", (event) =>
+      noteKeyboardStood(event.height),
+    );
+    return () => stood.remove();
+  }, [KeyboardEvents]);
   useEffect(() => {
     if (Platform.OS !== "ios") return;
     const restsAt = (at: number) => {
@@ -522,13 +540,49 @@ function LiftedArea({
   ...viewProps
 }: ViewProps & { children: ReactNode; keyboard: SharedValue<number> }) {
   const { bottom } = useSafeAreaInsets();
+  const { shown, rest } = usePanelSeat();
   const lift = useAnimatedStyle(() => ({
-    paddingBottom: keyboardLift(keyboard.get(), bottom),
+    paddingBottom: keyboardLift(
+      seatHeight(keyboard.get(), shown.get(), rest.get()),
+      bottom,
+    ),
   }));
   return (
     <Animated.View {...viewProps} style={[style, lift]}>
       {children}
     </Animated.View>
+  );
+}
+
+const FILL = { flex: 1 } as const;
+
+/**
+ * The `atScreenBottom` area on the fallback path. React Native's view rises
+ * for the keyboard as before, and the content leaves the panel whatever room
+ * that view hasn't already made.
+ */
+function FallbackScreenBottomArea({
+  children,
+  ...viewProps
+}: ViewProps & { children: ReactNode }) {
+  const { bottom } = useSafeAreaInsets();
+  const { shown, rest } = usePanelSeat();
+  const { rest: keyboard } = useKeyboardRoom();
+  const room = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(
+      0,
+      keyboardLift(seatHeight(0, shown.get(), rest.get()), bottom) - keyboard,
+    ),
+  }));
+  return (
+    <NativeKeyboardAvoidingView
+      {...viewProps}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <Animated.View style={[FILL, room]} testID="keyboard-area-content">
+        {children}
+      </Animated.View>
+    </NativeKeyboardAvoidingView>
   );
 }
 
@@ -650,8 +704,14 @@ function SeatedEdge({
 }) {
   const keyboard = seat.height;
   const { bottom } = useSafeAreaInsets();
+  const panel = usePanelSeat();
   const pad = useAnimatedStyle(() => ({
-    paddingBottom: followedBottomPad(keyboard.get(), bottom, gap, rests),
+    paddingBottom: followedBottomPad(
+      seatHeight(keyboard.get(), panel.shown.get(), panel.rest.get()),
+      bottom,
+      gap,
+      rests,
+    ),
   }));
   return (
     <Animated.View {...viewProps} style={[style, pad]}>
@@ -669,16 +729,73 @@ function FallbackBottomEdge({
 }: ViewProps & { gap: number; rests: number; children: ReactNode }) {
   const keyboardUp = useKeyboardUp();
   const { bottom } = useSafeAreaInsets();
-  const paddingBottom = screenBottomPad({
+  const panel = usePanelSeat();
+  const forKeyboard = screenBottomPad({
     keyboardUp,
     bottomInset: bottom,
     gap,
     rests,
     os: Platform.OS,
   });
+  // With the keyboard down, a panel in its place is stood on as a store
+  // build stands on either.
+  const pad = useAnimatedStyle(() => ({
+    paddingBottom: keyboardUp
+      ? forKeyboard
+      : followedBottomPad(
+          seatHeight(0, panel.shown.get(), panel.rest.get()),
+          bottom,
+          gap,
+          rests,
+        ),
+  }));
   return (
-    <View {...viewProps} style={[style, { paddingBottom }]}>
+    <Animated.View {...viewProps} style={[style, pad]}>
       {children}
-    </View>
+    </Animated.View>
   );
+}
+
+/**
+ * The keyboard's own word on where it is, for a panel that takes its place
+ * or gives it back (`./keyboard-panel.tsx`): `coming` as it starts up, where
+ * the platform says so, `up` with its height once it rests there, `down`
+ * once it has gone.
+ */
+export function useKeyboardHeard(
+  heard: (what: "coming" | "up" | "down", height: number) => void,
+): void {
+  const native = useContext(SeatContext) ? loadKeyboardController() : null;
+  const said = useRef(heard);
+  useEffect(() => {
+    said.current = heard;
+  }, [heard]);
+  useEffect(() => {
+    const up = (height: number) => {
+      noteKeyboardStood(height);
+      said.current("up", height);
+    };
+    const coming = (height: number) => said.current("coming", height);
+    const down = () => said.current("down", 0);
+    const heardBy = native
+      ? [
+          native.KeyboardEvents.addListener("keyboardWillShow", (e) =>
+            coming(e.height),
+          ),
+          native.KeyboardEvents.addListener("keyboardDidShow", (e) =>
+            up(e.height),
+          ),
+          native.KeyboardEvents.addListener("keyboardDidHide", down),
+        ]
+      : [
+          Keyboard.addListener("keyboardWillShow", (e) =>
+            coming(e.endCoordinates.height),
+          ),
+          Keyboard.addListener("keyboardDidShow", (e) =>
+            up(e.endCoordinates.height),
+          ),
+          Keyboard.addListener("keyboardDidHide", down),
+        ];
+    return () => heardBy.forEach((listener) => listener.remove());
+  }, [native]);
 }

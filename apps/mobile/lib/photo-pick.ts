@@ -25,20 +25,44 @@ export type PhotoPickSource = "library" | "camera";
 
 /**
  * Record how a photo pick came back (`photos-picked`, #8313's events): how
- * many photos, and how long from opening the picker to their reaching the
- * box (Paul, 2026-12-19, on a pick slow to show).
+ * many photos and videos, and how long from opening the picker to their
+ * reaching the box (Paul, 2026-12-19, on a pick slow to show).
  */
 function recordPhotoPick(
   box: PhotoPickBox,
   source: PhotoPickSource,
   openedAt: number,
-  result: { status: string; photos?: readonly unknown[] },
+  result: { status: string; photos?: readonly { video?: unknown }[] },
 ): void {
   captureUiEvent("photos-picked", {
     box,
     source,
+    inline: false,
     outcome: result.status,
     count: result.photos?.length ?? 0,
+    videos: result.photos?.filter(({ video }) => !!video).length ?? 0,
+    ms: Math.max(0, Date.now() - openedAt),
+  });
+}
+
+/**
+ * Record one visit to the library that stands where the keyboard was
+ * (#9544), as it closes: what was still picked by then, and how long it
+ * stood open. Each tap staged its photo at once, so there is no one moment
+ * the picks came back.
+ */
+export function recordLibraryVisit(
+  box: PhotoPickBox,
+  openedAt: number,
+  picked: { count: number; videos: number },
+): void {
+  captureUiEvent("photos-picked", {
+    box,
+    source: "library",
+    inline: true,
+    outcome: picked.count > 0 ? "picked" : "cancelled",
+    count: picked.count,
+    videos: picked.videos,
     ms: Math.max(0, Date.now() - openedAt),
   });
 }

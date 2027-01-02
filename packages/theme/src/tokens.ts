@@ -1551,6 +1551,13 @@ export const timing = {
    * leaves a busy phone room, and is too short to notice.
    */
   keyboardSettle: 50,
+  /**
+   * The phone: with the field focused, how long the panel in the keyboard's
+   * place waits to hear one is coming before it takes it that none is (a
+   * hardware keyboard), and how long it gives one that said so to rest.
+   */
+  panelAwaitsKeyboard: 500,
+  panelKeyboardRests: 1500,
   /** The phone: how long a word stays up after the tap that asked for it. */
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */

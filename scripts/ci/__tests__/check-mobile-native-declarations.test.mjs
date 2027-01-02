@@ -27,7 +27,6 @@ import {
   purposeStringProblems,
   reactNativeCoreCategories,
   requesterProblems,
-  retiredProblems,
   requiredReasonCategories,
   requiredReasonProblems,
   scanPod,
@@ -65,8 +64,8 @@ const REMOVE = { "tools:node": "remove" };
 const RECORDER =
   "requestRecordingPermissionsAsync( requestNotificationPermissionsAsync( setAudioModeAsync( allowsBackgroundRecording";
 
-/** The calls every requester makes: the camera, the picker, the recorder and dictation. */
-const REQUESTERS = `requestCameraPermissionsAsync( requestMediaLibraryPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
+/** The calls every requester makes: the camera, Save to Photos, the recorder and dictation. */
+const REQUESTERS = `requestCameraPermissionsAsync( requestPermissionsAsync( ${RECORDER}`;
 
 /** The app manifest `expo config --type introspect` returned when this gate landed. */
 function currentManifest() {
@@ -77,8 +76,6 @@ function currentManifest() {
     ["android.permission.READ_EXTERNAL_STORAGE", { "android:maxSdkVersion": "32" }],
     ["android.permission.WRITE_EXTERNAL_STORAGE", { "android:maxSdkVersion": "32" }],
     ["android.permission.CAMERA"],
-    ["android.permission.ACCESS_COARSE_LOCATION"],
-    ["android.permission.ACCESS_FINE_LOCATION"],
     // The meeting recorder's, from expo-audio's plugin.
     ["android.permission.RECORD_AUDIO"],
     ["android.permission.MODIFY_AUDIO_SETTINGS"],
@@ -94,14 +91,14 @@ function pod(packageName, categories = {}, hasManifest = false) {
   return { packageName, categories: new Map(Object.entries(categories)), hasManifest };
 }
 
-/** The scan's result when this gate landed, reduced to the pods that matter. */
+/** The scan's result, reduced to the pods that matter. */
 function currentScan() {
   return [
-    pod("@stripe/stripe-react-native", { [UD]: ["ios/StripeSdkImpl.swift"] }),
     pod("expo-document-picker", { [FT]: ["ios/DocumentPickerModule.swift"] }),
     pod("expo-eas-client", { [UD]: ["EASClient/EASClientID.swift"] }),
     pod("expo-sharing", { [UD]: ["SharingModule.swift"] }),
     pod("expo-updates", { [UD]: ["EXUpdates/UpdatesConfigOverride.swift"] }),
+    pod("expo-video", { [FT]: ["Cache/VideoCacheManager.swift"], [UD]: ["Cache/VideoCacheManager.swift"] }),
     pod("expo-file-system", { [DISK]: ["FileSystemModule.swift"], [FT]: ["FileSystemPath.swift"] }, true),
     pod("react-native", { [BOOT]: ["React/Fabric/RCTConversions.h"], [FT]: ["x.mm"], [UD]: ["y.mm"] }, true),
     pod("expo-image-picker"),
@@ -153,10 +150,10 @@ test("a reworded purpose string fails", () => {
 
 test("a missing purpose string fails, because iOS kills an app that asks without one", () => {
   const plist = rosterInfoPlist();
-  delete plist.NSPhotoLibraryUsageDescription;
+  delete plist.NSPhotoLibraryAddUsageDescription;
   const problems = purposeStringProblems(plist);
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /ships no NSPhotoLibraryUsageDescription.*attachment-upload\.ts/);
+  assert.match(problems[0], /ships no NSPhotoLibraryAddUsageDescription.*save-photos\.ts/);
 });
 
 test("an empty Info.plist reports every roster key missing rather than passing", () => {
@@ -183,7 +180,7 @@ const LIBRARY_GONE = (call) =>
 test("a second requester of a shared permission is checked too (#6464)", () => {
   const read = (file) =>
     file.endsWith("attachment-upload.ts")
-      ? "requestMediaLibraryPermissionsAsync("
+      ? "launchImageLibraryAsync("
       : REQUESTERS;
   const gone = (key) =>
     `${key}: apps/mobile/lib/chat/attachment-upload.ts no longer calls requestCameraPermissionsAsync. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`;
@@ -222,8 +219,8 @@ test("a /* or // inside a string, a line comment, or JSX text can't swallow a li
     "// see lib/*.ts",
     "const Hint = () => <Text>Can't scan? Ask an officer.</Text>;",
   ]) {
-    const source = `/** Picks a photo. */\n${before}\nexport async function pick() {\n  await requestMediaLibraryPermissionsAsync();\n}\n/** Next helper. */\n`;
-    assert.ok(withoutComments(source).includes("requestMediaLibraryPermissionsAsync("), before);
+    const source = `/** Picks a photo. */\n${before}\nexport async function pick() {\n  await requestCameraPermissionsAsync();\n}\n/** Next helper. */\n`;
+    assert.ok(withoutComments(source).includes("requestCameraPermissionsAsync("), before);
   }
 });
 
@@ -232,52 +229,14 @@ test("a deleted requester file fails", () => {
   assert.deepEqual(problems, ["NSPhotoLibraryAddUsageDescription: its requester apps/mobile/lib/save-photos.ts no longer exists"]);
 });
 
-// ── the roster's retired entries ─────────────────────────────────────────────
-
-const LOCATION_KEYS = [
-  "NSLocationWhenInUseUsageDescription",
-  "android.permission.ACCESS_FINE_LOCATION",
-  "android.permission.ACCESS_COARSE_LOCATION",
-];
-
-test("a retired permission stays only until the version it retired under moves (#8773)", () => {
-  assert.deepEqual(retiredProblems({ version: "0.20.0", sources: [] }), []);
-  const problems = retiredProblems({ version: "0.21.0", sources: [] });
-  assert.deepEqual(problems.map((p) => p.split(":")[0]), LOCATION_KEYS);
-  for (const problem of problems) assert.match(problem, /expo\.version is now 0\.21\.0, so it leaves in this change.*#8773/);
-});
-
-test("a retired permission the app asks for again fails, and one named in a comment doesn't", () => {
-  const ask = (text) => retiredProblems({ version: "0.20.0", sources: [{ file: "apps/mobile/lib/where.ts", text }] });
-  assert.deepEqual(ask("// was requestForegroundPermissionsAsync()"), []);
-  const problems = ask("await requestForegroundPermissionsAsync();");
-  assert.deepEqual(problems.map((p) => p.split(":")[0]), LOCATION_KEYS);
-  assert.match(problems[0], /apps\/mobile\/lib\/where\.ts calls requestForegroundPermissionsAsync, but the roster says its feature is gone/);
-});
-
-test("a retired permission already gone from the build says to clear the roster", () => {
-  const plist = rosterInfoPlist();
-  delete plist.NSLocationWhenInUseUsageDescription;
-  assert.deepEqual(purposeStringProblems(plist), [
-    "iOS ships no NSLocationWhenInUseUsageDescription: its feature is gone, so take the entry off the roster too (#8773)",
-  ]);
-  const manifest = currentManifest();
-  manifest.manifest["uses-permission"] = manifest.manifest["uses-permission"].filter(
-    (entry) => entry.$["android:name"] !== "android.permission.ACCESS_FINE_LOCATION",
-  );
-  assert.deepEqual(androidPermissionProblems(manifest), [
-    "the Android manifest doesn't declare android.permission.ACCESS_FINE_LOCATION: its feature is gone, so take the entry off the roster too (#8773)",
-  ]);
-});
-
 // ── the roster's linked-only keys ────────────────────────────────────────────
 
 test("a declined linked-only purpose string fails, because App Store Connect rejects the upload", () => {
-  // What `"motionUsagePermission": false` shipped in iOS 0.9.1 (8), rejected 2026-11-05 (ITMS-90683).
+  // A location library's motion key, declined with `false`, got iOS 0.9.1 (8) rejected on 2026-11-05 (ITMS-90683).
   const plist = rosterInfoPlist();
-  delete plist.NSMotionUsageDescription;
+  delete plist.NSPhotoLibraryUsageDescription;
   assert.deepEqual(purposeStringProblems(plist), [
-    "iOS ships no NSMotionUsageDescription, but expo-location links CMMotionActivityManager: App Store Connect rejects the binary without it (ITMS-90683), even though the app never asks. Set the plugin option to the roster text instead of `false`",
+    "iOS ships no NSPhotoLibraryUsageDescription, but expo-media-library links PHPhotoLibrary: App Store Connect rejects the binary without it (ITMS-90683), even though the app never asks. Set the plugin option to the roster text instead of `false`",
   ]);
 });
 
@@ -285,13 +244,10 @@ test("a linked-only key has no requester to check", () => {
   assert.deepEqual(requesterProblems(() => REQUESTERS), []);
 });
 
-test("every iOS roster entry names exactly one of a requester, a linked API or the version it retired under", () => {
+test("every iOS roster entry names exactly one of a requester or a linked API", () => {
   for (const [key, entry] of IOS_PURPOSE_STRINGS) {
     const linked = entry.linkedBy !== undefined;
-    const retired = entry.retired !== undefined;
-    assert.ok(!(linked && retired), `${key}: linkedBy and retired are never both set`);
-    assert.equal(linked || retired, entry.requestedBy === null, `${key}: requestedBy is null exactly when linkedBy or retired is set`);
-    if (retired) continue;
+    assert.equal(linked, entry.requestedBy === null, `${key}: requestedBy is null exactly when linkedBy is set`);
     if (linked) {
       for (const field of ["packageName", "symbol"]) {
         assert.equal(typeof entry.linkedBy[field], "string", `${key}: linkedBy.${field}`);
@@ -305,19 +261,19 @@ test("every iOS roster entry names exactly one of a requester, a linked API or t
   }
 });
 
-/** A temp pod tree for expo-location holding `files` (relative path to text). */
+/** A temp pod tree for expo-media-library holding `files` (relative path to text). */
 function linkedPod(files) {
   const dir = mkdtempSync(join(tmpdir(), "linked-pod-"));
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     writeFileSync(join(dir, rel), text);
   }
-  return { pods: [{ packageName: "expo-location", dir }], cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return { pods: [{ packageName: "expo-media-library", dir }], cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 test("a linked-only key passes while its pod uses the symbol anywhere in its native sources", () => {
-  // The symbol moving between files (requester, streamer, module) must not read as the library dropping it.
-  const pod = linkedPod({ "ios/LocationModule.swift": "guard CMMotionActivityManager.isActivityAvailable() else {}" });
+  // The symbol moving between files (requester, module, extension) must not read as the library dropping it.
+  const pod = linkedPod({ "ios/MediaLibraryModule.swift": "let status = PHPhotoLibrary.authorizationStatus()" });
   try {
     assert.deepEqual(linkedApiProblems({ pods: pod.pods, sources: [] }), []);
   } finally {
@@ -327,30 +283,30 @@ test("a linked-only key passes while its pod uses the symbol anywhere in its nat
 
 test("a linked-only key fails once its pod stops using the symbol, or stops being linked", () => {
   const pod = linkedPod({
-    "ios/LocationModule.swift": "// used CMMotionActivityManager before v58\nclass Gone {}",
-    "ios/Notes.md": "CMMotionActivityManager",
+    "ios/MediaLibraryModule.swift": "// used PHPhotoLibrary before v58\nclass Gone {}",
+    "ios/Notes.md": "PHPhotoLibrary",
   });
   try {
     assert.deepEqual(linkedApiProblems({ pods: pod.pods, sources: [] }), [
-      "NSMotionUsageDescription: no native source in expo-location uses CMMotionActivityManager any more. If no other linked library does, drop the key and decline the plugin option with `false`; if another one does, point linkedBy at it",
+      "NSPhotoLibraryUsageDescription: no native source in expo-media-library uses PHPhotoLibrary any more. If no other linked library does, drop the key and decline the plugin option with `false`; if another one does, point linkedBy at it",
     ]);
   } finally {
     pod.cleanup();
   }
   const unlinked = linkedApiProblems({ pods: [], sources: [] });
   assert.equal(unlinked.length, 1);
-  assert.match(unlinked[0], /^NSMotionUsageDescription: expo-location is no longer linked into the iOS build/);
+  assert.match(unlinked[0], /^NSPhotoLibraryUsageDescription: expo-media-library is no longer linked into the iOS build/);
 });
 
 test("a linked-only key fails when the app makes the request its text says it never makes", () => {
-  const pod = linkedPod({ "ios/LocationModule.swift": "CMMotionActivityManager()" });
+  const pod = linkedPod({ "ios/MediaLibraryModule.swift": "PHPhotoLibrary.shared()" });
   try {
     const sources = [
-      { file: "apps/mobile/lib/steps.ts", text: "await Location.requestMotionActivityPermissionsAsync();" },
-      { file: "apps/mobile/lib/old.ts", text: "// requestMotionActivityPermissionsAsync() was here" },
+      { file: "apps/mobile/lib/pick.ts", text: "await ImagePicker.requestMediaLibraryPermissionsAsync();" },
+      { file: "apps/mobile/lib/old.ts", text: "// requestMediaLibraryPermissionsAsync() was here" },
     ];
     assert.deepEqual(linkedApiProblems({ pods: pod.pods, sources }), [
-      "NSMotionUsageDescription: apps/mobile/lib/steps.ts calls requestMotionActivityPermissionsAsync, but the purpose string says Frapp never asks. Write a real purpose for the feature and give the entry a requestedBy instead of linkedBy",
+      "NSPhotoLibraryUsageDescription: apps/mobile/lib/pick.ts calls requestMediaLibraryPermissionsAsync, but the purpose string says Frapp never asks. Write a real purpose for the feature and give the entry a requestedBy instead of linkedBy",
     ]);
   } finally {
     pod.cleanup();
@@ -564,10 +520,10 @@ test("a new manifest-less user of a declared category fails, because its reason 
 
 test("a roster package using a new category fails", () => {
   const scan = currentScan();
-  scan[0] = pod("@stripe/stripe-react-native", { [UD]: ["a.swift"], [DISK]: ["b.swift"] });
+  scan[0] = pod("expo-document-picker", { [FT]: ["a.swift"], [DISK]: ["b.swift"] });
   const problems = requiredReasonProblems(scan, DECLARED, RN_CORE);
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /@stripe\/stripe-react-native now uses .*DiskSpace.*UserDefaults, not .*UserDefaults/);
+  assert.match(problems[0], /expo-document-picker now uses .*DiskSpace.*FileTimestamp, not .*FileTimestamp/);
 });
 
 test("a roster package that gains a manifest, or leaves, fails so the roster shrinks", () => {
@@ -687,16 +643,15 @@ test("swiftPackageFiles finds spm_dependency in a podspec or a Ruby file beside 
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
     };
-    // stripe-react-native 0.77: Stripe's SDK from CocoaPods.
-    put("stripe-react-native.podspec", "Pod::Spec.new do |s|\n  # spm_dependency(s, ...) is the 0.78 path\n  s.dependency 'Stripe', v\nend\n");
+    put("SomePay.podspec", "Pod::Spec.new do |s|\n  # spm_dependency(s, ...) comes later\n  s.dependency 'SomePay', v\nend\n");
     put("ios/Nested.podspec", "spm_dependency(s, url: u, requirement: r, products: p)");
     assert.deepEqual(swiftPackageFiles(dir), []);
 
-    // stripe-react-native 0.78: the podspec requires stripe_spm.rb, which makes the call.
-    put("stripe_spm.rb", "def stripe_spm_activate!(spec, version:)\n  spm_dependency(\n    spec,\n  )\nend\n");
-    assert.deepEqual(swiftPackageFiles(dir), ["stripe_spm.rb"]);
+    // The podspec requires a Ruby file beside it, which makes the call.
+    put("some_spm.rb", "def some_spm_activate!(spec, version:)\n  spm_dependency(\n    spec,\n  )\nend\n");
+    assert.deepEqual(swiftPackageFiles(dir), ["some_spm.rb"]);
     put("Other.podspec", "  spm_dependency(s, url: u, requirement: r, products: p)");
-    assert.deepEqual(swiftPackageFiles(dir), ["Other.podspec", "stripe_spm.rb"]);
+    assert.deepEqual(swiftPackageFiles(dir), ["Other.podspec", "some_spm.rb"]);
     assert.deepEqual(swiftPackageFiles(join(dir, "missing")), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -705,13 +660,13 @@ test("swiftPackageFiles finds spm_dependency in a podspec or a Ruby file beside 
 
 test("swiftPackageProblems fails a Swift package unless pods link as dynamic frameworks", () => {
   const pods = [
-    { packageName: "@stripe/stripe-react-native", swiftPackageFiles: ["stripe_spm.rb"] },
+    { packageName: "some-native-sdk", swiftPackageFiles: ["some_spm.rb"] },
     { packageName: "expo-image-picker", swiftPackageFiles: [] },
   ];
   for (const podfileProperties of [undefined, {}, { "ios.useFrameworks": "static" }]) {
     const problems = swiftPackageProblems(pods, podfileProperties);
     assert.equal(problems.length, 1, JSON.stringify(podfileProperties));
-    assert.match(problems[0], /^@stripe\/stripe-react-native declares a Swift package \(spm_dependency in stripe_spm\.rb\)/);
+    assert.match(problems[0], /^some-native-sdk declares a Swift package \(spm_dependency in some_spm\.rb\)/);
     assert.match(problems[0], podfileProperties?.["ios.useFrameworks"] ? /links its pods as static frameworks/ : /links its pods statically/);
   }
   assert.deepEqual(swiftPackageProblems(pods, { "ios.useFrameworks": "dynamic" }), []);
@@ -728,7 +683,7 @@ test("linkedIosPods takes Expo modules, community modules and react-native itsel
     reactNativeConfig: {
       reactNativePath: "/n/react-native",
       dependencies: {
-        "@stripe/stripe-react-native": { platforms: { ios: { podspecPath: "/n/@stripe/stripe-react-native/stripe-react-native.podspec" } } },
+        "some-native-sdk": { platforms: { ios: { podspecPath: "/n/some-native-sdk/some-native-sdk.podspec" } } },
         "android-only": { platforms: { ios: null, android: {} } },
       },
     },
@@ -736,7 +691,7 @@ test("linkedIosPods takes Expo modules, community modules and react-native itsel
   assert.deepEqual(pods, [
     { packageName: "expo-modules-core", dir: "/n/expo-modules-core/ios" },
     { packageName: "expo-modules-core", dir: "/n/expo-modules-core/ios/Worklets" },
-    { packageName: "@stripe/stripe-react-native", dir: "/n/@stripe/stripe-react-native" },
+    { packageName: "some-native-sdk", dir: "/n/some-native-sdk" },
     { packageName: "react-native", dir: "/n/react-native" },
   ]);
 });
@@ -781,13 +736,12 @@ function fixture({
   declared = DECLARED,
   podSource,
   modules,
-  version = "0.20.0",
   savePhotos = "requestPermissionsAsync(true);",
   reactNativeSource = "[[NSUserDefaults standardUserDefaults] boolForKey:k]; mach_absolute_time();",
   aggregation = AGGREGATION_RB,
   reactNativePath = true,
   podfileProperties,
-  motionRequester = "private var manager: CMMotionActivityManager?",
+  libraryRequester = "PHPhotoLibrary.requestAuthorization(for: .addOnly) { _ in }",
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "native-declarations-"));
   const put = (rel, text) => {
@@ -796,11 +750,11 @@ function fixture({
   };
   put("apps/mobile/lib/minutes/recorder/device.ts", RECORDER);
   put("apps/mobile/lib/dictation/speech.ts", "requestPermissionsAsync();");
-  put("apps/mobile/lib/chat/attachment-upload.ts", "requestMediaLibraryPermissionsAsync(); requestCameraPermissionsAsync();");
+  put("apps/mobile/lib/chat/attachment-upload.ts", "requestCameraPermissionsAsync();");
   put("apps/mobile/lib/save-photos.ts", savePhotos);
   const podDirs = {};
-  podDirs["expo-location"] = join(root, "node_modules/expo-location/ios");
-  put("node_modules/expo-location/ios/Requesters/MotionActivityPermissionRequester.swift", motionRequester);
+  podDirs["expo-media-library"] = join(root, "node_modules/expo-media-library/ios");
+  put("node_modules/expo-media-library/ios/Requesters.swift", libraryRequester);
   for (const name of MANIFESTLESS_REQUIRED_REASON_USERS.keys()) {
     podDirs[name] = join(root, "node_modules", name, "ios");
     put(`node_modules/${name}/ios/Module.swift`, podSource ?? auditedSource(name));
@@ -809,7 +763,6 @@ function fixture({
   if (aggregation !== null) put("node_modules/react-native/scripts/cocoapods/privacy_manifest_utils.rb", aggregation);
   const outputs = {
     config: {
-      version,
       ios: { privacyManifests: { NSPrivacyAccessedAPITypes: declared.map((c) => ({ NSPrivacyAccessedAPIType: c })) } },
       _internal: { modResults: { ios: { infoPlist, ...(podfileProperties ? { podfileProperties } : {}) }, android: { manifest } } },
     },
@@ -832,7 +785,7 @@ test("main passes a coherent project, and asks the CLI for iOS introspection and
   try {
     const { checked, violations } = main(f.root, f.run);
     assert.deepEqual(violations, []);
-    assert.equal(checked.pods, MANIFESTLESS_REQUIRED_REASON_USERS.size + 2, "the roster's pods, expo-location and react-native");
+    assert.equal(checked.pods, MANIFESTLESS_REQUIRED_REASON_USERS.size + 2, "the roster's pods, expo-media-library and react-native");
     assert.deepEqual(f.calls, [
       "cli config --type introspect --json",
       "autolinking react-native-config --platform ios --json",
@@ -860,12 +813,12 @@ test("main reports each check's failure together", () => {
 });
 
 test("main reads a linked-only key's symbol from the pod autolinking lists, and the app's own sources", () => {
-  const f = fixture({ motionRequester: "class MotionActivityPermissionRequester {}" });
+  const f = fixture({ libraryRequester: "class MediaLibraryPermissionRequester {}" });
   try {
-    f.put("apps/mobile/lib/steps.ts", "requestMotionActivityPermissionsAsync();");
+    f.put("apps/mobile/lib/pick.ts", "requestMediaLibraryPermissionsAsync();");
     assert.deepEqual(main(f.root, f.run).violations, [
-      "NSMotionUsageDescription: no native source in expo-location uses CMMotionActivityManager any more. If no other linked library does, drop the key and decline the plugin option with `false`; if another one does, point linkedBy at it",
-      "NSMotionUsageDescription: apps/mobile/lib/steps.ts calls requestMotionActivityPermissionsAsync, but the purpose string says Frapp never asks. Write a real purpose for the feature and give the entry a requestedBy instead of linkedBy",
+      "NSPhotoLibraryUsageDescription: no native source in expo-media-library uses PHPhotoLibrary any more. If no other linked library does, drop the key and decline the plugin option with `false`; if another one does, point linkedBy at it",
+      "NSPhotoLibraryUsageDescription: apps/mobile/lib/pick.ts calls requestMediaLibraryPermissionsAsync, but the purpose string says Frapp never asks. Write a real purpose for the feature and give the entry a requestedBy instead of linkedBy",
     ]);
   } finally {
     f.cleanup();
@@ -877,16 +830,6 @@ test("main reports a purpose string whose requester is gone", () => {
   try {
     const { violations } = main(f.root, f.run);
     assert.deepEqual(violations.map((v) => v.split(":")[0]), ["NSPhotoLibraryAddUsageDescription"]);
-  } finally {
-    f.cleanup();
-  }
-});
-
-test("main reads the version from the config, so a bump that keeps a retired permission fails", () => {
-  const f = fixture({ version: "0.21.0" });
-  try {
-    const { violations } = main(f.root, f.run);
-    assert.deepEqual(violations.map((v) => v.split(":")[0]), LOCATION_KEYS);
   } finally {
     f.cleanup();
   }

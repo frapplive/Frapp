@@ -19,6 +19,7 @@ import { useAllChannels } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { KeyboardPanelPlace } from "@/lib/keyboard-panel";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, space } from "@repo/theme/phone";
 import {
@@ -210,7 +211,9 @@ const FOOT_THINS = space[8];
  * `Screen`, whose content is one scroll view: a conversation is its own
  * inverted list with the composer at its foot (`ConversationStage`). The
  * composer is the bar (`DropFoot`), so the shared one waits below the edge.
- * The way back is before the header's name.
+ * The way back is before the header's name. The composer's photo library is
+ * drawn over all of it (`KeyboardPanelPlace`), since it can be pulled up over
+ * the header.
  *
  * It is also where Android's glass gets something to blur, as `Screen`
  * gives it: with `ANDROID_GLASS_BLURS` on, the conversation is the blur's
@@ -248,42 +251,44 @@ export function ConversationFrame({
   return (
     <GlassBackdrop value={target.backdrop}>
       <View style={styles.screen}>
-        <WayBackPlace back={wayBack && { ...wayBack, count: elsewhere }}>
-          {() => (
-            <>
-              {/* The blur under the clock and the header: over the conversation,
+        <KeyboardPanelPlace>
+          <WayBackPlace back={wayBack && { ...wayBack, count: elsewhere }}>
+            {() => (
+              <>
+                {/* The blur under the clock and the header: over the conversation,
             under the header, and outside the blur's target on Android. A
             screen reader skips it. */}
-              <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
-              {/* First for a screen reader, so it starts on the title; drawn over
+                <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
+                {/* First for a screen reader, so it starts on the title; drawn over
             the conversation and the blur by its order. */}
-              <View
-                pointerEvents="box-none"
-                style={[styles.head, { paddingTop: insets.top + BACK_TOP }]}
-                onLayout={(event: LayoutChangeEvent) => {
-                  const height = Math.ceil(event.nativeEvent.layout.height);
-                  lastHeader[kind] = height;
-                  setHeaderHeight(height);
-                }}
-                testID="conversation-header"
-              >
-                {header ?? <BackRow />}
-              </View>
-              {/* Glass in the conversation can't blur the target it sits in:
+                <View
+                  pointerEvents="box-none"
+                  style={[styles.head, { paddingTop: insets.top + BACK_TOP }]}
+                  onLayout={(event: LayoutChangeEvent) => {
+                    const height = Math.ceil(event.nativeEvent.layout.height);
+                    lastHeader[kind] = height;
+                    setHeaderHeight(height);
+                  }}
+                  testID="conversation-header"
+                >
+                  {header ?? <BackRow />}
+                </View>
+                {/* Glass in the conversation can't blur the target it sits in:
             the composer gets its own (`ConversationStage`). */}
-              <BlurTarget
-                blurs={target.blurs}
-                onTarget={target.onTarget}
-                style={styles.fill}
-              >
-                <RoomContext.Provider value={room}>
-                  {behind}
-                  {children}
-                </RoomContext.Provider>
-              </BlurTarget>
-            </>
-          )}
-        </WayBackPlace>
+                <BlurTarget
+                  blurs={target.blurs}
+                  onTarget={target.onTarget}
+                  style={styles.fill}
+                >
+                  <RoomContext.Provider value={room}>
+                    {behind}
+                    {children}
+                  </RoomContext.Provider>
+                </BlurTarget>
+              </>
+            )}
+          </WayBackPlace>
+        </KeyboardPanelPlace>
       </View>
     </GlassBackdrop>
   );

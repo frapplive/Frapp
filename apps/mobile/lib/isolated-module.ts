@@ -3,22 +3,17 @@
  *
  * [`spec/ui/mobile/README.md` § Run paths: Expo Go vs EAS](../../../spec/ui/mobile/README.md#run-paths-expo-go-vs-eas)
  * requires a package that does not run in Go to sit behind a runtime check with
- * a graceful fallback, so importing a screen never crashes Go. Four modules
- * implemented that rule — `lib/keyboard.tsx`, `lib/apple-auth.ts`,
- * `lib/notifications/push.ts`, `lib/payments/stripe.ts` (removed with dues's
- * front end, #7928) — and until this file
- * existed each carried its own copy of the machinery. `lib/google-auth.ts`
- * (2026-11-06, #2126) is the fifth, and was built on this factory.
+ * a graceful fallback, so importing a screen never crashes Go. Each module
+ * that implements the rule (`lib/keyboard.tsx`, `lib/apple-auth.ts`,
+ * `lib/notifications/push.ts` and the rest) once carried its own copy of the
+ * machinery.
  *
- * What was identical across all four, and is now only here: the tri-state
+ * What was identical across them, and is now only here: the tri-state
  * cache, the loader indirection with its `set…LoaderForTests` seam, and the
  * `try`/`catch` that warns once and caches `null`. What differs per module, and
  * therefore stays at the call site: the **guard** (Go, `Platform`, or both) and
- * the second half of the warning sentence. Four copies of one rule is how the
- * rule drifts — four guards had already become three distinct shapes while the
- * machinery underneath stayed the same, and the two that had *not* diverged
- * (push and stripe) are single-homed as `isWebOrExpoGo` rather than left as a
- * pair waiting to.
+ * the second half of the warning sentence. The guard push and Google sign-in
+ * share is single-homed as `isWebOrExpoGo`.
  *
  * What does **not** live here is the platform split (`*-module.ts` /
  * `*-module.native.ts`) that all but one use — `lib/keyboard.tsx` is the
@@ -71,7 +66,7 @@ export function createIsolatedModule<T>(options: {
    */
   whenUnavailable: string;
   /**
-   * The platform-split require — `requireStripe`, `requireNotifications`, … —
+   * The platform-split require — `requireNotifications`, `requireWebView`, … —
    * or any loader that returns the module.
    */
   load: () => T | null;

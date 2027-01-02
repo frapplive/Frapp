@@ -263,6 +263,8 @@ vi.mock("@repo/hooks", async () => {
     useConversationReaders: () => state.readers,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useAutoplayGifs: () => true,
+    // Read only when a video's link has expired (`photo-viewer.spec.tsx`).
+    useFreshMessageAttachments: () => ({ mutateAsync: vi.fn() }),
     // A reply's photos read like a channel row's (#7570). The same array
     // each render, as the query's cache hands back.
     useMessageAttachments: (_channel: string, messageId: string) =>
@@ -1638,7 +1640,7 @@ describe("a thread on the phone", () => {
     expect(toEnd).not.toHaveBeenCalled();
   });
 
-  it("opens the GIF sheet from the reply's plus menu, and sends the pick in the thread", async () => {
+  it("opens the GIF sheet from the reply's plus, and sends the pick in the thread", async () => {
     await draw();
     await press(COMPOSER_WORDS.add);
     await press(COMPOSER_WORDS.gif);
@@ -1675,8 +1677,12 @@ describe("a thread on the phone", () => {
     await draw();
     expect(labelled(COMPOSER_WORDS.add)).not.toHaveLength(0);
     await press(COMPOSER_WORDS.add);
-    expect(labelled(COMPOSER_WORDS.photo)).not.toHaveLength(0);
+    expect(labelled(COMPOSER_WORDS.photos)).not.toHaveLength(0);
     expect(labelled(COMPOSER_WORDS.gif)).toHaveLength(0);
+    // A thread's reply has nothing to make: no pills.
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "composer-pills"),
+    ).toHaveLength(0);
   });
   it("answers a card in the thread through the channel's act, and counts its readers (#7036)", async () => {
     const actOnCard = vi.fn(async () => undefined);
@@ -1800,8 +1806,9 @@ describe("a thread on the phone", () => {
       },
     ];
     await draw();
+    // No phone here to draw its library: the plus's row opens the whole one.
     await press(COMPOSER_WORDS.add);
-    await press(COMPOSER_WORDS.photo);
+    await press(COMPOSER_WORDS.photos);
     expect(state.requestUploadUrl).toHaveBeenCalledWith(
       expect.objectContaining({
         channelId: "ch1",
@@ -1826,8 +1833,9 @@ describe("a thread on the phone", () => {
 
   it("carries staged photos when Send later schedules a thread reply", async () => {
     await draw();
+    // No phone here to draw its library: the plus's row opens the whole one.
     await press(COMPOSER_WORDS.add);
-    await press(COMPOSER_WORDS.photo);
+    await press(COMPOSER_WORDS.photos);
     await type("Check this photo later");
     await act(async () => sendButton().props.onLongPress());
     const inAnHour = tree!.root

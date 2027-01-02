@@ -211,12 +211,9 @@ vi.mock("expo-secure-store", () => {
   };
 });
 
-// Default-denied on purpose: a spec that wants the happy path says so, and
-// nothing accidentally exercises a granted-library path it did not set up.
+// Cancelled on purpose: a spec that wants a pick says so, and nothing
+// accidentally exercises a path it did not set up.
 vi.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: vi
-    .fn()
-    .mockResolvedValue({ granted: false, canAskAgain: true }),
   launchImageLibraryAsync: vi.fn().mockResolvedValue({ canceled: true }),
   // The camera (#6464), denied and cancelled the same way.
   getCameraPermissionsAsync: vi

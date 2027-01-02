@@ -58,10 +58,15 @@ export type PhotoDismiss = {
  * at its own edges rather than the stage's. `active` false fits it: a page
  * the pager has moved off. `inScroll` is one of several on a screen that
  * scrolls (a file's pages): fitted, a drag is left to the screen.
+ *
+ * `zooms` false is a viewer's page that has touches of its own (a video
+ * under its player's controls): only the drag that closes is left, and a
+ * tap, a pinch and a long press are the page's.
  */
 export function ZoomPhoto({
   natural,
   active = true,
+  zooms = true,
   inScroll = false,
   dismiss,
   onTap,
@@ -71,6 +76,7 @@ export function ZoomPhoto({
 }: {
   natural: Size | null;
   active?: boolean;
+  zooms?: boolean;
   inScroll?: boolean;
   dismiss?: PhotoDismiss;
   onTap?: () => void;
@@ -223,6 +229,8 @@ export function ZoomPhoto({
         else drag.set(withTiming(0, { duration }));
       });
 
+    if (!zooms) return pan;
+
     const doubleTap = Gesture.Tap()
       .numberOfTaps(2)
       .onEnd((event, success) => {
@@ -269,6 +277,7 @@ export function ZoomPhoto({
     past,
     zoomedNow,
     zoomed,
+    zooms,
     inScroll,
     changed,
     drag,

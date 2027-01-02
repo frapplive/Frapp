@@ -48,6 +48,8 @@ const state = vi.hoisted(() => ({
   shot: null as unknown,
   shots: [] as string[],
   recovered: null as unknown,
+  /** Whether this phone draws its library inside the app (#9544). */
+  inlineLibrary: true,
 }));
 
 /** Whether the member asked their phone for less motion. */
@@ -230,6 +232,15 @@ async function uploadOne(
     return { status: "cancelled" };
   }
 }
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: vi.fn(),
+}));
+// The system's library, which only a phone can draw.
+vi.mock("@/modules/photo-picker", () => ({
+  PhotoLibrary: "PhotoLibrary",
+  isPhotoLibraryAvailable: () => state.inlineLibrary,
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "member-a" }),
 }));
@@ -249,6 +260,7 @@ import {
   ASK_POST_COPY,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_CARD_WORDS,
+  CONTROL_WORDS,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
@@ -272,7 +284,12 @@ import {
   gifComposerCard,
 } from "@repo/chat-core/composer-card";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { type ComponentProps, type ReactElement, useState } from "react";
+import {
+  type ComponentProps,
+  Fragment,
+  type ReactElement,
+  useState,
+} from "react";
 import { Symbol } from "@repo/ui/phone/symbol";
 import {
   COMPOSER_SIZED_PARTS,
@@ -287,6 +304,7 @@ import {
 } from "@repo/chat-core/plus-menu";
 import {
   type ComposerAttach,
+  type ComposerLibrary,
   useComposerAttach,
   useThreadAttach,
 } from "./composer-attach";
@@ -299,6 +317,15 @@ import {
 } from "@/lib/chat/staged-photos";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { pickedPhoto } from "@/test/picked-photo";
+import { androidBack } from "@/test/android-back";
+import { BehindPage } from "@repo/ui/phone/in-front";
+import { Layer } from "@repo/ui/phone/layer";
+import { withTiming } from "react-native-reanimated";
+import {
+  KeyboardPanelPlace,
+  resetKeyboardStoodForTests,
+} from "@/lib/keyboard-panel";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 
 function photo(
   key: string,
@@ -343,9 +370,30 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
     tray: { take: vi.fn(() => []), putBack: vi.fn(), waitingNow: () => 0 },
     gif: { provider: "KLIPY", send: vi.fn(), off: null },
     create: null,
+    library: libraryOf(),
+    takePhoto: vi.fn(),
     ...over,
   };
 }
+
+/** The library the plus opens, as `useLibraryPicks` hands it, on a phone that draws it. */
+function libraryOf(over: Partial<ComposerLibrary> = {}): ComposerLibrary {
+  return {
+    limit: 10,
+    library: { current: null },
+    onPick: vi.fn(),
+    onUnpick: vi.fn(),
+    opened: vi.fn(),
+    closed: vi.fn(),
+    inline: true,
+    onUnavailable: vi.fn(),
+    ...over,
+  };
+}
+
+/** The card's grabber and row, and its row alone (`composer-panel.tsx`). */
+const HEAD = 64;
+const HEAD_ONLY = 56;
 
 /** The plus's forms as the channel screen hands them (4g3), all ready. */
 function createOf(
@@ -371,15 +419,27 @@ function createOf(
 }
 
 /**
- * The phone composer's plus (#6995, step 4g): a small menu over the plus
- * with web's Photo and GIF, the photos waiting above the field, and the GIF
- * sheet. Words from the shared constants, as web's `composer-files.spec`.
+ * The phone composer's plus (#6995, step 4g; #9544): the phone's library
+ * where the keyboard was, its pills over the bar, the photos waiting above
+ * the field, and the GIF sheet. Words from the shared constants.
  */
 describe("the composer's plus on the phone", () => {
   const focusField = vi.fn();
   let tree: ReactTestRenderer | undefined;
+  /** Another page covers the composer's. */
+  let behind = false;
+  /** A sheet, a menu or a photo is open over the chat. */
+  let over = false;
+  /** Its screen has a place for the panel, as a channel's has. */
+  let placed = false;
+  let back: ReturnType<typeof androidBack>;
   beforeEach(() => {
     state.toasts = [];
+    behind = false;
+    over = false;
+    placed = false;
+    back = androidBack();
+    resetKeyboardStoodForTests();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -387,18 +447,28 @@ describe("the composer's plus on the phone", () => {
   });
 
   const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
+    const Place = placed ? KeyboardPanelPlace : Fragment;
     const ui = (
       <FrappUi>
-        <Composer
-          placeholder="Message # Brothers"
-          draft=""
-          onDraft={vi.fn()}
-          onSend={vi.fn()}
-          canSend
-          error={null}
-          mentions={null}
-          {...props}
-        />
+        {over ? (
+          <Layer onBack={vi.fn()}>
+            <></>
+          </Layer>
+        ) : null}
+        <BehindPage value={behind}>
+          <Place>
+            <Composer
+              placeholder="Message # Brothers"
+              draft=""
+              onDraft={vi.fn()}
+              onSend={vi.fn()}
+              canSend
+              error={null}
+              mentions={null}
+              {...props}
+            />
+          </Place>
+        </BehindPage>
       </FrappUi>
     );
     await act(async () => {
@@ -429,14 +499,24 @@ describe("the composer's plus on the phone", () => {
       node!.props.onPress?.({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
-  const menuRows = () =>
-    tree!.root
-      .findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityRole === "menuitem",
-      )
-      .map((node) => node.props.accessibilityLabel as string);
+  /** The system's library, stood in for by name. */
+  const libraries = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "PhotoLibrary");
+  const byTestID = (testID: string) =>
+    tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === testID,
+    );
+  const card = () => byTestID("composer-library")[0]!;
+  const grid = () => byTestID("library-grid")[0]!;
+  const pills = () => byTestID("composer-pills");
+  /** How much of the card is on screen, of the 874 it is laid out at. */
+  const cardShows = () => {
+    const { height, transform } = flatStyle(card().props.style) as {
+      height: number;
+      transform: [{ translateY: number }];
+    };
+    return height - transform[0].translateY;
+  };
   const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
 
   it("draws no plus without anything to add", async () => {
@@ -444,70 +524,345 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
-  it("opens a small menu over the plus with web's Photo then GIF", async () => {
-    await draw({ attach: attachOf() });
+  it("opens the phone's library where the keyboard was, and becomes an X (#9544)", async () => {
+    const library = libraryOf();
+    vi.mocked(Keyboard.dismiss).mockClear();
+    await draw({ attach: attachOf({ library }) });
+    // Brought up at the first open, not before.
+    expect(libraries()).toHaveLength(0);
+    expect(card().props.pointerEvents).toBe("none");
+
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
-    const [menu] = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.accessibilityRole === "menu",
-    );
-    expect(menu!.props.accessibilityLabel).toBe(COMPOSER_WORDS.add);
+    expect(Keyboard.dismiss).toHaveBeenCalledOnce();
+    expect(library.opened).toHaveBeenCalledOnce();
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+    const [x] = byLabel(CONTROL_WORDS.close);
+    expect(x!.props.accessibilityState.expanded).toBe(true);
+    expect(x!.findByType(Symbol).props.name).toBe("close");
+    expect(libraries()[0]!.props).toMatchObject({
+      limit: 10,
+      shown: true,
+      expanded: false,
+      onPick: library.onPick,
+      onUnpick: library.onUnpick,
+    });
+    expect(card().props.pointerEvents).toBe("auto");
+    // The card's row: Camera and GIF, and the button that pulls it up.
+    expect(byLabel(COMPOSER_WORDS.camera)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.showAll)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.photos)).toHaveLength(0);
+
+    await press(CONTROL_WORDS.close);
+    expect(library.closed).toHaveBeenCalledOnce();
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+    // Kept, and told it is off the screen.
+    expect(libraries()[0]!.props.shown).toBe(false);
+    expect(cardShows()).toBe(0);
   });
 
-  it("waits for the keyboard to go before opening, so the menu stands on the plus where it lands", async () => {
+  it("opens about two fifths of the window high before any keyboard has shown", async () => {
+    await draw({ attach: attachOf() });
+    await press(COMPOSER_WORDS.add);
+    expect(cardShows()).toBe(350);
+    // The grid is what the card's row leaves of it.
+    expect(flatStyle(grid().props.style).height).toBe(350 - HEAD);
+  });
+
+  it("is there whole at once in an open keyboard's place, so the bar never moves", async () => {
     vi.mocked(Keyboard.isVisible).mockReturnValue(true);
-    vi.mocked(Keyboard.dismiss).mockClear();
-    vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
-      run();
-      return 0;
+    vi.mocked(Keyboard.metrics).mockReturnValue({
+      screenX: 0,
+      screenY: 538,
+      width: 402,
+      height: 336,
     });
+    vi.mocked(withTiming).mockClear();
     try {
       await draw({ attach: attachOf() });
       await press(COMPOSER_WORDS.add);
-      // Not yet: placed now, it would float where the keyboard was.
-      expect(Keyboard.dismiss).toHaveBeenCalledOnce();
-      expect(menuRows()).toEqual([]);
-      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
-      const hidden = vi
-        .mocked(Keyboard.addListener)
-        .mock.calls.filter(([name]) => name === "keyboardDidHide");
-      await act(async () => hidden.forEach(([, run]) => run(null as never)));
-      expect(menuRows()).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+      expect(cardShows()).toBe(336);
+      expect(withTiming).not.toHaveBeenCalledWith(336, expect.anything());
     } finally {
       vi.mocked(Keyboard.isVisible).mockReturnValue(false);
-      vi.unstubAllGlobals();
+      vi.mocked(Keyboard.metrics).mockReturnValue(undefined);
     }
   });
 
-  it("leaves GIF out where this server has no GIF search", async () => {
-    await draw({ attach: attachOf({ gif: null }) });
+  it("pulls up to the whole card: Camera and a white Done, no GIF, and only the card for a screen reader", async () => {
+    await draw({ attach: attachOf() });
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([COMPOSER_WORDS.photo]);
+    await press(COMPOSER_WORDS.showAll);
+    expect(libraries()[0]!.props.expanded).toBe(true);
+    expect(cardShows()).toBe(874);
+    expect(flatStyle(grid().props.style).height).toBe(874 - HEAD);
+    expect(card().props.accessibilityViewIsModal).toBe(true);
+    expect(byLabel(COMPOSER_WORDS.camera)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.showAll)).toHaveLength(0);
+
+    await press(COMPOSER_WORDS.done);
+    expect(libraries()[0]!.props.expanded).toBe(false);
+    expect(cardShows()).toBe(350);
+    expect(flatStyle(grid().props.style).height).toBe(350 - HEAD);
+    expect(card().props.accessibilityViewIsModal).toBe(false);
   });
 
-  it("opens the library from Photo, and greys it with the limit once full", async () => {
-    const attach = attachOf();
+  it("is only ever moved, laid out once at its pulled-up height", async () => {
+    await draw({ attach: attachOf() });
+    const laidOut = () => flatStyle(card().props.style).height;
+    expect(laidOut()).toBe(874);
+    await press(COMPOSER_WORDS.add);
+    expect(laidOut()).toBe(874);
+    await press(COMPOSER_WORDS.showAll);
+    expect(laidOut()).toBe(874);
+    // Nothing on or over the system's library fades.
+    expect(flatStyle(card().props.style).opacity).toBeUndefined();
+    expect(card().props.entering).toBeUndefined();
+  });
+
+  it("follows a pull on its grabber and row: up, back to rest, and away", async () => {
+    const library = libraryOf();
+    await draw({ attach: attachOf({ library }) });
+    await press(COMPOSER_WORDS.add);
+    const pull = async (by: number, velocityY = 0) => {
+      const { handlers } = tree!.root.find(
+        (node) => (node.type as unknown) === "GestureDetector",
+      ).props.gesture as {
+        handlers: Record<string, (event?: object) => void>;
+      };
+      await act(async () => {
+        handlers.onStart!();
+        handlers.onUpdate!({ translationY: by });
+        handlers.onEnd!({ translationY: by, velocityY });
+      });
+    };
+    // A short pull goes back where it was.
+    await pull(-20);
+    expect(cardShows()).toBe(350);
+    expect(libraries()[0]!.props.expanded).toBe(false);
+    await pull(-200);
+    expect(cardShows()).toBe(874);
+    expect(libraries()[0]!.props.expanded).toBe(true);
+    // Pulled up, a pull down stops at rest.
+    await pull(300);
+    expect(cardShows()).toBe(350);
+    expect(libraries()[0]!.props.expanded).toBe(false);
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+    // A flick is enough.
+    await pull(10, 1200);
+    expect(cardShows()).toBe(0);
+    expect(library.closed).toHaveBeenCalledOnce();
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+  });
+
+  it("steps down one state at a time on Android's back", async () => {
+    await draw({ attach: attachOf() });
+    // Closed, back is the page's.
+    expect(back.press()).toBe(false);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.showAll);
+    expect(back.press()).toBe(true);
+    expect(libraries()[0]!.props.expanded).toBe(false);
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+    expect(back.press()).toBe(true);
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+    expect(back.press()).toBe(false);
+  });
+
+  it("closes as Send goes", async () => {
+    const library = libraryOf();
+    const onSend = vi.fn();
+    await draw({
+      attach: attachOf({ library }),
+      draft: "Rides at six?",
+      onSend,
+    });
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.send);
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(library.closed).toHaveBeenCalledOnce();
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+    expect(cardShows()).toBe(0);
+  });
+
+  it("closes at once when its screen is no longer in front", async () => {
+    const library = libraryOf();
+    await draw({ attach: attachOf({ library }) });
+    await press(COMPOSER_WORDS.add);
+    vi.mocked(withTiming).mockClear();
+    behind = true;
+    await draw({ attach: attachOf({ library }) });
+    expect(library.closed).toHaveBeenCalledOnce();
+    expect(cardShows()).toBe(0);
+    expect(withTiming).not.toHaveBeenCalledWith(0, expect.anything());
+  });
+
+  it("gives way to a sheet, a menu or a photo over the chat, which Android's library would cover", async () => {
+    const library = libraryOf();
+    const attach = attachOf({ library, create: createOf() });
     await draw({ attach });
     await press(COMPOSER_WORDS.add);
-    await press(COMPOSER_WORDS.photo);
-    expect(attach.pickPhotos).toHaveBeenCalledTimes(1);
+    expect(libraries()[0]!.props.shown).toBe(true);
 
-    const full = attachOf({ photoOff: "Up to 3 photos" });
-    await draw({ attach: full });
+    over = true;
+    await draw({ attach });
+    expect(library.closed).toHaveBeenCalledOnce();
+    expect(libraries()[0]!.props.shown).toBe(false);
+    expect(pills()).toHaveLength(0);
+
+    // It stays closed after, and opens again at a press.
+    over = false;
+    await draw({ attach });
+    expect(libraries()[0]!.props.shown).toBe(false);
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toContain(`${COMPOSER_WORDS.photo}. Up to 3 photos`);
-    await press(`${COMPOSER_WORDS.photo}. Up to 3 photos`);
-    expect(full.pickPhotos).not.toHaveBeenCalled();
+    expect(libraries()[0]!.props.shown).toBe(true);
   });
 
-  it("opens the GIF sheet from GIF, and sends what is picked", async () => {
+  it("covers its screen only while it is pulled up, so a screen reader stays on it", async () => {
+    placed = true;
+    await draw({ attach: attachOf() });
+    const content = () => byTestID("keyboard-panel-content")[0]!.props;
+    await press(COMPOSER_WORDS.add);
+    expect(content().accessibilityElementsHidden).toBe(false);
+
+    await press(COMPOSER_WORDS.showAll);
+    expect(content()).toMatchObject({
+      accessibilityElementsHidden: true,
+      importantForAccessibility: "no-hide-descendants",
+    });
+
+    await press(COMPOSER_WORDS.done);
+    expect(content().accessibilityElementsHidden).toBe(false);
+  });
+
+  describe("when the field takes the focus", () => {
+    const focus = async () => {
+      const [field] = tree!.root.findAll(
+        (node) => (node.type as unknown) === "TextInput",
+      );
+      await act(async () => field!.props.onFocus());
+    };
+    const keyboardSays = async (name: string, height: number) => {
+      const heard = vi
+        .mocked(Keyboard.addListener)
+        .mock.calls.filter(([event]) => event === name);
+      await act(async () =>
+        heard.forEach(([, run]) =>
+          run({ endCoordinates: { height } } as never),
+        ),
+      );
+    };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("holds its height until the keyboard rests there, then is gone with nothing seen to move", async () => {
+      const library = libraryOf();
+      await draw({
+        attach: attachOf({ library, create: createOf() }),
+      });
+      await press(COMPOSER_WORDS.add);
+      await focus();
+      // The plus and the pills go at once; the card holds the bar up.
+      expect(library.closed).toHaveBeenCalledOnce();
+      expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+      expect(pills()).toHaveLength(0);
+      expect(cardShows()).toBe(350);
+      await keyboardSays("keyboardWillShow", 350);
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(cardShows()).toBe(350);
+      vi.mocked(withTiming).mockClear();
+      await keyboardSays("keyboardDidShow", 350);
+      expect(cardShows()).toBe(0);
+      expect(withTiming).not.toHaveBeenCalled();
+    });
+
+    it("glides down to a shorter keyboard", async () => {
+      await draw({ attach: attachOf() });
+      await press(COMPOSER_WORDS.add);
+      await focus();
+      vi.mocked(withTiming).mockClear();
+      await keyboardSays("keyboardDidShow", 291);
+      expect(cardShows()).toBe(0);
+      expect(withTiming).toHaveBeenCalledWith(0, expect.anything());
+    });
+
+    it("glides down after a short wait when no keyboard is coming (a hardware one)", async () => {
+      await draw({ attach: attachOf() });
+      await press(COMPOSER_WORDS.add);
+      await focus();
+      vi.mocked(withTiming).mockClear();
+      await act(async () => {
+        vi.advanceTimersByTime(499);
+      });
+      expect(cardShows()).toBe(350);
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(cardShows()).toBe(0);
+      expect(withTiming).toHaveBeenCalledWith(0, expect.anything());
+    });
+
+    it("opens again from the plus before the keyboard came", async () => {
+      await draw({ attach: attachOf() });
+      await press(COMPOSER_WORDS.add);
+      await focus();
+      await press(COMPOSER_WORDS.add);
+      await act(async () => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(cardShows()).toBe(350);
+      expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+    });
+  });
+
+  it("cuts to its places for a member who asked for less motion", async () => {
+    motionAsked.reduce = true;
+    vi.mocked(withTiming).mockClear();
+    try {
+      await draw({ attach: attachOf() });
+      await press(COMPOSER_WORDS.add);
+      expect(withTiming).toHaveBeenCalledWith(
+        350,
+        expect.objectContaining({ duration: 0 }),
+      );
+    } finally {
+      motionAsked.reduce = false;
+    }
+  });
+
+  it("keeps the library out behind the camera", async () => {
+    const takePhoto = vi.fn();
+    await draw({ attach: attachOf({ takePhoto }) });
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.camera);
+    expect(takePhoto).toHaveBeenCalledOnce();
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+    expect(cardShows()).toBe(350);
+  });
+
+  it("greys Camera with why no photo can be added now, and a press says it", async () => {
+    const takePhoto = vi.fn();
+    await draw({
+      attach: attachOf({ takePhoto, photoOff: "Up to 3" }),
+    });
+    await press(COMPOSER_WORDS.add);
+    const [camera] = byLabel(COMPOSER_WORDS.camera);
+    expect(camera!.props.accessibilityHint).toBe("Up to 3");
+    await press(COMPOSER_WORDS.camera);
+    expect(takePhoto).not.toHaveBeenCalled();
+  });
+
+  it("closes for the GIF sheet from GIF, and sends what is picked", async () => {
     const attach = attachOf();
     await draw({ attach });
     expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
     await press(COMPOSER_WORDS.add);
     await press(COMPOSER_WORDS.gif);
+    expect(cardShows()).toBe(0);
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
     expect(byLabel(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
     expect(byLabel(GIF_PICKER_WORDS.field("KLIPY"))).not.toHaveLength(0);
     await press(GIF_PICKER_WORDS.send("Wave"));
@@ -518,21 +873,83 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
   });
 
-  it("greys Photo and GIF offline, with the reason beside each", async () => {
+  it("greys GIF offline, and leaves it out where this server has no GIF search", async () => {
+    await draw({
+      attach: attachOf({
+        gif: { provider: "KLIPY", send: vi.fn(), off: "Reconnect first" },
+      }),
+    });
+    await press(COMPOSER_WORDS.add);
+    expect(byLabel(COMPOSER_WORDS.gif)[0]!.props.accessibilityHint).toBe(
+      "Reconnect first",
+    );
+    await press(COMPOSER_WORDS.gif);
+    expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+
+    await draw({ attach: attachOf({ gif: null }) });
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(0);
+  });
+
+  it("takes GIF off the card's row once a photo is picked", async () => {
+    await draw({ attach: attachOf() });
+    await press(COMPOSER_WORDS.add);
+    await draw({ attach: attachOf({ photos: [photo("p1")] }) });
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.camera)).toHaveLength(1);
+  });
+
+  it("takes GIF off the card's row while a reply waits", async () => {
+    const target = {
+      kind: "reply",
+      messageId: "m1",
+      name: "Maya Kim",
+      text: "Hi",
+    } as const;
+    await draw({ attach: attachOf(), target });
+    await press(COMPOSER_WORDS.add);
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.camera)).toHaveLength(1);
+
+    await draw({ attach: attachOf(), target: null });
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(1);
+  });
+
+  it("is its row alone on a phone that can't draw its library here: Photos, Camera and GIF", async () => {
     const attach = attachOf({
-      photoOff: "Reconnect first",
-      gif: { provider: "KLIPY", send: vi.fn(), off: "Reconnect first" },
+      library: libraryOf({ inline: false }),
+      takePhoto: vi.fn(),
     });
     await draw({ attach });
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([
-      `${COMPOSER_WORDS.photo}. Reconnect first`,
-      `${COMPOSER_WORDS.gif}. Reconnect first`,
-    ]);
-    await press(`${COMPOSER_WORDS.gif}. Reconnect first`);
-    expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
-    await press(`${COMPOSER_WORDS.photo}. Reconnect first`);
-    expect(attach.pickPhotos).not.toHaveBeenCalled();
+    expect(libraries()).toHaveLength(0);
+    expect(
+      tree!.root.findAll(
+        (node) => (node.type as unknown) === "GestureDetector",
+      ),
+    ).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.showAll)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.gif)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.camera)).toHaveLength(1);
+    // Its row and no more, over the home bar.
+    expect(cardShows()).toBe(HEAD_ONLY);
+    expect(back.press()).toBe(true);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.photos);
+    expect(attach.pickPhotos).toHaveBeenCalledOnce();
+  });
+
+  it("falls to its row alone when the system's library can't be shown after all", async () => {
+    await draw({ attach: attachOf() });
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.showAll);
+    await draw({ attach: attachOf({ library: libraryOf({ inline: false }) }) });
+    expect(libraries()).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.photos)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.done)).toHaveLength(0);
+    expect(cardShows()).toBe(HEAD_ONLY);
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
   });
 
   it("offers no plus while the send is held (a thread's reply offline)", async () => {
@@ -540,97 +957,167 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
-  it("lists its forms after GIF, in web's order and words, and opens each one (4g2, 4g3)", async () => {
-    const create = createOf();
-    await draw({ attach: attachOf({ create }) });
+  it("closes the library when its plus goes (the send became held)", async () => {
+    const library = libraryOf();
+    await draw({ attach: attachOf({ library }) });
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([
-      COMPOSER_WORDS.photo,
-      COMPOSER_WORDS.gif,
-      "Poll",
-      "Event",
-      "Find a time",
-      "Task",
-    ]);
-    await press("Event");
-    expect(create.onOpen).toHaveBeenCalledWith("event");
-    await press(COMPOSER_WORDS.add);
-    await press("Find a time");
-    expect(create.onOpen).toHaveBeenCalledWith("find_time");
-    await press(COMPOSER_WORDS.add);
-    await press("Task");
-    expect(create.onOpen).toHaveBeenCalledWith("task");
+    await draw({ attach: attachOf({ library }), hold: "Offline" });
+    expect(library.closed).toHaveBeenCalledOnce();
+    await draw({ attach: attachOf({ library }) });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
   });
 
-  it("greys Event and Task offline, where a poll and a Find a time still queue (4g3)", async () => {
-    const create = createOf({
-      context: { ...createOf().context, offline: true },
+  it("greys the plus while a card waits, and a press says to send it first", async () => {
+    const library = libraryOf();
+    await draw({
+      attach: attachOf({ library }),
+      target: {
+        kind: "card",
+        card: gifComposerCard({
+          id: "wave",
+          url: "https://static.klipy.com/wave.gif",
+          width: 320,
+          height: 180,
+          title: "wave",
+        } as Parameters<typeof gifComposerCard>[0]),
+      },
+      card: { onEdit: vi.fn(), onRemove: vi.fn(), onSend: vi.fn() },
     });
-    await draw({ attach: attachOf({ create }) });
+    const [plus] = byLabel(COMPOSER_WORDS.add);
+    expect(plus!.props.accessibilityHint).toBe(
+      COMPOSER_CARD_WORDS.sendFirst("GIF"),
+    );
+    expect(plus!.props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toContain("Poll");
-    expect(menuRows()).toContain("Event. Reconnect first");
-    expect(menuRows()).toContain("Find a time");
-    expect(menuRows()).toContain("Task. Reconnect first");
-    await press("Event. Reconnect first");
-    expect(create.onOpen).not.toHaveBeenCalled();
+    expect(library.opened).not.toHaveBeenCalled();
+    expect(byLabel(CONTROL_WORDS.close)).toHaveLength(0);
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.sendFirst("GIF"));
   });
 
-  it("marks Poll Draft while its form keeps one", async () => {
-    await draw({
-      attach: attachOf({ create: createOf({ drafts: new Set(["poll"]) }) }),
-    });
-    await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toContain(`Poll. ${CREATE_CARD_WORDS.draft}`);
-  });
+  describe("its pills", () => {
+    const labels = () =>
+      pills()[0]!
+        .findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.accessibilityRole === "button",
+        )
+        .map((node) => node.props.accessibilityLabel as string);
 
-  it("greys Poll with the shared model's reason while a reply or a photo waits", async () => {
-    const create = createOf();
-    await draw({
-      attach: attachOf({ create }),
-      target: { kind: "reply", messageId: "m1", name: "Maya Kim", text: "Hi" },
+    it("stand over the bar with the library, in web's order and words, and open each form (4g2, 4g3)", async () => {
+      const create = createOf();
+      const library = libraryOf();
+      await draw({ attach: attachOf({ create, library }) });
+      expect(pills()).toHaveLength(0);
+      await press(COMPOSER_WORDS.add);
+      expect(labels()).toEqual(["Poll", "Event", "Find a time", "Task"]);
+      // Inside the foot, over the glass: the conversation gives them room.
+      const above = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "drop-above",
+      );
+      expect(
+        above.findAll((node) => node.props.testID === "composer-pills"),
+      ).not.toHaveLength(0);
+      // They come and go with the card.
+      expect(pills()[0]!.props.entering.animation).toBe("FadeInDown");
+      await press("Event");
+      expect(create.onOpen).toHaveBeenCalledWith("event");
+      expect(library.closed).toHaveBeenCalledOnce();
+      expect(pills()).toHaveLength(0);
+      await press(COMPOSER_WORDS.add);
+      await press("Find a time");
+      expect(create.onOpen).toHaveBeenCalledWith("find_time");
     });
-    await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toContain("Poll. Not while replying");
-    await press("Poll. Not while replying");
-    expect(create.onOpen).not.toHaveBeenCalled();
 
-    await draw({
-      attach: attachOf({ create, photos: [photo("p1")] }),
-      target: null,
-    });
-    await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toContain("Poll. Send the photo first");
-  });
-
-  it("leaves a form out for a role that can't make one", async () => {
-    await draw({
-      attach: attachOf({
-        create: createOf({
-          context: {
-            ...createOf().context,
-            forms: [
-              { command: "poll", roleAllows: false },
-              { command: "event", roleAllows: true },
-              { command: "task", roleAllows: false },
-            ],
-          },
+    it("leave a form out for a role that can't make one", async () => {
+      await draw({
+        attach: attachOf({
+          create: createOf({
+            context: {
+              ...createOf().context,
+              forms: [
+                { command: "poll", roleAllows: false },
+                { command: "event", roleAllows: true },
+                { command: "task", roleAllows: false },
+              ],
+            },
+          }),
         }),
-      }),
+      });
+      await press(COMPOSER_WORDS.add);
+      expect(labels()).toEqual(["Event"]);
     });
-    await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([
-      COMPOSER_WORDS.photo,
-      COMPOSER_WORDS.gif,
-      "Event",
-    ]);
+
+    it("grey Event and Task offline, where a poll and a Find a time still queue (4g3)", async () => {
+      const create = createOf({
+        context: { ...createOf().context, offline: true },
+      });
+      await draw({ attach: attachOf({ create }) });
+      await press(COMPOSER_WORDS.add);
+      const hint = (label: string) =>
+        byLabel(label)[0]!.props.accessibilityHint as string | undefined;
+      expect(hint("Poll")).toBeUndefined();
+      expect(hint("Event")).toBe("Reconnect first");
+      expect(hint("Find a time")).toBeUndefined();
+      expect(hint("Task")).toBe("Reconnect first");
+      await press("Event");
+      expect(create.onOpen).not.toHaveBeenCalled();
+      // Still out: the press only said why.
+      expect(labels()).toContain("Event");
+    });
+
+    it("carry a dot, and say Draft, while a form keeps one", async () => {
+      await draw({
+        attach: attachOf({ create: createOf({ drafts: new Set(["poll"]) }) }),
+      });
+      await press(COMPOSER_WORDS.add);
+      expect(labels()).toContain(`Poll, ${CREATE_CARD_WORDS.draft}`);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            String(node.props.testID).startsWith("composer-pill-draft-"),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it("are gone, not grey, while a reply or a photo waits", async () => {
+      const create = createOf();
+      await draw({
+        attach: attachOf({ create }),
+        target: {
+          kind: "reply",
+          messageId: "m1",
+          name: "Maya Kim",
+          text: "Hi",
+        },
+      });
+      await press(COMPOSER_WORDS.add);
+      expect(byLabel(CONTROL_WORDS.close)).toHaveLength(1);
+      expect(pills()).toHaveLength(0);
+
+      await draw({ attach: attachOf({ create }), target: null });
+      expect(pills()).toHaveLength(1);
+      await draw({
+        attach: attachOf({ create, photos: [photo("p1")] }),
+        target: null,
+      });
+      expect(pills()).toHaveLength(0);
+    });
+
+    it("are none in a thread's reply, which has no forms", async () => {
+      await draw({ attach: attachOf({ create: null }) });
+      await press(COMPOSER_WORDS.add);
+      expect(pills()).toHaveLength(0);
+    });
   });
 
   it("opens the GIF sheet straight from the plus where a GIF is all it holds (a thread's reply)", async () => {
     await draw({ attach: attachOf({ pickPhotos: null }) });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
     await press(COMPOSER_WORDS.sendGif);
-    expect(menuRows()).toEqual([]);
+    expect(libraries()).toHaveLength(0);
     expect(byLabel(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
   });
 
@@ -700,6 +1187,31 @@ describe("the composer's plus on the phone", () => {
     expect(attach.removePhoto).toHaveBeenCalledWith("p2");
   });
 
+  it("names a video in the one count and says how long it runs (#9544)", async () => {
+    const video = { ...photo("v1"), video: { seconds: 42 } };
+    await draw({ attach: attachOf({ photos: [photo("p1"), video] }) });
+    expect(byLabel(uploadName(0))).toHaveLength(1);
+    const [tile] = byLabel("Video 2");
+    expect(tile).toBeDefined();
+    expect(screenText(tree!)).toContain("0:42");
+    expect(byLabel(COMPOSER_WORDS.removeFile("Video 2"))).toHaveLength(1);
+  });
+
+  it("draws a pick the phone is still copying out as a plain tile under its ring", async () => {
+    const coming = { ...photo("p1", "uploading"), previewUri: "", progress: 0 };
+    await draw({ attach: attachOf({ photos: [coming] }) });
+    const [tile] = byLabel(COMPOSER_WORDS.uploading(uploadName(0)));
+    expect(tile!.findAllByType(ProgressRing).length).toBeGreaterThan(0);
+    // No picture yet, and no file's symbol and name in its place.
+    expect(
+      tile!.findAll((node) => (node.type as unknown) === "ExpoImage"),
+    ).toHaveLength(0);
+    expect(tile!.findAllByType(Symbol)).toHaveLength(0);
+    expect(
+      tile!.findAll((node) => (node.type as unknown) === "Text"),
+    ).toHaveLength(0);
+  });
+
   it("sends photos with no words, and a thread's reply waits while one is still going up", async () => {
     await draw({ attach: attachOf({ photos: [photo("p1")] }) });
     expect(sendButton().props.disabled).toBeFalsy();
@@ -720,6 +1232,21 @@ describe("the composer's plus on the phone", () => {
     );
     await press(COMPOSER_WORDS.send);
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.stillUploading);
+  });
+
+  it("says a file didn't upload where a video is what failed", async () => {
+    const failed = {
+      ...photo("v1", "failed"),
+      video: { seconds: 9, name: "v1" },
+    };
+    await draw({ attach: attachOf({ photos: [failed] }) });
+    expect(sendButton().props.accessibilityHint).toBe(
+      COMPOSER_WORDS.filesFailed(1),
+    );
+    await draw({ attach: attachOf({ photos: [photo("p1", "failed")] }) });
+    expect(sendButton().props.accessibilityHint).toBe(
+      COMPOSER_WORDS.photosFailed(1),
+    );
   });
 
   it("is ready to send as soon as photos are in the box, though one is going up or failed (#9543)", async () => {
@@ -888,6 +1415,48 @@ describe("what the plus adds (useComposerAttach)", () => {
   it("offers no forms without a way to open one", async () => {
     const attach = await mount(chatOf());
     expect(attach.create).toBeNull();
+  });
+
+  it("hands the plus the phone's own library, and whether this phone can draw it (#9544)", async () => {
+    state.inlineLibrary = true;
+    const attach = await mount(chatOf());
+    expect(attach.library).toMatchObject({
+      inline: true,
+      // The test's message holds three.
+      limit: 3,
+      onPick: expect.any(Function),
+      onUnpick: expect.any(Function),
+      opened: expect.any(Function),
+      closed: expect.any(Function),
+    });
+    act(() => tree?.unmount());
+    state.inlineLibrary = false;
+    try {
+      expect((await mount(chatOf())).library!.inline).toBe(false);
+      // The whole library is still there to open.
+      expect(seen!.pickPhotos).toEqual(expect.any(Function));
+    } finally {
+      state.inlineLibrary = true;
+    }
+  });
+
+  it("falls back, and records why, when the system's library can't be shown after all", async () => {
+    state.inlineLibrary = true;
+    vi.mocked(captureUiEvent).mockClear();
+    const attach = await mount(chatOf());
+    state.inlineLibrary = false;
+    try {
+      await act(async () =>
+        attach.library!.onUnavailable("no-view-controller"),
+      );
+      expect(seen!.library!.inline).toBe(false);
+      expect(captureUiEvent).toHaveBeenCalledWith("photo-library-unavailable", {
+        box: "chat",
+        reason: "no-view-controller",
+      });
+    } finally {
+      state.inlineLibrary = true;
+    }
   });
 
   it("stages the camera's shot in the tray, for this channel, and sends nothing (#6503)", async () => {
@@ -1222,7 +1791,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     const attach = await mount(
       chatOf({ photos: [photo("a"), photo("b"), photo("c")] }),
     );
-    expect(attach.photoOff).toBe("Up to 3 photos");
+    expect(attach.photoOff).toBe("Up to 3");
     await act(async () => attach.pickPhotos!());
     expect(state.picks).toEqual([]);
   });
@@ -2274,59 +2843,27 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(state.dictation.cancel).toHaveBeenCalledTimes(2);
   });
 
-  /** Dictate, in the plus's menu: the mic's place once there are words. */
-  const dictateFromPlus = async () => {
-    await act(async () =>
-      tree!.root
-        .findAll(
-          (node) =>
-            (node.type as unknown) === "Pressable" &&
-            node.props.accessibilityLabel === COMPOSER_WORDS.add,
-        )[0]!
-        .props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-    );
-    const row = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.accessibilityRole === "menuitem" &&
-        node.props.accessibilityLabel === DICTATION_COPY.dictate,
-    )[0]!;
-    await act(async () => row.props.onPress({}));
+  /** The mic in the well, which stays beside Send once there are words. */
+  const dictateMore = async () => {
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
   };
 
-  it("starts listening from the mic while nothing is written, with no second way in the plus", async () => {
+  it("starts listening from the mic while nothing is written", async () => {
     await draw({ attach: attachOf({}) });
-    await act(async () =>
-      tree!.root
-        .findAll(
-          (node) =>
-            (node.type as unknown) === "Pressable" &&
-            node.props.accessibilityLabel === COMPOSER_WORDS.add,
-        )[0]!
-        .props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-    );
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityRole === "menuitem" &&
-          node.props.accessibilityLabel === DICTATION_COPY.dictate,
-      ),
-    ).toHaveLength(0);
-    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await dictateMore();
     expect(state.dictation.start).toHaveBeenCalledOnce();
   });
 
-  it("dictates on to what is written from the plus, where the cursor was", async () => {
+  it("dictates on to what is written from the mic beside Send, where the cursor was (#9544)", async () => {
     const onDraft = vi.fn();
     const attach = attachOf({});
     await draw({ onDraft, attach, draft: "Who drives? Bring cones." });
-    expect(byId("composer-mic")).toHaveLength(0);
     await act(async () =>
       byId("composer-field")[0]!.props.onSelectionChange({
         nativeEvent: { selection: { start: 12, end: 12 } },
       }),
     );
-    await dictateFromPlus();
+    await dictateMore();
     expect(state.dictation.start).toHaveBeenCalledOnce();
     await act(async () => state.dictation.options!.onText("Rides at six."));
     expect(onDraft).toHaveBeenLastCalledWith(
@@ -2344,7 +2881,7 @@ describe("the phone composer's mic, camera and two rows", () => {
         }),
       );
     });
-    await dictateFromPlus();
+    await dictateMore();
     await act(async () =>
       state.dictation.options!.onText("Bring the trailer."),
     );
@@ -2356,7 +2893,7 @@ describe("the phone composer's mic, camera and two rows", () => {
   it("puts the words after what is written while the field has had no cursor", async () => {
     const onDraft = vi.fn();
     await draw({ onDraft, attach: attachOf({}), draft: "Who drives?" });
-    await dictateFromPlus();
+    await dictateMore();
     await act(async () => state.dictation.options!.onText("Rides at six."));
     expect(onDraft).toHaveBeenLastCalledWith("Who drives? Rides at six.");
   });
@@ -2438,35 +2975,6 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(onSend).toHaveBeenCalledOnce();
   });
 
-  it("takes a photo from the plus, under Photo, and greys it as Photo is (#9145)", async () => {
-    const takePhoto = vi.fn();
-    const labelled = (label: string) =>
-      tree!.root.findAll(
-        (node) =>
-          (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === label,
-      )[0]!;
-    const attach = attachOf({ pickPhotos: vi.fn(), takePhoto, photoOff: null });
-    await draw({ attach });
-    await act(async () =>
-      labelled(COMPOSER_WORDS.add).props.onPress({
-        nativeEvent: { pageX: 0, pageY: 0 },
-      }),
-    );
-    await act(async () => labelled(COMPOSER_WORDS.takePhoto).props.onPress());
-    expect(takePhoto).toHaveBeenCalledOnce();
-    await act(async () => {
-      tree!.update(ui({ attach: { ...attach, photoOff: "Reconnect first" } }));
-    });
-    await act(async () =>
-      labelled(COMPOSER_WORDS.add).props.onPress({
-        nativeEvent: { pageX: 0, pageY: 0 },
-      }),
-    );
-    const row = labelled(`${COMPOSER_WORDS.takePhoto}. Reconnect first`);
-    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
-  });
-
   it("keeps the same field, still mounted, as a reply comes and goes (#8755)", async () => {
     await draw({ draft: "Rides at" });
     const field = byId("composer-field")[0]!;
@@ -2494,7 +3002,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(byId("drop-placeholder")).toHaveLength(0);
   });
 
-  it("gives the mic's place to Send with the first word (#9140)", async () => {
+  it("keeps the mic in the well as Send comes with the first word (#9544)", async () => {
     const attach = attachOf({ pickPhotos: vi.fn() });
     await draw({ attach });
     expect(byId("composer-mic")).toHaveLength(1);
@@ -2503,7 +3011,14 @@ describe("the phone composer's mic, camera and two rows", () => {
     await act(async () => {
       tree!.update(ui({ attach, draft: "h" }));
     });
-    expect(byId("composer-mic")).toHaveLength(0);
+    const well = byId("drop-well")[0]!;
+    expect(
+      well.findAll((node) => node.props.testID === "composer-mic"),
+    ).not.toHaveLength(0);
+    // Send stands after the well, so the mic is beside it.
+    expect(
+      well.findAll((node) => node.props.testID === "send-button.frame"),
+    ).toHaveLength(0);
     expect(byId("send-button.frame")).toHaveLength(1);
     // The same field, still mounted: it keeps its focus on the phone.
     expect(byId("composer-field")[0]).toBe(field);

@@ -50,9 +50,7 @@ export function canDrawPdf(): boolean {
  * page shows before a large file is all here (#9236). Leaving stops what is
  * still on its way.
  *
- * The WebView is held to that one page (`lib/own-page.ts`), which has no
- * `<input>`, so the FileProvider clash `lib/webview.ts` names (#6430) is
- * never reached.
+ * The WebView is held to that one page (`lib/own-page.ts`).
  */
 export function PdfFile({
   docId,

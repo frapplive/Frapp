@@ -8,10 +8,12 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 - A form or a command that posts straight to its own route is refused while offline, because only a chat message has an outbox to wait in.
 
 ## The composer's + menu
-- The plus holds Photo, GIF, Poll, Event, Find a time and Task. Paul cut it to five on 2026-11-20, because anything more was "a little overwhelming", and gave Find a time its own row on 2026-12-25 (#9181). A new kind of card doesn't get a row by default.
+- On the web the plus is a menu of Photo, GIF, Poll, Event, Find a time and Task. On the phone it opens the photo library where the keyboard is, with Camera and GIF on it and the other four as pills over the message box; the pills come and go with the plus, so a chat at rest shows none (Paul, 2027-01-01, #9544). Both read what they offer from `packages/chat-core/src/plus-menu.ts`.
+- Paul cut it to five on 2026-11-20, because anything more was "a little overwhelming", and gave Find a time its own row on 2026-12-25 (#9181). A new kind of card doesn't get a row by default.
 - New event keeps its Find a time instead, for someone who starts there.
 - Sign-up sheets, forms and role pickers can't be made from chat any more, but the ones already posted keep working. Don't remove their cards or routes as dead code.
-- A row the role can't use is left out and one line says so. A row that can't work this second is greyed with the reason.
+- A row the role can't use is left out, and the web's menu says so in one line. One that can't work this second is greyed: the web's row gives the reason, a pill on the phone gives it when pressed.
+- A photo or a video picked, or a reply waiting, takes the phone's pills and GIF away, because a message holds files or one card, and a reply holds no card.
 
 ## Slash command dispatch
 - For a command that writes a record, the saved record is the truth. A card that fails to post is logged, and the record is never rolled back.

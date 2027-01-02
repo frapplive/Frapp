@@ -44,8 +44,6 @@
 //    Info.plist, except a linked-only key App Store Connect demands for a
 //    linked library's API: its `linkedBy` pod must still be linked and use
 //    the symbol, and the app must never make the request its text disowns.
-//    The other exception is a `retired` one: its feature is gone, and it leaves
-//    with the next `expo.version`, the first change that may touch native inputs.
 //    `UIBackgroundModes` is exactly IOS_BACKGROUND_MODES.
 // 2. Android declarations. The app manifest declares exactly
 //    ANDROID_RUNTIME_PERMISSIONS plus ANDROID_TEMPLATE_PERMISSIONS, and marks
@@ -68,10 +66,8 @@
 // 5. Swift packages. No linked iOS pod declares a Swift package
 //    (`spm_dependency`) unless the Podfile properties link pods as dynamic
 //    frameworks (`ios.useFrameworks`). React Native warns of linker errors
-//    otherwise, and stripe-react-native 0.78 stops `pod install` outright, so
-//    the first build to see it is the EAS store build, after the ship (#3130,
-//    docs/ci-cd/dependency-updates.md § `@stripe/stripe-react-native` 0.78 is
-//    held on Stripe's Swift Package path).
+//    otherwise, and some packages stop `pod install` outright, so the first
+//    build to see it is the EAS store build, after the ship (#3130).
 //
 // What a green run does NOT prove:
 //   - That App Store Connect accepts the binary. Its upload scan demands a
@@ -89,9 +85,8 @@
 //     change one without the other, and nothing here compares them.
 //   - The scan reads pod sources in node_modules. Native code the build fetches
 //     from elsewhere isn't there: pods a podspec depends on (sentry-cocoa,
-//     SDWebImage, ReachabilitySwift, the Stripe iOS SDK's pods, which
-//     stripe-react-native 0.77 takes from CocoaPods, react-native's
-//     third-party pods and hermes-engine) and any Swift package. The hand audit
+//     SDWebImage, ReachabilitySwift, react-native's third-party pods and
+//     hermes-engine) and any Swift package. The hand audit
 //     beside the declared array in `app.config.spec.ts` covers sentry-cocoa and
 //     SDWebImage. The rest rely on their own privacy manifests, which nothing
 //     here checks yet (#3030).
@@ -114,18 +109,6 @@ const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
 /** Where Take photo asks for the camera, for chat and albums (#6464). */
 const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
 /**
- * Location: study zones asked for it, and they went in #8758. Its declarations stay while the
- * app is on this `expo.version`, because check-mobile-native-version.mjs refuses a native change
- * under a version the stores already have. `retiredProblems` fails the change that moves the
- * version until they are out (#8773).
- */
-const RETIRED_LOCATION = {
-  with: "0.20.0",
-  issue: "#8773",
-  requestCalls: ["requestForegroundPermissionsAsync(", "requestBackgroundPermissionsAsync("],
-};
-
-/**
  * Every iOS purpose string the binary ships, keyed by its Info.plist key.
  * `requestedBy` is the call that shows the permission dialog: a purpose string
  * with no such call is a Guideline 5.1.1(i) rejection, and a call with no
@@ -144,9 +127,6 @@ const RETIRED_LOCATION = {
  * microphone key is now requested by the meeting recorder). So an entry is
  * added when Apple names the key, not for every symbol a library links.
  *
- * A `retired` entry also has `requestedBy: null`: the feature that asked is
- * gone, and the declaration goes with the next `expo.version`.
- *
  * Plugin options that are load-bearing, which the checks below catch changing:
  *   - Four plugins write NSMicrophoneUsageDescription: expo-audio (the meeting
  *     recorder), expo-speech-recognition (Ask's dictation), expo-camera and
@@ -164,8 +144,8 @@ const RETIRED_LOCATION = {
  *     broke QR check-in on every Android build once (#2296); check 2 fails on
  *     the removal.
  *   - Two plugins write NSPhotoLibraryUsageDescription: expo-image-picker (the
- *     picker) and expo-media-library (Save to Photos, which writes its own Add
- *     key too). Both carry the same text, for the camera key's reason above.
+ *     camera, and the full-screen picker on older phones) and
+ *     expo-media-library (Save to Photos, which writes its own Add key too). Both carry the same text, for the camera key's reason above.
  *     expo-media-library's `granularPermissions: []` keeps READ_MEDIA_IMAGES
  *     and READ_MEDIA_VIDEO out of the Android manifest (a Play policy
  *     declaration for a read the app never makes); check 2 fails on either.
@@ -185,31 +165,27 @@ export const IOS_PURPOSE_STRINGS = new Map([
     },
   ],
   [
-    "NSLocationWhenInUseUsageDescription",
-    {
-      text: "Frapp uses your location only while you track study hours, to confirm you are inside one of your chapter's study zones.",
-      requestedBy: null,
-      retired: RETIRED_LOCATION,
-    },
-  ],
-  [
-    // Chat photos, the s15 profile photo, the chapter logo, s21's document
-    // photo (#3399), s20's service-hour proof and a task's photos (#4565) all
-    // pick through this call, and the text names all six (widened 2026-11-05
-    // for the 0.9.1 build; tasks added 2026-11-16, #4611).
+    // Never requested: every pick goes through the phone's own picker, which
+    // hands over only what was picked and needs no permission (#9544).
+    // expo-media-library (Save to Photos) and expo-image-picker (the camera)
+    // both link PHPhotoLibrary, so the key stays rather than risk the
+    // ITMS-90683 rejection its motion twin met in iOS 0.9.1 (8).
+    // Paul approved this text on 2027-01-01.
     "NSPhotoLibraryUsageDescription",
     {
-      text: "Frapp uses your photo library so you can set your profile photo, add your chapter's logo, send photos in chapter chat, add photos to albums, documents and tasks, and attach photo proof to service hours.",
-      requestedBy: {
-        file: "apps/mobile/lib/chat/attachment-upload.ts",
-        call: "requestMediaLibraryPermissionsAsync(",
+      text: "Frapp never asks to see your photo library. iOS requires this note because a library Frapp uses to save photos can read it.",
+      requestedBy: null,
+      linkedBy: {
+        packageName: "expo-media-library",
+        symbol: "PHPhotoLibrary",
+        requestCall: "requestMediaLibraryPermissionsAsync(",
       },
     },
   ],
   [
     // Save to Photos (0.17.0): a chat photo, an album's photo or all of an
     // album, a task's photo. expo-media-library's add-only request; the app
-    // never reads the library through it (the picker above does that).
+    // never reads the library.
     "NSPhotoLibraryAddUsageDescription",
     {
       text: "Frapp saves a chapter photo to your library when you tap Save on it.",
@@ -238,32 +214,16 @@ export const IOS_PURPOSE_STRINGS = new Map([
       requestedBy: { file: DICTATION_SPEECH, call: "requestPermissionsAsync(" },
     },
   ],
-  [
-    // Never requested: nothing in the app asks for motion activity. expo-location
-    // links CMMotionActivityManager for its motion permission requester, and
-    // App Store Connect rejected build 8 without this key (ITMS-90683).
-    "NSMotionUsageDescription",
-    {
-      text: "Frapp never asks for motion data. iOS requires this note because a location library Frapp uses can read it.",
-      requestedBy: null,
-      linkedBy: {
-        packageName: "expo-location",
-        symbol: "CMMotionActivityManager",
-        requestCall: "requestMotionActivityPermissionsAsync(",
-      },
-    },
-  ],
 ]);
 
 /**
  * The iOS background modes the binary declares. `audio` is the meeting
  * recorder's (expo-audio's `enableBackgroundRecording`): a secretary records a
- * two-hour meeting with the phone locked on the table. Nothing else: location
- * is foreground only (expo-location's `isIosBackgroundLocationEnabled: false`),
- * push needs no mode while expo-notifications'
- * `enableBackgroundRemoteNotifications` is off, and expo-audio's
- * `enableBackgroundPlayback` is off because the app plays no audio. A mode for
- * work the app doesn't do is a Guideline 2.5.4 finding.
+ * two-hour meeting with the phone locked on the table. Nothing else: push needs
+ * no mode while expo-notifications' `enableBackgroundRemoteNotifications` is
+ * off, and expo-audio's `enableBackgroundPlayback` is off because the app plays
+ * no sound of its own (a video stops with the app). A mode for work the app
+ * doesn't do is a Guideline 2.5.4 finding.
  */
 export const IOS_BACKGROUND_MODES = ["audio"];
 
@@ -282,8 +242,6 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
   ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
   ["android.permission.CAMERA", CAMERA_PHOTO],
-  ["android.permission.ACCESS_FINE_LOCATION", { retired: RETIRED_LOCATION }],
-  ["android.permission.ACCESS_COARSE_LOCATION", { retired: RETIRED_LOCATION }],
 ]);
 
 /**
@@ -296,11 +254,10 @@ export const ANDROID_TEMPLATE_PERMISSIONS = new Map([
   ["android.permission.INTERNET", "the app talks to the API and Supabase"],
   ["android.permission.VIBRATE", "notifications vibrate"],
   ["android.permission.SYSTEM_ALERT_WINDOW", "the template's; nothing in the app draws over other apps"],
-  // Both capped at SDK 32. expo-image-picker's requestMediaLibraryPermissionsAsync
-  // asks for both on Android 12 and below, and reports refused if either is
-  // undeclared, so neither can be removed while chat photos and s15 pick.
-  ["android.permission.READ_EXTERNAL_STORAGE", "the media-library request on Android 12 and below"],
-  ["android.permission.WRITE_EXTERNAL_STORAGE", "the media-library request on Android 12 and below"],
+  // Both capped at SDK 32. Save to Photos asks for the write one on Android 12
+  // and below; the read one comes with Expo's template, and nothing asks for it.
+  ["android.permission.READ_EXTERNAL_STORAGE", "the template's; nothing in the app asks for it"],
+  ["android.permission.WRITE_EXTERNAL_STORAGE", "Save to Photos on Android 12 and below"],
 ]);
 
 /**
@@ -353,11 +310,11 @@ export const REQUIRED_REASON_APIS = {
  * `pod install` aggregation declares; there is none today.
  */
 export const MANIFESTLESS_REQUIRED_REASON_USERS = new Map([
-  ["@stripe/stripe-react-native", ["NSPrivacyAccessedAPICategoryUserDefaults"]],
   ["expo-document-picker", ["NSPrivacyAccessedAPICategoryFileTimestamp"]],
   ["expo-eas-client", ["NSPrivacyAccessedAPICategoryUserDefaults"]],
   ["expo-sharing", ["NSPrivacyAccessedAPICategoryUserDefaults"]],
   ["expo-updates", ["NSPrivacyAccessedAPICategoryUserDefaults"]],
+  ["expo-video", ["NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPICategoryUserDefaults"]],
 ]);
 
 const REACT_NATIVE = "react-native";
@@ -383,9 +340,7 @@ export function purposeStringProblems(infoPlist, roster = IOS_PURPOSE_STRINGS) {
   }
   for (const [key, entry] of roster) {
     if (shipped.includes(key)) continue;
-    if (entry.retired) {
-      problems.push(`iOS ships no ${key}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`);
-    } else if (!entry.linkedBy) {
+    if (!entry.linkedBy) {
       problems.push(
         `iOS ships no ${key}, but ${entry.requestedBy.file} requests the permission: iOS terminates an app that asks without a purpose string`,
       );
@@ -465,8 +420,8 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
   const problems = [];
   for (const roster of rosters) {
     for (const [key, entry] of roster) {
-      // Neither has a requester: linkedApiProblems and retiredProblems check them.
-      if (entry.linkedBy || entry.retired) continue;
+      // It has no requester: linkedApiProblems checks it.
+      if (entry.linkedBy) continue;
       // `alsoRequestedBy`: a second surface asking for the same permission.
       for (const { file, call } of [entry.requestedBy ?? entry, ...(entry.alsoRequestedBy ?? [])]) {
         const source = readSource(file);
@@ -477,32 +432,6 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
             `${key}: ${file} no longer calls ${call.replace(/\($/, "")}. If the feature is gone, drop the permission and its roster entry; if the call moved, update requestedBy`,
           );
         }
-      }
-    }
-  }
-  return problems;
-}
-
-/**
- * Problems with the roster's retired entries, given the app's `expo.version` and its sources
- * (`{ file, text }`). One is allowed only on the version it retired under, and only while nothing
- * asks for the permission.
- */
-export function retiredProblems({ version, sources }, rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS]) {
-  const problems = [];
-  for (const [key, { retired }] of rosters.flatMap((roster) => [...roster])) {
-    if (!retired) continue;
-    if (version !== retired.with) {
-      problems.push(
-        `${key}: its feature is gone and expo.version is now ${version}, so it leaves in this change: take out the package and plugin that declare it, then its roster entry (${retired.issue})`,
-      );
-    }
-    for (const { file, text } of sources) {
-      for (const call of retired.requestCalls) {
-        if (!text.includes(call) || !withoutComments(text).includes(call)) continue;
-        problems.push(
-          `${key}: ${file} calls ${call.replace(/\($/, "")}, but the roster says its feature is gone. Write a purpose for the new one and give the entry a requestedBy instead of retired`,
-        );
       }
     }
   }
@@ -609,13 +538,9 @@ export function androidPermissionProblems(
     ];
   }
   const problems = [];
-  for (const [permission, entry] of runtime) {
+  for (const permission of runtime.keys()) {
     if (entries.some(({ name, remove }) => name === permission && !remove)) continue;
-    problems.push(
-      entry.retired
-        ? `the Android manifest doesn't declare ${permission}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`
-        : `the Android manifest doesn't declare ${permission}, which a screen requests at runtime`,
-    );
+    problems.push(`the Android manifest doesn't declare ${permission}, which a screen requests at runtime`);
   }
   const declared = [...new Set(entries.filter((entry) => !entry.remove).map((entry) => entry.name))].sort();
   const removals = [...new Set(entries.filter((entry) => entry.remove).map((entry) => entry.name))].sort();
@@ -800,8 +725,7 @@ const SWIFT_PACKAGE_CALL = /\bspm_dependency\s*\(/;
 
 /**
  * The files in a pod directory that declare a Swift package: its podspecs, and
- * the Ruby files beside them that a podspec can `require_relative`
- * (stripe-react-native 0.78 makes the call from `stripe_spm.rb`). Full-line
+ * the Ruby files beside them that a podspec can `require_relative`. Full-line
  * Ruby comments don't count.
  */
 export function swiftPackageFiles(dir) {
@@ -827,7 +751,7 @@ export function swiftPackageProblems(pods, podfileProperties) {
     .filter((pod) => pod.swiftPackageFiles.length > 0)
     .map(
       (pod) =>
-        `${pod.packageName} declares a Swift package (spm_dependency in ${pod.swiftPackageFiles.join(", ")}), and the app links its pods ${linked}. React Native links a Swift package reliably only into a dynamic framework, stripe-react-native 0.78 stops \`pod install\` without one, and nothing in CI runs \`pod install\`, so the EAS store build would be the first to fail. Pin a release that takes its SDK from CocoaPods, or set \`ios.useFrameworks: "dynamic"\` through expo-build-properties and prove it with an EAS iOS build (#3130)`,
+        `${pod.packageName} declares a Swift package (spm_dependency in ${pod.swiftPackageFiles.join(", ")}), and the app links its pods ${linked}. React Native links a Swift package reliably only into a dynamic framework, and nothing in CI runs \`pod install\`, so the EAS store build would be the first to fail. Pin a release that takes its SDK from CocoaPods, or set \`ios.useFrameworks: "dynamic"\` through expo-build-properties and prove it with an EAS iOS build (#3130)`,
     );
 }
 
@@ -928,7 +852,6 @@ export function main(root = process.cwd(), run = expoCli(root)) {
       ...purposeStringProblems(modResults.ios.infoPlist),
       ...backgroundModeProblems(modResults.ios.infoPlist),
       ...requesterProblems(readSource),
-      ...retiredProblems({ version: config.version, sources }),
       ...linkedApiProblems({ pods, sources }),
       ...androidPermissionProblems(modResults.android.manifest),
       ...requiredReasonProblems(scanned, declared, { reactNativeCore }),

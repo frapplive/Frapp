@@ -28,8 +28,6 @@ import { usePhotoPick } from "@/lib/photo-pick";
 
 /** The library's refusals, in Ask's words. */
 const PICK_COPY = {
-  askAccess: "Frapp needs access to your photos to attach one.",
-  settingsAccess: "Allow photo access for Frapp in Settings to attach a photo.",
   type: ASK_ATTACH_COPY.photoRefused,
   size: `That photo is over ${MAX_UPLOAD_LABEL}.`,
 };

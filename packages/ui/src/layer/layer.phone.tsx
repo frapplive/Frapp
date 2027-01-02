@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -44,6 +45,8 @@ type Layers = {
   drop: (id: string) => void;
   /** Whether a layer takes the screen now, asked outside a render. */
   taken: () => boolean;
+  /** Tells of each time that changes. */
+  watch: (listener: () => void) => () => void;
 };
 
 const LayerContext = createContext<Layers | null>(null);
@@ -81,9 +84,14 @@ export function LayerHost({
     () => new Map(),
   );
   const takenNow = useRef(false);
+  const watching = useRef(new Set<() => void>());
   const api = useMemo<Layers>(
     () => ({
       taken: () => takenNow.current,
+      watch: (listener) => {
+        watching.current.add(listener);
+        return () => watching.current.delete(listener);
+      },
       put: (id, entry) =>
         setLayers((before) => {
           const next = new Map(before);
@@ -106,6 +114,7 @@ export function LayerHost({
   const taken = entries.some(([, entry]) => takesScreen(entry));
   useEffect(() => {
     takenNow.current = taken;
+    for (const listener of watching.current) listener();
   }, [taken]);
   // One dim, under the top layer that asks for one: two sheets, or a sheet
   // and its "Discard your changes?", darken the screen once, and a swap from
@@ -196,6 +205,20 @@ const takesScreen = (entry: Entry) => !entry.passive && !entry.away;
 export function useScreenTaken(): () => boolean {
   const host = useContext(LayerContext);
   return useCallback(() => host?.taken() ?? false, [host]);
+}
+
+const NEVER_CHANGES = () => () => {};
+
+/**
+ * {@link useScreenTaken}'s answer as it changes, for something on the screen
+ * that has to give way when a layer comes up over it.
+ */
+export function useScreenCovered(): boolean {
+  const host = useContext(LayerContext);
+  return useSyncExternalStore(
+    host?.watch ?? NEVER_CHANGES,
+    () => host?.taken() ?? false,
+  );
 }
 
 /** How many layers are over the page in front, and belong to it. */

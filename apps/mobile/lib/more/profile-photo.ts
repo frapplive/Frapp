@@ -53,8 +53,6 @@ const PHOTO_PICK: ImagePickOptions = {
   cropSquare: true,
   avatar: "photo",
   copy: {
-    askAccess: "Frapp needs access to your photos to set one.",
-    settingsAccess: "Allow photo access for Frapp in Settings to set a photo.",
     type: PHOTO_TYPE_REFUSAL,
     size: PHOTO_SIZE_REFUSAL,
   },

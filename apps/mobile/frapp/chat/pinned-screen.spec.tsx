@@ -94,6 +94,7 @@ vi.mock("@repo/hooks", () => ({
   }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useMessageAttachments: () => ({ data: state.files, isPending: false }),
+  useFreshMessageAttachments: () => ({ mutateAsync: vi.fn() }),
   useAutoplayGifs: () => true,
 }));
 vi.mock("@repo/ui/phone/toast", async () => ({

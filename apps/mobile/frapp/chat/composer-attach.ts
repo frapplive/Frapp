@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PLUS_MENU_RECONNECT,
   plusMenuModel,
@@ -24,6 +24,9 @@ import {
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
 import { chatNetworkState } from "@/lib/chat/chat-network-state";
+import { useLibraryPicks } from "@/lib/chat/library-picks";
+import { isPhotoLibraryAvailable } from "@/modules/photo-picker";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { usePhotoPick, type PhotoPickSource } from "@/lib/photo-pick";
 import { COMPOSER_WORDS } from "@repo/validation";
 import {
@@ -50,6 +53,17 @@ type ComposerCreate = {
 };
 
 /**
+ * The phone's own library where the keyboard was (#9544): what
+ * `PhotoLibrary` is given (`useLibraryPicks`), and whether this phone can
+ * draw it. Where it can't, the plus offers the full-screen library instead.
+ */
+export type ComposerLibrary = ReturnType<typeof useLibraryPicks> & {
+  inline: boolean;
+  /** The system's picker couldn't be shown after all. */
+  onUnavailable: (reason: string) => void;
+};
+
+/**
  * What the composer's plus adds to a message (#6995, step 4g): the photos
  * waiting in the box (#8179), the GIF picker, and the forms (4g2). Handed to
  * `Composer` as `attach`; a composer without it draws no plus.
@@ -58,10 +72,13 @@ export type ComposerAttach = {
   /** Photos waiting for the next send, in the order picked. */
   photos: readonly StagedPhoto[];
   /**
-   * Opens the library for as many photos as the message still holds;
-   * `null` where the composer takes no photos.
+   * Opens the full-screen library for as many photos as the message still
+   * holds, where the phone can't draw its library in the app; `null` where
+   * the composer takes no photos.
    */
   pickPhotos: (() => void) | null;
+  /** Without it (Ask's field), the plus has no library of its own. */
+  library?: ComposerLibrary | null;
   /**
    * A message from this box can go before its photos are up, and they follow
    * it in the chat (#9543). A thread's reply waits for its photos.
@@ -88,8 +105,8 @@ export type ComposerAttach = {
    */
   landed?: number;
   /**
-   * Why Photo is greyed, beside its row: the message holds no more ("Up to 10
-   * photos", the shared model's words), or the phone is offline where Send
+   * Why Camera and Photos are greyed: the message holds no more ("Up to 10",
+   * the shared model's words), or the phone is offline where Send
    * waits for photos ("Reconnect first"); else `null`.
    */
   photoOff: string | null;
@@ -139,8 +156,9 @@ export type ComposerAttach = {
  * always this channel's.
  *
  * With no signal a photo can still be picked, and its message sent: both
- * wait for it (#9543). GIF is greyed with "Reconnect first". A refused pick (photo access, a file the gate turns
- * away) is said in a toast, as a GIF that couldn't queue is. `onSent` runs
+ * wait for it (#9543). GIF is greyed with "Reconnect first". A refused pick
+ * (no camera access, a file the gate turns away) is said in a toast, as a GIF
+ * that couldn't queue is. `onSent` runs
  * as a GIF goes, so the screen can take the list to the newest, as a
  * typed send does. `takeReply` hands over the reply staged above the
  * field, if any, so the GIF goes as that reply, as web's does (#6990), and
@@ -160,11 +178,30 @@ function usePhotoAttach({
   cameraScope: string;
   forThread: boolean;
   photos: readonly StagedPhoto[];
-  addPhotos: (photos: NewStagedPhoto[]) => void;
+  addPhotos: (photos: NewStagedPhoto[]) => string[];
   removePhoto: (key: string) => void;
   retryPhoto: (key: string) => void;
   isOffline: boolean;
 }) {
+  const picks = useLibraryPicks({
+    conversation: cameraScope,
+    channelId,
+    forThread,
+    photos,
+    addPhotos,
+    removePhoto,
+  });
+  const [inline, setInline] = useState(isPhotoLibraryAvailable);
+  const onUnavailable = useCallback(
+    (reason: string) => {
+      setInline(isPhotoLibraryAvailable());
+      captureUiEvent("photo-library-unavailable", {
+        box: forThread ? "thread" : "chat",
+        reason,
+      });
+    },
+    [forThread],
+  );
   const requestUploadUrls = useRequestChatUploadUrls();
   const room = CHAT_PHOTO_LIMIT - photos.length;
   // A reply waits for its photos, so with no signal it could never go.
@@ -275,13 +312,13 @@ function usePhotoAttach({
     });
   }, [cameraScope]);
 
-  // Photo's own limit, in the shared model's words ("Up to 10 photos").
+  // The box's own limit, in the shared model's words ("Up to 10").
   const photoFull = plusMenuModel({
     forms: [],
     moduleStatus: "ready",
     isModuleEnabled: () => true,
     replying: false,
-    attachmentNoun: "photo",
+    attachmentNoun: "photo or video",
     attachmentsStaged: photos.length,
     attachmentLimit: CHAT_PHOTO_LIMIT,
     offline: false,
@@ -296,6 +333,7 @@ function usePhotoAttach({
       : photoFull;
   return {
     photos,
+    library: { ...picks, inline, onUnavailable },
     sendsAhead: !forThread,
     offline: isOffline,
     pickPhotos,

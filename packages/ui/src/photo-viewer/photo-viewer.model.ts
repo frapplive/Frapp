@@ -1,7 +1,7 @@
 import { MESSAGE_WORDS } from "@repo/validation";
 import type { SymbolName } from "../symbol/symbol.model";
 
-/** One photo opened large, or on web a video. */
+/** One photo opened large, or a video. */
 export type ViewerPhoto<Source> = {
   id: string;
   /** What a screen reader hears for it: a file's name, "Photo 3 of 21". */
@@ -14,6 +14,8 @@ export type ViewerPhoto<Source> = {
   preview?: Source | null;
   /** Its link couldn't be read, so it says so rather than wait. */
   broken?: boolean;
+  /** It plays, with the platform's own controls, and doesn't zoom. */
+  video?: boolean;
 };
 
 type Said = {

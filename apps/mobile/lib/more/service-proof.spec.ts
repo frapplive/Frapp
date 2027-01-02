@@ -44,10 +44,6 @@ beforeEach(() => {
   requestUploadUrl.mockResolvedValue(TICKET);
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
   picker.launchImageLibraryAsync.mockResolvedValue({ canceled: true } as never);
 });
 

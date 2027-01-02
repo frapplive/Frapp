@@ -4,10 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   APP_LINK_PATHS,
-  DASHBOARD_APP_LINK_PATHS,
   PRODUCTION_API_ORIGIN as SHARED_PRODUCTION_API_ORIGIN,
   PRODUCTION_APP_ORIGIN as SHARED_PRODUCTION_APP_ORIGIN,
 } from "@repo/validation";
+import { color } from "@repo/theme/phone";
 import { afterEach, describe, expect, it } from "vitest";
 
 /**
@@ -533,6 +533,15 @@ describe("native Google Sign-In plugin", () => {
     expect(appJson.expo.extra.googleSignIn.webClientId).toMatch(
       /\.apps\.googleusercontent\.com$/,
     );
+  });
+});
+
+describe("Android's window (#9558)", () => {
+  it("is the app's ground, which a blur starts from where the page is clear", () => {
+    const { expo } = requireConfig("./app.json") as {
+      expo: { android: { backgroundColor: string } };
+    };
+    expect(expo.android.backgroundColor.toLowerCase()).toBe(color.ground);
   });
 });
 
@@ -1486,11 +1495,9 @@ describe("PRODUCTION_APP_ORIGIN", () => {
  * fails on a category the array below doesn't declare, so the bundled-SDK side
  * of #2294 is encoded rather than narrated. It can't tell which reason code a
  * use needs, and it can't read native code fetched from elsewhere: podspec
- * dependencies (sentry-cocoa, SDWebImage, ReachabilitySwift, the Stripe iOS
- * SDK's pods, which stripe-react-native 0.77 takes from CocoaPods,
- * react-native's third-party pods, hermes-engine). The audit recorded in the
- * array test below covers sentry-cocoa and SDWebImage; the rest are unaudited
- * (#3030).
+ * dependencies (sentry-cocoa, SDWebImage, ReachabilitySwift, react-native's
+ * third-party pods, hermes-engine). The audit recorded in the array test below
+ * covers sentry-cocoa and SDWebImage; the rest are unaudited (#3030).
  */
 describe("iOS privacy manifest (#2294)", () => {
   function resolved() {
@@ -1564,19 +1571,19 @@ describe("iOS privacy manifest (#2294)", () => {
     //  - The precompiled SDWebImage framework that expo-image-manipulator
     //    pulls in carries none either.
     //
-    // UserDefaults / CA92.1 is the load-bearing row for
-    // @stripe/stripe-react-native: StripeSdkImpl.swift reads and writes
+    // UserDefaults / CA92.1: expo-updates (#2526), its EASClient and
+    // expo-video's cache setting (#9544) read and write
     // `UserDefaults.standard` (app-local, which is what CA92.1 covers).
-    // expo-updates (#2526) and its EASClient do the same. expo-sharing also
-    // uses UserDefaults, but via `UserDefaults(suiteName:)`, the app-group
+    // expo-sharing also uses UserDefaults, but via `UserDefaults(suiteName:)`, the app-group
     // case, whose reason is 1C8F.1, not CA92.1. That path is unreachable today
     // because this app configures no app group; if a share extension or app
     // group is ever added, 1C8F.1 has to be declared rather than assumed
     // covered by this row.
     //
     // FileTimestamp / C617.1 was required by #2296's acceptance criteria. It
-    // covers the app's own container reads, and sentry-cocoa's and the
-    // prebuilt SDWebImage's timestamp reads, neither of which ships a manifest.
+    // covers the app's own container reads, and sentry-cocoa's, the prebuilt
+    // SDWebImage's and expo-video's (its cache of videos, #9544) timestamp
+    // reads, none of which ships a manifest.
     // 3B52.1 (#3401) covers expo-document-picker, which reads a picked
     // file's `contentModificationDateKey` (DocumentPickerModule.swift) and
     // ships no manifest. 3B52.1 is Apple's reason for "files or directories
@@ -1697,17 +1704,14 @@ describe("the store's rating prompt (#9409)", () => {
   // The app asks for the native module by name and does nothing without it
   // (`lib/rating/store-rating.native.ts`), so nothing else would say that a
   // new store build went out without the prompt.
-  it("is in the first store build after 0.20.0", () => {
-    const { expo } = JSON.parse(
-      readFileSync(new URL("./app.json", import.meta.url), "utf8"),
-    ) as { expo: { version: string } };
+  it("is in the store build", () => {
     const { dependencies } = JSON.parse(
       readFileSync(new URL("./package.json", import.meta.url), "utf8"),
     ) as { dependencies: Record<string, string> };
     expect(
-      expo.version === "0.20.0" || "expo-store-review" in dependencies,
-      "This version is a new store build, so it can carry the rating prompt. Run `npx expo install expo-store-review` in apps/mobile, give it an exception in knip.jsonc (nothing imports it), and take the version out of this test (#9409).",
-    ).toBe(true);
+      dependencies,
+      "Nothing imports expo-store-review, so a tool may call it unused. Without it no build can show the rating prompt (#9409).",
+    ).toHaveProperty("expo-store-review");
   });
 });
 
@@ -1723,12 +1727,12 @@ describe("invite links open the app (#4002)", () => {
   //
   // Such a path goes in ANDROID_CLAIMS_LATER, whose test fails at the first
   // version after `heldAt`: a wait nothing ends is how six native versions
-  // shipped without the pages #6185 had said yes to. After claiming them,
-  // `paths` is empty, and the next path to wait sets `heldAt` to the version
-  // it waits out.
+  // shipped without the pages #6185 had said yes to. 0.21.0 claimed those, so
+  // `paths` is empty; the next path to wait goes in it, and sets `heldAt` to
+  // the version it waits out.
   const ANDROID_CLAIMS_LATER: { heldAt: string; paths: readonly string[] } = {
-    heldAt: "0.20.0",
-    paths: DASHBOARD_APP_LINK_PATHS,
+    heldAt: "0.21.0",
+    paths: [],
   };
   it("claims every waiting path on Android with the next native version", () => {
     if (ANDROID_CLAIMS_LATER.paths.length === 0) return;

@@ -29,8 +29,6 @@ export interface PendingTaskPhoto {
 }
 
 const PICK_COPY = {
-  askAccess: "Frapp needs access to your photos to add one.",
-  settingsAccess: "Allow photo access for Frapp in Settings to add a photo.",
   type: "Use a JPEG, PNG, GIF or WebP photo.",
   size: `That photo is over ${MAX_UPLOAD_LABEL}.`,
 };

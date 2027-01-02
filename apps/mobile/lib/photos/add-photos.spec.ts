@@ -343,9 +343,6 @@ describe("picking photos for an album", () => {
   });
 
   it("asks the library for several at once, up to the room left", async () => {
-    vi.mocked(
-      ImagePicker.requestMediaLibraryPermissionsAsync,
-    ).mockResolvedValue({ granted: true, canAskAgain: true } as never);
     vi.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
       canceled: true,
       assets: null,
@@ -357,16 +354,6 @@ describe("picking photos for an album", () => {
         selectionLimit: 7,
       }),
     );
-  });
-
-  it("says in an album's words why the library is closed", async () => {
-    vi.mocked(
-      ImagePicker.requestMediaLibraryPermissionsAsync,
-    ).mockResolvedValue({ granted: false, canAskAgain: true } as never);
-    expect(await pickAlbumPhotos(5)).toEqual({
-      status: "refused",
-      reason: "Frapp needs access to your photos to add them to an album.",
-    });
   });
 });
 

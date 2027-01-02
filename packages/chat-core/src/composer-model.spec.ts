@@ -3,6 +3,7 @@ import { ASK_COPY, ASK_POST_COPY, COMPOSER_WORDS } from "@repo/validation";
 import {
   COMPOSER_AT_REST,
   composerModel,
+  dictationPlace,
   plusMediaRows,
   type ComposerInput,
 } from "./composer-model";
@@ -86,20 +87,14 @@ describe("the composer's shape and its tools (#7627)", () => {
     }
   });
 
-  it("gives the mic's place to Send with the first word on the phone (#9140)", () => {
+  it("keeps the mic in the well beside Send while there are words on the phone (#9544)", () => {
     expect(phone({}).box).toEqual(["plus", "field", "mic"]);
     expect(phone({ text: "  " }).box).toEqual(["plus", "field", "mic"]);
-    expect(phone({ text: "hi" }).box).toEqual(["plus", "field", "send"]);
+    expect(phone({ text: "hi" }).box).toEqual(["plus", "field", "mic", "send"]);
     // A photo can go with nothing said, or with something said on to it.
     expect(phone({ files: 1 }).box).toEqual(["plus", "field", "mic", "send"]);
-    // An edit emptied of its words keeps Save, grey, to say why.
-    expect(phone({ target: "edit", text: "" }).box).toContain("send");
-    // Web's Send always shows, and it has no mic.
-    expect(narrow({}).box).toEqual(["plus", "field", "send"]);
-  });
-
-  it("keeps the mic beside the words where no plus can dictate", () => {
-    // An edit, a new message with nobody to add for, a thread offline.
+    // Where there is no plus: an edit, a new message with nobody to add for,
+    // a thread offline.
     expect(phone({ target: "edit", text: "hi" }).box).toEqual([
       "field",
       "mic",
@@ -109,6 +104,21 @@ describe("the composer's shape and its tools (#7627)", () => {
       phone({ adds: { photos: false, gif: false, forms: 0 }, text: "hi" }).box,
     ).toEqual(["field", "mic", "send"]);
     expect(phone({ hold: "h", text: "hi" }).box).toContain("mic");
+    // An edit emptied of its words keeps Save, grey, to say why.
+    expect(phone({ target: "edit", text: "" }).box).toContain("send");
+    // Web's Send always shows, and it has no mic, whatever is written.
+    expect(narrow({}).box).toEqual(["plus", "field", "send"]);
+    expect(box(COMPOSER_SURFACES.web, { text: "hi" }).box).toEqual([
+      "plus",
+      "field",
+      "send",
+    ]);
+  });
+
+  it("starts Frapp Intelligence's dictation from its plus once there are words", () => {
+    expect(dictationPlace("")).toBe("well");
+    expect(dictationPlace("  ")).toBe("well");
+    expect(dictationPlace("hi")).toBe("plus");
   });
 
   it("offers no mic to a forward, an answer to post, or a full or waiting field", () => {
@@ -238,7 +248,7 @@ describe("the composer model", () => {
     );
   });
 
-  it("makes the plus a menu, the GIF picker itself, or nothing", () => {
+  it("makes the plus everything the surface adds, the GIF picker itself, or nothing", () => {
     const adds = (photos: boolean, gif: boolean, forms: number) =>
       at({ adds: { photos, gif, forms } }).plus;
     expect(adds(true, false, 0)).toBe("menu");

@@ -147,18 +147,27 @@ tags:
     timeout: 15000
 - takeScreenshot: proof-04-sent
 # The photos mobile-emulator-proof.sh put in the gallery, picked as a member
-# picks them (#8707): the plus, Photo, Android's own photo picker, whose tiles
-# read "Photo taken on <when>". Two at once, because a pick asks for its upload
-# links together. The box names each "Photo 1", "Photo 2" once it is up.
+# picks them (#8707, #9544): the plus opens the phone's library where the
+# keyboard was, and its tiles read "Photo taken on <when>". A phone without a
+# library an app can hold (Android before its SDK extension 15) has a Photos
+# button there instead, which opens Android's own full-screen picker and its
+# Add. Two at once, because a pick asks for its upload links together. The box
+# names each "Photo 1", "Photo 2" once it is up.
 - tapOn: "Add to the message"
 - extendedWaitUntil:
-    visible: "Photo"
+    visible: "Camera"
     timeout: 15000
-- tapOn: "Photo"
+- takeScreenshot: proof-05-library
+- runFlow:
+    when:
+      notVisible:
+        id: "library-grid"
+    commands:
+      - tapOn: "Photos"
 - extendedWaitUntil:
     visible: "Photo taken on .*"
     timeout: 30000
-- takeScreenshot: proof-05-picker
+- takeScreenshot: proof-05a-picker
 - tapOn:
     text: "Photo taken on .*"
     index: 0
@@ -166,7 +175,12 @@ tags:
     text: "Photo taken on .*"
     index: 1
 - takeScreenshot: proof-05b-picked
-- tapOn: "Add( \\(2\\))?"
+- runFlow:
+    when:
+      notVisible:
+        id: "library-grid"
+    commands:
+      - tapOn: "Add( \\(2\\))?"
 - extendedWaitUntil:
     visible: "Photo 1|Photo 1 didn't upload"
     timeout: 60000

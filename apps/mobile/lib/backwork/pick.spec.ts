@@ -17,9 +17,6 @@ beforeEach(() => {
     exists: true,
     size: 2048,
   } as never);
-  photos.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-  } as never);
 });
 
 const asset = (name: string, mimeType: string, size = 2048) => ({
@@ -116,17 +113,6 @@ describe("picking backwork", () => {
         { name: "two.png", contentType: "image/png" },
       ],
       turnedAway: [],
-    });
-  });
-
-  it("says what to do when Photos is closed to Frapp", async () => {
-    photos.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-      granted: false,
-      canAskAgain: false,
-    } as never);
-    await expect(pickBackworkPhotos()).resolves.toMatchObject({
-      files: [],
-      failed: expect.stringContaining("Settings"),
     });
   });
 });

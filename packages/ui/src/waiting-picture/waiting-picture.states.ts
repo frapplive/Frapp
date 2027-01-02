@@ -46,10 +46,10 @@ export const waitingUploadStates: Record<
     retries: false,
     draws: { cover: "nothing", picture: true, words: [] },
   },
-  "a video going up, its length still covered": {
+  "a video going up, with how long it runs": {
     upload: { ...flyer, status: "uploading", progress: 0.4, length: "0:42" },
     retries: true,
-    draws: { cover: "ring", picture: true, words: [] },
+    draws: { cover: "ring", picture: true, words: ["0:42"] },
   },
   "a video, with how long it runs": {
     upload: { ...flyer, status: "ready", progress: 1, length: "0:42" },

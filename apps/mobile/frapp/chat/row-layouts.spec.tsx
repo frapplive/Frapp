@@ -52,6 +52,9 @@ vi.mock("./message-files", async () => ({
   MessageGifTile: await counted.part("MessageGifTile")(),
   openChatFile: vi.fn(),
   spokenFiles: () => "files",
+  // What opens in the viewer: here, photos.
+  isMessageMedia: (file: { content_type: string }) =>
+    file.content_type.startsWith("image/"),
 }));
 vi.mock("./album-offer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./album-offer")>()),

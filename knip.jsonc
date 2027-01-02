@@ -64,12 +64,10 @@
         // `userInterfaceStyle`, which Android applies only through this
         // module. Not installed: pending an Android build check, #4544.
         "expo-system-ui",
-        // No JS imports it since dues's front end was removed (#7928). Kept
-        // installed because dropping a native module changes the staging
-        // runtime version, so OTA updates would stop reaching current phone
-        // installs; it goes with the next native build (coordinator's
-        // follow-up on plan 380).
-        "@stripe/stripe-react-native",
+        // The store's rating prompt. lib/rating/store-rating.native.ts asks
+        // for the native module by name, because the package's own entry
+        // throws in a build made before it was added (#9409).
+        "expo-store-review",
       ],
     },
     "apps/web": {

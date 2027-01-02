@@ -97,6 +97,29 @@ describe("savePhotos", () => {
     expect(lib.saveToLibraryAsync).not.toHaveBeenCalled();
   });
 
+  it("saves a chat video under its declared type's name, asking for the same access", async () => {
+    const lib = library();
+
+    await expect(
+      savePhotos(
+        [
+          {
+            ...CHAT,
+            filename: "formal.html",
+            contentType: "video/quicktime",
+            sentAt: "2026-12-04T18:00:00Z",
+          },
+        ],
+        lib,
+      ),
+    ).resolves.toEqual({ kind: "saved", saved: 1 });
+    expect(lib.requestPermissionsAsync).toHaveBeenCalledWith(true);
+    expect(lib.saveToLibraryAsync).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(lib.saveToLibraryAsync).mock.calls[0]![0]).toMatch(
+      /\/formal\.mov$/,
+    );
+  });
+
   it("never saves a photo declared as something else, whatever the server sends", async () => {
     // The server serves image/png (beforeEach): only the declared type counts.
     const lib = library();

@@ -11,6 +11,7 @@ import { pickUploadLinks } from "@repo/hooks/pick-upload-links";
 import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import { createTickBatcher } from "@repo/hooks/tick-batch";
 import { pickChatPhotos, uploadChatPick } from "./attachment-upload";
+import { resetChatUploadersForTests } from "./chat-links";
 import { describeChatPhoto } from "./photo-preview";
 import { failingOnline } from "@repo/chat-core/test/staged-file";
 import { chatNetworkState } from "./chat-network-state";
@@ -57,14 +58,11 @@ const POST = vi.fn(async (_path: string, { body }: LinksCall) => ({
 
 beforeEach(() => {
   dropAllStagedPhotos();
+  resetChatUploadersForTests();
   POST.mockClear();
   fs.uploadAsync.mockClear();
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
   picker.launchImageLibraryAsync.mockResolvedValue({
     canceled: false,
     assets: ["a.jpg", "b.jpg"].map((name) => ({

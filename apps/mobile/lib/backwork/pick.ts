@@ -67,9 +67,6 @@ export async function pickBackworkPhotos(): Promise<BackworkPick> {
       kind: "document",
       maxBytes: MAX_BACKWORK_UPLOAD_BYTES,
       copy: {
-        askAccess: "Frapp needs access to your photos to add them.",
-        settingsAccess:
-          "Allow photo access for Frapp in Settings to add photos.",
         type: "Backwork from your phone can be JPEG, PNG, GIF or WebP photos.",
         size: `Backwork can be up to ${MAX_BACKWORK_UPLOAD_LABEL}.`,
       },

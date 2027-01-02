@@ -24,13 +24,6 @@ const TICKET = {
 const requestUploadUrl = vi.fn();
 const confirm = vi.fn();
 
-function granted() {
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
-}
-
 function picked(asset: Record<string, unknown>) {
   picker.launchImageLibraryAsync.mockResolvedValue({
     canceled: false,
@@ -44,10 +37,6 @@ beforeEach(() => {
   confirm.mockResolvedValue({});
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: false,
-    canAskAgain: true,
-  } as never);
   picker.launchImageLibraryAsync.mockResolvedValue({ canceled: true } as never);
 });
 
@@ -55,7 +44,6 @@ const run = () => pickAndSetProfilePhoto({ requestUploadUrl, confirm });
 
 describe("pickAndSetProfilePhoto", () => {
   it("mints, PUTs, then confirms the path the ticket named", async () => {
-    granted();
     picked({
       uri: "file:///me.jpg",
       fileName: "me.jpg",
@@ -83,8 +71,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("crops to a square, since every surface draws it in a circle", async () => {
-    granted();
-
     await run();
 
     expect(picker.launchImageLibraryAsync).toHaveBeenCalledWith(
@@ -92,23 +78,12 @@ describe("pickAndSetProfilePhoto", () => {
     );
   });
 
-  it("asks for photo access in words, and sends nothing without it", async () => {
-    await expect(run()).resolves.toEqual({
-      status: "refused",
-      reason: "Frapp needs access to your photos to set one.",
-    });
-    expect(requestUploadUrl).not.toHaveBeenCalled();
-  });
-
   it("is a quiet no-op when the member backs out", async () => {
-    granted();
-
     await expect(run()).resolves.toEqual({ status: "cancelled" });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
 
   it("stores the photo at 512px on its longest edge, as JPEG (#2912)", async () => {
-    granted();
     picked({
       uri: "file:///me.png",
       fileName: "me.png",
@@ -140,7 +115,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("refuses an image over the size cap before minting", async () => {
-    granted();
     picked({
       uri: "file:///big.png",
       fileName: "big.png",
@@ -159,7 +133,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("refuses when the photo cannot be made an accepted type", async () => {
-    granted();
     picked({
       uri: "file:///x.heic",
       fileName: "x.heic",
@@ -178,7 +151,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("does not confirm when the PUT is refused", async () => {
-    granted();
     picked({
       uri: "file:///me.png",
       fileName: "me.png",
@@ -193,7 +165,7 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("never rejects, whatever throws", async () => {
-    picker.requestMediaLibraryPermissionsAsync.mockRejectedValue(
+    picker.launchImageLibraryAsync.mockRejectedValue(
       new Error("native module gone"),
     );
 
@@ -201,7 +173,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("never shows the API's field-named reason when the confirm is refused", async () => {
-    granted();
     picked({
       uri: "file:///me.png",
       fileName: "me.png",
@@ -220,7 +191,6 @@ describe("pickAndSetProfilePhoto", () => {
   });
 
   it("keeps platform jargon out: a native failure reads as the generic sentence", async () => {
-    granted();
     picked({
       uri: "file:///me.png",
       fileName: "me.png",

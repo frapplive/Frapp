@@ -94,8 +94,8 @@ export type ComposerInput = {
   dragging: boolean;
   /**
    * What the plus could add, before the model decides whether it may: a
-   * photo picker, a GIF picker that can open now, and how many form rows
-   * (Poll, Event, Task) the shared `plusCreateRows` gave.
+   * photo picker, a GIF picker that can open now, and how many forms (Poll,
+   * Event, Find a time, Task) the shared `plusCreateRows` gave.
    */
   adds: { photos: boolean; gif: boolean; forms: number };
   /**
@@ -181,7 +181,11 @@ export type ComposerModel = {
    */
   addsPhotos: boolean;
   addsCards: boolean;
-  /** The plus: a menu, the GIF picker itself, or none. */
+  /**
+   * The plus: everything this surface adds (`menu`: web's menu; the phone's
+   * photo library where the keyboard is, with its pills over the bar), the
+   * GIF picker itself where a GIF is all it holds, or none.
+   */
   plus: "menu" | "gif" | null;
   /** Nothing to send: no words and no files, and nothing carried. */
   empty: boolean;
@@ -235,16 +239,12 @@ export type ComposerModel = {
 };
 
 /**
- * Where the phone's dictation starts from: the mic in the well, which gives
- * way to Send once there are words, as in Messages and WhatsApp, or then a
- * row of the plus. Where no plus has that row (New message, an edit) the mic
- * stays. Every phone box asks this, Frapp Intelligence's too.
+ * Where dictation starts from on Frapp Intelligence's field on the phone: the
+ * mic in the well, which gives way to Send once there are words, and then a
+ * row of its plus. A chat's box keeps its mic beside Send (#9544).
  */
-export function dictationPlace(
-  words: string,
-  plusHasRow: boolean,
-): "well" | "plus" {
-  return words.trim().length > 0 && plusHasRow ? "plus" : "well";
+export function dictationPlace(words: string): "well" | "plus" {
+  return words.trim().length > 0 ? "plus" : "well";
 }
 
 export function composerModel(input: ComposerInput): ComposerModel {
@@ -328,16 +328,15 @@ export function composerModel(input: ComposerInput): ComposerModel {
 
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
-  // It never adds to the note carried with a forward or an answer being
-  // posted.
+  // It stays beside Send while there are words (#9544), and never adds to
+  // the note carried with a forward or an answer being posted.
   const mic =
     input.offers.mic &&
     input.canSend &&
     (!carrying || card) &&
     !fieldLocked &&
     input.sending === null &&
-    input.roomLeft > 0 &&
-    dictationPlace(input.text, plus === "menu") === "well";
+    input.roomLeft > 0;
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
   const tools: ComposerBoxPart[] = [
     ...(mic ? (["mic"] as const) : []),
@@ -439,9 +438,10 @@ export const COMPOSER_AT_REST: ComposerInput = {
 };
 
 /**
- * The plus's Photo and GIF beside what waits in the box (#8187): one card a
- * message, never with photos, so each is greyed until the card is sent, with
- * why. Another GIF replaces a waiting GIF.
+ * Photo and GIF beside what waits in the box (#8187), as rows of web's plus
+ * and as the chips on the phone's library: one card a message, never with
+ * photos, so each is greyed until the card is sent, with why. Another GIF
+ * replaces a waiting GIF.
  */
 export function plusMediaRows({
   model,

@@ -2,16 +2,18 @@ import { previewOf, thumbhashOf } from "@/lib/chat/photo-preview";
 import {
   assertNoLocationText,
   sniffVideoContainer,
-  stripVideoLocation,
-} from "./video-location";
+  videoLocationPatches,
+  videoPatchWrites,
+  type VideoBytes,
+} from "@repo/chat-core/video-location";
 
 /**
  * Everything the web sends with a chat video (#3478), made in the browser
  * from the picked file before any byte is uploaded:
  *
  * - the file itself, with its location and device data stripped
- *   (`stripVideoLocation`, MP4 and QuickTime, told apart by their bytes, never
- *   by the name). A WebM is sent as picked, after a scan of its bytes for a
+ *   (`videoLocationPatches`, shared with the phone: MP4 and QuickTime, told
+ *   apart by their bytes, never by the name). A WebM is sent as picked, after a scan of its bytes for a
  *   location tag refuses one converted from a phone's video; a browser's own
  *   recording carries none,
  * - its length in whole seconds, drawn as the length chip on the tile,
@@ -114,6 +116,36 @@ async function posterOf(
   }
 }
 
+/** A Blob's bytes as the shared stripper reads them: a slice at a time. */
+function bytesOf(blob: Blob): VideoBytes {
+  return {
+    size: blob.size,
+    read: async (start, end) =>
+      new Uint8Array(await blob.slice(start, end).arrayBuffer()),
+  };
+}
+
+/**
+ * A copy of an MP4 or QuickTime file with its location and device data
+ * blanked: untouched slices of the file with the patches between them, so the
+ * video is never read into memory. Throws when the file can't be cleaned, or
+ * when the copy still names a location.
+ */
+async function stripVideoLocation(file: Blob): Promise<Blob> {
+  const { patches } = await videoLocationPatches(bytesOf(file));
+  const parts: BlobPart[] = [];
+  let at = 0;
+  for (const write of videoPatchWrites(patches)) {
+    if (write.offset > at) parts.push(file.slice(at, write.offset));
+    parts.push(write.bytes as Uint8Array<ArrayBuffer>);
+    at = write.offset + write.bytes.byteLength;
+  }
+  if (at < file.size) parts.push(file.slice(at));
+  const blob = new Blob(parts, { type: file.type });
+  await assertNoLocationText(bytesOf(blob));
+  return blob;
+}
+
 /**
  * Prepares a picked video for sending. Rejects with `VideoRefusedError` when
  * this browser can't play it or its location data can't be removed.
@@ -155,9 +187,10 @@ export async function prepareChatVideo(
 
     let blob: Blob = file;
     try {
-      const container = await sniffVideoContainer(file);
-      if (container === "isobmff") blob = (await stripVideoLocation(file)).blob;
-      else if (container === "webm") await assertNoLocationText(file);
+      const bytes = bytesOf(file);
+      const container = await sniffVideoContainer(bytes);
+      if (container === "isobmff") blob = await stripVideoLocation(file);
+      else if (container === "webm") await assertNoLocationText(bytes);
       else throw new Error(`unknown container for ${contentType}`);
     } catch (error) {
       // Any failure here fails closed, a `VideoPrepareError` or not.

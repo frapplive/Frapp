@@ -25,9 +25,8 @@ export function isExpoGo(): boolean {
 /**
  * No native target here: the web/SSR bundle, or Expo Go.
  *
- * The guard `lib/notifications/push.ts` shares with `lib/google-auth.ts`
- * (`lib/payments/stripe.ts` used it too, until dues's front end was taken
- * out, #7928). For loading, the web clause is belt and braces: the
+ * The guard `lib/notifications/push.ts` shares with `lib/google-auth.ts`. For
+ * loading, the web clause is belt and braces: the
  * `*-module.ts` half already returns `null` there, so it cannot be the thing
  * that saves the export. It makes the intent legible at the one place a
  * reader looks, and it is simply true — remote push has no web target. It is

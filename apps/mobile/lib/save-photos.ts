@@ -1,6 +1,9 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
-import { viewableImageExtension } from "@repo/chat-core/attachments";
+import {
+  playableVideoExtension,
+  viewableImageExtension,
+} from "@repo/chat-core/attachments";
 import { loadMediaLibrary, type MediaLibraryModule } from "./media-library";
 import { ensureCaptureDate } from "./photo-capture-date";
 import {
@@ -26,8 +29,10 @@ import {
  * The file's extension comes from a viewable image type, never from a name a
  * member typed (`spec/behavior/chat/README.md` § File and image uploads): the
  * declared type when the caller has one (chat), else the type the storage
- * server sent (albums and tasks, whose reads carry none). Anything else is a
- * failure, not a save: the photo library takes only images.
+ * server sent (albums and tasks, whose reads carry none). A chat video the
+ * viewer plays saves the same way under the same access (#9544), named by
+ * its declared type. Anything else is a failure, not a save: the library
+ * takes only photos and videos.
  */
 export interface SavablePhoto {
   /** Names the photo's cache folder, so two saves never share a file. */
@@ -116,9 +121,10 @@ async function saveOne(
 ): Promise<boolean> {
   const stem = safeFileStem(photo.filename ?? "") || "photo";
   const declared = photo.contentType
-    ? viewableImageExtension(photo.contentType)
+    ? (viewableImageExtension(photo.contentType) ??
+      playableVideoExtension(photo.contentType))
     : null;
-  // A declared type that isn't a viewable image is never saved.
+  // A declared type that isn't a viewable image or a video is never saved.
   if (photo.contentType && !declared) return false;
   const download = await downloadRemoteFile(
     {

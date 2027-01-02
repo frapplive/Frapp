@@ -12,8 +12,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { color, composerAnatomy, radius } from "@repo/theme/phone";
+import { color, composerAnatomy, opacity, radius } from "@repo/theme/phone";
+import { CONTROL_WORDS } from "@repo/validation";
+import { holdHoverWord, useHoverWord } from "@repo/ui/phone/hover-word";
 import type { MenuPoint } from "@repo/ui/phone/menu";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 
@@ -74,38 +77,69 @@ export function useMenuOverKeyboard() {
 
 /**
  * A field's round plus, the chat composer's and Ask's: a press opens what
- * it holds (a menu over it, or the GIF picker). `button` is where a menu
- * measures it from (`useMenuOverKeyboard`).
+ * it holds (a menu over it, the GIF picker, or the chat's photo library
+ * where the keyboard was). `button` is where a menu measures it from
+ * (`useMenuOverKeyboard`).
  */
 export function FieldPlus({
   button,
   label,
+  track,
   open,
+  closes = false,
+  unmet = null,
   onPress,
   testID,
 }: {
   button?: RefObject<View | null>;
   label: string;
+  /** Its recorded name (`press-name`). */
+  track: string;
   /** What it opened is showing: it stays held. */
   open: boolean;
+  /** While open it is an X, and a press puts away what it opened. */
+  closes?: boolean;
+  /**
+   * Why it opens nothing now ("Send the poll first"): grey, and a press says
+   * it.
+   */
+  unmet?: string | null;
   onPress: (event: GestureResponderEvent) => void;
   testID: string;
 }) {
+  const { anchor, show: say, node: reason } = useHoverWord();
+  holdHoverWord(unmet);
+  const shuts = open && closes;
   return (
-    <View ref={button} collapsable={false} testID={testID}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={PLUS_REACH}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.plus,
-          (pressed || open) && styles.plusHeld,
-        ]}
-      >
-        <Symbol name={composerAnatomy.glyph.plus} tint={color.textMuted} />
-      </Pressable>
+    <View ref={anchor} collapsable={false}>
+      <View ref={button} collapsable={false} testID={testID}>
+        <Pressable
+          {...pressTag(track, pressState(unmet !== null, false))}
+          accessibilityRole="button"
+          accessibilityLabel={shuts ? CONTROL_WORDS.close : label}
+          accessibilityHint={unmet ?? undefined}
+          accessibilityState={{ expanded: open }}
+          hitSlop={PLUS_REACH}
+          onPress={(event) => {
+            if (unmet !== null) {
+              say(unmet);
+              return;
+            }
+            onPress(event);
+          }}
+          style={({ pressed }) => [
+            styles.plus,
+            (pressed || open) && styles.plusHeld,
+            unmet !== null && styles.plusUnmet,
+          ]}
+        >
+          <Symbol
+            name={shuts ? "close" : composerAnatomy.glyph.plus}
+            tint={color.textMuted}
+          />
+        </Pressable>
+      </View>
+      {unmet === null ? null : reason}
     </View>
   );
 }
@@ -123,4 +157,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   plusHeld: { backgroundColor: color.fillActive },
+  plusUnmet: { opacity: opacity.disabled },
 });

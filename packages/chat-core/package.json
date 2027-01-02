@@ -25,6 +25,7 @@
   "devDependencies": {
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
+    "@types/node": "^26.6.12",
     "jsdom": "^31.2.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

@@ -141,8 +141,8 @@ describe("createIsolatedModule", () => {
   });
 
   it("works when its methods are detached from the object", () => {
-    // Every production site detaches both — `const loadStripe =
-    // stripeModule.load`, `export const setPushLoaderForTests =
+    // Every production site detaches both — `const loadNotifications =
+    // notifications.load`, `export const setPushLoaderForTests =
     // notifications.setLoaderForTests`. That only holds while the
     // implementation touches closure variables and never `this`, so pin it:
     // rewriting this factory as a class would keep every other case here green

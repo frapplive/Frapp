@@ -8,9 +8,9 @@ Development runs in Expo Go. Members run store builds. Expo Go lacks some native
 
 - A package that isn't in every one of those is imported only through its own module, which checks where it is running first. Lint refuses a direct import and names the module to use.
 - Not in Expo Go, where importing them crashes it: `expo-notifications`, `@react-native-google-signin/google-signin`, `expo-speech-recognition` and `react-native-keyboard-controller`. `expo-audio` is in Expo Go, but without the background recording the meeting recorder needs.
-- In Expo Go, but missing from older store builds: `expo-media-library` and `react-native-webview`. They look safe to import directly and are not.
+- In Expo Go, but missing from older store builds: `expo-media-library`, `expo-video` and `react-native-webview`. They look safe to import directly and are not.
+- The app's own native code (`apps/mobile/modules`) is never in Expo Go or the web preview. Each module's `index` answers whether this phone has it, and the screen asks before drawing anything that needs it.
 - `expo-apple-authentication` has a module because importing it breaks the web export.
-- `@stripe/stripe-react-native` is still installed but nothing imports it, since dues left the app. Whoever brings it back builds its module first.
 - Without the package, the screen still works: the control isn't drawn, says why, or falls back to something that runs everywhere. It is never a dead screen.
 - Checking before a `require()` is not enough. `npx expo export --platform web` loads a required package before any check can run, and fails with `__fbBatchedBridgeConfig is not set`. Put the `require` in `<module>.native.ts`, beside a `<module>.ts` that returns `null`. `apps/mobile/lib/notifications/push-module.ts` is the example to copy.
 - `lib/keyboard.tsx` has no such split, and may write `typeof import`, only because its package ships a web version that touches nothing native. Don't copy it for another package.

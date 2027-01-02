@@ -5,6 +5,7 @@ import {
   plusCreateContext,
   plusCreateForms,
   plusCreateHold,
+  plusCreatePills,
   plusCreateRows,
   plusMenuModel,
   type PlusMenuContext,
@@ -147,6 +148,14 @@ describe("plusMenuModel (#3865)", () => {
     expect(
       plusMenuModel({ ...phone, attachmentsStaged: 4 }).attachDisabledReason,
     ).toBe("Up to 4 photos");
+    // The phone's chat, whose box takes videos too: neither is named.
+    const media = { ...phone, attachmentNoun: "photo or video" as const };
+    expect(
+      plusMenuModel({ ...media, attachmentsStaged: 4 }).attachDisabledReason,
+    ).toBe("Up to 4");
+    expect(
+      plusMenuModel({ ...media, attachmentsStaged: 1 }).rows[0]!.disabledReason,
+    ).toBe("Send it first");
     expect(
       plusMenuModel({
         ...phone,
@@ -289,6 +298,39 @@ describe("the new plus's form rows, shared by both apps (#7037)", () => {
         cardWaiting: "poll",
       })[0]!.why,
     ).toBe("Send the poll first");
+  });
+
+  it("draws them as the phone's pills, gone while a reply or a photo waits (#9544)", () => {
+    const four = {
+      ...context,
+      rows: undefined,
+      forms: plusCreateForms(
+        ["polls:create", "events:create", "members:view"],
+        false,
+      ),
+    };
+    const at = (over: Partial<Parameters<typeof plusCreatePills>[1]> = {}) =>
+      plusCreatePills(four, { replying: false, photosStaged: 0, ...over });
+    // What the role may make, in the menu's order; Task needs more.
+    expect(at().map((pill) => pill.label)).toEqual([
+      "Poll",
+      "Event",
+      "Find a time",
+    ]);
+    expect(at().every((pill) => pill.why === null)).toBe(true);
+    expect(at({ replying: true })).toEqual([]);
+    expect(at({ photosStaged: 1 })).toEqual([]);
+    // Offline, what has no outbox keeps its place, greyed.
+    expect(
+      plusCreatePills(
+        { ...four, offline: true },
+        { replying: false, photosStaged: 0 },
+      ).map((pill) => [pill.kind, pill.why]),
+    ).toEqual([
+      ["poll", null],
+      ["event", "Reconnect first"],
+      ["find_time", null],
+    ]);
   });
 
   it("holds a form reached without its row by the same rules", () => {

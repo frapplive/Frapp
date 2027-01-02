@@ -51,8 +51,9 @@ function sayRefused(line: string | null) {
  * `frapp/ask/ask-field.tsx` mirrored, less the mic (web has none). It is the
  * bar, as every chat's box is (`DropFoot`), and grows with what is typed.
  *
- * Dictation (#5276) is the chat composer's, from the same parts and in the
- * same place (`dictationPlace`); while it listens, the words heard over
+ * Dictation (#5276) is the chat composer's, from the same parts. Its mic
+ * gives way to Send with the first word, and a row in the plus says more on
+ * (`dictationPlace`); while it listens, the words heard over
  * cancel, the voice line, Stop and Send; Frapp then tidies them and puts them
  * in where the cursor was. Send while it listens stops it and sends what was
  * heard.
@@ -128,7 +129,7 @@ export function AskField({
 
   const dictates =
     voice.dictation.available && voice.roomLeft > 0
-      ? dictationPlace(value, true)
+      ? dictationPlace(value)
       : null;
   const dictate = () => {
     // The field lets go first, so the keyboard goes with it.

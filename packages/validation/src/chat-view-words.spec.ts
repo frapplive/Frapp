@@ -28,3 +28,14 @@ describe("a photo's place among the others", () => {
     expect(MESSAGE_WORDS.showPhoto(1200, 2432)).toBe("Photo 1,200 of 2,432");
   });
 });
+
+describe("what came with a message, for a screen reader", () => {
+  it("counts photos and videos apart, then the files", () => {
+    expect(MESSAGE_WORDS.attached(1, 0)).toBe("Photo");
+    expect(MESSAGE_WORDS.attached(0, 0, 1)).toBe("Video");
+    expect(MESSAGE_WORDS.attached(3, 2, 2)).toBe("3 photos, 2 videos, 2 files");
+    expect(MESSAGE_WORDS.attached(0, ["minutes.pdf"], 1)).toBe(
+      "Video, minutes.pdf",
+    );
+  });
+});

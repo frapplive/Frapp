@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'live.frapp'
+version = '1.0.0'
+
+android {
+  namespace "live.frapp.chatvideo"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // The media3 that expo-video and expo-audio pin, so the app links one
+  // version: media3's modules can't be mixed, and Gradle would lift theirs to
+  // a newer one named here. `index.spec.ts` fails when Expo moves off it. The
+  // Kotlin calls APIs media3 marks unstable, so read its release notes and
+  // compile (`mobile-native-compile.yml`) when this moves.
+  def media3Version = '1.9.0'
+  implementation "androidx.media3:media3-transformer:$media3Version"
+  implementation "androidx.media3:media3-effect:$media3Version"
+  implementation "androidx.media3:media3-common:$media3Version"
+  implementation "androidx.media3:media3-muxer:$media3Version"
+  implementation "androidx.media3:media3-container:$media3Version"
+}

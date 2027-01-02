@@ -1,64 +1,72 @@
 import { useRef, useState } from "react";
-import { type GestureResponderEvent, View } from "react-native";
-import type { ComposerCard } from "@repo/chat-core/composer-card";
+import { View } from "react-native";
+import {
+  type ComposerCard,
+  composerCardThing,
+} from "@repo/chat-core/composer-card";
 import {
   plusMediaRows,
   type ComposerModel,
 } from "@repo/chat-core/composer-model";
-import type { plusCreateRows } from "@repo/chat-core/plus-menu";
-import type { CreateKind } from "@repo/hooks/create-drafts";
+import type { plusCreatePills } from "@repo/chat-core/plus-menu";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
+import { COMPOSER_CARD_WORDS, COMPOSER_WORDS } from "@repo/validation";
 import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { type Box, openBeside } from "@repo/ui/phone/popover";
 import { Round } from "@repo/ui/phone/bar-middle";
 import { DictationMic } from "../ui/dictation";
-import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
-import { Menu, type MenuEntry } from "@repo/ui/phone/menu";
+import { FieldPlus } from "../ui/field-plus";
 import { SendButton } from "@repo/ui/phone/send-button";
-import type { SymbolName } from "@repo/ui/phone/symbol";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import type { ComposerAttach } from "./composer-attach";
+import {
+  ComposerLibraryCard,
+  type PanelChip,
+  useComposerPanel,
+} from "./composer-panel";
+import { ComposerPills } from "./composer-pills";
 import { GifPicker } from "./gif-picker";
 
-/** Each form's row symbol, as web's `CREATE_ICONS`. */
-const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
-  poll: "poll",
-  event: "event",
-  find_time: "findTime",
-  task: "task",
-};
-
 /**
- * The plus, and what it opens: a menu, or the GIF picker itself where a GIF
- * is all it holds (a thread's reply). With no GIF it could open (offline,
- * none set up), no plus. The model decides which.
+ * The plus, and what it opens: the photo library where the keyboard was,
+ * with what it offers to make in pills over the bar (#9544), or the GIF
+ * picker itself where a GIF is all it holds (a thread's reply with no
+ * photos). With nothing it could open, no plus. The model decides which.
+ *
+ * Open, the plus is an X. While a card waits in the bar it is grey, and a
+ * press says to send the card first: one card a message, never with photos.
  *
  * A hook of the composer's, not a component where the plus is drawn: the
- * plus goes while a send is held, and what it opened has to stay open.
+ * plus goes while a send is held, and the GIF picker it opened has to stay
+ * open.
  */
 export function useComposerPlus({
   model,
   attach,
-  forms,
+  pills,
+  replying,
   cardWaiting,
-  dictate,
   onGif,
 }: {
   model: ComposerModel;
   attach: ComposerAttach | null;
-  /** The forms' rows, by the shared model. */
-  forms: ReturnType<typeof plusCreateRows>;
+  /** What it offers to make here and now (`plusCreatePills`). */
+  pills: ReturnType<typeof plusCreatePills>;
+  /** A reply is waiting, which takes the GIFs off the library with the pills. */
+  replying: boolean;
   cardWaiting: ComposerCard | null;
-  /** Starts dictation, or `null` where there is none now. */
-  dictate: (() => void) | null;
   /** A GIF was picked, before it goes to the box. */
   onGif: () => void;
 }) {
-  const menu = useMenuOverKeyboard();
   const [pickingGif, setPickingGif] = useState(false);
   const gif = attach?.gif ?? null;
   const create = attach?.create ?? null;
+  const library = attach?.library ?? null;
+  const opens = model.plus === "menu" && library !== null;
+  const sendFirst = cardWaiting
+    ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+    : null;
+  const panel = useComposerPanel(library, opens && !sendFirst);
   const media = plusMediaRows({
     model,
     cardWaiting,
@@ -68,102 +76,75 @@ export function useComposerPlus({
   // A picker that closed because GIFs went away doesn't come back on its
   // own when they return.
   if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
-  // Nor does a menu whose plus went away (the send became held).
-  if (model.plus !== "menu" && menu.at) menu.close();
-  const pickPhotos = model.adds ? (attach?.pickPhotos ?? null) : null;
-  const takePhoto = model.adds ? (attach?.takePhoto ?? null) : null;
-  const entries: MenuEntry[] =
-    model.plus === "menu" && attach
-      ? [
-          ...(pickPhotos
-            ? [
-                {
-                  label: COMPOSER_WORDS.photo,
-                  icon: "photo" as const,
-                  ...media.photo,
-                  onSelect: pickPhotos,
-                },
-              ]
-            : []),
-          // One photo into the box, which waits there like a picked one (#6503).
-          ...(takePhoto
-            ? [
-                {
-                  label: COMPOSER_WORDS.takePhoto,
-                  icon: "camera" as const,
-                  ...media.photo,
-                  onSelect: takePhoto,
-                },
-              ]
-            : []),
-          // Said on to what is written: the mic itself gives way to Send.
-          ...(dictate && !model.box.includes("mic")
-            ? [
-                {
-                  label: DICTATION_COPY.dictate,
-                  icon: anatomy.glyph.mic,
-                  onSelect: dictate,
-                },
-              ]
-            : []),
-          ...(gif
-            ? [
-                {
-                  label: COMPOSER_WORDS.gif,
-                  icon: "gif" as const,
-                  ...media.gif,
-                  onSelect: () => setPickingGif(true),
-                },
-              ]
-            : []),
-          ...(model.adds ? forms : []).map(
-            ({ kind, label, why }): MenuEntry => ({
-              label,
-              track: "composer: label",
-              icon: CREATE_SYMBOLS[kind],
-              detail:
-                why ??
-                (create?.drafts.has(kind)
-                  ? CREATE_CARD_WORDS.draft
-                  : undefined),
-              disabled: why !== null,
-              onSelect: () => create?.onOpen(kind),
-            }),
-          ),
-        ]
-      : [];
+  const out = panel.stage !== "closed";
+  const photo = (onPress: (() => void) | null | undefined): PanelChip | null =>
+    onPress
+      ? {
+          onPress,
+          unmet: media.photo.disabled ? (media.photo.detail ?? null) : null,
+        }
+      : null;
   const gifOnly = model.plus === "gif";
-  const press = (event: GestureResponderEvent) => {
-    if (gifOnly) {
-      setPickingGif(true);
-      return;
-    }
-    // Upward from the plus, once the keyboard is down (`useMenuOverKeyboard`).
-    menu.open(event);
-  };
   return {
     /** Opens the picker to change a waiting GIF, or `null` when it can't. */
     changeGif: gif && !media.gif.disabled ? () => setPickingGif(true) : null,
-    button:
-      model.plus !== null ? (
-        <FieldPlus
-          key="plus"
-          button={menu.button}
-          testID="composer-plus"
-          label={gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add}
-          open={gifOnly ? pickingGif : menu.at !== null}
-          onPress={press}
+    /** The library, for what closes it: Send, and the field taking focus. */
+    panel,
+    button: gifOnly ? (
+      <FieldPlus
+        key="plus"
+        testID="composer-plus"
+        label={COMPOSER_WORDS.sendGif}
+        track="composer: send a gif"
+        open={pickingGif}
+        onPress={() => setPickingGif(true)}
+      />
+    ) : opens ? (
+      <FieldPlus
+        key="plus"
+        testID="composer-plus"
+        label={COMPOSER_WORDS.add}
+        track="composer: plus"
+        open={out}
+        closes
+        unmet={sendFirst}
+        onPress={() => (out ? panel.close() : panel.open())}
+      />
+    ) : null,
+    pills:
+      out && create && pills.length > 0 ? (
+        <ComposerPills
+          pills={pills}
+          drafts={create.drafts}
+          onOpen={(kind) => {
+            panel.close();
+            create.onOpen(kind);
+          }}
         />
       ) : null,
     opened: (
       <>
-        <Menu
-          at={menu.at}
-          entries={entries}
-          onClose={menu.close}
-          side="above"
-          label={COMPOSER_WORDS.add}
-        />
+        {library ? (
+          <ComposerLibraryCard
+            panel={panel}
+            library={library}
+            // One photo into the box, which waits there like a picked one
+            // (#6503). The library stays out behind the camera.
+            camera={photo(attach?.takePhoto)}
+            gif={
+              gif && model.addsCards && !replying
+                ? {
+                    unmet: gif.off,
+                    onPress: () => {
+                      panel.close();
+                      setPickingGif(true);
+                    },
+                  }
+                : null
+            }
+            photos={panel.inline ? null : photo(attach?.pickPhotos)}
+          />
+        ) : null}
         {gif ? (
           <GifPicker
             open={pickingGif}

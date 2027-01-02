@@ -116,6 +116,151 @@ export function pickUploadLinks<Body, Ticket>(
   };
 }
 
+/** When a gatherer sends what it holds. */
+export const GATHER_LINKS = {
+  /** No file has asked for this long. */
+  quietMs: 800,
+  /** The first file to ask waits no longer than this. */
+  latestMs: 2500,
+  /** One request asks for this many at most. */
+  most: 10,
+} as const;
+
+/**
+ * How often link requests go (`requestPace`). The route takes ten a minute,
+ * and at this pace no minute holds more than nine.
+ */
+export const LINK_PACE = { burst: 4, gapMs: 12_000 } as const;
+
+/**
+ * Upload links for files that are picked one at a time (#9544).
+ *
+ * The phone's library stages each photo at its tap, so nothing says how many
+ * a pick will hold, and {@link pickUploadLinks} has no count to wait for. The
+ * link route still allows ten requests a minute. So each file asks when it is
+ * ready (`mint`), and the asks go as one request once no file has asked for a
+ * moment, a little after the first at the latest, or as soon as a request is
+ * full ({@link GATHER_LINKS}). What asks after that starts the next request.
+ * `hold` can keep a request that is due waiting, and what asks meanwhile goes
+ * with it.
+ *
+ * A file removed (its `signal` aborted) while it waits is left out. Once every
+ * file of a request that went is removed, the request is aborted too.
+ *
+ * Like `pickUploadLinks` it holds no slot: every ask starts outside the
+ * caller's own limit on uploads.
+ */
+export type GatheredUploadLinks<Body, Ticket> = {
+  /** The link for one file, which stops waiting when `signal` aborts. */
+  mint: (body: Body, signal?: AbortSignal) => Promise<Ticket>;
+};
+
+export function gatherUploadLinks<Body, Ticket>(
+  requestAll: (
+    bodies: Body[],
+    signal: AbortSignal,
+  ) => Promise<readonly Ticket[]>,
+  {
+    quietMs,
+    latestMs,
+    most,
+  }: { quietMs: number; latestMs: number; most: number } = GATHER_LINKS,
+  /** Asked before each request: null to go now, or what to wait for first. */
+  hold: () => Promise<void> | null = () => null,
+): GatheredUploadLinks<Body, Ticket> {
+  type Ask = {
+    body: Body;
+    signal?: AbortSignal;
+    resolve: (ticket: Ticket) => void;
+    reject: (error: unknown) => void;
+    /** Stops hearing its removal as one that still waits. */
+    sent: () => void;
+  };
+  let waiting: Ask[] = [];
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  let latest: ReturnType<typeof setTimeout> | undefined;
+  let held = false;
+
+  const stopTimers = () => {
+    clearTimeout(quiet);
+    clearTimeout(latest);
+    quiet = undefined;
+    latest = undefined;
+  };
+
+  const send = () => {
+    stopTimers();
+    if (held || waiting.length === 0) return;
+    const until = hold();
+    if (until) {
+      held = true;
+      void until.then(() => {
+        held = false;
+        send();
+      });
+      return;
+    }
+    const asks = waiting.slice(0, most);
+    waiting = waiting.slice(most);
+    const request = new AbortController();
+    for (const ask of asks) {
+      ask.sent();
+      ask.signal?.addEventListener(
+        "abort",
+        () => {
+          if (asks.every(({ signal }) => signal?.aborted === true)) {
+            request.abort(abortReason(ask.signal));
+          }
+        },
+        { once: true },
+      );
+    }
+    requestAll(
+      asks.map(({ body }) => body),
+      request.signal,
+    ).then(
+      (tickets) => {
+        asks.forEach((ask, position) => {
+          const ticket = tickets[position];
+          if (ticket === undefined) {
+            ask.reject(new Error("The upload links came back short"));
+          } else ask.resolve(ticket);
+        });
+      },
+      (error: unknown) => {
+        for (const ask of asks) ask.reject(error);
+      },
+    );
+    // More than one request's worth asked while it was held.
+    send();
+  };
+
+  return {
+    mint: (body, signal) => {
+      if (signal?.aborted) return Promise.reject(abortReason(signal));
+      const ticket = new Promise<Ticket>((resolve, reject) => {
+        const ask: Ask = { body, signal, resolve, reject, sent: () => {} };
+        if (signal) {
+          const leave = () => {
+            waiting = waiting.filter((one) => one !== ask);
+            if (waiting.length === 0) stopTimers();
+          };
+          signal.addEventListener("abort", leave, { once: true });
+          ask.sent = () => signal.removeEventListener("abort", leave);
+        }
+        waiting.push(ask);
+      });
+      if (waiting.length >= most) send();
+      else {
+        clearTimeout(quiet);
+        quiet = setTimeout(send, quietMs);
+        latest ??= setTimeout(send, latestMs);
+      }
+      return abortable(ticket, signal);
+    },
+  };
+}
+
 /** A pick's chat links: `useRequestChatUploadUrls().mutateAsync`. */
 export type RequestChatUploadUrls = (input: {
   id: string;
@@ -140,7 +285,28 @@ export function chatPickLinks(
   });
 }
 
-/** One chat file's link on its own (a retry, a video): a list of one. */
+/** One conversation's chat links as its files ask, gathered into few requests. */
+export function chatGatheredLinks(
+  channelId: string,
+  forThread: boolean,
+  requestUrls: RequestChatUploadUrls,
+  hold?: () => Promise<void> | null,
+): GatheredUploadLinks<ChatUploadFileBody, unknown> {
+  return gatherUploadLinks(
+    async (files, signal) => {
+      const { tickets } = await requestUrls({
+        id: channelId,
+        body: { files, ...(forThread ? { for_thread: true } : {}) },
+        signal,
+      });
+      return tickets;
+    },
+    GATHER_LINKS,
+    hold,
+  );
+}
+
+/** One chat file's link on its own (web's retry, and its video): a list of one. */
 export async function chatUploadLink(
   requestUrls: RequestChatUploadUrls,
   channelId: string,

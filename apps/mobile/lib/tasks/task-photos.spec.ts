@@ -98,9 +98,6 @@ describe("uploadTaskPhotos", () => {
 
 describe("pickTaskPhotos", () => {
   it("opens the library for several at once, up to the room left", async () => {
-    vi.mocked(
-      ImagePicker.requestMediaLibraryPermissionsAsync,
-    ).mockResolvedValueOnce({ granted: true, canAskAgain: true } as never);
     vi.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
       canceled: false,
       assets: [
@@ -143,9 +140,6 @@ describe("pickTaskPhotos", () => {
   });
 
   it("leaves out a photo the gate refuses, and says why", async () => {
-    vi.mocked(
-      ImagePicker.requestMediaLibraryPermissionsAsync,
-    ).mockResolvedValueOnce({ granted: true, canAskAgain: true } as never);
     vi.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
       canceled: false,
       assets: [

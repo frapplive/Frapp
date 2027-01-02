@@ -1,19 +1,26 @@
 name: Mobile native compile
 
-# Compiles the app's own Android Kotlin (`apps/mobile/modules/*/android`) on a
-# pull request that changes it, against the libraries the app really links.
+# Compiles the app's own native code (`apps/mobile/modules/*`) on a pull
+# request that changes it, against the libraries the app really links: each
+# module's Android Kotlin, and each module's iPhone Swift.
 #
 # Nothing else compiles it before a merge. CI's `mobile-validate` runs
 # `expo prebuild`, which writes the native projects but compiles nothing, and
 # the first build of a native change is on `main` after the merge: the Android
 # app that `mobile-emulator-proof.yml` compiles, then the store builds. A
-# Kotlin mistake found there holds up every phone update after it. A module
-# that extends a library's classes (`modules/chat-push`, #6035, subclasses
+# mistake found there holds up every phone update after it. A module that
+# extends a library's classes (`modules/chat-push`, #6035, subclasses
 # expo-notifications') breaks on a signature, not only on a typo.
 #
-# Advisory: it is not a required check, and it holds no secret. It compiles
-# the modules' Kotlin only, not the app, so it is no proof the app builds or
-# runs. Nothing compiles the iPhone app before a store build does.
+# The Android job also runs lint's NewApi check on each module. One whose classes
+# exist only on newer phones (`modules/photo-picker`, #9544) compiles whether or
+# not a call sits inside its version check, and crashes on an older phone when it
+# doesn't.
+#
+# Advisory: neither job is a required check, and neither holds a secret. They
+# compile the modules only, not the app, so they are no proof the app builds
+# or runs. The iPhone job builds each module's pod for the simulator, unsigned;
+# the iPhone app itself is first compiled by a store build.
 
 on:
   pull_request:
@@ -93,5 +100,101 @@ jobs:
           echo "Compiling: ${TASKS[*]}"
           ./gradlew --no-daemon "${TASKS[@]}"
 
-      - name: Clean Gradle cache lock files
-        run: rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+      # After the compile, so a Kotlin error reads as one. Lint reads the
+      # libraries a module depends on too, and its other checks crash on one
+      # library's Kotlin build script (react-native-worklets), so it is told to
+      # run NewApi alone everywhere, and to fail on one in the app's own modules,
+      # where Expo's plugin would leave it a report.
+      - name: Check each module for calls an older Android lacks
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/new-api.init.gradle" <<'GRADLE'
+          allprojects {
+            afterEvaluate { project ->
+              def android = project.extensions.findByName('android')
+              if (android == null) return
+              android.lint.checkOnly.add('NewApi')
+              if (project.projectDir.path.contains('/apps/mobile/modules/')) {
+                android.lint.abortOnError = true
+              }
+            }
+          }
+          GRADLE
+          TASKS=()
+          for dir in ../modules/*/android; do
+            TASKS+=(":$(basename "$(dirname "$dir")"):lintRelease")
+          done
+          echo "Checking: ${TASKS[*]}"
+          ./gradlew --no-daemon --continue --init-script "$RUNNER_TEMP/new-api.init.gradle" "${TASKS[@]}"
+
+  ios:
+    name: Compile the app's own iPhone modules
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As _mobile-build.yml's iPhone job: the store build runs on the
+      # runner's newest stable Xcode 26, so this compiles on the same one.
+      - name: Pick the newest stable Xcode 26 on the runner
+        run: |
+          set -euo pipefail
+          newest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
+          if [ -z "$newest" ]; then
+            echo "::error::No stable Xcode 26 on this runner image (${ImageOS:-unknown}); the app pins Xcode 26 (#2477)."
+            exit 1
+          fi
+          sudo xcode-select -s "$newest/Contents/Developer"
+          echo "Compiling with $(xcodebuild -version | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      # With no FRAPP_APP_VARIANT, as mobile-validate runs it: no secret is
+      # needed to write the project.
+      - name: Generate the iPhone project (expo prebuild)
+        working-directory: apps/mobile
+        run: npx expo prebuild --no-install --clean --platform ios
+
+      - name: Install the pods
+        working-directory: apps/mobile/ios
+        run: pod install
+
+      # Every module under apps/mobile/modules that has iPhone code: its pod
+      # is named by its podspec. Building a pod's target builds the pods it
+      # depends on first, ExpoModulesCore among them.
+      - name: Compile each module's Swift
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          PODS=()
+          for spec in ../modules/*/ios/*.podspec; do
+            PODS+=("$(basename "$spec" .podspec)")
+          done
+          if [ "${#PODS[@]}" -eq 0 ]; then
+            echo "No module has iPhone code."
+            exit 0
+          fi
+          for pod in "${PODS[@]}"; do
+            echo "::group::Compiling $pod"
+            xcodebuild build \
+              -project Pods/Pods.xcodeproj \
+              -target "$pod" \
+              -configuration Debug \
+              -sdk iphonesimulator \
+              ARCHS="$(uname -m)" \
+              ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              SYMROOT="$RUNNER_TEMP/module-pods"
+            echo "::endgroup::"
+          done

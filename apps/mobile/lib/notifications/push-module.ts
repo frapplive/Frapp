@@ -22,8 +22,7 @@ import type { NotificationsModule } from "./push-types";
  *
  * `react-native-keyboard-controller` survives an ordinary lazy require in
  * `lib/keyboard.tsx` only because its entry does not touch a native module at
- * import time. That is a property of that package, not a pattern to copy —
- * `@stripe/stripe-react-native` needed this same split, and so does this one.
+ * import time. That is a property of that package, not a pattern to copy.
  */
 export function requireNotifications(): NotificationsModule | null {
   return null;

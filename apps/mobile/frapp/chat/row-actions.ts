@@ -1,8 +1,10 @@
 import type { AccessibilityActionEvent } from "react-native";
 import type { ReactionEntry } from "@repo/chat-core/reactors";
+import { formatTimer } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { SEE_WHO_REACTED_A11Y_LABEL } from "@/lib/chat/see-reactions";
+import { playsVideo } from "@/lib/video-playback";
 import type { GifControl } from "./message-files";
 
 /**
@@ -44,14 +46,21 @@ export const openProfileAction = (run: () => void): RowAction => ({
   run,
 });
 
-/** Each photo and file, named as its tile is. */
+/** Each photo, video and file, named as its tile is. */
 export const fileActions = (
   files: readonly MessageAttachment[],
   open: (file: MessageAttachment) => void,
 ): RowAction[] =>
   files.map((file, index) => ({
     name: `open-file:${index}`,
-    label: MESSAGE_WORDS.openPhoto(file.filename),
+    label: playsVideo(file.content_type)
+      ? MESSAGE_WORDS.playVideo(
+          file.filename,
+          file.duration_seconds != null
+            ? formatTimer(file.duration_seconds)
+            : null,
+        )
+      : MESSAGE_WORDS.openPhoto(file.filename),
     run: () => open(file),
   }));
 

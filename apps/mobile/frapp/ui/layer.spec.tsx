@@ -2,13 +2,18 @@ import {
   NavigationContainerRefContext,
   NavigationContext,
 } from "expo-router/react-navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BackHandler, Keyboard, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { useInFront } from "@repo/ui/phone/in-front";
-import { isLayerOpen, Layer, LayerHost } from "@repo/ui/phone/layer";
+import {
+  isLayerOpen,
+  Layer,
+  LayerHost,
+  useScreenCovered,
+} from "@repo/ui/phone/layer";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ask } from "@/lib/ask";
 import { fakePages, fakeScreen } from "@/test/fake-screen";
@@ -99,6 +104,36 @@ describe("Layer, once another screen covers its own", () => {
     expect(isLayerOpen()).toBe(true);
     act(() => tree!.unmount());
     expect(isLayerOpen()).toBe(false);
+  });
+
+  it("tells the screen it is over as it comes and goes", () => {
+    const seen: boolean[] = [];
+    function OnScreen() {
+      const covered = useScreenCovered();
+      useEffect(() => void seen.push(covered), [covered]);
+      return null;
+    }
+    const drawn = (layer: ReactNode) => (
+      <LayerHost>
+        <NavigationContext.Provider value={screen.navigation as never}>
+          <OnScreen />
+          {layer}
+        </NavigationContext.Provider>
+      </LayerHost>
+    );
+    act(() => {
+      tree = create(drawn(null));
+    });
+    // A toast is over nothing.
+    act(() => tree!.update(drawn(<Layer passive>{null}</Layer>)));
+    expect(seen).toEqual([false]);
+    act(() => tree!.update(drawn(<Layer onBack={vi.fn()}>{null}</Layer>)));
+    expect(seen).toEqual([false, true]);
+    act(() => screen.blur());
+    expect(seen).toEqual([false, true, false]);
+    act(() => screen.focus());
+    act(() => tree!.update(drawn(null)));
+    expect(seen).toEqual([false, true, false, true, false]);
   });
 
   it("comes back as it was left", () => {

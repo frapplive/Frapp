@@ -403,6 +403,10 @@ export function useBlurTarget() {
  * target `useBlurTarget` names. Glass inside it gets no backdrop, since a
  * blur can't sit in what it blurs, so it is tinted. Anywhere else this is
  * just its children, in a view with `style`.
+ *
+ * Where the content is clear, the blur shows the window behind the app, so
+ * `app.json` gives Android's window the ground's colour: the system's own is
+ * white in light mode, and drew a pale strip under the composer (#9558).
  */
 export function BlurTarget({
   blurs,

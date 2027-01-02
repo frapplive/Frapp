@@ -588,6 +588,8 @@ vi.mock("@repo/hooks", async () => {
       pollsEnabled: true,
       retry: vi.fn(),
     }),
+    // Read only when a video's link has expired (`photo-viewer.spec.tsx`).
+    useFreshMessageAttachments: () => ({ mutateAsync: vi.fn() }),
     useMessageAttachments: (
       _channelId: string,
       messageId: string,

@@ -179,9 +179,13 @@ function rowsIn(text: string | null): ClientRow[] {
   }
 }
 
-/** How a photo pick or a file's opening ended, in the words a row uses. */
+/**
+ * How a photo pick, a video's preparing or a file's opening ended, in the
+ * words a row uses.
+ */
 const ENDED: Readonly<Record<string, Outcome>> = {
   picked: "ok",
+  prepared: "ok",
   cancelled: "abandoned",
   refused: "refused",
   blocked: "refused",

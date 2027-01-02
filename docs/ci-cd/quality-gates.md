@@ -15,7 +15,7 @@ Advisory today, and what each waits for:
 | --- | --- |
 | Request budgets (a step of `web-app-walk`) | Paul decides when it becomes required. |
 | The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
-| Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
+| The app's own native code, Android Kotlin (compiled and linted) and iPhone Swift ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
 | Squawk over changed migrations (a step of `lint-and-typecheck`) | Its findings need a baseline. |
 | oasdiff against the pull request's base | The newest web app ships with the API change. |
 | `nestjs-typed` | It has a backlog and is set to `warn`. |

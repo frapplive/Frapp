@@ -196,6 +196,7 @@ export function AskAttachPlus({
         button={menu.button}
         testID="ask-plus"
         label={ASK_ATTACH_COPY.attach}
+        track="ask: attach"
         open={menu.at !== null}
         onPress={menu.open}
       />

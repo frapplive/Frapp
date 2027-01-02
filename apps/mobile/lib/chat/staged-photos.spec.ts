@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failingOnline } from "@repo/chat-core/test/staged-file";
+import {
+  memoryFiles,
+  putMemoryFile,
+  resetMemoryFiles,
+} from "@/test/memory-files";
 import { pickedPhoto } from "@/test/picked-photo";
 import type { AttachmentPickResult } from "./attachment-upload";
 import {
@@ -18,6 +23,11 @@ import {
   takeReadyPhotos,
   type NewStagedPhoto,
 } from "./staged-photos";
+
+vi.mock(
+  "expo-file-system",
+  async () => (await import("@/test/memory-files")).memoryFileSystem,
+);
 
 const GENERAL = stagedPhotosScope("member-a", "general");
 const EVENTS = stagedPhotosScope("member-a", "events");
@@ -168,5 +178,45 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
     expect(isPickingPhotos(GENERAL)).toBe(false);
     expect(arePhotosComing(GENERAL)).toBe(false);
     stop();
+  });
+});
+
+describe("a video's files on the phone (#9544)", () => {
+  const HOME = "file:///cache/chat-videos";
+  const PICKED = "file:///cache/photo-library/clip.mov";
+  const clip = () => {
+    const staged = photo(PICKED);
+    return {
+      ...staged,
+      picked: {
+        ...staged.picked,
+        previewUri: `${HOME}/v1.jpg`,
+        video: { seconds: 5, name: "v1" },
+      },
+    };
+  };
+
+  beforeEach(() => {
+    resetMemoryFiles();
+    for (const uri of [PICKED, `${HOME}/v1.mp4`, `${HOME}/v1.jpg`]) {
+      putMemoryFile(uri);
+    }
+    putMemoryFile("file:///a.jpg");
+  });
+
+  it("go with its tile when it is taken off, and a photo's stay for the cache", () => {
+    const [video, still] = stage(GENERAL, clip(), photo("file:///a.jpg"));
+
+    removeStagedPhotos([video!, still!]);
+
+    expect(memoryFiles()).toEqual(["file:///a.jpg"]);
+  });
+
+  it("stay when everything is dropped at sign-out: its message may go up again", () => {
+    stage(GENERAL, clip());
+
+    dropAllStagedPhotos();
+
+    expect(memoryFiles()).toHaveLength(4);
   });
 });

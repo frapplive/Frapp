@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'live.frapp'
+version = '1.0.0'
+
+android {
+  namespace "live.frapp.photopicker"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // @RequiresApi and @RequiresExtension, at the version expo-modules-core
+  // builds with.
+  implementation 'androidx.annotation:annotation:1.9.1'
+}

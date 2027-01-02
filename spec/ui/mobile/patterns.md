@@ -8,6 +8,8 @@ What someone changing the phone app has to know and can't get from the code or i
 - Nothing fails a new screen that leaves a text field outside the area. Check it by hand.
 - A screen whose scroll view already adjusts itself for the keyboard on iOS passes `iosInsetFromScrollView`, or the keyboard is counted twice.
 - A field at the very bottom of the window uses `atScreenBottom`, because on production Android the library's own view stopped short of the keyboard. The cause was worked out from the library's source and has not been seen on a device.
+- A panel that stands where the keyboard does (the chat's photo library, #9544) is handed to the `atScreenBottom` area around it (`KeyboardPanel`, `apps/mobile/lib/keyboard-panel.tsx`). The area rises by the taller of the keyboard and the panel, so swapping one for the other moves nothing.
+- Nothing is drawn over the phone's own photo library or fades it. iOS stops its touches under anything see-through, and Android draws it above the whole window, so the panel closes when a sheet, a menu or a photo comes up over the chat.
 
 ## Overlays
 

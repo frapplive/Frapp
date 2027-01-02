@@ -307,9 +307,6 @@ export function pickDocumentPhoto(): Promise<ImagePickResult> {
   return pickImage({
     kind: "document",
     copy: {
-      askAccess: "Frapp needs access to your photos to upload one.",
-      settingsAccess:
-        "Allow photo access for Frapp in Settings to upload a photo.",
       type: DOCUMENT_TYPE_REFUSAL,
       size: DOCUMENT_SIZE_REFUSAL,
     },

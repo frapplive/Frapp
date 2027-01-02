@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MessageAttachment } from "@repo/hooks";
 import {
+  isMessageMedia,
   MessageAttachments,
   MessageGifTile,
   openChatFile,
@@ -19,7 +19,7 @@ export type RowFilesState = {
   /** The files once their read has handed them up: for their names. */
   shown: readonly MessageAttachment[] | null;
   gif: NonNullable<ChatMessage["gif"]> | null;
-  /** The photo the viewer is open on. */
+  /** The photo or video the viewer is open on. */
   viewing: string | null;
   view: (fileId: string | null) => void;
   close: () => void;
@@ -48,7 +48,7 @@ export function useRowFiles({ message, quiet }: RowParts): RowFilesState {
     onGifControl,
     actions: [
       ...fileActions(shown ?? [], (file) =>
-        isViewableImage(file.content_type)
+        isMessageMedia(file)
           ? view(file.id)
           : openChatFile(file, message.channel_id),
       ),
@@ -90,7 +90,7 @@ export function RowFiles({
   );
 }
 
-/** The viewer a photo opens in, over the screen. */
+/** The viewer a photo or a video opens in, over the screen. */
 export function RowPhotoViewer({
   parts: { message, kit, author },
   files,
@@ -101,7 +101,8 @@ export function RowPhotoViewer({
   if (!files.shown) return null;
   return (
     <MessagePhotoViewer
-      photos={files.shown.filter((file) => isViewableImage(file.content_type))}
+      channelId={message.channel_id}
+      photos={files.shown.filter(isMessageMedia)}
       openId={files.viewing}
       onShow={files.view}
       onClose={files.close}

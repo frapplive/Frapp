@@ -69,10 +69,6 @@ beforeEach(() => {
   confirm.mockResolvedValue({});
   fs.getInfoAsync.mockResolvedValue({ exists: true, size: 2048 } as never);
   fs.uploadAsync.mockResolvedValue({ status: 200, body: "" } as never);
-  picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as never);
   picker.launchImageLibraryAsync.mockResolvedValue({ canceled: true } as never);
 });
 
@@ -316,18 +312,6 @@ describe("pickDocumentPhoto", () => {
     await expect(pickDocumentPhoto()).resolves.toEqual({
       status: "refused",
       reason: DOCUMENT_SIZE_REFUSAL,
-    });
-  });
-
-  it("asks for photo access in the upload's words", async () => {
-    picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({
-      granted: false,
-      canAskAgain: false,
-    } as never);
-
-    await expect(pickDocumentPhoto()).resolves.toEqual({
-      status: "refused",
-      reason: "Allow photo access for Frapp in Settings to upload a photo.",
     });
   });
 
