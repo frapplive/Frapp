@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useElementWidth } from "./element-width";
 
@@ -14,8 +15,12 @@ const measured = (outer: number, padding: number) =>
     ]),
   );
 
+let draws = 0;
 function Box({ box }: { box?: "border" }) {
   const { ref, width } = useElementWidth<HTMLDivElement>(box);
+  useEffect(() => {
+    draws += 1;
+  });
   return (
     <div ref={ref} data-testid="box">
       {width}
@@ -52,6 +57,17 @@ describe("an element's width", () => {
     measured(1068, 0);
     measured(0, 0);
     expect(box).toHaveTextContent("1068");
+  });
+
+  it("is drawn again once it is back in sight, and not while nothing changed", () => {
+    draw();
+    measured(1068, 0);
+    const before = draws;
+    measured(1068, 0);
+    expect(draws).toBe(before);
+    measured(0, 0);
+    measured(1068, 0);
+    expect(draws).toBe(before + 1);
   });
 
   it("keeps still by its border while its padding changes", () => {

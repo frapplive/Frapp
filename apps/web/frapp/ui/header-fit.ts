@@ -31,6 +31,21 @@ export function rowOverflows(title: HTMLElement): boolean {
   return row !== null && row.scrollWidth > row.clientWidth + 1;
 }
 
+/**
+ * Whether a button in `slot`, the page's main actions, cuts its words: one
+ * with no symbol to fold to does, rather than run past a tight header's edge.
+ */
+export const wordsCut = (slot: HTMLElement | null): boolean =>
+  slot !== null && [...slot.querySelectorAll("span")].some(isCut);
+
+/**
+ * How wide the header stands this moment, which its observer says only after
+ * the page is drawn. 0 is a header out of sight, under what was opened over
+ * its page: every width in it is 0, which says nothing of its room.
+ */
+export const widthNow = (header: HTMLElement | null): number =>
+  header?.clientWidth ?? 0;
+
 /** Whether the quiet words beside a name at the side don't fit. */
 export const lineCut = (line: HTMLElement): boolean =>
   isCut(line) || [...line.querySelectorAll("p")].some(isCut);
