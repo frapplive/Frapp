@@ -28,19 +28,24 @@
 // commit (the API reports `release` = its commit, sentry-options.ts), whose
 // `newGroups` counts issues first seen on that release. A count above the one
 // read when the watch began rolls back: an error this release introduced. It
-// is read with SENTRY_AUTH_TOKEN, the org:ci token the builds upload with.
-// Whether that token reads this endpoint could not be checked where this was
-// written (sentry.io is outside the agent sandbox), so any answer it can't
-// judge is `unverifiable`, logged, and never rolls back. The count is
-// production's alone: local runs report to the same project. No release in the
-// answer is one with no event in production yet: zero.
+// is read with SENTRY_AUTH_TOKEN, the org:ci token the builds upload with. Any
+// answer it can't judge is `unverifiable`, logged, and never rolls back. No
+// release in the answer is one Sentry has nothing for yet: zero.
+//
+// The read names no environment, on purpose. Asked about one, Sentry counts
+// the issues new to that environment, so an old issue's first time in
+// production counted as this release's and rolled back a build that had changed
+// only text (#9563). Production is the only thing that reports a release (a
+// local run sends none, deployed-commit.ts), so there is nothing to filter out.
 //
 // What it cannot see, by construction: member routes the probes don't call
 // (only real traffic reaching Sentry covers them), reminders, pushes and
 // nightly jobs that don't run in the window, realtime (Supabase's, not the
 // API's), a wrong answer with a 200, and issues first seen between the traffic
-// move and the watch's first Sentry read. A refactor
-// that moves an old error to a new grouping is a new issue to Sentry.
+// move and the watch's first Sentry read. An old issue that comes back isn't
+// new, whatever brought it back. The count has no severity: a new warning rolls
+// back as a new error does. A refactor that moves an old error to a new
+// grouping is a new issue to Sentry.
 //
 // ── Rollback, and never fighting anyone ─────────────────────────────────────
 // It rolls back to the revision tagged `known-good` (deploy-cloud-run.mjs),
@@ -180,23 +185,22 @@ export function retagTraffic(service, tag, revision) {
 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 
-/** The release list, filtered to one: Sentry's own page for a release ignores `environment`. */
-export function sentryReleaseUrl({ baseUrl = DEFAULT_SENTRY_URL, org = SENTRY_ORG, project = SENTRY_PROJECT, release, environment }) {
-  const query = new URLSearchParams({ projectSlug: project, environment, query: release });
+/** The release list, filtered to one. Never by environment: that counts issues new to it, not to Sentry. */
+export function sentryReleaseUrl({ baseUrl = DEFAULT_SENTRY_URL, org = SENTRY_ORG, project = SENTRY_PROJECT, release }) {
+  const query = new URLSearchParams({ projectSlug: project, query: release });
   return `${baseUrl.replace(/\/+$/, "")}/api/0/organizations/${encodeURIComponent(org)}/releases/?${query}`;
 }
 
 /**
- * Issues first seen on the release in `environment`: `{ count }`, or `{ count: null, note }`
+ * Issues first seen anywhere on the release: `{ count }`, or `{ count: null, note }`
  * when there is no answer to judge. Never throws.
  */
-export async function readNewIssues({ token, sha, environment, baseUrl = DEFAULT_SENTRY_URL, fetchImpl = fetch }) {
+export async function readNewIssues({ token, sha, baseUrl = DEFAULT_SENTRY_URL, fetchImpl = fetch }) {
   if (!token) return { count: null, note: "not asked: this job has no SENTRY_AUTH_TOKEN" };
-  if (!environment) return { count: null, note: "unverifiable: no environment to ask about" };
   let response;
   try {
     response = await fetchWithRetry(
-      sentryReleaseUrl({ baseUrl, release: sha, environment }),
+      sentryReleaseUrl({ baseUrl, release: sha }),
       { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
       { fetchImpl, attempts: 2, timeoutMs: 10_000 },
     );
@@ -488,7 +492,7 @@ async function main() {
       minutes,
       readService,
       probe: makeProbe({ healthUrl, sha, env: process.env, label }),
-      readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, environment, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
+      readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
       writeTraffic: ({ traffic, etag, what }) =>
         writeService({ name, body: { traffic, etag }, token, what, updateMask: "traffic", fetchImpl: fetch, clock: createClock(), logger: console }),
     });
