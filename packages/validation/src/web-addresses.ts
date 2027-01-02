@@ -158,13 +158,15 @@ export const WEB_ADDRESS_PARAMS = {
     office: "office",
   },
   // `vote` is a vote on bids, a page by itself (#7674). `code` is one of the
-  // sign-up form's codes, and `form=1` the form itself.
+  // sign-up form's codes, and `form=1` the form itself, with `question` one of
+  // its questions, or `new`.
   rush: {
     view: "view",
     prospect: "prospect",
     vote: "vote",
     code: "code",
     form: "form",
+    question: "question",
   },
   // A council's Recruitment (#8788): a candidate or a chapter at its side,
   // and `view=chapters`, the same people by chapter.

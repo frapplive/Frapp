@@ -327,9 +327,19 @@ const conversationOn =
     return id ? conversation(id) : null;
   };
 
-/** The first of these the address names, closing to the address without it. */
+/**
+ * The first of these the address names, closing to the address without it, or
+ * without the `levels` inside it.
+ */
 const firstOf =
-  (...rows: readonly [param: string, kind: RecordKind, at: RecordAt][]): Rows =>
+  (
+    ...rows: readonly [
+      param: string,
+      kind: RecordKind,
+      at: RecordAt,
+      ...levels: string[],
+    ][]
+  ): Rows =>
   (query, address) => {
     const row = rows.find(([param]) => query.has(param));
     if (!row) return null;
@@ -340,7 +350,7 @@ const firstOf =
       at,
       home: without(
         address,
-        rows.map(([each]) => each),
+        rows.flatMap(([each, , , ...levels]) => [each, ...levels]),
       ),
     };
   };
@@ -430,7 +440,7 @@ const AT_PLACES: Readonly<Record<string, Rows>> = {
   // A vote is the whole chapter's to look at, by itself.
   [PLACE_PATHS.recruitment]: firstOf(
     [rush.vote, "bid-vote", "alone"],
-    [rush.form, "signup-form", "middle"],
+    [rush.form, "signup-form", "middle", rush.question],
     [rush.code, "signup-code", "side"],
     [rush.prospect, "prospect", "side"],
   ),

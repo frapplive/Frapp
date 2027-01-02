@@ -91,6 +91,11 @@ const OPENS: readonly [address: string, opens: string, home: string][] = [
   ["/rush?view=signups&code=l1", "signup-code l1 side", "/rush?view=signups"],
   ["/rush?view=signups&form=1", "signup-form 1 middle", "/rush?view=signups"],
   [
+    "/rush?view=signups&form=1&question=q1",
+    "signup-form 1 middle",
+    "/rush?view=signups",
+  ],
+  [
     "/recruitment?season=s1&candidate=c1",
     "candidate c1 side",
     "/recruitment?season=s1",

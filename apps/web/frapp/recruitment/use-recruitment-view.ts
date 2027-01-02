@@ -50,7 +50,11 @@ const ASKED: Readonly<Record<string, Asked>> = {
  * as long as the app is open. Summary, Sign-ups, Bounties, and the people
  * "3 joined", "12 closed" and Give to recruiters show are a step in the
  * address (`view=`), so a reload stays on them and Back takes them off.
- * Changing what one of them set makes it the member's own.
+ *
+ * A filter the address sets is the member's own once they go on from it: they
+ * change it, or open another view while its people are the only ones shown.
+ * "3 joined" and "12 closed" are a look past the open ones, and going on to
+ * another view ends it.
  */
 export function useRecruitmentView(has: { bounties: boolean }) {
   const { push, replace } = useAddress();
@@ -72,18 +76,29 @@ export function useRecruitmentView(has: { bounties: boolean }) {
 
   const laidOut = layout === "grid" ? "board" : "list";
   const view = asked?.view ?? laidOut;
-  const picks = {
-    ...(asked?.alone ? RUSH_NO_FILTERS : kept),
+  const picksOver = (own: RushFilterPicks): RushFilterPicks => ({
+    ...(asked?.alone ? RUSH_NO_FILTERS : own),
     ...asked?.picks,
-  };
+  });
+  const picks = picksOver(kept);
+  /**
+   * Makes what is on show the member's own. Over their latest picks: Clear all
+   * changes each filter in one tick, before the page is drawn again.
+   */
+  const keep = (patch: Partial<RushFilterPicks> = {}) =>
+    setKept((own) => ({ ...picksOver(own), ...patch }));
 
   const layOut = (next: RecruitmentView) =>
     setLayout(next === "board" ? "grid" : "list");
+  const goTo = (name: string | null) => {
+    if (name === at) return;
+    if (asked?.alone) keep();
+    push({ [VIEW_PARAM]: name });
+  };
   const setView = (next: RecruitmentView) => {
     const remembered = next === "board" || next === "list";
     if (remembered) layOut(next);
-    const name = remembered ? null : next;
-    if (name !== at) push({ [VIEW_PARAM]: name });
+    goTo(remembered ? null : next);
   };
   const pick = (patch: Partial<RushFilterPicks>) => {
     const changesAsked =
@@ -93,7 +108,7 @@ export function useRecruitmentView(has: { bounties: boolean }) {
       setKept((current) => ({ ...current, ...patch }));
       return;
     }
-    setKept({ ...picks, ...patch });
+    keep(patch);
     layOut(view);
     replace({ [VIEW_PARAM]: null });
   };
@@ -106,6 +121,6 @@ export function useRecruitmentView(has: { bounties: boolean }) {
     query,
     setQuery,
     /** Shows these people, a step Back undoes. */
-    show: (ask: RecruitmentAsk) => push({ [VIEW_PARAM]: ask }),
+    show: (ask: RecruitmentAsk) => goTo(ask),
   };
 }

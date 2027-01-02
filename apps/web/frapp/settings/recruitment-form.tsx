@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FocusEvent } from "react";
 import {
   withQuestionType,
   isChoiceQuestion,
@@ -33,7 +33,6 @@ import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { TwoColumns } from "../ui/two-columns";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { LevelBack } from "./level-back";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -50,19 +49,17 @@ import { Skeleton } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { useFeatureViewBack } from "./feature-page";
 import { Footnote } from "./footnote";
 import { SavedField } from "./saved-field";
 import { SkeletonSection } from "./skeleton-section";
-import { useLevels } from "./use-levels";
 import { CopyButton } from "@repo/ui/web/copy-button";
 import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 
 /**
- * Settings › Chapter › Recruitment › Sign-up form on web (3F9, #7451):
- * today's form settings moved over. Taking interest, its link with a copy
+ * The chapter's sign-up form on web (3F9, #7451), in Settings › Chapter ›
+ * Recruitment and over Recruitment's Sign-ups: taking interest, its link with a copy
  * and a QR code, the referrer question, the blurb, the chapter's own
- * questions (each a level of its own: `&item=<questionId>`, or `new`), a QR
+ * questions (each a level under it, at an address of the page's own), a QR
  * code per place it's shared, and Replace form. Every setting saves on its
  * own; `rush:manage` changes them. The phone's is
  * `apps/mobile/frapp/settings/recruitment-form.tsx`.
@@ -129,11 +126,14 @@ function LinkTools({
 
 const VIEW_CLASS = "fr:flex fr:flex-col fr:gap-5";
 
-export function InterestFormView() {
+export function InterestFormView({
+  onOpenQuestion: openQuestion,
+}: {
+  /** Opens one of its questions, or `NEW_QUESTION`, as a level under it. */
+  onOpenQuestion: (item: string) => void;
+}) {
   const editor = useInterestFormEditor({ tell });
   const { isOffline } = useNetwork();
-  const { open } = useLevels();
-  const openQuestion = (item: string) => open("interest-form", item);
   const [replacing, setReplacing] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
     null,
@@ -373,27 +373,29 @@ export function InterestFormView() {
 
 type Editor = ReturnType<typeof useInterestFormEditor>;
 
-/** One question of the form, or `new`, a level under it. */
-export function QuestionView({ item }: { item: string }) {
+/**
+ * One question of the form, or `NEW_QUESTION`. The page it is a level of draws
+ * the arrow back to the form.
+ */
+export function QuestionView({
+  item,
+  onGone,
+}: {
+  item: string;
+  /** It was deleted. */
+  onGone: () => void;
+}) {
   const editor = useInterestFormEditor({ tell });
-  const { to, onBack } = useFeatureViewBack();
   const loading = editor.shows === "loading";
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
-      <div className="fr:mb-2">
-        <LevelBack
-          to={to}
-          track="recruitment-form: back to form"
-          onBack={onBack}
-        />
-      </div>
       {editor.loadFailed ? <ErrorCard {...editor.loadFailed} /> : null}
       {loading ? (
         <Skeleton label={WORDS.form.loading}>
           <SkeletonSection rows={2} row={{}} />
         </Skeleton>
       ) : editor.form ? (
-        <Question item={item} editor={editor} onGone={onBack} />
+        <Question item={item} editor={editor} onGone={onGone} />
       ) : editor.settings ? (
         <EmptyLine line={WORDS.form.nphc} />
       ) : null}
@@ -413,7 +415,6 @@ function Question({
 }: {
   item: string;
   editor: Editor;
-  /** It was deleted. */
   onGone: () => void;
 }) {
   const { isOffline } = useNetwork();
@@ -423,6 +424,9 @@ function Question({
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
+  const restored = useRef<HTMLDivElement>(null);
+  const leaveField = (event: FocusEvent) =>
+    question.leaveField(restored.current?.contains(event.relatedTarget));
   if (!draft) return <EmptyLine line={WORDS.questionGone} />;
   return (
     <>
@@ -431,7 +435,12 @@ function Question({
         action={role ? <ViewOnly why={role} /> : undefined}
       />
       {question.restored ? (
-        <DraftRestored onDiscard={question.discard} />
+        <div ref={restored}>
+          <DraftRestored
+            onDiscard={question.discard}
+            disabled={editor.pending}
+          />
+        </div>
       ) : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
@@ -445,10 +454,10 @@ function Question({
             placeholder={WORDS.questionPlaceholder}
             disabled={locked}
             // Leaving the field saves it, so a restored one waits to be
-            // pressed: its Discard would save it first.
+            // pressed: looking at it sends nothing.
             autoFocus={!question.onForm && !question.restored}
             onChange={(event) => question.setTitle(event.target.value)}
-            onBlur={() => question.commit(draft)}
+            onBlur={leaveField}
           />
         )}
       </Field>
@@ -513,7 +522,7 @@ function Question({
                 onChange={(event) =>
                   question.setOption(option.id, event.target.value)
                 }
-                onBlur={() => question.commit(draft)}
+                onBlur={leaveField}
               />
               <IconButton
                 symbol="close"

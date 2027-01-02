@@ -30,6 +30,7 @@ import { recordAt } from "../shell/opens-as";
 import { PLACE_PATHS, prospectAddress } from "../shell/pages";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { SIGNUP_FORM_ADDRESS } from "./recruitment-address";
 import { RecruitmentPage } from "./recruitment-page";
 import { RecruitmentRecord } from "./recruitment-record";
 
@@ -60,14 +61,25 @@ const state = vi.hoisted(() => ({
   add: vi.fn(),
   /** Draws the page again on what its read answers now. */
   readAgain: () => {},
+  permitted: () => ({
+    data: state.permissions ? { permissions: state.permissions } : undefined,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  chapter: () => ({
+    data: { org_archetype: "ifc", vocabulary: state.vocabulary },
+  }),
   settings: undefined as unknown,
   form: () => ({
     data: state.settings,
+    isEnabled: true,
+    isPending: false,
     isError: false,
     isFetching: false,
     refetch: vi.fn(),
   }),
   updateForm: vi.fn(),
+  saveForm: vi.fn(),
   running: undefined as unknown,
   readsVote: vi.fn(),
 }));
@@ -121,11 +133,9 @@ vi.mock("./prospect-pane", () => ({
     </Pane>
   ),
 }));
-vi.mock("./form-code", () => ({
+vi.mock("./form-code", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   FormCodeCard: (props: { path: string }) => <p>{props.path}</p>,
-}));
-vi.mock("../settings/recruitment-form", () => ({
-  InterestFormView: () => <p>What the form asks</p>,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -135,14 +145,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
   }),
   useAddInterestFormLabel: () => ({ mutate: vi.fn(), isPending: false }),
-  useCurrentChapter: () => ({
-    data: { org_archetype: "ifc", vocabulary: state.vocabulary },
-  }),
-  useMyPermissions: () => ({
-    data: state.permissions ? { permissions: state.permissions } : undefined,
-    isError: false,
-    refetch: vi.fn(),
-  }),
+  useCurrentChapter: () => state.chapter(),
+  useMyPermissions: () => state.permitted(),
   useRushPipeline: () => {
     const [, again] = useReducer((times: number) => times + 1, 0);
     useEffect(() => {
@@ -158,15 +162,33 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useViewerUserId: () => "me",
 }));
-vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useInterestFormSettings: () => state.form(),
-}));
+vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => {
+  const write = () => ({ mutateAsync: state.saveForm, isPending: false });
+  return {
+    ...(await importOriginal<object>()),
+    useInterestFormSettings: () => state.form(),
+    useInterestFormQuestions: (settings?: {
+      form?: { questions: unknown[] } | null;
+    }) => settings?.form?.questions ?? [],
+    useUpdateInterestForm: write,
+    useAddInterestFormLabel: write,
+    useRemoveInterestFormLabel: write,
+    useReplaceInterestForm: write,
+  };
+});
 // The marks, the move and the add are read inside `@repo/hooks`, past a
 // barrel mock.
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
+  useMyPermissions: () => state.permitted(),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => state.chapter(),
+}));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -317,6 +339,13 @@ function bigPipeline() {
   return rushPipelineFixture({ stages: STAGES, candidates });
 }
 
+const question = (id: string, title: string) => ({
+  id,
+  type: "short_answer",
+  title,
+  required: false,
+});
+
 function column(label: string) {
   return screen.getByRole("region", { name: new RegExp(`^${label}`) });
 }
@@ -343,7 +372,7 @@ beforeEach(() => {
       path: "/f/k3mz8qpt2a",
       is_open: true,
       blurb: null,
-      questions: [{ id: "q1" }, { id: "q2" }],
+      questions: [question("q1", "Major"), question("q2", "Hometown")],
       ask_referrer: false,
       updated_at: "2026-11-01T12:00:00Z",
     },
@@ -352,6 +381,7 @@ beforeEach(() => {
     ],
   };
   state.updateForm = vi.fn();
+  state.saveForm = vi.fn(async () => ({}));
   state.running = null;
   state.readsVote = vi.fn();
 });
@@ -684,6 +714,9 @@ describe("Recruitment's board (R14Board)", () => {
 });
 
 describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
+  /** A question's row, on the form. */
+  const asked = (title: string) =>
+    screen.getByRole("button", { name: new RegExp(`^${title}`) });
   function tile(key: string) {
     const found = document.querySelector(`[data-stat="${key}"]`);
     if (!(found instanceof HTMLElement)) throw new Error(`No ${key} tile`);
@@ -791,14 +824,52 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     draw();
     await openView("Sign-ups");
     await press("Questions", "link");
-    expect(spotOf(screen.getByText("What the form asks"))).toBe("middle");
+    expect(spotOf(asked("Major"))).toBe("middle");
     expect(spotOf(screen.getByRole("link", { name: "Questions" }))).toBe(
       "side",
     );
     await press("Back to Rush");
     await waitFor(() => expect(spotOf(place())).toBe("middle"));
-    expect(screen.queryByText("What the form asks")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Major/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Questions" })).toBeVisible();
+  });
+
+  it("opens a question over the form, and its arrow and Back go to the form", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    draw("view=signups&form=1");
+    await userEvent.click(asked("Major"));
+    const field = () => screen.getByRole("textbox", { name: "Question" });
+    expect(field()).toHaveValue("Major");
+    expect(spotOf(field())).toBe("middle");
+    expect(shown().address).toBe("/rush?view=signups&form=1&question=q1");
+    await press("Back to Sign-up form");
+    await waitFor(() => expect(asked("Hometown")).toBeVisible());
+    expect(shown().address).toBe(SIGNUP_FORM_ADDRESS);
+
+    await userEvent.click(asked("Hometown"));
+    expect(field()).toHaveValue("Hometown");
+    await goBack();
+    expect(asked("Major")).toBeVisible();
+
+    await press("Add a question");
+    expect(field()).toHaveValue("");
+    await userEvent.type(field(), "Interests");
+    await press("Back to Sign-up form");
+    await waitFor(() => expect(asked("Major")).toBeVisible());
+    expect(state.saveForm).toHaveBeenCalledOnce();
+  });
+
+  it("stays on the question its address names, whose arrow is the form's", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    draw("view=signups&form=1&question=q2");
+    expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue(
+      "Hometown",
+    );
+    await press("Back to Sign-up form");
+    await waitFor(() => expect(asked("Hometown")).toBeVisible());
+    await press("Back to Rush");
+    await waitFor(() => expect(spotOf(place())).toBe("middle"));
+    expect(shown().address).toBe("/rush?view=signups");
   });
 
   it("opens Questions only for a role that manages recruitment", async () => {
@@ -1057,6 +1128,129 @@ describe("Recruitment's filters, further (3G1b, #7472)", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
     expect(within(column("New")).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  describe("of a link, and the member's own", () => {
+    const on = () =>
+      screen
+        .queryAllByRole("button", { name: /^Remove filter/ })
+        .map((chip) => chip.getAttribute("aria-label")!.slice(14));
+    /** An address moves a beat after the press that moves it. */
+    const shows = (...filters: string[]) =>
+      waitFor(() => expect(on()).toEqual(filters));
+    const drop = (filter: string) => press(`Remove filter ${filter}`);
+    const OWN = "Owner: You";
+    const JOINED = "Stage: Joined";
+    const NOBODY = "Owner: No owner";
+    const DUE = "Follow-up: Due for you";
+
+    beforeEach(() => {
+      state.permissions = [...EXEC, "rush:manage"];
+      state.pipeline = {
+        ...owned(),
+        candidates: [
+          ...owned().candidates,
+          prospect("free", {
+            origin: "pnm",
+            sign_up: signedUp(new Date()),
+            follow_up_on: TODAY,
+            follow_up_user_id: "me",
+          }),
+          prospect("done", { stage: "bid_ready", bid_state: "accepted" }),
+          prospect("shut", { stage: "closed", closed_reason: "withdrew" }),
+        ],
+      };
+    });
+
+    it("puts who joined over their own, and Back takes only that off", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await press("1 joined");
+      await shows(OWN, JOINED);
+      await goBack();
+      await shows(OWN);
+    });
+
+    it("clears both with Clear all, and for good", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await press("1 joined");
+      await press("Clear all");
+      await shows();
+      expect(shown().address).toBe(PLACE_PATHS.recruitment);
+      await openView("Board");
+      await shows();
+    });
+
+    it("drops one chip and keeps the other", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await press("1 joined");
+      await drop(OWN);
+      await shows(JOINED);
+      await goBack();
+      await shows();
+      await pick(/^Owner/, "You");
+      await press("1 joined");
+      await drop(JOINED);
+      await shows(OWN);
+      expect(list()).toBeInTheDocument();
+    });
+
+    it("leaves who joined to their own on the Board", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await press("1 joined");
+      await openView("Board");
+      await shows(OWN);
+    });
+
+    it("holds those with no owner from Give to recruiters in every view after it", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await openView("Sign-ups");
+      await press("Give to recruiters");
+      await shows(NOBODY);
+      await openView("Board");
+      await shows(NOBODY);
+      await openView("Summary");
+      await openView("List");
+      await shows(NOBODY);
+      await drop(NOBODY);
+      await shows();
+    });
+
+    it("looks at who is closed from there without their older filters", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await openView("Sign-ups");
+      await press("Give to recruiters");
+      await press("1 closed");
+      await shows(NOBODY, "Stage: Closed");
+    });
+
+    it("gives their own back when they go Back from Give to recruiters", async () => {
+      draw();
+      await pick(/^Owner/, "You");
+      await openView("Sign-ups");
+      await press("Give to recruiters");
+      await goBack();
+      await goBack();
+      await shows(OWN);
+    });
+
+    it("holds a link's follow-ups from Board to List, and takes the chip off", async () => {
+      draw("view=follow-up");
+      await shows(DUE);
+      await openView("List");
+      await shows(DUE);
+      expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+      await goBack();
+      await shows(DUE);
+      await drop(DUE);
+      await shows();
+      expect(shown().address).toBe(PLACE_PATHS.recruitment);
+    });
   });
 
   it("drops a tag's filter once the chapter deletes the tag", async () => {
