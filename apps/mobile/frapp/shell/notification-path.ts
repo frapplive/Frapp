@@ -18,6 +18,7 @@ import {
   memberPath,
   profilePath,
   prospectPath,
+  recruitmentBountiesPath,
   requestPath,
   serviceReviewPath,
   settingsPageRoute,
@@ -102,6 +103,8 @@ export function notificationPath(
       return bidVotePath(opens.voteId);
     case "prospect":
       return prospectPath(opens.candidateId);
+    case "bounties":
+      return recruitmentBountiesPath();
     case "place":
       return PLACE_PATH[opens.place];
   }
@@ -155,6 +158,8 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
       return ["bid-vote"];
     case "prospect":
       return ["prospect"];
+    case "bounties":
+      return ["recruitment"];
     case "place":
       return [opens.place];
   }

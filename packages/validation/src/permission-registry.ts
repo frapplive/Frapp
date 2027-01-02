@@ -387,6 +387,12 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Manage recruitment",
     "Edit the chapter's stages and tags, and delete anyone's note on a prospect.",
   ),
+  chapterPermission(
+    "rush:bounties",
+    "rush",
+    "Run bounties",
+    "Post bounties, check what members turn in, and pay rush points.",
+  ),
 
   chapterPermission(
     "backwork:upload",

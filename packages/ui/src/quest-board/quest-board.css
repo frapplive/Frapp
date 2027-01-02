@@ -1,0 +1,207 @@
+/* GENERATED from quest-board.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-quest-board-board {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-board {
+    width: 100%;
+    gap: var(--fr-spacing-4);
+    padding-block: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-radius: var(--fr-radius-group);
+    background-image: var(--fr-background-image-paper-wood);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-quest-board-sign {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-sign {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-quest-board-notices {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-notices {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-5);
+  }
+  .ui-quest-board-notice {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-notice {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: var(--fr-spacing-quest-notice);
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-quest-board-paper {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-paper {
+    width: 100%;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-3);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-hover-word);
+    background-color: var(--fr-color-paper-parchment);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-quest-board-paper:where(.ui-quest-board-paper--tilt-left) {
+    rotate: -1.5deg;
+  }
+  .ui-quest-board-paper:where(.ui-quest-board-paper--tilt-right) {
+    rotate: 1.2deg;
+  }
+  .ui-quest-board-paper:where(.ui-quest-board-paper--tilt-slight) {
+    rotate: -0.6deg;
+  }
+  .ui-quest-board-nail {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-nail {
+    width: var(--fr-spacing-quest-nail);
+    height: var(--fr-spacing-quest-nail);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-paper-nail);
+  }
+  .ui-quest-board-says {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-says {
+    width: 100%;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-quest-board-wanted {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-wanted {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    text-align: center;
+    color: var(--fr-color-paper-ink-rust);
+  }
+  .ui-quest-board-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    text-align: center;
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-quest-board-facts {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-facts {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    text-align: center;
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-quest-board-seal {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-seal {
+    width: var(--fr-spacing-quest-seal);
+    height: var(--fr-spacing-quest-seal);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-drop);
+    background-color: var(--fr-color-paper-seal);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-quest-board-points {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-points {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-quest-board-points:where(.ui-quest-board-points--digits-many) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-quest-board-state {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-state {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    text-align: center;
+    color: var(--fr-color-paper-ink-rust);
+  }
+  .ui-quest-board-actions {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-quest-board-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--fr-spacing-2);
+  }
+}

@@ -6322,6 +6322,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rush/bounties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bounty board: this season’s bounties, the caller’s claims and points, what waits for a check, and the standings */
+        get: operations["RushBountyController_board_v1"];
+        put?: never;
+        /** Post a bounty, opening the season when none is */
+        post: operations["RushBountyController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a bounty (409 once it is taken down) */
+        patch: operations["RushBountyController_change_v1"];
+        trace?: never;
+    };
+    "/v1/rush/bounties/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a bounty down: nobody starts it again, and what was turned in can still be checked */
+        post: operations["RushBountyController_end_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a place on a bounty that has places */
+        post: operations["RushBountyController_take_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/{id}/turn-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn in proof: on the caller’s place or sent-back claim, else a new claim on a bounty without places */
+        post: operations["RushBountyController_turnIn_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/claims/{claimId}/give-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give back the caller’s own claim before it is paid */
+        post: operations["RushBountyController_giveBack_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/claims/{claimId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a turned-in claim and pay its rush points (403 on your own claim) */
+        post: operations["RushBountyController_confirm_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/bounties/claims/{claimId}/send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a turned-in claim back with a reason (403 on your own claim) */
+        post: operations["RushBountyController_sendBack_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rush/interest-form": {
         parameters: {
             query?: never;
@@ -18742,6 +18879,177 @@ export interface components {
             settled_count: number;
             /** @description How many names this close left short of quorum. */
             short_count: number;
+        };
+        RushBountyViewDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            details: string | null;
+            points: number;
+            per_member: number | null;
+            seats: number | null;
+            /** @description Null when it has no seats. */
+            seats_left: number | null;
+            needs_prospect: boolean;
+            /** Format: date */
+            ends_on: string | null;
+            /** @description Still taking claims. */
+            open: boolean;
+            /** @description A key holder took it down. */
+            taken_down: boolean;
+            /** @description Times the caller was paid for it or has it in play. */
+            mine: number;
+            /** @description The caller can start a claim on it now. */
+            can_start: boolean;
+            posted_by_name: string;
+        };
+        RushBountyClaimViewDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bounty_id: string;
+            bounty_title: string;
+            /** @description What it pays now, or what it paid. */
+            points: number;
+            /** @enum {string} */
+            status: "working" | "turned_in" | "sent_back" | "confirmed" | "given_back";
+            /** Format: uuid */
+            member_id: string;
+            member_name: string;
+            /** @description Null for a caller who is neither its member nor runs bounties. */
+            proof_note: string | null;
+            /** Format: uuid */
+            prospect_id: string | null;
+            prospect_name: string | null;
+            /** Format: date-time */
+            turned_in_at: string | null;
+            sent_back_reason: string | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** @description The caller may confirm it or send it back. */
+            can_decide: boolean;
+        };
+        RushBountyStandingDto: {
+            /** @description Ties share a place. */
+            place: number;
+            /** Format: uuid */
+            member_id: string;
+            display_name: string;
+            earned: number;
+        };
+        RushBountyBoardDto: {
+            /**
+             * Format: date-time
+             * @description Null before the chapter’s first bounty.
+             */
+            season_started_at: string | null;
+            /** @description The caller holds `rush:bounties`. */
+            can_run: boolean;
+            /** @description The caller holds `rush:add`. */
+            can_earn: boolean;
+            /** @description The caller’s rush points this season. */
+            earned: number;
+            bounties: components["schemas"]["RushBountyViewDto"][];
+            mine: components["schemas"]["RushBountyClaimViewDto"][];
+            /** @description Empty unless the caller runs bounties. */
+            to_check: components["schemas"]["RushBountyClaimViewDto"][];
+            standings: components["schemas"]["RushBountyStandingDto"][];
+        };
+        PostRushBountyDto: {
+            title: string;
+            /** @description What counts. */
+            details?: string | null;
+            points: number;
+            /** @description Times one member can be paid for it. Null or left out: every time. */
+            per_member?: number | null;
+            /** @description Members who can have it at once, counting those paid. A bounty with seats is taken before it is turned in. */
+            seats?: number | null;
+            /** @description The proof names a prospect. */
+            needs_prospect?: boolean;
+            /**
+             * Format: date
+             * @description The last day it can be turned in.
+             */
+            ends_on?: string | null;
+        };
+        RushBountyDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            season_id: string;
+            title: string;
+            details: string | null;
+            points: number;
+            per_member: number | null;
+            seats: number | null;
+            needs_prospect: boolean;
+            /** Format: date */
+            ends_on: string | null;
+            /** Format: uuid */
+            posted_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+        };
+        ChangeRushBountyDto: {
+            title?: string;
+            details?: string | null;
+            /** @description Counts for claims turned in from now on. */
+            points?: number;
+            /** @description Null: every time. */
+            per_member?: number | null;
+            /** @description Null: no limit. Fewer than are taken stops new takes only. */
+            seats?: number | null;
+            needs_prospect?: boolean;
+            /** Format: date */
+            ends_on?: string | null;
+        };
+        RushBountyClaimDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            bounty_id: string;
+            /** Format: uuid */
+            member_id: string;
+            /** @enum {string} */
+            status: "working" | "turned_in" | "sent_back" | "confirmed" | "given_back";
+            proof_note: string | null;
+            /** Format: uuid */
+            candidate_id: string | null;
+            /** Format: date-time */
+            turned_in_at: string | null;
+            sent_back_reason: string | null;
+            /** Format: date-time */
+            sent_back_at: string | null;
+            /** Format: uuid */
+            decided_by: string | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** @description What it was worth when last turned in: what a confirm pays. */
+            points_due: number | null;
+            points_paid: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TurnInRushBountyDto: {
+            proof_note: string;
+            /**
+             * Format: uuid
+             * @description The prospect it was for. Needed when the bounty asks for one.
+             */
+            candidate_id?: string | null;
+        };
+        SendBackRushBountyClaimDto: {
+            reason: string;
         };
         InterestFormOptionDto: {
             id: string;
@@ -38068,6 +38376,337 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RushBidVoteDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_board_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyBoardDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_post_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostRushBountyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_change_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRushBountyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyDto"];
+                };
+            };
+            /** @description `code: rush_bounty.ended` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_end_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyDto"];
+                };
+            };
+            /** @description `code: rush_bounty.ended` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_take_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyClaimDto"];
+                };
+            };
+            /** @description `code: rush_bounty.full`, `rush_bounty.limit_reached` or `rush_bounty.ended` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_turnIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnInRushBountyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyClaimDto"];
+                };
+            };
+            /** @description `code: rush_bounty.limit_reached`, `rush_bounty.ended` or `rush_bounty.claim_moved` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_giveBack_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyClaimDto"];
+                };
+            };
+            /** @description `code: rush_bounty.claim_moved` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_confirm_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyClaimDto"];
+                };
+            };
+            /** @description `code: rush_bounty.claim_moved` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RushBountyController_sendBack_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendBackRushBountyClaimDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RushBountyClaimDto"];
+                };
+            };
+            /** @description `code: rush_bounty.claim_moved` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

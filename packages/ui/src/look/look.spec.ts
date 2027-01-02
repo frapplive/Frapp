@@ -29,6 +29,7 @@ const KEYS: {
       | "typed"
       | "textWeight"
       | "overlap"
+      | "tilt"
       | "color"
       | "paper"
       | "shadow"
@@ -184,6 +185,18 @@ it("laps a part over the one before it alike on both sides", () => {
     "margin-left: calc(var(--fr-spacing-1) * -1);",
   );
   expect(phoneLook(lapped)("box").style).toEqual([{ marginLeft: -space[1] }]);
+});
+
+it("hangs a part off true by the same turn on both sides", () => {
+  const hung = look({
+    name: "hung",
+    variants: {},
+    parts: { box: { base: { tilt: "left" } } },
+  });
+  expect(cssOf(hung)).toContain("rotate: -1.5deg;");
+  expect(phoneLook(hung)("box").style).toEqual([
+    { transform: [{ rotate: "-1.5deg" }] },
+  ]);
 });
 
 it("rings a part clear of it, alike on both sides", () => {
