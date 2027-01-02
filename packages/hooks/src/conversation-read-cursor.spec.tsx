@@ -1,8 +1,9 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
+import { chatRealtime } from "@repo/chat-core/realtime-manager";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
-import { readingChannelId, viewedChannelId } from "./chat-activity";
+import { readingChannelIds, viewedChannelId } from "./chat-activity";
 import {
   chatFeedDown,
   chatFeedUp,
@@ -21,8 +22,8 @@ import { notificationKeys } from "./use-notifications";
 /**
  * The read cursor both apps' new chat moves (`spec/behavior/chat/README.md`
  * § Read Receipts): what a conversation stamps as it opens and closes,
- * Mark unread's hold, the phone's focus, and where the New line lands
- * after the opening stamp (#6081).
+ * Mark unread's hold, being kept mounted under something else, and where the
+ * New line lands after the opening stamp (#6081).
  */
 
 const calls = vi.hoisted(() => ({
@@ -68,7 +69,7 @@ async function stampAsync(variables: { id: string; previous: boolean }) {
   return calls.answer;
 }
 
-/** Web's use: mounted is in front. */
+/** In front unless a test says otherwise. */
 function useReadCursor(channelId: string, active = true) {
   return useConversationReadCursor(channelId, calls.unreadError, active);
 }
@@ -121,11 +122,11 @@ describe("useReadCursor", () => {
     );
     // On screen, but what lands in it isn't read yet either.
     expect(viewedChannelId()).toBe("general");
-    expect(readingChannelId()).toBeNull();
+    expect(readingChannelIds()).toEqual([]);
     rerender({ id: "rush" });
     await settle();
     expect(calls.stamp.mock.calls).toEqual([["rush"]]);
-    expect(readingChannelId()).toBe("rush");
+    expect(readingChannelIds()).toEqual(["rush"]);
     unmount();
   });
 
@@ -390,7 +391,49 @@ describe("the New line after the opening stamp (#6081)", () => {
   );
 });
 
-describe("on the phone, where a screen stays mounted under another", () => {
+describe("the New line of a conversation come back to", () => {
+  const counted = (unread: number, readAt: string) => ({
+    channel_id: "general",
+    unread_count: unread,
+    last_read_at: `2026-12-04T${readAt}:00Z`,
+  });
+
+  it("goes where the messages start that arrived while something was over it", async () => {
+    calls.counts = [counted(3, "18:00")];
+    calls.answer = { previous: counted(3, "18:00") };
+    const { result, rerender } = renderHook(
+      ({ active }: { active: boolean }) => {
+        const { stamped } = useReadCursor("general", active);
+        return useOpenMark("general", stamped);
+      },
+      { initialProps: { active: true } },
+    );
+    await settle();
+    const opened = result.current;
+    expect(opened).toMatchObject({
+      count: 3,
+      lastReadAt: "2026-12-04T18:00:00Z",
+    });
+
+    // Nothing arrived: the line stays, and the timeline isn't opened again.
+    calls.answer = { previous: counted(0, "18:10") };
+    rerender({ active: false });
+    rerender({ active: true });
+    await settle();
+    expect(result.current).toBe(opened);
+
+    calls.answer = { previous: counted(2, "18:20") };
+    rerender({ active: false });
+    rerender({ active: true });
+    await settle();
+    expect(result.current).toMatchObject({
+      count: 2,
+      lastReadAt: "2026-12-04T18:20:00Z",
+    });
+  });
+});
+
+describe("kept mounted under something else", () => {
   it("claims and stamps on focus, and lets go and stamps on blur", async () => {
     const { rerender, unmount } = renderHook(
       ({ active }: { active: boolean }) => useReadCursor("general", active),
@@ -412,6 +455,43 @@ describe("on the phone, where a screen stays mounted under another", () => {
       ["general"],
     ]);
     unmount();
+  });
+
+  it("holds its pushes back only while it is on screen", () => {
+    const hide = vi.fn();
+    const show = vi.spyOn(chatRealtime, "showChannel").mockReturnValue(hide);
+    const { rerender, unmount } = renderHook(
+      ({ active }: { active: boolean }) => useReadCursor("general", active),
+      { initialProps: { active: false } },
+    );
+    expect(show).not.toHaveBeenCalled();
+    rerender({ active: true });
+    expect(show).toHaveBeenCalledExactlyOnceWith("general");
+    rerender({ active: false });
+    expect(hide).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(hide).toHaveBeenCalledTimes(1);
+    show.mockRestore();
+  });
+
+  it("stays unread after Mark unread, whatever is opened over it and closed", async () => {
+    calls.unread.mockResolvedValue(undefined);
+    const { result, rerender, unmount } = renderHook(
+      ({ active }: { active: boolean }) => useReadCursor("general", active),
+      { initialProps: { active: true } },
+    );
+    await settle();
+    act(() => result.current.markUnread("message-7"));
+    rerender({ active: false });
+    // Loading the app again would still open it, and read it.
+    expect(hasUnsavedWork()).toBe(true);
+    rerender({ active: true });
+    await settle();
+    expect(isChannelHeldUnread("general")).toBe(true);
+    expect(viewedChannelId()).toBeNull();
+    unmount();
+    expect(hasUnsavedWork()).toBe(false);
+    expect(calls.stamp.mock.calls).toEqual([["general"]]);
   });
 
   it("stamps nothing while it opens behind another screen", async () => {

@@ -34,25 +34,19 @@ import { UpvoteButton } from "@repo/ui/web/upvote";
 import { StateSymbol, UpvoterFaces, WhoFace } from "./parts";
 
 /**
- * One suggestion, open beside the board (or in its place, in a narrow
- * window): what it asks for, who in your chapter wants it, and what every
- * chapter says about it, with the comment box at its foot. Frapp's team
- * sees each chapter's upvotes instead, and its box answers as Frapp.
+ * One suggestion, opened: what it asks for, who in your chapter wants it, and
+ * what every chapter says about it, with the comment box at its foot. Frapp's
+ * team sees each chapter's upvotes instead, and its box answers as Frapp.
  */
 export function SuggestionPane({
   opened,
   team,
-  back,
-  onClose,
   onUpvote,
   cardMenu,
   commentMenu,
 }: {
   opened: ReturnType<typeof useSuggestion>;
   team: boolean;
-  /** Where the list went, when this has its place. */
-  back?: { to: string; onBack: () => void };
-  onClose: () => void;
   onUpvote: (card: SuggestionCard) => void;
   cardMenu: (card: SuggestionCard) => readonly MenuEntry[];
   commentMenu: (
@@ -63,14 +57,8 @@ export function SuggestionPane({
   const { read, suggestion, gone } = opened;
   const card = gone ? null : opened.card;
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={WORDS.one}>
-      <PaneHeader
-        title={WORDS.one}
-        compact
-        back={back}
-        more={card ? cardMenu(card) : undefined}
-        onClose={back ? undefined : onClose}
-      />
+    <Pane aria-label={WORDS.one}>
+      <PaneHeader title={WORDS.one} more={card ? cardMenu(card) : undefined} />
       <PaneBody className="fr:gap-4">
         {gone ? (
           <EmptyLine line={WORDS.gone} flush />

@@ -10,10 +10,10 @@ import { chapterTileDrawn, type ChapterTileProps } from "./chapter-tile.model";
 
 const uiClass = webLook<ChapterTileLook>("chapter-tile");
 
-/** Chapters as tiles: three to a line, and more where there is room. */
+/** Chapters as tiles: two to a line, and more where there is room. */
 export const ChapterTiles = ({ children }: { children: ReactNode }) => (
   <div className="fr:@container">
-    <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-3 fr:gap-2.5 fr:p-0 fr:@tiles-wide:grid-cols-4 fr:@two-up:grid-cols-6">
+    <ul className="fr:m-0 fr:grid fr:list-none fr:grid-cols-2 fr:gap-2.5 fr:p-0 fr:@property-fold:grid-cols-3 fr:@tiles-wide:grid-cols-4 fr:@two-up:grid-cols-6">
       {children}
     </ul>
   </div>

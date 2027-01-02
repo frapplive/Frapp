@@ -40,6 +40,7 @@ interface FakeChannel {
   unsubscribe: ReturnType<typeof vi.fn> & (() => Promise<string>);
   teardown: ReturnType<typeof vi.fn> & (() => void);
   track: ReturnType<typeof vi.fn>;
+  untrack: ReturnType<typeof vi.fn>;
   /** Prefixed `realtime:` exactly as the real client does. */
   topic: string;
   trigger: (status: SubscribeStatus) => void;
@@ -75,6 +76,7 @@ function makeFakeSupabase() {
           channels.delete(topic);
         }),
         track: vi.fn(),
+        untrack: vi.fn(),
         trigger: (status) => captured?.(status),
       };
       channels.set(topic, fake);
@@ -138,7 +140,7 @@ describe("chat presence contract (read by the push worker)", () => {
     });
   });
 
-  test("tracks presence as exactly `{ userId, ts }` once SUBSCRIBED", () => {
+  test("tracks presence as exactly `{ userId, ts }` once SUBSCRIBED and on screen", () => {
     const { client, channels } = makeFakeSupabase();
     chatRealtime.configure({
       queryClient,
@@ -147,6 +149,7 @@ describe("chat presence contract (read by the push worker)", () => {
       viewerId: "viewer-1",
     });
     chatRealtime.subscribe("channel-1");
+    const hide = chatRealtime.showChannel("channel-1");
 
     const channel = channels.get("chat:channel:channel-1");
     expect(channel).toBeDefined();
@@ -159,6 +162,7 @@ describe("chat presence contract (read by the push worker)", () => {
     expect(Object.keys(payload).sort()).toEqual(["ts", "userId"]);
     expect(payload.userId).toBe("viewer-1");
     expect(typeof payload.ts).toBe("number");
+    hide();
   });
 
   test("does not track presence for a viewerless (signed-out / test) context", () => {
@@ -169,9 +173,11 @@ describe("chat presence contract (read by the push worker)", () => {
       backfill: vi.fn(async () => []),
     });
     chatRealtime.subscribe("channel-1");
+    const hide = chatRealtime.showChannel("channel-1");
 
     const channel = channels.get("chat:channel:channel-1");
     channel!.trigger("SUBSCRIBED");
     expect(channel!.track).not.toHaveBeenCalled();
+    hide();
   });
 });

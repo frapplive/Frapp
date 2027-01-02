@@ -12,7 +12,6 @@ vi.mock("react-native", async () => {
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 
-import { Text } from "react-native";
 import { size, space } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { ActiveFilterChips } from "@repo/ui/phone/active-filter-chips";
@@ -210,12 +209,10 @@ describe("a sheet's body", () => {
     );
     // And nothing in it adds a second.
     expect(drawnValues("marginHorizontal")).toEqual([0, 0]);
-    const heading = tree!.root
-      .findAllByType(Text)
-      .find((node) => [node.props.children].flat().join("") === "Members")!;
-    expect(
-      drawn(heading.parent!.parent as unknown as Node).paddingHorizontal,
-    ).toBe(0);
+    const heading = hosts("View").find(
+      (node) => node.props.testID === "section-header.frame",
+    )!;
+    expect(drawn(heading).paddingHorizontal).toBe(0);
   });
 });
 

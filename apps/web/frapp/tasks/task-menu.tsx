@@ -12,11 +12,12 @@ import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useTaskRowMenuModel } from "@repo/hooks/use-task-row-menu";
 import { moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
+import { finishRecord } from "../shell/use-address";
+import { usePickDue } from "./pick-due";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
   duplicateTaskPath,
@@ -57,10 +58,10 @@ const ICONS: Record<TaskActionKey, SymbolName> = {
  * What each row says and does is `useTaskMenuRows`, the phone's too. Render
  * `dialogs` once beside them.
  *
- * `onGone` runs once the task leaves the viewer (deleted, given back): the
- * page goes back to Calendar, a row has nothing to do.
+ * Once the task leaves the viewer (deleted, given back), its page closes,
+ * whichever of the two menus it left by.
  */
-export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
+export function useTaskMenu(): {
   entryFor: (
     key: TaskActionKey,
     task: TaskRowModel,
@@ -69,7 +70,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   dialogs: ReactNode;
 } {
   const router = useRouter();
-  const { open } = useCalendarMoves();
+  const due = usePickDue();
   const menu = useTaskMenuRows({
     hold: usePaidWriteHold().hold,
     toast,
@@ -79,13 +80,14 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     tellMoved: TELL_MOVED,
     copy: COPY,
     go: {
-      task: (id) => open(taskPagePath(id)),
-      edit: (id) => open(taskEditPath(id)),
+      task: (id) => router.push(taskPagePath(id)),
+      edit: (id) => router.push(taskEditPath(id)),
+      pickDate: due.ask,
       // Edit, opened on who it's for.
-      reassign: (id) => open(taskReassignPath(id)),
+      reassign: (id) => router.push(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
     },
-    onGone,
+    onGone: (id) => finishRecord("task", id),
   });
 
   const entryFor = (
@@ -101,13 +103,15 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       submenu: [
         ...days.map((day) => ({ ...day, icon: "calendar" as const })),
         "separator",
-        { ...pick, icon: "calendar" as const },
+        // Its month floats from the button the menu came from.
+        { ...pick, icon: "calendar" as const, movesFocus: true },
       ],
     };
   };
 
   const dialogs = (
     <>
+      {due.picker(menu.moveDue)}
       {menu.sendCard ? (
         <SendInChatPicker card={menu.sendCard} onClose={menu.close} />
       ) : null}

@@ -5,6 +5,7 @@ import type { components } from "@repo/api-sdk";
 import { localWeekStart } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { tieSpoken, tieWords } from "./standings";
+import { useServesChapterFeatures } from "./tenant-kind";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -27,14 +28,16 @@ export { localWeekStart };
  *
  * Never fresh, as `useActivity` in front isn't: points, attendance and hours change on
  * other screens, none of which knows about this read, so it is read again
- * whenever the page mounts or the window regains focus.
+ * whenever the page mounts or the window regains focus. A council has none, so
+ * it never asks.
  */
 export function useActivityStanding(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...activityStandingQuery(client, chapterId),
-    enabled: !!chapterId && (options.enabled ?? true),
+    enabled: !!chapterId && servesChapter && (options.enabled ?? true),
   });
 }
 

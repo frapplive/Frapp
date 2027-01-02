@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,8 +20,9 @@ vi.mock("./use-shell-access", () => ({
 const toast = vi.hoisted(() => vi.fn());
 
 const prefetch = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/messages",
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ prefetch }),
 }));
 vi.mock("@/lib/auth/session", () => ({
@@ -50,6 +51,7 @@ vi.mock("@repo/hooks", () => {
   };
 });
 
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
 import { AccountMenu } from "./account-menu";
 
 async function openMenu() {
@@ -137,6 +139,26 @@ describe("your menu", () => {
     expect(prefetch).toHaveBeenCalledWith("/settings/appearance", {
       kind: "full",
     });
+  });
+
+  it("opens Profile at the side of the page, and Back closes it", async () => {
+    inShell({
+      at: "/documents",
+      draw: ({ address }) => <h1>{address}</h1>,
+      sidebar: (open) => <AccountMenu form="full" onOpen={open} />,
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Jordan Hale, your menu" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Profile" }),
+    );
+    await waitFor(() =>
+      expect(spotOf(screen.getByText("/profile"))).toBe("side"),
+    );
+    expect(spotOf(screen.getByText("/documents"))).toBe("middle");
+    await goBack();
+    expect(shown().address).toBe("/documents");
   });
 
   // Corners and spacing moved to its own page (#6720).

@@ -17,8 +17,7 @@ export function ScheduledNewEventPane({
   schedule,
   chat,
   viewerId,
-  onClose,
-  back,
+  onDone,
 }: {
   schedule: FindTimeSchedule;
   chat: Pick<
@@ -26,8 +25,8 @@ export function ScheduledNewEventPane({
     "trackEventCard" | "scheduleFindTime"
   >;
   viewerId: string | null;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
+  /** The event is made. */
+  onDone: () => void;
 }) {
   const { template, link } = schedule;
   const hold = useFindTimeTaken(link);
@@ -35,9 +34,8 @@ export function ScheduledNewEventPane({
     <NewEventPane
       template={{ ...template, track: chat.trackEventCard, hold }}
       viewerId={viewerId}
-      onClose={onClose}
-      onCreated={(eventId, name) => {
-        onClose();
+      onClose={onDone}
+      settle={(eventId, name) => {
         if (eventId) {
           // It toasts its own refusal.
           void chat
@@ -53,7 +51,6 @@ export function ScheduledNewEventPane({
           });
         }
       }}
-      back={back}
     />
   );
 }

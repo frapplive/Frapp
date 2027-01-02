@@ -247,6 +247,7 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
+import { resetJumpRequests, useJumpRequests } from "@/frapp/chat/jump-request";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText, spokenTitle } from "@/test/screen-text";
@@ -568,6 +569,7 @@ function harness(kind: "event" | "find_time" | "task") {
     await act(async () => {
       box.tree = create(
         <FrappUi>
+          <Under channelId="c1" />
           <CreateScreen kind={kind} channelId="c1" />
         </FrappUi>,
       );
@@ -608,8 +610,16 @@ function harness(kind: "event" | "find_time" | "task") {
   return { box, draw, button, press, pressRow, type };
 }
 
+/** The conversation under the form, and how often it is sent to its newest. */
+const toNewest = vi.fn();
+function Under({ channelId }: { channelId: string }) {
+  useJumpRequests(channelId, vi.fn(), toNewest, true);
+  return null;
+}
+
 function reset() {
   vi.clearAllMocks();
+  resetJumpRequests();
   forgetCreateDrafts();
   state.ctx = { userId: "u1" };
   state.postEvent.mockImplementation(async () => ({ ok: true }));
@@ -666,6 +676,8 @@ describe("the plus's Find a time on the phone (#9181)", () => {
       }),
     );
     expect(useRouter().back).toHaveBeenCalled();
+    // The conversation under it shows the card, wherever its list was.
+    expect(toNewest).toHaveBeenCalledOnce();
   });
 
   it("stays open, and is recorded, when it couldn't post", async () => {
@@ -683,6 +695,7 @@ describe("the plus's Find a time on the phone (#9181)", () => {
     );
     expect(state.captured).toEqual([cause]);
     expect(useRouter().back).not.toHaveBeenCalled();
+    expect(toNewest).not.toHaveBeenCalled();
   });
 
   it("is held by the plus's rules for a role that can't make events", async () => {

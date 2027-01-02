@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { drawQr } from "@repo/formatting/qr";
 import { COUNCIL_FORM_WORDS as WORDS } from "@repo/hooks/council-form";
+import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { FrappClientProvider } from "@repo/hooks";
 import { moreLabel } from "@repo/validation";
@@ -16,6 +17,18 @@ const api = vi.hoisted(() => ({
   POST: vi.fn(),
   PATCH: vi.fn(),
   DELETE: vi.fn(),
+}));
+
+const member = vi.hoisted(() => ({ permissions: ["*"] as string[] }));
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: {
+      permissions: member.permissions,
+      enabledModules: {},
+      kind: "council",
+      recruitmentModel: "formal",
+    },
+  }),
 }));
 
 const { CouncilFormPage } = await import("./form-page");
@@ -46,7 +59,7 @@ const reads = (form: object, list: object = { data: { candidates: PEOPLE } }) =>
     Promise.resolve(path === LIST ? list : form),
   );
 
-const draw = (manage = true) =>
+const draw = () =>
   render(
     <QueryClientProvider
       client={
@@ -54,10 +67,7 @@ const draw = (manage = true) =>
       }
     >
       <FrappClientProvider client={api as never} chapterId="council-1">
-        <CouncilFormPage
-          manage={manage}
-          back={{ to: "Recruitment", onBack: vi.fn() }}
-        />
+        <CouncilFormPage />
       </FrappClientProvider>
     </QueryClientProvider>,
   );
@@ -70,6 +80,7 @@ const codeFor = (place: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  member.permissions = ["*"];
   reads({ data: SETTINGS });
 });
 
@@ -195,7 +206,8 @@ describe("the council's sign-up form page", () => {
     reads({
       data: { ...SETTINGS, form: { ...SETTINGS.form, is_open: false } },
     });
-    draw(false);
+    member.permissions = ["council:recruitment_view"];
+    draw();
     await screen.findByText(WORDS.stopped);
     expect(
       screen.getByRole("button", { name: FORM_CODE_WORDS.fullScreen }),
@@ -204,6 +216,19 @@ describe("the council's sign-up form page", () => {
     for (const name of [WORDS.newCode, WORDS.start]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
+  });
+
+  it("tells someone who can't open Recruitment so, and reads nothing", async () => {
+    member.permissions = ["members:view"];
+    draw();
+    expect(
+      await screen.findByText(COUNCIL_RECRUITMENT_WORDS.noAccess),
+    ).toBeInTheDocument();
+    expect(
+      api.GET.mock.calls.filter(([path]) =>
+        String(path).startsWith("/v1/council/"),
+      ),
+    ).toHaveLength(0);
   });
 
   it("offers another try when it didn't load", async () => {

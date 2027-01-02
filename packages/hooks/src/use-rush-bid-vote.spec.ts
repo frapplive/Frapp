@@ -519,16 +519,20 @@ describe("useRushBidVoteNames", () => {
   const person = { user_id: "u1", display_name: "Brandon Yee" };
 
   it("reads who voted only once the panel is open", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue({ data: { yes: [person], no: [], abstain: [] } });
+    const GET = vi.fn().mockResolvedValue({
+      data: { yes: [person], no: [], abstain: [], vote_id: "v1" },
+    });
     const { wrapper } = harness({ GET });
     const { result, rerender } = renderHook(
       ({ nameId }: { nameId: string | null }) => useRushBidVoteNames(nameId),
       { wrapper, initialProps: { nameId: null } as { nameId: string | null } },
     );
     expect(GET).not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ tabs: null, failed: false });
+    expect(result.current).toMatchObject({
+      tabs: null,
+      voteId: null,
+      failed: false,
+    });
     rerender({ nameId: "n1" });
     await waitFor(() =>
       expect(result.current.tabs?.map((tab) => tab.label)).toEqual([
@@ -536,6 +540,7 @@ describe("useRushBidVoteNames", () => {
         "No 0",
       ]),
     );
+    expect(result.current.voteId).toBe("v1");
   });
 
   it("says it failed", async () => {

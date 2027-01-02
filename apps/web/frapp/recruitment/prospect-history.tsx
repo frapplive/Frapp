@@ -48,7 +48,8 @@ const symbolOf = (mark: RushHistoryMark): SymbolName => {
 /**
  * What has happened with them, the newest first. A vote's count has a lock
  * unless every member may read it, and where its names may be read too, the
- * line has people at its end and opens who gave each answer beside it.
+ * line has people at its end and opens who gave each answer beside it, with
+ * the way to the vote for whoever may open it.
  */
 export function ProspectHistory({
   items,
@@ -88,6 +89,7 @@ export function ProspectHistory({
               ? (drawn) => (
                   <BidVoteNamesPopover
                     nameId={vote.nameId}
+                    linksToVote
                     trigger={
                       <CardPress
                         track="Bid vote: who voted"

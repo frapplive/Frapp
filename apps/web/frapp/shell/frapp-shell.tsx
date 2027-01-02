@@ -1,8 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -23,16 +21,17 @@ import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
 import { MoveTiming } from "./content-marker";
 import {
-  OpenChannelProvider,
   chatAddress,
   useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
 import { NewVersionWhileAway } from "../new-version/new-version";
 import { reloadFor } from "../new-version/reload-note";
-import { PageAtAddress } from "./page-views";
+import { useGoToPlace, useRememberPlace } from "./kept-places";
+import { partsOf } from "./opens-as";
 import { drawsBeforeCheck, shellPageFor } from "./pages";
-import { RememberAddress } from "./place-address";
+import { rootOf, underWindow } from "./screen";
+import { ScreenPanes, useScreen, useScreenName } from "./screen-panes";
 import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
@@ -42,14 +41,13 @@ import {
   useShellPanelView,
 } from "./shell-panel";
 import { FrappLoading } from "./system-pages";
-import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
-import { PanelBesideContext, useWindowForm } from "./use-window-form";
+import { useWindowForm } from "./use-window-form";
 import { KeepFrame } from "./keep-frame";
 import { MAIN_ID, SkipLink } from "./skip-link";
 import { WarmAhead } from "./warm-ahead";
 import { WhatsNewLater } from "./whats-new-later";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 const reloadForRing = () => reloadFor("ring");
 
@@ -64,8 +62,8 @@ const reloadForRing = () => reloadFor("ring");
  * `useChapterAccent`, the hook the phone's provider reads.
  *
  * The shell follows the window's width (`useWindowForm`): under the second
- * fold the sidebar becomes its rail, as it does while a file has the whole
- * window (`shell-wide.tsx`). What a page does with its own columns
+ * fold the sidebar becomes its rail, as it does while a page has the whole
+ * window (`screen.ts`). What a page does with its own columns
  * under the first fold is the page's to do; `useWindowForm` is exported
  * for it. Nothing in the shell ever slides over a page.
  *
@@ -92,32 +90,32 @@ export function FrappShell({ children }: { children: ReactNode }) {
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
       <NewVersionWhileAway />
-      <OpenChannelProvider>
-        <ShellLive>
-          <AskHost>
-            <ShellPanelProvider>
-              <AwayHostProvider>
-                <ShellWideProvider>
-                  <ShellBody>{children}</ShellBody>
-                </ShellWideProvider>
-              </AwayHostProvider>
-            </ShellPanelProvider>
-          </AskHost>
-        </ShellLive>
-      </OpenChannelProvider>
+      <ShellLive>
+        <AskHost>
+          <ShellPanelProvider>
+            <AwayHostProvider>
+              <ShellBody>{children}</ShellBody>
+            </AwayHostProvider>
+          </ShellPanelProvider>
+        </AskHost>
+      </ShellLive>
     </Window>
   );
 }
 
 function ShellBody({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
-  const pathname = usePathname();
+  const screen = useScreen();
+  const name = useScreenName();
+  useRememberPlace();
+  const goToPlace = useGoToPlace();
   const router = useRouter();
   const go = useGoToConversation();
+  const open = useOpen();
   const form = useWindowForm();
-  // A file given the window (R4FileWide) folds the sidebar to its rail.
-  const wide = useShellWideState();
-  const page = shellPageFor(pathname);
+  // What has the whole window (R4FileWide) folds the sidebar to its rail.
+  const wide = underWindow(screen).size === "full";
+  const page = shellPageFor(partsOf(screen.address).pathname);
   const checked = useGateOpen();
   const [finding, setFinding] = useState(false);
   // Frapp Intelligence, beside the page (#7997, #8548).
@@ -128,9 +126,8 @@ function ShellBody({ children }: { children: ReactNode }) {
   // mounted under it, as a conversation does under its thread.
   const over = view !== null && form !== "wide";
   const back = useMemo(
-    () =>
-      over && closePanel ? { to: page?.title ?? "", onBack: closePanel } : null,
-    [over, closePanel, page?.title],
+    () => (over && closePanel ? { to: name, onBack: closePanel } : null),
+    [over, closePanel, name],
   );
   // The sidebar's own, each kept the same from one move to the next: it is
   // drawn again only when something in it changes (#7607).
@@ -144,10 +141,28 @@ function ShellBody({ children }: { children: ReactNode }) {
     },
     [router, uncover],
   );
+  const openPlace = useCallback(
+    (path: string) => {
+      uncover?.();
+      goToPlace(path);
+    },
+    [goToPlace, uncover],
+  );
   const openChat = useCallback(
     (channelId: string) => go(chatAddress(channelId)),
     [go],
   );
+  // One picked by name is gone to, and one a message was found in is opened
+  // in the middle to be read, with the page at its side.
+  const openFound = useCallback(
+    (channelId: string, messageId?: string) => {
+      uncover?.();
+      if (messageId) open(chatDeepLink({ channelId, messageId }), "middle");
+      else go(chatAddress(channelId));
+    },
+    [go, open, uncover],
+  );
+  const searchButton = useRef<HTMLButtonElement>(null);
   const openSearch = useCallback(() => setFinding(true), [setFinding]);
   const bell = useMemo(() => <Bell onNavigate={openPage} />, [openPage]);
 
@@ -166,17 +181,17 @@ function ShellBody({ children }: { children: ReactNode }) {
   return (
     <>
       <SkipLink to={main} />
-      {/* Where each place was left, and where a form was opened from
-          (#8644): its own boundary, since it reads the query. */}
-      <Suspense fallback={null}>
-        <RememberAddress />
-      </Suspense>
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
-        currentRow={page?.row ?? null}
+        // Only a place lights its row: what opens over one leaves it lit.
+        currentRow={
+          shellPageFor(partsOf(rootOf(screen).address).pathname)?.row ?? null
+        }
         onOpenChannel={openChat}
         onNavigate={openPage}
+        onOpenPlace={openPlace}
         onSearch={openSearch}
+        searchButton={searchButton}
         bell={bell}
       />
       {/* The shell's notices (Get the desktop app, Role preview, Get the
@@ -186,25 +201,23 @@ function ShellBody({ children }: { children: ReactNode }) {
         <main
           ref={main}
           id={MAIN_ID}
-          className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:outline-none"
+          className="fr:relative fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:outline-none"
         >
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={over ? "fr:hidden" : "fr:contents"}>
-            <PanelBesideContext.Provider value={view !== null && !over}>
-              {checked || drawsBeforeCheck(page) ? (
-                <PageAtAddress>{children}</PageAtAddress>
-              ) : (
-                <FrappLoading />
-              )}
-            </PanelBesideContext.Provider>
+            {checked || drawsBeforeCheck(page) ? (
+              <ScreenPanes panel={view && (over ? "over" : "beside")}>
+                {children}
+              </ScreenPanes>
+            ) : (
+              <FrappLoading />
+            )}
           </div>
           {over && closePanel ? (
             // Over the page, a move to another page or record (a sidebar
             // row, a source in an answer, New event) shows it: the panel
             // closes rather than leave the move behind it.
-            <Suspense fallback={null}>
-              <OnMove onMove={closePanel} />
-            </Suspense>
+            <OnMove onMove={closePanel} />
           ) : null}
           {view && panel ? (
             <AskPanel view={view} panel={panel} back={back} />
@@ -214,11 +227,10 @@ function ShellBody({ children }: { children: ReactNode }) {
       {finding ? (
         <FindDialog
           open
+          button={searchButton}
           onOpenChange={setFinding}
           onNavigate={openPage}
-          onOpenChannel={(channelId, messageId) =>
-            go(chatDeepLink({ channelId, messageId }))
-          }
+          onOpenChannel={openFound}
         />
       ) : null}
       {checked ? <WhatsNewLater /> : null}
@@ -228,13 +240,12 @@ function ShellBody({ children }: { children: ReactNode }) {
 }
 
 /**
- * Calls `onMove` when the address, or the open conversation, changes, and
- * when the page already open is picked again: that changes neither, and the
- * member still means to see it.
+ * Calls `onMove` when what is open changes, and when the page already open
+ * is picked again: that changes nothing, and the member still means to see it.
  */
 function OnMove({ onMove }: { onMove: () => void }) {
   const { channelId } = useOpenChannel();
-  const where = `${usePathname()}?${useSearchParams().toString()}#${channelId ?? ""}`;
+  const where = `${useScreen().address}#${channelId ?? ""}`;
   const first = useRef(where);
   const move = useRef(onMove);
   useEffect(() => {

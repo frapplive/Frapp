@@ -251,10 +251,33 @@ describe("useNewEventForm", () => {
     expect(
       keptCreateDraft<EventFormDraft>(
         "u-1",
-        calendarFormKey("ch-1", "2030-12-20"),
+        calendarFormKey("ch-1", "2030-12-20", true),
         "event",
       )?.name,
     ).toBe("Calendar edit");
+  });
+
+  it("keeps what was typed for one day out of another's form", () => {
+    const openOn = (date: string) =>
+      renderHook(() =>
+        useNewEventForm({
+          prefill: { date },
+          fromCard: false,
+          viewerId: "u-1",
+          grants: ALLOW_ALL,
+          onClose: vi.fn(),
+          toast: vi.fn(),
+          report: vi.fn(),
+          lineTrack: "event-form: line",
+        }),
+      ).result;
+    const first = openOn("2030-12-20");
+    act(() => first.current.update({ ...first.current.draft, name: "Dinner" }));
+    expect(openOn("2030-12-21").current.draft).toMatchObject({
+      name: "",
+      date: "2030-12-21",
+    });
+    expect(openOn("2030-12-20").current.draft.name).toBe("Dinner");
   });
 
   it("sets problem when checkEventForm refuses and clears it on update", () => {
@@ -368,8 +391,9 @@ describe("useNewEventForm", () => {
     await waitFor(() => expect(report).toHaveBeenCalledWith(expect.any(Error)));
   });
 
-  it("delegates to createEventFromForm and passes id and name to onCreated", async () => {
+  it("makes the event, opens it, and settles what it was opened from", async () => {
     const onCreated = vi.fn();
+    const settle = vi.fn();
     const toast = vi.fn();
     const { result } = renderHook(() =>
       useNewEventForm({
@@ -378,6 +402,7 @@ describe("useNewEventForm", () => {
         grants: ALLOW_ALL,
         onClose: vi.fn(),
         onCreated,
+        settle,
         toast,
         report: vi.fn(),
         lineTrack: "event-form: line",
@@ -386,9 +411,8 @@ describe("useNewEventForm", () => {
     act(() => result.current.update(validDraft({ name: "Formal" })));
     act(() => result.current.submit());
 
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("ev-new", "Formal"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("ev-new"));
+    expect(settle).toHaveBeenCalledExactlyOnceWith("ev-new", "Formal");
     expect(server.createEvent).toHaveBeenCalledTimes(1);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -443,6 +467,34 @@ describe("useNewEventForm", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("settles what it was opened from once it has gone, and moves nothing", async () => {
+    let answer: (made: unknown) => void = () => undefined;
+    server.createEvent.mockReturnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const moves = { onClose: vi.fn(), onCreated: vi.fn() };
+    const settle = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useNewEventForm({
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        ...moves,
+        settle,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() => result.current.update(validDraft({ name: "Formal" })));
+    act(() => result.current.submit());
+    unmount();
+    await act(async () => answer({ id: "ev-new" }));
+    expect(settle).toHaveBeenCalledExactlyOnceWith("ev-new", "Formal");
+    expect(moves.onCreated).not.toHaveBeenCalled();
+    expect(moves.onClose).not.toHaveBeenCalled();
+  });
+
   it("clears the staged card with stage(null) on at-once create from Edit-in-composer", async () => {
     const stage = vi.fn();
     const onCreated = vi.fn();
@@ -473,15 +525,41 @@ describe("useNewEventForm", () => {
     expect(result.current.actionLabel).toBe(EVENT_FORM_LABELS.create);
 
     act(() => result.current.submit());
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("ev-new", "Chapter dinner"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("ev-new"));
     expect(server.createEvent).toHaveBeenCalledTimes(1);
     expect(stage).toHaveBeenCalledTimes(1);
     expect(stage).toHaveBeenCalledWith(null);
   });
 
-  it("drops an unseeded edit draft on close but keeps a seeded draft", () => {
+  it("asks before it closes on what was typed over a suggestion's event, then drops it", () => {
+    const open = () =>
+      renderHook(() =>
+        useNewEventForm({
+          seed: {
+            key: "suggestion:s1",
+            draft: validDraft({ name: "Book the DJ" }),
+          },
+          fromCard: false,
+          viewerId: "u-1",
+          grants: ALLOW_ALL,
+          onClose: vi.fn(),
+          toast: vi.fn(),
+          report: vi.fn(),
+          lineTrack: "event-form: line",
+        }),
+      );
+    const { result, unmount } = open();
+    expect(result.current.changed).toBe(false);
+    act(() =>
+      result.current.update({ ...result.current.draft, name: "Formal" }),
+    );
+    expect(result.current.changed).toBe(true);
+    act(() => result.current.close());
+    unmount();
+    expect(open().result.current.draft.name).toBe("Book the DJ");
+  });
+
+  it("drops an unseeded edit draft on close but keeps a card's draft", () => {
     const onCloseEdit = vi.fn();
     const editing = validDraft({ name: "Waiting card" });
     const editingHook = renderHook(() =>
@@ -911,6 +989,59 @@ describe("useEditEventForm", () => {
       body: { name: "Weekly chapter", scope: "series" },
     });
     expect(toast).toHaveBeenCalledWith({ line: EVENT_FORM_LABELS.saved });
+  });
+
+  it("settles with the event the save is on, whoever is still looking", async () => {
+    const opened = (
+      overrides: Record<string, unknown>,
+      change: Partial<EventFormDraft>,
+    ) => {
+      const calls = { onSaved: vi.fn(), settle: vi.fn() };
+      const target = targetOf(overrides);
+      const hook = renderHook(() =>
+        useEditEventForm({
+          target,
+          onClose: vi.fn(),
+          ...calls,
+          grants: ALLOW_ALL,
+          toast: vi.fn(),
+        }),
+      );
+      act(() =>
+        hook.result.current.update({
+          ...hook.result.current.draft,
+          ...change,
+        }),
+      );
+      act(() => hook.result.current.submit());
+      return { ...hook, ...calls };
+    };
+    const one = opened({}, { name: "Chapter meeting" });
+    one.unmount();
+    await waitFor(() =>
+      expect(one.settle).toHaveBeenCalledExactlyOnceWith("e1"),
+    );
+    expect(one.onSaved).not.toHaveBeenCalled();
+
+    // New times make the series again, and "e1" isn't in it.
+    const repeats = {
+      recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=TH;COUNT=10;TZID=UTC",
+    };
+    for (const [answered, on] of [
+      [{ id: "e-head" }, "e-head"],
+      [undefined, null],
+    ] as const) {
+      server.updateEvent.mockResolvedValue(answered);
+      const series = opened(repeats, {
+        endDate: "2030-12-14",
+        endTime: "23:00",
+      });
+      act(() => series.result.current.pickScope("series"));
+      await waitFor(() =>
+        expect(series.settle).toHaveBeenCalledExactlyOnceWith(on),
+      );
+      series.unmount();
+    }
   });
 
   it("shows seriesRefused when a series save fails after asking", async () => {

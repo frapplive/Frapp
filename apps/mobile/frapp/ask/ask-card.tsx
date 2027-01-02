@@ -488,10 +488,7 @@ function GiveCard(state: AskCardState) {
         openWho={openWho}
         seed={view.formSeed()}
         onClose={forms.close}
-        onCreate={async (edits) => {
-          await state.card.acceptFromForm(edits);
-          forms.close();
-        }}
+        onCreate={state.card.acceptFromForm}
       />,
     );
   return (
@@ -526,10 +523,7 @@ function EventCard(state: AskCardState) {
       <NewEventScreen
         seed={view.formSeed()}
         onClose={forms.close}
-        onCreated={(eventId) => {
-          forms.close();
-          void card.recordMadeEvent(eventId);
-        }}
+        settle={(eventId) => void card.recordMadeEvent(eventId)}
       />,
     );
   return (

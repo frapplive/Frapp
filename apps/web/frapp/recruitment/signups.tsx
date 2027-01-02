@@ -9,8 +9,6 @@ import {
   type RushStage,
 } from "@repo/hooks";
 import { errorCopy, failureLine } from "@repo/hooks/error-copy";
-import { featurePage } from "@repo/hooks/settings-feature-page";
-import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
@@ -18,7 +16,6 @@ import {
   rushSignupLine,
   rushSignupsShown,
   rushSignupsToday,
-  type RushSignupCode,
 } from "@repo/hooks/rush-signups";
 import { rushProspectColour } from "@repo/hooks/rush-people";
 import { ProspectFace } from "@repo/ui/web/prospect";
@@ -36,10 +33,13 @@ import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { errorToast } from "@repo/ui/web/toast";
+import { prospectAddress } from "../shell/pages";
 import { CodeNameDialog } from "./code-name-dialog";
-
-/** The sign-up form's view in Settings › Recruitment (`?view=interest-form`). */
-const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view=interest-form`;
+import {
+  SIGNUP_FORM_ADDRESS,
+  signupCodeAddress,
+  signupCodeId,
+} from "./recruitment-address";
 
 /**
  * Recruitment's Sign-ups (R14Signups, #6457 step 3G6): the interest form,
@@ -49,25 +49,23 @@ const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view
  * `rush:manage`'s, as every change to the form is.
  *
  * - **Sign-up form:** open or closed, a switch that saves at once, and how
- *   many questions it asks. For `rush:manage`, Questions opens the form in
- *   Settings › Recruitment (3F, #6456), where the questions are changed, as
- *   R14Signups' chevron draws; Settings lists that page for no one else.
+ *   many questions it asks. For `rush:manage`, Questions opens the form,
+ *   where the questions are changed, as R14Signups' chevron draws.
  *   "Who hears about a sign-up" isn't drawn: the settings read doesn't
  *   carry it.
  * - **Codes:** each code, then the link with no code; New code adds one.
- *   Picking one opens its code beside (`CodePane`). The board's counts
+ *   Picking one opens its code (`CodePage`). The board's counts
  *   per code wait on the pipeline read carrying each prospect's code (B0).
  * - **Today:** who signed up on the form today, newest first; a row opens
- *   the prospect. Give to recruiters opens the List on prospects with no
+ *   the prospect. Give to recruiters shows the List of prospects with no
  *   owner, where Give to works one at a time (giving many is #7477).
  */
 export function RecruitmentSignups({
   stages,
   candidates,
   today,
+  openId,
   openCode,
-  onOpenCode,
-  onOpen,
   onGive,
   canManage,
   writable,
@@ -76,10 +74,10 @@ export function RecruitmentSignups({
   candidates: readonly RushPipelineCandidate[];
   /** `YYYY-MM-DD` on this device. */
   today: string;
-  /** The code open beside, by its id (`""` for the link with no code). */
+  /** The prospect open over the page. */
+  openId: string | null;
+  /** The code open over it, by its address's `code=`. */
   openCode: string | null;
-  onOpenCode: (code: RushSignupCode) => void;
-  onOpen: (candidate: RushPipelineCandidate) => void;
   onGive: () => void;
   /** `rush:manage`: the switch and New code show. */
   canManage: boolean;
@@ -156,11 +154,10 @@ export function RecruitmentSignups({
             </span>
           }
         />
-        {/* Settings › Recruitment lists the form only for a role that changes
-            it, so the row opens it only for one. */}
+        {/* Only a role that changes the form has anything to do in it. */}
         <Row
           title={WORDS.questions}
-          href={canManage ? FORM_SETTINGS_PATH : undefined}
+          href={canManage ? SIGNUP_FORM_ADDRESS : undefined}
           trailing={
             <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
               {form.questions.length}
@@ -189,8 +186,8 @@ export function RecruitmentSignups({
               key={code.id ?? ""}
               lead={<Symbol name="qrCode" size="regular" />}
               title={code.name}
-              current={openCode === (code.id ?? "")}
-              onOpen={() => onOpenCode(code)}
+              current={openCode !== null && signupCodeId(openCode) === code.id}
+              href={signupCodeAddress(code.id)}
               trailing={<RowArrow />}
             />
           ))}
@@ -225,7 +222,8 @@ export function RecruitmentSignups({
                 title={candidate.display_name}
                 meta={rushSignupLine(candidate)}
                 trailing={<RowArrow />}
-                onOpen={() => onOpen(candidate)}
+                current={candidate.id === openId}
+                href={prospectAddress(candidate.id)}
               />
             ))}
             {signups.length > shown.length ? (

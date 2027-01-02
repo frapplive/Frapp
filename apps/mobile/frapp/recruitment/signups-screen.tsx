@@ -45,7 +45,7 @@ const keyOf = (code: RushSignupCode) => code.id ?? "";
 
 /**
  * Recruitment's code at the table on the phone (R14Signups, #6457 step
- * 3G10): web's `frapp/recruitment/signups.tsx` and `code-pane.tsx` as one
+ * 3G10): web's `frapp/recruitment/signups.tsx` and `code-page.tsx` as one
  * pushed screen, for everyone who can open Recruitment (the form's read
  * takes `rush:view`), so a recruiter can hold up a code.
  *

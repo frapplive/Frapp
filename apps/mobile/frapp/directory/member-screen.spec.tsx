@@ -425,7 +425,7 @@ describe("a member's page on the phone", () => {
     expect(shown).toContain(WORDS.memberSince);
     expect(shown).toContain("September 2026");
     // More details join the one list, under no heading of their own.
-    expect(shown).not.toContain(WORDS.moreDetails);
+    expect(shown).not.toContain("More details");
     expect(shown).toContain("T-shirt size");
     // An empty answer is left out.
     expect(shown).not.toContain("Allergies");

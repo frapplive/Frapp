@@ -5,11 +5,14 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "./channel-access";
-import { actionFailure, type ActionFailure } from "./use-failure-line";
+import { useKeptFormDraft, useOpeningDraft } from "./kept-drafts";
+import { useCountsAsUnsaved } from "./unsaved-guard";
+import { actionFailure, useSaveFailure } from "./use-failure-line";
 import {
   ACCESS_WORDS,
   fileAccessBody,
   folderAccessState,
+  sameEntries,
   type AccessLevel,
   type AccessRow,
   type AccessState,
@@ -96,13 +99,18 @@ export function fileAccessOptions(
 export function useAccessPicks(
   start: readonly string[] | null,
   locked: readonly string[],
+  /** What it was left holding, in place of `start`. */
+  opening: readonly string[] | null = start,
 ) {
   // Null until something is ticked: `locked` may still be on its way.
-  const [own, setOwn] = useState<readonly string[] | null>(start);
+  const [own, setOwn] = useState<readonly string[] | null>(opening);
   const picked = own ?? locked;
   const fixed = new Set(locked.map((entry) => entry.toLowerCase()));
   return {
     picked,
+    /** What was ticked by hand, to open on again; null before anything was. */
+    own,
+    reset: () => setOwn(start),
     /** An entry the member can't leave off: ticked and fixed. */
     isFixed: (entry: string) => fixed.has(entry.toLowerCase()),
     isPicked: (entry: string) =>
@@ -116,51 +124,82 @@ export function useAccessPicks(
   };
 }
 
+/** What is kept of a file's form left unsaved. */
+type FileAccessDraft = {
+  mode: "folder" | "only";
+  own: readonly string[] | null;
+};
+
 /**
  * A file's Permissions (3C9, #7301): the same as its folder, or only the
  * tiers and roles picked, of those who see the folder (`chapter-docs.md`
  * § Who can see). The tiers the member can't leave off (`locked`) are
- * ticked and fixed.
+ * ticked and fixed. What was changed is kept, as a folder's is.
  */
 export function useFileAccessForm({
   doc,
   locked,
   save,
+  tell,
   onSaved,
 }: {
   doc: { id: string; who_can_see: string[] | null };
   locked: readonly string[];
   /** `useSetDocumentAccess()`. */
   save: ReturnType<typeof useSetDocumentAccess>;
-  /** The save's line for a toast; the caller closes the form. */
-  onSaved: (line: string) => void;
+  /** The save's line, said wherever the member is by then. */
+  tell: (line: string) => void;
+  /** Closes the form, if it is still there. */
+  onSaved: () => void;
 }) {
-  const [mode, setMode] = useState<"folder" | "only">(
-    doc.who_can_see === null ? "folder" : "only",
+  const form = `file-access:${doc.id}`;
+  const opening = useOpeningDraft<FileAccessDraft>(form);
+  const startMode = doc.who_can_see === null ? "folder" : "only";
+  const [mode, setMode] = useState(opening?.mode ?? startMode);
+  const { picked, own, reset, ...picks } = useAccessPicks(
+    doc.who_can_see,
+    locked,
+    opening?.own,
   );
-  const { picked, ...picks } = useAccessPicks(doc.who_can_see, locked);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const { failure, movePage, clear, say } = useSaveFailure(
+    "resource-access: file not saved",
+    doc.id,
+  );
+  const body = fileAccessBody(mode === "folder" ? null : picked, locked);
+  const changed =
+    mode !== startMode ||
+    (body !== null &&
+      !sameEntries(body, fileAccessBody(doc.who_can_see, locked)));
+  useCountsAsUnsaved(changed);
+  const kept = useKeptFormDraft<FileAccessDraft | null>(
+    form,
+    true,
+    changed ? { mode, own } : null,
+    { restoredAtMount: opening !== undefined },
+  );
 
-  const submit = () => {
-    setFailure(null);
-    save.mutate(
-      {
-        id: doc.id,
-        who_can_see: fileAccessBody(mode === "folder" ? null : picked, locked),
-      },
-      {
-        onSuccess: () => onSaved(ACCESS_WORDS.saved),
-        onError: (error) =>
-          setFailure(
-            actionFailure(
-              error,
-              failureLine(error, ACCESS_WORDS.cantSave, {
-                serverWritesForMembers: true,
-              }),
-            ),
-          ),
-      },
-    );
+  const submit = async () => {
+    clear();
+    kept.hold();
+    // A promise, not `mutate`'s callbacks, which are dropped if the form has
+    // gone by the time it answers.
+    try {
+      await save.mutateAsync({ id: doc.id, who_can_see: body });
+      kept.drop();
+      tell(ACCESS_WORDS.saved);
+      movePage(onSaved);
+    } catch (error) {
+      kept.release();
+      say(
+        actionFailure(
+          error,
+          failureLine(error, ACCESS_WORDS.cantSave, {
+            serverWritesForMembers: true,
+          }),
+        ),
+        () => void submit(),
+      );
+    }
   };
 
   return {
@@ -172,6 +211,15 @@ export function useFileAccessForm({
     unmet:
       mode === "only" && picked.length === 0 ? ACCESS_WORDS.onlyThese : null,
     ...picks,
-    submit,
+    submit: () => void submit(),
+    changed,
+    /** It opened on changes that were left unsaved. */
+    restored: kept.restored && changed,
+    /** Back to who can see it now. */
+    discard: () => {
+      kept.discard();
+      setMode(startMode);
+      reset();
+    },
   };
 }

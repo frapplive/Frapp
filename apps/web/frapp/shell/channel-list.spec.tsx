@@ -97,6 +97,7 @@ vi.mock("./open-channel", async (importOriginal) => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  usePathname: () => "/chat",
 }));
 
 // The row menu's model reads these inside `@repo/hooks`, so they are mocked
@@ -686,6 +687,19 @@ describe("the channel list", () => {
       within(menu).getByRole("menuitem", { name: MARK_AS_READ_LABEL }),
     );
     expect(state.markRead).toHaveBeenCalledWith("a");
+  });
+
+  it.each([
+    [CHANNEL_DETAILS_LABEL, "details"],
+    [CONVERSATION_MENU_WORDS.pinnedMessages, "pinned"],
+  ])("opens the channel, then its pane, for %s", async (name, pane) => {
+    state.channels = [channel("r", "recruitment")];
+    const onOpen = vi.fn();
+    render(<ChannelList openChannelId={null} onOpen={onOpen} />);
+    fireEvent.contextMenu(screen.getByText("recruitment"));
+    await userEvent.click(await screen.findByRole("menuitem", { name }));
+    expect(onOpen).toHaveBeenCalledWith("r");
+    expect(state.push.mock.calls).toEqual([[`/chat?channel=r&pane=${pane}`]]);
   });
 
   it("gives an officer Edit, New channel there and Delete, last (#7833)", async () => {

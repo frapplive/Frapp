@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
 
 type Query<T> = {
   data: T | undefined;
@@ -335,7 +336,9 @@ describe("Notifications", () => {
   });
 
   it("opens Conversations you changed inside the window, and comes back", async () => {
-    render(<NotificationsPage />);
+    inSettings("/settings/notifications", (level) => (
+      <NotificationsPage {...level} />
+    ));
     await userEvent.click(
       screen.getByRole("button", { name: "Conversations you changed" }),
     );
@@ -347,13 +350,15 @@ describe("Notifications", () => {
       screen.getByRole("button", { name: "Notifications" }),
     );
     expect(
-      screen.getByRole("button", { name: "Conversations you changed" }),
+      await screen.findByRole("button", { name: "Conversations you changed" }),
     ).toBeInTheDocument();
   });
 
   it("says so when no conversation was changed", async () => {
     state.channelPrefs = [];
-    render(<NotificationsPage />);
+    inSettings("/settings/notifications", (level) => (
+      <NotificationsPage {...level} />
+    ));
     expect(screen.getByText("None")).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Conversations you changed" }),

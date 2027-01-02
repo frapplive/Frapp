@@ -2,16 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  isSettingsPath,
   settingsAddress,
   type SettingsArea,
   type SettingsPage,
 } from "@repo/hooks";
-import {
-  backToAddress,
-  goWithinPage,
-  pushAddressHref,
-} from "@/lib/address/address";
+import { wasCameBackTo } from "../shell/screen-history";
+import { useAddress } from "../shell/use-address";
+import { useKeptScroll, useLeftScroll } from "../ui/use-kept-scroll";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 
@@ -21,8 +18,11 @@ const LISTS: Readonly<Record<SettingsArea, string>> = {
   chapter: "/settings/chapter",
 };
 
+/** What the list's place is kept under. */
+const LIST = "settings:list";
+
 /** Whether an address is the list itself, with no page picked from it. */
-export function isSettingsList(address: string): boolean {
+function isSettingsList(address: string): boolean {
   const { pathname } = new URL(address, window.location.href);
   const at = settingsAddress(pathname);
   return at !== undefined && at.slug === undefined;
@@ -50,6 +50,7 @@ export function useOneColumn({
   /** Whether the list has every page it will have. */
   ready: boolean;
 }) {
+  const { closeTo } = useAddress();
   const oneColumn = useWholeWindowForm() === "rail";
   const showsPage = !oneColumn || (picked && !searching);
   const showsList = !oneColumn || !showsPage;
@@ -61,12 +62,17 @@ export function useOneColumn({
   // Going back finds the list where it was left; the chapter's door, which
   // nothing was opened from, starts at the Chapter group.
   const list = useRef<HTMLDivElement>(null);
-  const top = useRef<number>(undefined);
+  const left = useLeftScroll();
+  useLayoutEffect(() => {
+    if (!wasCameBackTo()) left.forget(LIST);
+  }, [left]);
+  // A search's matches scroll in the list's place where there is one column.
+  const shown = showsList && !(oneColumn && searching);
+  useKeptScroll(list, shown ? LIST : undefined);
   useLayoutEffect(() => {
     const node = list.current;
     if (!oneColumn || !showsList || !node) return;
-    if (top.current !== undefined) node.scrollTop = top.current;
-    else if (area === "chapter") {
+    if (area === "chapter" && left.at(LIST) === undefined) {
       scrollWithin(node.querySelector("#settings-chapter"), {
         block: "start",
         container: node,
@@ -97,31 +103,7 @@ export function useOneColumn({
     lastPage,
     list,
     arrow,
-    keepListPlace: () => {
-      if (oneColumn && !searching) top.current = list.current?.scrollTop;
-    },
-    /**
-     * Opens an address in place, and says whether it is one of Settings'.
-     * Over the list alone it is marked as opened from it, so the arrow can
-     * go Back there and Forward opens the page again.
-     */
-    openInPlace: (href: string): boolean => {
-      const { pathname } = new URL(href, window.location.href);
-      if (
-        !oneColumn ||
-        !isSettingsList(window.location.href) ||
-        !isSettingsPath(pathname)
-      ) {
-        return goWithinPage(href, "push", isSettingsPath);
-      }
-      pushAddressHref(href);
-      return true;
-    },
     /** The arrow: Back to the list, or the list in the page's place. */
-    backToList: () => {
-      if (!backToAddress(isSettingsList)) {
-        goWithinPage(LISTS[area], "replace", isSettingsPath);
-      }
-    },
+    backToList: () => closeTo(LISTS[area], isSettingsList),
   };
 }

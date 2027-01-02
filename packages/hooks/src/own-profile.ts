@@ -64,8 +64,6 @@ export const OWN_PROFILE_WORDS = {
   nameLocked: "Set by your chapter",
   /** Your name as a fact on Edit profile, while it is locked. */
   name: "Name",
-  /** The chapter's own fields on your Profile (#7898 row 3). */
-  moreDetails: "More details",
   /** Profile's own pick of the roles a member gives themselves (#7898 row 2). */
   pickRoles: "Pick your roles",
   phone: PROFILE_FIELD_COPY.phone.label,
@@ -90,6 +88,8 @@ export const OWN_PROFILE_WORDS = {
   company: PROFILE_FIELD_COPY.company.label,
   saved: "Profile saved",
   saveFailed: "Your profile didn't save",
+  /** Why Save is greyed on a form nothing was typed in. */
+  nothingChanged: "Nothing changed",
   // Set status (R9bStatus, R15Profile's status with an end).
   status: "Status",
   customStatus: "Set a custom status",

@@ -456,6 +456,9 @@ export function councilCandidatePath(
     : `${path}&${COUNCIL_SEASON_PARAM}=${encodeURIComponent(season)}`;
 }
 
+/** Which list a council's Recruitment or Chapters opens on, as web's `?view=`. */
+export const COUNCIL_VIEW_PARAM = "view";
+
 /** One chapter on it, with everyone who picked it, as web's `?chapter=`. */
 export const COUNCIL_CHAPTER_PARAM = "chapter";
 export function councilRecruitmentChapterPath(chapterId: string): string {
@@ -1017,7 +1020,7 @@ export type PhoneNewActionKey = Exclude<NewActionKey, NotOnPhone>;
 /**
  * Points and hours' Waiting for review (#7897 row 12), where an approver's
  * "<Name> logged hours" notice and a chat hours card's Review open: the
- * `service-review` setting's own home, as web's `serviceReviewWebPath`.
+ * `service-review` setting's own home.
  */
 export function serviceReviewPath(): string {
   const home = settingEntryById("service-review")?.home;

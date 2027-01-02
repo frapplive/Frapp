@@ -27,10 +27,8 @@ import {
   MEETING_NOTES_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
-  minutesEditorWebHref,
   notesSaveStatusLine,
 } from "@repo/validation";
-import { pushAddressHref } from "@/lib/address/address";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { TextArea } from "@repo/ui/web/field";
@@ -42,18 +40,15 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { useLeaveWarning } from "@repo/ui/web/unsaved-guard";
+import { useOpenMinutesEditor } from "../minutes/open-minutes-editor";
 import { StatusRow } from "../minutes/recorder-parts";
+import { useAddress } from "../shell/use-address";
 import { useTranscriptPicker } from "./transcript-upload";
 
 const COPY = MINUTES_NOT_YET_COPY;
 
 /** The event the minutes are for. */
 export type MinutesEvent = { id: string; name: string; start: string };
-
-/** Opens minutes in the one-page editor (`/events?minutes=<id>`, 3B6). */
-export function openMinutesEditor(meetingId: string): void {
-  pushAddressHref(minutesEditorWebHref(meetingId));
-}
 
 /**
  * The minutes' slot on an event's page while there are no posted minutes
@@ -67,8 +62,7 @@ export function openMinutesEditor(meetingId: string): void {
  * - someone else is writing them: the row says who, and offers nothing;
  * - whoever takes the minutes: the start card (notes, Draft the minutes,
  *   Upload a transcript, Own notes only, the note-takers);
- * - their own minutes being drafted: one status row; written but not posted:
- *   Minutes · Draft · Not posted yet, and Open.
+ * - their own minutes being drafted: one status row.
  */
 export function MinutesNotYet({
   event,
@@ -95,6 +89,7 @@ export function MinutesNotYet({
   onRecord?: (minutes: Promise<string | null>) => void;
 }) {
   const state = useMinutesNotYet(event.id);
+  const { placeBy } = useAddress();
   // The card that started the minutes stays the same card while the page
   // catches up with them: re-keyed, or dropped for a loading pass, it would
   // lose the box's words and its focus.
@@ -153,19 +148,6 @@ export function MinutesNotYet({
       return <AskRow state={shown} />;
     case "others":
       return <MinutesRow line={shown.line} />;
-    case "draft":
-      return (
-        <MinutesRow
-          line={COPY.draftRow}
-          trailing={
-            <Button
-              label={COPY.open}
-              size="small"
-              onClick={() => openMinutesEditor(shown.meetingId)}
-            />
-          }
-        />
-      );
     case "drafting":
       // The recorder's own status row, so a draft from notes or a transcript
       // reads like one from a recording. One that failed returns to the
@@ -178,7 +160,14 @@ export function MinutesNotYet({
         !startedHere &&
         !opened
       ) {
-        return <TakeNotesLine onOpen={() => setOpened(true)} />;
+        return (
+          <TakeNotesLine
+            onOpen={() => {
+              setOpened(true);
+              placeBy("take-notes");
+            }}
+          />
+        );
       }
       return (
         <StartCard
@@ -338,6 +327,7 @@ function StartCard({
     retry: card.retry,
   });
   const author = role === "author";
+  const openEditor = useOpenMinutesEditor();
   const transcript = useTranscriptPicker(
     (text) => void card.addTranscript(text),
   );
@@ -452,7 +442,7 @@ function StartCard({
               disabled={card.starting}
               onClick={async () => {
                 const id = await card.byHand();
-                if (id) openMinutesEditor(id);
+                if (id) openEditor(id);
               }}
             />
           </div>

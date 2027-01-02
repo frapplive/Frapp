@@ -17,11 +17,9 @@ import {
   type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushStage,
-  type RushTag,
 } from "@repo/hooks";
 import { RUSH_FILTER_WORDS } from "@repo/hooks/rush-filter-rows";
 import {
-  RUSH_LIST_DEFAULT_SORT,
   RUSH_LIST_WORDS,
   rushGiveFailedLine,
   rushGiveToChoices,
@@ -53,11 +51,12 @@ import {
   TableNothing,
   tableRowClass,
 } from "../ui/table";
+import { prospectAddress } from "../shell/pages";
+import { useRouter } from "@repo/ui/web/page-move";
 import { errorToast } from "@repo/ui/web/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];
-  tags: readonly RushTag[];
   /** Already narrowed by search and filters by the page. */
   candidates: readonly RushPipelineCandidate[];
   access: RushPipelineAccess;
@@ -70,18 +69,13 @@ export type ProspectListProps = {
   staleDays: number;
   /** YYYY-MM-DD on this device. */
   today: string;
-  onOpen: (candidate: RushPipelineCandidate) => void;
   onMove: (
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
   ) => void;
-  /**
-   * The sort, when the page holds it (so it outlives the list, which a
-   * narrow window unmounts to open a prospect). Left out, the list keeps
-   * its own, newest first.
-   */
-  sort?: RushListSort;
-  onSortChange?: (sort: RushListSort) => void;
+  /** The page's, so it outlives the list. */
+  sort: RushListSort;
+  onSortChange: (sort: RushListSort) => void;
 };
 
 /** A column a narrow list can leave out. */
@@ -125,18 +119,13 @@ export function ProspectList({
   openId,
   staleDays,
   today,
-  onOpen,
   onMove,
-  sort: heldSort,
+  sort,
   onSortChange,
 }: ProspectListProps) {
-  const [ownSort, setOwnSort] = useState<RushListSort>(RUSH_LIST_DEFAULT_SORT);
-  const sort = heldSort ?? ownSort;
-  const pickSort = (key: RushListSortKey) => {
-    const next = rushListNextSort(sort, key);
-    if (onSortChange) onSortChange(next);
-    if (heldSort === undefined) setOwnSort(next);
-  };
+  const router = useRouter();
+  const pickSort = (key: RushListSortKey) =>
+    onSortChange(rushListNextSort(sort, key));
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const faces = useMemberDisplayNames();
@@ -186,7 +175,7 @@ export function ProspectList({
       {
         label: RUSH_BOARD_WORDS.open,
         icon: "opens",
-        onSelect: () => onOpen(candidate),
+        onSelect: () => router.push(prospectAddress(candidate.id)),
       },
       ...(canMove
         ? rushCardMoves(candidate, stages).map((stage): MenuEntry => ({
@@ -277,7 +266,7 @@ export function ProspectList({
                       initials={faceInitials(candidate.display_name)}
                       color={rushProspectColour(candidate, stages)}
                     />
-                    <TableName onOpen={() => onOpen(candidate)}>
+                    <TableName href={prospectAddress(candidate.id)}>
                       {candidate.display_name}
                     </TableName>
                     {rushMayBeDuplicate(candidate) ? (

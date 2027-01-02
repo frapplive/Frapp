@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { codeOf } from "@repo/api-sdk";
 import { useNowDate, useTeamReports } from "@repo/hooks";
 import { chatReportCopy } from "@repo/hooks/chat-report-copy";
@@ -14,10 +13,11 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { ViewSwitch } from "@repo/ui/web/segments";
-import { replaceAddress } from "@/lib/address/address";
 import { FrappNotFound } from "../shell/system-pages";
+import { useAddress } from "../shell/use-address";
 import { Window } from "../ui/window";
 import { ReportCard, ReportCardsLoading } from "./report-card";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 const VIEW_PARAM = "view";
 
@@ -31,6 +31,7 @@ export function TeamReportsPage() {
   const view: TeamReportViewName =
     useSearchParams().get(VIEW_PARAM) === "closed" ? "closed" : "open";
   const reports = useTeamReports(view);
+  const { replace } = useAddress();
 
   if (codeOf(reports.error) === FRAPP_TEAM_ONLY_CODE) {
     return (
@@ -55,7 +56,7 @@ export function TeamReportsPage() {
               track="Team report views"
               value={view}
               onChange={(next) =>
-                replaceAddress({ [VIEW_PARAM]: next === "open" ? null : next })
+                replace({ [VIEW_PARAM]: next === "open" ? null : next })
               }
               views={TEAM_REPORT_VIEWS.map((each) => ({
                 value: each,

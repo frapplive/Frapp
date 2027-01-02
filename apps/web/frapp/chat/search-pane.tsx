@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useConversationSearch } from "@repo/hooks/use-conversation-search";
 import type { SearchDatePreset } from "@repo/hooks/chat-search-filters";
 import { SIDE_PANE_WORDS } from "@repo/validation";
@@ -10,12 +11,15 @@ import { DateField } from "@repo/ui/web/date-field";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
 import { FoundMessage } from "@repo/ui/web/found-message";
-import { Pane, paneEdgeClass } from "../ui/pane";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { useKeptScroll } from "../ui/use-kept-scroll";
+import { useCameBack } from "../shell/use-address";
 import { Picker } from "@repo/ui/web/picker";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { useSidePaneEdge } from "./side-pane-frame";
 
 /** A message a search found, and the conversation it is in. */
 export type SearchHit = { channelId: string; messageId: string };
@@ -25,7 +29,8 @@ export type SearchHit = { channelId: string; messageId: string };
  * a thread open. It starts inside this conversation, and turning the chip
  * off searches every conversation the member can read. Two filters, From
  * and Date; picking a result goes to its message, in its own conversation
- * when that is another one.
+ * when that is another one. Gone back to, it has its words and its results as
+ * they were; pressed for, it starts again.
  *
  * What it asks for and what the answer says are `useConversationSearch`,
  * which web and the phone share. The match is lit where the words appear as
@@ -36,8 +41,6 @@ export function SearchPane({
   name,
   direct,
   onOpen,
-  onClose,
-  back,
 }: {
   channelId: string;
   /** The conversation's name: "Brothers", or the person. */
@@ -45,23 +48,17 @@ export function SearchPane({
   direct: boolean;
   /** Goes to a result's message. */
   onOpen: (hit: SearchHit) => void;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
 }) {
   const viewerId = useChatViewerId();
-  const search = useConversationSearch({ channelId, viewerId });
+  const comingBack = useCameBack();
+  const search = useConversationSearch({ channelId, viewerId, comingBack });
+  const results = useRef<HTMLDivElement>(null);
+  useKeptScroll(results, `search:${channelId}`, "down", !comingBack);
 
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   return (
-    <Pane width={back ? "fill" : "side"} aria-label={SIDE_PANE_WORDS.search}>
-      <PaneHeader
-        compact
-        title={SIDE_PANE_WORDS.search}
-        back={back}
-        onClose={back ? undefined : onClose}
-      />
+    <Pane aria-label={SIDE_PANE_WORDS.search}>
+      <PaneHeader compact title={SIDE_PANE_WORDS.search} />
       <div
         className={cn(
           "fr:flex fr:shrink-0 fr:flex-col fr:gap-2.5 fr:pb-3",
@@ -73,9 +70,6 @@ export function SearchPane({
           value={search.query}
           onChange={search.setQuery}
           placeholder={SIDE_PANE_WORDS.searchPlaceholder}
-          // Escape clears what was typed; on the empty field it closes the
-          // pane, as it closes a thread.
-          onLeave={back ? back.onBack : onClose}
         />
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
           <Chip
@@ -115,6 +109,7 @@ export function SearchPane({
         {search.counted}
       </p>
       <div
+        ref={results}
         data-scroll-gutter
         className={cn(
           "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-4",

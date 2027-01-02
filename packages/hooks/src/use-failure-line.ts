@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import { toastLine } from "@repo/validation";
 import { canTryAgain } from "./error-copy";
+import { onDropAllKeptDrafts } from "./kept-drafts";
+import { useMovePage, useStillHere } from "./still-here";
 
 /** The two calls of a kit's toast that a failure line needs. */
 export type FailureToasts = {
@@ -18,6 +20,85 @@ export type { ActionFailure };
 /** `line`, with Try again when `error` is one that trying again can fix. */
 export function actionFailure(error: unknown, line: string): ActionFailure {
   return { line, retry: canTryAgain(error) };
+}
+
+/**
+ * How a failure is said once the form it was of has gone: the app's own error
+ * toast. Nothing until an app's toasts load, which is before any form is
+ * drawn.
+ */
+let late: FailureToasts | null = null;
+
+export function sayLateFailuresWith(toasts: FailureToasts | null): void {
+  late = toasts;
+}
+
+/** The last failure said late, by its toast, and what it was that isn't saved. */
+let said: { track: string; what: unknown; toast: number } | null = null;
+
+function takeDownLate(): void {
+  if (said) late?.dismissToast(said.toast);
+  said = null;
+}
+
+/**
+ * Counts each sign-out, other account and other chapter. What was typed goes
+ * with them, and Try again would send it to the chapter that is open now.
+ */
+let visit = 0;
+onDropAllKeptDrafts(() => {
+  visit += 1;
+  takeDownLate();
+});
+
+/**
+ * Why a form's save failed. A save goes on when its form has gone, so its
+ * failure is the form's to say (`failure`, for `useFailureLine`) while it is
+ * `here`, and is said under `track` wherever the member is once it isn't,
+ * where Try again does `again`. In another chapter by then, it isn't said.
+ *
+ * `holds` is what the form saves: its kept draft, or that draft's name. A form
+ * opened on what wasn't saved has a Save of its own, so it takes that toast
+ * down, and no other form does.
+ *
+ * `movePage` runs what the save does to the window once it lands
+ * (`useMovePage`).
+ */
+export function useSaveFailure<Failure extends ActionFailure = ActionFailure>(
+  track: string,
+  holds?: unknown,
+) {
+  const here = useStillHere();
+  const movePage = useMovePage(here);
+  const [openedIn] = useState(() => visit);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const takeDown = useCallback(() => {
+    if (holds === undefined) return;
+    if (said?.track === track && said.what === holds) takeDownLate();
+  }, [track, holds]);
+  useEffect(takeDown, [takeDown]);
+  const clear = useCallback(() => {
+    setFailure(null);
+    takeDown();
+  }, [takeDown]);
+  return {
+    failure,
+    here,
+    movePage,
+    clear,
+    /** `what` is what wasn't saved, where that isn't what the form opened on. */
+    say: (next: Failure, again?: () => void, what: unknown = holds) => {
+      if (here.current) setFailure(next);
+      else if (late && openedIn === visit) {
+        const toast = late.errorToast({
+          line: next.line,
+          track,
+          retry: next.retry ? again : undefined,
+        });
+        said = { track, what, toast };
+      }
+    },
+  };
 }
 
 /**

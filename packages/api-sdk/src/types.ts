@@ -19124,6 +19124,11 @@ export interface components {
             yes: components["schemas"]["RushBidVotePersonDto"][];
             no: components["schemas"]["RushBidVotePersonDto"][];
             abstain: components["schemas"]["RushBidVotePersonDto"][];
+            /**
+             * Format: uuid
+             * @description The vote it was settled in, for a caller who may open it (`GET /v1/rush/bid-votes/{id}`). Null for anyone else.
+             */
+            vote_id: string | null;
         };
         ClosedRushBidVoteDto: {
             /** Format: uuid */

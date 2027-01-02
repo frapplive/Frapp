@@ -608,12 +608,6 @@ describe("MessageFiles' photo viewer", () => {
       expect(download.getAttribute("href")).toBe(
         "https://signed.test/f1?token=abc",
       );
-      // It has the window already.
-      expect(
-        within(dialog).queryByRole("button", {
-          name: RESOURCES_WORDS.fullWidth,
-        }),
-      ).toBeNull();
 
       // Control and + zooms the pages: the viewer stops its keys at its edge.
       fireEvent.keyDown(dialog, { key: "=", ctrlKey: true });

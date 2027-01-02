@@ -9,6 +9,7 @@ function setup({ linkGoogle = false } = {}) {
   const setStar = { mutate: vi.fn() };
   const openPage = vi.fn();
   const sayFailed = vi.fn();
+  const copyLink = vi.fn();
   const { result } = renderHook(() =>
     useResourceMenuState({
       linkGoogle,
@@ -16,7 +17,7 @@ function setup({ linkGoogle = false } = {}) {
       setPin: { mutate: vi.fn() } as never,
       setStar: setStar as never,
       openPage,
-      copyLink: vi.fn(),
+      copyLink,
       toasts: { say: vi.fn(), sayFailed },
     }),
   );
@@ -26,7 +27,7 @@ function setup({ linkGoogle = false } = {}) {
     newVersion: vi.fn(),
     access: vi.fn(),
   };
-  return { result, setStar, openPage, sayFailed, jobs };
+  return { result, setStar, openPage, copyLink, sayFailed, jobs };
 }
 
 describe("useResourceMenuState, Star and Rename in Google Drive", () => {
@@ -67,6 +68,22 @@ describe("useResourceMenuState, Star and Rename in Google Drive", () => {
     expect(setStar.mutate).toHaveBeenCalledWith(
       { target: { kind: "folder", id: folder.id }, starred: true },
       expect.any(Object),
+    );
+  });
+
+  it("copies a folder's link by its id, so it still opens once renamed", () => {
+    const { result, copyLink } = setup();
+    const folder = { ...folderRow("Rush"), id: "f-rush" };
+    const place = { key: folder.id, folder } as unknown as ResourcesPlace;
+    act(() =>
+      result.current.folderAction(place, "copy-link", {
+        open: vi.fn(),
+        uploadHere: vi.fn(),
+        access: vi.fn(),
+      }),
+    );
+    expect(copyLink).toHaveBeenCalledWith(
+      expect.stringMatching(/\/documents\?folder=f-rush$/),
     );
   });
 

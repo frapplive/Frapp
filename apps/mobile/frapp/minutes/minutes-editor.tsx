@@ -9,6 +9,7 @@ import {
   type MinutesEditor,
 } from "@repo/hooks/minutes-editor";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { useMovePage, useStillHere } from "@repo/hooks/still-here";
 import {
   MEETING_COPY,
   MINUTES_PAGE_EDITOR_COPY,
@@ -26,7 +27,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast, toast } from "@repo/ui/phone/toast";
-import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { LinkMeeting } from "./link-meeting";
 import { MinutesBars } from "./minutes-bars";
 import { useMinutesMenu } from "./minutes-menu";
@@ -43,9 +44,9 @@ import { MinutesWriting } from "./minutes-writing";
  *
  * A draft saves as typing rests and posts from the bar; minutes with no
  * meeting can't post until one is linked. Posted minutes keep Cancel and
- * Save, since an edit there changes what members already read. Leaving asks
- * first only when typing would be lost: posted minutes with changes, or a
- * draft someone else saved over.
+ * Save, since an edit there changes what members already read. Leaving keeps
+ * what was typed in them, and they open on it with "Draft restored"; Cancel
+ * lets it go, so it asks first.
  *
  * Pushed at `/minutes?id=<id>` (`minutesPath`).
  */
@@ -129,9 +130,7 @@ function EditorBody({
 }) {
   const router = useRouter();
   const { meeting, isDraft } = editor;
-  const guard = useUnsavedGuard({
-    changed: editor.dirty && (!isDraft || editor.stale),
-  });
+  const guard = useUnsavedGuard({ changed: editor.unsent });
 
   useMinutesFailureToast(errorToast, editor);
 
@@ -160,16 +159,17 @@ function EditorBody({
   );
   const saveLine = minutesSaveLine(editor) ?? undefined;
 
+  const movePage = useMovePage(useStillHere());
   const post = async () => {
     if (await editor.post()) {
       toast({ line: MINUTES_PAGE_EDITOR_COPY.postedToast });
-      goBack();
+      movePage(goBack);
     }
   };
   const save = async () => {
     if (await editor.save()) {
       toast({ line: MINUTES_PAGE_EDITOR_COPY.savedToast });
-      goBack();
+      movePage(goBack);
     }
   };
 
@@ -211,11 +211,15 @@ function EditorBody({
           ? meeting.event_name
           : SHELL_PLACE_NAMES.calendar,
         onBack: goBack,
-        guard: guard.attempt,
         ...asks,
       }}
     >
       <View style={styles.body}>
+        {editor.restored ? (
+          <AtInset>
+            <DraftRestored onDiscard={editor.revert} />
+          </AtInset>
+        ) : null}
         <MinutesTicket meeting={meeting}>
           {meeting.event_id ? (
             <MinutesProperties

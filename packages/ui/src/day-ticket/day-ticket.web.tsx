@@ -24,13 +24,19 @@ import {
 const uiClass = webLook<DayTicketLook>("day-ticket");
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
 
+/**
+ * Where it is very thin the stub gives its width to the words, as an event's
+ * ticket does (`Ticket`).
+ */
+const STUB_CLASS = "fr:-mr-px fr:@max-ticket-thin/day:w-ticket-stub-small";
+
 /** A meeting as a ticket. What a press does is the caller's, around it. */
 export function DayTicket(props: DayTicketProps) {
   const { day, title, line, points = [], take } = props;
   const { color, tall, corner } = dayTicketPicks(props);
   return (
     <span className={uiClass("frame", {}, "fr:@container/day")}>
-      <span className={uiClass("stub", { color, tall }, "fr:-mr-px")}>
+      <span className={uiClass("stub", { color, tall }, STUB_CLASS)}>
         <span className={uiClass("month")}>{day.month}</span>
         <span className={uiClass("date")}>{day.date}</span>
       </span>
@@ -43,7 +49,13 @@ export function DayTicket(props: DayTicketProps) {
         )}
       >
         <span className={uiClass("words")}>
-          <span className={uiClass("title", { corner }, "fr:line-clamp-2")}>
+          <span
+            className={uiClass(
+              "title",
+              { corner },
+              "fr:line-clamp-2 fr:break-words",
+            )}
+          >
             {title}
           </span>
           {line ? <span className={uiClass("line")}>{line}</span> : null}
@@ -54,7 +66,13 @@ export function DayTicket(props: DayTicketProps) {
                   <span aria-hidden="true" className={uiClass("mark")}>
                     <span className={uiClass("dot")} />
                   </span>
-                  <span className={uiClass("said", {}, "fr:line-clamp-3")}>
+                  <span
+                    className={uiClass(
+                      "said",
+                      {},
+                      "fr:line-clamp-3 fr:break-words",
+                    )}
+                  >
                     {point}
                   </span>
                 </span>
@@ -92,8 +110,8 @@ export function OpenedDay(props: OpenedDayProps<string>) {
     `${WORDS_CLASS} fr:whitespace-pre-wrap`,
   );
   return (
-    <div className={uiClass("sheet")}>
-      <div className={uiClass("side", { color }, "fr:-mr-px")}>
+    <div className={uiClass("sheet", {}, "fr:@container/day")}>
+      <div className={uiClass("side", { color }, STUB_CLASS)}>
         {"mark" in day ? (
           day.mark
         ) : (
@@ -173,6 +191,7 @@ export function PressedMeeting({
   menu = [],
   href,
   replace,
+  current = false,
   pick,
   ...drawn
 }: {
@@ -188,6 +207,8 @@ export function PressedMeeting({
   href?: string;
   /** It takes this page's place, which Back then never comes to again. */
   replace?: boolean;
+  /** What it goes to is open beside it. */
+  current?: boolean;
   pick?: {
     value: string;
     picked: boolean;
@@ -223,7 +244,13 @@ export function PressedMeeting({
           {ticket}
         </CardPress>
       ) : href ? (
-        <CardPress track={track} label={label} href={href} replace={replace}>
+        <CardPress
+          track={track}
+          label={label}
+          ring={current ? "current" : undefined}
+          href={href}
+          replace={replace}
+        >
           {ticket}
         </CardPress>
       ) : (

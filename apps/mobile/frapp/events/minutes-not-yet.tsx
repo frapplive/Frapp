@@ -111,7 +111,6 @@ function MinutesNotYetSlot({
   onUnsavedNotes?: (unsaved: boolean) => void;
   onRecord?: (minutes: Promise<string | null>) => void;
 }) {
-  const router = useRouter();
   switch (state.status) {
     case "hidden":
       return null;
@@ -131,23 +130,6 @@ function MinutesNotYetSlot({
       );
     case "ask":
       return <AskRow state={state} />;
-    case "draft":
-      return (
-        <Group>
-          <Row
-            title={MINUTES_NOT_YET_COPY.heading}
-            meta={MINUTES_NOT_YET_COPY.draftRow}
-            onOpen={() => router.push(minutesPath(state.meetingId))}
-            trailing={
-              <Button
-                size="small"
-                label={MINUTES_NOT_YET_COPY.open}
-                onPress={() => router.push(minutesPath(state.meetingId))}
-              />
-            }
-          />
-        </Group>
-      );
     case "drafting":
       return <DraftingCard />;
     case "start":

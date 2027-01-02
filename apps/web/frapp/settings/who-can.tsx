@@ -7,9 +7,12 @@ import {
   WHO_CAN_WORDS,
   permissionToggleFailed,
   useWhoCan,
-  type WhoCanRow,
 } from "@repo/hooks";
-import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
+import {
+  WHO_CAN_FOOTNOTE,
+  WHO_CAN_ROLES_FOOTNOTE,
+  type PermissionDefinition,
+} from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
 import { Picker } from "@repo/ui/web/picker";
@@ -53,7 +56,7 @@ export function WhoCanGroup({
   onOpen,
 }: {
   moduleKey: string;
-  onOpen: (row: WhoCanRow) => void;
+  onOpen: (permission: string) => void;
 }) {
   const whoCan = useWhoCanHere();
   const rows = whoCan.rowsFor(moduleKey);
@@ -69,7 +72,7 @@ export function WhoCanGroup({
             <Row
               key={row.permission}
               title={row.label}
-              onOpen={() => onOpen(row)}
+              onOpen={() => onOpen(row.permission)}
               value={row.value}
             />
           ))}
@@ -86,7 +89,11 @@ export function WhoCanGroup({
  * Add a role. Saved the moment a switch flips; what the rank rules (#4071)
  * would refuse is held, with the reason.
  */
-export function PermissionView({ row }: { row: WhoCanRow }) {
+export function PermissionView({
+  permission: { permission, description },
+}: {
+  permission: PermissionDefinition;
+}) {
   const whoCan = useWhoCanHere();
   if (whoCan.failed) {
     return <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />;
@@ -101,12 +108,10 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
       </Skeleton>
     );
   }
-  const view = whoCan.viewOf(row.permission);
+  const view = whoCan.viewOf(permission);
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {row.description}
-      </p>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">{description}</p>
       <TwoColumns
         first={
           <section className="fr:flex fr:flex-col fr:gap-1">

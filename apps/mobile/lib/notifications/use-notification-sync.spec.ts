@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   viewerId: "user-1" as string | null,
   signedIn: true,
   pathname: "/",
+  params: {} as Record<string, string>,
   appState: "active",
   appStateListeners: new Set<() => void>(),
   supabase: { id: "client" } as { id: string } | null,
@@ -28,7 +29,10 @@ vi.mock("react-native", () => ({
     },
   },
 }));
-vi.mock("expo-router", () => ({ usePathname: () => state.pathname }));
+vi.mock("expo-router", () => ({
+  usePathname: () => state.pathname,
+  useGlobalSearchParams: () => state.params,
+}));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => state.queryClient,
 }));
@@ -36,11 +40,12 @@ vi.mock("@repo/hooks", () => ({
   invalidateNotificationLists: (client: unknown, options: unknown) =>
     state.invalidate(client, options),
   useMarkNotificationScreensSeen: (
-    screens: readonly string[],
+    screens: unknown,
     options: { enabled?: boolean },
   ) => state.seen(screens, options),
   useReportQueueFollowsNotices: () => state.reports(),
   useViewerUserId: () => state.viewerId,
+  useWithItsMinutes: (shown: unknown) => shown,
 }));
 vi.mock("@repo/chat-core/topic-attach", () => ({
   attachTopicChannel: (...args: unknown[]) => {
@@ -59,6 +64,7 @@ beforeEach(() => {
   state.viewerId = "user-1";
   state.signedIn = true;
   state.pathname = "/";
+  state.params = {};
   state.appState = "active";
   state.appStateListeners.clear();
   state.attach.mockClear();
@@ -84,12 +90,14 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 
     const handlers: Array<() => void> = [];
     const channel = {
-      on: vi.fn((kind: string, filter: { event: string }, handler: () => void) => {
-        expect(kind).toBe("broadcast");
-        expect(filter).toEqual({ event: "change" });
-        handlers.push(handler);
-        return channel;
-      }),
+      on: vi.fn(
+        (kind: string, filter: { event: string }, handler: () => void) => {
+          expect(kind).toBe("broadcast");
+          expect(filter).toEqual({ event: "change" });
+          handlers.push(handler);
+          return channel;
+        },
+      ),
     };
     (configure as (c: typeof channel) => unknown)(channel);
     handlers[0]!();
@@ -108,7 +116,9 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 
   it("joins nothing until a member is known, and leaves the topic on sign-out", () => {
     state.viewerId = null;
-    const { rerender, unmount } = renderHook(() => useNotificationSyncRuntime());
+    const { rerender, unmount } = renderHook(() =>
+      useNotificationSyncRuntime(),
+    );
     expect(state.attach).not.toHaveBeenCalled();
 
     state.viewerId = "user-1";
@@ -137,35 +147,43 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 describe("useNotificationSyncRuntime: seen on screen (#3929)", () => {
   it("reads the notices about the open screen while the app is in front", () => {
     state.pathname = "/task";
+    state.params = { id: "t1" };
     renderHook(() => useNotificationSyncRuntime());
 
-    expect(state.seen).toHaveBeenLastCalledWith(["tasks"], {
-      enabled: true,
-    });
+    expect(state.seen).toHaveBeenLastCalledWith(
+      { to: "task", id: "t1" },
+      { enabled: true },
+    );
   });
 
   it("stops while the app is in the background, and resumes in front", () => {
-    state.pathname = "/event";
+    state.pathname = "/calendar";
     renderHook(() => useNotificationSyncRuntime());
 
     act(() => {
       state.appState = "background";
       for (const listener of state.appStateListeners) listener();
     });
-    expect(state.seen).toHaveBeenLastCalledWith(["events"], { enabled: false });
+    expect(state.seen).toHaveBeenLastCalledWith(["events", "tasks"], {
+      enabled: false,
+    });
 
     act(() => {
       state.appState = "active";
       for (const listener of state.appStateListeners) listener();
     });
-    expect(state.seen).toHaveBeenLastCalledWith(["events"], { enabled: true });
+    expect(state.seen).toHaveBeenLastCalledWith(["events", "tasks"], {
+      enabled: true,
+    });
   });
 
   it("reads nothing while signed out", () => {
     state.signedIn = false;
-    state.pathname = "/event";
+    state.pathname = "/calendar";
     renderHook(() => useNotificationSyncRuntime());
 
-    expect(state.seen).toHaveBeenLastCalledWith(["events"], { enabled: false });
+    expect(state.seen).toHaveBeenLastCalledWith(["events", "tasks"], {
+      enabled: false,
+    });
   });
 });

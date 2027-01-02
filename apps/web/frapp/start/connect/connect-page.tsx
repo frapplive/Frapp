@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
 import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
@@ -20,7 +19,11 @@ import { Stage, useAround } from "../stage";
 import { Document, Later, Says, SmallPrint, TermsLine } from "../words";
 import { YourMark } from "../your-mark";
 import { type Connect, useConnect } from "./use-connect";
-import { useRouter } from "@repo/ui/web/page-move";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 
 /** What Supabase Auth's OAuth server calls the question it sends here. */
 const REQUEST_PARAM = "authorization_id";

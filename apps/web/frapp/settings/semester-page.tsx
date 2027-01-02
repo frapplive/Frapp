@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   SEMESTER_PAGE_WORDS,
   useSemesterArchives,
@@ -34,6 +33,8 @@ import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
+import { LevelBack } from "./level-back";
+import { useLevels } from "./use-levels";
 
 /**
  * Settings › Semester: since when this one runs, with the button that ends
@@ -54,7 +55,7 @@ import { TwoColumns } from "../ui/two-columns";
  */
 export function SemesterPage({
   context,
-  view: opened,
+  view,
 }: {
   context: SettingsPagesContext;
   view?: SettingsPageView;
@@ -64,18 +65,15 @@ export function SemesterPage({
   const chatOnly = useChatOnly();
   const canStart =
     !chatOnly && canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
-  // A search or a link lands on the new page; a viewer who can't start one
-  // gets the Semester page, as today's does.
-  const [view, setView] = useState<"page" | "new">(
-    opened === "new-semester" ? "new" : "page",
-  );
+  // A link to the form lands on the page for a viewer who can't start one.
+  const levels = useLevels();
   const archives = useSemesterArchives();
-  if (view === "new" && canStart) {
+  if (view === "new-semester" && canStart) {
     return (
       <NewSemester
         archives={archives}
         canPromote={can("roles:manage", permissions)}
-        onBack={() => setView("page")}
+        onBack={() => levels.back()}
       />
     );
   }
@@ -83,7 +81,7 @@ export function SemesterPage({
     <SemesterOverview
       archives={archives}
       canStart={canStart}
-      onStart={() => setView("new")}
+      onStart={() => levels.open("new-semester")}
     />
   );
 }
@@ -211,7 +209,7 @@ function NewSemester({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton label={COPY.title} symbol="back" onClick={onBack} />
+        <LevelBack to={COPY.title} onBack={onBack} />
       </div>
       <SectionHeader title={COPY.newTitle} />
       <Plate

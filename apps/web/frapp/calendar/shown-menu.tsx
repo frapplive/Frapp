@@ -9,13 +9,10 @@ import {
   type CalendarScope,
 } from "@repo/hooks";
 import { cn } from "../ui/cn";
-import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { KindTile } from "@repo/ui/web/kind-tile";
 import { PickerList } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
-import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
-import { RowArrow } from "@repo/ui/web/row";
 import { ShownWord } from "@repo/ui/web/view-word";
 
 const SCOPES = [
@@ -34,14 +31,7 @@ const ROW_CLASS =
  * the days, so the list says what the dots mean as well as hiding them. Whose
  * closes it; the rest stay for another.
  */
-export function ShownMenu({
-  data,
-  onTasks,
-}: {
-  data: CalendarData;
-  /** To the Tasks page. */
-  onTasks: () => void;
-}) {
+export function ShownMenu({ data }: { data: CalendarData }) {
   const [open, setOpen] = useState(false);
   const { picks, setPicks } = data;
   const shown = calendarShown(picks);
@@ -95,25 +85,6 @@ export function ShownMenu({
           ))}
         </div>
       </section>
-      <button
-        type="button"
-        {...pressAttributes("Calendar to Tasks")}
-        onClick={() => {
-          setOpen(false);
-          onTasks();
-        }}
-        className={cn(
-          ROW_CLASS,
-          RULED_CLASS,
-          "fr:cursor-pointer fr:bg-transparent fr:font-sans fr:hover:bg-fill-hover",
-          FOCUS_INSIDE_CLASS,
-        )}
-      >
-        <span className="fr:flex-1 fr:text-left">
-          {CALENDAR_WORDS.goToTasks}
-        </span>
-        <RowArrow />
-      </button>
     </Popover>
   );
 }

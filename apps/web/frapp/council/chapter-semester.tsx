@@ -10,13 +10,20 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { councilEventWebHref } from "@repo/validation";
 
-/** What a chapter was asked to send this semester, and whether it did. */
+/**
+ * What a chapter was asked to send this semester, and whether it did. Each
+ * event opens.
+ */
 export function ChapterSemester({
   detail,
+  at,
   counted = false,
 }: {
   detail: Pick<CouncilEventChapterDetail, "semester">;
+  /** The event it is read from, which has nowhere to go. */
+  at?: string;
   /** Says how many were full, where nothing else on the page does. */
   counted?: boolean;
 }) {
@@ -42,6 +49,8 @@ export function ChapterSemester({
               size="compact"
               title={event.name}
               meta={councilEventDay(event.starts_at, now)}
+              track="Open council event"
+              href={event.id === at ? undefined : councilEventWebHref(event.id)}
               trailing={
                 <span className="fr:flex fr:items-center fr:gap-3 fr:text-label fr:whitespace-nowrap fr:tabular-nums">
                   {councilCount(event)}

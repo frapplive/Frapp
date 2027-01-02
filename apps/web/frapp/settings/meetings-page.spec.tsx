@@ -79,11 +79,12 @@ describe("Settings › Chapter › Meetings", () => {
     toast.mockReset();
   });
 
-  it("counts the sections under Rules, then Permissions", () => {
+  it("has the sections' switches on the page itself, then Permissions", () => {
     render(<MeetingsPage />);
-    expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
-    expect(screen.getByText("Sections in the minutes")).toBeInTheDocument();
-    expect(screen.getByText("6 of 12")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Sections in the minutes" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("switch").length).toBeGreaterThan(2);
     expect(screen.getByText("Permissions")).toBeInTheDocument();
   });
 
@@ -94,7 +95,7 @@ describe("Settings › Chapter › Meetings", () => {
   });
 
   it("flips a section and saves the template in its order", async () => {
-    render(<MeetingsPage view="sections" />);
+    render(<MeetingsPage />);
     expect(screen.getAllByText("Always on").length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole("switch", { name: "Decisions" }));
     // The always-shown sections go with it, as today's page sends them.
@@ -105,7 +106,7 @@ describe("Settings › Chapter › Meetings", () => {
 
   it("says a failed save", async () => {
     state.set.mockRejectedValue(new Error("boom"));
-    render(<MeetingsPage view="sections" />);
+    render(<MeetingsPage />);
     await userEvent.click(screen.getByRole("switch", { name: "Decisions" }));
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -116,7 +117,7 @@ describe("Settings › Chapter › Meetings", () => {
 
   it("shows the switches as facts with a lock for a role that can't change them", () => {
     state.permissions = ["members:view", "chapter-config:view"];
-    render(<MeetingsPage view="sections" />);
+    render(<MeetingsPage />);
     // Facts, never greyed switches or a sentence under them.
     expect(screen.queryByRole("switch", { name: "Decisions" })).toBeNull();
     const locks = screen.getAllByRole("button", {
@@ -132,7 +133,7 @@ describe("Settings › Chapter › Meetings", () => {
   it("says a failed read with a retry", () => {
     state.sections = null;
     state.failed = true;
-    render(<MeetingsPage view="sections" />);
+    render(<MeetingsPage />);
     expect(
       screen.getByText("Couldn't load the minutes sections."),
     ).toBeInTheDocument();

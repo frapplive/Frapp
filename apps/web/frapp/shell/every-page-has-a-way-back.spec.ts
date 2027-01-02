@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { routePages } from "@/frapp/shell/route-pages";
-import { CHAT_PATH, SHELL_PAGES } from "@/frapp/shell/pages";
+import { recordAt } from "@/frapp/shell/opens-as";
+import { SHELL_PAGES } from "@/frapp/shell/pages";
 
 /**
  * Every page has a way back and the sidebar says where you are (Paul
@@ -10,8 +11,9 @@ import { CHAT_PATH, SHELL_PAGES } from "@/frapp/shell/pages";
  * walked against the shell's own table, `SHELL_PAGES` (`frapp/shell/pages.ts`,
  * Stage 1.4, #6447): the current shell's title table and nav config are not
  * theirs to lean on (`spec/ui/cutover.md` § The fence). Every new page is in
- * that table with its name, the sidebar row it lights and whether it closes,
- * and the page's file must draw through the table, so a page can't land unseen,
+ * that table with its name and the sidebar row it lights, or opens over the
+ * page that lights one (`opens-as.ts`), whose way back the shell draws; and
+ * the page's file must draw through the table, so a page can't land unseen,
  * the way the meeting's minutes page did.
  *
  * A page that is not a page of the app is named here instead, with why.
@@ -22,16 +24,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "system's workbench, kept past the flip, not a member's page: nothing " +
     "in the app leads to it, so it has no close to draw and lights no " +
     "sidebar row.",
-  // The minutes addresses (3B12, #7290): each reads the minutes and
-  // replaces itself with their meeting's page in Calendar (which lights its
-  // row and closes), the editor for a draft, or Resources' Minutes view. It
-  // draws a skeleton for that moment and is never a page a member stays on.
-  "/meetings/[id]":
-    "Resolves /meetings/<id> to the minutes' event page, then replaces itself.",
-  "/meetings/[id]/notes":
-    "Resolves /meetings/<id>/notes to the event page, then replaces itself.",
-  "/meetings/[id]/transcript":
-    "Resolves /meetings/<id>/transcript to the transcript's page, then replaces itself.",
+  // The minutes addresses (#7290): records, which open over whatever page
+  // they were pressed on (`opens-as.ts`) and close to it. They light no row
+  // of their own, and draw their own way out.
+  "/meetings/[id]": "Minutes, closed to what they were opened from.",
+  "/meetings/[id]/notes": "An old link to the same minutes.",
+  "/meetings/[id]/transcript": "Their transcript, which goes back to them.",
   // Recruitment's public pages (3G9, #7422): a prospect's, with no account,
   // so they sit outside the shell (`app/(frapp)/(public)/layout.tsx`) and
   // have no sidebar to light or app to close back to.
@@ -92,6 +90,13 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "The desktop app's sign-in hand-off in the browser, with no shell around it.",
 };
 
+/** The places that light no row of `ShellRowId`'s, with why. */
+const UNLIT: Readonly<Record<string, string>> = {
+  "/chat": "Its channel is lit, in the sidebar's own list.",
+  "/suggestions": "Opened from your own menu, beside the sidebar.",
+  "/setup": "First steps' own row, which goes once they are done.",
+};
+
 const NEW_TREE = routePages();
 const NEW_TREE_ROUTES = NEW_TREE.map((page) => page.route);
 const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
@@ -114,21 +119,22 @@ describe("every new-tree page is in the new shell's table", () => {
     expect(
       page,
       `${route} is a new-tree page the shell's table doesn't name. Add it to ` +
-        "SHELL_PAGES (frapp/shell/pages.ts) with its title, the sidebar row " +
-        "it lights and whether it closes.",
+        "SHELL_PAGES (frapp/shell/pages.ts) with its title and the sidebar " +
+        "row it lights.",
     ).toBeDefined();
     expect(page?.title.trim()).not.toBe("");
   });
 
   it.each(NEW_TREE_PAGES)(
-    "%s closes, lights a sidebar row, or is the shell's own first page",
+    "%s lights a sidebar row, or opens over the page that lights one",
     (route) => {
       const page = SHELL_PAGES.find((entry) => entry.path === route);
-      // A page a member can't close and that lights nothing gives no sign
-      // of where they are or how to leave. Chat is the one exception: it is
-      // what every close goes back to, and its own channel is lit.
       expect(
-        Boolean(page?.closes) || Boolean(page?.row) || page?.path === CHAT_PATH,
+        Boolean(page?.row) ||
+          recordAt(route) !== null ||
+          Object.hasOwn(UNLIT, route),
+        `${route} lights nothing and opens over nothing, so a member sees no ` +
+          "sign of where they are or how to leave.",
       ).toBe(true);
     },
   );
@@ -136,9 +142,8 @@ describe("every new-tree page is in the new shell's table", () => {
   it.each(NEW_TREE_PAGES)(
     "%s draws its header from the table, by its own address",
     (route) => {
-      // The header (the title, and the close where the page closes) is
-      // drawn from the table by the page's own header, by its address: the
-      // file names the address it is served at and reads the table.
+      // The page's own header draws its title from the table, by its address:
+      // the file names the address it is served at and reads the table.
       const source = newTreePageSource(route);
       expect(source).toContain(`"${route}"`);
       expect(source).toMatch(/shellPage\(/);

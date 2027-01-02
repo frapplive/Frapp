@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   type FindFlow,
   type FindStep,
@@ -30,7 +29,7 @@ import { AnotherSignIn, Kinds, LinkField, TypedField } from "./asks";
 import { Invites, RelayCard } from "./cards";
 import { placeInThisTab } from "./kept-place";
 import { Search } from "./search";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const WAITS = { typing: timing.searchDebounce, slow: timing.searchSlow };
 

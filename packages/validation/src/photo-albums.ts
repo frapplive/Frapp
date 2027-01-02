@@ -147,6 +147,11 @@ export function searchAlbumsLabel(count: number): string {
   return `Search ${count} ${count === 1 ? "album" : "albums"}`;
 }
 
+/** Said once a run of photos is in its album, to someone not looking at it. */
+export function addedPhotosLine(count: number): string {
+  return `Added ${photoCountLabel(count)}`;
+}
+
 /** The "Add N photos" button once some are picked, else "Add photos". */
 export function addPickedPhotosLabel(count: number): string {
   return count > 0 ? `Add ${photoCountLabel(count)}` : PHOTOS_COPY.addPhotos;

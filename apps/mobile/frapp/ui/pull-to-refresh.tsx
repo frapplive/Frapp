@@ -1,6 +1,7 @@
 import { cancelUnloadedReads } from "@repo/hooks";
+import { useStillHere } from "@repo/hooks/still-here";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { RefreshControl, type RefreshControlProps } from "react-native";
 import { color } from "@repo/theme/phone";
 
@@ -45,13 +46,7 @@ function usePull(refresh: () => Promise<unknown>): {
   onRefresh: () => void;
 } {
   const [refreshing, setRefreshing] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useStillHere();
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void refresh()
@@ -59,7 +54,7 @@ function usePull(refresh: () => Promise<unknown>): {
       .finally(() => {
         if (mounted.current) setRefreshing(false);
       });
-  }, [refresh]);
+  }, [refresh, mounted]);
   return { refreshing, onRefresh };
 }
 

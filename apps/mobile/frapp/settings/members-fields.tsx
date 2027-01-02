@@ -50,7 +50,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
-import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { color } from "@repo/theme/phone";
 import {
   OpenName,
@@ -431,26 +431,43 @@ function OptionsList({
 /**
  * "Add a field" (web's `NewField`): the field's screen, empty, until "Add
  * field" makes it, which then opens the field in its place. Add field says
- * what is missing while it can't be pressed; Cancel with something typed
- * asks first.
+ * what is missing while it can't be pressed. Going back keeps what was put in
+ * for the next time; Cancel asks first, then lets it go.
  */
 function NewFieldScreen() {
   const router = useRouter();
   const order = useMemberFieldOrder(() => undefined);
   const refuseOffline = useRefuseOffline();
-  const { draft, set, setType, missing, changed, pending, submit } =
-    useNewMemberField({
-      existing: order.read.data ?? [],
-      errorToast,
-      refuseOffline,
-      onCreated: (id) => router.replace(fieldRoute(id)),
-      onUnnamed: () => router.back(),
-    });
+  const {
+    draft,
+    set,
+    setType,
+    missing,
+    changed,
+    pending,
+    restored,
+    discard,
+    submit,
+  } = useNewMemberField({
+    existing: order.read.data ?? [],
+    errorToast,
+    refuseOffline,
+    onCreated: (id) => router.replace(fieldRoute(id)),
+    onUnnamed: () => router.back(),
+  });
   const guard = useUnsavedGuard({ changed });
   return (
     <Screen
       bar={{
-        onCancel: () => guard.attempt(() => router.back()),
+        onCancel: () => {
+          // Once it is sent there is nothing to let go.
+          if (pending) router.back();
+          else
+            guard.attempt(() => {
+              discard();
+              router.back();
+            });
+        },
         main: {
           label: MEMBER_FIELDS_COPY.createField,
           unmet: missing,
@@ -461,6 +478,9 @@ function NewFieldScreen() {
       header={<Header title={MEMBER_FIELDS_COPY.addField} />}
     >
       <AtInset style={styles.groups}>
+        {restored ? (
+          <DraftRestored onDiscard={discard} disabled={pending} />
+        ) : null}
         <Field label={MEMBER_FIELDS_COPY.name}>
           <TextField
             autoFocus

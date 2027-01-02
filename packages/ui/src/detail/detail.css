@@ -31,6 +31,18 @@
     width: 100%;
     align-items: flex-start;
   }
+  .ui-detail-said {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-said {
+    flex-shrink: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--fr-spacing-1_5);
+  }
   .ui-detail-words {
     margin: 0;
     flex-shrink: 0;

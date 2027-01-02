@@ -13,7 +13,7 @@ import {
   type SetupLineKey,
 } from "@repo/validation";
 import { DoneMark } from "@repo/ui/web/done-mark";
-import { EmojiText } from "@repo/ui/web/emoji";
+import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressSteps } from "@repo/ui/web/progress";
@@ -22,15 +22,16 @@ import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
+import { uploadPath } from "../resources/resource-paths";
 import { useHideSetupEntry } from "./setup-row";
 import { useRouter } from "@repo/ui/web/page-move";
 
-/** The real page each line's work is done on. */
+/** What each line opens: the page or the form its work is done in. */
 const OPENS: Readonly<Record<SetupLineKey, string>> = {
   members: newIntentPath(PLACE_PATHS.directory),
   roles: settingsPagePath(settingsPageById("roles")),
   event: newIntentPath(PLACE_PATHS.calendar),
-  document: newIntentPath(PLACE_PATHS.resources),
+  document: uploadPath(null),
   "council-chapters": PAGE_PATHS.chapters,
   "council-officers": newIntentPath(PLACE_PATHS.directory),
   "council-season": PAGE_PATHS.councilRecruitment,
@@ -41,8 +42,8 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
 /**
  * First steps (#6563, as drawn 12-21), opened from its row over the
  * channels: how far along the chapter is, and a line for each thing this
- * officer can do. Nothing is set up here: a line opens the page that does
- * it, and ticks from the chapter's own data. The phone's is
+ * officer can do. Nothing is set up here: a line opens what does it, over
+ * this page where it can, and ticks from the chapter's own data. The phone's is
  * `setup/setup-screen.tsx`.
  */
 export function SetupPage() {
@@ -56,22 +57,11 @@ export function SetupPage() {
   }, [gone, router]);
   return (
     <Pane>
-      <PaneHeader
-        title={setup.title}
-        titleHidden
-        more={[hide]}
-        onClose={() => router.push(CHAT_PATH)}
-      />
+      <PaneHeader title={setup.title} titleHidden more={[hide]} />
       <PaneBody>
         <div className="fr:mx-auto fr:flex fr:w-full fr:max-w-pane-narrow fr:flex-col fr:gap-4">
           <div className="fr:flex fr:flex-col fr:gap-1">
-            {/* The header names the page to a screen reader. */}
-            <p
-              aria-hidden="true"
-              className="fr:m-0 fr:text-display fr:text-text"
-            >
-              <EmojiText text={setup.title} />
-            </p>
+            <PageName title={setup.title} />
             {setup.list ? (
               <>
                 <p className="fr:m-0 fr:mb-2 fr:text-meta fr:text-text-muted">

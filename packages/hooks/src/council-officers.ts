@@ -26,13 +26,10 @@ type Chapter = CouncilChapterOfficers["chapter"];
 
 /** The two lists on a council's Chapters page. */
 export type CouncilChaptersList = "chapters" | "officers";
-export const COUNCIL_CHAPTERS_LISTS: readonly {
-  value: CouncilChaptersList;
-  label: string;
-}[] = [
+export const COUNCIL_CHAPTERS_LISTS = [
   { value: "chapters", label: WORDS.chapters },
   { value: "officers", label: WORDS.officers },
-];
+] as const satisfies readonly { value: CouncilChaptersList; label: string }[];
 
 /** One officer, as their row shows them. */
 export interface CouncilOfficerRow {
@@ -40,7 +37,9 @@ export interface CouncilOfficerRow {
   userId: string;
   chapter: Chapter;
   name: string;
-  /** "Alpha Beta · Recruitment Chair", the role in the chapter's own words. */
+  /** Their role, in the chapter's own words. */
+  title: string;
+  /** "Alpha Beta · Recruitment Chair". */
   meta: string;
   /** The address, or why there is none. */
   email: string;
@@ -108,6 +107,7 @@ export function officersOfJob(
         userId: person.user_id,
         chapter,
         name: person.name,
+        title: person.title,
         meta: `${chapter.name} · ${person.title}`,
         ...officerEmail(person),
       });

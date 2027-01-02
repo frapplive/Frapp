@@ -33,7 +33,6 @@ export type RowAction =
   | "cancel_upload"
   | "delete"
   | "open_settings"
-  | "open_other"
   | "stop_transcribing"
   // The page's own (`recorder-page.ts`): asks again for a draft that failed.
   | "draft";
@@ -179,11 +178,7 @@ export function recordingRowView(
 ): RecordingRowView {
   const copy = copyOf(options);
   if (local.phase !== "idle" && local.subject.meetingId !== meetingId) {
-    return {
-      ...base,
-      text: copy.elsewhere(local.subject.eventName),
-      actions: [{ label: copy.openElsewhere, does: "open_other" }],
-    };
+    return { ...base, text: copy.elsewhere(local.subject.eventName) };
   }
 
   switch (local.phase) {

@@ -22,6 +22,11 @@ import {
   type BackworkFile,
   type BackworkRead,
 } from "@repo/hooks/backwork-batch";
+import {
+  PaneFrameContext,
+  type OwnPanePlace,
+  type PaneFrame,
+} from "../../ui/pane-frame";
 import { BackworkUploadPage } from "./backwork-upload-page";
 
 /**
@@ -36,7 +41,8 @@ const state = vi.hoisted(() => ({
   permissions: ["backwork:upload"] as string[] | undefined,
   permissionsFailed: false,
   hold: null as string | null,
-  wide: true,
+  /** Where the list of files stands. */
+  files: "beside" as OwnPanePlace,
   batch: null as unknown,
   device: null as unknown,
   toast: vi.fn(),
@@ -68,19 +74,15 @@ vi.mock("next/navigation", () => ({
     ),
 }));
 const address = vi.hoisted(() => ({
-  pushAddress: vi.fn((changes: Record<string, string | null>) =>
-    go.set(changes),
-  ),
-  replaceAddress: vi.fn((changes: Record<string, string | null>) =>
-    go.set(changes),
-  ),
-  closeAddress: vi.fn((names: string[]) =>
+  push: vi.fn((changes: Record<string, string | null>) => go.set(changes)),
+  replace: vi.fn((changes: Record<string, string | null>) => go.set(changes)),
+  close: vi.fn((names: string[]) =>
     go.set(Object.fromEntries(names.map((name) => [name, null]))),
   ),
 }));
-vi.mock("@/lib/address/address", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/address/address")>()),
-  ...address,
+vi.mock("../../shell/use-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../shell/use-address")>()),
+  useAddress: () => address,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -100,18 +102,15 @@ vi.mock("@/lib/stores/chapter-store", () => ({
     pick({ activeChapterId: "c1" }),
 }));
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u1" }));
-vi.mock("../../shell/place-address", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../shell/place-address")>()),
-  useOpenedOver: () => null,
-}));
 vi.mock("../../shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: state.permissions, enabledModules: {} },
     places: new Set(),
   }),
 }));
-vi.mock("../../shell/use-window-form", () => ({
-  useWindowForm: () => (state.wide ? "wide" : "rail"),
+vi.mock("../../ui/pane-frame", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ui/pane-frame")>()),
+  useOwnPane: () => state.files,
 }));
 vi.mock("../../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
@@ -181,7 +180,7 @@ beforeEach(() => {
   state.permissions = ["backwork:upload"];
   state.permissionsFailed = false;
   state.hold = null;
-  state.wide = true;
+  state.files = "beside";
   drafts = [];
   vi.clearAllMocks();
   calls = {
@@ -254,7 +253,7 @@ afterEach(() => {
 });
 
 const published = vi.fn();
-function draw() {
+function draw(frame: PaneFrame | null = null) {
   const ok = { response: new Response(null, { status: 200 }) };
   const client = {
     GET: async (path: string) => ({
@@ -276,7 +275,9 @@ function draw() {
       }
     >
       <FrappClientProvider client={client} chapterId="c1">
-        <BackworkUploadPage />
+        <PaneFrameContext value={frame}>
+          <BackworkUploadPage />
+        </PaneFrameContext>
       </FrappClientProvider>
     </QueryClientProvider>,
   );
@@ -555,7 +556,7 @@ it("sorts once Frapp Intelligence is allowed", async () => {
 });
 
 it("in a narrow window shows the list, and a file over it", async () => {
-  state.wide = false;
+  state.files = "over";
   drafts = [
     draft("Exam 1", { assignment_type: "Notes" }),
     draft("Exam 2", { assignment_type: "Notes" }),
@@ -565,13 +566,29 @@ it("in a narrow window shows the list, and a file over it", async () => {
   expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
   await userEvent.click(open);
   expect(title()).toHaveValue("Exam 1");
-  expect(address.pushAddress).toHaveBeenCalledWith({ file: "Exam 1" });
+  expect(address.push).toHaveBeenCalledWith({ file: "Exam 1" });
   // The list that says it for all isn't in sight.
   screen.getByRole("button", { name: /^Term/ });
   await userEvent.click(screen.getByRole("button", { name: "Next file" }));
   expect(title()).toHaveValue("Exam 2");
   // One press back is the list again, however many were stepped through.
-  expect(address.replaceAddress).toHaveBeenCalledWith({ file: "Exam 2" });
+  expect(address.replace).toHaveBeenCalledWith({ file: "Exam 2" });
   await userEvent.click(screen.getByRole("button", { name: /2 files/ }));
   expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+});
+
+it("gives its files' place to what is opened over the page, and the arrow keys with it", async () => {
+  state.files = "hidden";
+  drafts = [
+    draft("Exam 1", { assignment_type: "Notes" }),
+    draft("Exam 2", { assignment_type: "Notes" }),
+  ];
+  draw({ spot: "middle", top: false } as PaneFrame);
+  await waitFor(() => expect(title()).toHaveValue("Exam 1"));
+  expect(screen.queryByRole("region", { name: /files$/ })).toBeNull();
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  expect(title()).toHaveValue("Exam 1");
+  // The header's own still step through them.
+  await userEvent.click(screen.getByRole("button", { name: "Next file" }));
+  expect(title()).toHaveValue("Exam 2");
 });

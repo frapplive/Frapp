@@ -458,12 +458,15 @@ export function useAskTaskCard({ suggestion, card }: CardInput) {
 const POINT_CHOICES = ["0", "5", "10", "25"] as const;
 const OTHER_POINTS = "other";
 
+/** Points picked or typed over an event's card (#5148), which Edit opens with. */
+export const useAskEventPoints = (suggestionId: string) =>
+  useAskCardKept(suggestionId, "eventPoints", "");
+
 /** Make an event (`suggestion.new_event`). */
 export function useAskEventCard({ suggestion, card }: CardInput) {
   const words = usePointWords();
   const event = suggestion.new_event!;
-  // Points picked or typed over the card (#5148), carried into Edit.
-  const [points, setPoints] = useAskCardKept(suggestion.id, "eventPoints", "");
+  const [points, setPoints] = useAskEventPoints(suggestion.id);
   const [typing, setTyping] = useAskCardKept(
     suggestion.id,
     "eventPointsTyped",

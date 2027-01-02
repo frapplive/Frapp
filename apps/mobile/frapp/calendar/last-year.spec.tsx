@@ -159,7 +159,10 @@ describe("This time last year on the phone (#7811)", () => {
     expect(screenText(tree!)).toContain("New event");
     const props = state.eventScreen.mock.calls.at(-1)![0] as {
       onCreated: (id: string | null) => void;
+      settle: (id: string | null) => void;
     };
+    act(() => props.settle("ev-new"));
+    expect(onMade).not.toHaveBeenCalled();
     act(() => props.onCreated("ev-new"));
     expect(state.made).toHaveBeenCalledWith("ev-new");
     expect(onMade).toHaveBeenCalledWith("ev-new");
@@ -182,5 +185,31 @@ describe("This time last year on the phone (#7811)", () => {
       expect.objectContaining({ line: "That suggestion was already decided." }),
     ]);
     expect(onLeave).toHaveBeenCalled();
+  });
+
+  it("says someone else decided it, and leaves the form open with what was typed", async () => {
+    const onLeave = vi.fn();
+    const screen = () => (
+      <FrappUi>
+        <LastYearEventScreen
+          suggestionId="ly-event"
+          onLeave={onLeave}
+          onMade={vi.fn()}
+        />
+      </FrappUi>
+    );
+    const ready = { status: "ready", template: {}, made: state.made };
+    state.form = { ...ready, decided: null };
+    await act(async () => {
+      tree = create(screen());
+    });
+    expect(state.toasts).toEqual([]);
+    state.form = { ...ready, decided: "elsewhere" };
+    await act(async () => tree!.update(screen()));
+    expect(state.toasts).toEqual([
+      expect.objectContaining({ line: "That suggestion was already decided." }),
+    ]);
+    expect(screenText(tree!)).toContain("New event");
+    expect(onLeave).not.toHaveBeenCalled();
   });
 });

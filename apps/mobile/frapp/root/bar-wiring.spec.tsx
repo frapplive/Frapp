@@ -91,7 +91,10 @@ describe("the bar over the app's screens", () => {
               <NavigationContext key={name} value={navigation as never}>
                 {layout({
                   route: { name },
-                  navigation: { addListener: () => () => {} },
+                  navigation: {
+                    isFocused: () => true,
+                    addListener: () => () => {},
+                  },
                   children: screen,
                 })}
               </NavigationContext>

@@ -1,11 +1,4 @@
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   onlineManager,
@@ -38,6 +31,7 @@ import {
   MESSAGES_PAGE_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
+import { inShell } from "@/tests/in-shell";
 import { RequestPane } from "./request-pane";
 
 /** One request open, over an API that answers at the wire. */
@@ -56,6 +50,10 @@ const page = vi.hoisted(() => ({
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),
   useGoToConversation: () => page.go,
+}));
+vi.mock("@repo/ui/web/page-move", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/page-move")>()),
+  useOpen: () => page.go,
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
@@ -95,13 +93,19 @@ function draw(id = "q-1", back?: typeof TO_LIST) {
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={queries}>
-      <FrappClientProvider client={client} chapterId="chapter">
-        <RequestPane id={id} back={back} onAnswered={page.onAnswered} />
-      </FrappClientProvider>
-    </QueryClientProvider>,
-  );
+  return inShell({
+    at: `/messages?request=${id}`,
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider client={client} chapterId="chapter">
+          {children}
+        </FrappClientProvider>
+      </QueryClientProvider>
+    ),
+    draw: () => (
+      <RequestPane id={id} back={back} onAnswered={page.onAnswered} />
+    ),
+  });
 }
 const pane = () => screen.findByRole("region", { name: "Kai Reyes" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -462,6 +466,18 @@ describe("a request that can't be shown", () => {
       screen.getByRole("region", { name: WORDS.requestLoading }),
     ).toBeInTheDocument();
     expect(screen.queryByText(WORDS.requestGone)).toBeNull();
+  });
+
+  it("can be left while it is read, in a narrow window, by its arrow and by Escape", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => undefined)),
+    );
+    draw("q-1", TO_LIST);
+    await userEvent.click(button(new RegExp(MESSAGES_PAGE_WORDS.title)));
+    expect(page.onBack).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    expect(page.onBack).toHaveBeenCalledTimes(2);
   });
 
   it("says one that isn't there anymore is gone, with the way back in a narrow window", async () => {

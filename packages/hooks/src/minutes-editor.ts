@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
+import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
@@ -17,8 +18,17 @@ import {
 } from "@repo/validation";
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
+import {
+  useKeptDraftKeys,
+  useKeptFormDraft,
+  writeKeptDraft,
+} from "./kept-drafts";
 import type { MinutesOpening } from "./resources-minutes";
-import type { FailureToasts } from "./use-failure-line";
+import {
+  actionFailure,
+  useSaveFailure,
+  type FailureToasts,
+} from "./use-failure-line";
 import { useViewerUserId } from "./use-user";
 import {
   useLinkMeetingEvent,
@@ -47,15 +57,16 @@ import {
  * - Every save names the version it was read from. A refusal
  *   (`meeting.stale`) keeps the typing on screen and sets `stale`, so the
  *   page says someone else saved and offers Load their version
- *   (`spec/behavior/meetings.md` § Two people editing).
- *
- * Leave guards are the apps' own: this answers what happened.
+ *   (`spec/behavior/meetings.md`). So do their words arriving under typing,
+ *   before any save.
+ * - Leaving loses nothing: words a draft's own save can't store (`unsent`) are
+ *   kept as every form's are (`kept-drafts.ts`), and come back over the version
+ *   they were typed on, so a save never goes over someone else's newer words.
  */
 
-export type MinutesEditorFailure =
-  | { kind: "save"; error: unknown }
-  | { kind: "post"; error: unknown }
-  | { kind: "load"; error: unknown };
+export type MinutesEditorFailure = ActionFailure & {
+  kind: "save" | "post" | "load";
+};
 
 export interface MinutesEditor {
   meeting: MeetingMinutes;
@@ -63,6 +74,14 @@ export interface MinutesEditor {
   draft: MinutesEditDraft;
   /** Typed and not yet stored. */
   dirty: boolean;
+  /**
+   * Typed, and only this device has it: a change to posted minutes, or a
+   * draft someone else saved over. Leaving keeps it; Cancel and the X let it
+   * go, so they ask first.
+   */
+  unsent: boolean;
+  /** Posted minutes opened with words kept from before in them. `revert` lets them go. */
+  restored: boolean;
   /** Someone else saved since this page read them. */
   stale: boolean;
   saving: boolean;
@@ -82,7 +101,7 @@ export interface MinutesEditor {
    * too (#7531): every page that posts shows them first.
    */
   post: () => Promise<boolean>;
-  /** Posted minutes' Cancel: put the words back as stored. */
+  /** Let go of what is typed: the words as stored, and nothing kept. */
   revert: () => void;
   /** Read the stored version again and show it, dropping the typing. */
   loadTheirs: () => Promise<boolean>;
@@ -165,6 +184,43 @@ function ownWords(draft: MinutesEditDraft): MinutesEditDraft {
   };
 }
 
+/**
+ * What was typed over `read`, put over `stored` in its place: the kind of
+ * meeting and the Tabled rows its agenda keeps there are `stored`'s. `null`
+ * when someone changed the words in between.
+ */
+function typedOver(
+  typed: MinutesEditDraft,
+  read: MinutesEditDraft,
+  stored: MinutesEditDraft,
+): MinutesEditDraft | null {
+  const type = {
+    meeting_type: stored.meeting_type,
+    other_label: stored.other_label,
+  };
+  if (!sameMinutesDraft(ownWords({ ...read, ...type }), ownWords(stored))) {
+    return null;
+  }
+  return {
+    ...typed,
+    ...type,
+    content: {
+      ...typed.content,
+      tabled: [
+        ...ownWords(typed).content.tabled,
+        ...stored.content.tabled.filter((row) => row.agenda_item_id),
+      ],
+    },
+  };
+}
+
+/** Words left unsent: what was typed, and the version it was typed over. */
+type LeftWords = {
+  draft: MinutesEditDraft;
+  base: MinutesEditDraft;
+  readAt: string;
+};
+
 /** The minutes by id, and the editor over them once they are read. */
 export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   const read = useMeeting(meetingId);
@@ -185,7 +241,7 @@ export function useMinutesEditor(meetingId: string): MinutesEditorRead {
       opens: !ownDraft
         ? null
         : meeting.event_id
-          ? { kind: "event", eventId: meeting.event_id }
+          ? { kind: "event", eventId: meeting.event_id, meetingId }
           : { kind: "meeting", meetingId },
     };
   }
@@ -213,30 +269,47 @@ export function useMinutesEditorOver(
   const postMutation = usePostMeeting();
   const linkMutation = useLinkMeetingEvent();
   const unlinkMutation = useUnlinkMeetingEvent();
-  const [base, setBase] = useState<MinutesEditDraft | null>(() =>
-    meeting ? minutesEditDraftOf(meeting) : null,
-  );
-  const [draft, setDraft] = useState<MinutesEditDraft | null>(base);
+  const [base, setBase] = useState<MinutesEditDraft | null>(null);
+  const [draft, setDraft] = useState<MinutesEditDraft | null>(null);
   // The version `base` was read from. Every save and post names it.
-  const [loadedAt, setLoadedAt] = useState<string | null>(
-    meeting?.updated_at ?? null,
-  );
+  const [loadedAt, setLoadedAt] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [posting, setPosting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const [failure, setFailure] = useState<MinutesEditorFailure | null>(null);
-
-  // The minutes arrived after the first render: start from them.
-  if (meeting && (!base || !draft || !loadedAt)) {
-    const fresh = minutesEditDraftOf(meeting);
-    setBase(fresh);
-    setDraft(fresh);
-    setLoadedAt(meeting.updated_at);
-  }
+  const { failure, here, clear, say } = useSaveFailure<MinutesEditorFailure>(
+    "minutes-editor: not saved",
+    meeting?.id,
+  );
 
   const dirty = !!draft && !!base && !sameMinutesDraft(draft, base);
   const isDraft = meeting?.status === "draft";
+  const unsent = dirty && (!isDraft || stale);
+  const form = meeting ? `minutes:${meeting.id}` : null;
+  const keptKey = useKeptDraftKeys().draft(form ?? "");
+  const kept = useKeptFormDraft<LeftWords | null>(
+    form,
+    draft !== null,
+    unsent && loadedAt ? { draft, base: base!, readAt: loadedAt } : null,
+  );
+
+  // The minutes are here: start from them, or from the words left in them.
+  if (meeting && (!base || !draft || !loadedAt)) {
+    const fresh = minutesEditDraftOf(meeting);
+    const left = kept.take();
+    const typed = left ? typedOver(left.draft, left.base, fresh) : fresh;
+    if (left && !typed) {
+      // Someone saved other words meanwhile: theirs stay as they are.
+      setBase(left.base);
+      setDraft(left.draft);
+      setLoadedAt(left.readAt);
+      setStale(Date.parse(meeting.updated_at) > Date.parse(left.readAt));
+    } else {
+      setBase(fresh);
+      setDraft(typed);
+      setLoadedAt(meeting.updated_at);
+    }
+  }
 
   // The latest of each, for saves that finish after more typing.
   const draftRef = useRef(draft);
@@ -260,6 +333,7 @@ export function useMinutesEditorOver(
     setBase(fresh);
     setDraft(fresh);
     setLoadedAt(next.updated_at);
+    setStale(false);
   }
 
   /** The same from a handler, which may save again before the next render. */
@@ -269,17 +343,55 @@ export function useMinutesEditorOver(
     show(next);
   }
 
-  // A newer version arrived with nothing typed: show it. With typing on
-  // screen, keep the typing and let the next save be refused as stale.
+  // A newer version arrived. With nothing typed, show it. Typing stays on
+  // screen: over the same words it goes on from there, and over words someone
+  // else changed it is stale, which is said now and not at the next save.
   if (
     meeting &&
+    draft &&
+    base &&
     loadedAt &&
     Date.parse(meeting.updated_at) > Date.parse(loadedAt) &&
-    !dirty &&
     !posting &&
     !saving
   ) {
-    show(meeting);
+    if (!dirty) show(meeting);
+    else if (!stale) {
+      const fresh = minutesEditDraftOf(meeting);
+      const typed = typedOver(draft, base, fresh);
+      if (typed) {
+        setBase(fresh);
+        setDraft(typed);
+        setLoadedAt(meeting.updated_at);
+      } else setStale(true);
+    }
+  }
+
+  /** A save someone else's beat is the page's to say, while it is here. */
+  function refused(kind: MinutesEditorFailure["kind"], error: unknown) {
+    const beaten = codeOf(error) === "meeting.stale";
+    if (beaten && here.current) return setStale(true);
+    say(
+      {
+        kind,
+        ...(beaten
+          ? { line: MINUTES_EDITOR_COPY.saveBeaten, retry: false }
+          : actionFailure(error, failureLine(error, FAILURE_TITLES[kind]))),
+      },
+      kind === "save" ? () => void save() : undefined,
+    );
+  }
+
+  /** Keeps what isn't stored for the next time the minutes open. */
+  function keepWords() {
+    const typed = draftRef.current;
+    const stored = baseRef.current;
+    if (!typed || !stored || sameMinutesDraft(typed, stored)) return;
+    writeKeptDraft(keptKey, {
+      draft: typed,
+      base: stored,
+      readAt: loadedAtRef.current!,
+    } satisfies LeftWords);
   }
 
   async function save(): Promise<MeetingMinutes | null> {
@@ -293,6 +405,7 @@ export function useMinutesEditorOver(
     }
     const run = (async () => {
       setSaving(true);
+      kept.hold();
       const otherLabel = sent.other_label.trim();
       try {
         const saved = await update.mutateAsync({
@@ -308,16 +421,20 @@ export function useMinutesEditorOver(
         const stored = minutesEditDraftOf(saved);
         baseRef.current = stored;
         loadedAtRef.current = saved.updated_at;
+        kept.drop();
+        if (!here.current && !sameMinutesDraft(draftRef.current!, sent)) {
+          keepWords();
+        }
         // The screen keeps what is typed, untrimmed and with rows still being
         // filled in; it counts as saved because it stores the same.
         setBase(stored);
         setLoadedAt(saved.updated_at);
         setSavedAt(new Date());
-        setFailure(null);
+        clear();
         return saved;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else setFailure({ kind: "save", error });
+        kept.release();
+        refused("save", error);
         return null;
       } finally {
         setSaving(false);
@@ -353,7 +470,10 @@ export function useMinutesEditorOver(
         baseRef.current &&
         !sameMinutesDraft(draftRef.current, baseRef.current)
       ) {
-        void save();
+        void save().then((saved) => {
+          // The page that would say so is gone, so the words wait for the next.
+          if (!saved) keepWords();
+        });
       }
     };
   });
@@ -366,6 +486,9 @@ export function useMinutesEditorOver(
     isDraft,
     draft,
     dirty,
+    unsent,
+    // A draft saves the words it came back with by itself.
+    restored: kept.restored && !isDraft,
     stale,
     saving,
     posting,
@@ -374,7 +497,7 @@ export function useMinutesEditorOver(
     edit: (patch) => {
       // Typing again is the next try: a failed save or post stops autosave
       // only until the words change, so nothing typed after it is stranded.
-      setFailure(null);
+      clear();
       setDraft((current) =>
         current
           ? { ...current, content: { ...current.content, ...patch } }
@@ -403,7 +526,7 @@ export function useMinutesEditorOver(
     save,
     post: async () => {
       setPosting(true);
-      setFailure(null);
+      clear();
       try {
         const expected = dirtyNow()
           ? (await save())?.updated_at
@@ -421,8 +544,7 @@ export function useMinutesEditorOver(
         adopt(posted);
         return true;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else setFailure({ kind: "post", error });
+        refused("post", error);
         return false;
       } finally {
         setPosting(false);
@@ -434,22 +556,23 @@ export function useMinutesEditorOver(
         draftRef.current = baseRef.current;
         setDraft(baseRef.current);
       }
-      setFailure(null);
+      kept.discard();
+      clear();
     },
     loadTheirs: async () => {
       try {
         const fresh = (await reload()).data;
         if (!fresh) throw new Error("not loaded");
         adopt(fresh);
-        setStale(false);
-        setFailure(null);
+        kept.discard();
+        clear();
         return true;
       } catch (error) {
-        setFailure({ kind: "load", error });
+        refused("load", error);
         return false;
       }
     },
-    clearFailure: () => setFailure(null),
+    clearFailure: clear,
     saveType: async (next) => {
       const otherLabel = next.other_label.trim();
       const typeOnly = {
@@ -501,35 +624,16 @@ export function useMinutesEditorOver(
     try {
       const saved = await run;
       const stored = minutesEditDraftOf(saved);
-      const type = {
-        meeting_type: stored.meeting_type,
-        other_label: stored.other_label,
-      };
       const read = baseRef.current;
+      const typed = draftRef.current;
       if (!dirtyNow()) {
         adopt(saved);
-      } else if (
-        read &&
-        sameMinutesDraft(ownWords({ ...read, ...type }), ownWords(stored))
-      ) {
-        // The typing stays, with the rows the new meeting's agenda marked
-        // Tabled in place of the old one's.
-        const onto = (typed: MinutesEditDraft): MinutesEditDraft => ({
-          ...typed,
-          ...type,
-          content: {
-            ...typed.content,
-            tabled: [
-              ...ownWords(typed).content.tabled,
-              ...stored.content.tabled.filter((row) => row.agenda_item_id),
-            ],
-          },
-        });
+      } else if (read && typed && typedOver(typed, read, stored)) {
         baseRef.current = stored;
         loadedAtRef.current = saved.updated_at;
-        if (draftRef.current) draftRef.current = onto(draftRef.current);
+        draftRef.current = typedOver(typed, read, stored);
         setBase(stored);
-        setDraft((typed) => (typed ? onto(typed) : typed));
+        setDraft((now) => now && typedOver(now, read, stored));
         setLoadedAt(saved.updated_at);
       }
       return saved;
@@ -565,9 +669,9 @@ export function useMinutesEditorOver(
         setLoadedAt(saved.updated_at);
         return saved;
       } catch (error) {
-        if (codeOf(error) === "meeting.stale") setStale(true);
-        else if (throwFailure) thrown = { error };
-        else setFailure({ kind: "save", error });
+        if (throwFailure && codeOf(error) !== "meeting.stale") {
+          thrown = { error };
+        } else refused("save", error);
         return null;
       }
     })();
@@ -614,7 +718,7 @@ export function useMinutesFailureToast(
   useEffect(() => {
     if (!failure) return;
     latest.current.errorToast({
-      line: failureLine(failure.error, FAILURE_TITLES[failure.kind]),
+      line: failure.line,
       track: "minutes-editor: toast line",
     });
     if (failure.kind !== "save") latest.current.clearFailure?.();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WEB_FLIP_MAP } from "../flip-map";
 import { landsAt } from "./moved-addresses";
-import { pageDrawnAt } from "./page-views";
+import { drawnAt } from "./page-views";
 
 const lands = (address: string) => {
   const to = landsAt(new URL(address, "https://app.test"));
@@ -54,7 +54,7 @@ describe("where an old address ends up, without asking the server (#9423)", () =
           ),
         ];
       })
-      .filter((address) => !pageDrawnAt(lands(address).split("?")[0]!));
+      .filter((address) => !drawnAt(lands(address)));
     expect(left).toEqual(["/billing", "/chat?setup=chapter", "/check-in"]);
   });
 });

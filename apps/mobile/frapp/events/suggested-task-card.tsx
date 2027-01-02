@@ -143,7 +143,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
     // and Back comes to them.
     handSuggestionEvent({
       seed: card.eventSeed(null),
-      onCreated: (eventId, name) =>
+      settle: (eventId, name) =>
         void card
           .madeEvent(eventId, name)
           .then((outcome) => say(outcome, open)),

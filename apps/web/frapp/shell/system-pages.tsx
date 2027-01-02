@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
@@ -11,7 +10,8 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PAGE_FRAMES } from "./page-frames";
 import { shellPageFor } from "./pages";
-import { useRouter } from "@repo/ui/web/page-move";
+import { landsAs, underWindow } from "./screen";
+import { usePathname, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * The new Frapp's system pages inside the shell (3H, #7693; boards
@@ -52,10 +52,12 @@ export function FrappNotFound() {
  * address belongs to when the shell knows it, and its body is the still
  * shape of its rows, so nothing jumps when they land. A page with a loading shape of
  * its own is drawn in it (`PAGE_FRAMES`), so its code landing changes
- * nothing on screen.
+ * nothing on screen. At an address of Settings it is the page behind the
+ * window, which the window then opens over.
  */
 export function FrappLoading() {
-  const page = shellPageFor(usePathname());
+  const stands = underWindow(landsAs(usePathname() ?? ""));
+  const page = shellPageFor(stands.address);
   const title = page?.title;
   const Own = page ? PAGE_FRAMES[page.path] : undefined;
   if (Own) return <Own />;

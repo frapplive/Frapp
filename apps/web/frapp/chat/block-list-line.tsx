@@ -7,6 +7,8 @@ import {
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { MessageNotice } from "@repo/ui/web/message-notice";
+import { cn } from "../ui/cn";
+import { usePaneEdge } from "../ui/pane";
 
 /**
  * What the conversation says while it can't confirm the member's block list
@@ -34,10 +36,11 @@ export function BlockListLine({
   isPaused: boolean;
 }) {
   const notice = blockListNotice(status, heldCount);
+  const edgeClass = usePaneEdge();
   return (
     <div
       aria-live="polite"
-      className="fr:flex fr:shrink-0 fr:justify-center fr:px-pane-pad"
+      className={cn("fr:flex fr:shrink-0 fr:justify-center", edgeClass)}
     >
       {notice ? (
         <div className="fr:flex fr:min-w-0 fr:pt-2">

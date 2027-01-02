@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useEffectEvent, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   accessibleChaptersQuery,
@@ -30,7 +29,11 @@ import {
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { AwayProvider, type Away } from "./away";
 import { SignInSteps, useWebSignIn } from "./sign-in-steps";
-import { useRouter, usePrefetchPages } from "@repo/ui/web/page-move";
+import {
+  usePrefetchPages,
+  useRouter,
+  useSearchParams,
+} from "@repo/ui/web/page-move";
 
 /**
  * Sign-in, at `/sign-in`: Frapp's house from across the street, with the ways

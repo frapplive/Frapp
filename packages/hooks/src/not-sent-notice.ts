@@ -4,7 +4,7 @@ import type {
   FilesOnTheirWay,
 } from "@repo/chat-core/sending-files";
 import { isDirectChannel, MESSAGE_WORDS } from "@repo/validation";
-import { onChannelViewed, viewedChannelId } from "./chat-activity";
+import { isChannelViewed, onChannelViewed } from "./chat-activity";
 import {
   conversationName,
   type ForwardableChannel,
@@ -50,7 +50,7 @@ export function useNotSentNotice(
     if (said.current.delete(id)) toast.dismiss(id);
   });
   const hear = useEffectEvent(({ channelId, retry }: FilesFailedNotice) => {
-    if (viewedChannelId() === channelId) return;
+    if (isChannelViewed(channelId)) return;
     const id = toast.say({
       line: lineFor(channelId),
       track: "chat: not sent",

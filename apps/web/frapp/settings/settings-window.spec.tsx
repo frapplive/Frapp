@@ -8,6 +8,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Link, useOpen } from "@repo/ui/web/page-move";
+import { Popover } from "@repo/ui/web/popover";
+import { goBack, goForward, inShell } from "@/tests/in-shell";
+import { boxCode } from "../shell/box-views";
+import { memberAddress } from "../shell/pages";
+import { Pane } from "../ui/pane";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
@@ -16,20 +22,32 @@ const state = vi.hoisted(() => ({
   kept: undefined as string[] | undefined,
   meKnown: true,
   logsBroken: false,
+  roleGone: false,
   failed: undefined as unknown,
   retry: vi.fn(),
-  push: vi.fn(),
-  prefetch: vi.fn(),
   warm: vi.fn(),
   scrollWithin: vi.fn(),
+  save: vi.fn(async () => true as const),
   ring: undefined as string | undefined,
   chatOnly: false,
+  /** A meeting is being recorded in this window. */
+  recording: false,
 }));
 
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("../shell/recording-row", () => ({
+  RecordingRow: ({ onOpen }: { onOpen: (href: string) => void }) =>
+    state.recording ? (
+      <button onClick={() => onOpen("/events?event=e1")}>Recording</button>
+    ) : null,
+}));
 // The window reads where it is from the address (#7605): here, jsdom's own,
-// which `goWithinPage` moves as the browser would.
+// which the router moves as Next's would.
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, prefetch: state.prefetch }),
+  useRouter: () => ({
+    push: (href: string) => window.history.pushState(null, "", href),
+    replace: (href: string) => window.history.replaceState(null, "", href),
+  }),
   usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
@@ -42,6 +60,8 @@ vi.mock("@repo/hooks", async () => {
       data: state.meKnown ? { display_name: "Elias Brandt" } : undefined,
       isError: false,
     }),
+    useMemberDisplayNames: () => ({ nameFor: () => "Cole Hartman" }),
+    useViewerUserId: () => "me",
     useWarmSettingsPages: () => state.warm,
     useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
@@ -79,9 +99,19 @@ vi.mock("@repo/hooks/shell-look", () => ({
 vi.mock("../shell/read-only-row", () => ({
   ReadOnlyRow: () => <p>read only row</p>,
 }));
-vi.mock("./notifications-page", () => ({
-  NotificationsPage: () => <p>notifications page</p>,
-}));
+// Two fields of its own: one that saves as it is left, and one that doesn't.
+vi.mock("./notifications-page", async () => {
+  const { SavedNumberRow } = await import("./saved-field");
+  return {
+    NotificationsPage: () => (
+      <>
+        <p>notifications page</p>
+        <input aria-label="A plain field" defaultValue="West" />
+        <SavedNumberRow title="Days" value="7" onSave={state.save} />
+      </>
+    ),
+  };
+});
 vi.mock("./chapter-chat-page", () => ({
   ChapterChatPage: ({ view }: { view?: string }) => (
     <p>{view ? `chapter chat page: ${view}` : "chapter chat page"}</p>
@@ -127,9 +157,86 @@ vi.mock("./billing-page", () => ({
 vi.mock("./logs-page", () => ({
   LogsPage: () => {
     if (state.logsBroken) throw new Error("Logs broke");
-    return <p>logs page</p>;
+    return (
+      <>
+        <p>logs page</p>
+        <Link href="/settings/chapter/billing">A line about billing</Link>
+        <Link href="/settings/chapter/roles?view=role&item=r-1">
+          A line about a role
+        </Link>
+        <Link href={memberAddress("u1")}>A line about a member</Link>
+        <Link href={memberAddress("u1")}>A line about a member</Link>
+        <Link href="/rush">A line about a place</Link>
+      </>
+    );
   },
 }));
+vi.mock("../directory/member-card", () => ({
+  MemberCard: ({ onClose }: { onClose: () => void }) => {
+    const open = useOpen();
+    return (
+      <>
+        <button type="button">Copy email</button>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            open("/chat?channel=dm-1", "side");
+          }}
+        >
+          Message
+        </button>
+        <button type="button" onClick={onClose}>
+          Close card
+        </button>
+      </>
+    );
+  },
+}));
+vi.mock("../directory/use-chapter-directory", () => ({
+  useChapterDirectory: () => ({}),
+}));
+vi.mock("./roles-page", async () => {
+  const { ViewFallback, ViewHead } = await import("./roles-parts");
+  const { useLevels } = await import("./use-levels");
+  function RolesPage({ view, item }: { view?: string; item?: string }) {
+    const levels = useLevels();
+    if (view && state.roleGone)
+      return (
+        <ViewFallback
+          state="gone"
+          data={{} as never}
+          what="role"
+          backTo="Roles and permissions"
+          onBack={() => levels.back()}
+        />
+      );
+    return view ? (
+      <>
+        <ViewHead
+          backTo="Roles and permissions"
+          onBack={() => levels.back()}
+          title={`role ${item}`}
+        />
+        <button type="button" onClick={() => levels.open("tier", "t-1")}>
+          Its tier
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            state.roleGone = true;
+            levels.back();
+          }}
+        >
+          Delete it
+        </button>
+      </>
+    ) : (
+      <p>roles page</p>
+    );
+  }
+  return { RolesPage };
+});
 vi.mock("../root/frapp-error", () => ({
   FrappError: ({ retry }: { retry: () => void }) => (
     <button type="button" onClick={retry}>
@@ -173,16 +280,20 @@ vi.mock("./chat-page", async () => {
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import {
   KeptShellContextProvider,
   keptShellFrom,
 } from "@repo/hooks/kept-shell";
+import { PageLoading } from "./page-loading";
 import { BUILT_PAGE_VIEWS } from "./settings-page-views";
 import { SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
 const CHAIR = ["members:view", "channels:manage"];
+
+const focused = () => document.activeElement as HTMLElement;
 
 function list() {
   return within(screen.getByRole("navigation", { name: "Settings" }));
@@ -201,15 +312,16 @@ describe("the Settings window", () => {
     state.kept = undefined;
     state.meKnown = true;
     state.logsBroken = false;
+    state.roleGone = false;
     state.failed = undefined;
     state.ring = undefined;
     state.chatOnly = false;
+    state.recording = false;
     vi.unstubAllEnvs();
     state.retry.mockReset();
-    state.push.mockReset();
-    state.prefetch.mockReset();
     state.warm.mockReset();
     window.history.replaceState(null, "", "/");
+    dropAllKeptDrafts();
   });
 
   it("gives a member the seven pages under User, opened at the first (R12Member)", () => {
@@ -268,7 +380,9 @@ describe("the Settings window", () => {
       "quiet",
     );
     await userEvent.click(screen.getByRole("button", { name: /Quiet hours/ }));
-    expect(state.push).toHaveBeenCalledWith("/settings/notifications");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/notifications",
+    );
     // The search clears, so the page shows even when it was already open.
     expect(screen.getByPlaceholderText("Search settings")).toHaveValue("");
     expect(screen.getByText("notifications page")).toBeInTheDocument();
@@ -283,7 +397,9 @@ describe("the Settings window", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Blocked members/ }),
     );
-    expect(state.push).toHaveBeenCalledWith("/settings/chat?view=blocked");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chat?view=blocked",
+    );
   });
 
   it("hands the page the list its address names", () => {
@@ -498,7 +614,9 @@ describe("the Settings window", () => {
     expect(screen.getByText("chat inner page")).toBeInTheDocument();
     // The same address: only the window can tell the page to start over.
     await userEvent.click(list().getByRole("button", { name: "Chat" }));
-    expect(state.push).toHaveBeenCalledWith("/settings/chat");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chat",
+    );
     expect(
       screen.getByRole("button", { name: "chat page" }),
     ).toBeInTheDocument();
@@ -510,7 +628,9 @@ describe("the Settings window", () => {
     await userEvent.click(
       list().getByRole("button", { name: "Roles and permissions" }),
     );
-    expect(state.push).toHaveBeenCalledWith("/settings/chapter/roles");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/settings/chapter/roles",
+    );
   });
 
   it("says so at a page the viewer has nothing on", () => {
@@ -605,14 +725,13 @@ describe("the Settings window", () => {
 
   // #7605: a switch inside the window never asks the web server for a page.
   describe("at a Settings address", () => {
-    it("opens another page in place, the router never asked", async () => {
+    it("opens another page in place", async () => {
       state.permissions = ["*"];
       window.history.replaceState(null, "", "/settings/chat");
       const { rerender } = render(
         <SettingsWindow area="personal" slug="chat" />,
       );
       await userEvent.click(list().getByRole("button", { name: "Logs" }));
-      expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chapter/logs");
       // Next re-renders on the move; the server's props stay where they were.
       rerender(<SettingsWindow area="personal" slug="chat" />);
@@ -652,7 +771,6 @@ describe("the Settings window", () => {
       await userEvent.click(
         screen.getAllByRole("button", { name: /blocked/i })[0]!,
       );
-      expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chat");
     });
   });
@@ -708,6 +826,20 @@ describe("the Settings window", () => {
       expect(list().getByRole("button", { name: "Account" })).toHaveFocus();
     });
 
+    it("has the recording under way at the foot of the list, and of a page", () => {
+      state.recording = true;
+      const recording = { name: "Recording" };
+      const { unmount } = at("/settings");
+      expect(list().getByRole("button", recording)).toBeVisible();
+      unmount();
+      at("/settings/account");
+      expect(theList()).toBeNull();
+      // Outside what scrolls, so no length of page takes it off the screen.
+      expect(
+        screen.getByRole("button", recording).closest("[data-scroll-gutter]"),
+      ).toBeNull();
+    });
+
     it("opens the page a link names, the arrow still leading to the list", async () => {
       const { rerender } = at("/settings/chapter/billing");
       expect(theList()).toBeNull();
@@ -749,6 +881,49 @@ describe("the Settings window", () => {
       rerender(<SettingsWindow area="personal" />);
       expect(theList()).toBeNull();
       expect(screen.getByText("notifications page")).toBeInTheDocument();
+    });
+
+    /** The page's code is on its way, until what this returns is called. */
+    const codeComing = (page: "roles" | "logs") => {
+      const view = BUILT_PAGE_VIEWS[page]!;
+      const { Draw } = view;
+      view.Draw = PageLoading;
+      return () => {
+        view.Draw = Draw;
+      };
+    };
+
+    it("draws no arrow to the list while a level is on its way, whose own is coming", () => {
+      const role = "/settings/chapter/roles?view=role&item=r-1";
+      const wayBack = () =>
+        screen.queryByRole("button", { name: "Back to Settings" });
+      // The access check is out.
+      state.permissions = undefined;
+      state.kept = ["*"];
+      const { rerender } = at(role);
+      expect(title()).toHaveTextContent("Roles and permissions");
+      expect(wayBack()).toBeNull();
+      // So is the page's code.
+      state.permissions = ["*"];
+      const arrive = codeComing("roles");
+      rerender(<SettingsWindow area="personal" />);
+      expect(wayBack()).toBeNull();
+      arrive();
+      rerender(<SettingsWindow area="personal" key="here" />);
+      expect(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      ).toBeVisible();
+      expect(wayBack()).toBeNull();
+    });
+
+    it("keeps the arrow to the list over a page on its way, and a level that came without one", () => {
+      const arrive = codeComing("logs");
+      const { unmount } = at("/settings/chapter/logs");
+      expect(back()).toBeVisible();
+      arrive();
+      unmount();
+      at("/settings/chapter/billing?view=plan");
+      expect(back()).toBeVisible();
     });
 
     it("keeps a way back and out of a page the viewer has nothing on", () => {
@@ -834,50 +1009,6 @@ describe("the Settings window", () => {
 
   // A move inside the window keeps it mounted (#7605): what a fresh route
   // used to reset, the window resets itself.
-  it("opens the next page at its top", async () => {
-    state.permissions = ["*"];
-    window.history.replaceState(null, "", "/settings/chat");
-    const scrollTo = vi.fn();
-    Element.prototype.scrollTo = scrollTo;
-    const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
-    scrollTo.mockClear();
-    await userEvent.click(list().getByRole("button", { name: "Logs" }));
-    rerender(<SettingsWindow area="personal" slug="chat" />);
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-  });
-
-  it("opens each view of a page at its top, and goes back to where the one under it was (#8955)", async () => {
-    state.permissions = ["*"];
-    const path = "/settings/chapter/recruitment";
-    window.history.replaceState(null, "", path);
-    const scrollTo = vi.fn();
-    Element.prototype.scrollTo = scrollTo;
-    const { rerender } = render(
-      <SettingsWindow area="chapter" slug="recruitment" />,
-    );
-    const column = screen
-      .getByRole("heading", { level: 1 })
-      .closest("section")!;
-    const moveTo = (search: string) => {
-      window.history.replaceState(null, "", `${path}${search}`);
-      rerender(<SettingsWindow area="chapter" slug="recruitment" />);
-      return scrollTo.mock.lastCall?.[0];
-    };
-    const scroll = (top: number) => {
-      column.scrollTop = top;
-      fireEvent.scroll(column);
-    };
-    scroll(250);
-    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 0 });
-    scroll(90);
-    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
-    scroll(40);
-    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 90 });
-    expect(moveTo("")).toEqual({ top: 250 });
-    // Opened again, it is a new visit.
-    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
-  });
-
   it("stays at the row a notice named, over the window's own return to the top (#8526)", () => {
     state.permissions = ["*"];
     window.history.replaceState(
@@ -886,10 +1017,14 @@ describe("the Settings window", () => {
       "/settings/chapter/recruitment?setting=card-channel",
     );
     const moves: string[] = [];
-    Element.prototype.scrollTo = vi.fn(() => void moves.push("top"));
+    vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(
+      () => void moves.push("top"),
+    );
     state.scrollWithin.mockImplementation(() => void moves.push("row"));
     render(<SettingsWindow area="chapter" slug="recruitment" />);
+    expect(moves).toContain("top");
     expect(moves.at(-1)).toBe("row");
+    vi.restoreAllMocks();
     expect(window.location.search).toBe("");
   });
 
@@ -914,17 +1049,447 @@ describe("the Settings window", () => {
     expect(state.scrollWithin).toHaveBeenCalledTimes(1);
   });
 
-  it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {
-    render(<SettingsWindow area="personal" />);
-    expect(state.prefetch).toHaveBeenCalledWith("/chat", { kind: "full" });
+  describe("over the page it was opened on", () => {
+    const over = async () => {
+      const user = userEvent.setup();
+      inShell({
+        at: "/documents?folder=Bylaws",
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="personal" />
+          ) : (
+            <Link href="/settings/chat">Settings over {address}</Link>
+          ),
+      });
+      await user.click(screen.getByRole("link"));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      // Another page of it, so closing leaves more than one step behind.
+      await user.click(list().getByRole("button", { name: "Notifications" }));
+      return user;
+    };
+    const closed = async () => {
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.pathname + window.location.search).toBe(
+        "/documents?folder=Bylaws",
+      );
+      expect(screen.getByRole("link")).toBeInTheDocument();
+    };
+
+    it("closes to that page by its X", async () => {
+      const user = await over();
+      await user.click(screen.getByRole("button", { name: "Close settings" }));
+      await closed();
+    });
+
+    it("goes to the meeting being recorded, from its row in the list", async () => {
+      state.recording = true;
+      const user = await over();
+      await user.click(screen.getByRole("button", { name: "Recording" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.search).toBe("?event=e1");
+    });
+
+    it("closes to that page by Escape", async () => {
+      const user = await over();
+      await user.keyboard("{Escape}");
+      await closed();
+    });
+
+    it("takes the cursor from a field typed in by Escape, and closes by the next", async () => {
+      const user = await over();
+      const field = screen.getByLabelText("A plain field");
+      await user.type(field, "field");
+      await user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toHaveFocus();
+      expect(field).toHaveValue("Westfield");
+      await user.keyboard("{Escape}");
+      await closed();
+    });
+
+    it("puts a field that saves back by Escape, and closes by the next", async () => {
+      const user = await over();
+      const days = screen.getByRole("textbox", { name: "Days" });
+      await user.type(days, "5");
+      await user.keyboard("{Escape}");
+      expect(days).toHaveValue("7");
+      expect(days).toHaveFocus();
+      await user.keyboard("{Escape}");
+      await closed();
+      expect(state.save).not.toHaveBeenCalled();
+    });
+
+    it("saves a field left by Back with the cursor in it", async () => {
+      const user = await over();
+      await user.click(list().getByRole("button", { name: "Chat" }));
+      await user.click(list().getByRole("button", { name: "Notifications" }));
+      await user.type(screen.getByRole("textbox", { name: "Days" }), "5");
+      await goBack();
+      expect(state.save).toHaveBeenCalledWith("75", "7");
+    });
+
+    it("gives the focus back to the button of the list it was opened from", async () => {
+      // The list closes as the window takes the focus from it.
+      const you = (
+        <Popover label="You" trigger={<button type="button">You</button>}>
+          <Link href="/settings/chat">Settings</Link>
+        </Popover>
+      );
+      inShell({
+        at: "/documents",
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="personal" />
+          ) : (
+            you
+          ),
+      });
+      screen.getByRole("button", { name: "You" }).focus();
+      await userEvent.keyboard("{Enter}");
+      (await screen.findByRole("link", { name: "Settings" })).focus();
+      await userEvent.keyboard("{Enter}");
+      const window = await screen.findByRole("dialog", { name: "Settings" });
+      await waitFor(() => expect(window).toContainElement(focused()));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "You" })).toHaveFocus(),
+      );
+    });
+
+    it("gives the focus back to what opened it", async () => {
+      const user = await over();
+      expect(screen.getByRole("dialog")).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+      await user.keyboard("{Escape}");
+      await closed();
+      await waitFor(() => expect(screen.getByRole("link")).toHaveFocus());
+    });
   });
 
-  it("closes back to chat", async () => {
-    render(<SettingsWindow area="personal" />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close settings" }),
-    );
-    expect(state.push).toHaveBeenCalledWith("/chat");
+  describe("what a line of Logs opens", () => {
+    const openLogs = async (form: "wide" | "rail" = "wide") => {
+      state.permissions = ["*"];
+      inShell({
+        at: "/documents",
+        form,
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="chapter" />
+          ) : (
+            <Link href="/settings/chapter">Settings</Link>
+          ),
+      });
+      await userEvent.click(screen.getByRole("link"));
+      await userEvent.click(list().getByRole("button", { name: "Logs" }));
+    };
+    const line = (name: string) =>
+      userEvent.click(screen.getAllByRole("link", { name })[0]!);
+    const arrows = () =>
+      screen
+        .queryAllByRole("button", { name: /^(Back to|Logs$|Roles and)/ })
+        .filter((button) => button.closest("nav") === null)
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent,
+        );
+    const column = () =>
+      screen.getByRole("heading", { level: 1 }).closest("section")!;
+
+    // jsdom lays nothing out, and a box of no height is a hidden one.
+    beforeEach(() => {
+      const shows = vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(600);
+      return () => shows.mockRestore();
+    });
+    const scroll = (top: number) => {
+      column().scrollTop = top;
+      fireEvent.scroll(column());
+    };
+
+    it("opens each page at its top, and goes back to where the last one was left (#8955)", async () => {
+      await openLogs();
+      scroll(250);
+      await line("A line about a role");
+      expect(column().scrollTop).toBe(0);
+      scroll(90);
+      await userEvent.click(screen.getByRole("button", { name: "Its tier" }));
+      expect(column().scrollTop).toBe(0);
+      scroll(40);
+      await goBack();
+      expect(screen.getByRole("heading", { name: "role r-1" })).toBeVisible();
+      expect(column().scrollTop).toBe(90);
+      expect(screen.getByRole("button", { name: "Its tier" })).toHaveFocus();
+      await goBack();
+      expect(column().scrollTop).toBe(250);
+      expect(
+        screen.getByRole("link", { name: "A line about a role" }),
+      ).toHaveFocus();
+      // Opened again, it is a new visit.
+      await line("A line about a role");
+      expect(column().scrollTop).toBe(0);
+      // So is a page the list opens, the open one too.
+      const logs = list().getByRole("button", { name: "Logs" });
+      await userEvent.click(logs);
+      expect(column().scrollTop).toBe(0);
+      scroll(120);
+      await userEvent.click(logs);
+      expect(column().scrollTop).toBe(0);
+      // And one Search finds, the open one too.
+      scroll(120);
+      await userEvent.type(
+        screen.getByPlaceholderText("Search settings"),
+        "logs",
+      );
+      await userEvent.click(
+        within(column()).getAllByRole("button", { name: /^Logs/ })[0]!,
+      );
+      expect(screen.getByText("logs page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(0);
+    });
+
+    it("keeps its place when the list or Search opens another page", async () => {
+      await openLogs();
+      scroll(250);
+      await userEvent.click(
+        list().getByRole("button", { name: "Plan and billing" }),
+      );
+      expect(column().scrollTop).toBe(0);
+      await goBack();
+      expect(column().scrollTop).toBe(250);
+      await userEvent.type(
+        screen.getByPlaceholderText("Search settings"),
+        "billing",
+      );
+      await userEvent.click(
+        within(column()).getAllByRole("button", {
+          name: /^Plan and billing/,
+        })[0]!,
+      );
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(0);
+      await goBack();
+      expect(column().scrollTop).toBe(250);
+    });
+
+    it("is where every way out of a deleted one goes, by its name", async () => {
+      await openLogs();
+      await line("A line about a role");
+      await userEvent.click(screen.getByRole("button", { name: "Delete it" }));
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      // Forward comes to what is gone: its arrow, and the button under the line.
+      await goForward();
+      expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+      expect(arrows()).toEqual(["Logs", "Logs"]);
+      await userEvent.click(
+        within(column()).getAllByRole("button", { name: "Logs" })[1]!,
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+    });
+
+    it("is where it was once a search over it is cleared", async () => {
+      await openLogs();
+      scroll(250);
+      const search = screen.getByPlaceholderText("Search settings");
+      await userEvent.type(search, "quiet");
+      scroll(30);
+      await userEvent.clear(search);
+      expect(screen.getByText("logs page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(250);
+    });
+
+    it("has one arrow back to Logs, which finds it where it was left", async () => {
+      await openLogs();
+      expect(arrows()).toEqual([]);
+      scroll(420);
+
+      await line("A line about billing");
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(0);
+      expect(arrows()).toEqual(["Back to Logs"]);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Back to Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(420);
+      expect(arrows()).toEqual([]);
+
+      await line("A line about a role");
+      expect(screen.getByRole("heading", { name: "role r-1" })).toBeVisible();
+      expect(arrows()).toEqual(["Logs"]);
+      // What the role opens goes up to where that was opened from, not Logs.
+      await userEvent.click(screen.getByRole("button", { name: "Its tier" }));
+      expect(arrows()).toEqual(["Roles and permissions"]);
+      await goBack();
+      await userEvent.click(
+        within(column()).getByRole("button", { name: "Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(column().scrollTop).toBe(420);
+    });
+
+    it("keeps the arrow when another page was opened since and left by Back", async () => {
+      await openLogs();
+      await line("A line about a role");
+      await userEvent.click(list().getByRole("button", { name: "Calendar" }));
+      expect(arrows()).toEqual([]);
+      await goBack();
+      expect(await screen.findByText("role r-1")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Logs"]);
+      await userEvent.click(
+        within(column()).getByRole("button", { name: "Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+    });
+
+    it("has none once the page is picked from the list", async () => {
+      await openLogs();
+      await line("A line about billing");
+      await goBack();
+      await userEvent.click(
+        list().getByRole("button", { name: "Plan and billing" }),
+      );
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(arrows()).toEqual([]);
+    });
+
+    it("goes back to Logs, not to the list, in a phone's window", async () => {
+      await openLogs("rail");
+      expect(arrows()).toEqual(["Back to Settings"]);
+      await line("A line about billing");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Back to Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Back to Settings"]);
+    });
+
+    it("has one arrow, up one level, in a phone's window", async () => {
+      await openLogs("rail");
+      await line("A line about a role");
+      expect(arrows()).toEqual(["Logs"]);
+      await userEvent.click(screen.getByRole("button", { name: "Its tier" }));
+      expect(arrows()).toEqual(["Roles and permissions"]);
+      await goBack();
+      await userEvent.click(screen.getByRole("button", { name: "Logs" }));
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Back to Settings"]);
+    });
+
+    it("gives the focus to what opened it after a place was opened out of it", async () => {
+      state.permissions = ["*"];
+      inShell({
+        at: "/documents",
+        sidebar: (go) => (
+          <button onClick={() => go("/settings/chapter/logs")}>You</button>
+        ),
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="chapter" />
+          ) : (
+            <Pane key={address}>{address}</Pane>
+          ),
+      });
+      screen.getByRole("button", { name: "You" }).focus();
+      await userEvent.keyboard("{Enter}");
+      (
+        await screen.findByRole("link", { name: "A line about a place" })
+      ).focus();
+      await userEvent.keyboard("{Enter}");
+      expect(await screen.findByText("/rush")).toBeVisible();
+      await goBack();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("link", { name: "A line about a place" }),
+        ).toHaveFocus(),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "You" })).toHaveFocus(),
+      );
+    });
+
+    describe("a member's card, over the window", () => {
+      beforeAll(async () => {
+        await boxCode("person")();
+      });
+      const card = () => screen.findByRole("dialog", { name: "Cole Hartman" });
+      const pressIn = async (name: string) =>
+        userEvent.click(within(await card()).getByRole("button", { name }));
+      const noCard = () =>
+        waitFor(() =>
+          expect(
+            screen.queryByRole("dialog", { name: "Cole Hartman" }),
+          ).toBeNull(),
+        );
+
+      it("takes its own presses, and leaves Settings as it is", async () => {
+        await openLogs();
+        await line("A line about a member");
+        await pressIn("Copy email");
+        expect(await card()).toBeInTheDocument();
+        await pressIn("Close card");
+        await noCard();
+        await line("A line about a member");
+        await card();
+        await userEvent.keyboard("{Escape}");
+        await noCard();
+        expect(window.location.pathname).toBe("/settings/chapter/logs");
+        expect(screen.getByText("logs page")).toBeInTheDocument();
+      });
+
+      it("opens what is pressed in it over the page, with a way back to Settings", async () => {
+        await openLogs();
+        await line("A line about a member");
+        await pressIn("Message");
+        await waitFor(() =>
+          expect(window.location.search).toBe("?channel=dm-1"),
+        );
+        expect(screen.queryByText("logs page")).toBeNull();
+        await goBack();
+        expect(await screen.findByText("logs page")).toBeInTheDocument();
+      });
+
+      it("finds Settings as it was left, on the line that was pressed", async () => {
+        await openLogs();
+        const scroller = () =>
+          document.querySelector<HTMLElement>("[data-settings-list-scroll]")!;
+        scroller().scrollTop = 70;
+        fireEvent.scroll(scroller());
+        scroll(540);
+        // The second of two that say the same.
+        const same = () =>
+          screen.getAllByRole("link", { name: "A line about a member" })[1]!;
+        await userEvent.click(same());
+        await pressIn("Message");
+        await waitFor(() =>
+          expect(window.location.search).toBe("?channel=dm-1"),
+        );
+        await goBack();
+        expect(await screen.findByText("logs page")).toBeInTheDocument();
+        expect(column().scrollTop).toBe(540);
+        expect(scroller().scrollTop).toBe(70);
+        await waitFor(() => expect(same()).toHaveFocus());
+        // Left, the focus goes to what opened it; opened again, it starts over.
+        await userEvent.keyboard("{Escape}");
+        const opener = await screen.findByRole("link", { name: "Settings" });
+        await waitFor(() => expect(opener).toHaveFocus());
+        await userEvent.click(opener);
+        await userEvent.click(list().getByRole("button", { name: "Logs" }));
+        expect(column().scrollTop).toBe(0);
+        expect(scroller().scrollTop).toBe(0);
+      });
+
+      it("still closes Settings on a press on the dim around it", async () => {
+        await openLogs();
+        const dim = screen
+          .getByRole("dialog", { name: "Settings" })
+          .parentElement!.querySelector<HTMLElement>('[class*="bg-scrim"]')!;
+        await userEvent.click(dim);
+        await waitFor(() =>
+          expect(window.location.pathname).toBe("/documents"),
+        );
+      });
+    });
   });
 
   it("says its version at the foot of the list, and Beta only to a member on it (#7339)", () => {

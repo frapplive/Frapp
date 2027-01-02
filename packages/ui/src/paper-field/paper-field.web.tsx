@@ -4,8 +4,12 @@ import { useLayoutEffect, useRef, type ComponentPropsWithRef } from "react";
 import { growField } from "../grow-field/grow-field.web";
 import { type PaperFieldProps, type PENS, written } from "./paper-field.model";
 
+/**
+ * As tall as its words, with no cap: they are read whole once they are saved,
+ * and a field that scrolled inside itself hid the start of a long name.
+ */
 const FIELD_CLASS =
-  "fr:m-0 fr:block fr:max-h-field-area-tall fr:w-full fr:resize-none fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:outline-none";
+  "fr:m-0 fr:block fr:w-full fr:resize-none fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:outline-none";
 
 /** `PENS`, as classes. */
 const PEN_CLASSES = {

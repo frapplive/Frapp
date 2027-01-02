@@ -542,6 +542,21 @@ describe("saveConflictFor (#6145)", () => {
     ).toBe(SERIES_SCOPE_COPY.calendarOnlyWithDatedTiming);
   });
 
+  it("keeps one meeting's notes off the whole series", () => {
+    for (const change of [
+      { calendar_only: true },
+      { recurrence_rule: "BIWEEKLY" },
+    ]) {
+      const patch = { ...change, notes: "Park on Elm." };
+      expect(saveConflictFor(occurrence, patch)).toBe(
+        SERIES_SCOPE_COPY.notesWithSeries,
+      );
+      // An event that is only now made a series has one meeting's notes.
+      expect(saveConflictFor(single, patch)).toBeNull();
+    }
+    expect(saveConflictFor(occurrence, { notes: "Park on Elm." })).toBeNull();
+  });
+
   it("lets each through on its own, and both on a one-time event", () => {
     expect(saveConflictFor(occurrence, { calendar_only: true })).toBeNull();
     expect(

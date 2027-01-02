@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ POST: vi.fn() }));
+const api = vi.hoisted(() => ({ POST: vi.fn(), PATCH: vi.fn() }));
 vi.mock("./use-frapp-client", () => ({
   useFrappClient: () => api,
   useActiveChapterId: () => "chapter-1",
@@ -13,7 +13,7 @@ vi.mock("./use-chapters", () => ({
 }));
 vi.mock("./use-user", () => ({ usePermissionList: () => [] }));
 
-import { usePostMeeting } from "./use-meetings";
+import { usePostMeeting, useUpdateMeeting } from "./use-meetings";
 
 /**
  * Post minutes asks for tasks, and for the To tell messages, only when the
@@ -37,6 +37,35 @@ describe("usePostMeeting", () => {
       data: { id: "m1", status: "posted" },
       error: undefined,
     });
+  });
+
+  it("reads the minutes again when someone else saved first, and for no other refusal", async () => {
+    const { result } = renderHook(
+      () => ({ post: usePostMeeting(), save: useUpdateMeeting() }),
+      { wrapper },
+    );
+    const key = ["meetings", "chapter-1", "one", "m1"];
+    const refusedWith = async (code: string) => {
+      queryClient.setQueryData(key, { id: "m1" });
+      const refusal = { data: undefined, error: { code, statusCode: 409 } };
+      api.POST.mockResolvedValue(refusal);
+      api.PATCH.mockResolvedValue(refusal);
+      await act(async () => {
+        await result.current.post
+          .mutateAsync({ id: "m1", expectedUpdatedAt: "v1" })
+          .catch(() => undefined);
+      });
+      const afterPost = queryClient.getQueryState(key)?.isInvalidated;
+      queryClient.setQueryData(key, { id: "m1" });
+      await act(async () => {
+        await result.current.save
+          .mutateAsync({ id: "m1", body: { expected_updated_at: "v1" } })
+          .catch(() => undefined);
+      });
+      return [afterPost, queryClient.getQueryState(key)?.isInvalidated];
+    };
+    expect(await refusedWith("meeting.stale")).toEqual([true, true]);
+    expect(await refusedWith("meeting.other")).toEqual([false, false]);
   });
 
   it("sends create_tasks only when asked", async () => {

@@ -189,14 +189,14 @@ describe("recordingRowView", () => {
     );
   });
 
-  it("points at the other meeting when the phone holds its recording", () => {
+  it("names the other meeting when the phone holds its recording", () => {
     const row = recordingRowView(
       "meeting-2",
       { phase: "recording", subject, seconds: 5, paused: null },
       none,
     );
     expect(row.text).toBe(MEETING_RECORDER_COPY.elsewhere("Chapter meeting"));
-    expect(row.actions.map((a) => a.does)).toEqual(["open_other"]);
+    expect(row.actions).toEqual([]);
     expect(row.dot).toBeNull();
   });
 

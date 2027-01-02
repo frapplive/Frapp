@@ -9,16 +9,20 @@ import {
 
 /**
  * The new shell asks before a chapter switch or a sign-out drops
- * Backwork files (#3499), or the files of a message already sent (#9543),
- * that aren't uploaded yet.
+ * Backwork files (#3499), the files of a message already sent (#9543), or
+ * those picked for a folder or an album, that aren't uploaded yet.
  */
 
 const state = vi.hoisted(() => ({
   notice: null as string | null,
   sending: null as string | null,
+  picked: null as string | null,
 }));
 vi.mock("@/lib/chat/sending-files", () => ({
   sendingDropNotice: () => state.sending,
+}));
+vi.mock("@repo/hooks/picked-files", () => ({
+  pickedDropNotice: () => state.picked,
 }));
 vi.mock("@/lib/backwork-upload/session", () => ({
   backworkDropNotice: () => state.notice,
@@ -39,9 +43,13 @@ function Host() {
 afterEach(cleanup);
 
 describe("dropping unsaved uploads", () => {
-  it("says both kinds together, either alone, and nothing with neither", () => {
-    const say = (notice: string | null, sending: string | null) => {
-      Object.assign(state, { notice, sending });
+  it("says every kind together, one alone, and nothing with none", () => {
+    const say = (
+      notice: string | null,
+      sending: string | null,
+      picked: string | null = null,
+    ) => {
+      Object.assign(state, { notice, sending, picked });
       return uploadsDropNotice("switch");
     };
     expect(say("Documents.", "Files you sent.")).toBe(
@@ -49,6 +57,9 @@ describe("dropping unsaved uploads", () => {
     );
     expect(say(null, "Files you sent.")).toBe("Files you sent.");
     expect(say("Documents.", null)).toBe("Documents.");
+    expect(say("Documents.", null, "Files you picked.")).toBe(
+      "Documents. Files you picked.",
+    );
     expect(say(null, null)).toBeNull();
   });
 

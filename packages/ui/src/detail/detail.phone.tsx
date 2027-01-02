@@ -17,9 +17,11 @@ export function Details({ details, on }: DetailsProps) {
             {...ui("item", { read: long ? "long" : undefined })}
           >
             {icon}
-            {words ? <Text {...ui("words", { on })}>{words}</Text> : null}
-            {was ? <Text {...ui("was", { on })}>{was}</Text> : null}
-            {now ? <Text {...ui("now")}>{now}</Text> : null}
+            <View {...ui("said")}>
+              {words ? <Text {...ui("words", { on })}>{words}</Text> : null}
+              {was ? <Text {...ui("was", { on })}>{was}</Text> : null}
+              {now ? <Text {...ui("now")}>{now}</Text> : null}
+            </View>
           </View>
         );
       })}

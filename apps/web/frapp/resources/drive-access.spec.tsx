@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriveAccess, DriveAccessReview } from "@repo/hooks/drive-access";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 /**
  * Who can open the folder in Google Drive following Frapp (#6598): the switch
@@ -80,19 +80,17 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
-import {
-  FrappClientProvider,
-  useGoogleDriveStatus,
-  type SettingsPageView,
-} from "@repo/hooks";
+import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import { CLEAR_SEARCH, nothingMatchesLine } from "@repo/validation";
 import {
   setAddress,
   useAddressSearchParams,
 } from "@/tests/address-search-params";
+import { inShell } from "@/tests/in-shell";
 import { PageLock } from "../settings/page-lock";
 import { ResourcesPage } from "../settings/resources-page";
-import { DriveAccessPane, DrivePane } from "./drive-settings";
+import { followHistory } from "../shell/screen-history";
+import { DriveAccessRecord, DriveRecord } from "./drive-settings";
 
 const SETTINGS = "/settings/chapter/resources?tab=documents";
 const DRIVE = `${SETTINGS}&view=drive`;
@@ -216,20 +214,22 @@ const READ = "GET /v1/google-drive/access/review";
 const TURN_ON = "POST /v1/google-drive/access";
 const TURN_OFF = "DELETE /v1/google-drive/access";
 
-const render = (ui: ReactNode) =>
-  draw(ui, {
-    wrapper: ({ children }) => (
-      <QueryClientProvider client={new QueryClient()}>
-        <FrappClientProvider client={client as never} chapterId="c1">
-          {children}
-        </FrappClientProvider>
-      </QueryClientProvider>
-    ),
-  });
+function Providers({ children }: { children: ReactNode }) {
+  const [cache] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={cache}>
+      <FrappClientProvider client={client as never} chapterId="c1">
+        {children}
+      </FrappClientProvider>
+    </QueryClientProvider>
+  );
+}
+const render = (ui: ReactNode) => draw(ui, { wrapper: Providers });
 
 /** The page as the Settings window draws it: whatever the address names. */
 function PageAtAddress() {
   const view = useAddressSearchParams().get("view");
+  useEffect(() => followHistory(), []);
   return (
     <ResourcesPage
       key={view}
@@ -401,6 +401,13 @@ describe("Review access in Drive", () => {
       screen.getByRole("heading", { name: "Losing access" }).closest("section"),
     ).toHaveTextContent(/^Losing access3/);
     const getting = await list("Getting access");
+    // jsdom lays nothing out: what is checked is that a row's folders drop
+    // under its name where the pane is narrow.
+    expect(
+      within(getting)
+        .getAllByRole("listitem")
+        .find((row) => row.textContent?.includes("2 folders"))?.className,
+    ).toContain("fr:flex-wrap");
     expect(getting).toHaveTextContent("2 members");
     expect(getting).toHaveTextContent("2 folders");
     expect(await list("No Google account")).toHaveTextContent(
@@ -514,6 +521,18 @@ describe("Review access in Drive", () => {
     expect(window.location.search).toBe("?tab=documents&view=drive");
   });
 
+  it("goes back to Google Drive when it is already on, as its link is opened", async () => {
+    state.access = ON;
+    const { rerender } = renderAt(DRIVE);
+    expect(await follows()).toBeChecked();
+    // Opened afresh with what Drive's settings read still at hand.
+    rerender(<p>Chat</p>);
+    setAddress(REVIEW);
+    rerender(<PageAtAddress />);
+    expect(await follows()).toBeChecked();
+    expect(window.location.search).toBe("?tab=documents&view=drive");
+  });
+
   it("shows the new list when access changed under it", async () => {
     renderAt(REVIEW);
     await list("Losing access");
@@ -542,22 +561,22 @@ describe("Review access in Drive", () => {
 });
 
 describe("Over Resources, for an officer without that Settings page", () => {
-  function PanelAtAddress() {
-    useGoogleDriveStatus();
-    return useAddressSearchParams().get("panel") === "drive-access" ? (
-      <DriveAccessPane />
-    ) : (
-      <DrivePane onBack={vi.fn()} />
-    );
-  }
-
   it("has an address of its own, and Back is Google Drive", async () => {
-    setAddress("/documents?panel=drive");
-    render(<PanelAtAddress />);
+    inShell({
+      at: "/documents?panel=drive",
+      draw: ({ address }) => {
+        const panel = new URL(address, "https://x").searchParams.get("panel");
+        if (panel === "drive-access") return <DriveAccessRecord />;
+        return panel === "drive" ? <DriveRecord /> : <p>Resources</p>;
+      },
+      wrapper: Providers,
+    });
     await userEvent.click(await follows());
     expect(await list("Losing access")).toBeInTheDocument();
     expect(window.location.search).toBe("?panel=drive-access");
-    await userEvent.click(screen.getByRole("button", { name: /Google Drive/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Google Drive" }),
+    );
     expect(await follows()).not.toBeChecked();
     expect(window.location.search).toBe("?panel=drive");
   });

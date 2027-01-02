@@ -23,17 +23,17 @@ import {
   canAll,
   EDIT_EVENT_PERMISSIONS,
   eventWebHref,
+  minutesTranscriptWebHref,
   minutesWebHref,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
-import { pushAddress } from "@/lib/address/address";
-import { openMinutesEditor } from "../events/minutes-not-yet";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
+import { useOpenMinutesEditor } from "./open-minutes-editor";
 import { copyText } from "@repo/ui/web/copy";
 import { useRouter } from "@repo/ui/web/page-move";
 
@@ -68,7 +68,6 @@ export function useMinutesMenu({
   onDeleted,
   onEdit,
   saveType,
-  leave,
   dropTyping,
 }: {
   view: MinutesMenuView;
@@ -78,24 +77,13 @@ export function useMinutesMenu({
   onEdit?: (meetingId: string) => void;
   /** The open editor's own type save (`MinutesEditor.saveType`). */
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
-  /**
-   * How a row that leaves the page goes: the editor's unsaved guard, so
-   * Open event never drops typing it would have asked about.
-   */
-  leave?: (go: () => void) => void;
   /** Once the minutes are deleted: an open editor drops what waits to save. */
   dropTyping?: () => void;
 }) {
   const router = useRouter();
+  const openEditor = useOpenMinutesEditor();
   // Send in chat's picker, mounted only while it asks.
   const [sharing, setSharing] = useState<MeetingMinutes | null>(null);
-  // Open event and Mark who was there replace the page (the editor is in
-  // Calendar's place), so they go through its guard.
-  const away = (path: string) => {
-    const go = () => router.push(path);
-    if (leave) leave(go);
-    else go();
-  };
   const menu = useMinutesMenuModel<MenuEntry>({
     view,
     onDeleted,
@@ -105,11 +93,10 @@ export function useMinutesMenu({
     ),
     make: (key, row) => ({ ...row, icon: ICONS[key] }),
     moves: {
-      edit: (meeting) =>
-        onEdit ? onEdit(meeting.id) : openMinutesEditor(meeting.id),
+      edit: (meeting) => (onEdit ? onEdit(meeting.id) : openEditor(meeting.id)),
       attendance: (meeting) =>
         meeting.event_id &&
-        away(
+        router.push(
           `${eventWebHref(meeting.event_id)}&${WEB_ADDRESS_PARAMS.events.attend}=1`,
         ),
       copyLink: (meeting) =>
@@ -121,10 +108,9 @@ export function useMinutesMenu({
         ),
       sendInChat: (meeting) => setSharing(meeting),
       openEvent: (meeting) =>
-        meeting.event_id && away(eventWebHref(meeting.event_id)),
-      // On the event page: its transcript part, pushed over it (3B4).
-      transcript: () =>
-        pushAddress({ [WEB_ADDRESS_PARAMS.events.part]: "transcript" }),
+        meeting.event_id && router.push(eventWebHref(meeting.event_id)),
+      transcript: (meeting) =>
+        router.push(minutesTranscriptWebHref(meeting.id)),
     },
   });
 

@@ -1,5 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   rushBidVoteFixture,
@@ -8,6 +9,8 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import type { RushBidVote } from "@repo/hooks/rush-bid-vote";
+import { goBack, inShell, shown } from "@/tests/in-shell";
+import { bidVoteAddress, PLACE_PATHS } from "../shell/pages";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 
 /**
@@ -21,6 +24,7 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
   enterResults: vi.fn(),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -41,20 +45,23 @@ const ready = (id: string, name: string) =>
   rushCandidateFixture({ id, display_name: name, stage: "bid_ready" });
 const READY = [ready("p1", "Owen Bradley"), ready("p2", "Nico Ferrara")];
 
-const onOpen = vi.fn();
+/** The link as the board draws it, and the address it opens. */
 function draw(over: Partial<Parameters<typeof BidVoteLink>[0]> = {}) {
-  return render(
-    <BidVoteLink
-      runs
-      running={null}
-      fetched
-      candidates={READY}
-      stages={STAGES}
-      hold={null}
-      onOpen={onOpen}
-      {...over}
-    />,
-  );
+  return inShell({
+    at: PLACE_PATHS.recruitment,
+    draw: ({ address }) =>
+      address === PLACE_PATHS.recruitment ? (
+        <BidVoteLink
+          runs
+          running={null}
+          fetched
+          candidates={READY}
+          stages={STAGES}
+          hold={null}
+          {...over}
+        />
+      ) : null,
+  });
 }
 const press = (name: string | RegExp) =>
   userEvent.click(screen.getByRole("button", { name }));
@@ -62,7 +69,6 @@ const press = (name: string | RegExp) =>
 beforeEach(() => {
   state.offline = false;
   state.busy = false;
-  onOpen.mockReset();
   state.start.mockReset().mockResolvedValue({ id: "v1" });
   state.enterResults.mockReset().mockResolvedValue({ id: "v2" });
 });
@@ -73,7 +79,8 @@ describe("Bid ready's link", () => {
     // The card over the page opens it.
     ["anyone while a vote is running", { running: rushBidVoteFixture() }],
   ])("is nothing for %s", (_who, over) => {
-    expect(draw(over).container).toBeEmptyDOMElement();
+    draw(over);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it.each([
@@ -90,20 +97,11 @@ describe("Bid ready's link", () => {
 
 describe("Before it is known whether a vote is running", () => {
   it("holds Start a vote until the first answer, even one that failed", () => {
-    const { rerender } = draw({ fetched: false, running: undefined });
+    const { unmount } = draw({ fetched: false, running: undefined });
     const link = () => screen.getByRole("button", { name: "Start a vote" });
     expect(link()).toBeDisabled();
-    rerender(
-      <BidVoteLink
-        runs
-        running={undefined}
-        fetched
-        candidates={READY}
-        stages={STAGES}
-        hold={null}
-        onOpen={onOpen}
-      />,
-    );
+    unmount();
+    draw({ running: undefined });
     expect(link()).toBeEnabled();
   });
 });
@@ -115,7 +113,53 @@ describe("Start a vote", () => {
     await userEvent.click(screen.getByRole("radio", { name: "In the room" }));
     await press("Start");
     expect(state.start).toHaveBeenCalledWith({ mode: "room" });
-    expect(onOpen).toHaveBeenCalledWith("v1");
+    expect(shown().address).toBe(bidVoteAddress("v1"));
+  });
+
+  it("leaves the board without its question once a vote has started", async () => {
+    draw();
+    await press("Start a vote");
+    await press("Start");
+    expect(shown().address).toBe(bidVoteAddress("v1"));
+    await goBack();
+    expect(shown().address).toBe(PLACE_PATHS.recruitment);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks nothing again once a vote somebody else ran is over", async () => {
+    const vote = rushBidVoteFixture();
+    let running: RushBidVote | null = null;
+    const Board = () => {
+      const [, again] = useState(0);
+      return (
+        <>
+          <button
+            onClick={() => {
+              running = running ? null : vote;
+              again((count) => count + 1);
+            }}
+          >
+            The vote moves on
+          </button>
+          <BidVoteLink
+            runs
+            running={running}
+            fetched
+            candidates={READY}
+            stages={STAGES}
+            hold={null}
+          />
+        </>
+      );
+    };
+    inShell({ at: PLACE_PATHS.recruitment, draw: () => <Board /> });
+    await press("Start a vote");
+    const turn = screen.getByText("The vote moves on");
+    fireEvent.click(turn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(turn);
+    expect(screen.getByRole("button", { name: "Start a vote" })).toBeEnabled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("offers one open until tomorrow at 8:00 PM", async () => {
@@ -154,7 +198,6 @@ describe("Start a vote", () => {
     draw();
     await press("Start a vote");
     await press("Start");
-    expect(onOpen).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
   });
 });
@@ -176,7 +219,7 @@ describe("Enter a result", () => {
     expect(state.enterResults).not.toHaveBeenCalled();
   });
 
-  it("sends the ones picked alone, and opens the vote it saved", async () => {
+  it("sends the ones picked alone, and stays on the board once they are saved", async () => {
     const dialog = await open();
     const nico = within(dialog).getByRole("radiogroup", {
       name: "Result for Nico Ferrara",
@@ -188,8 +231,8 @@ describe("Enter a result", () => {
     expect(state.enterResults).toHaveBeenCalledWith([
       { candidate_id: "p2", passed: false },
     ]);
-    expect(onOpen).toHaveBeenCalledWith("v2");
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(shown().address).toBe(PLACE_PATHS.recruitment);
   });
 
   it("keeps what was picked when it didn't save", async () => {
@@ -203,7 +246,6 @@ describe("Enter a result", () => {
       ).getByRole("radio", { name: "Passed" }),
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(onOpen).not.toHaveBeenCalled();
     expect(
       within(dialog).getByRole("radio", { name: "Passed", checked: true }),
     ).toBeInTheDocument();
@@ -212,14 +254,19 @@ describe("Enter a result", () => {
 
 describe("The card at the top of Recruitment", () => {
   const banner = (vote: RushBidVote) =>
-    render(<BidVoteBanner vote={vote} onOpen={onOpen} />).container;
+    inShell({
+      at: PLACE_PATHS.recruitment,
+      draw: () => <BidVoteBanner vote={vote} />,
+    }).container;
 
   it("says the vote is on, and opens it", async () => {
     expect(banner(rushBidVoteFixture())).toHaveTextContent(
       "Bid voteVoting now",
     );
-    await press(/^Bid vote/);
-    expect(onOpen).toHaveBeenCalledWith("v1");
+    expect(screen.getByRole("link", { name: /^Bid vote/ })).toHaveAttribute(
+      "href",
+      bidVoteAddress("v1"),
+    );
   });
 
   it("says how many names wait on the viewer, and when it closes", () => {

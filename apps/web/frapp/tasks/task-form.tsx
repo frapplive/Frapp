@@ -23,6 +23,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
+import type { SuggestionDecided } from "@repo/hooks/use-ai-suggestions";
 import { useStepsToWrite } from "@repo/hooks/task-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
@@ -53,6 +54,7 @@ import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { useSuggestionAnswered } from "../shell/opening-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "@repo/ui/web/date-field";
@@ -90,11 +92,7 @@ function useTaskFormKit(): TaskFormKit {
  * (`chat`). What it does is `useNewTaskForm`, which the phone's twin
  * (`apps/mobile/frapp/tasks/task-form-screen.tsx`) draws from too.
  */
-export function NewTaskPane({
-  back,
-  width,
-  ...options
-}: {
+export function NewTaskPane(options: {
   chat?: TaskFormChat;
   prefill?: Parameters<typeof taskFormDraftFrom>[0];
   /** A task's Duplicate (#7897): New task filled in from it. */
@@ -102,11 +100,9 @@ export function NewTaskPane({
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
 }) {
   const form = useNewTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} width={width} />;
+  return <TaskFormFrame form={form} />;
 }
 
 /** A suggested task as Change before creating opens it. */
@@ -116,43 +112,56 @@ export interface SuggestionFormSeed extends TaskFormSeed {
   guessed?: AiSuggestionGuess;
 }
 
-/** Change before creating a suggested task (`useSuggestionTaskForm`). */
+/**
+ * Change before creating a suggested task (`useSuggestionTaskForm`). What is
+ * typed is kept under who and when its card said, so another pick there opens
+ * on that pick.
+ */
 export function SuggestionTaskPane({
   seed,
+  decided,
   onClose,
   onCreated,
-  back,
 }: {
   seed: SuggestionFormSeed;
+  /** It was decided since the form opened on it, by this Create too. */
+  decided: SuggestionDecided;
   onClose: () => void;
   onCreated: () => void;
-  back?: { to: string; onBack: () => void };
 }) {
   const accept = useAcceptAiSuggestion();
+  useSuggestionAnswered(accept.isPending || accept.isSuccess ? null : decided);
+  const { suggestionId, assigneeIds, audience, due } = seed;
   const form = useSuggestionTaskForm(useTaskFormKit(), {
-    seed,
+    seed: {
+      ...seed,
+      keptAs: `suggestion:${JSON.stringify([suggestionId, assigneeIds, audience, due])}`,
+    },
     accept: (task) =>
       accept.mutateAsync({
-        id: seed.suggestionId,
+        id: suggestionId,
         guessed: seed.guessed,
         task,
       }),
     onClose,
     onCreated,
   });
-  return <TaskFormFrame form={form} back={back} width="fill" />;
+  return <TaskFormFrame form={form} />;
 }
 
 /**
  * What Edit on Frapp Intelligence's own suggested task opens, in its card's
- * place. Its card makes the task (`onCreate`), so it says it was made.
+ * place or beside the conversation the card is in. Its card makes the task (`onCreate`), so it says it was made.
  */
 export function AskTaskPane({
   onCreate,
   onClose,
   seed,
   openWho,
+  inCard = true,
 }: {
+  /** In the card's place, rather than a pane. */
+  inCard?: boolean;
   seed: TaskFormSeed;
   /** Opens on whom it is for: the card asked, and Pick someone was pressed. */
   openWho: boolean;
@@ -166,22 +175,21 @@ export function AskTaskPane({
     onClose,
     onCreated: onClose,
   });
-  return <TaskFormFrame form={form} inCard openWho={openWho} />;
+  return <TaskFormFrame form={form} inCard={inCard} openWho={openWho} />;
 }
 
 /** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */
-export function ActionItemTaskPane({
-  back,
-  ...options
-}: {
+export function ActionItemTaskPane(options: {
   meetingId: string;
   row: Pick<MinutesTaskRow, "index" | "item">;
   onClose: () => void;
   onCreated: () => void;
-  back?: { to: string; onBack: () => void };
 }) {
-  const form = useActionItemTaskForm(useTaskFormKit(), options);
-  return <TaskFormFrame form={form} back={back} width="fill" />;
+  const form = useActionItemTaskForm(useTaskFormKit(), {
+    ...options,
+    keptAs: `minutes:${options.meetingId}:${options.row.index}`,
+  });
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -192,14 +200,11 @@ export function EditTaskPane({
   task,
   onClose,
   openWho = false,
-  width = "fill",
 }: {
   task: TaskRowModel;
   onClose: () => void;
   /** Reassign (#8003): opens with the people picker open. */
   openWho?: boolean;
-  /** Beside Calendar's list (#8003), or the page. */
-  width?: "side" | "fill";
 }) {
   const { form, question } = useEditTaskForm(useTaskFormKit(), {
     task,
@@ -207,7 +212,7 @@ export function EditTaskPane({
   });
   return (
     <>
-      <TaskFormFrame form={form} width={width} openWho={openWho} />
+      <TaskFormFrame form={form} openWho={openWho} />
       <SeriesQuestion {...question} />
     </>
   );
@@ -220,14 +225,12 @@ export function EditTaskPane({
 export function EditPostingPane({
   posting,
   onClose,
-  width = "fill",
 }: {
   posting: OpenTask;
   onClose: () => void;
-  width?: "side" | "fill";
 }) {
   const form = useEditPostingForm(useTaskFormKit(), { posting, onClose });
-  return <TaskFormFrame form={form} width={width} />;
+  return <TaskFormFrame form={form} />;
 }
 
 /**
@@ -237,16 +240,12 @@ export function EditPostingPane({
  */
 function TaskFormFrame({
   form,
-  back,
-  width,
   inCard,
   openWho = false,
 }: {
   form: TaskFormModel;
   /** In a card's place (`FormPane`'s `inCard`). */
   inCard?: boolean;
-  back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
   /** The people picker starts open: a task's Reassign (#8003). */
   openWho?: boolean;
 }) {
@@ -281,8 +280,6 @@ function TaskFormFrame({
       pending={form.pending}
       onAction={written.act}
       onClose={form.onClose}
-      back={back}
-      width={width}
       inCard={inCard}
       restored={form.restored}
       onDiscard={form.onDiscard}

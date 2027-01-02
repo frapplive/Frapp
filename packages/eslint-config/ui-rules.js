@@ -73,7 +73,10 @@ const TAILWIND_BARE_VAR_MESSAGE =
 const webUiRules = {
   emoji,
   tailwindBareVar: [
-    { selector: `Literal[value=${TAILWIND_BARE_VAR}]`, message: TAILWIND_BARE_VAR_MESSAGE },
+    {
+      selector: `Literal[value=${TAILWIND_BARE_VAR}]`,
+      message: TAILWIND_BARE_VAR_MESSAGE,
+    },
     {
       selector: `TemplateElement[value.cooked=${TAILWIND_BARE_VAR}]`,
       message: TAILWIND_BARE_VAR_MESSAGE,
@@ -334,8 +337,7 @@ const written = (positions) => {
 /** `value` in an attribute's braces, bare or under TypeScript's wrappers. */
 const braced = (attribute, value) =>
   ["", `${TS_WRAPPER} > `, `${TS_WRAPPER} > ${TS_WRAPPER} > `].map(
-    (wrappers) =>
-      `${attribute} > JSXExpressionContainer > ${wrappers}${value}`,
+    (wrappers) => `${attribute} > JSXExpressionContainer > ${wrappers}${value}`,
   );
 
 // The CSS colour keywords. `transparent` and `currentColor` are not colours
@@ -360,7 +362,8 @@ const NUMBER = "Literal[raw=/^(\\d|\\.\\d)/]:not([raw=/^0+(\\.0*)?$/])";
 const NUMBER_PROP_MESSAGE = `No number written as a prop in the new tree ${FENCE}: an offset, a size or a wait nobody named. Read it from a token (float, timing, size in packages/theme/src/tokens.ts), or add one named for its job.`;
 const NUMBER_PROP = `JSXAttribute:not([name.name=${NUMBER_PROP_LEGAL}])`;
 // A gradient's last stop at full strength is no value anybody picks.
-const FULL_STOP = "JSXAttribute[name.name='stopOpacity'] > JSXExpressionContainer > Literal[raw='1']";
+const FULL_STOP =
+  "JSXAttribute[name.name='stopOpacity'] > JSXExpressionContainer > Literal[raw='1']";
 const numberProp = [
   ...braced(
     NUMBER_PROP,
@@ -657,6 +660,12 @@ const newTreeWebRules = {
         "ImportDeclaration[source.value='next/navigation'] > ImportSpecifier[imported.name='useRouter']",
       message: `useRouter comes from @repo/ui/web/page-move in the new tree ${FENCE}, so a press stays in the app when a new version is out.`,
     },
+    // The shell shows two pages at once and the browser names one of them.
+    {
+      selector:
+        "ImportDeclaration[source.value='next/navigation'] > ImportSpecifier[imported.name=/^(usePathname|useSearchParams)$/]",
+      message: `usePathname and useSearchParams come from @repo/ui/web/page-move in the new tree ${FENCE}, so a page at the side reads its own address and not the one in the middle's.`,
+    },
   ],
   // The new tree's one action menu. The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
@@ -868,7 +877,8 @@ function classWords(node) {
   if (value?.type === "Literal" && typeof value.value === "string") {
     return [value.value];
   }
-  const call = value?.type === "JSXExpressionContainer" ? value.expression : null;
+  const call =
+    value?.type === "JSXExpressionContainer" ? value.expression : null;
   if (call?.type !== "CallExpression") return [];
   return call.arguments
     .filter((arg) => arg.type === "Literal" && typeof arg.value === "string")
@@ -978,7 +988,10 @@ export const controlsShareASizeConfig = {
   ignores: TEST_FILES,
   plugins: { frapp: frappPlugin },
   rules: {
-    "frapp/controls-share-a-size": ["error", { controls: PHONE_SIZED_CONTROLS }],
+    "frapp/controls-share-a-size": [
+      "error",
+      { controls: PHONE_SIZED_CONTROLS },
+    ],
   },
 };
 

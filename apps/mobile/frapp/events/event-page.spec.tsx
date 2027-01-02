@@ -306,7 +306,7 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { receiveStagedCard } from "@repo/chat-core/staged-card";
 import { EVENT_MENU_WORDS } from "@repo/hooks/event-menu";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
@@ -322,7 +322,6 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
-  UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
@@ -438,6 +437,8 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
         },
       },
       dirty: false,
+      unsent: false,
+      restored: false,
       stale: false,
       saving: false,
       posting: false,
@@ -781,6 +782,11 @@ describe("an event's screen on the phone", () => {
     await draw();
     await press("People");
     expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
+    act(() => tree!.unmount());
+    // Neither while it is read, so no row is drawn only to go.
+    state.page = ready({ phase: "past", countComing: "coming" });
+    await draw();
+    expect(labelled("People")).toEqual([]);
   });
 
   it("sends a link to People on to its page once the meeting has minutes", async () => {
@@ -828,25 +834,24 @@ describe("an event's screen on the phone", () => {
 
   it("says why a draft under its event didn't post", async () => {
     state.minutes = draftMinutes({
-      failure: { kind: "post", error: { status: 429 } },
+      failure: { kind: "post", line: "Couldn't post: too many", retry: false },
     });
     await draw();
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         tone: "error",
-        line: expect.stringMatching(/^Couldn.t post.*Too many/),
+        line: "Couldn't post: too many",
       }),
     );
   });
 
-  it("asks before its back leaves words someone else's save kept from saving", async () => {
+  it("leaves words someone else's save kept from saving without asking: they are kept", async () => {
     state.page = ready({ phase: "past" });
-    state.minutes = draftMinutes({ stale: true, dirty: true });
+    state.minutes = draftMinutes({ stale: true, dirty: true, unsent: true });
     await draw();
     const leave = vi.fn();
     await act(async () => bar().guard!(leave));
-    expect(leave).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
+    expect(leave).toHaveBeenCalled();
   });
 
   it("sends a link to People on once the draft behind it is read", async () => {
@@ -1112,12 +1117,18 @@ describe("an event's screen on the phone", () => {
     await press("Send in chat");
     expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.pickerTitle);
     await press("#brothers");
-    expect(takeStagedCard("ch2")).toMatchObject({
-      kind: "event",
-      made: false,
-      recordId: "e1",
-      send: { via: "shareEvent", eventId: "e1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("ch2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "event",
+          made: false,
+          recordId: "e1",
+          send: { via: "shareEvent", eventId: "e1" },
+        },
+      ],
+    ]);
   });
 
   it("offers Send minutes in chat on posted minutes to a member who can't edit them (#7285, #8187)", async () => {
@@ -1140,12 +1151,18 @@ describe("an event's screen on the phone", () => {
     // Forward's picker, under Send in chat's title.
     expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.pickerTitle);
     await press("#brothers");
-    expect(takeStagedCard("ch2")).toMatchObject({
-      kind: "minutes",
-      recordId: "m1",
-      face: { title: "Chapter", mark: "minutes" },
-      send: { via: "minutes", meetingId: "m1" },
-    });
+    const box = vi.fn();
+    receiveStagedCard("ch2", box)();
+    expect(box.mock.calls).toMatchObject([
+      [
+        {
+          kind: "minutes",
+          recordId: "m1",
+          face: { title: "Chapter", mark: "minutes" },
+          send: { via: "minutes", meetingId: "m1" },
+        },
+      ],
+    ]);
     expect(state.push).toHaveBeenCalledWith("/channel?channel=ch2");
   });
 

@@ -18,6 +18,7 @@ import { DriveMark, DriveStateLine } from "@repo/ui/web/drive-mark";
 import { drivePanelPath, driveSettingsPath } from "./resource-paths";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { useRouter } from "@repo/ui/web/page-move";
 import { Popover } from "@repo/ui/web/popover";
 import { errorToast, toast } from "@repo/ui/web/toast";
 
@@ -57,6 +58,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const chatOnly = useChatOnly();
   const [open, setOpen] = useState(false);
   const settingsHref = useDriveSettingsHref();
+  const router = useRouter();
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data || !connection) return null;
   const { available, service_account_email: email } = status.data;
@@ -123,10 +125,13 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
             rel="noopener noreferrer"
           />
           {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
-          <ButtonLink
+          <Button
             label={DRIVE_STATUS_WORDS.settings}
-            href={settingsHref}
             size="small"
+            onClick={() => {
+              setOpen(false);
+              router.push(settingsHref);
+            }}
           />
         </div>
       </div>

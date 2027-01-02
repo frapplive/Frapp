@@ -34,25 +34,9 @@ export function calendarPostingPath(postingId: string): string {
   return `${calendarTasksPath("chapter")}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
-/**
- * `/events?task=<id>`: a task's page in Calendar (3A8, #7007), beside the
- * list in a wide window (#8003).
- */
+/** `/events?task=<id>`: a task (3A8, #7007). */
 export function taskPagePath(taskId: string): string {
   return `${PLACE_PATHS.calendar}?${P.task}=${encodeURIComponent(taskId)}`;
-}
-
-/**
- * `/events?task=<id>&full=1`: a task's page on its own, the panel's expand
- * (#8003). Plain `taskPagePath` opens it beside Calendar's list.
- */
-export function taskFullPagePath(taskId: string): string {
-  return `${taskPagePath(taskId)}&${P.full}=1`;
-}
-
-/** `/events?task=<id>&full=1&edit=1`: Edit on the task's own page. */
-export function taskFullEditPath(taskId: string): string {
-  return `${taskFullPagePath(taskId)}&${P.edit}=1`;
 }
 
 /**
@@ -64,6 +48,11 @@ export const NEW_TASK_INTENT = "task";
 /** `/events?task=<id>&edit=1`: a task's Edit (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${taskPagePath(taskId)}&${P.edit}=1`;
+}
+
+/** `/events?view=tasks&posting=<id>&edit=1`: Edit on one up for grabs. */
+export function postingEditPath(postingId: string): string {
+  return `${calendarPostingPath(postingId)}&${P.edit}=1`;
 }
 
 /**
@@ -98,6 +87,25 @@ export function lastYearFormPath(
 ): string {
   const intent = what === "task" ? NEW_TASK_INTENT : "1";
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}&${P.suggestion}=${encodeURIComponent(suggestionId)}`;
+}
+
+/**
+ * What a meeting's minutes fill a form in from, beside them: one of their
+ * suggestions as a task or an event, `&minutes=<id>&suggestion=<id>`, or a
+ * line of theirs as a task, `&minutes=<id>&item=<index>`.
+ */
+export function minutesFormPath(
+  meetingId: string,
+  from:
+    | { what: "event" | "task"; suggestionId: string }
+    | { what: "task"; item: number },
+): string {
+  const intent = from.what === "task" ? NEW_TASK_INTENT : "1";
+  const filled =
+    "item" in from
+      ? `${P.item}=${from.item}`
+      : `${P.suggestion}=${encodeURIComponent(from.suggestionId)}`;
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}&${P.minutes}=${encodeURIComponent(meetingId)}&${filled}`;
 }
 
 /**

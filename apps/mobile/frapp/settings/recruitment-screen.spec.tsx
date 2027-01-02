@@ -95,6 +95,9 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 
 const DOWN = new TypeError("Failed to fetch");
+const QUESTIONS = [
+  { id: "q1", type: "short_answer", title: "Major", required: false },
+];
 const query = (data: unknown, failed = false) => ({
   data: failed && !state.refresh ? undefined : data,
   isEnabled: !state.unread,
@@ -213,19 +216,21 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
               blurb: null,
               ask_referrer: false,
               updated_at: "",
-              questions: [
-                {
-                  id: "q1",
-                  type: "short_answer",
-                  title: "Major",
-                  required: false,
-                },
-              ],
+              questions: QUESTIONS,
             },
           },
           state.formFailed,
         ),
-  useUpdateInterestForm: () => mutation(state.formUpdate),
+  // No save is ever still out here: the model's own spec holds those.
+  useInterestFormQuestions: (settings?: { form?: { questions: unknown[] } }) =>
+    settings?.form?.questions ?? [],
+  // A change to the questions is told the list as it is when it is sent.
+  useUpdateInterestForm: () =>
+    mutation((change) =>
+      state.formUpdate(
+        typeof change === "function" ? change(QUESTIONS) : change,
+      ),
+    ),
   useAddInterestFormLabel: () => mutation(vi.fn()),
   useRemoveInterestFormLabel: () => mutation(vi.fn()),
   useReplaceInterestForm: () => mutation(state.replaceForm),

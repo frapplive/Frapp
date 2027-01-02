@@ -34,9 +34,8 @@ import type { RowKit } from "./row-kit";
  * the form-response route, as today's card reads it. The answers are never
  * on the card.
  *
- * Its buttons open the form beside the conversation (`form-pages.tsx`,
- * #7590 part 3b), as today's card opens it over the chat: everyone's one
- * button (Open while their answers load, then Fill out or Edit your answers,
+ * Its buttons open the form beside the conversation and its answers in the
+ * middle (`form-pages.tsx`, #7590 part 3b): everyone's one button (Open while their answers load, then Fill out or Edit your answers,
  * and View or View your answers once it is closed), and Responses for the
  * member who posted it, the only one the API shows them to. Which button
  * says what, and why one waits, is `formCardButtons`, the phone's too.

@@ -76,7 +76,6 @@ const draw = (
       server: read,
       mayRecord: true,
       ensureConsent,
-      openOther: vi.fn(),
       place,
     }),
   );

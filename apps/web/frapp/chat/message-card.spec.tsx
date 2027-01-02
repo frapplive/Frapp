@@ -769,7 +769,7 @@ const MINUTES_PAYLOAD = {
 };
 
 describe("the minutes card (#7285)", () => {
-  it("draws Minutes, the meeting's name, its day and kind, and opens the event", () => {
+  it("draws Minutes, the meeting's name, its day and kind, and opens the minutes", () => {
     draw(
       message({
         kind: "minutes",
@@ -785,7 +785,7 @@ describe("the minutes card (#7285)", () => {
     ).toBeTruthy();
     expect(
       within(row).getByRole("link", { name: "Open" }).getAttribute("href"),
-    ).toBe("/events?event=e1");
+    ).toBe("/meetings/meeting-1");
     // The note the sender typed, above the card.
     expect(within(row).getByText("minutes are up")).toBeTruthy();
   });

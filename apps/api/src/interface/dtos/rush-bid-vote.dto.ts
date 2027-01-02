@@ -362,6 +362,15 @@ export class RushBidVoteAnswersDto implements RushBidVoteAnswers {
 
   @ApiProperty({ type: [RushBidVotePersonDto] })
   abstain: RushBidVotePersonDto[];
+
+  @ApiProperty({
+    type: 'string',
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The vote it was settled in, for a caller who may open it (`GET /v1/rush/bid-votes/{id}`). Null for anyone else.',
+  })
+  vote_id: string | null;
 }
 
 /** @driftguard */

@@ -48,8 +48,8 @@ vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
   useStartMinutes: () => ({ start: state.start, isPending: false }),
 }));
-vi.mock("./minutes-not-yet", () => ({
-  openMinutesEditor: state.openEditor,
+vi.mock("../minutes/open-minutes-editor", () => ({
+  useOpenMinutesEditor: () => state.openEditor,
 }));
 vi.mock("@repo/hooks/meeting-transcript", () => ({
   useSendMeetingTranscript: () => ({ send: state.send, pending: false }),

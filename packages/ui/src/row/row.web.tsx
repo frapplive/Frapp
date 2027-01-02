@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { webLook } from "../look/web";
 import { ContextMenu, type MenuEntries } from "../menu/menu.web";
 import { pressAttributes } from "../press-name/press-name.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { RowLook } from "./row.look";
 import { rowPicks, type RowSaid } from "./row.model";
-import { Link } from "../page-move/page-move.web";
+import { Link, type OpensAt } from "../page-move/page-move.web";
 
 export type { RowEmphasis, RowSaid, RowSize } from "./row.model";
 
@@ -54,6 +54,12 @@ export const RowValue = ({ children }: { children: ReactNode }) => (
 /** Where a row's own line of words sits, as its `wrap` says. */
 const linesClass = (wrap: RowSaid["wrap"]) =>
   wrap === "whole" ? WHOLE_CLASS : wrap ? LINES_CLASS : LINE_CLASS;
+
+/** Beside buttons that fold: room for its name, or to read its whole line. */
+const foldsClass = (wrap: RowSaid["wrap"]) =>
+  wrap === "whole"
+    ? "fr:min-w-0 fr:grow fr:basis-row-reads"
+    : "fr:min-w-pane-title-floor fr:flex-1";
 
 const FRAME_CLASS =
   "fr:relative fr:gap-x-3.5 fr:pr-control-inset fr:transition-colors";
@@ -123,7 +129,11 @@ export function RowFrame({
   // to what is left. A line under the name may run to any length, so there
   // the value has its own width instead, up to half the row.
   const gives = trailingGives || (valued && !meta && !detail);
-  const endClass = gives ? GIVES_CLASS : valued ? HALF_CLASS : HOLDS_CLASS;
+  const endClass = gives
+    ? GIVES_CLASS
+    : valued && !trailingFolds
+      ? HALF_CLASS
+      : HOLDS_CLASS;
   const words = (
     <>
       <div
@@ -131,7 +141,7 @@ export function RowFrame({
           gives
             ? "fr:min-w-0"
             : trailingFolds
-              ? "fr:min-w-pane-title-floor fr:flex-1"
+              ? foldsClass(wrap)
               : "fr:min-w-0 fr:flex-1"
         }
       >
@@ -243,7 +253,8 @@ type Around = {
   /**
    * In a phone's window what trails drops to a line of its own rather than
    * squeeze the title out: a row whose buttons answer for the thing it names
-   * (a council's Accept, #8570), which must never lose that name.
+   * (a council's Accept, #8570), which must never lose that name. With
+   * `wrap="whole"` it drops sooner, while the line still has room to be read.
    */
   trailingFolds?: boolean;
   /**
@@ -277,8 +288,10 @@ export function Row({
   danger,
   onOpen,
   href,
+  at,
   newTab = false,
   current = false,
+  expanded,
   wrap = false,
   menu,
   menuLabel,
@@ -290,11 +303,15 @@ export function Row({
   Around & {
     title: ReactNode;
     /** Opens the row's thing. The whole row takes the press. */
-    onOpen?: () => void;
+    onOpen?: (event: MouseEvent<HTMLButtonElement>) => void;
     /** Or the address it opens. */
     href?: string;
+    /** Where `href` opens, when the press says. */
+    at?: OpensAt;
     /** With `href`: another site's address, which opens in its own tab. */
     newTab?: boolean;
+    /** With `onOpen`, for a row that lists more under itself: whether it does. */
+    expanded?: boolean;
     /**
      * The thing's menu, opened by a right click anywhere on the row: the same
      * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
@@ -352,6 +369,7 @@ export function Row({
           <Link
             {...recorded}
             href={href}
+            at={at}
             aria-label={label}
             className={targetClass}
           >
@@ -363,6 +381,7 @@ export function Row({
             type="button"
             onClick={onOpen}
             aria-label={label}
+            aria-expanded={expanded}
             className={targetClass}
           >
             {words}

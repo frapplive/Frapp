@@ -49,6 +49,7 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { eventTicketEnd } from "@repo/hooks/event-ticket";
 import {
   useWhoChoices,
@@ -58,9 +59,11 @@ import {
 import { useEventWhoReach } from "@repo/hooks/event-who-reach";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
+  ACT_COPY,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
+  EVENT_NOTES_MAX_LENGTH,
   eventTakesAttendance,
   eventTypeColorKeyOrNull,
   MAX_CHECK_IN_OPENS_MINUTES,
@@ -83,7 +86,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { TextArea, TextField } from "@repo/ui/web/field";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
 import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
@@ -93,6 +96,7 @@ import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
@@ -130,7 +134,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * (`chat`), where a card is posted when the event can carry one
  * (`eventFormCardFor`). A Find a time's Make the event opens it filled in
  * (`template`), under that card's own key, and its event posts its card to
- * that conversation, as legacy's editor does; `onCreated` then links it. The
+ * that conversation, as legacy's editor does; `settle` then links it. The
  * phone's twin is `apps/mobile/frapp/events/event-form-screen.tsx`; both
  * hold `@repo/chat-core/event-form`'s draft.
  */
@@ -141,52 +145,43 @@ export function NewEventPane({
   viewerId: givenViewerId,
   onClose,
   onCreated,
-  back,
-  width,
+  settle,
   seed,
-  seedIn = "card",
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
   /** Opened filled in by a Find a time's Make the event (#7590). */
   template?: EventFormTemplateOpening;
   /**
-   * Opened from an Ask card's Edit (#7367): the card's event as the form's
-   * draft, kept under the card's own key. The form grows inside the card,
-   * and Cancel keeps what was typed, so Edit opens on it again.
+   * Filled in from a suggested task (#8159): its event as the form's draft,
+   * kept under the suggestion's own key. Closing it asks, as New event does.
    */
   seed?: { draft: EventFormDraft; key: string };
-  /**
-   * Where a seeded form opens: grown inside an Ask card (`card`), or as New
-   * event's own pane, filled in (`pane`: a suggested task's Create event,
-   * #8159). Either way the draft is kept under the seed's key.
-   */
-  seedIn?: "card" | "pane";
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
   /**
-   * After a create lands, in place of `onClose`, with the new event's id
-   * when the answer held it, and its name.
+   * Where the window goes after a create lands, in place of `onClose`, with
+   * the new event's id when the answer held it.
    */
-  onCreated?: (eventId: string | null, name: string) => void;
-  back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
+  onCreated?: (eventId: string | null) => void;
+  /** What the event made settles, whoever is looking (`useNewEventForm`). */
+  settle?: (eventId: string | null, name: string) => void;
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
   const grants = useEventFormGrants();
-  const fromCard = Boolean(seed && seedIn === "card");
   const form = useNewEventForm({
     chat,
     prefill,
     template,
     seed,
-    fromCard,
+    fromCard: false,
     viewerId,
     grants,
     onClose,
     onCreated,
+    settle,
     toast,
     report: (error) =>
       Sentry.captureException(error, {
@@ -203,8 +198,7 @@ export function NewEventPane({
         viewerId={viewerId}
         post={chat.findTime}
         onBackToEvent={() => setFinding(false)}
-        onClose={onClose}
-        back={back}
+        onDone={onClose}
       />
     );
   }
@@ -223,10 +217,6 @@ export function NewEventPane({
       grants={grants}
       pending={form.pending}
       onAction={form.submit}
-      onClose={form.close}
-      back={back}
-      width={width}
-      inCard={fromCard}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}
@@ -244,6 +234,9 @@ function useEventFormGrants(): EventFormGrants {
 
 type Grants = EventFormGrants;
 
+/** A change Frapp Intelligence drafted, and what it is kept under. */
+type EventFormDrafted = Parameters<typeof useEditEventForm>[0]["drafted"];
+
 /**
  * Edit, which is "this same form" (R15Calendar), at
  * `/events?event=<id>&edit=1`. It opens once the event, its series' head and
@@ -252,25 +245,29 @@ type Grants = EventFormGrants;
  */
 export function EditEventPane({
   eventId,
+  drafted,
   onClose,
   onSaved,
+  settle,
 }: {
   eventId: string;
+  /** A change Frapp Intelligence drafted, which the form opens with. */
+  drafted?: EventFormDrafted;
   onClose: () => void;
   /** After a save; `leave` when the event on screen may be gone. */
   onSaved: (leave: boolean) => void;
+  /** What the save settles, whoever is looking (`useEditEventForm`). */
+  settle?: (eventId: string | null) => void;
 }) {
   const edit = useEventEditTarget(eventId);
   if (!edit.ready || !edit.target) {
     return (
       <Pane aria-label={EVENT_FORM_LABELS.editTitle}>
-        <PaneHeader
-          title={EVENT_FORM_LABELS.editTitle}
-          onClose={onClose}
-          compact
-        />
+        <PaneHeader title={EVENT_FORM_LABELS.editTitle} compact />
         <PaneBody>
-          {edit.failed ? (
+          {edit.gone ? (
+            <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+          ) : edit.failed ? (
             <ErrorCard
               title={EVENT_FORM_LABELS.cantOpen}
               retrying={false}
@@ -292,26 +289,34 @@ export function EditEventPane({
       // A save, or anyone else's, opens the form on what is now stored.
       key={JSON.stringify(edit.target.event)}
       target={edit.target}
+      drafted={drafted}
       onClose={onClose}
       onSaved={onSaved}
+      settle={settle}
     />
   );
 }
 
 function EditEventForm({
   target,
+  drafted,
   onClose,
   onSaved,
+  settle,
 }: {
   target: EventEditTarget<EditableEvent>;
+  drafted?: EventFormDrafted;
   onClose: () => void;
   onSaved: (leave: boolean) => void;
+  settle?: (eventId: string | null) => void;
 }) {
   const grants = useEventFormGrants();
   const form = useEditEventForm({
     target,
+    drafted,
     onClose,
     onSaved,
+    settle,
     grants,
     toast,
   });
@@ -328,12 +333,10 @@ function EditEventForm({
         series={form.series}
         pending={form.pending}
         onAction={form.submit}
-        onClose={form.close}
         restored={form.restored}
         onDiscard={form.discard}
         failure={form.failure}
         changed={form.changed}
-        width="fill"
       />
       <SeriesQuestion
         open={form.asking}
@@ -357,21 +360,15 @@ function EventFormFrame({
   series,
   pending,
   onAction,
-  onClose,
-  back,
-  width,
   restored,
   onDiscard,
   failure,
   changed,
   onFindTime,
-  inCard,
   hold = null,
 }: {
   heading: string;
   actionLabel: string;
-  /** Grown inside an Ask card (`FormPane`'s `inCard`). */
-  inCard?: boolean;
   /** From a conversation: the first row, Find a time instead. */
   onFindTime?: () => void;
   draft: EventFormDraft;
@@ -381,9 +378,6 @@ function EventFormFrame({
   series?: Parameters<typeof RepeatPicker>[0]["series"];
   pending: boolean;
   onAction: () => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  width?: "side" | "fill";
   restored: boolean;
   onDiscard: () => void;
   failure: ActionFailure | null;
@@ -433,10 +427,6 @@ function EventFormFrame({
       unmet={unmet}
       pending={pending || grants.loading}
       onAction={onAction}
-      onClose={onClose}
-      back={back}
-      width={width}
-      inCard={inCard}
       restored={restored}
       onDiscard={onDiscard}
       failure={failure}
@@ -494,6 +484,17 @@ function EventFormFrame({
               {problemOf("details")}
             </p>
           ) : null}
+          {draft.notes === undefined ? null : (
+            <Field label={ACT_COPY.field_change.notes}>
+              <TextArea
+                maxLength={EVENT_NOTES_MAX_LENGTH}
+                value={draft.notes}
+                onChange={(event) =>
+                  update({ ...draft, notes: event.target.value })
+                }
+              />
+            </Field>
+          )}
           <div className="fr:flex fr:self-start">
             <LinkButton
               label={

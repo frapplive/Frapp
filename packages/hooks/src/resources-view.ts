@@ -169,8 +169,6 @@ export const RESOURCES_WORDS = {
   fit: "Fit",
   backToFit: "Back to fit",
   fitWidth: "Fit to width",
-  fullWidth: "Use the full width",
-  leaveFullWidth: "Leave full width",
   /** New folder (3C6, #7298): one field, at the top or inside a folder. */
   newFolderIn: (place: string) => `New folder in ${place}`,
   folderMade: "Folder made",
@@ -189,8 +187,6 @@ export const RESOURCES_WORDS = {
   selected: (count: number) => `${count.toLocaleString("en-US")} selected`,
   selectFile: (title: string) => `Select ${title}`,
   doneSelecting: "Done",
-  /** Permissions (3C9, #7301). */
-  backTo: (place: string) => place,
 } as const;
 
 /** How many search results show before Show all. */

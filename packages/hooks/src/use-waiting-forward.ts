@@ -5,7 +5,7 @@ import {
   forwardTargetNamesAuthor,
   type ForwardTarget,
 } from "@repo/chat-core/forward";
-import { takeStagedForward } from "@repo/chat-core/staged-forward";
+import { receiveStagedForward } from "@repo/chat-core/staged-forward";
 import { resolveAuthorLabel, type NameResolver } from "./display-names";
 import { FORWARD_UNAVAILABLE_BODY } from "./forward-destinations";
 import type { SaysToasts } from "./use-failure-line";
@@ -14,8 +14,8 @@ import type { SaysToasts } from "./use-failure-line";
  * A forward's stop in one conversation's composer, on web and the phone
  * (#6524, #7028). The picker asks only where; the message then waits in that
  * conversation's box. One staged for this conversation (`staged-forward`) is
- * taken as it comes to the front, and the answer puts one picked for here in
- * the box at once. Going to another conversation is each app's.
+ * taken as it comes to the front or while it is there, and the answer puts one
+ * picked for here in the box at once. Going to another conversation is each app's.
  */
 export function useWaitingForward(input: {
   channelId: string;
@@ -51,12 +51,12 @@ export function useWaitingForward(input: {
       });
     };
   });
-  // Taken in an effect, once: the names are read as it arrives. Taking lets
-  // go of one staged for any other conversation.
+  // The names are read as it arrives.
   useEffect(() => {
     if (!inFront) return;
-    const waiting = takeStagedForward(channelId);
-    if (waiting) latest.current(waiting);
+    return receiveStagedForward(channelId, (waiting) =>
+      latest.current(waiting),
+    );
   }, [channelId, inFront]);
   return useCallback((waiting) => latest.current(waiting), []);
 }

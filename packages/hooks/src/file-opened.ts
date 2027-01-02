@@ -9,6 +9,7 @@ const FILE_FROM = [
   "chat",
   "find",
   "ask",
+  "service",
   "link",
 ] as const;
 export type FileFrom = (typeof FILE_FROM)[number];

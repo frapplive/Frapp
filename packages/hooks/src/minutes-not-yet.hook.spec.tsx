@@ -148,7 +148,7 @@ describe("useMinutesNotYet", () => {
     expect(status()).toEqual({ status: "hidden" });
   });
 
-  it("keeps the start card on the member's own empty draft, and the draft row once written", () => {
+  it("keeps the start card on the member's own empty draft, and its place for the page's own draft once written", () => {
     state.list = [{ id: "m1", status: "draft", created_by: "me" }];
     state.meeting = { id: "m1", content: EMPTY_MEETING_CONTENT };
     expect(status()).toMatchObject({ status: "start", meetingId: "m1" });
@@ -156,7 +156,7 @@ describe("useMinutesNotYet", () => {
       id: "m1",
       content: { ...EMPTY_MEETING_CONTENT, tldr: "Formal moves" },
     };
-    expect(status()).toEqual({ status: "draft", meetingId: "m1" });
+    expect(status()).toEqual({ status: "loading", own: true });
   });
 
   it("says drafting while the member's own draft is written (one status row, #8045)", () => {

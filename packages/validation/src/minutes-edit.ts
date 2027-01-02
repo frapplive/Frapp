@@ -201,6 +201,8 @@ export const BLANK_MINUTES_ROW = {
 /** The editor's words, the same on the web and the phone. */
 export const MINUTES_EDITOR_COPY = {
   saveFailedTitle: "Couldn't save the minutes",
+  /** Said once the editor has gone, where their version can't be offered. */
+  saveBeaten: "Couldn't save the minutes: someone else saved them first",
   loadFailed: "Couldn't load their version",
   decision: {
     label: (n: number) => `Decision ${n}`,

@@ -1,5 +1,6 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket as cuts } from "@repo/theme/paper";
+import { container } from "@repo/theme/tokens";
 import { Dimensions, StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import {
@@ -105,6 +106,33 @@ describe("what a ticket looks like", () => {
     expect(drawnAt(320).room).toBe(0);
     expect(drawnAt(320).stub).toBeLessThan(drawnAt(393).stub as number);
     windowOf(393);
+  });
+
+  /** The classes of a part as the browser draws it. */
+  const classesOn = (part: string, props: Partial<TicketProps> = {}) =>
+    draw(WebTicket, { ...LATER, ...props }).findAll(
+      ({ props: { className } }) =>
+        `${className}`.split(" ").includes(`ui-ticket-${part}`),
+    )[0]!.props.className as string;
+
+  // jsdom wraps no words, so what is checked is the rule each part carries.
+  it("takes a name or a place of one long word to another line", () => {
+    for (const part of ["title", "place"])
+      expect(classesOn(part, { place: "Riverfront" })).toContain(
+        "fr:break-words",
+      );
+  });
+
+  it("gives its words the stub's width where it is very thin", () => {
+    for (const next of [true, false]) {
+      expect(classesOn("stub", { next })).toContain(
+        "fr:@max-ticket-thin/ticket:w-ticket-stub-small",
+      );
+      expect(classesOn("hour", { next })).toContain(
+        "fr:@max-ticket-thin/ticket:text-title",
+      );
+    }
+    expect(container.ticketThin).toBeLessThan(container.ticketNarrow);
   });
 
   it("grows for a long name, so its second line clears the picture", () => {

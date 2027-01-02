@@ -21,7 +21,7 @@ import { useClientScopeIfAny } from "./use-frapp-client";
  * (`kept-drafts.ts`): a reload starts fresh, and a sign-out, another account
  * or another chapter drops everything. What a web page keeps in its address
  * (a folder, a record, a sort) is not here; the web shell remembers each
- * place's address (`apps/web/frapp/shell/place-address.ts`).
+ * place's address (`apps/web/frapp/shell/kept-places.ts`).
  */
 const kept = new Map<string, unknown>();
 const listeners = new Set<() => void>();

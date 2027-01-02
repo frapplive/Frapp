@@ -29,6 +29,16 @@ export const detailLook = look({
       // More than a line of it: the sign stands beside the first.
       when: { read: { long: { width: "full", alignItems: "flex-start" } } },
     },
+    // What it says, beside its sign. Each piece takes a line of its own where
+    // they don't all fit on one.
+    said: {
+      base: {
+        flexShrink: 1,
+        flexDirection: "row",
+        flexWrap: "wrap",
+        columnGap: 1.5,
+      },
+    },
     words: {
       base: {
         flexShrink: 1,

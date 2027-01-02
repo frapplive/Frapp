@@ -37,8 +37,7 @@ import {
 } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
 import { Pane, PaneBody } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
-import { PaneBack, PaneHeader } from "../ui/pane-header";
+import { PaneHeader } from "../ui/pane-header";
 
 /** How many chapters' marks stand before the row's name. */
 const MARKS_SHOWN = 3;
@@ -244,12 +243,12 @@ function ChapterList({
       tabIndex={-1}
       aria-label={title}
       className="fr:outline-none"
-      onKeyDown={paneEscape(onBack)}
     >
+      {/* One level up, and not out of New message. */}
       <PaneHeader
         compact
         title={title}
-        lead={<PaneBack to={NEW_MESSAGE_TITLE} onBack={onBack} />}
+        arrow={{ to: NEW_MESSAGE_TITLE, onBack }}
       />
       <PaneBody keep="other-chapters" className="fr:gap-4">
         {body}
@@ -279,9 +278,8 @@ function ChapterPage({
       tabIndex={-1}
       aria-label={chapter?.name ?? WORDS.chapter}
       className="fr:outline-none"
-      onKeyDown={paneEscape(back.onBack)}
     >
-      <PaneHeader compact title={WORDS.chapter} lead={<PaneBack {...back} />} />
+      <PaneHeader compact title={WORDS.chapter} arrow={back} />
       <PaneBody className="fr:gap-6">
         {chapter ? (
           <Plate

@@ -295,6 +295,9 @@ function AttachedRow({
       href={
         row.opens && link.kind !== "link" ? frappLinkWebHref(link) : undefined
       }
+      // A conversation is checked beside the event. What else is attached
+      // opens where its kind does.
+      at={link.kind === "message" ? "side" : undefined}
       onOpen={
         row.opens && link.kind === "link"
           ? () => window.open(link.url, "_blank", "noopener,noreferrer")

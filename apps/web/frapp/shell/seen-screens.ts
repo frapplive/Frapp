@@ -1,70 +1,75 @@
 /**
- * Which notifications a page shows the subject of, read by the shell on
- * every page (`ShellLive`).
+ * Which notifications a page shows the subject of, read by each page on
+ * screen for its own address (`ReadsNotices`).
  *
- * A notification row names where it points in `data.target.screen`
- * (`spec/behavior/notifications.md` § Deep Linking). Opening the page that
- * screen maps to reads those rows (§ The in-app list), so
- * this is the inverse of the bell's `openEntry`: page → screens. Chat is
- * absent on purpose: a chat row is read by reading its channel, which the API
- * does on `POST /v1/channels/{id}/read`. Billing is absent too: since #3827
- * it is a tab of Chapter settings, and a pathname can't tell Plan and
- * billing from Roles, so
- * mapping `/settings` would mark a lapse alert read on a visit to Roles. A
- * billing row is read when it is opened. The report queue lives
- * inside Chapter settings too (#3837), as does School and council (#8916), so
- * each marks its own rows read while it is open (`read-notices.tsx`). So does
- * the list of who asked to join a council, once it has loaded over the
- * Directory's members: its notice points at `members` too, and the API never
- * reads one for a visit to the Directory (#9332).
+ * A place reads every row for the screens it lists, by `data.target.screen`
+ * (`spec/behavior/notifications.md` § Deep Linking), and a record the rows
+ * about itself alone (§ The in-app list): the bell's `destinationAddress`
+ * the other way round. Which of the two an address is, `opens-as.ts` says.
+ *
+ * Chat is absent on purpose: a chat row is read by reading its channel, which
+ * the API does on `POST /v1/channels/{id}/read`. So is Settings, one window
+ * however many pages it has: billing's row is read when it is opened, and the
+ * report queue (#3837), School and council (#8916) and the card channel mark
+ * their own read while they are open (`read-notices.tsx`). So does the list of
+ * who asked to join a council, once it has loaded over the Directory's
+ * members: its notice points at `members` too, and the API never reads one for
+ * a visit to the Directory (#9332).
  */
-import {
-  COUNCIL_NOTICE_SCREENS,
-  MINUTES_LINK_PATH_PREFIX,
-  SUGGESTIONS_PATH,
-  WEB_ADDRESS_PARAMS,
-} from "@repo/validation";
+import type { NoticesShown } from "@repo/hooks";
+import type { NoticeSubject } from "@repo/hooks/notification-rows";
+import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
+import { isTasks, partsOf, recordAt, type RecordKind } from "./opens-as";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
-const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
-  // Calendar: the chapter's events, and on its Tasks page (the same address)
-  // every task, the reviews and requests for more time waiting on the
-  // member, the suggested tasks (#7460) and the weekly recap (#4985), which
-  // the old Activity page held before the flip (#6460).
-  [PLACE_PATHS.calendar, ["events", "tasks", "activity", "ai_suggestions"]],
-  // Suggested tasks are reviewed under the minutes they came from too,
-  // where the notice for them opens (#7811).
-  [MINUTES_LINK_PATH_PREFIX.slice(0, -1), ["ai_suggestions"]],
-  // A member's own points and service hours are read on their Profile, whose
-  // tabs show what those rows are about (3D7, #7439).
-  [PAGE_PATHS.profile, ["points", "service"]],
+const AT_PLACE: ReadonlyMap<string, readonly string[]> = new Map([
+  // The chapter's events and, on their days, its tasks.
+  [PLACE_PATHS.calendar, ["events", "tasks"]],
   [PLACE_PATHS.directory, ["members"]],
   // Recruitment follow-ups and stale alerts (#5934) open on the pipeline.
   [PLACE_PATHS.recruitment, ["rush"]],
-  // What Frapp answered or built (#8869), on the board it is on.
-  [SUGGESTIONS_PATH, ["suggestions"]],
   // The chapters asking to join, or answering the council (#8916).
   [PAGE_PATHS.chapters, [COUNCIL_NOTICE_SCREENS.council]],
-];
+]);
 
-/** A vote on bids stands in Recruitment's place, so it reads its own alone. */
-const BID_VOTE: readonly string[] = ["bid_vote"];
+/**
+ * Calendar's Tasks: every task, the reviews and requests for more time waiting
+ * on the member, the suggested ones (#7460) and the weekly recap (#4985).
+ */
+const ON_TASKS: readonly string[] = ["tasks", "activity", "ai_suggestions"];
+
+/**
+ * What a record is to a notice, or the screens one that is a whole page lists.
+ * A form, and a record no notice names, reads none.
+ */
+const OF_RECORD: Readonly<
+  Partial<Record<RecordKind, NoticeSubject["to"] | readonly string[]>>
+> = {
+  event: "event",
+  task: "task",
+  posting: "posting",
+  // Posted minutes, and the tasks suggested from them (#7811). One about a
+  // draft opens where it is written.
+  minutes: "minutes",
+  "edit-minutes": "minutes",
+  prospect: "prospect",
+  "bid-vote": "bid-vote",
+  suggestion: "suggestion",
+  // What Frapp answered or built (#8869), on the board it is on.
+  suggestions: ["suggestions"],
+  // A member's own points and service hours (3D7, #7439).
+  profile: ["points", "service"],
+};
+
 const NONE: readonly string[] = [];
 
-/** The `data.target.screen` values whose subject the page at an address shows. */
-export function notificationScreensAt(
-  pathname: string | null,
-  params: Pick<URLSearchParams, "has">,
-): readonly string[] {
-  if (!pathname) return NONE;
-  if (
-    pathname === PLACE_PATHS.recruitment &&
-    params.has(WEB_ADDRESS_PARAMS.rush.vote)
-  ) {
-    return BID_VOTE;
+/** What the page at an address shows, for the notices about it to be read. */
+export function noticesShownAt(address: string): NoticesShown {
+  const record = recordAt(address);
+  if (record) {
+    const shown = OF_RECORD[record.kind] ?? NONE;
+    return typeof shown === "string" ? { to: shown, id: record.id } : shown;
   }
-  for (const [route, screens] of SCREENS_BY_ROUTE) {
-    if (pathname === route || pathname.startsWith(`${route}/`)) return screens;
-  }
-  return NONE;
+  if (isTasks(address)) return ON_TASKS;
+  return AT_PLACE.get(partsOf(address).pathname) ?? NONE;
 }

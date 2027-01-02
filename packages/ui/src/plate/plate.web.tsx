@@ -80,7 +80,12 @@ export function PlateRow({
   children,
   around = asDrawn,
 }: PlateRowProps<string>) {
-  const valueClass = uiClass("value", {}, "fr:min-w-0 fr:break-words");
+  // Long words wrap beside the label, where a part's never shrink.
+  const valueClass = uiClass(
+    "value",
+    {},
+    "fr:min-w-0 fr:shrink fr:break-words",
+  );
   const picks = rowPicks(value);
   return around(
     <span className={uiClass("row")}>

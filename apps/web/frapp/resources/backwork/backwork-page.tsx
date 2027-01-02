@@ -21,7 +21,7 @@ import {
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { ClassCard, ClassGrid } from "@repo/ui/web/class-card";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../../shell/pages";
+import { PLACE_PATHS, shellPage } from "../../shell/pages";
 import { ReadOnlyRow } from "../../shell/read-only-row";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { FilterRowsBody } from "@repo/ui/web/filters";
@@ -95,17 +95,19 @@ export function BackworkPage({
   const menu = useBackworkMenu(library, viewer, hold);
   const zip = useBackworkZip();
   const backwork = { library, classes, menu, zip };
-  const course = classes.find(({ key }) => key === classKey)?.course;
+  const open = classes.find(({ key }) => key === classKey);
   // A class's own Upload waits for the class, whose department and number it
   // fills in.
   const upload =
-    viewer.uploads && !chatOnly && (classKey === null || course)
-      ? () => router.push(backworkUploadPath(course))
+    viewer.uploads && !chatOnly && (classKey === null || open)
+      ? () => router.push(backworkUploadPath(open?.course))
       : undefined;
   return (
     <Pane>
       <PaneHeader
         title={page.title}
+        // A file's arrow goes back to the class it was in, by its name.
+        name={open ? open.code : RESOURCES_WORDS.backwork}
         panes={
           // Opening the clean-up list is a read: its own writes wait out a
           // paid-write hold, each saying why (`backwork-cleanup.tsx`).
@@ -128,7 +130,6 @@ export function BackworkPage({
             />
           ) : undefined
         }
-        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody keep={classKey === null ? "backwork" : `backwork:${classKey}`}>
         <ReadOnlyRow />

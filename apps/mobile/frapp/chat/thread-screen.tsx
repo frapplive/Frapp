@@ -181,7 +181,7 @@ function Thread({
   const between = isBetweenChapters(channel);
   const namesComing = useConversationPeople()?.coming === true;
   const names = useMemberDisplayNames();
-  const thread = useMessageThread(channelId, rootId, viewerId);
+  const thread = useMessageThread(channelId, rootId, viewerId, focused);
   // The first message as the channel under this screen holds it, live
   // through the channel's realtime; the thread's own read while it doesn't.
   const heldRoot = useHeldChannelMessage(channelId, rootId);

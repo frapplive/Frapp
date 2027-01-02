@@ -37,11 +37,6 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
     loading: false,
   }),
 }));
-vi.mock("../calendar/calendar-panel", () => ({
-  PANEL_MARK: "data-panel",
-  usePanelBack: () => ({ to: "Calendar", onBack: vi.fn() }),
-  usePanelDayBack: () => undefined,
-}));
 
 const { CouncilVisitPage } = await import("./council-visit-page");
 
@@ -100,7 +95,7 @@ const draw = async (visit: object, permissions = ["events:update"]) => {
       }
     >
       <FrappClientProvider client={api as never} chapterId="chi">
-        <CouncilVisitPage eventId="e1" narrow={false} />
+        <CouncilVisitPage eventId="e1" />
       </FrappClientProvider>
     </QueryClientProvider>,
   );

@@ -61,6 +61,11 @@ What someone changing Documents has to know and cannot get from the code or the 
 - A move of many files is all or nothing.
 - The apps say who will see a file before a move. The API doesn't ask, so a new client must say it too.
 
+## Opening things on web
+
+- A file takes the middle with the page it was pressed on at its side. Permissions, Upload, Import, Drive settings and New minutes stand at the side of whatever page they were opened from, so an officer sees the list change as they work. Closing any of them goes back to that page.
+- A folder, Meetings and Backwork are levels of Resources, and the path across the top is the way up. Opened from another page, such as a link in a message, a folder is over that page and the arrow goes back to it.
+
 ## New version
 
 - A new version keeps the document's id, so links, pins, stars and Ask citations hold. The old file is deleted and no history is kept.

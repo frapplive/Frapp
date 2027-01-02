@@ -98,12 +98,13 @@ const QUIET_NAME =
 
 /**
  * Pages of theirs, and names on them, that don't say so. `team` is Frapp's own
- * list of reports, whose plural {@link QUIET_NAME} skips. The last is a list
- * that the phone's Settings opens from Chat, which is Blocked members, or from
- * Chapter chat, which is the report queue (its channels go by the same name).
+ * list of reports and `channel-reports` one channel's, whose plural
+ * {@link QUIET_NAME} skips. The last is a list that the phone's Settings opens
+ * from Chat, which is Blocked members, or from Chapter chat, which is the
+ * report queue (its channels go by the same name).
  */
 const QUIET_PAGE =
-  /^(?:(?:f|withdraw|school|team)(?:\/|$)|(?:council-form|school-page|school-section|withdraw-page)(?:$|[/:])|settings-page\/(?:chat|chapter-chat)\/(?:.+\/)?view(?:\/|$))/;
+  /^(?:(?:f|withdraw|school|team)(?:\/|$)|(?:channel-reports|council-form|school-page|school-section|withdraw-page)(?:$|[/:])|settings-page\/(?:chat|chapter-chat)\/(?:.+\/)?view(?:\/|$))/;
 
 /**
  * Their sheets and toasts whose wording doesn't say so. The whole wording, in

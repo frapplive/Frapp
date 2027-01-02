@@ -159,7 +159,13 @@ export interface RushBidVotePerson {
 }
 
 /** Who gave each answer on a settled name, by name. */
-export type RushBidVoteAnswers = Record<RushBidVoteAnswer, RushBidVotePerson[]>;
+export interface RushBidVoteAnswers extends Record<
+  RushBidVoteAnswer,
+  RushBidVotePerson[]
+> {
+  /** The vote the name was in, for a reader who may open it; else null. */
+  vote_id: string | null;
+}
 
 /** A running vote with names a member can still answer. */
 export interface RushBidVoteWaiting {

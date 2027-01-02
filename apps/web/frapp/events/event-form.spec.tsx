@@ -17,6 +17,7 @@ import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import { eventCardOutcomeCopy } from "@repo/chat-core/dispatch";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { EVENT_CREATE_UNCONFIRMED } from "@repo/hooks/use-events";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { NewTaskPane } from "../tasks/task-form";
 
@@ -41,6 +42,8 @@ const state = vi.hoisted(() => ({
     id: "t-new",
   })),
   target: null as unknown,
+  /** The event was deleted since it was read. */
+  gone: false,
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -186,6 +189,7 @@ vi.mock("@repo/hooks/event-edit-target", async (importOriginal) => ({
   useEventEditTarget: () => ({
     target: state.target,
     ready: true,
+    gone: state.gone,
     failed: false,
     retry: vi.fn(),
   }),
@@ -222,6 +226,7 @@ function main(name: string) {
 }
 
 beforeEach(() => {
+  state.gone = false;
   // The clock stands still away from the hour: a new event starts at the next
   // one, so a test that crossed it had its start pass before Create.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date().setMinutes(10, 0, 0) });
@@ -273,9 +278,7 @@ describe("New event", () => {
     await user.click(main("Done"));
     expect(chip("Everyone 2")).toBeNull();
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Alumni dinner"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(state.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Alumni dinner",
@@ -321,9 +324,7 @@ describe("New event", () => {
       ).value,
     ).toBe("Exec retreat");
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Exec retreat"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(trackCard).toHaveBeenCalledWith("brothers", "Exec retreat");
     expect(state.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -364,9 +365,7 @@ describe("New event", () => {
       />,
     );
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith("e-new", "Exec retreat"),
-    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith(
@@ -505,6 +504,16 @@ describe("Edit", () => {
       seriesStarts: [],
     };
   }
+
+  it("draws no form for an event that is gone", () => {
+    state.gone = true;
+    render(<EditEventPane eventId="e1" onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByText(EVENT_PAGE_WORDS.gone)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: EVENT_FORM_LABELS.save }),
+    ).toBeNull();
+  });
 
   it("asks Change which events? on a repeating event, and sends the pick", async () => {
     const user = userEvent.setup();

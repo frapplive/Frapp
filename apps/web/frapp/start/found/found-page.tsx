@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import type { FoundingChoice } from "@repo/hooks/founding";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import {
@@ -34,7 +33,7 @@ import { ReadyStep } from "./ready-step";
 import { SettingUpStep } from "./setting-up-step";
 import { ShareStep } from "./share-step";
 import { useCopying } from "@repo/ui/web/copy";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const WAITS: FoundWaits = {
   hang: timing.chapterHangs,

@@ -24,13 +24,13 @@ export function RecruitmentBars({ list = false }: { list?: boolean }) {
   return (
     <Skeleton
       label={RUSH_BOARD_WORDS.loading}
-      className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-hidden"
+      className="fr:-mx-1 fr:flex fr:min-h-0 fr:flex-1 fr:gap-0.5 fr:overflow-hidden"
     >
       {COLUMNS.map((cards, column) => (
         <div
           key={column}
           aria-hidden="true"
-          className="fr:flex fr:min-w-board-column fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2"
+          className="fr:flex fr:min-w-board-column fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2 fr:px-1"
         >
           <div className="fr:px-1">
             <SkeletonWords width="medium" />

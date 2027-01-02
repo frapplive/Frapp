@@ -13,7 +13,18 @@ export const sectionHeaderLook = look({
       base: {
         minHeight: "controlSmall",
         flexDirection: "row",
+        // An action with no room beside the title goes under it, whole.
+        flexWrap: "wrap",
         alignItems: "center",
+        gap: 2,
+      },
+    },
+    /** All but the action, which stays on one line. */
+    head: {
+      base: {
+        flexDirection: "row",
+        alignItems: "center",
+        flexShrink: 1,
         gap: 2,
       },
     },

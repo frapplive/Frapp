@@ -7,9 +7,18 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useElementWidth } from "./element-width";
-import { metaLineCrowded, rowOverflows, titleCrowded } from "./header-fit";
+import {
+  lineCut,
+  metaLineCrowded,
+  rowOverflows,
+  searchSqueezed,
+  titleCrowded,
+  widthNow,
+  wordsCut,
+} from "./header-fit";
 import { size, space } from "@repo/theme/tokens";
 import { useMainActionTaken } from "@repo/hooks/main-action";
 import {
@@ -20,6 +29,7 @@ import {
   moreControlsLabel,
   moreLabel,
   newThingLabel,
+  resizeLabel,
 } from "@repo/validation";
 import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
@@ -34,6 +44,7 @@ import {
   type PaneHeaderFold,
 } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
+import { useEscapeOut, usePaneFrame } from "./pane-frame";
 import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -43,7 +54,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * controls under it. In reading order:
  *
  * back or title · the view switch · search · Filter · the panes it opens
- * beside it · the one main action · More · close.
+ * beside it · the one main action · expand · More · close.
  *
  * (The issue lists More before the main action; every board draws the main
  * action first, then "..." and the X together at the edge: R2Month, R3Task,
@@ -53,7 +64,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * keeps its room: as the pane narrows towards the width chat leaves it
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
  * three or more views to one picker; a wider one is drawn that way too while
- * its views cut the title or push the row past its edge. Narrower still, as a pane beside a
+ * its views cut the title, squeeze the search or push the row past its edge. Narrower still, as a pane beside a
  * side pane in a narrow window (#7670), a switch of two views folds to the
  * picker too, the main action drops to its glyph, and the controls sit
  * closer. The quiet line beside the title gives way before the title does,
@@ -64,16 +75,23 @@ import { Symbol } from "@repo/ui/web/symbol";
  * so while it doesn't fit those folds come early, one at a time
  * (`LINE_FOLDS`).
  *
- * Tight (below 472, a phone's window or a pane beside a side pane), when
- * the controls still crowd the title (the row runs past the edge, or the
- * title is at its floor and cut), the side panes' symbols and then the
- * views move behind one "..." with the page's own "..." last among them
- * (#6763), as Slack's and Discord's phone web keep a conversation's name and
- * put the rest behind one overflow button. Only what crowds folds: a lone
- * control beside a title that fits stays put. Search, Filter (whose colour
- * and count say filters are on), the main action and Close stay in the row,
- * a pane's symbol that is on (a kept draft) is never folded, and a slot that
- * draws nothing is never folded into an empty "...".
+ * At any width, a page's name is never cut while something beside it can
+ * still fold, one thing at a time (`TITLE_FOLDS`): the views become one
+ * picker, the main action its glyph, then the side panes' symbols, the
+ * views, Filter and last the search move behind one "..." with the page's
+ * own "..." last among them (#6763), as Slack's and Discord's phone web keep
+ * a conversation's name and put the rest behind one overflow button. Only
+ * what crowds folds: a lone control beside a title that fits stays put. The
+ * main action and Close stay in the row, a control that is on (a kept draft,
+ * a Filter with filters on) is never folded, and a slot that draws nothing
+ * is never folded into an empty "...".
+ *
+ * A pane at the side is always narrow, and its expand and X must always
+ * show, so its controls sit as close as a tight header's and the page's name
+ * comes first: while anything is cut, the quiet words beside the name go,
+ * then the panes' symbols and the views move behind the "...", then the main
+ * action drops to its glyph, and last Filter and the search move there too.
+ * Its words stay while there is room.
  *
  * The header draws the search field itself, so a folded search can never
  * hide a query that is still filtering the page: while there is text the
@@ -81,7 +99,15 @@ import { Symbol } from "@repo/ui/web/symbol";
  *
  * A page under another shows where it came from: `back` draws the crumb in
  * place of the big title, and the page's own name is its content's first
- * line, drawn by the page (R3Task).
+ * line, drawn by the page (R3Task). One that keeps its own title, as a
+ * conversation opened from Messages' list does, passes `arrow` instead, drawn
+ * before it. The way back to where the page was opened
+ * from, its expand and its X are the shell's (`PaneFrame`): a page passes
+ * `back` only for a level of its own, and `onClose` only in a pane it opened
+ * beside itself. The shell's arrow is the crumb for a page that draws its own
+ * name (`titleHidden`), and stands before the title of any other (R4File). In
+ * a pane that fills, its words go last, once the row still runs past the edge
+ * or a button's words are cut.
  *
  * A conversation's header says a little more about it (R6Chat, R6DMs):
  * `meta` is a quiet line beside the title ("47 members"), and `lead` a face
@@ -91,7 +117,9 @@ import { Symbol } from "@repo/ui/web/symbol";
  *
  * A view inside a page keeps the page's name before its own, as a two-step
  * path at the title's size: `path` draws "Recruitment › Sign-up form", whose
- * first step is the way back (R11History; Paul, 2026-11-30).
+ * first step is the way back (R11History; Paul, 2026-11-30). It is the way
+ * back only for who came by the page before it or by a link: opened from
+ * anywhere else, the shell's arrow is, and the path isn't drawn.
  */
 /** The header's padding until it is tight: `pl-pane-pad` and `pr-4`. */
 const WIDE_PADDING = size.panePad + space[4];
@@ -99,9 +127,9 @@ const WIDE_PADDING = size.panePad + space[4];
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 /**
  * Folds again below this, in a pane that fills: one that shares a narrow
- * window with a side pane (about 360 at 1,040, #7670). A `list` or `side`
- * pane is always narrower and is drawn for its width, so it never folds
- * tight.
+ * window with a side pane (about 360 at 1,040, #7670). A `list` pane is
+ * always narrower and is drawn for its width, and a `side` one folds by what
+ * is cut (`useTray`), so neither folds tight.
  */
 const TIGHT_WIDTH = size.paneNarrow - size.row * 2;
 
@@ -118,24 +146,34 @@ export const PANE_TIGHT_WIDTH = TIGHT_WIDTH;
  */
 const TITLE_FLOOR_CLASS = "fr:min-w-pane-title-floor fr:flex-1";
 /**
- * With links in its meta line the title's item is as wide as its words, so
- * the search beside it narrows for them; it gives way itself only once the
- * search has folded.
+ * Beside a search the title's item is as wide as its own words and its meta
+ * line's, so the search narrows for them. With links in that line it stays so,
+ * giving way itself, once the search has folded.
  */
-const LINKED_TITLE_FIRM_CLASS = "fr:min-w-pane-title-floor fr:shrink-0 fr:grow";
+const FIRM_TITLE_CLASS = "fr:min-w-pane-title-floor fr:shrink-0 fr:grow";
 const LINKED_TITLE_CLASS = "fr:min-w-pane-title-floor fr:flex-auto";
 
-/** What a narrowed header can fold behind its "...", in the order it folds. */
-const SLOT_FOLDS = ["panes", "views"] as const;
+/** The slots that can go behind the "...". `find` is the search's symbol. */
+const TRAY_SLOTS = ["panes", "views", "filter", "find"] as const;
+type TraySlot = (typeof TRAY_SLOTS)[number];
+/** What gives the page's name its room in a pane that fills, in order. */
+const TITLE_FOLDS = [
+  "line",
+  "narrow",
+  "picker",
+  "action",
+  ...TRAY_SLOTS,
+] as const;
+/** What a header at the side folds, in order, for its name and its X. */
+const SIDE_FOLDS = ["panes", "views", "action", "filter", "find"] as const;
 /**
  * What gives a meta line with links its room before the header is tight, in
  * order: its links go into More, the search folds to its symbol, the main
  * action drops to its glyph, and a line still cut is left out.
  */
 const LINE_FOLDS = ["links", "search", "action", "line"] as const;
-/** Wide by its width, its row can still run past the edge: it is drawn narrow. */
-type Folded =
-  "narrow" | (typeof SLOT_FOLDS)[number] | (typeof LINE_FOLDS)[number];
+/** `narrow`: wide by its width, it is drawn as a narrow one is. */
+type Folded = (typeof TITLE_FOLDS)[number] | (typeof LINE_FOLDS)[number];
 
 /**
  * Whether a slot can go behind the "...": it draws something (a slot whose
@@ -158,18 +196,32 @@ function foldable(holder: HTMLElement | null): boolean {
  * that, to be measured again.
  */
 function useTray({
+  header,
   foldsSlots,
+  side,
   wide,
   tight,
+  crumb,
+  quiet,
+  dots,
   width,
   shape,
 }: {
+  header: RefObject<HTMLElement | null>;
   /** In a pane that fills: any other is drawn for its width. */
   foldsSlots: boolean;
+  /** In a pane at the side, which folds while anything of its name is cut. */
+  side: boolean;
   /** Wide by its width: it is drawn narrow before any slot goes. */
   wide: boolean;
-  /** Tight, a cut title is enough to fold for, not only an overflow. */
+  /** Tight by its width: its views are a picker and its action a glyph. */
   tight: boolean;
+  /** The title is where the arrow goes, which its symbol says without words. */
+  crumb: boolean;
+  /** A quiet line with no links stands beside the title. */
+  quiet: boolean;
+  /** The page has a "..." of its own, which takes a fold for no more room. */
+  dots: boolean;
   width: number | null;
   /** Which slots are given: a change measures the row afresh. */
   shape: string;
@@ -178,16 +230,20 @@ function useTray({
   const [steps, setSteps] = useState<readonly Step[]>([]);
   const title = useRef<HTMLElement | null>(null);
   const line = useRef<HTMLElement | null>(null);
-  const holders = useRef<
-    Record<(typeof SLOT_FOLDS)[number], HTMLElement | null>
-  >({
+  const action = useRef<HTMLDivElement>(null);
+  const holders = useRef<Record<TraySlot, HTMLElement | null>>({
     panes: null,
     views: null,
+    filter: null,
+    find: null,
   });
   const setTitle = useCallback((node: HTMLElement | null) => {
     title.current = node;
   }, []);
-  /** The meta line, when the page gives it links. */
+  /**
+   * The quiet words beside the name: a meta line with links, and at the side
+   * any, or where the arrow goes.
+   */
   const setLine = useCallback((node: HTMLElement | null) => {
     line.current = node;
   }, []);
@@ -197,8 +253,24 @@ function useTray({
   const setViews = useCallback((node: HTMLElement | null) => {
     holders.current.views = node;
   }, []);
+  const setFilter = useCallback((node: HTMLElement | null) => {
+    holders.current.filter = node;
+  }, []);
+  const setFind = useCallback((node: HTMLElement | null) => {
+    holders.current.find = node;
+  }, []);
   const measuredShape = useRef(shape);
+  // After every draw, not only at another width: a control can take more room
+  // at the same one (a picker that names a longer view). It ends, as each
+  // pass folds one more thing, or gives one back at a width it wasn't taken at.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    // Not `width`, which comes a moment later: as a record opens beside the
+    // page, a fold would be kept for the room from before it, and never given
+    // back.
+    const at = widthNow(header.current);
+    // It is drawn again once it is back in sight, and measured then.
+    if (at === 0) return;
     const reshaped = measuredShape.current !== shape;
     measuredShape.current = shape;
     const next = ((): readonly Step[] => {
@@ -206,12 +278,54 @@ function useTray({
       // nothing folded there is nothing to give back, so a slot that came late
       // is measured now: no later pass would.
       if (reshaped && steps.length > 0) return [];
-      const at = width ?? 0;
       const last = steps.at(-1);
       // Wider than where the last step was taken: give it back, and the
       // row is measured again on the next pass.
       if (last && at > last.at) return steps.slice(0, -1);
       const done = new Set<Folded>(steps.map((step) => step.what));
+      const canGo = (slot: TraySlot) =>
+        !done.has(slot) && foldable(holders.current[slot]);
+      // A lone symbol behind a "..." as wide as it makes no room.
+      const hasDots = dots || TRAY_SLOTS.some((slot) => done.has(slot));
+      const makesRoom = (slot: Folded): boolean => {
+        switch (slot) {
+          case "line":
+            return quiet && !tight;
+          case "narrow":
+            return wide;
+          case "picker":
+          case "action":
+            return !tight;
+          case "panes":
+          case "views":
+            return canGo(slot);
+          case "filter":
+            return canGo(slot) && (hasDots || canGo("find"));
+          case "find":
+            return canGo(slot) && hasDots;
+          default:
+            return false;
+        }
+      };
+      if (side) {
+        const cut =
+          title.current !== null &&
+          (titleCrowded(title.current) || wordsCut(action.current));
+        // The words where the arrow goes hold a floor, so the controls are cut
+        // before they are.
+        if (
+          !done.has("line") &&
+          line.current &&
+          (lineCut(line.current) || (crumb && cut))
+        ) {
+          return [...steps, { what: "line", at }];
+        }
+        if (!cut) return steps;
+        const what = SIDE_FOLDS.find(
+          (slot) => !done.has(slot) && makesRoom(slot),
+        );
+        return what ? [...steps, { what, at }] : steps;
+      }
       if (!tight && width !== null && line.current) {
         const what = metaLineCrowded(line.current)
           ? LINE_FOLDS.find((slot) => !done.has(slot))
@@ -219,25 +333,57 @@ function useTray({
         if (what) return [...steps, { what, at }];
       }
       if (!foldsSlots) return steps;
-      // The page's name comes before its views laid out side by side.
-      const first = tight || (wide && holders.current.views !== null);
-      const crowded =
-        first && !done.has("narrow") ? titleCrowded : rowOverflows;
-      if (!title.current || !crowded(title.current)) return steps;
-      if (wide && !done.has("narrow")) {
+      // Drawn narrow it is a symbol, and the views one picker.
+      if (
+        wide &&
+        width !== null &&
+        !done.has("narrow") &&
+        !done.has("search") &&
+        title.current &&
+        searchSqueezed(title.current)
+      ) {
         return [...steps, { what: "narrow", at }];
       }
-      const what = SLOT_FOLDS.find(
-        (slot) => !done.has(slot) && foldable(holders.current[slot]),
+      // Where the arrow goes isn't the page's name: short of room, only what
+      // runs past the edge, or cuts an action's words, folds for it.
+      if (!title.current) return steps;
+      const noRoom = rowOverflows(title.current) || wordsCut(action.current);
+      const crowded =
+        noRoom || ((!crumb || tight) && titleCrowded(title.current));
+      if (!crowded) return steps;
+      const what = TITLE_FOLDS.find(
+        (slot) => !done.has(slot) && makesRoom(slot),
       );
-      return what ? [...steps, { what, at }] : steps;
+      if (what) return [...steps, { what, at }];
+      return crumb && !done.has("line") && noRoom
+        ? [...steps, { what: "line", at }]
+        : steps;
     })();
     if (next !== steps && (next.length > 0 || steps.length > 0)) {
       setSteps(next);
     }
-  }, [foldsSlots, wide, tight, width, shape, steps]);
+  });
+  /** Where the arrow goes, in place of a name the page draws itself. */
+  const setWords = useCallback(
+    (node: HTMLElement | null) => {
+      setTitle(node);
+      setLine(node);
+    },
+    [setTitle, setLine],
+  );
   const folded = new Set(steps.map((step) => step.what));
-  return { folded, setTitle, setLine, setPanes, setViews };
+  return {
+    folded,
+    action,
+    trayed: TRAY_SLOTS.some((slot) => folded.has(slot)),
+    setTitle,
+    setLine,
+    setWords,
+    setPanes,
+    setViews,
+    setFilter,
+    setFind,
+  };
 }
 
 function useFold<T extends HTMLElement>() {
@@ -262,30 +408,21 @@ function useFold<T extends HTMLElement>() {
   };
 }
 
-export function PaneHeader({
-  title,
-  titleMark,
-  meta,
-  metaLinks = [],
-  lead,
-  back,
-  path,
-  word,
-  views,
-  search,
-  filter,
-  panes,
-  more,
-  moreIsSettings,
-  action: pageAction,
-  onClose,
-  compact = false,
-  stacked = false,
-  titleHidden = false,
-  className,
-}: {
+/** A way out of a page, which its guard may ask about first. */
+type Leaving = (go: () => void, way: "back" | "close") => void;
+
+const goAtOnce: Leaving = (go) => go();
+
+type PaneHeaderProps = {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /** What an arrow back to the page says, when that isn't its title. */
+  name?: string;
+  /**
+   * Asks before the page is left by a way out of the shell's, where leaving
+   * loses something (`useUnsavedGuard`). Left out, it leaves at once.
+   */
+  onLeave?: Leaving;
   /**
    * The title drawn as its own mark, in place of its words: Frapp
    * Intelligence's (`IntelligenceMark`), or a name that opens whose it is.
@@ -311,8 +448,14 @@ export function PaneHeader({
   /** For a page under another: where back goes. Replaces the big title. */
   back?: { to: string; onBack: () => void };
   /**
+   * The same for one that keeps its title: an arrow before it. It takes the
+   * place of the shell's.
+   */
+  arrow?: { to: string; onBack: () => void };
+  /**
    * For a view inside a page: the page's name before the title, as the
-   * first step of a path that goes back to it (R11History).
+   * first step of a path that goes back to it (R11History). Left out while
+   * the shell's own arrow leads to where the page was opened from.
    */
   path?: { from: string; onBack: () => void };
   /** What the page is showing, beside its name: a `ViewWord` or `ShownWord`. */
@@ -340,12 +483,14 @@ export function PaneHeader({
    * Profile, Paul 2026-12-14).
    */
   moreIsSettings?: { label: string };
+  /** What its "..." is called, where the title is too long to say again. */
+  moreSays?: string;
   /**
    * The one main action: a `NewButton`, or a main `Button` that names the
    * thing. An empty page draws its own instead (`EmptyPlace`).
    */
   action?: ReactNode;
-  /** Every page beside chat can close. */
+  /** For a pane a page opened beside its own: a thread, a form in chat. */
   onClose?: () => void;
   /** The 56 header over a file or a thread, with a row-sized title. */
   compact?: boolean;
@@ -358,26 +503,106 @@ export function PaneHeader({
    */
   titleHidden?: boolean;
   className?: string;
-}) {
+};
+
+/**
+ * What a page shows of its header at the side of something opened over it:
+ * the name the arrow goes back to. Its search stays only while it is
+ * narrowing what is under it.
+ */
+const besideIt = ({
+  title,
+  titleMark,
+  name = title,
+  search,
+}: PaneHeaderProps): PaneHeaderProps => ({
+  title: name,
+  titleMark,
+  search: search?.value ? search : undefined,
+  compact: true,
+});
+
+export function PaneHeader(given: PaneHeaderProps) {
+  const frame = usePaneFrame();
+  const {
+    title,
+    name = title,
+    onLeave = goAtOnce,
+    titleMark,
+    meta,
+    metaLinks = [],
+    lead,
+    back: ownBack,
+    arrow: ownArrow,
+    path: ownPath,
+    word,
+    views,
+    search,
+    filter,
+    panes,
+    more,
+    moreIsSettings,
+    moreSays,
+    action: pageAction,
+    onClose: ownClose,
+    compact: wantsCompact = false,
+    stacked = false,
+    titleHidden = false,
+    className,
+  } = frame?.aside ? besideIt(given) : given;
+  const compact = wantsCompact || frame?.spot === "side";
+  const framed = frame?.back;
+  const out =
+    framed && !ownBack && !ownArrow
+      ? { to: framed.to, onBack: () => onLeave(framed.onBack, "back") }
+      : undefined;
+  // A page that draws its own name has the arrow say where it goes. Any other
+  // keeps its name, and the arrow before it says so on hover.
+  const back = ownBack ?? (titleHidden ? out : undefined);
+  const arrow = ownArrow ?? (titleHidden ? undefined : out);
+  const path = arrow ? undefined : ownPath;
+  const framedClose = frame?.onClose;
+  const onClose =
+    ownClose ?? (framedClose ? () => onLeave(framedClose, "close") : undefined);
+  const resize = frame?.resize;
+  // Leaves as the browser's Back does, which the X may not.
+  const escape =
+    ownClose ?? (framedClose ? () => onLeave(framedClose, "back") : undefined);
+  useEscapeOut(
+    frame?.top ? ((back ?? arrow ?? path)?.onBack ?? escape ?? null) : null,
+  );
+  const onNamed = frame?.onNamed;
+  useLayoutEffect(() => onNamed?.(name) ?? undefined, [onNamed, name]);
   const { ref, fold: byWidth, width, side, fills } = useFold<HTMLElement>();
   const tight = byWidth === "tight";
-  // An empty page's own button is the one main action while it shows. The
-  // header's keeps its room, so the views beside it don't slide as the page
-  // finds out it is empty. Tight, the title needs that room more.
+  // An empty page's own button is the one main action while it shows. Beside
+  // views the header's keeps its room, so they don't slide as the page finds
+  // out it is empty. Tight, the title needs that room more.
   const taken = useMainActionTaken();
-  const action = taken && tight ? undefined : pageAction;
+  const action = taken && (tight || !views) ? undefined : pageAction;
   const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // What crowds the title, or its meta line's links, goes behind one "...".
+  const hasLinks = Boolean(meta && metaLinks.length > 0 && !stacked && !lead);
   const {
     folded: trayFolded,
+    action: actionSlot,
+    trayed,
     setTitle,
     setLine,
+    setWords,
     setPanes,
     setViews,
+    setFilter,
+    setFind,
   } = useTray({
+    header: ref,
     foldsSlots: fills,
+    side,
     wide: byWidth === "wide",
     tight,
+    crumb: Boolean(back),
+    quiet: Boolean(meta && !back && !path && !stacked && !lead && !hasLinks),
+    dots: Boolean(more?.length) || hasLinks,
     width,
     // The page's action too: it often comes with the page's data.
     shape: [
@@ -385,20 +610,20 @@ export function PaneHeader({
       ...[views, panes, more, search, filter, action].map((slot) =>
         slot ? 1 : 0,
       ),
-      // How wide the line is: its words, and the title's before them.
-      ...(metaLinks.length > 0
-        ? [title, meta, ...metaLinks.map((link) => link.label)]
-        : []),
+      // How wide the title is, and the line after it.
+      title,
+      meta,
+      ...metaLinks.map((link) => link.label),
     ].join("|"),
   });
   const fold = trayFolded.has("narrow") ? "narrow" : byWidth;
   const narrow = fold !== "wide";
-  const trayed = trayFolded.has("panes") || trayFolded.has("views");
+  /** With no room for more than its name, or than the arrow. */
+  const bare = (side || Boolean(back)) && trayFolded.has("line");
   const noMeta = tight || trayed || trayFolded.has("line");
   // With no room beside the title, a meta line's links are rows in More,
   // after the page's own rare actions, so "N closed" is still one step away
   // (#7817).
-  const hasLinks = Boolean(meta && metaLinks.length > 0 && !stacked && !lead);
   const linksInMore = hasLinks && (noMeta || trayFolded.has("links"));
   const linksInLine = hasLinks && !linksInMore;
   const moreEntries: readonly MenuEntry[] | undefined = linksInMore
@@ -414,16 +639,17 @@ export function PaneHeader({
     : more;
   const [searching, setSearching] = useState(false);
   const searchSymbol = useRef<HTMLButtonElement | null>(null);
+  const dotsSymbol = useRef<HTMLButtonElement | null>(null);
   // Closing the folded search unmounts the control that had the focus; this
-  // sends it back to the symbol that opened the field.
+  // sends it back to the symbol that opened the field, or the "..." it is in.
   const returnFocus = useRef(false);
   const folded = (narrow || trayFolded.has("search")) && Boolean(search);
   const metaTitleClass =
-    !hasLinks || tight
-      ? TITLE_FLOOR_CLASS
-      : search && !folded
-        ? LINKED_TITLE_FIRM_CLASS
-        : LINKED_TITLE_CLASS;
+    search && !folded
+      ? FIRM_TITLE_CLASS
+      : hasLinks && !tight
+        ? LINKED_TITLE_CLASS
+        : TITLE_FLOOR_CLASS;
   // Open while it is being typed in, and for as long as it holds a query.
   const searchOpen = folded && (searching || Boolean(search?.value));
   const closeSearch = () => {
@@ -432,9 +658,22 @@ export function PaneHeader({
     returnFocus.current = true;
   };
 
+  const viewSlot = (
+    <PaneHeaderFoldContext value={trayFolded.has("picker") ? "tight" : fold}>
+      {views}
+    </PaneHeaderFoldContext>
+  );
+  const findSlot = (
+    <IconButton
+      symbol="search"
+      ref={trayFolded.has("find") ? undefined : searchSymbol}
+      label={CONTROL_WORDS.search}
+      onClick={() => setSearching(true)}
+    />
+  );
   const moreMenu = moreEntries ? (
     <MoreMenu
-      label={moreIsSettings?.label ?? moreLabel(title)}
+      label={moreIsSettings?.label ?? moreSays ?? moreLabel(title)}
       entries={moreEntries}
       symbol={moreIsSettings ? "settings" : "more"}
     />
@@ -443,7 +682,7 @@ export function PaneHeader({
   useEffect(() => {
     if (searchOpen || !returnFocus.current) return;
     returnFocus.current = false;
-    searchSymbol.current?.focus();
+    (searchSymbol.current ?? dotsSymbol.current)?.focus();
   }, [searchOpen]);
 
   return (
@@ -455,7 +694,11 @@ export function PaneHeader({
           // Tight, the controls sit closer and nearer the right edge, and the
           // title starts nearer the left, so the title keeps its letters
           // with a More for the meta line's links beside it (#7817).
-          tight ? "fr:gap-1 fr:pr-2" : "fr:gap-2.5 fr:pr-4",
+          tight
+            ? "fr:gap-1 fr:pr-2"
+            : side
+              ? "fr:gap-1.5 fr:pr-2"
+              : "fr:gap-2.5 fr:pr-4",
           compact ? "fr:h-pane-header-compact" : "fr:h-pane-header",
           // The title starts on the pane's edge, where its body starts
           // (#6769): a side pane's own, or `panePad`. Folded tight it starts
@@ -487,26 +730,31 @@ export function PaneHeader({
           </>
         ) : (
           <>
+            {arrow ? <PaneBack {...arrow} /> : null}
             {back ? (
               <>
                 <PaneBack {...back} />
                 <h1 className="fr:sr-only">{title}</h1>
-                <button
-                  ref={setTitle}
-                  type="button"
-                  onClick={back.onBack}
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  className={cn(
-                    TITLE_FLOOR_CLASS,
-                    "fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text-muted fr:hover:text-text",
-                    FOCUS_CLASS,
-                  )}
-                >
-                  {back.to}
-                </button>
+                {bare ? (
+                  <div ref={setTitle} className="fr:flex-1" />
+                ) : (
+                  <button
+                    ref={side ? setWords : setTitle}
+                    type="button"
+                    onClick={back.onBack}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className={cn(
+                      TITLE_FLOOR_CLASS,
+                      "fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text-muted fr:hover:text-text",
+                      FOCUS_CLASS,
+                    )}
+                  >
+                    {back.to}
+                  </button>
+                )}
               </>
-            ) : path && tight && !compact ? (
+            ) : path && (bare || (tight && !compact)) ? (
               // No room for two names at the title's size: the arrow goes back.
               <>
                 <PaneBack to={path.from} onBack={path.onBack} />
@@ -542,7 +790,12 @@ export function PaneHeader({
                     REACH_CLASS,
                   )}
                 >
-                  <span className="fr:min-w-0 fr:truncate">{path.from}</span>
+                  <span
+                    ref={side ? setLine : undefined}
+                    className="fr:min-w-0 fr:truncate"
+                  >
+                    {path.from}
+                  </span>
                 </button>
                 <Symbol
                   name="open"
@@ -614,7 +867,7 @@ export function PaneHeader({
                   // letter and an ellipsis and costs the title its room
                   // (#7670). Its links move into More (#7817).
                   <div
-                    ref={hasLinks ? setLine : undefined}
+                    ref={hasLinks || side ? setLine : undefined}
                     className="fr:flex fr:min-w-0 fr:shrink-100 fr:items-baseline fr:gap-2.5 fr:text-meta fr:text-text-muted"
                   >
                     <p className="fr:m-0 fr:min-w-0 fr:truncate">
@@ -655,7 +908,7 @@ export function PaneHeader({
                 {word}
               </div>
             ) : titleHidden ? (
-              <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
+              <div ref={setTitle} className="fr:flex-1">
                 <h1 className="fr:sr-only">{title}</h1>
               </div>
             ) : (
@@ -674,17 +927,14 @@ export function PaneHeader({
               // A box of no box: its controls are the row's own items, and
               // the fold reads whether it draws anything.
               <div ref={setViews} className="fr:contents">
-                {views}
+                {viewSlot}
               </div>
             )}
             {search ? (
-              folded ? (
-                <IconButton
-                  symbol="search"
-                  ref={searchSymbol}
-                  label={CONTROL_WORDS.search}
-                  onClick={() => setSearching(true)}
-                />
+              trayFolded.has("find") ? null : folded ? (
+                <div ref={setFind} className="fr:contents">
+                  {findSlot}
+                </div>
               ) : (
                 <div className="fr:w-sidebar fr:min-w-0 fr:shrink">
                   <SearchField
@@ -696,7 +946,11 @@ export function PaneHeader({
                 </div>
               )
             ) : null}
-            {filter}
+            {trayFolded.has("filter") ? null : (
+              <div ref={setFilter} className="fr:contents">
+                {filter}
+              </div>
+            )}
             {trayFolded.has("panes") ? null : (
               <div ref={setPanes} className="fr:contents">
                 {panes}
@@ -706,15 +960,32 @@ export function PaneHeader({
               value={trayFolded.has("action") ? "tight" : fold}
             >
               <div
+                ref={actionSlot}
                 aria-hidden={taken || undefined}
                 className={cn("fr:contents", taken && "fr:invisible")}
               >
-                {action}
+                {/* Out of sight for an empty page's own, its room is the
+                    name's once that is short of it. */}
+                {taken && trayFolded.has("action") ? null : action}
               </div>
             </PaneHeaderFoldContext>
+            {resize ? (
+              <IconButton
+                symbol={resize.to === "larger" ? "expandPane" : "collapsePane"}
+                label={resizeLabel(resize.to, name)}
+                word={
+                  resize.to === "larger"
+                    ? CONTROL_WORDS.expand
+                    : CONTROL_WORDS.shrink
+                }
+                onClick={resize.onResize}
+              />
+            ) : null}
             {trayed ? (
-              <MoreTray label={moreControlsLabel(title)}>
-                {trayFolded.has("views") ? views : null}
+              <MoreTray label={moreControlsLabel(title)} ref={dotsSymbol}>
+                {trayFolded.has("views") ? viewSlot : null}
+                {trayFolded.has("find") ? findSlot : null}
+                {trayFolded.has("filter") ? filter : null}
                 {trayFolded.has("panes") ? panes : null}
                 {moreMenu}
               </MoreTray>
@@ -724,7 +995,7 @@ export function PaneHeader({
             {onClose ? (
               <IconButton
                 symbol="close"
-                label={closeLabel(title)}
+                label={closeLabel(name)}
                 word={CONTROL_WORDS.close}
                 onClick={onClose}
               />
@@ -737,8 +1008,9 @@ export function PaneHeader({
 }
 
 /**
- * A pane's back arrow, starting on its edge. A header draws it for `back`;
- * a pane that keeps its own title beside it passes it as `lead`.
+ * A pane's back arrow, starting on its edge. A header draws its own for
+ * `back` and `arrow`; this is for a list beside its page, which passes it as
+ * `lead`.
  */
 export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
   return (

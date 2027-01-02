@@ -1,11 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { pickedFiles } from "@repo/hooks/picked-files";
 import { openedAlbum } from "@/tests/photo-albums";
 
 const state = vi.hoisted(() => ({
   run: vi.fn(),
-  pending: false,
   album: undefined as unknown,
   /** The channels that are locked. */
   locked: ["c9"],
@@ -20,7 +22,7 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
 vi.mock("./use-add-to-album", () => ({
-  useAddToAlbum: () => ({ run: state.run, pending: state.pending }),
+  useAddToAlbum: () => state.run,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -72,8 +74,9 @@ const pane = () => (
 const draw = () => render(pane());
 
 beforeEach(() => {
+  dropAllKeptDrafts();
+  said.toast.mockReset();
   state.run.mockReset().mockResolvedValue({});
-  state.pending = false;
   state.album = openedAlbum();
   state.locked = ["c9"];
   state.channelPhotos = [channelPhoto("x1"), channelPhoto("x2")];
@@ -137,8 +140,138 @@ describe("Add photos (#7694)", () => {
           expect.objectContaining({ contentType: "image/jpeg" }),
         ],
       }),
+      expect.any(Function),
     );
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("has the picks again after something else took its place, for this album alone", async () => {
+    const first = draw();
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    await pickChannelPhoto("Photo 2 of 2");
+    first.unmount();
+
+    const again = draw();
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add 2 photos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove one.jpg" }),
+    ).toBeInTheDocument();
+    again.unmount();
+
+    const other = render(
+      <AddPhotosPane
+        albumId="b"
+        albumTitle="Big little reveal"
+        onBack={onBack}
+        onDone={onDone}
+      />,
+    );
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    other.unmount();
+
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
+  /** The next send, held until the test says how it went. */
+  function held() {
+    let land = () => {};
+    let fail = () => {};
+    state.run.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          land = resolve;
+          fail = () => reject(new TypeError("Failed to fetch"));
+        }),
+    );
+    return {
+      land: () => act(async () => land()),
+      fail: () => act(async () => fail()),
+    };
+  }
+  const upload = (...names: string[]) =>
+    userEvent.upload(screen.getByTestId("album-upload-input"), names.map(jpeg));
+  const pressAdd = (label: string) =>
+    userEvent.click(screen.getByRole("button", { name: label }));
+  const removable = () =>
+    screen
+      .queryAllByRole("button", { name: /^Remove/ })
+      .map((button) => button.getAttribute("aria-label"));
+
+  it("says a failed add wherever the member is, and sends those photos again from there", async () => {
+    const sending = held();
+    const first = draw();
+    await upload("one.jpg");
+    await pressAdd("Add 1 photo");
+    first.unmount();
+    await sending.fail();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add the photos."),
+      }),
+    );
+    const again = draw();
+    expect(removable()).toEqual(["Remove one.jpg"]);
+    again.unmount();
+    await act(async () => said.toast.mock.lastCall![0].retry());
+    expect(state.run).toHaveBeenCalledTimes(2);
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Added 1 photo" }),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+    draw();
+    expect(removable()).toEqual([]);
+  });
+
+  it("shows what is on its way when come back to, and keeps what is picked meanwhile", async () => {
+    const sending = held();
+    const first = draw();
+    await upload("one.jpg", "two.jpg");
+    await pressAdd("Add 2 photos");
+    first.unmount();
+
+    draw();
+    expect(screen.getByText("one.jpg, Uploading")).toBeInTheDocument();
+    expect(screen.getByText("two.jpg, Uploading")).toBeInTheDocument();
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    await upload("three.jpg");
+    await sending.land();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Added 2 photos" }),
+    );
+    expect(screen.queryByText("one.jpg, Uploading")).toBeNull();
+    expect(removable()).toEqual(["Remove three.jpg"]);
+    await pressAdd("Add 1 photo");
+    expect(state.run.mock.lastCall?.[0].uploads).toHaveLength(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets go of both with the chapter, and says nothing of them there", async () => {
+    const sending = held();
+    const view = draw();
+    await upload("one.jpg");
+    await pressAdd("Add 1 photo");
+    await upload("two.jpg");
+    view.unmount();
+    expect(pickedFiles()).toBe(2);
+    dropAllKeptDrafts();
+    expect(pickedFiles()).toBe(0);
+    const stopped = state.run.mock.lastCall?.[1] as () => boolean;
+    expect(stopped()).toBe(true);
+    said.toast.mockClear();
+    await sending.fail();
+    expect(said.toast).not.toHaveBeenCalled();
+    draw();
+    expect(removable()).toEqual([]);
   });
 
   it("lists the channels by name, a locked one with its lock", async () => {

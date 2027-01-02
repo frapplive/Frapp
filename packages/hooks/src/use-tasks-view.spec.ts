@@ -158,6 +158,7 @@ describe("what leads a task's row", () => {
     kind: "task",
     key: "t1",
     taskId: "t1",
+    copies: ["t1"],
     title: "Wash the rags",
     meta: "",
     overdue: true,

@@ -20,7 +20,7 @@ export default function NewFrappCouncilRecruitmentChapter() {
     <CouncilRecruitmentChapterScreen
       key={id}
       chapterId={id}
-      season={firstParam(params[COUNCIL_SEASON_PARAM]) || null}
+      season={firstParam(params[COUNCIL_SEASON_PARAM]) || undefined}
     />
   );
 }

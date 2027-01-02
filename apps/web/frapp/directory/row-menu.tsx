@@ -27,7 +27,7 @@ import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen } from "@repo/ui/web/page-move";
 
 type Asked = {
   action: Exclude<DirectoryRowAction, "message">;
@@ -38,15 +38,15 @@ type Asked = {
  * A Directory row's right-click menu (#7898 row 7; `directoryRowMenu`, the
  * phone's long-press holds the same): Message, Roles for an officer who may
  * set one of theirs, then after a line Block or Unblock. Each opens what the
- * member's page opens: the direct conversation, the Roles list, and the
- * Block and Unblock questions. The menu is a shortcut; the member's page
- * stays the visible way in to each.
+ * member's card opens: the direct conversation at the side, the Roles list, and
+ * the Block and Unblock questions. The menu is a shortcut; the card stays the
+ * visible way in to each.
  *
  * The questions are drawn once for the page (`dialogs`), outside every row,
  * so nothing opened from a menu sits inside a row's right-click.
  */
 export function useDirectoryRowMenu(dir: Directory) {
-  const router = useRouter();
+  const open = useOpen();
   const blockList = useBlockedUserIds();
   const dm = useGetOrCreateDm({ awaitRefetch: false });
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -61,7 +61,7 @@ export function useDirectoryRowMenu(dir: Directory) {
       {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
-          if (channelId) router.push(chatAddress(channelId, "direct"));
+          if (channelId) open(chatAddress(channelId, "direct"), "side");
           else
             errorToast({
               line: startDmFailedTitle(row.name),

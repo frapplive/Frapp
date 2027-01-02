@@ -208,7 +208,7 @@ function ShareDialog({
       track={share ? WORDS.change : WORDS.addTitle}
       onOpenChange={(open) => !open && onClose()}
       title={share ? schoolShareName(share) : WORDS.addTitle}
-      size="split"
+      size="preview"
       changed={form.changed}
       busy={form.pending}
       actions={
@@ -228,7 +228,10 @@ function ShareDialog({
       <div className={cn("fr:flex fr:gap-6", stacked && "fr:flex-col")}>
         <form
           id="school-share"
-          className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-4"
+          className={cn(
+            "fr:flex fr:min-w-0 fr:flex-col fr:gap-4",
+            !stacked && "fr:w-popover fr:shrink-0",
+          )}
           onSubmit={(event) => {
             event.preventDefault();
             form.save();

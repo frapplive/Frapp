@@ -44,17 +44,14 @@ type Meeting = Pick<MeetingMinutes, "id" | "status">;
 export function MinutesProperties({
   meeting,
   saveReaders,
-  leave = (go) => go(),
 }: {
   meeting: Meeting;
   saveReaders?: (list: string[] | null) => Promise<boolean>;
-  /** Leaving the page for the folder's, through the unsaved guard. */
-  leave?: (go: () => void) => void;
 }) {
   const picker = useMinutesReadersPicker(meeting, saveReaders);
   return (
     <div className="fr:flex fr:flex-wrap fr:gap-2">
-      <ReadersPill picker={picker} leave={leave} />
+      <ReadersPill picker={picker} />
       <FiledIn picker={picker} />
     </div>
   );
@@ -79,13 +76,25 @@ function TicketPill({
       {...pressAttributes(track)}
       aria-label={`${label}, ${word}`}
       aria-haspopup="dialog"
-      className={cn(PILL_CLASS, "fr:rounded-full", FOCUS_CLASS, REACH_CLASS)}
+      className={cn(
+        PILL_CLASS,
+        "fr:rounded-full fr:break-words",
+        FOCUS_CLASS,
+        REACH_CLASS,
+      )}
       {...rest}
     >
       <PaperChip
         size="small"
         word={word}
-        lead={lead}
+        // With no room for both on the ticket (`OpenedDay`), the words have it.
+        lead={
+          lead ? (
+            <span className="fr:flex fr:shrink-0 fr:@max-ticket-narrow/day:hidden">
+              {lead}
+            </span>
+          ) : undefined
+        }
         end={
           <Symbol
             name="expand"
@@ -103,13 +112,7 @@ const PILL_CLASS =
   "fr:flex fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:data-[state=open]:opacity-pressed";
 
 /** The Readers pill and the list it opens. */
-function ReadersPill({
-  picker,
-  leave,
-}: {
-  picker: MinutesReadersPicker;
-  leave: (go: () => void) => void;
-}) {
+function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
   const { view, status } = picker;
   const [open, setOpen] = useState(false);
   return (
@@ -126,7 +129,7 @@ function ReadersPill({
         />
       }
     >
-      <ReadersList picker={picker} leave={leave} />
+      <ReadersList picker={picker} onClose={() => setOpen(false)} />
     </Popover>
   );
 }
@@ -134,10 +137,10 @@ function ReadersPill({
 /** The list under the pill: the heading, a row a group, the folder's list. */
 function ReadersList({
   picker,
-  leave,
+  onClose,
 }: {
   picker: MinutesReadersPicker;
-  leave: (go: () => void) => void;
+  onClose: () => void;
 }) {
   const router = useRouter();
   const view = picker.view;
@@ -198,9 +201,11 @@ function ReadersList({
             <LinkButton
               label={C.editFolder}
               size="meta"
-              onClick={() =>
-                leave(() => router.push(accessPath(folder.id, folder.name)))
-              }
+              onClick={() => {
+                // The minutes stay on screen beside the folder's page.
+                onClose();
+                router.push(accessPath(folder.id));
+              }}
             />
           </div>
         ) : null}

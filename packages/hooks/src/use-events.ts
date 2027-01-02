@@ -18,7 +18,12 @@ import {
   serverMessageOf,
   type components,
 } from "@repo/api-sdk";
-import type { EventAttendanceStatus } from "@repo/validation";
+import {
+  eventHasStarted,
+  type EventAttendanceStatus,
+  type EventEditScope,
+  type SeriesEventFields,
+} from "@repo/validation";
 import { KEPT_WHILE_OPEN } from "./warm-reads";
 
 /** The key {@link useEvents} reads, for writers and the kept-answer caches. */
@@ -73,6 +78,30 @@ export function keptEventList(data: unknown): unknown[] | undefined {
   return data.map(
     (event: unknown) => pickFields(event, KEPT_EVENT_LIST_FIELDS) ?? event,
   );
+}
+
+/**
+ * What deleting `id` took with it, of a `GET /v1/events` answer: the event, and
+ * for a series every meeting of it that hasn't begun, as the server picks them.
+ */
+function eventsDeleted(
+  listed: unknown,
+  id: string,
+  scope: EventEditScope | undefined,
+  now: Date,
+): string[] {
+  if (scope !== "series" || !Array.isArray(listed)) return [id];
+  const rows = listed as SeriesEventFields[];
+  const headOf = (row: SeriesEventFields) => row.parent_event_id ?? row.id;
+  const pressed = rows.find((row) => row.id === id);
+  if (!pressed) return [id];
+  return rows
+    .filter(
+      (row) =>
+        row.id === id ||
+        (headOf(row) === headOf(pressed) && !eventHasStarted(row, now)),
+    )
+    .map((row) => row.id);
 }
 
 /** The read useEvents makes, for a screen that loads it ahead (#7607). */
@@ -310,7 +339,8 @@ export function useUpdateEvent() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    // Refused too: it may be gone, and what is on screen then says so.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) });
     },
   });
@@ -322,20 +352,24 @@ export function useDeleteEvent() {
   const chapterId = useActiveChapterId();
   return useMutation({
     mutationKey: ["events", "delete-event"],
-    // A bare id deletes one event; `scope: "series"` cancels a repeating
-    // series from now forward.
-    mutationFn: async (
-      target: string | { id: string; scope?: "instance" | "series" },
-    ) => {
-      const { id, scope } =
-        typeof target === "string" ? { id: target, scope: undefined } : target;
-      const { data, error } = await client.DELETE("/v1/events/{id}", {
+    // `scope: "series"` cancels a repeating series from now forward. The
+    // answer is the ids it deleted, for a page one of them is open on.
+    mutationFn: async ({
+      id,
+      scope,
+    }: {
+      id: string;
+      scope?: EventEditScope;
+    }) => {
+      const { error } = await client.DELETE("/v1/events/{id}", {
         params: { path: { id }, ...(scope ? { query: { scope } } : {}) },
       });
       if (error) throw error;
-      return data;
+      const listed = queryClient.getQueryData(eventsQueryKey(chapterId));
+      return eventsDeleted(listed, id, scope, new Date());
     },
-    onSuccess: () => {
+    // Refused too: it may be gone, and what is on screen then says so.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: eventsQueryKey(chapterId) });
     },
   });

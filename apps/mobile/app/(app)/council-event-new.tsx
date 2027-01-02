@@ -1,6 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { can } from "@repo/validation";
-import { useCouncilEvent } from "@repo/hooks/use-council-events";
+import {
+  councilEventIsGone,
+  useCouncilEvent,
+} from "@repo/hooks/use-council-events";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import { CouncilEventFormScreen } from "@/frapp/council/event-form-screen";
 import {
@@ -23,7 +26,7 @@ export default function NewFrappCouncilEventForm() {
     [EVENT_DAY_PARAM]?: string | string[];
   }>();
   const id = firstParam(params[COUNCIL_EVENT_PARAM]) || null;
-  const event = useCouncilEvent(id).data;
+  const { data: event, error } = useCouncilEvent(id);
   const under = id ? councilEventPath(id) : PLACE_PATHS.calendar;
   const back = () => {
     if (router.canGoBack()) router.back();
@@ -34,7 +37,9 @@ export default function NewFrappCouncilEventForm() {
       allowed={(permissions) =>
         !can("council:calendar_manage", permissions)
           ? false
-          : id === null || event !== undefined || undefined
+          : councilEventIsGone(error)
+            ? false
+            : id === null || event !== undefined || undefined
       }
       fallback={under}
     >

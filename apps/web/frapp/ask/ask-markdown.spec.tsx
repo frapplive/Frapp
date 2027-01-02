@@ -5,6 +5,11 @@ import type { AskSource } from "@repo/validation";
 import { AskMarkdown } from "./ask-markdown";
 import { SourceOpened } from "./ask-sources";
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
 const marker = (placed: AskMarker) => (
   <span data-testid="marker">{placed.source + 1}</span>
 );

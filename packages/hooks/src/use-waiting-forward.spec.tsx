@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ForwardTarget } from "@repo/chat-core/forward";
 import {
   stageForward,
-  takeStagedForward,
+  receiveStagedForward,
 } from "@repo/chat-core/staged-forward";
 import { FORWARD_UNAVAILABLE_BODY } from "./forward-destinations";
 import { useWaitingForward } from "./use-waiting-forward";
@@ -55,7 +55,7 @@ const open = (first: Over = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   // Nothing left staged by the test before.
-  takeStagedForward("none");
+  receiveStagedForward("none", () => {})();
 });
 
 describe("a forward waiting in this conversation (#6524, #7028)", () => {
@@ -73,6 +73,12 @@ describe("a forward waiting in this conversation (#6524, #7028)", () => {
     expect(setTarget).toHaveBeenCalledExactlyOnceWith(WAITING);
   });
 
+  it("takes one sent to it while it is on screen", () => {
+    open();
+    act(() => stageForward("c1", forward()));
+    expect(setTarget).toHaveBeenCalledExactlyOnceWith(WAITING);
+  });
+
   it("waits for the screen to come to the front", () => {
     stageForward("c1", forward());
     const { rerender } = open({ inFront: false });
@@ -85,7 +91,9 @@ describe("a forward waiting in this conversation (#6524, #7028)", () => {
     stageForward("c2", forward());
     open();
     expect(setTarget).not.toHaveBeenCalled();
-    expect(takeStagedForward("c2")).toBeNull();
+    const box = vi.fn();
+    receiveStagedForward("c2", box)();
+    expect(box).not.toHaveBeenCalled();
   });
 
   it("says so where there is no composer to wait in, by what is true as it arrives", () => {

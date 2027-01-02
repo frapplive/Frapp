@@ -586,8 +586,10 @@ class ChatRealtimeManager {
   private inboxFirstRefusedAt: number | null = null;
   /** Refused for good: waits for another token (rule 8, #5765). */
   private inboxRefused = false;
-  /** The page is hidden: see `setViewerAway`. */
+  /** The app is hidden or closed: see `setViewerAway`. */
   private viewerAway = false;
+  /** How many places show each channel's messages now: see `showChannel`. */
+  private shown = new Map<string, number>();
   /** The phone's app is closed: see `pause`. */
   private paused = false;
   /**
@@ -669,7 +671,7 @@ class ChatRealtimeManager {
       - A viewer that has only just resolved is told to presence. Nothing
         else changed: the session that joined is this viewer's own, and web
         joins before `GET /v1/users/me` answers on most cold loads. A joined
-        channel tracks them now (the push worker reads presence to
+        channel on screen tracks them now (the push worker reads presence to
         skip members reading the thread); one still joining reads the viewer
         when its SUBSCRIBED lands (`trackViewer`).
       - A different viewer gets every channel rejoined. A private channel's
@@ -688,9 +690,7 @@ class ChatRealtimeManager {
       } else if (previous === null || before === after) {
         continue;
       } else if (before === null) {
-        if (state.status === "live" && state.channel) {
-          this.trackViewer(state.channel);
-        }
+        this.trackViewer(state);
       } else {
         this.reopenChannel(state);
       }
@@ -891,11 +891,14 @@ class ChatRealtimeManager {
    * The phone's app was closed. Channels stay joined for as long as the phone
    * lets them, but no thread is read over REST until `resume()`, which reads
    * each one anyway: a phone cuts a closed app off from the network without
-   * telling it, so those reads only failed, with nobody there. Web never calls
-   * this, because a hidden tab keeps its connection and its unread counts.
+   * telling it, so those reads only failed, with nobody there. Nobody is
+   * reading the open thread either, so the viewer leaves its presence and its
+   * pushes go out (`setViewerAway`). Web never calls this, because a hidden tab
+   * keeps its connection and its unread counts.
    */
   pause(): void {
     this.paused = true;
+    this.setViewerAway(true);
     this.emitStatus();
   }
 
@@ -936,6 +939,7 @@ class ChatRealtimeManager {
    */
   resume(): void {
     this.paused = false;
+    this.setViewerAway(false);
     if (!this.ctx || this.offline) {
       this.emitStatus();
       return;
@@ -1516,7 +1520,7 @@ class ChatRealtimeManager {
           clearTimeout(state.retryTimer);
           state.retryTimer = null;
         }
-        this.trackViewer(channel);
+        this.trackViewer(state);
         const held = !wasInitialJoin || state.heldUnseen;
         state.heldUnseen = true;
         if (wasInitialJoin) {
@@ -1708,37 +1712,68 @@ class ChatRealtimeManager {
 
   /**
    * Puts the viewer in this channel's presence map so the push worker can
-   * skip them on the same topic. The viewer is read now, not when the channel
-   * was installed, so a join that lands after the viewer resolved tracks them
+   * skip them on the same topic, while they can see it (`showChannel`,
+   * `setViewerAway`). The viewer is read now, not when the channel was
+   * installed, so a join that lands after the viewer resolved tracks them
    * (#3002). `track` is fire-and-forget; a failure here is harmless (worst
    * case is one extra push), so it is not awaited.
    */
-  private trackViewer(channel: RealtimeChannel): void {
-    if (this.viewerAway) return;
+  private trackViewer(state: PerChannelState): void {
+    if (this.viewerAway || !this.shown.has(state.channelId)) return;
+    if (state.status !== "live" || !state.channel) return;
     const viewerId = this.ctx?.viewerId ?? null;
-    if (viewerId) void channel.track({ userId: viewerId, ts: Date.now() });
+    if (viewerId)
+      void state.channel.track({ userId: viewerId, ts: Date.now() });
+  }
+
+  /** Fire-and-forget, as `track` is: the worst case is one push held. */
+  private untrackViewer(state: PerChannelState): void {
+    if (state.status !== "live" || !state.channel) return;
+    void Promise.resolve(state.channel.untrack()).catch(() => {});
+  }
+
+  /**
+   * Says `channelId`'s messages are on screen, its timeline or one of its
+   * threads, until the returned release runs.
+   *
+   * Presence follows this and not the subscription. A conversation stays
+   * subscribed while it is kept under something else (a file with the whole
+   * window, a screen pushed over it), so that it is current when it shows
+   * again. Left in presence there, the viewer would have every push for it
+   * held back, on every device, for messages they can't see.
+   */
+  showChannel(channelId: string): () => void {
+    const before = this.shown.get(channelId) ?? 0;
+    this.shown.set(channelId, before + 1);
+    const opened = this.channels.get(channelId);
+    if (before === 0 && opened) this.trackViewer(opened);
+    return () => {
+      const left = (this.shown.get(channelId) ?? 1) - 1;
+      if (left > 0) {
+        this.shown.set(channelId, left);
+        return;
+      }
+      this.shown.delete(channelId);
+      const state = this.channels.get(channelId);
+      if (state && !this.viewerAway) this.untrackViewer(state);
+    };
   }
 
   /**
    * Whether the viewer can see the app. A channel stays subscribed while its
-   * page is hidden (a background tab, the desktop app closed to its tray), so
-   * its messages still arrive, but nobody is reading them: left in presence,
-   * the viewer would have every push for that channel held back, on every
-   * device, for as long as the page stayed hidden (#4842). Away takes them
-   * out of each joined channel's presence; back puts them in again. A channel
-   * that joins while away tracks nobody until then.
+   * page is hidden (a background tab, the desktop app closed to its tray, the
+   * phone's app closed), so its messages still arrive, but nobody is reading
+   * them: left in presence, the viewer would have every push for that channel
+   * held back, on every device, for as long as it stayed hidden (#4842). Away
+   * takes them out of the presence of each channel on screen; back puts them
+   * in again. A channel that joins while away tracks nobody until then.
    */
   setViewerAway(away: boolean): void {
     if (this.viewerAway === away) return;
     this.viewerAway = away;
     for (const state of this.channels.values()) {
-      if (state.status !== "live" || !state.channel) continue;
-      if (away) {
-        // Fire-and-forget, as `track` is: the worst case is one push held.
-        void Promise.resolve(state.channel.untrack()).catch(() => {});
-      } else {
-        this.trackViewer(state.channel);
-      }
+      if (!away) this.trackViewer(state);
+      else if (this.shown.has(state.channelId)) this.untrackViewer(state);
     }
   }
 

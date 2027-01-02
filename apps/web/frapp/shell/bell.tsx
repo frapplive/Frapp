@@ -39,6 +39,7 @@ import { errorToast } from "@repo/ui/web/toast";
 import { UnreadDot } from "@repo/ui/web/unread";
 import { countLabel } from "@repo/validation";
 import { moveScreenFor } from "./move-screen";
+import { boxAt } from "./opens-as";
 import { requestAddress } from "./open-channel";
 import {
   CHAT_PATH,
@@ -61,11 +62,7 @@ import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
-import {
-  serviceReviewWebPath,
-  settingsPageById,
-  settingsPagePath,
-} from "@repo/hooks/settings-pages";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
@@ -110,14 +107,15 @@ function destinationAddress(opens: NotificationDestination): string {
     case "suggestion":
       return suggestionPath(opens.suggestionId);
     case "event":
-      return eventWebHref(opens.eventId);
+      // One about its minutes opens those, to read.
+      return opens.meetingId
+        ? minutesWebHref(opens.meetingId)
+        : eventWebHref(opens.eventId);
     case "task":
       return taskPagePath(opens.taskId);
     case "posting":
       return calendarPostingPath(opens.postingId);
     case "minutes":
-      // The minutes' own address, which hands them to their event's page or
-      // their own (#7809).
       return minutesWebHref(opens.meetingId);
     case "tasks":
       return CALENDAR_TASKS_PATH;
@@ -128,7 +126,7 @@ function destinationAddress(opens: NotificationDestination): string {
     case "profile":
       return profilePath(opens.door);
     case "service-review":
-      return serviceReviewWebPath();
+      return PAGE_PATHS.serviceReview;
     case "billing":
       return BILLING_PATH;
     case "role":
@@ -145,6 +143,9 @@ function destinationAddress(opens: NotificationDestination): string {
       return PLACE_PAGE[opens.place];
   }
 }
+
+/** Minutes to read, or a draft's editor. */
+const MINUTES_SCREENS = ["meetings/[id]", "events/minutes"];
 
 /**
  * The screens that are what a notice opens, each with those under it
@@ -168,14 +169,13 @@ function screensOf(opens: NotificationDestination): readonly string[] {
     case "suggestion":
       return ["suggestions/suggestion"];
     case "event":
-      return ["events/event"];
+      return opens.meetingId ? MINUTES_SCREENS : ["events/event"];
     case "task":
       return ["events/task"];
     case "posting":
       return ["events/view/posting", "events/view/whose/posting"];
     case "minutes":
-      // Their event's page, their own, or a draft's editor.
-      return ["events/event", "events/meeting", "events/minutes"];
+      return MINUTES_SCREENS;
     case "tasks":
       return ["events/view"];
     case "member":
@@ -185,7 +185,7 @@ function screensOf(opens: NotificationDestination): readonly string[] {
     case "profile":
       return ["profile/open"];
     case "service-review":
-      return ["settings/chapter/points"];
+      return ["service-review"];
     case "billing":
       return ["settings/chapter/billing"];
     case "role":
@@ -230,9 +230,10 @@ function openPressed(
   }));
   const address = opens && destinationAddress(opens);
   const to = address && new URL(address, window.location.href);
-  // One that is in front already draws no other screen.
-  if (to && placeOf(to) !== placeOf(window.location)) press?.went();
-  else press?.stayed();
+  // One that is in front already draws no other screen, nor does a card over it.
+  if (to && !boxAt(address!) && placeOf(to) !== placeOf(window.location)) {
+    press?.went();
+  } else press?.stayed();
   if (address) go(address);
 }
 
@@ -274,8 +275,8 @@ const FILTER_CLASSES = {
  * panel stays open. Once read it is a plain row, not drawn as a door, as on
  * the phone (#6672).
  *
- * An approver's "<Name> logged 2 service hours" opens Waiting for review
- * in Settings › Points and hours (#7897), where it is approved.
+ * An approver's "<Name> logged 2 service hours" opens every entry waiting
+ * beside the page (#7897), where it is approved.
  *
  * Not built, and named in the PR: a row that carries its own action
  * (R10Bell's Approve and Decline, in place in the panel), which needs the
@@ -341,7 +342,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       padded={false}
       width="content"
       label={NOTIFICATIONS_WORDS.title}
-      className="fr:max-h-dvh fr:w-notifications fr:max-w-float-room-across fr:overflow-hidden"
+      className="fr:max-h-dvh fr:w-notifications fr:overflow-hidden"
       trigger={
         <IconButton
           track="bell: bell name"

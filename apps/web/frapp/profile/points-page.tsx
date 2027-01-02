@@ -24,7 +24,12 @@ import { PointLines } from "./point-lines";
  *
  * The phone's `frapp/profile/points-page.tsx` draws the same, in this order.
  */
-export function PointsPage() {
+export function PointsPage({
+  hoursOpen,
+}: {
+  /** The chapter has service hours on, so an entry points were for opens. */
+  hoursOpen: boolean;
+}) {
   const points = useMyPoints("semester");
   const standing = useActivityStanding();
   const words = usePointWords();
@@ -67,7 +72,7 @@ export function PointsPage() {
           className="fr:flex fr:flex-col fr:gap-1"
         >
           <SectionHeader title={WORDS.history} count={record.lines.length} />
-          <PointLines lines={record.lines} />
+          <PointLines lines={record.lines} opensService={hoursOpen} />
         </section>
       )}
     </div>

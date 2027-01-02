@@ -40,17 +40,14 @@ const C = MINUTES_LINK_COPY;
 export function LinkMeeting({
   meeting,
   editor,
-  onUndone,
 }: {
   meeting: MeetingMinutes;
   /** The editor holding these minutes; posted minutes on their page have none. */
   editor?: MinutesEditor;
-  onUndone?: () => void;
 }) {
   const link = useLinkMinutes({
     meeting,
     editor,
-    onUndone,
     say: ({ line, track, undo, failed, again }) =>
       failed
         ? errorToast({ line, track, retry: again })

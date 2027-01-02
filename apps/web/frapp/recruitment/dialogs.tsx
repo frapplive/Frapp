@@ -21,14 +21,16 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
+import { useRouter } from "@repo/ui/web/page-move";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
+import { prospectAddress } from "../shell/pages";
 
 /**
  * New prospect: one name, in a centred dialog, as a short question is, with
  * today's words. A name the chapter already has (409) is said under the field,
  * so the member can change it without starting over, and closing keeps what was
- * typed for the next open.
+ * typed for the next open. Added, they open.
  */
 export function AddProspectDialog({
   open,
@@ -37,6 +39,7 @@ export function AddProspectDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const router = useRouter();
   const add = useAddRushProspect();
   const [name, setName] = useState("");
   const { error: problem, failure, say, clear } = useFieldFailure();
@@ -46,9 +49,10 @@ export function AddProspectDialog({
     if (!trimmed || add.isPending) return;
     clear();
     try {
-      await add.mutateAsync(trimmed);
+      const added = await add.mutateAsync(trimmed);
       setName("");
       onOpenChange(false);
+      router.push(prospectAddress(added.id));
     } catch (error) {
       say(
         error,

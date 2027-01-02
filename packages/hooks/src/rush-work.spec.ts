@@ -127,6 +127,7 @@ describe("a card's line (R14Board, #7360)", () => {
     ...OPEN,
     bid_extended_at: null,
     bid_answered_at: null,
+    bid_votes: [],
     created_by_name: "Finn Gallagher",
     origin: "manual" as const,
   };
@@ -160,6 +161,31 @@ describe("a card's line (R14Board, #7360)", () => {
         TODAY,
       ),
     ).toBe("Joined today");
+  });
+
+  it("says how the chapter voted on them, until somebody is in touch again", () => {
+    const vote = (closed_at: string, result: "passed" | "not_passed") => ({
+      name_id: closed_at,
+      result,
+      closed_at,
+      viewer_sees_names: false,
+      names_seen_by: "nobody" as const,
+    });
+    const voted = {
+      ...CARD,
+      last_contact_on: "2026-11-20",
+      bid_votes: [
+        vote("2026-11-22T12:00:00", "not_passed"),
+        vote("2026-11-23T12:00:00", "passed"),
+      ],
+    };
+    expect(rushCardLine(voted, TODAY)).toBe("Bid vote passed yesterday");
+    expect(
+      rushCardLine({ ...voted, bid_votes: voted.bid_votes.slice(0, 1) }, TODAY),
+    ).toBe("Bid vote didn't pass Sunday");
+    expect(rushCardLine({ ...voted, last_contact_on: TODAY }, TODAY)).toBe(
+      "Contacted today",
+    );
   });
 
   it("says why someone was closed, a no to a bid in its own words", () => {

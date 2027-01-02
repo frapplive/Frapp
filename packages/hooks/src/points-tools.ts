@@ -12,6 +12,7 @@ import {
   POINT_CATEGORIES,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
+  SHELL_WORDS,
   UNKNOWN_MEMBER_LABEL,
   can,
   memberLabel,
@@ -567,6 +568,7 @@ export const SERVICE_HISTORY_WORDS = {
   noneMatch: "No entries match these filters.",
   clearFilters: "Clear filters",
   viewProof: "View proof",
+  proof: "Proof",
   proofFailed: "The proof didn't open.",
   reviewerNote: (note: string) => `Reviewer note: ${note}`,
   cantView: "Your role can't see the chapter's service hours.",
@@ -669,15 +671,18 @@ export function proofUrlOf(data: unknown): string | null {
   return typeof url === "string" && url ? url : null;
 }
 
+/** Shows a proof from its link: large on web, in the system browser on the phone. */
+type OpenProof = (proof: {
+  entryId: string;
+  url: string;
+}) => void | Promise<unknown>;
+
 /**
- * View proof: a link signed at that moment, opened by the app's own opener
- * (a new tab on web, the system browser on the phone), or said that it
- * didn't open. The service history and Waiting for review share it.
+ * View proof: a link signed at that moment, opened by the app's own opener,
+ * or said that it didn't open. Your own hours, the service history and Waiting
+ * for review share it.
  */
-function useProofOpener(
-  openUrl: (url: string) => void | Promise<unknown>,
-  tell: Tell,
-) {
+export function useProofOpener(openProof: OpenProof, tell: Tell) {
   const proof = useGetServiceProofUrl();
   return {
     opening: proof.isPending,
@@ -685,7 +690,7 @@ function useProofOpener(
       try {
         const url = proofUrlOf(await proof.mutateAsync(entryId));
         if (!url) throw new Error("No proof link");
-        await openUrl(url);
+        await openProof({ entryId, url });
       } catch (error) {
         tell(failureLine(error, SERVICE_HISTORY_WORDS.proofFailed), "failed");
       }
@@ -695,15 +700,14 @@ function useProofOpener(
 
 /**
  * The chapter's reviewed entries with their filters, and View proof. Proof
- * opens through a link signed at that moment, by each app's own opener (a
- * new tab on web, the system browser on the phone), as today's does; never
+ * opens through a link signed at that moment, by each app's own opener; never
  * inside the app as a page (`spec/behavior/chapter-docs.md` § Two links).
  */
 export function useServiceHistory({
-  openUrl,
+  openProof,
   tell,
 }: {
-  openUrl: (url: string) => void | Promise<unknown>;
+  openProof: OpenProof;
   tell: Tell;
 }) {
   const words = usePointWords();
@@ -711,7 +715,7 @@ export function useServiceHistory({
   // Unscoped on purpose: a `service:approve` holder's read is the chapter's.
   const query = useServiceEntries(undefined, undefined, { enabled: canView });
   const { nameFor } = useMemberDisplayNames();
-  const proof = useProofOpener(openUrl, tell);
+  const proof = useProofOpener(openProof, tell);
   const [member, setMember] = useState("ALL");
   const [outcome, setOutcome] = useState<ReviewedOutcome>("ALL");
   const reviewed = useMemo(() => reviewedEntries(query.data), [query.data]);
@@ -748,7 +752,7 @@ export function useServiceHistory({
  * (`apps/web/components/service/use-service-review.tsx`) words it.
  */
 export const SERVICE_REVIEW_WORDS = {
-  title: "Waiting for review",
+  title: SHELL_WORDS.serviceReview,
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
   failed: "Couldn't load the hours waiting for review.",
@@ -841,10 +845,10 @@ export function pendingEntryMeta(
  * entry up.
  */
 export function useServiceReviewQueue({
-  openUrl,
+  openProof,
   tell,
 }: {
-  openUrl: (url: string) => void | Promise<unknown>;
+  openProof: OpenProof;
   tell: Tell;
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
@@ -859,7 +863,7 @@ export function useServiceReviewQueue({
   );
   const { nameFor } = useMemberDisplayNames();
   const review = useReviewServiceEntry();
-  const proof = useProofOpener(openUrl, tell);
+  const proof = useProofOpener(openProof, tell);
   // Until the viewer is known their own entry can't be told apart, so
   // nothing is listed yet.
   const pending = useMemo(
@@ -929,11 +933,6 @@ export function studyHoursAddress(
   if (userId) params.set("item", userId);
   if (userId && semester) params.set(STUDY_SEMESTER_PARAM, semester);
   return `${POINTS_AND_HOURS}?${params}`;
-}
-
-/** The tab Study hours opens from on web, and its back arrow goes to. */
-export function hoursTabAddress(): string {
-  return `${POINTS_AND_HOURS}?tab=hours`;
 }
 
 /** The three tools of Points and hours, by the view each opens. */

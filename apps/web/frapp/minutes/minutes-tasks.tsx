@@ -170,6 +170,7 @@ function MadeTask({
             ? taskPagePath(taskId)
             : undefined
       }
+      at="in-minutes"
     />
   );
 }

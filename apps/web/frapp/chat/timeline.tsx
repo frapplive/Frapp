@@ -27,6 +27,7 @@ import {
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
+import { usePaneEdge } from "../ui/pane";
 import { DayFloat } from "@repo/ui/web/day-line";
 import { NewPill } from "@repo/ui/web/new-pill";
 import type { JumpLanding } from "./message-jump";
@@ -66,6 +67,7 @@ export function Timeline({
   addingAgendaId = null,
   mark,
   onMarkRead,
+  inFront,
   hasOlder,
   olderFillsIn,
   olderMayHoldCursor,
@@ -99,6 +101,11 @@ export function Timeline({
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
+  /**
+   * The timeline is on screen, and not kept under something opened over it:
+   * a new mark as it is come back to opens it on its line.
+   */
+  inFront: boolean;
   /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
   /**
@@ -176,7 +183,8 @@ export function Timeline({
     },
     [dayScrollerRef, checks],
   );
-  const newest = useAtNewest();
+  const newest = useAtNewest(`conversation:${channelId}`);
+  const edgeClass = usePaneEdge();
   // Read by `report`, which keeps one identity across renders.
   const rowsRef = useRef(rows);
   const visibleRef = useRef(onVisibleMessages);
@@ -245,7 +253,9 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
-    holdLanding: jumping,
+    inFront,
+    // Come back to, it is where it was left, line or no line.
+    holdLanding: jumping || newest.returned,
   });
   const { reportRange, userScrolled, sent } = unread;
 
@@ -354,7 +364,8 @@ export function Timeline({
 
   const onScroll = () => {
     const node = scroller.current;
-    if (!node) return;
+    // Put out of sight it goes to its top by itself: no one is reading there.
+    if (!node || node.clientHeight === 0) return;
     newest.onScroll(node);
     // Where the reader is, for holding it when older rows land above.
     before.current.height = node.scrollHeight;
@@ -378,17 +389,8 @@ export function Timeline({
   // in sight as new ones land below while they were reading the newest.
   const firstKey = rows[0]?.row.message.client_message_id ?? null;
   const lastKey = rows.at(-1)?.row.message.client_message_id ?? null;
-  // Each conversation opens at its newest message, unless the "New" line
-  // takes it there first. Declared before the
-  // effect below, so on opening that one records the first rows after this
-  // reset and holds the reader's place from the first older page on.
-  useLayoutEffect(() => {
-    newest.come();
-    before.current = { first: null, height: 0, top: 0 };
-    const node = scroller.current;
-    if (node) newest.pin(node);
-  }, [channelId, newest]);
-
+  // A conversation opens at its newest message, unless the "New" line takes it
+  // there first, or it was come back to and left somewhere else.
   useLayoutEffect(() => {
     const node = scroller.current;
     if (!node) return;
@@ -396,8 +398,8 @@ export function Timeline({
     if (was.first !== null && firstKey !== was.first && rows.length > 0) {
       // Older rows were put above: hold what was on screen where it was.
       node.scrollTop = was.top + (node.scrollHeight - was.height);
-    } else if (newest.isThere()) {
-      newest.pin(node);
+    } else {
+      newest.settle(node);
     }
     before.current = {
       first: firstKey,
@@ -477,7 +479,7 @@ export function Timeline({
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) byHand();
         }}
-        className={MESSAGES_SCROLL_CLASS}
+        className={cn(MESSAGES_SCROLL_CLASS, edgeClass)}
       >
         <div
           role="list"

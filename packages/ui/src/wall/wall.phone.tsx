@@ -15,6 +15,7 @@ const ui = phoneLook(wallLook);
 /** A month on the wall. What a press on a day does is the caller's. */
 export function Wall({
   month,
+  today,
   aside,
   letters,
   foot,
@@ -35,6 +36,7 @@ export function Wall({
           >
             {month}
           </Text>
+          {today}
           {aside}
         </View>
         <View {...ui("sheet")}>

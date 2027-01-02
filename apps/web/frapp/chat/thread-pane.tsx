@@ -40,10 +40,8 @@ import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { usePageSeen } from "../new-version/use-page-seen";
 import { cn } from "../ui/cn";
-import { Pane, paneEdgeClass } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
+import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -61,7 +59,9 @@ import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import type { MessageExtras } from "./message-extras";
 import { MessageRow, type RowKit } from "./message-row";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { TypingRow } from "./typing-row";
+import { useInSight } from "../ui/use-in-sight";
 import { useMessageMenu } from "./use-message-menu";
 
 /** What a thread needs from the conversation it opened beside. */
@@ -181,8 +181,7 @@ const NO_DRAFT = { text: "", picks: NO_DRAFT_PICKS };
 /**
  * A thread (R6Thread): its first message, a line with how many replied, the
  * replies, and a composer that replies in it. It takes the one pane beside
- * the conversation; its X closes it, and in a narrow window it takes the
- * conversation's place with a back arrow.
+ * the conversation.
  *
  * Today's thread underneath (`useMessageThread`): its own cache of replies
  * fed by the open channel's realtime, the read cursor it moves as replies
@@ -196,8 +195,7 @@ export function ThreadPane({
   rootId,
   heldRoot,
   tools,
-  onClose,
-  back,
+  shown: inPlace = true,
   seek = null,
   onSought,
 }: {
@@ -214,9 +212,8 @@ export function ThreadPane({
    */
   heldRoot: ChatMessage | null;
   tools: ThreadTools;
-  onClose: () => void;
-  /** In a narrow window, back to the conversation. */
-  back?: { to: string; onBack: () => void };
+  /** It is in its place, not under a form a card in it opened. */
+  shown?: boolean;
   /**
    * A reply to bring on screen, as a link to it names it
    * (`&thread=<root>&message=<reply>`, #7194): scrolled to and lit, with
@@ -233,9 +230,10 @@ export function ThreadPane({
   onSought?: (messageId: string) => void;
 }) {
   const { viewerId } = tools;
+  const seen = useInSight() && inPlace;
   // Under the title: "# Brothers", or a group's people (R6Thread).
   const conversation = direct ? name : `# ${name}`;
-  const thread = useMessageThread(channelId, rootId, viewerId, usePageSeen());
+  const thread = useMessageThread(channelId, rootId, viewerId, seen);
   const root = heldRoot ?? thread.root;
   const { thread: blocked, blockState } = useThreadBlockList(
     thread.messages,
@@ -441,15 +439,14 @@ export function ThreadPane({
   );
 
   // A new reply keeps the list at its end while the member is there; the
-  // first replies to load put it there.
-  const newest = useAtNewest();
+  // first replies to load put it there, or where it was left.
+  const newest = useAtNewest(`thread:${rootId}`);
   const replyCount = thread.messages.length;
   // The list mounts once the first message is here, which may be after the
   // replies, so its arrival scrolls too.
   const hasRoot = root !== null;
   useLayoutEffect(() => {
-    const node = list.current;
-    if (node && newest.isThere()) newest.pin(node);
+    if (list.current) newest.settle(list.current);
   }, [replyCount, hasRoot, newest]);
   useEffect(() => {
     if (hasRoot && list.current) return newest.watch(list.current);
@@ -467,7 +464,7 @@ export function ThreadPane({
     onSettled: onSought,
   });
   // Earlier replies takes the keyboard's place with it once the last page is
-  // in (#9041): the pane takes it, so Escape and Tab stay the thread's.
+  // in (#9041): the pane takes it, so Tab stays the thread's.
   const { hasOlder } = thread;
   const readingOlder = useRef(false);
   useLayoutEffect(() => {
@@ -516,8 +513,7 @@ export function ThreadPane({
     },
   ];
 
-  // The pane's one edge: its own in a side pane, `panePad` when it fills (#6769).
-  const edgeClass = paneEdgeClass(back ? "fill" : "side");
+  const edgeClass = useSidePaneEdge();
   let body: ReactNode;
   if (!root && thread.metaError) {
     body = (
@@ -630,12 +626,9 @@ export function ThreadPane({
   return (
     <Pane
       ref={pane}
-      width={back ? "fill" : "side"}
       tabIndex={-1}
       aria-label={SIDE_PANE_WORDS.thread}
       className="fr:outline-none"
-      // Escape closes the thread, or goes back from it in a narrow window.
-      onKeyDown={paneEscape(back?.onBack ?? onClose)}
     >
       <PaneHeader
         compact
@@ -644,10 +637,8 @@ export function ThreadPane({
         title={
           threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
         }
-        meta={back ? undefined : conversation}
-        back={back}
+        meta={conversation}
         more={more}
-        onClose={back ? undefined : onClose}
       />
       <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}
@@ -656,7 +647,7 @@ export function ThreadPane({
       )}
       {canReply ? (
         <Composer
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
+          className="fr:pt-2 fr:pb-3.5"
           placeholder={SIDE_PANE_WORDS.threadPlaceholder}
           draft={draft}
           offline={isOffline}
@@ -707,15 +698,9 @@ export function ThreadPane({
           sendLater={between ? null : sendLater}
         />
       ) : held ? (
-        <ComposerHeld
-          hold={held}
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
-        />
+        <ComposerHeld hold={held} className="fr:pt-2 fr:pb-3.5" />
       ) : closedLine ? (
-        <ComposerClosed
-          line={closedLine}
-          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
-        />
+        <ComposerClosed line={closedLine} className="fr:pt-2 fr:pb-3.5" />
       ) : null}
       {menu.node}
     </Pane>

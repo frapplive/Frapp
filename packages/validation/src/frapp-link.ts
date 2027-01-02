@@ -389,6 +389,17 @@ export function documentWebHref(documentId: string): string {
   return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(documentId)}`;
 }
 
+/** `/documents?view=backwork` is Backwork, inside Resources. */
+export const DOCUMENTS_VIEW_PARAM = "view";
+export const BACKWORK_VIEW = "backwork";
+/**
+ * A Backwork file on the web: `/documents?view=backwork&document=<id>`. The
+ * view comes first, and says the id is no document's.
+ */
+export function backworkFileWebHref(resourceId: string): string {
+  return `${DOCUMENT_LINK_PATH}?${DOCUMENTS_VIEW_PARAM}=${BACKWORK_VIEW}&${DOCUMENT_LINK_PARAM}=${encodeURIComponent(resourceId)}`;
+}
+
 /** `/events?event=<id>` opens that event's sheet on the web. */
 export const EVENT_LINK_PATH = "/events";
 export const EVENT_LINK_PARAM = "event";
@@ -419,18 +430,21 @@ export const MINUTES_EDITOR_PARAM = "minutes";
 export function minutesEditorWebHref(meetingId: string): string {
   return `${EVENT_LINK_PATH}?${MINUTES_EDITOR_PARAM}=${encodeURIComponent(meetingId)}`;
 }
-/** Posted minutes with no event open on their own page in Calendar's place (#7809). */
+/**
+ * `/events?meeting=<id>`, an old address of posted minutes with no event: the
+ * web sends it on to `/meetings/<id>` (`flip-map.js`), and the phone opens it.
+ */
 export const MEETING_MINUTES_PARAM = "meeting";
-/** `/events?meeting=<id>`: posted minutes with no event, read on their own page. */
-export function meetingMinutesWebHref(meetingId: string): string {
-  return `${EVENT_LINK_PATH}?${MEETING_MINUTES_PARAM}=${encodeURIComponent(meetingId)}`;
-}
 /** `/meetings/<id>` is that meeting's minutes on the web. */
 export const MINUTES_LINK_PATH_PREFIX = "/meetings/";
 
 /** A meeting's minutes on the web: `/meetings/<id>`. */
 export function minutesWebHref(meetingId: string): string {
   return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(meetingId)}`;
+}
+/** `/meetings/<id>/transcript`: what was said in it, beside its minutes. */
+export function minutesTranscriptWebHref(meetingId: string): string {
+  return `${minutesWebHref(meetingId)}/transcript`;
 }
 
 /**
@@ -483,7 +497,11 @@ export function parseFrappAppLink(
     appLinkParams(href, all, path)?.get(name)?.trim() || null;
 
   const documentId = param(DOCUMENT_LINK_PATH, DOCUMENT_LINK_PARAM);
-  if (documentId) return { kind: "document", document_id: documentId };
+  // A Backwork file is no document, so its address stays a web link.
+  const inBackwork =
+    param(DOCUMENT_LINK_PATH, DOCUMENTS_VIEW_PARAM) === BACKWORK_VIEW;
+  if (documentId && !inBackwork)
+    return { kind: "document", document_id: documentId };
 
   const eventId = param(EVENT_LINK_PATH, EVENT_LINK_PARAM);
   if (eventId) return { kind: "event", event_id: eventId };

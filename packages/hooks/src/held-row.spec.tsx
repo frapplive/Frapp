@@ -126,5 +126,13 @@ describe("overHeldRow", () => {
       answered: false,
       failed: null,
     });
+    // And what was read before it went, which a failure alone keeps.
+    const readBefore = { ...failure(status), data: row };
+    expect(overHeldRow(readBefore, () => row).data).toBeUndefined();
+  });
+
+  it("keeps what was read when reading it again fails", () => {
+    const again = { ...failure(500), data: row };
+    expect(overHeldRow(again, null).data).toBe(row);
   });
 });

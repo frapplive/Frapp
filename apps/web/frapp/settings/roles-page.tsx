@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
-  isSettingsPath,
   useGroups,
   useIsPermissionHidden,
   useViewerDisplayName,
@@ -37,11 +36,6 @@ import {
   outsideTiersHeading,
   transferPresidencyConfirm,
 } from "@repo/validation";
-import {
-  backToAddress,
-  closeToAddress,
-  pushAddressHref,
-} from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
@@ -67,58 +61,36 @@ import {
   failed,
   menuEntries,
 } from "./roles-parts";
-import { ROLES_PATH, rolesViewAddress } from "./roles-address";
+import { levelAt } from "./roles-address";
 import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
-import { isSettingsList } from "./use-one-column";
+import { useAddress } from "../shell/use-address";
 import { TwoColumns } from "../ui/two-columns";
+import { useLevels, type OpenLevel } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
-/** Where the page is: its list, or a view opened inside the window. */
-type Place =
-  | { view: "page" }
-  | { view: "tier" | "role"; item: string | undefined }
-  | { view: "groups" | "transfer" };
-
-function placeOf(view?: SettingsPageView, item?: string): Place {
-  if (view === "tier" || view === "role") return { view, item };
-  if (view === "groups" || view === "transfer") return { view };
-  return { view: "page" };
-}
-
-/** A place's own address, so a reload, a link and the browser's Back find it. */
-function placeAddress(place: Place): string {
-  if (place.view === "page") return ROLES_PATH;
-  return "item" in place
-    ? rolesViewAddress(place.view, place.item)
-    : rolesViewAddress(place.view);
+function Role(props: { data: RolesPageData; roleId: string | undefined }) {
+  return <RoleView {...props} back={useRoleBack(props.data)} />;
 }
 
 /**
- * Moves between the page's views by their addresses. Back goes to what this
- * one was opened over in Settings, or to the list. A save that ends after the
- * member has gone elsewhere moves nothing.
+ * Back from a role: to the tier whose list opened it, by the tier's name, or
+ * to the page.
  */
-function usePlaces() {
-  const here = useRef(false);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
-  const open = (next: Place) => {
-    if (here.current) pushAddressHref(placeAddress(next));
+function useRoleBack(data: RolesPageData) {
+  const levels = useLevels();
+  const { lastAt } = useAddress();
+  const [tierId] = useState(() => {
+    const opener = lastAt((address) => levelAt(address)?.view !== "role");
+    const level = opener === undefined ? undefined : levelAt(opener);
+    return level?.view === "tier" ? level.item : undefined;
+  });
+  const tier = data.tiers.find((each) => each.id === tierId);
+  return {
+    to: tier?.name ?? ROLES_PAGE_WORDS.title,
+    onBack: () =>
+      levels.back(tier ? { view: "tier", item: tier.id } : undefined),
   };
-  const back = () => {
-    if (!here.current) return;
-    // A narrow window's list of pages is not one of them: its own arrow goes
-    // there (#8859).
-    const under = (address: string) =>
-      isSettingsPath(address.split("?")[0]!) && !isSettingsList(address);
-    if (!backToAddress(under)) closeToAddress(ROLES_PATH);
-  };
-  return { open, back };
 }
 
 /**
@@ -156,8 +128,8 @@ export function RolesPage({
   item?: string;
 }) {
   const data = useRolesPageData();
-  const place = placeOf(view, item);
-  const { open, back } = usePlaces();
+  const levels = useLevels();
+  const back = () => levels.back();
 
   if (context.permissions === undefined || context.permissions === null) {
     return <OverviewSkeleton />;
@@ -165,18 +137,18 @@ export function RolesPage({
   if (!can("members:view", context.permissions)) {
     return <EmptyLine line={ROLES_PAGE_WORDS.notYours} />;
   }
-  switch (place.view) {
+  switch (view) {
     case "tier":
       return (
         <TierView
           data={data}
-          tierId={place.item}
+          tierId={item}
           onBack={back}
-          onOpenRole={(id) => open({ view: "role", item: id })}
+          onOpenRole={(id) => levels.open("role", id)}
         />
       );
     case "role":
-      return <RoleView data={data} roleId={place.item} onBack={back} />;
+      return <Role data={data} roleId={item} />;
     case "groups":
       return <GroupsView canManage={data.canManage} onBack={back} />;
     case "transfer":
@@ -188,7 +160,7 @@ export function RolesPage({
         />
       );
     default:
-      return <Overview data={data} open={open} />;
+      return <Overview data={data} open={levels.open} />;
   }
 }
 
@@ -214,20 +186,14 @@ function OverviewSkeleton() {
 }
 
 /** The page itself: the tiers, and beside them the rest of the chapter's roles over the two rows. */
-function Overview({
-  data,
-  open,
-}: {
-  data: RolesPageData;
-  open: (place: Place) => void;
-}) {
+function Overview({ data, open }: { data: RolesPageData; open: OpenLevel }) {
   const { rolesQuery, tiersQuery, reach, words } = data;
   const { isOffline } = useNetwork();
   const groups = useGroups();
   const list = useRolesOverview(data, {
     isHidden: useIsPermissionHidden(),
     failed,
-    onCreated: (id) => open({ view: "role", item: id }),
+    onCreated: (id) => open("role", id),
   });
   const rowMenus = useRoleRowMenus(data, { isOffline, failed });
 
@@ -258,7 +224,7 @@ function Overview({
       data={data}
       role={role}
       menu={menuEntries(rowMenus.menuFor(role))}
-      onOpen={() => open({ view: "role", item: role.id })}
+      onOpen={() => open("role", role.id)}
     />
   );
 
@@ -277,7 +243,7 @@ function Overview({
                       label={permissions}
                       opens
                       track="roles-page: open tier"
-                      onClick={() => open({ view: "tier", item: tier.id })}
+                      onClick={() => open("tier", tier.id)}
                     />
                   }
                 />
@@ -355,7 +321,7 @@ function Overview({
               <Row
                 size="compact"
                 title={ROLES_PAGE_WORDS.groups}
-                onOpen={() => open({ view: "groups" })}
+                onOpen={() => open("groups")}
                 value={groups.data ? String(groupsCount(groups.data)) : null}
               />
               {reach.wildcard ? (
@@ -363,7 +329,7 @@ function Overview({
                   size="compact"
                   setting="transfer-presidency"
                   title={ROLES_PAGE_WORDS.transferPresidency}
-                  onOpen={() => open({ view: "transfer" })}
+                  onOpen={() => open("transfer")}
                   trailing={<RowArrow />}
                 />
               ) : null}

@@ -328,6 +328,19 @@ export const blockAction = (name: string, of: MetIn): OutsideAction => ({
 });
 
 /**
+ * What a list that opens someone's card already says of them, which their card
+ * says where the server has none for this reader: a council reads the officers
+ * of a chapter it can't chat with.
+ */
+export type KnownOutsidePerson = Pick<OutsidePersonCard, "name" | "title"> & {
+  chapter: Omit<OutsidePersonCard["chapter"], "kind">;
+  /** Their address, or why there is none. */
+  email: string;
+  /** Whether `email` is an address. */
+  shared: boolean;
+};
+
+/**
  * Someone at another chapter, as their card shows them. Report and Block act on
  * what they wrote, so both wait for a conversation with them or a request from
  * them; someone who was only sent one has neither. In a group with them Block
@@ -338,23 +351,28 @@ export const blockAction = (name: string, of: MetIn): OutsideAction => ({
  *
  * Someone in a council's channel whom the viewer can't write to has no card on
  * the server. Theirs says what the channel already does: who they are, their
- * chapter and their job there.
+ * chapter and their job there. So does one opened from a list that `known` them,
+ * with the address the list gives.
  */
 export function useOutsideCard(
   of: OutsidePersonOf | null,
   {
     openIn,
     openInRequest,
+    known,
   }: {
     openIn?: string | null;
     /** The request the card was opened from. */
     openInRequest?: string | null;
+    known?: KnownOutsidePerson;
   } = {},
 ): {
   loading: boolean;
   failed: Failed | null;
   empty: string | null;
   card: OutsidePersonCard | null;
+  /** The list's address for them, where the card is the list's. */
+  email: Pick<KnownOutsidePerson, "email" | "shared"> | null;
   /** "Class of 2027". */
   line: string | null;
   canMessage: boolean;
@@ -365,7 +383,7 @@ export function useOutsideCard(
   const around = useConversationPeople()?.channelId ?? openIn ?? null;
   const gone = statusOf(read.error) === 404;
   const found = gone ? undefined : read.data;
-  const seat = useSeatCard(gone ? of : null, around);
+  const seat = useSeatCard(gone ? of : null, around, known);
   const card = found ?? seat.card;
   const list = useSharedConversations().data;
   const channelId = card?.channel_id ?? null;
@@ -431,6 +449,7 @@ export function useOutsideCard(
         ? SHARED_NOT_FOUND_REFUSAL
         : null,
     card,
+    email: gone && known ? known : null,
     line: card && nameCardLine({ year: card.class_year }),
     canMessage:
       found !== undefined &&
@@ -442,10 +461,14 @@ export function useOutsideCard(
   };
 }
 
-/** Someone as the conversation around their card shows them, or nobody. */
+/**
+ * Someone as the conversation around their card, or the list it was opened
+ * from, shows them, or nobody.
+ */
 function useSeatCard(
   of: OutsidePersonOf | null,
   channelId: string | null,
+  known: KnownOutsidePerson | undefined,
 ): { card: OutsidePersonCard | null; coming: boolean } {
   const inside = of !== null && channelId !== null;
   const read = useSharedPeople(inside ? channelId : null);
@@ -457,24 +480,37 @@ function useSeatCard(
     ({ user_id: userId, here }) => here && userId === of?.userId,
   );
   const chapter = read.data?.chapters.find(({ id }) => id === of?.chapterId);
+  const said: Pick<
+    OutsidePersonCard,
+    "name" | "avatar_url" | "title" | "chapter"
+  > | null =
+    inside && person && chapter && person.chapter_id === chapter.id
+      ? {
+          name: person.name,
+          avatar_url: person.avatar_url,
+          title: person.title,
+          chapter: { ...chapter, kind: person.council ? "council" : "chapter" },
+        }
+      : known
+        ? {
+            name: known.name,
+            avatar_url: null,
+            title: known.title,
+            chapter: { ...known.chapter, kind: "chapter" },
+          }
+        : null;
   return {
     card:
-      inside && person && chapter && person.chapter_id === chapter.id
+      of && said
         ? {
-            user_id: person.user_id,
-            name: person.name,
-            avatar_url: person.avatar_url,
-            title: person.title,
-            chapter: {
-              ...chapter,
-              kind: person.council ? "council" : "chapter",
-            },
+            ...said,
+            user_id: of.userId,
             class_year: null,
             bio: null,
             channel_id: null,
             reach: "none",
             can_group: false,
-            blocked: ids.has(person.user_id),
+            blocked: ids.has(of.userId),
           }
         : null,
     coming: inside && read.isPending,

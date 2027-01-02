@@ -44,6 +44,9 @@ export const PROFILE_RECORDS_WORDS = {
   history: "History",
   loadingPoints: (words: PointWords) => `Loading your ${words.points}`,
   pointsFailed: (words: PointWords) => `Your ${words.points} didn't load`,
+  /** Under your name, where both are missing. */
+  pointsAndHoursFailed: (words: PointWords) =>
+    `Your ${words.points} and hours didn't load`,
   // Another member's, on their page (3D7, #7439).
   theirPointsLoading: (words: PointWords) => `Loading their ${words.points}`,
   theirPointsFailed: (words: PointWords) => `Their ${words.points} didn't load`,
@@ -161,7 +164,7 @@ export function ownProfileComing(reads: {
  * your service and study hours, the two Hours leads with
  * (`hoursHeadlines`). Each is `null` where its module is off or its read
  * hasn't answered, so the page leaves it out rather than drawing a zero it
- * doesn't know.
+ * doesn't know; `useFiguresFailed` says which didn't load.
  */
 export function profileFigures(input: {
   points: { on: boolean; data: unknown };
@@ -227,9 +230,8 @@ export function profileTabs(on: {
 
 /**
  * The doors an address opens your Profile on (`?open=` on web, the same
- * route parameter on the phone): today's `/points`, `/service` and `/study`
- * pages, which became panels of today's Profile with #5950 and are tabs of
- * the new one (3D7, #7439). Today's `standingHref` mints the same values.
+ * route parameter on the phone), where the old `/points`, `/service` and
+ * `/study` pages went (3D7, #7439).
  */
 const PROFILE_DOORS = ["points", "service", "study"] as const;
 export type ProfileDoor = (typeof PROFILE_DOORS)[number];
@@ -331,6 +333,24 @@ export function studyDoneFigure(done: number, owed: number): string {
 
 // ── Points (R9bRecord) ──────────────────────────────────────────────────
 
+/** What a line's points were for, where that has a page of its own. */
+export type PointSource = { kind: "event" | "task" | "service"; id: string };
+
+const POINT_SOURCES = [
+  ["event", "event_id"],
+  ["task", "task_id"],
+  ["service", "service_entry_id"],
+] as const satisfies readonly [PointSource["kind"], string][];
+
+function pointSourceOf(metadata: unknown): PointSource | null {
+  if (!isRecord(metadata)) return null;
+  for (const [kind, key] of POINT_SOURCES) {
+    const id = str(metadata, key);
+    if (id) return { kind, id };
+  }
+  return null;
+}
+
 export interface PointLine {
   id: string;
   /** The reason, or the category when there is none. */
@@ -344,6 +364,8 @@ export interface PointLine {
   amount: string;
   /** Taken away, for the amount's colour. */
   negative: boolean;
+  /** `null` for an officer's adjustment, whose reason is the whole of it. */
+  source: PointSource | null;
   /** For a screen reader: "Chapter meeting, Attendance · Sunday, November 29, plus 10 points". */
   spoken: string;
 }
@@ -390,6 +412,7 @@ export function pointsRecord(
         color: pointCategoryColor(str(row, "category")),
         amount: signedPoints(amount),
         negative: amount < 0,
+        source: pointSourceOf(row.metadata),
         spoken: `${title}${said ? `, ${said}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size, words)}`,
       },
     });

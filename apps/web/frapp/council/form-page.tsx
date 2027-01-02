@@ -7,17 +7,20 @@ import {
   councilFormStanding,
   type CouncilFormPlace,
 } from "@repo/hooks/council-form";
+import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import {
   useCouncilFormPage,
   useNewCouncilCode,
 } from "@repo/hooks/use-council-form";
+import { useCouncilRecruitmentAccess } from "@repo/hooks/use-council-recruitment-page";
 import { moreLabel } from "@repo/validation";
 import { CodeNameDialog } from "../recruitment/code-name-dialog";
 import { FormCodeCard, formUrl } from "../recruitment/form-code";
 import { WarnStrip } from "@repo/ui/web/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
+import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -27,6 +30,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "@repo/ui/web/toast";
@@ -41,24 +45,18 @@ const copyLink = (path: string) =>
   );
 
 /**
- * The council's own sign-up form for its officers (#8802; board rc-4), in the
- * list's place at `/recruitment?form=1`: its code to scan (`FormCodeCard`),
+ * The council's own sign-up form for its officers (#8802; board rc-4), a page
+ * by itself at `/recruitment?form=1`: its code to scan (`FormCodeCard`),
  * and how many people each place brought in. Picking a place shows
  * that place's code. Anyone who can open Recruitment can share it;
  * `council:recruitment_manage` adds and removes codes, stops sign-ups and
  * replaces the link. The phone's is `form-screen.tsx`.
  */
-export function CouncilFormPage({
-  manage,
-  back,
-  onClose,
-}: {
-  manage: boolean;
-  back: { to: string; onBack: () => void };
-  onClose?: () => void;
-}) {
+export function CouncilFormPage() {
+  const { access } = useShellAccess();
+  const { known, allowed, manage } = useCouncilRecruitmentAccess(access);
   const page = useCouncilFormPage({
-    allowed: true,
+    allowed,
     manage,
     tell: tellAs("council-form"),
   });
@@ -90,16 +88,16 @@ export function CouncilFormPage({
       : [];
 
   return (
-    <Pane width="fill">
+    <Pane>
       <PaneHeader
         title={WORDS.title}
-        path={{ from: back.to, onBack: back.onBack }}
         more={more.length > 0 ? more : undefined}
-        onClose={onClose}
       />
       <PaneBody keep="council-recruitment:form">
         <ReadOnlyRow />
-        {settings && shown ? (
+        {known && !allowed ? (
+          <EmptyLine line={COUNCIL_RECRUITMENT_WORDS.noAccess} />
+        ) : settings && shown ? (
           <>
             <Standing page={page} settings={settings} />
             <div className="fr:flex fr:flex-wrap fr:items-start fr:gap-8 fr:pb-6">

@@ -516,21 +516,25 @@ const PICKED_ROW =
  * (#6763), as Slack's and Discord's phone web keep a conversation's name and
  * put the rest behind one overflow button. It opens the controls themselves
  * on a small floating row, in the header's order and in its folded forms: a
- * pane's symbol, a view picker, the page's own "...".
+ * view picker, Search, Filter, a pane's symbol, the page's own "...".
  *
  * The row closes once something is done in it: a press on one of its own
  * buttons, or a pick in a list one of them opened (a view, a menu's row),
  * since that list's press reaches here through React's tree from its
- * portal. Opening a list or a panel keeps it open under that. While a
+ * portal. Opening a list or a panel keeps it open under that, and so does a
+ * pick in a panel's own list: Filter takes more than one. While a
  * control it holds is on (a kept draft), the "..." wears the on colour, so
  * the state is never hidden behind it.
  */
 export function MoreTray({
   label,
+  ref,
   children,
 }: {
   /** Named apart from the page's own "...": `moreControlsLabel(title)`. */
   label: string;
+  /** Its "...", to give the focus back to. */
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -546,6 +550,9 @@ export function MoreTray({
   const closeAfter = () => {
     setTimeout(() => openChange(false), 0);
   };
+  const inPanel = (held: Element) =>
+    held.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]') !==
+    null;
   const closeOnPress = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -554,6 +561,7 @@ export function MoreTray({
       if (button && !button.hasAttribute("aria-haspopup")) closeAfter();
       return;
     }
+    if (inPanel(event.currentTarget)) return;
     const picked = target.closest(PICKED_ROW);
     if (
       picked &&
@@ -569,6 +577,7 @@ export function MoreTray({
     const target = event.target;
     if (event.key !== "Enter" || !(target instanceof Element)) return;
     if (event.currentTarget.contains(target)) return;
+    if (inPanel(event.currentTarget)) return;
     const list = target.closest("[cmdk-root]");
     if (list?.querySelector('[role="option"][aria-selected="true"]')) {
       closeAfter();
@@ -585,6 +594,7 @@ export function MoreTray({
       label={label}
       trigger={
         <IconButton
+          ref={ref}
           symbol="more"
           label={label}
           word={CONTROL_WORDS.more}

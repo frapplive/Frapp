@@ -41,6 +41,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 });
 
 import { ACCESS_WORDS, RESOURCES_WORDS, type ResourcesData } from "@repo/hooks";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import {
   documentRow,
   folderRow,
@@ -49,6 +50,7 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { ResourceAccessScreen } from "@/frapp/resources/resource-access-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -83,9 +85,11 @@ ACCESS_OPTIONS.options = [
 
 describe("Permissions on the phone", () => {
   let tree: ReactTestRenderer | undefined;
-  const { press } = pressByLabel(() => tree!);
+  const { find, press } = pressByLabel(() => tree!);
+  const onClose = vi.fn();
 
   beforeEach(() => {
+    onClose.mockReset();
     resetResourceRowIds();
     state.data = { ...(state.data as ResourcesData), retrying: false };
     state.data = resourcesDataFixture({
@@ -101,13 +105,14 @@ describe("Permissions on the phone", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    dropAllKeptDrafts();
   });
 
   const draw = async (id = "folder-1") => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourceAccessScreen id={id} onClose={vi.fn()} />
+          <ResourceAccessScreen id={id} onClose={onClose} />
         </FrappUi>,
       );
     });
@@ -186,6 +191,62 @@ describe("Permissions on the phone", () => {
     expect(text).not.toContain("Alumni 1");
     expect(text).toContain(ACCESS_WORDS.peopleCanOpen(7));
   });
+
+  it.each([
+    {
+      of: "a folder",
+      id: () => "folder-1",
+      change: async () => {
+        await press("New members, No access");
+        await press(
+          `${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`,
+        );
+      },
+      changed: () => screenText(tree!).includes(ACCESS_WORDS.peopleCanOpen(6)),
+    },
+    {
+      of: "a file",
+      id: () => {
+        const file = documentRow("Bylaws", { folder: "House" });
+        state.data = resourcesDataFixture({
+          folders: [folderRow("House", { my_level: "manage" })],
+          documents: [file],
+        });
+        return file.id;
+      },
+      change: () => press(new RegExp(`^${ACCESS_WORDS.onlyThese}`)),
+      changed: () => screenText(tree!).includes("Officers"),
+    },
+  ])(
+    "keeps what was changed of $of when it is left, and Cancel asks before it goes",
+    async ({ id, change, changed }) => {
+      const of = id();
+      await draw(of);
+      await change();
+      expect(changed()).toBe(true);
+      // The swipe back.
+      act(() => tree!.unmount());
+      await draw(of);
+      expect(changed()).toBe(true);
+      expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.draftRestored);
+
+      await press(CONTROL_WORDS.cancel);
+      expect(onClose).not.toHaveBeenCalled();
+      await press(UNSAVED_CHANGES_WORDS.keep);
+      expect(changed()).toBe(true);
+      await press(CONTROL_WORDS.cancel);
+      // The question's own, over the restored line's.
+      const answers = find(UNSAVED_CHANGES_WORDS.discard);
+      await act(async () => answers.at(-1)!.props.onPress());
+      expect(onClose).toHaveBeenCalledOnce();
+      act(() => tree!.unmount());
+      await draw(of);
+      expect(changed()).toBe(false);
+      // With nothing changed there is nothing to ask about.
+      await press(CONTROL_WORDS.cancel);
+      expect(onClose).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("waits for a folder just made rather than saying it isn't there", async () => {
     state.data = { ...(state.data as ResourcesData), retrying: true };

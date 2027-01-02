@@ -2,7 +2,8 @@
 
 import type { WaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { useTaskPanel, useTaskPanelHref } from "./calendar-panel";
+import { useOpenId } from "../shell/use-address";
+import { taskPagePath } from "../tasks/task-paths";
 import { PressedTask } from "@repo/ui/web/task-card";
 import { memberFace } from "@repo/hooks/member-face";
 import { useMemberDisplayNames } from "@repo/hooks";
@@ -28,8 +29,8 @@ export function WaitingCard({
       lead={
         from ? <Face size="medium" {...memberFace(names, from)} /> : undefined
       }
-      href={useTaskPanelHref()(taskId)}
-      current={taskId === useTaskPanel()}
+      href={taskPagePath(taskId)}
+      current={taskId === useOpenId("task")}
       {...useTaskRowMenu({ taskId, title })}
     />
   );

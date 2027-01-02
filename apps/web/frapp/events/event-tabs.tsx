@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { EventAgenda } from "@repo/hooks/event-agenda";
 import {
@@ -11,8 +10,9 @@ import {
   type EventPageTab,
 } from "@repo/hooks/event-page-tabs";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
-import { replaceAddress } from "@/lib/address/address";
+import { useAddress } from "../shell/use-address";
 import { Tabs } from "@repo/ui/web/segments";
+import { useSearchParams } from "@repo/ui/web/page-move";
 import { AgendaTabPanel } from "./event-agenda";
 
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
@@ -44,6 +44,7 @@ export function EventTabs({
   /** Told which tab is on screen, whenever it changes. */
   onShown?: (tab: EventPageTab) => void;
 }) {
+  const { replace } = useAddress();
   const params = useSearchParams();
   const tabs = eventPageTabs({
     agenda: agenda.visible,
@@ -68,9 +69,7 @@ export function EventTabs({
           label={eventName}
           value={shown}
           onChange={(next) =>
-            replaceAddress({
-              [TAB_PARAM]: eventPageTabAddressValue(next, tabs),
-            })
+            replace({ [TAB_PARAM]: eventPageTabAddressValue(next, tabs) })
           }
           tabs={tabs.map((value) => ({
             value,

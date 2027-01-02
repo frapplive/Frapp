@@ -34,6 +34,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
+import { useShowPlace } from "../shell/kept-places";
 import { CHAT_PATH } from "../shell/pages";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { RoleDot } from "@repo/ui/web/role-dot";
@@ -64,6 +65,9 @@ import { useRouter } from "@repo/ui/web/page-move";
 /** Its card, Included in, Channels and View as, on most roles. */
 const ABOUT_ROWS = 15;
 
+/** Its way back, and what that is called. */
+type RoleBack = { to: string; onBack: () => void };
+
 /**
  * A role, opened (`?view=role&item=<id>`): its card (`role-plate.tsx`), what
  * its holders are included in (#8816), the channels it sees (#5764), View as
@@ -92,11 +96,12 @@ const ABOUT_ROWS = 15;
 export function RoleView({
   data,
   roleId,
-  onBack,
+  back,
 }: {
   data: RolesPageData;
   roleId: string | undefined;
-  onBack: () => void;
+  /** Where it was opened from: the page, or a tier's list. */
+  back: RoleBack;
 }) {
   const { role, email, state } = useOpenedRole(data, roleId);
   if (state !== "ready" || !role) {
@@ -104,20 +109,14 @@ export function RoleView({
       <ViewFallback
         state={state}
         data={data}
-        head={<ViewHead backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />}
         what="role"
-        onBack={onBack}
+        backTo={back.to}
+        onBack={back.onBack}
       />
     );
   }
   return (
-    <RoleBody
-      key={role.id}
-      data={data}
-      role={role}
-      email={email}
-      onBack={onBack}
-    />
+    <RoleBody key={role.id} data={data} role={role} email={email} back={back} />
   );
 }
 
@@ -125,19 +124,19 @@ function RoleBody({
   data,
   role,
   email,
-  onBack,
+  back,
 }: {
   data: RolesPageData;
   role: TieredRole;
   email: RoleEmailKept;
-  onBack: () => void;
+  back: RoleBack;
 }) {
   const { reach, hues } = data;
   const { isOffline } = useNetwork();
   const view = useRoleView(data, role, {
     isOffline,
     failed,
-    onDeleted: onBack,
+    onDeleted: back.onBack,
   });
   const { everyone, lockedReason } = view;
   const isHidden = useIsPermissionHidden();
@@ -159,8 +158,8 @@ function RoleBody({
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <ViewHead
-        backTo={ROLES_PAGE_WORDS.title}
-        onBack={onBack}
+        backTo={back.to}
+        onBack={back.onBack}
         title={role.name}
         lead={<RoleDot color={hues.get(role.id)} />}
         menu={menuEntries(view.menu)}
@@ -384,6 +383,7 @@ function ViewAsRow({
   permissions: readonly string[];
 }) {
   const router = useRouter();
+  const show = useShowPlace();
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
   const start = useRolePreviewStore((s) => s.start);
   const title = ROLE_PREVIEW_WORDS.viewAs(role.name);
@@ -405,7 +405,7 @@ function ViewAsRow({
             // Exit comes back to this page.
             returnTo: rolesViewAddress("role", role.id),
           });
-          router.push(CHAT_PATH);
+          if (!show(CHAT_PATH)) router.push(CHAT_PATH);
         }}
       />
     </Group>

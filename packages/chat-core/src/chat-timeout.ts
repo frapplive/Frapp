@@ -47,18 +47,18 @@ export const CHAT_TIMEOUT_COPY = {
 } as const;
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 const left = (count: number, unit: string) =>
   `${count} ${unit}${count === 1 ? "" : "s"} left`;
 
 /**
- * How long a running timeout has left, rounded up to the largest unit that
- * reads whole: `"42 minutes left"` under an hour, `"3 hours left"` under a
- * day, else `"2 days left"`; `"Less than a minute left"` at the end. `null`
- * once it is over. Counted on the member's own clock, so the box counts down
- * and goes on time without a read.
+ * How long a running timeout has left, to the nearest minute and then up to
+ * the largest unit that reads whole: `"42 minutes left"` under an hour,
+ * `"3 hours left"` under a day, else `"2 days left"`; `"Less than a minute
+ * left"` at the end. `null` once it is over. Counted on the member's own
+ * clock, so the box counts down and goes on time without a read. That clock
+ * moves every half minute, so one just set reads a little over what was
+ * picked: an hour and some seconds is still an hour.
  */
 export function timeLeftWords(
   until: string,
@@ -67,11 +67,11 @@ export function timeLeftWords(
   const rest = Date.parse(until) - now.getTime();
   if (!(rest > 0)) return null;
   if (rest < MINUTE) return "Less than a minute left";
-  const minutes = Math.ceil(rest / MINUTE);
+  const minutes = Math.round(rest / MINUTE);
   if (minutes < 60) return left(minutes, "minute");
-  const hours = Math.ceil(rest / HOUR);
+  const hours = Math.ceil(minutes / 60);
   if (hours < 24) return left(hours, "hour");
-  return left(Math.ceil(rest / DAY), "day");
+  return left(Math.ceil(minutes / (24 * 60)), "day");
 }
 
 /**

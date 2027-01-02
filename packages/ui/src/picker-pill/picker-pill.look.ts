@@ -30,6 +30,9 @@ export const pickerPillLook = look({
   parts: {
     pill: {
       base: {
+        // Never past the row or the card it is in: its words end in an
+        // ellipsis, and its chevron stays.
+        flexShrink: 1,
         maxWidth: "full",
         height: "controlSmall",
         flexDirection: "row",

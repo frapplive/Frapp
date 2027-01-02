@@ -7,6 +7,7 @@
     min-width: 0;
   }
   .ui-picker-pill-pill {
+    flex-shrink: 1;
     max-width: 100%;
     height: var(--fr-spacing-control-small);
     flex-direction: row;

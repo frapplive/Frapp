@@ -332,6 +332,7 @@ describe('RushBidVoteService', () => {
       ],
       no: [{ user_id: 'u-3', display_name: 'Name u-3' }],
       abstain: [],
+      vote_id: VOTE,
     };
 
     it('reads as the rule the name opened with allows', async () => {
@@ -343,13 +344,14 @@ describe('RushBidVoteService', () => {
       await expect(
         runner.service.answers(CHAPTER, 'n1', RUNNER),
       ).resolves.toEqual(everyAnswer);
-      // Someone who reads recruitment, on no list.
+      // Someone who reads recruitment, on no list: the vote isn't theirs to
+      // open, whatever else they may do with prospects.
       const reader = settled('everyone', {
         ...outsider,
-        permissions: ['members:view', 'rush:view'],
+        permissions: ['members:view', 'rush:view', 'rush:vote'],
       });
       await expect(reader.service.answers(CHAPTER, 'n1', 'x')).resolves.toEqual(
-        everyAnswer,
+        { ...everyAnswer, vote_id: null },
       );
     });
 

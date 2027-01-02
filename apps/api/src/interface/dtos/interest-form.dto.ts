@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   Equals,
@@ -67,6 +68,9 @@ export class UpdateInterestFormDto {
   @IsArray()
   @ArrayMaxSize(INTEREST_FORM_QUESTIONS_MAX)
   @IsObject({ each: true })
+  // Without it the pipe's implicit conversion turns every question into `[]`.
+  // Its fields are the service's to check, so they reach it as they were sent.
+  @Type(() => Object)
   questions?: InterestFormQuestionDto[];
 
   @ApiPropertyOptional({ description: 'Ask "Who referred you?".' })

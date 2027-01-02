@@ -39,16 +39,15 @@ export function FindTimePane({
   viewerId,
   post,
   onBackToEvent,
-  onClose,
-  back,
+  onDone,
 }: {
   channelId: string;
   viewerId: string | null;
   post: PostFindTime;
   /** Back to New event, where it was opened from there. */
   onBackToEvent?: () => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
+  /** It is posted. */
+  onDone: () => void;
 }) {
   const {
     kept,
@@ -64,7 +63,7 @@ export function FindTimePane({
     viewerId,
     channelId,
     post,
-    onDone: onClose,
+    onDone,
     onWarning: (line) =>
       toast({ line, track: "find-time-pane: result warning", lasting: true }),
   });
@@ -79,11 +78,6 @@ export function FindTimePane({
       unmet={unmet}
       pending={kept.posting}
       onAction={submit}
-      onClose={() => {
-        kept.drop();
-        onClose();
-      }}
-      back={back}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}

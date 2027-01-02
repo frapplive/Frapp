@@ -36,6 +36,7 @@ function row(id: string): TaskRowView {
     kind: "task",
     key: `task:${id}`,
     taskId: id,
+    copies: [id],
     title: `Task ${id}`,
     meta: "Due today",
     overdue: true,

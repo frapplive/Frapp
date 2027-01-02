@@ -170,7 +170,8 @@ import {
   EMPTY_PLACES,
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import ChaptersRoute from "@/app/(app)/council-chapters";
 import { plateOf } from "@repo/theme/paper";
 import { color } from "@repo/theme/phone";
 import { councilChapterPath } from "@/frapp/shell/places";
@@ -712,6 +713,14 @@ describe("a council's Officers on the phone (#8921)", () => {
     // One address on its own, for someone who shares it and nobody else.
     expect(find("More for Jordan Ellis")).not.toHaveLength(0);
     expect(find("More for Maya Kim")).toHaveLength(0);
+  });
+
+  it("is what a link to it opens", async () => {
+    h.council = { ...h.council, review: { status: "approved" } };
+    vi.mocked(useLocalSearchParams).mockReturnValueOnce({ view: "officers" });
+    await draw(<ChaptersRoute />);
+    expect(text()).not.toContain("Member chapters");
+    expect(find("Copy emails")).toBeTruthy();
   });
 
   it("gives way to Chapters when a notice opens the screen where it is", async () => {

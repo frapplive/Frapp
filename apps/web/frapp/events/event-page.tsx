@@ -1,8 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  eventMinutesRead,
   isMinutesOwnPart,
   useEventMinutes,
   useEventMinutesComing,
@@ -16,7 +16,7 @@ import {
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
 import { useEventHeadEdit } from "@repo/hooks/event-head-edit";
-import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
+import { eventOver, peopleOpenFrom } from "@repo/hooks/event-over";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
 import { useMinutesFailureToast } from "@repo/hooks/minutes-editor";
@@ -29,21 +29,19 @@ import {
   isMinutesPart,
   type MinutesPart,
 } from "@repo/validation";
-import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { useAskAboutRow } from "../ask/ask-from";
-import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
-import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
+import { useAddress } from "../shell/use-address";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { useReadFailure } from "../ui/use-read-failure";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
 import { Pane, PaneBody, paneEdgeClass } from "../ui/pane";
+import { usePaneFrame } from "../ui/pane-frame";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useEventAgendaHere } from "./event-agenda";
@@ -64,17 +62,14 @@ import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EventPeople } from "./event-people";
-import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
+import { loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { EventHeadEditing } from "./event-head-edit";
 import { OpenedEvent } from "./opened-event";
-import {
-  SuggestionFormPane,
-  type SuggestionOpening,
-} from "./suggested-task-card";
+import { useOpenPart } from "./open-part";
 import { SkeletonRecord } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useSearchParams } from "@repo/ui/web/page-move";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
@@ -90,24 +85,11 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
-/** One of the page's tabs, scrolled into view. */
-function openTab(tab: EventPageTab) {
-  replaceAddress({ [TAB_PARAM]: tab });
-  requestAnimationFrame(() =>
-    scrollWithin(document.getElementById(EVENT_TABS_ID), {
-      block: "start",
-      behavior: "smooth",
-    }),
-  );
-}
-
-/** A note saved from another tab leads to the recording's notes. */
-const openNotes = () => openTab("notes");
-
 /**
  * An event's page in the new look (cutover 3A6, #7005; R3Event,
- * R3EventPast, R15Calendar's "Ask to be excused"), at `/events?event=<id>`
- * with the preview on. Everything about the event is here: its head, the
+ * R3EventPast, R15Calendar's "Ask to be excused"), at `/events?event=<id>`,
+ * and at its minutes' own address (`meeting-record.tsx`). Everything about
+ * the event is here: its head, the
  * who is here while it is on, the excuses to decide or the member's own, and
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
@@ -128,65 +110,41 @@ const openNotes = () => openTab("notes");
  * their own (`/events?minutes=<id>`, #7288). Edit opens the event's form
  * (`&edit=1`, 3A9, #7008). Every reader of posted minutes also gets Send in
  * chat in the ⋯ (#7285, #8187), from the minutes' own rows
- * (`minutes-menu.tsx`). A suggested task's Change before creating opens New
- * task's form on it in the page's place, and Back comes here again.
+ * (`minutes-menu.tsx`).
  */
-export function EventPage({
-  eventId,
-  side = false,
-  narrow = false,
-}: {
-  eventId: string;
-  /**
-   * Beside Calendar's list (#8138), as a task opens (#8003): the side pane,
-   * with X and an expand to its own page; in a narrow window it takes the
-   * list's place, with a back arrow to it. Without it, the event's own page
-   * (`&full=1`).
-   */
-  side?: boolean;
-  narrow?: boolean;
-}) {
-  const router = useRouter();
-  const go = useCalendarMoves();
-  const docked = side && !narrow;
-  // Beside the list, leaving closes the panel over the list as it was; the
-  // event's own page goes back to Calendar. Opened from another page, either
-  // goes back there.
-  const panelBack = usePanelBack(side ? undefined : PLACE_PATHS.calendar);
+export function EventPage({ eventId }: { eventId: string }) {
+  const address = useAddress();
+  const side = usePaneFrame()?.spot === "side";
   const params = useSearchParams();
   const page = useEventPage(eventId, { fromList: true });
   // Drawn from Calendar's row and its own read failed: the page stays, and
   // the toast says it isn't up to date.
   const unread = page.status === "ready" ? page.unread : null;
-  useFailureToast(
-    unread ? actionFailure(unread.error, EVENT_PAGE_WORDS.cantLoad) : null,
-    { track: "event-page: read failed", retry: unread?.retry },
-  );
+  useReadFailure(unread, {
+    line: EVENT_PAGE_WORDS.cantLoad,
+    track: "event-page: read failed",
+  });
   const minutes = useEventMinutes(eventId, { fromList: true });
-  const minutesPeople = useMinutesPeople(
-    page,
+  const minutesMeeting =
     minutes.status === "posted" || minutes.status === "draft"
       ? minutes.meeting
-      : null,
-  );
+      : null;
+  const minutesPeople = useMinutesPeople(page, minutesMeeting);
   const hold = usePaidWriteHold();
-  const calendar = shellPage(PLACE_PATHS.calendar);
-  // A draft saves itself as it is typed, unless someone else's save refused
-  // it: then leaving would lose what came after.
   const draft = minutes.status === "draft" ? minutes : null;
-  const guard = useUnsavedGuard({
-    changed: !!draft?.editor.stale && draft.editor.dirty,
-  });
-  const leave = () => guard.attempt(panelBack.onBack);
+  const guard = useUnsavedGuard({ changed: !!draft?.editor.unsent });
+  const openPartOf = useOpenPart();
   const openPart = (part: MinutesPart) =>
-    guard.attempt(() => pushAddress({ [PART_PARAM]: part }));
-  const menu = useEventMenu({ onDeleted: panelBack.onBack, full: !side });
+    openPartOf(minutesMeeting?.id ?? null, part);
+  const menu = useEventMenu({
+    onDeleted: (gone) => address.finish({ gone }),
+  });
   // The head's name, when, where and details change where they are read
-  // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves for
-  // Calendar, as Edit's does.
+  // (Paul, 2026-12-16); a series save that rebuilds this meeting leaves it,
+  // as Edit's does.
   const mayEdit = page.status === "ready" && page.canEdit;
   const headEdit = useEventHeadEdit(eventId, {
-    onLeave: panelBack.onBack,
+    onLeave: () => address.finish(),
     enabled: mayEdit,
   });
   const editsInPlace = mayEdit && !hold.hold && headEdit.ready;
@@ -195,19 +153,28 @@ export function EventPage({
   // changed in place.
   const heldEdit = mayEdit && hold.hold ? hold.hold : null;
   const [asking, setAsking] = useState(false);
-  const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   /** The page is its minutes', and the agenda and People open off its rows. */
   const minuted = draft !== null || minutes.status === "posted";
   const minutesMenu = useMinutesMenu({
     view: "event",
     saveType: draft?.editor.saveType,
-    leave: guard.attempt,
     dropTyping: draft?.editor.revert,
   });
   useMinutesFailureToast(errorToast, draft?.editor ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
   useLeaveWarning(!!draft?.editor.dirty);
+
+  /** One of the page's tabs, scrolled into view. */
+  const openTab = (tab: EventPageTab) => {
+    address.replace({ [TAB_PARAM]: tab });
+    requestAnimationFrame(() =>
+      scrollWithin(document.getElementById(EVENT_TABS_ID), {
+        block: "start",
+        behavior: "smooth",
+      }),
+    );
+  };
 
   // Recording lives on the page (Paul, 2026-12-15): the recorder is in its
   // top bar, and its notes are a tab, or over its minutes (#8011).
@@ -219,7 +186,8 @@ export function EventPage({
     draftingShown: !minuted,
     live: page.status === "ready" && page.phase === "live",
     notesShown: () => minuted || shownTab.current === "notes",
-    onViewNotes: openNotes,
+    // A note saved from another tab leads to the recording's notes.
+    onViewNotes: () => openTab("notes"),
   });
   // Whether anyone is recording it, read while it is on, so everyone here
   // sees that it is (#8045). When it isn't this window, Record is not
@@ -249,8 +217,7 @@ export function EventPage({
   // The recorder's row under the top bar, where the bar has no room for it.
   const { ref: paneRef, width: paneWidth } =
     useElementWidth<HTMLElement>("border");
-  const recorderRow =
-    docked || (paneWidth !== null && paneWidth < size.paneNarrow);
+  const recorderRow = paneWidth !== null && paneWidth < size.paneNarrow;
 
   // `?excuse=1` (a notification's or a chat card's Can't make it) opens the
   // ask once it can be asked, then leaves the address.
@@ -264,30 +231,28 @@ export function EventPage({
   // in the same pass; the effect only takes the mark off the address.
   if (wantsAsk && offer && !asking) setAsking(true);
   useEffect(() => {
-    if (wantsAsk && (offer || settled)) {
-      replaceAddress({ [EXCUSE_PARAM]: null });
-    }
-  }, [wantsAsk, offer, settled]);
+    if (wantsAsk && (offer || settled)) address.consume(EXCUSE_PARAM);
+  }, [address, wantsAsk, offer, settled]);
 
-  // `?attend=1` (an older link, the minutes editor's Mark who was there)
-  // lands on People, where attendance is marked now.
+  // `?attend=1` (an older link, the minutes editor's Mark who was there) is a
+  // link to People, where attendance is marked.
   const wantsAttend = params.get(ATTEND_PARAM) !== null;
   useEffect(() => {
     if (wantsAttend) {
-      replaceAddress({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
+      address.replace({ [ATTEND_PARAM]: null, [TAB_PARAM]: "people" });
     }
-  }, [wantsAttend]);
+  }, [address, wantsAttend]);
 
   // Take attendance: People, where it is marked.
   const openPeople = () => (minuted ? openPart("people") : openTab("people"));
 
-  // An older link's tab (`&tab=tasks`, or People from the lines above) goes
-  // on to that part's page once there are minutes here. Minutes that land
-  // later, under someone already reading, only take the tab off the address.
+  // A link's tab (`&tab=tasks`, or People from the lines above) goes on to that
+  // part's page where there are minutes here, which is known once they are
+  // read. Minutes that come to an event known to have none, under someone
+  // reading one of its tabs, only take the tab off the address.
   const tab = params.get(TAB_PARAM);
-  const minutesRead =
-    minutes.status === "none" ? !minutes.reading : minutes.status !== "loading";
-  const wasRead = useRef(false);
+  const minutesRead = eventMinutesRead(minutes);
+  const hadNone = useRef(false);
   // The agenda and People are the event's own; the rest, only what is there.
   const held =
     minutes.status === "posted" || minutes.status === "draft"
@@ -298,37 +263,25 @@ export function EventPage({
       ? tab
       : null;
   useEffect(() => {
-    if (!minutesRead || wantsAttend) return;
-    const led = !wasRead.current;
-    wasRead.current = true;
+    if (!minutesRead) return;
+    const reading = hadNone.current;
+    hadNone.current = !minuted;
     if (!minuted || tab === null) return;
-    replaceAddress({
+    address.replace({
       [TAB_PARAM]: null,
-      ...(led && tabPart ? { [PART_PARAM]: tabPart } : {}),
+      ...(!reading && tabPart ? { [PART_PARAM]: tabPart } : {}),
     });
-  }, [minutesRead, wantsAttend, minuted, tab, tabPart]);
+  }, [address, minutesRead, minuted, tab, tabPart]);
 
   // Ask with this event attached (#8548), before the deletes.
   const askRow = useAskAboutRow("event", eventId);
 
-  const title = page.status === "ready" ? page.event.name : calendar.title;
-  if (changing) {
-    return (
-      <SuggestionFormPane
-        opening={changing}
-        back={{ to: title, onBack: () => setChanging(null) }}
-        onClose={() => setChanging(null)}
-      />
-    );
-  }
+  const title =
+    page.status === "ready" ? page.event.name : EVENT_PAGE_WORDS.title;
   // The minutes' rows fold into the event's ⋯ (#7897): the minutes' own
   // (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
   // Send in chat on posted minutes, Transcript), and Delete minutes last,
   // after the event's Delete.
-  const minutesMeeting =
-    minutes.status === "posted" || minutes.status === "draft"
-      ? minutes.meeting
-      : null;
   const minutesParts = minutesMeeting
     ? minutesMenu.entriesFor(minutesMeeting, {
         posting: draft?.editor.posting,
@@ -359,70 +312,40 @@ export function EventPage({
       onClick={lone.onSelect}
     />
   ) : null;
-  // Docked, the expand to the event's own page leads the header's buttons.
-  const expand = docked ? (
-    <IconButton
-      symbol="expandPane"
-      label={EVENT_PAGE_WORDS.fullPage}
-      onClick={() => guard.attempt(() => go.open(eventFullPagePath(eventId)))}
-    />
-  ) : null;
   const capsule = recorderRow ? null : recorder.capsule?.(false);
   return (
-    <Pane
-      ref={paneRef}
-      width={docked ? "side" : "fill"}
-      aria-label={
-        side
-          ? page.status === "ready"
-            ? page.event.name
-            : EVENT_PAGE_WORDS.title
-          : undefined
-      }
-      {...(side ? { [PANEL_MARK]: "" } : {})}
-    >
+    <Pane ref={paneRef} aria-label={title}>
       <PaneHeader
-        compact={docked}
-        // Docked, the head under it says the name large (the side pane's
-        // own way, as a task's); its X names it.
-        titleHidden={docked}
-        title={
-          page.status === "ready"
-            ? title
-            : side
-              ? EVENT_PAGE_WORDS.title
-              : title
-        }
-        back={docked ? undefined : { ...panelBack, onBack: leave }}
+        title={title}
+        // Its ticket says the name large, once there is one.
+        titleHidden={page.status !== "gone" && page.status !== "error"}
+        onLeave={(go, way) => {
+          if (way === "back" || !draft?.editor.unsent) go();
+          else
+            guard.attempt(() => {
+              draft.editor.revert();
+              go();
+            });
+        }}
         action={
           page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">
-              {expand}
               {loneButton}
               <PostMinutes editor={draft.editor} />
             </div>
           ) : heldEdit && !recorder.capsule ? (
             <div className="fr:flex fr:items-center fr:gap-2">
-              {expand}
               {loneButton}
               <Button label={EVENT_PAGE_WORDS.edit} unmet={heldEdit} />
             </div>
-          ) : capsule || expand || loneButton ? (
+          ) : capsule || loneButton ? (
             <>
               {capsule}
-              {expand}
               {loneButton}
             </>
           ) : undefined
         }
         more={lone ? undefined : more}
-        onClose={
-          docked
-            ? leave
-            : !side && calendar.closes
-              ? () => guard.attempt(() => router.push(CHAT_PATH))
-              : undefined
-        }
       />
       {recorderRow && recorder.capsule ? (
         // The body's own scrollbar gutter, so the two line up at both edges.
@@ -431,14 +354,14 @@ export function EventPage({
           data-scroll-gutter
           className={cn(
             "fr:-mt-1 fr:shrink-0 fr:overflow-hidden fr:pt-1 fr:pb-3",
-            paneEdgeClass(docked ? "side" : "fill"),
+            paneEdgeClass(side ? "side" : "fill"),
           )}
         >
           {recorder.capsule(true)}
         </div>
       ) : null}
       <PaneBody>
-        {side ? null : <ReadOnlyRow />}
+        <ReadOnlyRow />
         <EventPageBody
           page={page}
           minutes={minutes}
@@ -448,7 +371,6 @@ export function EventPage({
           onAsk={() => setAsking(true)}
           onAttend={openPeople}
           onOpenPart={openPart}
-          onChangeSuggestion={setChanging}
           recorder={{
             status: recorder.status,
             notes: recorder.notes,
@@ -512,7 +434,6 @@ function EventPageBody({
   onAsk,
   onAttend,
   onOpenPart,
-  onChangeSuggestion,
   recorder,
   start,
 }: {
@@ -526,7 +447,6 @@ function EventPageBody({
   onAsk: () => void;
   onAttend: () => void;
   onOpenPart: (part: MinutesPart) => void;
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   recorder: RecorderParts;
   start: StartMinutes;
 }) {
@@ -574,7 +494,6 @@ function EventPageBody({
           onAsk={onAsk}
           onAttend={onAttend}
           onOpenPart={onOpenPart}
-          onChangeSuggestion={onChangeSuggestion}
           recorder={recorder}
           start={start}
         />
@@ -591,7 +510,6 @@ function ReadyBody({
   onAsk,
   onAttend,
   onOpenPart,
-  onChangeSuggestion,
   recorder,
   start,
 }: {
@@ -604,7 +522,6 @@ function ReadyBody({
   onAsk: () => void;
   onAttend: () => void;
   onOpenPart: (part: MinutesPart) => void;
-  onChangeSuggestion: (opening: SuggestionOpening) => void;
   recorder: RecorderParts;
   start: StartMinutes;
 }) {
@@ -623,8 +540,8 @@ function ReadyBody({
   const over = eventOver(page, minutesPeople, new Date(useNow()));
   const minuted =
     minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
-  // How many came opens who did, where People is a page of its own.
-  const countOpens = minuted !== null && countOpensPeople(over);
+  // Under minutes, People is a page of its own.
+  const peopleFrom = minuted ? peopleOpenFrom(over) : null;
   const attachments = <EventAttachments page={page} agenda={agenda} />;
   const starts = start.offered && !!start.node;
   const live = page.phase === "live";
@@ -645,7 +562,9 @@ function ReadyBody({
         editing={editing}
         editingSoon={editingSoon}
         recording={recorder.recording}
-        onPeople={countOpens ? () => onOpenPart("people") : undefined}
+        onPeople={
+          peopleFrom === "count" ? () => onOpenPart("people") : undefined
+        }
       >
         {minutes.status === "draft" ? (
           <MinutesProperties
@@ -683,7 +602,6 @@ function ReadyBody({
             name: page.event.name,
             start: page.event.start_time,
           }}
-          onChangeSuggestion={onChangeSuggestion}
         />
       )}
       {page.excuses && page.excuses.rows.length > 0 ? (
@@ -704,7 +622,7 @@ function ReadyBody({
           <MinutesRows
             rows={minutesPageRows(minuted.parts, {
               agenda: agenda.visible,
-              people: !countOpens,
+              people: peopleFrom === "row",
             })}
             onOpen={onOpenPart}
           />

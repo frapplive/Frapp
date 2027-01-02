@@ -8,6 +8,7 @@ import { forgetKeptShell } from "@/lib/launch/kept-shell";
 import { noteCrash } from "@/lib/rating/rating-record";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
+import { MovesItsScreen, type FrontOf } from "../shell/moves-its-screen";
 import { size } from "@repo/theme/phone";
 import { BarPlaceContext, OPENED } from "@repo/ui/phone/bar-host";
 import { Screen } from "../ui/screen";
@@ -94,12 +95,12 @@ function FrappScreenError({ retry }: { retry: () => void }) {
 
 /** What `screenLayout` hands a screen's boundary of its navigation object. */
 type ScreenEvents = {
-  addListener: (event: "blur", callback: () => void) => () => void;
+  addListener: (event: "blur" | "focus", callback: () => void) => () => void;
 };
 
 type ScreenLayoutProps = {
   route: { name: string; params?: object };
-  navigation: ScreenEvents;
+  navigation: ScreenEvents & FrontOf;
   children: ReactNode;
 };
 
@@ -137,7 +138,7 @@ function boundaryFor(
       navigation={navigation}
     >
       <UntilChecked route={route.name} params={route.params}>
-        {children}
+        <MovesItsScreen navigation={navigation}>{children}</MovesItsScreen>
       </UntilChecked>
     </FrappScreenBoundary>
   );

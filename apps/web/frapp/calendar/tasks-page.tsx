@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CALENDAR_WORDS } from "@repo/hooks";
 import {
@@ -17,23 +16,18 @@ import {
   canAll,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import {
-  CHAT_PATH,
-  newIntentPath,
-  PLACE_PATHS,
-  shellPage,
-} from "../shell/pages";
-import { useCameBack, useSettleHere } from "../shell/place-address";
+import { useListSteps } from "../shell/list-steps";
+import { newIntentPath, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
+import { useAddress, useCameBack, useOpenId } from "../shell/use-address";
 import { TaskMenuHost } from "../tasks/task-menu";
-import { CALENDAR_POSTING_PARAM, NEW_TASK_INTENT } from "../tasks/task-paths";
+import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewWord } from "@repo/ui/web/view-word";
-import { useCalendarMoves } from "./calendar-moves";
-import { openFromList, PANEL_LIST_MARK } from "./calendar-panel";
+import { CALENDAR_STEPS } from "./calendar-address";
 import { TasksView } from "./tasks-view";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 
@@ -45,16 +39,15 @@ const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
  * (#7713), and `?whose=chapter` on All.
  */
 export function TasksPage({
-  hidden = false,
+  days,
 }: {
-  /** As `CalendarPage`'s. */
-  hidden?: boolean;
-} = {}) {
+  /** Calendar's days as they were left, which the name before it goes to. */
+  days: string;
+}) {
   const router = useRouter();
-  const go = useCalendarMoves();
+  const { closeTo } = useAddress();
   const params = useSearchParams();
-  const calendar = shellPage(PLACE_PATHS.calendar);
-  const openPosting = params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined;
+  const openPosting = useOpenId("posting") ?? undefined;
   // What a link asked for is read once; the posting open now is read live.
   const [posting] = useState(openPosting);
   const whose = params.get(WEB_ADDRESS_PARAMS.events.whose);
@@ -72,26 +65,19 @@ export function TasksPage({
   );
   const view = useCalendarTaskView(asked);
   const { permissions } = useShellLook().access;
-  const settle = useSettleHere();
+  const steps = useListSteps(CALENDAR_STEPS);
   const hold = usePaidWriteHold();
   const newTask =
     canAll(TASK_CREATE_PERMISSIONS, permissions) && !hold.chatOnly
-      ? () => go.open(NEW_TASK_PATH)
+      ? () => router.push(NEW_TASK_PATH)
       : undefined;
   return (
-    <Pane
-      hidden={hidden}
-      onClickCapture={(event) => {
-        settle();
-        openFromList(event);
-      }}
-      {...{ [PANEL_LIST_MARK]: "" }}
-    >
+    <Pane {...steps}>
       <PaneHeader
         title={CALENDAR_WORDS.tasks}
         path={{
-          from: calendar.title,
-          onBack: go.leaveTasks,
+          from: shellPage(PLACE_PATHS.calendar).title,
+          onBack: () => closeTo(days),
         }}
         word={
           <ViewWord
@@ -110,7 +96,6 @@ export function TasksPage({
             />
           ) : undefined
         }
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody keep={`tasks:${view.scope}`}>
         <ReadOnlyRow />

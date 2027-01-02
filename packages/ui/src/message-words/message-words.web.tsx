@@ -12,7 +12,7 @@ import {
   wordsPicks,
 } from "./message-words.model";
 import { OnOwnBubble, useWordsOn } from "./words-on";
-import { Link } from "../page-move/page-move.web";
+import { Link, type OpensAt } from "../page-move/page-move.web";
 
 export { OnBackground } from "./words-on";
 
@@ -126,11 +126,14 @@ export function MessageLink({
 export function MessageMention({
   tint,
   href,
+  at,
   onOpen,
   children,
 }: {
   tint?: string | null;
   href?: string;
+  /** Where `href` opens, for one that can go either way (`OpensAt`). */
+  at?: OpensAt;
   onOpen?: ((at: HTMLElement) => void) | null;
   children?: ReactNode;
 }) {
@@ -152,6 +155,7 @@ export function MessageMention({
     return (
       <Link
         href={href}
+        at={at}
         className={PRESSED_CLASS}
         onClick={onOpen ? (event) => onOpen(event.currentTarget) : undefined}
       >

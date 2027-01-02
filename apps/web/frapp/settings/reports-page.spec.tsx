@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inSettings } from "@/tests/in-settings";
 
 const state = vi.hoisted(() => ({
   permissions: [
@@ -104,11 +105,17 @@ import { ReportsPage } from "./reports-page";
 
 const truncation = { truncated: false, rowLimit: null, note: null };
 const draw = (item?: string) =>
-  render(
-    <ReportsPage
-      context={{ permissions: state.permissions, isModuleEnabled: () => true }}
-      item={item}
-    />,
+  inSettings(
+    `/settings/chapter/reports${item ? `?item=${item}` : ""}`,
+    (level) => (
+      <ReportsPage
+        context={{
+          permissions: state.permissions,
+          isModuleEnabled: () => true,
+        }}
+        {...level}
+      />
+    ),
   );
 
 /** Settings › Chapter › Reports and data (3F10, #7452; R15Settings). */
@@ -239,7 +246,7 @@ describe("Chapter › Reports and data", () => {
       screen.getByRole("button", { name: /Reports and data/ }),
     );
     expect(
-      screen.getByRole("switch", { name: "Chapter analytics" }),
+      await screen.findByRole("switch", { name: "Chapter analytics" }),
     ).toBeInTheDocument();
   });
 

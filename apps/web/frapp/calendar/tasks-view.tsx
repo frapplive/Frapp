@@ -26,17 +26,14 @@ import {
 import { size, space } from "@repo/theme/tokens";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
-import { useCalendarMoves } from "./calendar-moves";
 import { LastYearCard } from "./last-year";
 import { WaitingCard } from "./waiting-card";
+import { useMeetingOpen } from "../events/open-meeting";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import {
-  usePostingPanelHref,
-  useTaskPanel,
-  useTaskPanelHref,
-} from "./calendar-panel";
-import { taskPagePath } from "../tasks/task-paths";
+import { useOpenId } from "../shell/use-address";
+import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
+import { useRouter } from "@repo/ui/web/page-move";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
@@ -67,8 +64,8 @@ const BESIDE_WIDTH = size.listPane * 2 + space[8];
  * lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`) and which
  * column a section stands in is `taskColumns`, both the phone's too.
  * Everything opens its own page and keeps at most one other press: the tick on
- * one's own task, or Claim. A Suggested one opens its minutes' event page,
- * where the suggestion card decides each; a This time last year one opens the
+ * one's own task, or Claim. A Suggested one opens its minutes, where the
+ * suggestion card decides each; a This time last year one opens the
  * form filled in from it, its "..." dismissing it (#7811).
  *
  * The tick saves at once with Undo, and the card stays, ticked, for a moment
@@ -97,10 +94,10 @@ export function TasksView({
   openPosting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
-  const { open } = useCalendarMoves();
+  const router = useRouter();
   const claims = useTaskRowClaim({
     toasts: TOASTS,
-    openTask: (id) => open(taskPagePath(id)),
+    openTask: (id) => router.push(taskPagePath(id)),
   });
   const sections = lingerInView(view.sections, ticks.lingering);
   if (view.failed) {
@@ -316,7 +313,7 @@ function OpenCard({
       title={row.title}
       line={row.meta}
       box="free"
-      href={usePostingPanelHref()(row.openTaskId)}
+      href={calendarPostingPath(row.openTaskId)}
       current={current}
       take={
         row.canClaim
@@ -357,6 +354,12 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   );
 }
 
+/** Whether the task's page is the one open, on anyone's copy of it. */
+function useIsOpen({ copies }: { copies: readonly string[] }): boolean {
+  const openId = useOpenId("task");
+  return openId !== null && copies.includes(openId);
+}
+
 /** A task given to many people: a right click acts on every copy (#8003). */
 function GroupCard({ row }: { row: RowOf<"group"> }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
@@ -367,8 +370,8 @@ function GroupCard({ row }: { row: RowOf<"group"> }) {
       title={row.title}
       line={row.meta}
       late={row.overdue}
-      href={useTaskPanelHref()(row.taskId)}
-      current={row.taskId === useTaskPanel()}
+      href={taskPagePath(row.taskId)}
+      current={useIsOpen(row)}
       end={
         <FaceStack>
           {row.faces.map((userId) => (
@@ -418,8 +421,8 @@ function PersonCard({
       title={row.title}
       line={row.meta}
       late={row.overdue}
-      href={useTaskPanelHref()(row.taskId)}
-      current={row.taskId === useTaskPanel()}
+      href={taskPagePath(row.taskId)}
+      current={useIsOpen(row)}
       {...useTaskRowMenu({
         taskId: row.taskId,
         title: row.title,
@@ -430,18 +433,22 @@ function PersonCard({
 }
 
 /**
- * Minutes whose suggested tasks wait (#7460): opens the event's page, whose
- * minutes carry the suggestion card. Minutes with no event open on their
- * own page (`/events?meeting=<id>`, #7809), which carries the same card.
+ * Minutes whose suggested tasks wait (#7460): opens the minutes, which carry
+ * the suggestion card.
  */
 function SuggestedCard({ row }: { row: RowOf<"suggested"> }) {
+  const { opening } = row;
   return (
     <PressedTask
       track="Tasks suggested"
       icon={"suggested"}
       title={row.title}
       line={row.meta}
-      href={minutesOpeningWebHref(row.opening)}
+      href={minutesOpeningWebHref(opening)}
+      current={useMeetingOpen(
+        opening.kind === "event" ? opening.eventId : null,
+        opening.meetingId,
+      )}
     />
   );
 }

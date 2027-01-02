@@ -68,7 +68,8 @@ export function useLeaveWarning(losing: boolean): void {
 
 /**
  * The mark on a form that opened with a kept draft in it: "Draft restored",
- * and the one way to throw it away.
+ * and the one way to throw it away. Pressing it leaves the cursor in the field
+ * it is in: a form that saves as a field is left would save the draft first.
  */
 export function DraftRestored({
   onDiscard,
@@ -86,6 +87,7 @@ export function DraftRestored({
         label={UNSAVED_CHANGES_WORDS.discard}
         size="meta"
         disabled={disabled}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={onDiscard}
       />
     </div>

@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 export type WallProps = {
   /** "December", or "January 2027" outside this year. */
   month: string;
-  /** At the end of the month's band: what is showing, the way to today. */
+  /** The way to today, beside the month or, where that is narrow, under it. */
+  today?: ReactNode;
+  /** At the end of the month's band: what is showing, what turns it. */
   aside?: ReactNode;
   /** One letter a day, Sunday first. */
   letters: readonly string[];

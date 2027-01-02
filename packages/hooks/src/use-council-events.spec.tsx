@@ -5,9 +5,13 @@ import { COUNCIL_EVENT_WORDS as WORDS } from "./council-events";
 import { dropAllKeptDrafts } from "./kept-drafts";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
+  councilEventIsGone,
+  useCouncilEvent,
   useCouncilEventActions,
   useCouncilEventForm,
 } from "./use-council-events";
+import { useCouncilVisit } from "./use-council-visits";
+import { sayLateFailuresWith } from "./use-failure-line";
 
 /** Making and running a council's event (#8909). */
 const DETAIL = {
@@ -38,10 +42,17 @@ beforeEach(() => {
 });
 
 describe("New event", () => {
-  const make = (onSaved = vi.fn()) => ({
+  const make = (onSaved = vi.fn(), settle = vi.fn()) => ({
     onSaved,
+    settle,
     ...renderHook(
-      () => useCouncilEventForm({ editing: null, onClose: vi.fn(), onSaved }),
+      () =>
+        useCouncilEventForm({
+          editing: null,
+          onClose: vi.fn(),
+          onSaved,
+          settle,
+        }),
       {
         wrapper: wrapper(),
       },
@@ -56,6 +67,7 @@ describe("New event", () => {
           day: "2027-02-02",
           onClose: vi.fn(),
           onSaved: vi.fn(),
+          settle: vi.fn(),
         }),
       { wrapper: wrapper() },
     );
@@ -66,10 +78,32 @@ describe("New event", () => {
     expect(result.current.changed).toBe(false);
   });
 
+  it("keeps what was typed for one day out of another's form", () => {
+    const openOn = (day: string) =>
+      renderHook(
+        () =>
+          useCouncilEventForm({
+            editing: null,
+            day,
+            onSaved: vi.fn(),
+            settle: vi.fn(),
+          }),
+        { wrapper: wrapper() },
+      );
+    const first = openOn("2027-02-02");
+    act(() => first.result.current.set({ name: "Round table" }));
+    first.unmount();
+    expect(openOn("2027-02-03").result.current.draft).toMatchObject({
+      name: "",
+      date: "2027-02-03",
+    });
+    expect(openOn("2027-02-02").result.current.draft.name).toBe("Round table");
+  });
+
   it("sends once however often Create is pressed, and hands the event back", async () => {
     let answer: (value: unknown) => void = () => undefined;
     api.POST.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { result, onSaved } = make();
+    const { result, onSaved, settle } = make();
     expect(result.current.unmet).not.toBeNull();
     act(() => result.current.submit());
     expect(api.POST).not.toHaveBeenCalled();
@@ -80,6 +114,7 @@ describe("New event", () => {
     act(() => result.current.submit());
     await act(async () => answer({ data: DETAIL }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(DETAIL));
+    expect(settle).toHaveBeenCalledExactlyOnceWith(DETAIL);
     expect(api.POST).toHaveBeenCalledTimes(1);
   });
 
@@ -106,6 +141,29 @@ describe("New event", () => {
     act(() => result.current.submit());
     await waitFor(() => expect(result.current.failure).not.toBeNull());
     expect(result.current.draft.name).toBe("Round table");
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("goes on once closed: kept and said if it failed, and moves nothing", async () => {
+    const errorToast = vi.fn<
+      (said: { line: string; retry?: () => void }) => number
+    >(() => 1);
+    sayLateFailuresWith({ errorToast, dismissToast: vi.fn(() => true) });
+    let fail: (why: unknown) => void = () => undefined;
+    api.POST.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { result, onSaved, settle, unmount } = make();
+    act(() => result.current.set({ name: "Round table" }));
+    act(() => result.current.submit());
+    await waitFor(() => expect(result.current.pending).toBe(true));
+    act(() => result.current.close());
+    unmount();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    await waitFor(() => expect(errorToast).toHaveBeenCalledOnce());
+    sayLateFailuresWith(null);
+    expect(make().result.current.draft.name).toBe("Round table");
+    api.POST.mockResolvedValue({ data: DETAIL });
+    act(() => errorToast.mock.calls[0]![0].retry!());
+    await waitFor(() => expect(settle).toHaveBeenCalledWith(DETAIL));
     expect(onSaved).not.toHaveBeenCalled();
   });
 
@@ -176,5 +234,26 @@ describe("what an officer does to one", () => {
     const save = vi.fn();
     act(() => result.current.download(save));
     await waitFor(() => expect(save).toHaveBeenCalledWith(people));
+  });
+});
+
+describe("an event deleted while its page is open", () => {
+  it.each([
+    ["the council's", useCouncilEvent],
+    ["a chapter's", useCouncilVisit],
+  ])("leaves nothing on %s page", async (_whose, useRead) => {
+    api.GET.mockResolvedValue({ data: DETAIL });
+    const { result } = renderHook(() => useRead("event-1"), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    api.GET.mockResolvedValue({
+      error: { statusCode: 404, code: COUNCIL_EVENT_REFUSAL.notFound },
+    });
+    await act(async () => void (await result.current.refetch()));
+    await waitFor(() =>
+      expect(councilEventIsGone(result.current.error)).toBe(true),
+    );
+    expect(result.current.data).toBeUndefined();
   });
 });

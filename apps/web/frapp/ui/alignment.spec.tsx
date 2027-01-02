@@ -249,8 +249,8 @@ function drawn() {
   add(screen.queryByRole("radiogroup", { name: "Choice" }));
   add(screen.queryByRole("tablist", { name: "Views" }));
   add(screen.queryByRole("button", { name: "Picker, Name" }));
-  add(screen.queryByRole("button", { name: /^Date,/ }));
-  add(screen.queryByRole("button", { name: /^Time,/ }));
+  add(screen.queryByRole("button", { name: /^Date\b/ }));
+  add(screen.queryByRole("button", { name: /^Time\b/ }));
   add(screen.queryByRole("textbox", { name: "Text" }));
   add(screen.queryByLabelText("Search")?.parentElement ?? null);
   return found;
@@ -320,10 +320,10 @@ describe("one size vocabulary", () => {
     expect(at(screen.getByRole("button", { name: "Picker, Name" }))).toEqual([
       "control-small",
     ]);
-    expect(at(screen.getByRole("button", { name: /^Date,/ }))).toEqual([
+    expect(at(screen.getByRole("button", { name: /^Date\b/ }))).toEqual([
       "control-small",
     ]);
-    expect(at(screen.getByRole("button", { name: /^Time,/ }))).toEqual([
+    expect(at(screen.getByRole("button", { name: /^Time\b/ }))).toEqual([
       "control-small",
     ]);
     expect(at(screen.getByRole("textbox", { name: "Text" }))).toEqual([

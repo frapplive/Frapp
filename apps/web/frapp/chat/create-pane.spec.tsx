@@ -14,6 +14,7 @@ import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
 import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import { CreatePane, type CreatePosts } from "./create-pane";
+import { InSidePane } from "@/tests/in-side-pane";
 
 /**
  * The plus's forms (#6450 step 3c): each posts what today's plus posts, is
@@ -181,10 +182,17 @@ function pane(
     channelId: "c1",
     viewerId: "u1",
     posts: posts(),
-    onClose: vi.fn(),
+    onDone: vi.fn(),
     ...overrides,
   };
-  return { props, view: render(<CreatePane {...props} />) };
+  return {
+    props,
+    view: render(
+      <InSidePane onClose={props.onDone}>
+        <CreatePane {...props} />
+      </InSidePane>,
+    ),
+  };
 }
 
 function main(name: string) {
@@ -247,7 +255,7 @@ describe("New poll", () => {
       screen.getByRole("switch", { name: CREATE_CARD_WORDS.multiple }),
     );
     await user.click(main(CREATE_CARD_WORDS.createPoll));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     const sent = vi.mocked(props.posts.poll).mock.calls[0]![0];
     expect(sent.content).toBe("wings or pizza");
     expect(sent.payload.options.map((option) => option.label)).toEqual([
@@ -289,7 +297,7 @@ describe("New poll", () => {
         }),
       ),
     );
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onDone).not.toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
   });
 
@@ -315,7 +323,7 @@ describe("New event", () => {
     // Ready, it drops its hover word, which draws the button afresh.
     expect(reasonOf(main(EVENT_FORM_LABELS.create))).toBeNull();
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     const input = vi.mocked(props.posts.event).mock.calls[0]![0];
     expect(input.name).toBe("Chapter dinner");
     const length =
@@ -334,7 +342,7 @@ describe("New event", () => {
       "Chapter dinner",
     );
     await user.click(main(EVENT_FORM_LABELS.create));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     // It stays until closed: missed, the event gets made twice.
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -380,7 +388,7 @@ describe("New task", () => {
       main(TASK_FORM_LABELS.give).getAttribute("aria-disabled"),
     ).toBeNull();
     await user.click(main(TASK_FORM_LABELS.give));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     // One person's task posts its card, as `/task` makes it.
     expect(props.posts.task).toHaveBeenCalledWith({
       title: "Book the venue",
@@ -401,7 +409,7 @@ describe("New task", () => {
     await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
     await user.click(screen.getByRole("checkbox", { name: /Elias Brandt/ }));
     await user.click(main(TASK_FORM_LABELS.give));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     expect(props.posts.task).not.toHaveBeenCalled();
     expect(createTask).toHaveBeenCalledWith({
       title: "Book the venue",
@@ -447,7 +455,7 @@ describe("Find a time, from its own row (#9181)", () => {
       }),
     );
     await user.click(main(FIND_TIME_FORM_WORDS.send));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     expect(
       vi.mocked(props.posts.findTime).mock.calls[0]![0].payload,
     ).toMatchObject({ title: "Exec dinner", on_end: "ask" });
@@ -466,7 +474,7 @@ describe("Find a time, inside New event", () => {
       "Retreat planning",
     );
     await user.click(main(FIND_TIME_FORM_WORDS.send));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    await waitFor(() => expect(props.onDone).toHaveBeenCalled());
     const card = vi.mocked(props.posts.findTime).mock.calls[0]![0];
     expect(card.payload.title).toBe("Retreat planning");
     expect(props.posts.event).not.toHaveBeenCalled();
@@ -525,14 +533,14 @@ describe("a form's draft", () => {
     await user.click(
       within(dialog).getByRole("button", { name: UNSAVED_CHANGES_WORDS.keep }),
     );
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onDone).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /^Close New/ }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
         name: UNSAVED_CHANGES_WORDS.discard,
       }),
     );
-    expect(props.onClose).toHaveBeenCalled();
+    expect(props.onDone).toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
   });
 
@@ -541,7 +549,7 @@ describe("a form's draft", () => {
     const { props } = pane("poll");
     await user.click(screen.getByRole("button", { name: /^Close New/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(props.onClose).toHaveBeenCalled();
+    expect(props.onDone).toHaveBeenCalled();
   });
 });
 
@@ -567,7 +575,7 @@ describe("a post on its way", () => {
     await user.click(main(EVENT_FORM_LABELS.create));
     view.unmount();
     await act(async () => pending.answer({ ok: true }));
-    expect(props.onClose).not.toHaveBeenCalled();
+    expect(props.onDone).not.toHaveBeenCalled();
   });
 
   it("opens blank meanwhile, so it isn't made twice, and comes back if refused", async () => {

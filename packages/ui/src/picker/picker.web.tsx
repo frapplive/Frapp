@@ -130,7 +130,7 @@ export function Picker<T extends string>({
   );
   if (!guess) return picker;
   return (
-    <span className="fr:inline-flex fr:items-center fr:gap-1">
+    <span className="fr:inline-flex fr:max-w-full fr:min-w-0 fr:items-center fr:gap-1">
       {picker}
       <IconButton
         symbol="check"

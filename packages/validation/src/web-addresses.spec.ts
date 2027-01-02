@@ -116,6 +116,10 @@ describe("web addresses", () => {
       pathname: "/photo-album",
       params: { id: "a1" },
     });
+    expect(phoneAddressFor("/photos", "?album=a1&photo=p1")).toEqual({
+      pathname: "/photo-album",
+      params: { id: "a1" },
+    });
     expect(phoneAddressFor("/photos", "")).toEqual({
       pathname: "/photos",
       params: {},
@@ -162,6 +166,11 @@ describe("web addresses", () => {
       "/meetings/[id]/notes",
     );
     expect(webAddressRow("/meetings")).toBeNull();
+    expect(webAddressRow("/settings/chat")?.path).toBe("/settings/[page]");
+    expect(webAddressRow("/settings/chapter")?.path).toBe("/settings/chapter");
+    expect(webAddressRow("/settings/chapter/roles")?.path).toBe(
+      "/settings/chapter/[page]",
+    );
   });
 });
 
@@ -175,6 +184,8 @@ describe("new-look phone screens (#7609)", () => {
    * here or in its row's `ids`, so no id slips past the screen check.
    */
   const NOT_IDS: Record<string, readonly string[]> = {
+    "/chat": ["pane"],
+    "/messages": ["pane"],
     "/documents": ["type", "panel", "view", "class"],
     "/events": [
       "day",
@@ -187,19 +198,25 @@ describe("new-look phone screens (#7609)", () => {
       "view",
       "whose",
       "who",
-      "full",
+      "item",
     ],
     "/activity": ["view"],
-    "/members": ["tab", "sort", "asks"],
-    "/rush": ["view"],
-    "/recruitment": ["season", "form"],
+    "/members": ["tab", "sort", "points", "office", "asks"],
+    "/rush": ["view", "form", "question"],
+    "/recruitment": ["season", "form", "view"],
+    "/chapters": ["view"],
     "/photos": ["panel"],
     "/profile": ["open"],
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
+    "/settings/appearance": ["tab", "view"],
+    "/settings/chapter": ["tab", "view"],
+    "/settings/[page]": ["tab", "view"],
+    "/settings/chapter/[page]": ["tab", "view"],
     "/backwork": ["panel"],
     "/backwork/upload": ["department", "number"],
-    "/council-events": ["edit"],
+    "/council-events": ["edit", "day"],
+    "/meetings/[id]": ["part"],
     "/suggestions": ["view", "edit", "panel"],
   };
 
@@ -266,21 +283,33 @@ describe("new-look phone screens (#7609)", () => {
     ["/members?tab=alumni", "/directory?list=alumni"],
     [JOIN_REQUESTS_EMAILED, "/directory?list=actives"],
     ["/documents?view=backwork", "/resources?view=backwork"],
+    [`/documents?view=backwork&document=${ID}`, "/resources?view=backwork"],
     [
       "/documents?view=backwork&class=MATH+2010",
       "/resources?view=backwork&class=MATH%202010",
     ],
     [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
     [`/rush?vote=${ID}`, `/bid-vote?vote=${ID}`],
+    ["/recruitment?view=chapters", "/council-recruitment?view=chapters"],
+    [`/recruitment?candidate=${ID}`, `/council-candidate?candidate=${ID}`],
+    ["/chapters?view=officers", "/council-chapters?view=officers"],
+    [`/chapters?chapter=${ID}`, `/council-chapter?chapter=${ID}`],
     ["/profile", "/profile"],
     ["/profile?open=points", "/profile?open=points"],
     ["/profile?open=service", "/profile?open=service"],
+    [`/profile?field=${ID}`, "/profile"],
     [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
     [`/chat?channel=c1`, "/channel?channel=c1"],
     [`/chat?channel=c1&utm_source=slack`, "/channel?channel=c1"],
     [`/events?view=tasks&event=${ID}`, `/event?id=${ID}`],
     [`/chat?channel=c1&message=m1`, "/channel?channel=c1&message=m1"],
     [`/messages?channel=c1&thread=t1`, "/thread?channel=c1&thread=t1"],
+    // What was open beside it on the web is the web's.
+    ["/chat?channel=c1&pane=details&item=links", "/channel?channel=c1"],
+    [
+      "/chat?channel=c1&thread=t1&pane=form&item=m1",
+      "/thread?channel=c1&thread=t1",
+    ],
     [`/messages?request=${REQUESTS_ALL}`, "/message-request?request=all"],
     [`/messages?request=${ID}`, `/message-request?request=${ID}`],
   ])("opens %s at %s", (address, path) => {

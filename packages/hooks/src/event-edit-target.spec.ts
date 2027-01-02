@@ -1,8 +1,42 @@
-import { describe, expect, it } from "vitest";
-import { editableEventOf, eventEditOpensFor } from "./event-edit-target";
+/** @vitest-environment jsdom */
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  editableEventOf,
+  eventEditOpensFor,
+  useEventEditTarget,
+} from "./event-edit-target";
+
+const event = vi.hoisted(() => ({ read: {} as Record<string, unknown> }));
+vi.mock("./use-events", () => ({
+  useEvent: () => event.read,
+  useEvents: () => ({ data: [], isLoading: false }),
+}));
+
+describe("useEventEditTarget", () => {
+  const LAST_READ = {
+    id: "e1",
+    name: "Chapter",
+    start_time: "2026-12-13T02:45:00.000Z",
+    end_time: "2026-12-13T04:00:00.000Z",
+  };
+  const after = (statusCode: number) => {
+    event.read = { data: LAST_READ, isError: true, error: { statusCode } };
+    return renderHook(() => useEventEditTarget("e1")).result.current;
+  };
+
+  it("has nothing to edit once the event is gone, whatever was read before", () => {
+    expect(after(404)).toMatchObject({ gone: true, target: null });
+    expect(after(500)).toMatchObject({
+      gone: false,
+      failed: false,
+      target: { event: { id: "e1" } },
+    });
+  });
+});
 
 describe("editableEventOf", () => {
-  it("reads what Edit compares, check-in included (#7897), and leaves out what the form has no field for", () => {
+  it("reads what Edit compares, check-in included (#7897), and leaves out the agenda, which the form has no field for", () => {
     const event = editableEventOf({
       id: "e1",
       name: "Chapter",
@@ -19,6 +53,7 @@ describe("editableEventOf", () => {
       check_in_zone_name: "Hall",
       shows_in_channel_id: "c1",
       notes: "Bring the slides",
+      agenda: "Budget",
     });
     expect(event).toMatchObject({
       id: "e1",
@@ -34,7 +69,9 @@ describe("editableEventOf", () => {
       check_in_zone_name: "Hall",
       shows_in_channel_id: "c1",
     });
-    expect(event).not.toHaveProperty("notes");
+    // A drafted change can add to them.
+    expect(event).toHaveProperty("notes", "Bring the slides");
+    expect(event).not.toHaveProperty("agenda");
   });
 
   it("is null for anything that isn't an event", () => {

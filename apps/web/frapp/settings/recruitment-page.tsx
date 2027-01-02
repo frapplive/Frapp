@@ -2,6 +2,7 @@
 
 import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
+  NEW_QUESTION,
   RECRUITMENT_RULES_SHAPE,
   RECRUITMENT_WORDS as WORDS,
   interestFormStatus,
@@ -41,12 +42,14 @@ import {
   FeaturePage,
   type FeatureTabParts,
   type FeatureView,
-  type OpenFeatureView,
+  useFeatureViewBack,
 } from "./feature-page";
-import { InterestFormView } from "./recruitment-form";
+import { LevelBack } from "./level-back";
+import { InterestFormView, QuestionView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { ScrollToSetting } from "./scroll-to-setting";
+import { useLevels, type OpenLevel } from "./use-levels";
 import { settingId } from "@repo/hooks/settings-search";
 
 /**
@@ -74,7 +77,8 @@ export function RecruitmentPage({
 }) {
   const access = useRecruitmentAccess();
   const rulesComing = useRecruitmentRulesComing();
-  const opened = access.view ? recruitmentView(view, item) : undefined;
+  const { open } = useLevels();
+  const opened = access.view ? recruitmentView(view, item, open) : undefined;
   return (
     <FeaturePage
       id="recruitment"
@@ -86,33 +90,53 @@ export function RecruitmentPage({
   );
 }
 
-/** A view the address opens straight to. */
+/** What the address opens inside the window. */
 function recruitmentView(
   view: SettingsPageView | undefined,
   item: string | undefined,
+  open: OpenLevel,
 ): FeatureView | undefined {
-  if (view === "interest-form") {
-    return {
-      key: "interest-form",
-      title: WORDS.form.title,
-      body: <InterestFormView item={item} />,
-    };
+  const form = WORDS.form.title;
+  switch (view) {
+    case "interest-form":
+      return item
+        ? {
+            title: item === NEW_QUESTION ? WORDS.newQuestion : WORDS.question,
+            body: <QuestionLevel key={item} item={item} />,
+            under: { title: form, level: { view } },
+            whole: true,
+          }
+        : {
+            title: form,
+            body: (
+              <InterestFormView
+                onOpenQuestion={(question) => open(view, question)}
+              />
+            ),
+          };
+    case "stages":
+      return { title: WORDS.stages.title, body: <StagesView /> };
+    case "tags":
+      return { title: WORDS.tags.title, body: <TagsView /> };
+    default:
+      return undefined;
   }
-  if (view === "stages") {
-    return { key: "stages", title: WORDS.stages.title, body: <StagesView /> };
-  }
-  if (view === "tags") {
-    return { key: "tags", title: WORDS.tags.title, body: <TagsView /> };
-  }
-  return undefined;
+}
+
+/** One question of the form, under the arrow back to it. */
+function QuestionLevel({ item }: { item: string }) {
+  const back = useFeatureViewBack();
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <LevelBack {...back} track="recruitment-form: back to form" />
+      <QuestionView item={item} onGone={back.onBack} />
+    </div>
+  );
 }
 
 const tell = tellAs("recruitment-page: line");
 
-function recruitmentParts(
-  _tab: FeatureTab,
-  open: OpenFeatureView,
-): FeatureTabParts {
+function recruitmentParts(_tab: FeatureTab, open: OpenLevel): FeatureTabParts {
   return { rules: <Rules />, tools: <Tools open={open} /> };
 }
 
@@ -418,7 +442,7 @@ function PickRow({
 }
 
 /** The interest form, the stages and the tags, each opening its view. */
-function Tools({ open }: { open: OpenFeatureView }) {
+function Tools({ open }: { open: OpenLevel }) {
   const page = useRecruitmentSettings({ tell });
   const pipeline = page.pipeline.data;
   const status = interestFormStatus(page.form.data);
@@ -429,35 +453,21 @@ function Tools({ open }: { open: OpenFeatureView }) {
         title={WORDS.form.title}
         meta={WORDS.formHint}
         value={status}
-        onOpen={() =>
-          open({
-            key: "interest-form",
-            title: WORDS.form.title,
-            body: <InterestFormView />,
-          })
-        }
+        onOpen={() => open("interest-form")}
       />
       <ToolRow
         settingId="recruitment-stages"
         title={WORDS.stages.title}
         meta={WORDS.stages.hint}
         value={pipeline ? shownStageCount(pipeline.stages) : null}
-        onOpen={() =>
-          open({
-            key: "stages",
-            title: WORDS.stages.title,
-            body: <StagesView />,
-          })
-        }
+        onOpen={() => open("stages")}
       />
       <ToolRow
         settingId="recruitment-tags"
         title={WORDS.tags.title}
         meta={WORDS.tags.hint}
         value={pipeline ? WORDS.tagCount(pipeline.tags.length) : null}
-        onOpen={() =>
-          open({ key: "tags", title: WORDS.tags.title, body: <TagsView /> })
-        }
+        onOpen={() => open("tags")}
       />
     </Group>
   );

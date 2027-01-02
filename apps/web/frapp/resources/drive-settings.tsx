@@ -3,13 +3,12 @@
 import { useState } from "react";
 import {
   DRIVE_SETTINGS_WORDS as WORDS,
-  RESOURCES_WORDS,
   useDriveSettings,
+  useResourcesData,
 } from "@repo/hooks";
 import { DRIVE_ACCESS_WORDS } from "@repo/hooks/drive-access";
 import { useDriveAccessSwitch } from "@repo/hooks/use-drive-access";
 import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
-import { closeToAddress, pushAddressHref } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
@@ -20,12 +19,16 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { LockedHere } from "@repo/ui/web/locked";
+import { useRouter } from "@repo/ui/web/page-move";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
+import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
+import { useAddress } from "../shell/use-address";
 import { DriveAccessReview } from "./drive-access-review";
 import { ConnectDriveDialog, ShareAddress } from "./drive-connect";
 import { accessPath, drivePanelPath } from "./resource-paths";
+import { useDocumentsOpen } from "./resources-open";
 
 const tell = tellAs("drive-settings: line");
 
@@ -38,7 +41,7 @@ const tell = tellAs("drive-settings: line");
  * switch that makes who can open the folder in Drive follow Frapp (#6598).
  *
  * Drawn in Settings › Chapter › Resources (`settings/resources-page.tsx`,
- * `?view=drive`) and over Resources (`?panel=drive`, `DrivePane`) for a
+ * `?view=drive`) and over Resources (`?panel=drive`, `DriveRecord`) for a
  * Documents officer without the chapter's config permissions. Its
  * Permissions row opens the connected folder's own (3C9), the
  * place today's page set it too. The phone's twin is
@@ -139,7 +142,7 @@ export function DriveSettingsView({
         {root ? (
           <Row
             title={WORDS.access}
-            href={accessPath(root.id, root.name)}
+            href={accessPath(root.id)}
             trailing={<RowArrow />}
           />
         ) : null}
@@ -228,18 +231,31 @@ export function DriveSettingsView({
   );
 }
 
-/** Drive's settings in place of the Resources pane (`?panel=drive`). */
-export function DrivePane({ onBack }: { onBack: () => void }) {
+/** Drive's settings over Resources (`?panel=drive`), for whoever manages the documents. */
+export function DriveRecord() {
+  return useDocumentsOpen() ? (
+    <OpenDrive />
+  ) : (
+    <OpeningForm heading={WORDS.title} />
+  );
+}
+
+/** Whether the viewer manages the documents. Someone who doesn't leaves it. */
+function useManages(): boolean {
+  const { manages } = useResourcesData().viewer;
+  useLeaveUnopened(!manages);
+  return manages;
+}
+
+function OpenDrive() {
+  const router = useRouter();
+  if (!useManages()) return <OpeningForm heading={WORDS.title} />;
   return (
     <Pane aria-label={WORDS.title}>
-      <PaneHeader
-        title={WORDS.title}
-        back={{ to: RESOURCES_WORDS.resources, onBack }}
-        compact
-      />
+      <PaneHeader title={WORDS.title} compact />
       <PaneBody className="fr:gap-4">
         <DriveSettingsView
-          onReview={() => pushAddressHref(drivePanelPath("driveAccess"))}
+          onReview={() => router.push(drivePanelPath("driveAccess"))}
         />
       </PaneBody>
     </Pane>
@@ -247,19 +263,29 @@ export function DrivePane({ onBack }: { onBack: () => void }) {
 }
 
 /**
- * Who would lose and get access in Drive, in place of the Resources pane
- * (`?panel=drive-access`). Back is Drive's settings.
+ * Who would lose and get access in Drive (`?panel=drive-access`), opened from
+ * its settings, which it goes back to.
  */
-export function DriveAccessPane() {
-  const onBack = () => closeToAddress(drivePanelPath());
+export function DriveAccessRecord() {
+  return useDocumentsOpen() ? (
+    <OpenDriveAccess />
+  ) : (
+    <OpeningForm heading={DRIVE_ACCESS_WORDS.review} />
+  );
+}
+
+function OpenDriveAccess() {
+  const { finish } = useAddress();
+  if (!useManages()) {
+    return <OpeningForm heading={DRIVE_ACCESS_WORDS.review} />;
+  }
   return (
     <DriveAccessReview
-      onDone={onBack}
+      onDone={() => finish()}
       frame={(action, body) => (
         <Pane aria-label={DRIVE_ACCESS_WORDS.review}>
           <PaneHeader
             title={DRIVE_ACCESS_WORDS.review}
-            back={{ to: WORDS.title, onBack }}
             action={action}
             compact
           />

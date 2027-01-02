@@ -1,8 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COUNCIL_RECRUITMENT_WORDS as WORDS } from "@repo/hooks/council-recruitment";
 import { plateOf } from "@repo/theme/paper";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { recordAt } from "../shell/opens-as";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 
 /** A council's Recruitment (#8788): who sees what, and what opens it. */
 const state = vi.hoisted(() => ({
@@ -19,13 +23,8 @@ const state = vi.hoisted(() => ({
   pairsFailed: false,
   retryPairs: vi.fn(),
   known: [] as unknown[],
-  replaceAddress: vi.fn(),
   listOptions: [] as { term: string | null; enabled?: boolean }[],
   pairsEnabled: [] as (boolean | undefined)[],
-  params: new URLSearchParams(),
-  pushAddress: vi.fn(),
-  closeAddress: vi.fn(),
-  windowForm: "wide",
   tableWidth: null as number | null,
   downloaded: vi.fn(),
   refetch: vi.fn(),
@@ -77,24 +76,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("@/lib/address/address", () => ({
-  pushAddress: (changes: unknown) => state.pushAddress(changes),
-  replaceAddress: (changes: unknown) => state.replaceAddress(changes),
-  closeAddress: (names: unknown) => state.closeAddress(names),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => state.params,
-  usePathname: () => "/recruitment",
-}));
-
-vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
-  useWholeWindowForm: () => state.windowForm,
-}));
-vi.mock("../shell/use-window-form", () => ({
-  useWindowForm: () => state.windowForm,
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
+vi.mock("./form-page", () => ({
+  CouncilFormPage: () => (
+    <Pane>
+      <PaneHeader title="The form" />
+    </Pane>
+  ),
 }));
 
 vi.mock("../shell/use-shell-access", () => ({
@@ -116,6 +104,25 @@ vi.mock("./recruitment-dialogs", () => ({
 }));
 
 const { CouncilRecruitmentPage } = await import("./recruitment-page");
+const { CouncilRecruitmentRecord } = await import("./recruitment-record");
+
+const PLACE = "/recruitment";
+const draw = (at = "", form?: "narrow") =>
+  inShell({
+    at: `${PLACE}${at && "?"}${at}`,
+    form,
+    draw: ({ address }) =>
+      recordAt(address) ? (
+        <CouncilRecruitmentRecord />
+      ) : (
+        <CouncilRecruitmentPage />
+      ),
+  });
+/** The list's own header, and the pane of the record open over it. */
+const list = () => screen.getByRole("heading", { name: "Recruitment" });
+const record = (name: string) => screen.getByRole("region", { name });
+const back = () =>
+  userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
 
 const DAY = 24 * 60 * 60 * 1000;
 // Read once: people made a millisecond apart would sort by it.
@@ -189,8 +196,6 @@ beforeEach(() => {
   state.known = [];
   state.listOptions = [];
   state.pairsEnabled = [];
-  state.params = new URLSearchParams();
-  state.windowForm = "wide";
 });
 
 const more = async () =>
@@ -206,7 +211,7 @@ const pickSeason = async (name: RegExp) => {
 
 describe("a council's Recruitment", () => {
   it("lists everyone with the chapters they picked, or the one they joined", () => {
-    render(<CouncilRecruitmentPage />);
+    draw();
     const owen = screen.getByText("Owen Example").closest("tr")!;
     expect(within(owen).getByText("Delta Rho, Lambda Mu")).toBeInTheDocument();
     expect(within(owen).queryByRole("img", { name: "Joined" })).toBeNull();
@@ -220,7 +225,7 @@ describe("a council's Recruitment", () => {
   });
 
   it("puts the season and its numbers on a card, over both views", async () => {
-    render(<CouncilRecruitmentPage />);
+    draw();
     const said = () => document.body.textContent;
     expect(screen.getByText("Spring 2027")).toBeInTheDocument();
     expect(screen.getByText(/^Opened /)).toBeInTheDocument();
@@ -231,13 +236,30 @@ describe("a council's Recruitment", () => {
     expect(said()).toContain("signed up");
   });
 
+  it("is on Chapters by its address, which Back takes off", async () => {
+    draw("season=Fall 2026");
+    const on = () => screen.getByRole("tab", { selected: true }).textContent;
+    expect(on()).toBe("Candidates");
+    await userEvent.click(screen.getByText("Chapters"));
+    expect(shown().address).toBe("/recruitment?season=Fall+2026&view=chapters");
+    expect(on()).toBe("Chapters");
+    await goBack();
+    expect(shown().address).toBe("/recruitment?season=Fall+2026");
+    expect(on()).toBe("Candidates");
+  });
+
+  it("opens on Chapters from a link, and keeps it under a chapter", async () => {
+    draw("view=chapters");
+    await userEvent.click(screen.getByText("Delta Rho"));
+    expect(shown().over?.address).toBe("/recruitment?view=chapters");
+  });
+
   it("draws a chapter that left the council as a former one, in no color", () => {
     state.list.data = {
       ...LIST,
       candidates: [person("owen", "Owen", { chapter_ids: ["gone"] })],
     };
-    state.params = new URLSearchParams("candidate=owen");
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=owen");
     const tile = within(
       screen.getByRole("region", { name: "Owen Example" }),
     ).getByText("Former chapter").parentElement!;
@@ -255,7 +277,7 @@ describe("a council's Recruitment", () => {
         person("owen", "Owen", { chapter_ids: many.map((c) => c.chapter_id) }),
       ],
     };
-    render(<CouncilRecruitmentPage />);
+    draw();
     const owen = screen.getByText("Owen Example").closest("tr")!;
     expect(within(owen).getByText("+26")).toBeInTheDocument();
     expect(within(owen).getByText(/^Chapter 0, .*Chapter 29$/)).toBeVisible();
@@ -267,7 +289,7 @@ describe("a council's Recruitment", () => {
       chapters: [chapter("dr", "Delta Rho", 1)],
       candidates: [person("sam", "Sam")],
     };
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(screen.getByText("Sam Example")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Chapters"));
     expect(screen.getByRole("row", { name: /Delta Rho/ })).toBeInTheDocument();
@@ -275,7 +297,7 @@ describe("a council's Recruitment", () => {
 
   it("holds the card and the list's places while it loads", () => {
     state.list.data = undefined;
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByRole("status", { name: "Loading candidates" }),
     ).toBeInTheDocument();
@@ -284,7 +306,7 @@ describe("a council's Recruitment", () => {
 
   it("asks for nothing, and says why, without the permission", () => {
     state.permissions = ["members:view"];
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByText("Your role can't open Recruitment"),
     ).toBeInTheDocument();
@@ -294,7 +316,7 @@ describe("a council's Recruitment", () => {
 
   it("says so for a council that runs no recruitment", () => {
     state.model = "none";
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByText("This council doesn't run recruitment"),
     ).toBeInTheDocument();
@@ -303,7 +325,7 @@ describe("a council's Recruitment", () => {
   it("only shows someone who may view the list, not the season's controls", async () => {
     state.permissions = ["council:recruitment_view"];
     state.pairs = [PAIR];
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(state.pairsEnabled.every((one) => one === false)).toBe(true);
     expect(screen.queryByText(/signed up twice/)).not.toBeInTheDocument();
     await more();
@@ -318,7 +340,7 @@ describe("a council's Recruitment", () => {
   it("is read only while the council isn't paying", async () => {
     state.chatOnly = true;
     state.pairs = [PAIR];
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(screen.getByText("Read only")).toBeInTheDocument();
     expect(screen.queryByText(/signed up twice/)).not.toBeInTheDocument();
     await more();
@@ -332,7 +354,7 @@ describe("a council's Recruitment", () => {
 
   it("puts two sign-ups of one person above the list", async () => {
     state.pairs = [PAIR, { ...PAIR, b: { id: "last-fall" } }];
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByText("1 person may have signed up twice"),
     ).toBeInTheDocument();
@@ -347,7 +369,7 @@ describe("a council's Recruitment", () => {
       seasons: [],
       candidates: [],
     };
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(screen.getByText("No season yet")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /New season/ }));
     expect(screen.getByText("making a season")).toBeInTheDocument();
@@ -355,7 +377,7 @@ describe("a council's Recruitment", () => {
 
   it("shows who joined where, and Download, once the season has ended", async () => {
     state.list.data = { ...LIST, season: LAST };
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByRole("button", { name: "Download list" }),
     ).toBeInTheDocument();
@@ -371,7 +393,7 @@ describe("a council's Recruitment", () => {
       ...LIST,
       chapters: [{ ...chapter("ci-1", "Omega Chi"), invited: true }],
     };
-    render(<CouncilRecruitmentPage />);
+    draw();
     await userEvent.click(screen.getByText("Chapters"));
     const cells = within(screen.getByRole("row", { name: /Omega Chi/ }))
       .getAllByRole("cell")
@@ -381,66 +403,94 @@ describe("a council's Recruitment", () => {
 
   it("doesn't say 'yet' of a season that is over", () => {
     state.list.data = { ...LIST, season: LAST, candidates: [] };
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(screen.getByText("Nobody signed up")).toBeInTheDocument();
   });
 
-  it("opens a candidate at their own address", async () => {
-    render(<CouncilRecruitmentPage />);
+  it("opens a candidate at the side, and their chapter in the same pane", async () => {
+    draw();
     await userEvent.click(screen.getByText("Owen Example"));
-    expect(state.pushAddress).toHaveBeenCalledWith({
-      candidate: "owen",
-      chapter: null,
-      season: null,
-    });
+    expect(spotOf(record("Owen Example"))).toBe("side");
+    expect(spotOf(list())).toBe("middle");
+    await userEvent.click(
+      within(record("Owen Example")).getByRole("link", { name: "Lambda Mu" }),
+    );
+    expect(spotOf(record("Lambda Mu"))).toBe("side");
+    expect(screen.queryByRole("region", { name: "Owen Example" })).toBeNull();
+    await back();
+    await waitFor(() => expect(spotOf(record("Owen Example"))).toBe("side"));
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await waitFor(() =>
+      expect(shown()).toMatchObject({ address: PLACE, over: null }),
+    );
+  });
+
+  it("opens a chapter's candidate in the same pane, with an arrow back to it", async () => {
+    draw();
+    await userEvent.click(screen.getByText("Chapters"));
+    await userEvent.click(screen.getByText("Delta Rho"));
+    await userEvent.click(within(record("Delta Rho")).getByText("Sam Example"));
+    expect(spotOf(record("Sam Example"))).toBe("side");
+    await back();
+    await waitFor(() => expect(spotOf(record("Delta Rho"))).toBe("side"));
+    expect(spotOf(list())).toBe("middle");
+  });
+
+  it("opens the sign-up form in the middle, and goes back to the list", async () => {
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: /Share form/ }));
+    const form = screen.getByRole("heading", { name: "The form" });
+    expect(spotOf(form)).toBe("middle");
+    await back();
+    await waitFor(() =>
+      expect(shown()).toMatchObject({ address: PLACE, over: null }),
+    );
   });
 
   it("reads the season its address names, and keeps it on what opens", async () => {
-    state.params = new URLSearchParams("season=Fall 2026");
     state.list.data = { ...LIST, season: LAST };
-    render(<CouncilRecruitmentPage />);
+    draw("season=Fall 2026");
     expect(state.listOptions.every((one) => one.term === "Fall 2026")).toBe(
       true,
     );
     await userEvent.click(screen.getByText("Owen Example"));
-    expect(state.pushAddress).toHaveBeenCalledWith({
-      candidate: "owen",
-      chapter: null,
-      season: "Fall 2026",
-    });
+    expect(shown().address).toBe(
+      "/recruitment?season=Fall+2026&candidate=owen",
+    );
   });
 
   it("names the season on a record while its card gives way to it", () => {
     state.list.data = { ...LIST, season: LAST };
-    state.params = new URLSearchParams("season=Fall 2026&candidate=owen");
-    render(<CouncilRecruitmentPage />);
-    expect(
-      within(screen.getByRole("region", { name: "Owen Example" })).getByText(
-        "Candidate, Fall 2026",
-      ),
-    ).toBeInTheDocument();
+    draw("season=Fall 2026&candidate=owen");
+    const owen = within(record("Owen Example"));
+    expect(owen.getByText("Season").parentElement).toHaveTextContent(
+      "Fall 2026",
+    );
+    // Not in the header, where it would leave "Candidate" no room.
+    expect(owen.getByText("Candidate").textContent).toBe("Candidate");
     expect(screen.queryByText("this week")).toBeNull();
   });
 
   it("leaves a name the room its columns took on a narrow screen", async () => {
     state.tableWidth = 270;
-    const { rerender } = render(<CouncilRecruitmentPage />);
+    const narrow = draw();
     const heads = () =>
       screen.getAllByRole("columnheader").map((one) => one.textContent);
     expect(heads()).toEqual([WORDS.name]);
+    narrow.unmount();
     state.tableWidth = null;
-    rerender(<CouncilRecruitmentPage />);
+    const wide = draw();
     await userEvent.click(screen.getByText(WORDS.chapters));
+    wide.unmount();
     state.tableWidth = 270;
-    rerender(<CouncilRecruitmentPage />);
+    draw("view=chapters");
     expect(heads()).toEqual([WORDS.chapter]);
     const row = screen.getByText("Delta Rho").closest("tr")!;
     expect(row).toHaveTextContent("2 interested · 0 bids out · ");
   });
 
   it("draws a chapter's season on that chapter's color", () => {
-    state.params = new URLSearchParams("chapter=dr");
-    render(<CouncilRecruitmentPage />);
+    draw("chapter=dr");
     const name = within(
       screen.getByRole("region", { name: "Delta Rho" }),
     ).getByRole("heading", { name: "Delta Rho" });
@@ -450,18 +500,27 @@ describe("a council's Recruitment", () => {
   });
 
   it("leaves whoever was open behind when the season changes", async () => {
-    state.params = new URLSearchParams("candidate=owen");
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=owen");
     await pickSeason(/Fall 2026/);
-    expect(state.replaceAddress).toHaveBeenCalledWith({
-      season: "Fall 2026",
-      candidate: null,
-      chapter: null,
+    expect(shown()).toMatchObject({
+      address: "/recruitment?season=Fall+2026",
+      over: null,
     });
   });
 
+  it("goes back to the season its address names again", async () => {
+    draw();
+    await userEvent.click(screen.getByText("Owen Example"));
+    await pickSeason(/Fall 2026/);
+    await waitFor(() =>
+      expect(state.listOptions.at(-1)!.term).toBe("Fall 2026"),
+    );
+    await goBack();
+    expect(shown().address).toBe(PLACE);
+    expect(state.listOptions.at(-1)!.term).toBeNull();
+  });
+
   it("still offers the other seasons when one won't load", async () => {
-    state.params = new URLSearchParams("season=Fall 2026");
     state.known = [SEASON, LAST];
     state.list = {
       data: undefined,
@@ -469,16 +528,14 @@ describe("a council's Recruitment", () => {
       isError: true,
       isFetching: false,
     };
-    render(<CouncilRecruitmentPage />);
+    draw("season=Fall 2026");
     await pickSeason(/Spring 2027/);
-    expect(state.replaceAddress).toHaveBeenCalledWith(
-      expect.objectContaining({ season: "Spring 2027" }),
-    );
+    expect(shown().address).toBe("/recruitment?season=Spring+2027");
   });
 
   it("says when it couldn't look for people listed twice", async () => {
     state.pairsFailed = true;
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.getByText("Couldn't check for double sign-ups"),
     ).toBeInTheDocument();
@@ -487,8 +544,7 @@ describe("a council's Recruitment", () => {
   });
 
   it("says who a candidate is, what they picked and joined, and how to reach them", () => {
-    state.params = new URLSearchParams("candidate=sam");
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=sam");
     const pane = within(screen.getByRole("region", { name: "Sam Example" }));
     expect(pane.getByText("Class of 2030")).toBeInTheDocument();
     expect(pane.getByText("Signed up yesterday · Joined")).toBeInTheDocument();
@@ -505,12 +561,11 @@ describe("a council's Recruitment", () => {
   });
 
   it("says so of a candidate with no picks and no form", () => {
-    state.params = new URLSearchParams("candidate=owen");
     state.list.data = {
       ...LIST,
       candidates: [person("owen", "Owen", { chapter_ids: [], forms: [] })],
     };
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=owen");
     const pane = within(screen.getByRole("region", { name: "Owen Example" }));
     expect(pane.getByText("No chapters picked")).toBeInTheDocument();
     expect(pane.getByText("No form")).toBeInTheDocument();
@@ -518,39 +573,35 @@ describe("a council's Recruitment", () => {
   });
 
   it("shows the legal name of someone who goes by another", () => {
-    state.params = new URLSearchParams("candidate=will");
     state.list.data = {
       ...LIST,
       candidates: [person("will", "William", { preferred_name: "Will" })],
     };
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=will");
     expect(screen.getAllByText("Will Example").length).toBeGreaterThan(0);
     expect(screen.getByText("Legal name")).toBeInTheDocument();
     expect(screen.getByText("William Example")).toBeInTheDocument();
   });
 
   it("keeps the name on a record that takes a narrow window", () => {
-    state.windowForm = "narrow";
-    state.params = new URLSearchParams("candidate=owen");
-    render(<CouncilRecruitmentPage />);
+    draw("candidate=owen", "narrow");
     // The header is the way back there, so the body says whose record it is.
     expect(
       screen
         .getAllByText("Owen Example")
         .some((one) => !one.className.includes("sr-only")),
     ).toBe(true);
-    expect(screen.queryByText("Sam Example")).not.toBeInTheDocument();
+    expect(spotOf(screen.getByText("Sam Example"))).toBeNull();
   });
 
   it("offers a phone number only to those who run recruitment", () => {
-    state.params = new URLSearchParams("candidate=owen");
-    const { unmount } = render(<CouncilRecruitmentPage />);
+    const { unmount } = draw("candidate=owen");
     expect(
       screen.getByRole("button", { name: /phone number/ }),
     ).toBeInTheDocument();
     unmount();
     state.permissions = ["council:recruitment_view"];
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(
       screen.queryByRole("button", { name: /phone number/ }),
     ).not.toBeInTheDocument();
@@ -563,7 +614,7 @@ describe("a council's Recruitment", () => {
       isError: true,
       isFetching: false,
     };
-    render(<CouncilRecruitmentPage />);
+    draw();
     expect(screen.getByText("Recruitment didn't load")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /retry|again/i }));
     expect(state.refetch).toHaveBeenCalled();

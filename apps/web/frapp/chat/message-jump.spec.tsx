@@ -6,13 +6,16 @@ import { useMessageJump } from "./message-jump";
 /**
  * Web's half of the shared jump (`@repo/hooks/message-jump`, whose spec has
  * the cases): the one-shot `&message=` comes off the address once the jump
- * lands, through `consumeAddressParam`.
+ * lands, if it is still the one named there.
  */
 const address = vi.hoisted(() => ({ consumed: [] as [string, string][] }));
-vi.mock("@/lib/address/address", () => ({
-  consumeAddressParam: (name: string, value: string) =>
-    address.consumed.push([name, value]),
-}));
+vi.mock("../shell/use-address", () => {
+  const moves = {
+    consume: (name: string, value: string) =>
+      address.consumed.push([name, value]),
+  };
+  return { useAddress: () => moves };
+});
 
 afterEach(cleanup);
 

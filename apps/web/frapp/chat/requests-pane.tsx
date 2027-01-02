@@ -15,7 +15,7 @@ import { FaceStack } from "@repo/ui/web/face-stack";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Pane, PaneBody } from "../ui/pane";
-import { paneEscape } from "../ui/pane-escape";
+import { useEscapeOut, usePaneFrame } from "../ui/pane-frame";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { MessagesListSkeleton } from "./messages-frame";
 
@@ -108,6 +108,9 @@ export function RequestsPane({
   onBack: () => void;
 }) {
   const { loading, failed, empty, rows } = useRequestsPage();
+  // Beside the one open this is a list of the page's own, and its header knows
+  // nothing of the keys pressed elsewhere on the page.
+  useEscapeOut(usePaneFrame()?.top ? onBack : null);
   return (
     <Pane
       ref={ref}
@@ -115,7 +118,6 @@ export function RequestsPane({
       tabIndex={-1}
       aria-label={WORDS.requests}
       className="fr:outline-none"
-      onKeyDown={paneEscape(onBack)}
     >
       <PaneHeader
         title={WORDS.requests}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DIRECTORY_WORDS } from "@repo/hooks";
+import { emailHref } from "@repo/hooks/council-officers";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { useOutsideFace } from "@repo/hooks/conversation-face";
 import { nameCardColour } from "@repo/hooks/name-card";
@@ -12,14 +13,16 @@ import {
 } from "@repo/hooks/other-chapters";
 import {
   useOutsideCard,
+  type KnownOutsidePerson,
   type OutsideAction,
 } from "@repo/hooks/other-chapters-view";
-import { BETWEEN_WORDS } from "@repo/validation";
+import { BETWEEN_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Button } from "@repo/ui/web/button";
 import { ChapterMark, markOf } from "@repo/ui/web/chapter-mark";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Face } from "@repo/ui/web/face";
+import { FactRow } from "@repo/ui/web/fact";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { NameCard } from "@repo/ui/web/name-card";
 import { SmallPlate } from "@repo/ui/web/plate";
@@ -28,13 +31,13 @@ import {
   SkeletonNameCard,
   SkeletonTicket,
 } from "@repo/ui/web/skeleton";
+import { useOpen } from "@repo/ui/web/page-move";
 import { tellAs } from "@repo/ui/web/toast";
 import { MEMBER_CARD_CLASS } from "../directory/member-card";
 import {
   chatAddress,
   NEW_MESSAGE_ADDRESS,
   requestAddress,
-  useGoToConversation,
 } from "../shell/open-channel";
 import { AskFirst, BlockDialog } from "./moderation-dialogs";
 import { OutsideFailed } from "./other-chapters";
@@ -42,13 +45,15 @@ import { ReportOutsideDialog } from "./report-dialog";
 
 /**
  * Someone at another chapter, in the popup a member's card floats in
- * (`member-popout.tsx`): who they are, their chapter and what they do there.
- * Nothing about how to reach them outside Frapp, or whether they are online.
+ * (`directory/member-popout.tsx`): who they are, their chapter and what they do there.
+ * Nothing about whether they are online, or how to reach them outside Frapp but
+ * the address a list of officers already gives where no message can be sent.
  */
 export function OutsideCard({
   of,
   onClose,
   request,
+  known,
 }: {
   of: OutsidePersonOf;
   onClose: () => void;
@@ -57,14 +62,17 @@ export function OutsideCard({
    * about and so answers.
    */
   request?: { id: string; onAnswered: () => void };
+  /** What the list it was opened from already says of them. */
+  known?: KnownOutsidePerson;
 }) {
-  const { loading, failed, empty, card, line, canMessage, actions } =
-    useOutsideCard(of, { openInRequest: request?.id });
+  const { loading, failed, empty, card, email, line, canMessage, actions } =
+    useOutsideCard(of, { openInRequest: request?.id, known });
   return (
     <div className={MEMBER_CARD_CLASS}>
       {card ? (
         <Person
           card={card}
+          email={email}
           line={line}
           canMessage={canMessage}
           actions={actions}
@@ -90,6 +98,7 @@ export function OutsideCard({
 
 function Person({
   card,
+  email,
   line,
   canMessage,
   actions,
@@ -101,15 +110,17 @@ function Person({
   onAnswered?: () => void;
 } & Pick<
   ReturnType<typeof useOutsideCard>,
-  "line" | "canMessage" | "actions"
+  "email" | "line" | "canMessage" | "actions"
 >) {
   const [asking, setAsking] = useState<OutsideAction | null>(null);
   const { src, tint } = useOutsideFace()(card);
-  const go = useGoToConversation();
+  const open = useOpen();
+  const openBeside = (address: string) => open(address, "side");
   const write = useWriteToOutside(useChatViewerId(), {
-    openConversation: (channelId) => go(chatAddress(channelId, "direct")),
-    openRequest: (requestId) => go(requestAddress(requestId)),
-    openNewMessage: () => go(NEW_MESSAGE_ADDRESS),
+    openConversation: (channelId) =>
+      openBeside(chatAddress(channelId, "direct")),
+    openRequest: (requestId) => openBeside(requestAddress(requestId)),
+    openNewMessage: () => openBeside(NEW_MESSAGE_ADDRESS),
     tell: tellAs("outside-card: already asked"),
   });
   const { user_id: userId, name, chapter } = card;
@@ -156,6 +167,27 @@ function Person({
         name={chapter.name}
         line={card.title}
       />
+      {email ? (
+        <div
+          role="list"
+          aria-label={name}
+          className="fr:flex fr:flex-col fr:px-1"
+        >
+          <FactRow
+            plain
+            label={DIRECTORY_WORDS.email}
+            value={email.email}
+            {...(email.shared && {
+              copy: {
+                label: MEMBER_CONTACT_COPY.copyEmail,
+                failed: MEMBER_CONTACT_COPY.copyEmailFailed,
+                value: email.email,
+              },
+              href: emailHref([email.email]),
+            })}
+          />
+        </div>
+      ) : null}
       {canMessage ? (
         <Button
           label={DIRECTORY_WORDS.message}

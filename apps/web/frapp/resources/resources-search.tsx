@@ -90,7 +90,7 @@ export function ResourcesSearch({
                 doc={doc}
                 where={where}
                 entries={menu.fileEntries(index, doc)}
-                onOpen={() => menu.openFile(doc)}
+                href={menu.fileHref(doc)}
               />
             ))}
           </Group>

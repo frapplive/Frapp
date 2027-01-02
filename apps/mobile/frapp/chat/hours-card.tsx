@@ -24,7 +24,7 @@ import type { RowKit } from "./row-kit";
  * phone card in the new look (R6Cards): who logged how long on which day,
  * and what for. A record the server posts after the entry commits; an
  * approver's card for an entry still waiting carries Review, which opens
- * Settings › Points and hours › Waiting for review (#7897), as web's.
+ * Settings › Points and hours › Waiting for review (#7897).
  *
  * The type line carries the entry's live review status, or nothing: the
  * message is a snapshot whose status is Pending forever, so the card reads

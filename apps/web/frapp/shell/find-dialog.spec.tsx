@@ -1,8 +1,18 @@
-import { render, renderHook, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SEARCH_WORDS } from "@repo/validation";
+import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const announcements = { id: "ch1", name: "announcements", type: "text" };
@@ -21,6 +31,7 @@ const state = vi.hoisted(() => ({
   searchData: undefined as unknown,
 }));
 
+vi.mock("./reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({ access: state.askAccess }),
 }));
@@ -130,9 +141,11 @@ vi.mock(
 );
 
 import { buildResourceIndex } from "@repo/hooks";
-import { useKeptMemory } from "@repo/hooks/kept-view";
+import { goBack, inShell, shown, spotOf } from "@/tests/in-shell";
+import { useFileFrom } from "../resources/file-from";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { FindDialog } from "./find-dialog";
-import { FOUND_FILE_KEY } from "./place-address";
 
 /** A library of one folder and one file, as Resources reads it. */
 function library(): unknown {
@@ -234,8 +247,8 @@ describe("the search dialog", () => {
     await user.click(option);
     expect(onNavigate).toHaveBeenCalledWith("/documents?document=d1");
     // Its viewer records that it was opened from here.
-    const { result } = renderHook(() => useKeptMemory());
-    expect(result.current.read(FOUND_FILE_KEY)).toBe("d1");
+    const { result } = renderHook(() => useFileFrom("d1"));
+    expect(result.current).toBe("find");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {
@@ -425,6 +438,121 @@ describe("the search dialog", () => {
       await screen.findByRole("option", { name: /Mystery banquet/ }),
     );
     expect(onNavigate).toHaveBeenCalledWith("/events");
+  });
+
+  it.each([
+    ["an event", /Spring banquet/, "/events?event=e1", "side"],
+    ["a file", /Banquet seating chart/, "/documents?document=d1", "middle"],
+  ])(
+    "opens %s over the page, which Back shows whole again",
+    async (_what, name, address, at) => {
+      state.resources = library();
+      state.searchData = {
+        payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+      };
+      inShell({
+        at: "/messages",
+        draw: (page) => <h1>{page.address}</h1>,
+        sidebar: (open) => (
+          <FindDialog
+            open
+            onOpenChange={vi.fn()}
+            onNavigate={open}
+            onOpenChannel={vi.fn()}
+          />
+        ),
+      });
+      await userEvent.type(
+        screen.getByPlaceholderText("Search Northfield"),
+        "banquet",
+      );
+      await userEvent.click(await screen.findByRole("option", { name }));
+      await waitFor(() => expect(spotOf(screen.getByText(address))).toBe(at));
+      expect(spotOf(screen.getByText("/messages"))).toBe(
+        at === "side" ? "middle" : "side",
+      );
+      await goBack();
+      expect(shown()).toMatchObject({ address: "/messages", over: null });
+    },
+  );
+
+  describe("opened by the keyboard", () => {
+    function Searches({ open }: { open: (address: string) => void }) {
+      const [finding, setFinding] = useState(false);
+      const button = useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button ref={button} onClick={() => setFinding(true)}>
+            Search
+          </button>
+          <span onKeyDown={() => setFinding(true)}>A key anywhere</span>
+          {finding ? (
+            <FindDialog
+              open
+              button={button}
+              onOpenChange={setFinding}
+              onNavigate={open}
+              onOpenChannel={vi.fn()}
+            />
+          ) : null}
+        </>
+      );
+    }
+    const page = () =>
+      inShell({
+        at: "/messages",
+        draw: ({ address }) => (
+          <Pane>
+            <PaneHeader title={address} />
+          </Pane>
+        ),
+        sidebar: (open) => <Searches open={open} />,
+      });
+    const button = () => screen.getByRole("button", { name: "Search" });
+    const opens = async () => {
+      page();
+      button().focus();
+      await userEvent.keyboard("{Enter}");
+      const field = await screen.findByPlaceholderText("Search Northfield");
+      await waitFor(() => expect(field).toHaveFocus());
+    };
+
+    it("hands the focus to what it opens, which gives it back to its button", async () => {
+      state.resources = library();
+      state.searchData = {
+        payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+      };
+      await opens();
+      await userEvent.keyboard("spring");
+      await screen.findByRole("option", { name: /Spring banquet/ });
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() =>
+        expect(
+          screen.getByRole("group", { name: "/events?event=e1" }),
+        ).toHaveFocus(),
+      );
+      // Once Search has closed, and given the focus back to no one.
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+      expect(
+        screen.getByRole("group", { name: "/events?event=e1" }),
+      ).toHaveFocus();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+      expect(shown()).toMatchObject({ address: "/messages", over: null });
+    });
+
+    it("gives the focus back to its button as it closes", async () => {
+      await opens();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+      // And where a key opened it, with the focus on nothing.
+      cleanup();
+      page();
+      fireEvent.keyDown(screen.getByText("A key anywhere"));
+      await screen.findByPlaceholderText("Search Northfield");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button()).toHaveFocus());
+    });
   });
 
   it("looks only through channels, settings and files for someone who can't see the roster", async () => {

@@ -5,7 +5,7 @@ import { NewFrappPrefetch } from "@/frapp/new-frapp-prefetch";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { openEntry } from "@/frapp/shell/bell";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
-import { PageMovesProvider } from "@/frapp/shell/page-views";
+import { ScreenProvider } from "@/frapp/shell/screen-panes";
 import { frameCopyScript } from "@/lib/shell-cache/frame-copy";
 import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 
@@ -41,12 +41,12 @@ export default function NewFrappLayout({ children }: { children: ReactNode }) {
           rows, colour and density (`frame-copy.ts`). */}
       <script dangerouslySetInnerHTML={{ __html: frameCopyScript() }} />
       <NewFrappPrefetch />
-      <PageMovesProvider>
+      <ScreenProvider>
         <DesktopRuntime openRow={openEntry} />
         <AppGate>
           <FrappShell>{children}</FrappShell>
         </AppGate>
-      </PageMovesProvider>
+      </ScreenProvider>
     </FrappRoot>
   );
 }

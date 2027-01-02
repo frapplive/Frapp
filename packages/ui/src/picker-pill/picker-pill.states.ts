@@ -21,6 +21,12 @@ export const pickerPillStates: Record<
     words: "Add a time",
     name: "Starts, Add a time",
   },
+  "nothing picked, and no words for that": {
+    props: { shown: null, label: "Starts" },
+    draws: DRAWS,
+    words: "Starts",
+    name: "Starts",
+  },
   "a guess": {
     props: { shown: "Friday, December 11", label: "Due", dashed: true },
     draws: DRAWS,

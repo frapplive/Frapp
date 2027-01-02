@@ -1,5 +1,6 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket } from "@repo/theme/paper";
+import { Text } from "react-native";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -48,6 +49,26 @@ it("lightens a role's color, so a deep one still shows on dark card", () => {
   expect(seen("a role with no color", "dot").backgroundColor).toBe(
     paper.inkLightMuted,
   );
+});
+
+it("cuts one that opens a pick only past a second line, and a plain one never", () => {
+  const word = "Recruitment and Membership Education";
+  const lines = (end?: string) => {
+    const on = draw(WebChip, { word, end });
+    const classes = on.findAllByType("span")[1]!.props.className as string;
+    const { numberOfLines } = draw(PhoneChip, { word, end }).findAllByType(
+      Text,
+    )[0]!.props;
+    // A word gives way to nothing until it is told to.
+    expect(classes).toContain("fr:shrink");
+    return [classes.includes("fr:line-clamp-2"), numberOfLines];
+  };
+  expect(lines("opens")).toEqual([true, 2]);
+  expect(lines()).toEqual([false, undefined]);
+  expect(seen("a role", "frame")).toMatchObject({
+    flexShrink: 1,
+    maxWidth: "100%",
+  });
 });
 
 it("has light words, and dark ones once it is picked", () => {

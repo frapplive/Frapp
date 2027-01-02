@@ -34,6 +34,7 @@ vi.mock("./own-custom-fields", async (importOriginal) => ({
 }));
 
 import type { OwnCustomField } from "./own-custom-fields";
+import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   useNicknameForm,
   useOwnDetailForm,
@@ -265,6 +266,64 @@ describe("useOwnDetailForm", () => {
     lost.unmount();
     await act(async () => second.refuse(NO_CONNECTION));
     expect(toasts.errorToast.mock.lastCall![0].line).toContain(COPY.saveFailed);
+  });
+});
+
+describe("a form of a page's own, which is left without asking", () => {
+  const typed = field({ label: "Allergies", type: "text", value: "Nuts" });
+  const open = () =>
+    renderHook(() =>
+      useOwnDetailForm({
+        field: typed,
+        onClose: vi.fn(),
+        ...toasts,
+        keeps: true,
+      }),
+    );
+  beforeEach(() => dropAllKeptDrafts());
+
+  it("keeps what was typed for when it is opened again", () => {
+    const first = open();
+    expect(first.result.current.restored).toBe(false);
+    act(() => first.result.current.setValue("Peanuts"));
+    first.unmount();
+    const { result } = open();
+    expect(result.current.value).toBe("Peanuts");
+    expect(result.current.restored).toBe(true);
+    act(() => result.current.startOver());
+    expect(result.current.value).toBe("Nuts");
+    expect(result.current.restored).toBe(false);
+  });
+
+  it("keeps nothing once it is saved, and everything when that failed", async () => {
+    const saved = open();
+    state.save.mockResolvedValueOnce([]);
+    act(() => saved.result.current.setValue("Peanuts"));
+    await act(async () => saved.result.current.save());
+    saved.unmount();
+    expect(open().result.current.restored).toBe(false);
+
+    const failed = open();
+    const { write, refuse } = held();
+    state.save.mockReturnValueOnce(write);
+    act(() => failed.result.current.setValue("Shellfish"));
+    act(() => failed.result.current.save());
+    failed.unmount();
+    // Not offered a second time while it may still land.
+    expect(open().result.current.restored).toBe(false);
+    await act(async () => refuse(NO_CONNECTION));
+    expect(open().result.current.value).toBe("Shellfish");
+  });
+
+  it("is no business of a dialog's, which asks before it closes", () => {
+    const dialog = () =>
+      renderHook(() =>
+        useOwnDetailForm({ field: typed, onClose: vi.fn(), ...toasts }),
+      );
+    const first = dialog();
+    act(() => first.result.current.setValue("Peanuts"));
+    first.unmount();
+    expect(dialog().result.current.value).toBe("Nuts");
   });
 });
 

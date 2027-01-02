@@ -19,9 +19,13 @@
  * down.
  */
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import { onDropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { countsPickedFiles } from "@repo/hooks/picked-files";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
+import { UPLOAD_WORDS } from "@repo/hooks/resource-upload";
 import {
   BulkUploadQueue,
   type QueueItem,
@@ -41,10 +45,42 @@ import {
 
 export type Prepared = { hash: string };
 
+/**
+ * The folder a file goes to. One the chapter has is held by its id, since it
+ * can be renamed or deleted beside the import; `name` is what it was called as
+ * it was picked. With no id it is a new folder of that name, or the top (`""`).
+ */
+export type ImportFolder = { id: string | null; name: string };
+
+/** One of the chapter's folders as it is called now. */
+type ChapterFolder = { id: string; name: string };
+
+/** What a file says whose folder has gone, as Upload says it. */
+export const IMPORT_FOLDER_GONE = UPLOAD_WORDS.folderGoneTo(null);
+
+/** The top of Resources: in no folder. */
+export const IMPORT_TOP: ImportFolder = { id: null, name: "" };
+
+/**
+ * Where a file picked for `folder` goes by the chapter's folders as they are:
+ * a renamed one under its new name, and the top for one that has `gone`.
+ */
+export function importFolderNow(
+  folder: ImportFolder,
+  folders: readonly ChapterFolder[],
+): { into: ImportFolder; gone: boolean } {
+  if (folder.id === null) {
+    const own = folders.find(({ name }) => name === folder.name);
+    return { into: own ?? folder, gone: false };
+  }
+  const own = folders.find(({ id }) => id === folder.id);
+  return { into: own ?? IMPORT_TOP, gone: !own };
+}
+
 export type Submission = {
   title: string;
   documentType: string;
-  folder: string;
+  folder: ImportFolder;
   contentType: string;
 };
 
@@ -80,6 +116,8 @@ export type ImportDeps = {
     timeoutMs: number;
   }) => Promise<void>;
   confirm: (documents: ConfirmRequest[]) => Promise<ConfirmResult[]>;
+  /** What a folder is called as a file is filed in it (`useFolderNameNow`). */
+  folderNameNow: (id: string | null) => Promise<string | null | undefined>;
   /** Throws when the chapter or account the import began in has changed. */
   assertChapter: () => void | Promise<void>;
   /**
@@ -89,7 +127,7 @@ export type ImportDeps = {
    * Sentry.
    */
   onRateLimitGaveUp?: (error: unknown) => void;
-  /** Called whenever the import has nothing left uploading (to refresh the library). */
+  /** Called whenever the import has nothing left uploading: to refresh the library, and to say so. */
   onSettled?: () => void;
   sleep?: (ms: number) => Promise<void>;
   /** How long filing waits for a batch to fill (tests shorten it). */
@@ -105,7 +143,7 @@ export type ImportRow = {
   suggestion: ImportSuggestion;
   title: string;
   documentType: string;
-  folder: string;
+  folder: ImportFolder;
   /** Set once the officer ticks or unticks it; else the default applies. */
   include?: boolean;
   /** Title of the library document this file looks like. */
@@ -123,7 +161,11 @@ export type ImportView = {
   applied: boolean;
 };
 
-export type ImportContext = Parameters<typeof suggestForImport>[1] & {
+export type ImportContext = Pick<
+  Parameters<typeof suggestForImport>[1],
+  "typeOptions"
+> & {
+  folders: readonly ChapterFolder[];
   documents: ReadonlyArray<
     Parameters<typeof suggestForImport>[1]["documents"][number] & {
       title: string;
@@ -154,9 +196,14 @@ const CONFIRM_WAIT_MS = 6_000;
  * reuses the minted link (the same storage path), skips the PUT once the bytes
  * are stored, and files that path again, which the API answers with the
  * document it already filed. So a retry after a lost or failed filing call
- * never files a file twice.
+ * never files a file twice. A file whose folder had gone goes to the top on a
+ * retry, as it said it would.
  */
-type Progress = { ticket?: Promise<MintTicket>; stored?: boolean };
+type Progress = {
+  ticket?: Promise<MintTicket>;
+  stored?: boolean;
+  folderGone?: boolean;
+};
 
 export class FolderImport {
   private rows: ImportRow[] = [];
@@ -168,7 +215,6 @@ export class FolderImport {
   private progress = new WeakMap<File, Progress>();
   private readonly mintBatch: (items: MintRequest[]) => Promise<MintTicket[]>;
   private readonly mintOne: { add: (item: MintRequest) => Promise<MintTicket> };
-  private unloadGuard: ((event: BeforeUnloadEvent) => void) | null = null;
   private wasBusy = false;
   readonly queue: BulkUploadQueue<Prepared, Submission>;
 
@@ -225,10 +271,11 @@ export class FolderImport {
           }
           progress.stored = true;
         }
+        const folder = await this.folderNow(submission.folder, progress);
         const result = await confirm.add({
           storage_path: ticket.storage_path,
           title: submission.title,
-          ...(submission.folder ? { folder: submission.folder } : {}),
+          ...(folder ? { folder } : {}),
           ...(submission.documentType
             ? { document_type: submission.documentType }
             : {}),
@@ -264,6 +311,10 @@ export class FolderImport {
   add(files: readonly File[], context: ImportContext, unreadable = 0): void {
     const kept: File[] = [];
     const added: ImportRow[] = [];
+    const named = {
+      ...context,
+      folders: context.folders.map(({ name }) => name),
+    };
     for (const file of files) {
       const path = relativePath(file);
       const checked = checkImportFile(file);
@@ -272,7 +323,7 @@ export class FolderImport {
         continue;
       }
       kept.push(file);
-      const suggestion = suggestForImport(path, context);
+      const suggestion = suggestForImport(path, named);
       added.push({
         id: "",
         path,
@@ -281,7 +332,10 @@ export class FolderImport {
         suggestion,
         title: suggestion.title,
         documentType: suggestion.documentType,
-        folder: suggestion.folder,
+        folder: importFolderNow(
+          { id: null, name: suggestion.folder },
+          context.folders,
+        ).into,
         inLibrary: findInLibrary(file, context.documents)?.title,
       });
     }
@@ -303,12 +357,10 @@ export class FolderImport {
     this.publish();
   }
 
-  /** Edits one file's title, type, folder or whether it's imported. */
+  /** Edits one file's title, type or whether it's imported. */
   update(
     id: string,
-    patch: Partial<
-      Pick<ImportRow, "title" | "documentType" | "folder" | "include">
-    >,
+    patch: Partial<Pick<ImportRow, "title" | "documentType" | "include">>,
   ): void {
     this.rows = this.rows.map((row) =>
       row.id === id ? { ...row, ...patch } : row,
@@ -316,10 +368,11 @@ export class FolderImport {
     this.publish();
   }
 
-  /** Moves every file suggested into `from` (a group) into `to`. */
-  moveGroup(from: string, to: string): void {
+  /** Moves the files `ids` (a group) into `to`. */
+  moveGroup(ids: readonly string[], to: ImportFolder): void {
+    const moved = new Set(ids);
     this.rows = this.rows.map((row) =>
-      row.folder === from ? { ...row, folder: to } : row,
+      moved.has(row.id) ? { ...row, folder: to } : row,
     );
     this.publish();
   }
@@ -327,9 +380,10 @@ export class FolderImport {
   /**
    * Sends every kept, checked file on to upload and filing. A file that
    * couldn't be read, or that the officer left out, leaves the import here,
-   * so the progress that follows counts only what is uploading.
+   * so the progress that follows counts only what is uploading. `folders` are
+   * the chapter's as the review showed them.
    */
-  apply(): number {
+  apply(folders: ImportContext["folders"]): number {
     const items = new Map(
       this.queue.getSnapshot().items.map((it) => [it.id, it]),
     );
@@ -348,7 +402,7 @@ export class FolderImport {
         submission: {
           title: row.title.trim() || row.suggestion.title,
           documentType: row.documentType.trim(),
-          folder: row.folder.trim(),
+          folder: importFolderNow(row.folder, folders).into,
           contentType: row.contentType,
         },
       });
@@ -392,22 +446,31 @@ export class FolderImport {
   }
 
   /**
-   * While anything is uploading, the browser asks before the tab closes, and
-   * the library refreshes once the last one settles. Kept here rather than in
-   * the panel, so leaving the Documents page changes neither.
+   * Says once the last upload has settled. Kept here rather than in the
+   * panel, so leaving the Documents page changes nothing.
    */
   private watchBusy(): void {
     const busy = this.queue.pendingUploads() > 0;
-    if (busy && !this.unloadGuard && typeof window !== "undefined") {
-      this.unloadGuard = (event) => event.preventDefault();
-      window.addEventListener("beforeunload", this.unloadGuard);
-    }
-    if (!busy && this.unloadGuard) {
-      window.removeEventListener("beforeunload", this.unloadGuard);
-      this.unloadGuard = null;
-    }
     if (this.wasBusy && !busy) this.deps.onSettled?.();
     this.wasBusy = busy;
+  }
+
+  /**
+   * The name to file under as it is now, `""` for the top. The API makes a
+   * folder of any name it doesn't know, so an old one would bring back a
+   * folder someone had renamed or deleted.
+   */
+  private async folderNow(
+    { id, name }: ImportFolder,
+    progress: Progress,
+  ): Promise<string> {
+    if (id === null) return name.trim();
+    if (progress.folderGone) return "";
+    await this.deps.assertChapter();
+    const now = await this.deps.folderNameNow(id);
+    if (now) return now;
+    progress.folderGone = true;
+    throw new MemberFacingError(IMPORT_FOLDER_GONE);
   }
 
   private progressOf(file: File): Progress {
@@ -498,14 +561,30 @@ function mintRequest(file: File, submission: Submission): MintRequest {
   };
 }
 
+/** Picked files that aren't in Resources: a review's, or an import's not all in. */
+export function unsentFiles(view: ImportView): number {
+  return view.applied
+    ? view.queue.items.filter((item) => item.status !== "done").length
+    : view.rows.length;
+}
+
 /*
   The import in progress, kept outside React so leaving the Documents page
-  (which unmounts the panel) doesn't drop it: its uploads, its leave-page
-  guard and its progress are there when the panel opens again. One at a time,
-  for the chapter it began in; the panel shows none for another chapter.
+  (which unmounts the panel) doesn't drop it: its uploads and its progress are
+  there when the panel opens again. One at a time, for the chapter it began
+  in, which it goes with.
 */
 let current: { chapterId: string; run: FolderImport } | null = null;
 const currentListeners = new Set<() => void>();
+const held = () => (current ? unsentFiles(current.run.getSnapshot()) : 0);
+const heldMoved = countsPickedFiles(held);
+countsAsUnsaved(() => held() > 0);
+onDropAllKeptDrafts(() => {
+  const gone = current?.run;
+  setFolderImport(null, null);
+  // Whatever it was doing: an upload under way stops.
+  gone?.discard();
+});
 
 export function subscribeFolderImport(listener: () => void): () => void {
   currentListeners.add(listener);
@@ -524,6 +603,8 @@ export function setFolderImport(
   if (current && current.run !== run && current.run.pending() === 0) {
     current.run.discard();
   }
+  if (run && run !== current?.run) run.subscribe(heldMoved);
   current = run && chapterId ? { chapterId, run } : null;
+  heldMoved();
   for (const listener of currentListeners) listener();
 }

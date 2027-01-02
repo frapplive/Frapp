@@ -85,7 +85,7 @@ export function AlbumName({
 }) {
   return (
     <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
-      {/* The header names the page for a screen reader (its `back`). */}
+      {/* The header names the page for a screen reader (`titleHidden`). */}
       <p
         aria-hidden="true"
         className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display-large fr:text-text"

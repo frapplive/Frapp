@@ -9,6 +9,7 @@ import {
   type ActionFailure,
 } from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "./pane";
+import { usePaneFrame } from "./pane-frame";
 import { PaneHeader } from "./pane-header";
 import { Group } from "@repo/ui/web/group";
 import {
@@ -91,8 +92,12 @@ export function PropertyRow({
         </span>
         <div
           className={cn(
-            "fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5",
-            stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
+            "fr:flex fr:min-w-0 fr:gap-1.5",
+            // A column that wraps is as wide as the widest thing in it, which
+            // would run past the row.
+            stacked
+              ? "fr:flex-col fr:items-stretch"
+              : "fr:flex-wrap fr:items-center fr:justify-end",
             folds
               ? "fr:@max-property-fold:justify-start"
               : !stacked && "fr:max-rail:justify-start",
@@ -116,6 +121,10 @@ export function PropertyRow({
 /**
  * The frame every form shares. `children` are its rows, in one group;
  * `after` sits under the group (details, More options).
+ *
+ * In a pane of the shell's, its arrow, Back and Escape leave at once, as what
+ * was typed is kept; its X asks first, then lets it go (`PaneFrame`). While it
+ * is being sent the X leaves at once too: there is nothing to let go.
  */
 export function FormPane({
   heading,
@@ -133,7 +142,6 @@ export function FormPane({
   children,
   after,
   guard,
-  width,
   inCard = false,
 }: {
   heading: string;
@@ -148,7 +156,8 @@ export function FormPane({
   unmet: string | null;
   pending: boolean;
   onAction: () => void;
-  onClose: () => void;
+  /** The Cancel of one in a card (`inCard`). */
+  onClose?: () => void;
   back?: { to: string; onBack: () => void };
   restored: boolean;
   onDiscard: () => void;
@@ -159,8 +168,6 @@ export function FormPane({
   children?: ReactNode;
   after?: ReactNode;
   guard: ReturnType<typeof useUnsavedGuard>;
-  /** Beside a conversation it is the side pane; in Calendar, the page. */
-  width?: "side" | "fill";
   /**
    * Grown in place inside a card (an Ask card's Edit, R15Ask "Editing a
    * card in place"): no pane and no X. The heading is a quiet word over the
@@ -170,6 +177,7 @@ export function FormPane({
   inCard?: boolean;
 }) {
   const reasonId = useId();
+  const frame = usePaneFrame();
   useFailureToast(failure, {
     track: `${track}: failed`,
     retry: () => {
@@ -196,7 +204,7 @@ export function FormPane({
           />
           <Button
             label={CONTROL_WORDS.cancel}
-            onClick={() => guard.attempt(onClose)}
+            onClick={() => guard.attempt(() => onClose?.())}
           />
         </div>
         <span id={reasonId} hidden>
@@ -207,9 +215,11 @@ export function FormPane({
     );
   }
   return (
-    <Pane width={width ?? (back ? "fill" : "side")} aria-label={heading}>
+    <Pane aria-label={heading}>
       <PaneHeader
         title={heading}
+        // In the middle its first field is its name, large.
+        titleHidden={frame?.spot === "middle"}
         back={back}
         action={
           <Button
@@ -223,7 +233,14 @@ export function FormPane({
             onClick={onAction}
           />
         }
-        onClose={() => guard.attempt(onClose)}
+        onLeave={(go, way) => {
+          if (way === "back" || pending) go();
+          else
+            guard.attempt(() => {
+              onDiscard();
+              go();
+            });
+        }}
         compact
       />
       <PaneBody className="fr:gap-4">

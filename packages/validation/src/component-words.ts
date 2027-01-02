@@ -99,6 +99,9 @@ export const CONTROL_WORDS = {
   close: "Close",
   cancel: "Cancel",
   back: "Back",
+  /** A pane beside the page takes the middle; one in the middle, the window. */
+  expand: "Expand",
+  shrink: "Shrink",
   dismiss: "Dismiss",
   remove: "Remove",
   rename: "Rename",
@@ -244,6 +247,12 @@ export function faceLabel(
 /** The close of a page's header, named for its page: "Close Calendar". */
 export function closeLabel(title: string): string {
   return `${CONTROL_WORDS.close} ${title}`;
+}
+
+/** A pane's expand, and its way back, named for what is in it. */
+export function resizeLabel(to: "larger" | "smaller", title: string): string {
+  const word = to === "larger" ? CONTROL_WORDS.expand : CONTROL_WORDS.shrink;
+  return `${word} ${title}`;
 }
 
 /** The "..." of a page's header or a row, named for its thing: "More for Calendar". */

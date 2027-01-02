@@ -6,7 +6,7 @@ import { webLook } from "../look/web";
 import { pressAttributes } from "../press-name/press-name.web";
 import type { CardPressLook } from "./card-press.look";
 import type { CardPressProps } from "./card-press.model";
-import { Link } from "../page-move/page-move.web";
+import { Link, type OpensAt } from "../page-move/page-move.web";
 
 const uiClass = webLook<CardPressLook>("card-press");
 const PLACE_CLASS = `fr:w-full fr:cursor-pointer fr:border-0 fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:aria-disabled:cursor-default ${FOCUS_CLASS}`;
@@ -25,11 +25,14 @@ export function CardPress({
   fills = false,
   href,
   replace,
+  at,
   ...rest
 }: CardPressProps & {
   href?: string;
   /** It takes this page's place, which Back then never comes to again. */
   replace?: boolean;
+  /** Where its link opens, when the press says. */
+  at?: OpensAt;
 } & Omit<ComponentPropsWithRef<"button">, "className" | "type">) {
   const picks = {
     corners,
@@ -51,6 +54,7 @@ export function CardPress({
       {...(rest as Omit<ComponentProps<typeof Link>, "href">)}
       href={href}
       replace={replace}
+      at={at}
       {...worn}
     />
   );

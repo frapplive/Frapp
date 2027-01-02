@@ -15,8 +15,9 @@ import {
   ATTACH_CANDIDATES,
   useAttachedEvent,
 } from "@repo/hooks/event-attachments-fixtures";
-import type { FrappLink } from "@repo/validation";
+import type { FrappLink, FrappLinkResolved } from "@repo/validation";
 import { HoverWords } from "@repo/ui/web/hover-word";
+import { inShell, spotOf } from "@/tests/in-shell";
 import { EventAttachments } from "./event-attachments";
 
 /**
@@ -81,6 +82,7 @@ vi.mock("../chat/send-in-chat-picker", () => ({
     </div>
   ),
 }));
+vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
@@ -108,6 +110,15 @@ function draw(links: FrappLink[] = ATTACHED, canEdit = true) {
   );
   return { user, ...view };
 }
+
+const client = new QueryClient();
+const said = (key: string, title: string): FrappLinkResolved => ({
+  key,
+  state: "ok",
+  title,
+  date: null,
+  author: null,
+});
 
 const section = () => screen.getByRole("region", { name: "Attachments" });
 const items = () =>
@@ -175,6 +186,51 @@ describe("what a member sees", () => {
   it("draws nothing when nothing is attached", () => {
     draw([], false);
     expect(screen.queryByRole("region", { name: "Attachments" })).toBeNull();
+  });
+});
+
+describe("where each opens", () => {
+  const ROWS: FrappLink[] = [
+    { id: "l1", kind: "document", document_id: "d1" },
+    { id: "l2", kind: "minutes", meeting_id: "m1" },
+    { id: "l5", kind: "event", event_id: "e2" },
+    { id: "l6", kind: "message", channel_id: "c1", message_id: "x1" },
+  ];
+
+  it.each([
+    // What is read takes the middle, with the event moved to its side.
+    ["Spring budget", "/documents?document=d1", "middle", "side"],
+    ["Chapter meeting", "/meetings/m1", "middle", "side"],
+    // Another event takes this one's pane.
+    ["Spring formal", "/events?event=e2", "side", null],
+    // What is checked stands beside it.
+    ["Maya in #general", /^\/chat\?.*x1/, "side", "middle"],
+  ])("%s", async (name, address, opens, event) => {
+    state.resolved = new Map([
+      ...ATTACHED_ANSWERS,
+      ["event:e2", said("event:e2", "Spring formal")],
+      ["message:x1", said("message:x1", "Maya in #general")],
+    ]);
+    inShell({
+      at: "/events?event=e1",
+      draw: (shown) =>
+        shown.address === "/events?event=e1" ? (
+          <Page links={ROWS} canEdit={false} />
+        ) : (
+          <p>{shown.address}</p>
+        ),
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <HoverWords>{children}</HoverWords>
+        </QueryClientProvider>
+      ),
+    });
+    const attached = section();
+    await userEvent.click(
+      within(attached).getByRole("link", { name: new RegExp(name) }),
+    );
+    expect(spotOf(screen.getByText(address))).toBe(opens);
+    expect(attached.isConnected ? spotOf(attached) : null).toBe(event);
   });
 });
 

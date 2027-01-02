@@ -27,6 +27,7 @@ import {
   useRosterCatchUp,
   useImportantMessages,
   conversationTitle,
+  otherMemberId,
   useComposerSendLater,
   useCategories,
   sidebarUnreadCounts,
@@ -81,7 +82,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { chatAddress, useGoToConversation } from "../shell/open-channel";
+import { chatAddress } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
 import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
@@ -89,7 +90,9 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { OnBackground } from "@repo/ui/web/message-words";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import type { MenuEntry } from "@repo/ui/web/menu";
+import { cn } from "../ui/cn";
 import { Pane } from "../ui/pane";
+import { PaneFrameContext, usePaneFrame } from "../ui/pane-frame";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
 import { MakeAlbumDialog } from "./album-offer";
@@ -122,7 +125,7 @@ import { useMessageExtras } from "./message-extras";
 import type { RowKit } from "./message-row";
 import { useOpenMark, useReadCursor } from "./read-cursor";
 import { useReceipt } from "@repo/hooks/conversation-receipt";
-import { MemberPopout, useMemberPopout } from "./member-popout";
+import { useOpenCard, useOpenPerson } from "../shell/box";
 import { useRowPeople } from "./row-people";
 import type { ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "@repo/hooks/composer-mentions";
@@ -136,13 +139,16 @@ import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
 import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
+import { TaskBesideContext } from "../ask/task-beside";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
+import { useSidePaneEdge } from "./side-pane-frame";
 import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
+import { useInSight } from "../ui/use-in-sight";
 import { TypingRow } from "./typing-row";
-import { useRouter } from "@repo/ui/web/page-move";
+import { useOpen, useRouter } from "@repo/ui/web/page-move";
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -151,8 +157,14 @@ import { useRouter } from "@repo/ui/web/page-move";
  *
  * Beside it, one pane at a time (R6Chat, R6Thread, R15Messages): who is in
  * it, a thread the address names, a search inside it, its pinned messages,
- * or a channel's details behind the three dots. In a narrow window that
- * pane takes the conversation's place, with a back arrow to it (R15Shell).
+ * or a channel's details behind the three dots. Where there is no room
+ * beside it that pane takes the conversation's place, with a back arrow to it
+ * (R15Shell).
+ *
+ * Two conversations can be on screen at once, one opened over another page or
+ * over the other, so nothing in one may assume it is the only one: its draft,
+ * its scroll, its jump and its thread are its own, and one out of sight reads
+ * nothing and holds back no push (`useInSight`).
  *
  * The three dots are a real menu on every conversation (#7899), the same
  * rows as its right click in the sidebar (`useChannelRowMenus`): its
@@ -165,8 +177,8 @@ import { useRouter } from "@repo/ui/web/page-move";
  * opens, by today's rules (`useMessageJump`).
  *
  * Forward in a message's menu asks only where (`forward-picker.tsx`, #6524)
- * and opens the conversation picked, where the message waits above the
- * composer until it is sent with whatever note is written under it, or
+ * and opens the conversation picked at the side, where the message waits above
+ * the composer until it is sent with whatever note is written under it, or
  * removed. Leaving the conversation forwards nothing.
  *
  * Everything under it is today's chat, opened to the new tree by name
@@ -195,8 +207,8 @@ export function Conversation(props: ConversationProps) {
 type ConversationProps = {
   channel: ChatChannel;
   /**
-   * Where a back arrow before the title goes, when the conversation has the
-   * middle to itself (a narrow window, R15Shell).
+   * Where a back arrow before the title goes, when Messages' list has given
+   * the conversation its room (R15Shell).
    */
   back?: { to: string; onBack: () => void };
 };
@@ -236,11 +248,10 @@ function OpenConversation({ channel, back }: ConversationProps) {
   // read: the same server word the Messages list shows.
   const receipt = useReceipt(channel, viewerId);
 
-  // The connection mark in the sidebar says how this conversation's link is.
-  useReportOpenChatTransport(chat.connection);
-
-  const { markRead, markUnread, stamped } = useReadCursor(channelId);
-  const mark = useOpenMark(channelId, stamped);
+  // The connection mark in the sidebar says how this conversation's link is,
+  // while it is on screen.
+  const onScreen = useInSight();
+  useReportOpenChatTransport(onScreen ? chat.connection : null);
 
   // What the member may do here.
   const permissionsRead = useMyPermissions();
@@ -269,12 +280,21 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const threads = allowsThreads(channel);
 
   const router = useRouter();
-  const go = useGoToConversation();
+  const open = useOpen();
   // The pane beside: a thread, who is in it, a search, a form, its details.
   const readerIds = useConversationReaders(channel);
   const panes = useConversationPanes({ channel, readerIds, direct, threads });
-  const { side, named, openThread, openForm, scheduleFindTime } = panes;
-  const popout = useMemberPopout();
+  const {
+    side,
+    named,
+    openThread,
+    openForm,
+    openFormInThread,
+    scheduleFindTime,
+    scheduleInThread,
+  } = panes;
+  const openPopout = useOpenPerson();
+  const openCardOn = useOpenCard();
 
   const { thread, blockState, blockList } = useThreadBlockList(
     chat.messages,
@@ -448,6 +468,15 @@ function OpenConversation({ channel, back }: ConversationProps) {
         : null,
     [meeting, addToAgenda, openMeeting],
   );
+  // A meeting that is over draws no pane.
+  const meetingOver = side?.kind === "meeting" && meeting === null;
+  // Over the conversation the pane beside takes its place, and the
+  // conversation waits hidden under it, so going back finds the timeline
+  // where it was.
+  const covered = panes.covers && !meetingOver;
+  const inSight = onScreen && !covered;
+  const { markRead, markUnread, stamped } = useReadCursor(channelId, inSight);
+  const mark = useOpenMark(channelId, stamped);
   // Going to one message: the one the address names as the conversation
   // opens, a pin, a search hit, a reply's quote.
   const jumping = useMessageJump({
@@ -455,11 +484,8 @@ function OpenConversation({ channel, back }: ConversationProps) {
     ...drawn.jump,
   });
   const { jumpTo } = jumping;
-  // From a pane: in a narrow window it covers the conversation.
-  const goTo = (messageId: string) => {
-    panes.giveMiddleBack();
-    jumpTo(messageId);
-  };
+  // From a pane, which may be over the conversation.
+  const goTo = panes.covers ? panes.goToUnder : jumpTo;
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
@@ -526,10 +552,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const { extrasFor } = extras;
 
   // Forward (#6524): the picker asks only where, and the message then waits
-  // above that conversation's composer. Picked for another conversation, it
-  // is held for the moment it takes to open (`staged-forward`); the
-  // conversation is keyed by its channel, so this one takes it as it mounts.
-  const waitToForward = useWaitingForward({
+  // above that conversation's composer (`staged-forward`): this one's too,
+  // where a pane over it gives it back.
+  useWaitingForward({
     channelId,
     canWait: canPost && !between,
     inFront: true,
@@ -541,14 +566,14 @@ function OpenConversation({ channel, back }: ConversationProps) {
     waiting: ForwardTarget,
     destination: ForwardDestination,
   ) => {
-    if (destination.id === channelId) {
-      // Here: a pane covering the conversation gives the middle back.
-      panes.uncover();
-      waitToForward(waiting);
-      return;
-    }
     stageForward(destination.id, waiting);
-    go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
+    if (destination.id === channelId) panes.uncover();
+    else {
+      open(
+        chatAddress(destination.id, destination.direct ? "direct" : "channels"),
+        "side",
+      );
+    }
   };
   // A forward's Send: one key as written, the row into the timeline at
   // once (`useChannelPass`).
@@ -620,10 +645,13 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const mentionTargets = useMentionTargets();
   // A name, face or chip in the conversation (or a thread beside it) opens
   // the member's card to its right; the pane beside stays as it was.
-  const { open: openPopout } = popout;
   const pageOf = usePageOf();
   const openCard = useCallback(
-    (userId: string, anchor: HTMLElement, side: "left" | "right") => {
+    (
+      userId: string,
+      anchor: HTMLElement,
+      side: "left" | "right" | "bottom",
+    ) => {
       const page = pageOf(userId);
       if (!page) return;
       const chapterId = page.kind === "outside" ? page.chapterId : undefined;
@@ -635,12 +663,14 @@ function OpenConversation({ channel, back }: ConversationProps) {
     (userId: string, anchor: HTMLElement) => openCard(userId, anchor, "right"),
     [openCard],
   );
-  // With one person at another chapter, the header names them: the row has
-  // who they are, so their card doesn't wait for the conversation's people.
+  // With one other person, the header names them, and their name opens their
+  // card. At another chapter the row has who they are, so their card doesn't
+  // wait for the conversation's people.
   const outside =
     isOutsideRow(channel) && channel.closed === null ? channel : null;
   const outsideId = outside?.person.user_id;
   const outsideChapterId = outside?.chapter.id;
+  const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   const openPerson =
     outsideId && outsideChapterId
       ? (anchor: HTMLElement) =>
@@ -650,7 +680,9 @@ function OpenConversation({ channel, back }: ConversationProps) {
             anchor,
             side: "bottom",
           })
-      : undefined;
+      : other && pageOf(other)
+        ? (anchor: HTMLElement) => openCard(other, anchor, "bottom")
+        : undefined;
   // A row of the member list opens it to the list's left, over the
   // conversation (Paul, 2026-12-17).
   const openMember = useCallback(
@@ -674,6 +706,7 @@ function OpenConversation({ channel, back }: ConversationProps) {
   const important = useImportantMessages(
     between ? null : channelId,
     chat.isLoading ? undefined : chat.messages,
+    { isOnScreen: () => inSight },
   );
   const kit = useMemo<RowKit>(
     () => ({
@@ -794,8 +827,8 @@ function OpenConversation({ channel, back }: ConversationProps) {
       readerIds,
       closePoll: (id, root) => closePoll(id, root),
       closeCard: (id, root, kind) => closeCardRow(id, root, kind),
-      scheduleFindTime,
-      openForm,
+      scheduleFindTime: scheduleInThread,
+      openForm: openFormInThread,
       forward: startForward,
       mentions,
       extrasFor,
@@ -834,43 +867,21 @@ function OpenConversation({ channel, back }: ConversationProps) {
       readerIds,
       closePoll,
       closeCardRow,
-      scheduleFindTime,
-      openForm,
+      scheduleInThread,
+      openFormInThread,
       mentions,
     ],
   );
 
   const heading = direct ? title : `# ${title}`;
-  const sidePane = side ? (
-    <ConversationSide
-      side={side}
-      panes={panes}
-      channel={channel}
-      title={title}
-      heading={heading}
-      direct={direct}
-      viewerId={viewerId}
-      permissions={permissions}
-      canManage={canManage}
-      isAuditLog={isAuditLog}
-      chat={chat}
-      tools={threadTools}
-      meeting={meeting}
-      seeded={seeded}
-      editingCard={cardFormOpen ? waitingCard : null}
-      stageCard={setWaitingCard}
-      onGo={goTo}
-      onOpenMember={openMember}
-      openMemberId={
-        popout.target?.side === "left" ? popout.target.userId : null
-      }
-    />
-  ) : null;
-  // Narrow, the pane beside takes the middle and the conversation waits
-  // hidden under it, so going back finds the timeline where it was.
-  const covered =
-    panes.narrow && side !== null && !(side.kind === "meeting" && !meeting);
-
+  // What it opened beside itself last is what Escape leaves.
+  const frame = usePaneFrame();
+  const edgeClass = useSidePaneEdge();
+  const escapesSide = panes.top && !meetingOver;
+  const ownFrame = useMemo(
+    () => (frame && escapesSide ? { ...frame, top: false } : frame),
+    [frame, escapesSide],
+  );
   // Who is typing, under the last message (or the empty line), less anyone
   // the viewer blocked. A one-to-one conversation's header already names
   // the typist, so its row shows the face and dots alone. Between chapters
@@ -889,251 +900,295 @@ function OpenConversation({ channel, back }: ConversationProps) {
     // Around the timeline and the thread or pinned list beside it, so every
     // row reads its `@` words against the same names (#7602).
     <MentionChipTargetsContext.Provider value={mentionTargets}>
-      <Pane ref={pane} aria-label={title} hidden={covered}>
-        <ConversationHeader
+      <PaneFrameContext value={ownFrame}>
+        <Pane ref={pane} aria-label={title} hidden={covered}>
+          <ConversationHeader
+            channel={channel}
+            title={title}
+            heading={heading}
+            direct={direct}
+            viewerId={viewerId}
+            back={back}
+            memberCount={memberCount}
+            meeting={meeting}
+            entries={headerEntries}
+            panes={panes}
+            onOpenPerson={openPerson}
+          />
+          <BlockListLine
+            status={blockList.status}
+            heldCount={thread.heldCount}
+            onRetry={blockList.retry}
+            isRetrying={blockList.isRetrying}
+            isPaused={blockList.isPaused}
+          />
+          <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+          <ImportantLine
+            strip={important}
+            hidden={jumping.notice !== null}
+            nameFor={nameFor}
+            onJump={(messageId) => {
+              important.markSeen([messageId]);
+              goTo(messageId);
+            }}
+          />
+          {/* The channel's background behind its messages (#3973); the
+            stage above it is positioned, so it paints over the background. */}
+          <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+            <ChatBackground background={background} />
+            <OnBackground.Provider value={background !== null}>
+              <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+                {chat.loadError && chat.messages.length === 0 ? (
+                  <div
+                    className={cn(
+                      "fr:flex fr:flex-1 fr:items-center fr:justify-center",
+                      edgeClass,
+                    )}
+                  >
+                    <ErrorCard
+                      title={CHANNEL_VIEW_WORDS.failed}
+                      error={chat.loadError}
+                      onRetry={() =>
+                        void queryClient.refetchQueries({
+                          queryKey: chatMessagesKey(channelId),
+                        })
+                      }
+                    />
+                  </div>
+                ) : peopleComing ||
+                  (chat.isLoading && chat.messages.length === 0) ||
+                  (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
+                  <ConversationSkeleton
+                    density={density}
+                    side={frame?.spot === "side"}
+                  />
+                ) : rows.length === 0 && thread.heldCount === 0 ? (
+                  <div
+                    className={cn(
+                      "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:pb-4",
+                      edgeClass,
+                    )}
+                  >
+                    <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
+                    {/* Someone writing the first message still shows. */}
+                    {typing}
+                  </div>
+                ) : (
+                  <TaskBesideContext value={panes.openSuggestedTask}>
+                    <Timeline
+                      channelId={channelId}
+                      name={title}
+                      rows={rows}
+                      heldCount={
+                        blockListNotice(blockList.status, thread.heldCount)
+                          ? 0
+                          : thread.heldCount
+                      }
+                      kit={kit}
+                      receipt={receipt}
+                      albumOffer={albumOffer}
+                      addingAgendaId={addingFrom}
+                      mark={mark}
+                      onMarkRead={markRead}
+                      inFront={inSight}
+                      hasOlder={chat.hasOlder}
+                      olderFillsIn={olderFillsIn(
+                        chat.hasOlder,
+                        chat.messages.length,
+                      )}
+                      // A window whose read messages were all deleted since still holds
+                      // the cursor: the "New" line never pages history for it (today's
+                      // guard). Scrolling up still pages on.
+                      olderMayHoldCursor={
+                        chat.hasOlder &&
+                        !loadedReachesCursor(chat.messages, mark)
+                      }
+                      isLoadingOlder={chat.isLoadingOlder}
+                      olderError={Boolean(chat.olderError)}
+                      loadOlder={() => void chat.loadOlder()}
+                      follow={follow}
+                      landing={jumping.landing}
+                      jumping={jumping.active}
+                      endJump={jumping.dismiss}
+                      movedIn={movedIn}
+                      askPost={channelAsk && !between ? askPostStage : null}
+                      onVisibleMessages={important.reportVisible}
+                      dayHidden={
+                        jumping.notice !== null ||
+                        (important.total > 0 && important.next !== null)
+                      }
+                      footer={typing}
+                      checks={checks}
+                    />
+                  </TaskBesideContext>
+                )}
+              </div>
+            </OnBackground.Provider>
+          </div>
+          {direct || between ? null : <SignedInCard />}
+          {isAuditLog || between ? null : (
+            <ScheduledLine channelId={channelId} />
+          )}
+          {canPost ? (
+            <Composer
+              placeholder={
+                direct
+                  ? COMPOSER_WORDS.personPlaceholder(title)
+                  : COMPOSER_WORDS.channelPlaceholder(title)
+              }
+              draft={chat.draft}
+              onDraftChange={chat.setDraft}
+              target={composerTarget}
+              onCancelTarget={waits.cancel}
+              card={{
+                editing: cardFormOpen,
+                warn: waiting.warn,
+                onEdit: () => {
+                  if (!waitingCard) return;
+                  const kind = waitingCard.kind;
+                  if (!waitingCard.made) {
+                    openSentItem(waitingCard);
+                    return;
+                  }
+                  if (kind === "poll" || kind === "event" || kind === "task") {
+                    panes.openPane(kind);
+                  }
+                },
+                onRemove: () => {
+                  if (cardFormOpen) panes.close();
+                  setWaitingCard(null);
+                },
+                onSend: waiting.send,
+                // A GIF from the plus waits as a card, to go with words.
+                onStageGif: textOnly
+                  ? undefined
+                  : (gif) => setWaitingCard(gifComposerCard(gif)),
+              }}
+              ask={composerAsk}
+              askPost={waits.askPost}
+              onTyping={chat.emitTyping}
+              sendsAhead
+              offline={isOffline}
+              onSend={(text, _ready, mentionPicks, rolePicks) => {
+                // Refused before it becomes a row (signed out): the send says
+                // so, and everything stays in the box, the reply included.
+                const reply = viewerId ? takeReply() : null;
+                const box = textOnly ? null : boxOf(channelId);
+                let sentAs = "";
+                const sent = checks
+                  .send((clientMessageId) => {
+                    sentAs = clientMessageId;
+                    return send(text, {
+                      replyToId: reply?.messageId,
+                      box,
+                      mentionPicks,
+                      rolePicks,
+                      clientMessageId,
+                    });
+                  })
+                  .then(
+                    () => ({ queued: true }) as const,
+                    (error: unknown) => {
+                      errorToast({
+                        line: failureLine(error, COMPOSER_WORDS.sendFailed),
+                        track: "conversation: send refused",
+                      });
+                      return {
+                        queued: false,
+                        giveBack: () => {
+                          if (reply) giveBack(reply);
+                          if (box) sendingFiles.giveBack(sentAs, box);
+                        },
+                        letGo: () => sendingFiles.letGo(sentAs),
+                      } as const;
+                    },
+                  );
+                return viewerId ? sent : false;
+              }}
+              // Before they write back only text goes: the plus has nothing to
+              // add, and a file pasted or dropped isn't taken.
+              uploadTo={textOnly ? null : channelId}
+              dropZone={textOnly ? undefined : pane}
+              // A GIF goes as its own message, a reply when one is staged.
+              onSendGif={
+                textOnly
+                  ? undefined
+                  : (gif) => {
+                      const reply = viewerId ? takeReply() : null;
+                      followSend();
+                      void checks
+                        .send((clientMessageId) =>
+                          chat.sendGif(gif, {
+                            replyToId: reply?.messageId ?? null,
+                            clientMessageId,
+                          }),
+                        )
+                        .catch((error: unknown) => {
+                          errorToast({
+                            line: failureLine(error, COMPOSER_WORDS.gifFailed),
+                            track: "conversation: GIF refused",
+                          });
+                          if (reply) giveBack(reply);
+                        });
+                    }
+              }
+              onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
+                chat.edit(messageId, text, null, mentionPicks, rolePicks)
+              }
+              // A failure rejects: the composer keeps what waits and the
+              // note, and says why under the field. The message leaving the box is all a
+              // screen reader would otherwise get.
+              onForward={async (messageId, note, mentionPicks) => {
+                await pass.forward(messageId, note, mentionPicks);
+                followSend();
+                toast({ line: FORWARD_DONE_ANNOUNCEMENT });
+              }}
+              // A forward, or a task, event or shared card, has no outbox to
+              // wait in.
+              hold={
+                isOffline && target?.kind === "forward"
+                  ? COMPOSER_WORDS.forwardOffline
+                  : waiting.hold
+              }
+              create={textOnly ? undefined : create}
+              mentions={mentions}
+              draftPicks={chat.draftPicks}
+              onDraftPicksChange={chat.setDraftPicks}
+              sendLater={between ? null : sendLater}
+              slash={between ? null : slash}
+            />
+          ) : held ? (
+            <ComposerHeld hold={held} />
+          ) : closedLine ? (
+            <ComposerClosed line={closedLine} />
+          ) : null}
+        </Pane>
+      </PaneFrameContext>
+      {panes.drawn.map((drawn) => (
+        <ConversationSide
+          key={`${drawn.pane.kind}:${drawn.pane.kind === "thread" ? drawn.pane.rootId : ""}`}
+          drawn={drawn}
+          panes={panes}
           channel={channel}
           title={title}
           heading={heading}
           direct={direct}
           viewerId={viewerId}
-          back={back}
-          memberCount={memberCount}
+          permissions={permissions}
+          canManage={canManage}
+          isAuditLog={isAuditLog}
+          chat={chat}
+          tools={threadTools}
           meeting={meeting}
-          entries={headerEntries}
-          panes={panes}
-          onOpenPerson={openPerson}
+          seeded={seeded}
+          editingCard={cardFormOpen ? waitingCard : null}
+          stageCard={setWaitingCard}
+          onPosting={followSend}
+          onGo={goTo}
+          onOpenMember={openMember}
+          openMemberId={openCardOn?.side === "left" ? openCardOn.userId : null}
         />
-        <BlockListLine
-          status={blockList.status}
-          heldCount={thread.heldCount}
-          onRetry={blockList.retry}
-          isRetrying={blockList.isRetrying}
-          isPaused={blockList.isPaused}
-        />
-        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
-        <ImportantLine
-          strip={important}
-          hidden={jumping.notice !== null}
-          nameFor={nameFor}
-          onJump={(messageId) => {
-            important.markSeen([messageId]);
-            goTo(messageId);
-          }}
-        />
-        {/* The channel's background behind its messages (#3973); the
-            stage above it is positioned, so it paints over the background. */}
-        <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
-          <ChatBackground background={background} />
-          <OnBackground.Provider value={background !== null}>
-            <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
-              {chat.loadError && chat.messages.length === 0 ? (
-                <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
-                  <ErrorCard
-                    title={CHANNEL_VIEW_WORDS.failed}
-                    error={chat.loadError}
-                    onRetry={() =>
-                      void queryClient.refetchQueries({
-                        queryKey: chatMessagesKey(channelId),
-                      })
-                    }
-                  />
-                </div>
-              ) : peopleComing ||
-                (chat.isLoading && chat.messages.length === 0) ||
-                (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-                <ConversationSkeleton density={density} />
-              ) : rows.length === 0 && thread.heldCount === 0 ? (
-                <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:px-pane-pad fr:pb-4">
-                  <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
-                  {/* Someone writing the first message still shows. */}
-                  {typing}
-                </div>
-              ) : (
-                <Timeline
-                  channelId={channelId}
-                  name={title}
-                  rows={rows}
-                  heldCount={
-                    blockListNotice(blockList.status, thread.heldCount)
-                      ? 0
-                      : thread.heldCount
-                  }
-                  kit={kit}
-                  receipt={receipt}
-                  albumOffer={albumOffer}
-                  addingAgendaId={addingFrom}
-                  mark={mark}
-                  onMarkRead={markRead}
-                  hasOlder={chat.hasOlder}
-                  olderFillsIn={olderFillsIn(
-                    chat.hasOlder,
-                    chat.messages.length,
-                  )}
-                  // A window whose read messages were all deleted since still holds
-                  // the cursor: the "New" line never pages history for it (today's
-                  // guard). Scrolling up still pages on.
-                  olderMayHoldCursor={
-                    chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-                  }
-                  isLoadingOlder={chat.isLoadingOlder}
-                  olderError={Boolean(chat.olderError)}
-                  loadOlder={() => void chat.loadOlder()}
-                  follow={follow}
-                  landing={jumping.landing}
-                  jumping={jumping.active}
-                  endJump={jumping.dismiss}
-                  movedIn={movedIn}
-                  askPost={channelAsk && !between ? askPostStage : null}
-                  onVisibleMessages={important.reportVisible}
-                  dayHidden={
-                    jumping.notice !== null ||
-                    (important.total > 0 && important.next !== null)
-                  }
-                  footer={typing}
-                  checks={checks}
-                />
-              )}
-            </div>
-          </OnBackground.Provider>
-        </div>
-        {direct || between ? null : <SignedInCard />}
-        {isAuditLog || between ? null : <ScheduledLine channelId={channelId} />}
-        {canPost ? (
-          <Composer
-            placeholder={
-              direct
-                ? COMPOSER_WORDS.personPlaceholder(title)
-                : COMPOSER_WORDS.channelPlaceholder(title)
-            }
-            draft={chat.draft}
-            onDraftChange={chat.setDraft}
-            target={composerTarget}
-            onCancelTarget={waits.cancel}
-            card={{
-              editing: cardFormOpen,
-              warn: waiting.warn,
-              onEdit: () => {
-                if (!waitingCard) return;
-                const kind = waitingCard.kind;
-                if (!waitingCard.made) {
-                  openSentItem(waitingCard);
-                  return;
-                }
-                if (kind === "poll" || kind === "event" || kind === "task") {
-                  panes.openPane(kind);
-                }
-              },
-              onRemove: () => {
-                if (cardFormOpen) panes.close();
-                setWaitingCard(null);
-              },
-              onSend: waiting.send,
-              // A GIF from the plus waits as a card, to go with words.
-              onStageGif: textOnly
-                ? undefined
-                : (gif) => setWaitingCard(gifComposerCard(gif)),
-            }}
-            ask={composerAsk}
-            askPost={waits.askPost}
-            onTyping={chat.emitTyping}
-            sendsAhead
-            offline={isOffline}
-            onSend={(text, _ready, mentionPicks, rolePicks) => {
-              // Refused before it becomes a row (signed out): the send says
-              // so, and everything stays in the box, the reply included.
-              const reply = viewerId ? takeReply() : null;
-              const box = textOnly ? null : boxOf(channelId);
-              let sentAs = "";
-              const sent = checks
-                .send((clientMessageId) => {
-                  sentAs = clientMessageId;
-                  return send(text, {
-                    replyToId: reply?.messageId,
-                    box,
-                    mentionPicks,
-                    rolePicks,
-                    clientMessageId,
-                  });
-                })
-                .then(
-                  () => ({ queued: true }) as const,
-                  (error: unknown) => {
-                    errorToast({
-                      line: failureLine(error, COMPOSER_WORDS.sendFailed),
-                      track: "conversation: send refused",
-                    });
-                    return {
-                      queued: false,
-                      giveBack: () => {
-                        if (reply) giveBack(reply);
-                        if (box) sendingFiles.giveBack(sentAs, box);
-                      },
-                      letGo: () => sendingFiles.letGo(sentAs),
-                    } as const;
-                  },
-                );
-              return viewerId ? sent : false;
-            }}
-            // Before they write back only text goes: the plus has nothing to
-            // add, and a file pasted or dropped isn't taken.
-            uploadTo={textOnly ? null : channelId}
-            dropZone={textOnly ? undefined : pane}
-            // A GIF goes as its own message, a reply when one is staged.
-            onSendGif={
-              textOnly
-                ? undefined
-                : (gif) => {
-                    const reply = viewerId ? takeReply() : null;
-                    followSend();
-                    void checks
-                      .send((clientMessageId) =>
-                        chat.sendGif(gif, {
-                          replyToId: reply?.messageId ?? null,
-                          clientMessageId,
-                        }),
-                      )
-                      .catch((error: unknown) => {
-                        errorToast({
-                          line: failureLine(error, COMPOSER_WORDS.gifFailed),
-                          track: "conversation: GIF refused",
-                        });
-                        if (reply) giveBack(reply);
-                      });
-                  }
-            }
-            onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
-              chat.edit(messageId, text, null, mentionPicks, rolePicks)
-            }
-            // A failure rejects: the composer keeps what waits and the
-            // note, and says why under the field. The message leaving the box is all a
-            // screen reader would otherwise get.
-            onForward={async (messageId, note, mentionPicks) => {
-              await pass.forward(messageId, note, mentionPicks);
-              followSend();
-              toast({ line: FORWARD_DONE_ANNOUNCEMENT });
-            }}
-            // A forward, or a task, event or shared card, has no outbox to
-            // wait in.
-            hold={
-              isOffline && target?.kind === "forward"
-                ? COMPOSER_WORDS.forwardOffline
-                : waiting.hold
-            }
-            create={textOnly ? undefined : create}
-            mentions={mentions}
-            draftPicks={chat.draftPicks}
-            onDraftPicksChange={chat.setDraftPicks}
-            sendLater={between ? null : sendLater}
-            slash={between ? null : slash}
-          />
-        ) : held ? (
-          <ComposerHeld hold={held} />
-        ) : closedLine ? (
-          <ComposerClosed line={closedLine} />
-        ) : null}
-      </Pane>
-      {sidePane}
-      <MemberPopout target={popout.target} onClose={popout.close} />
+      ))}
       {menu.node}
       {waiting.invite ? <EventInviteDialog {...waiting.invite} /> : null}
       {extras.node}
