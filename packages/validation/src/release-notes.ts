@@ -67,6 +67,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Folder permissions can now decide who opens each folder in Google Drive.",
       "A role can keep its own email, so its Google Drive folders pass to the next officer.",
+      "Edits to posted minutes are still there if you leave before saving.",
+    ],
+    web: [
+      "Files keep uploading when you open another page.",
+      "Minutes, files and events open beside the page you were on, and the back arrow returns you to it.",
     ],
     phone: [
       "On Android, a link to something in Frapp opens the app.",
