@@ -295,7 +295,8 @@ export function stagedUploads<Own>({
     /**
      * Stages what was picked and starts it going up. `since` is the era the
      * composer drew under: a pick that lands after everything was dropped (its
-     * member signed out while the library was still copying) is let go.
+     * member signed out while the library was still copying) is let go. Answers
+     * the keys of what it took, in order.
      */
     stage: (
       scope: string | null,
@@ -303,12 +304,12 @@ export function stagedUploads<Own>({
       since: number = era,
       /** The conversation it is in, when it waits in a message already sent. */
       lane: string = scope ?? "",
-    ): void => {
+    ): string[] => {
       if (!scope || since !== era) {
         for (const each of picked) each.cancel?.();
-        return;
+        return [];
       }
-      if (picked.length === 0) return;
+      if (picked.length === 0) return [];
       const added = picked.map(({ upload, cancel, ended, ...own }) => ({
         row: {
           ...own,
@@ -321,6 +322,14 @@ export function stagedUploads<Own>({
       for (const { row, job } of added) {
         if (row.status === "uploading") start(row.key, job);
         else if (row.status === "failed") jobs.set(row.key, job);
+      }
+      return added.map(({ row }) => row.key);
+    },
+
+    /** Adds what draws a file, once it is known, wherever the file is now. */
+    draw: (key: string, now: Partial<Own>): void => {
+      for (const [scope, rows] of waiting) {
+        if (rows.some((row) => row.key === key)) return patch(scope, key, now);
       }
     },
 

@@ -1984,6 +1984,7 @@ describe("the phone's composer against the shared composer states", () => {
       gif: input.adds.gif
         ? { provider: "KLIPY", send: vi.fn(), off: null }
         : null,
+      sendsAhead: input.sendsAhead,
     });
     const make = () => (
       <FrappUi>

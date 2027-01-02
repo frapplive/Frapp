@@ -173,23 +173,28 @@ function draw(
     readerIds: null,
     ...overrides,
   };
-  render(
+  const tree = (message: ChatMessage) => (
     <VirtuosoMockContext.Provider
       value={{ viewportHeight: 288, itemHeight: 32 }}
     >
       <div role="list">
         <MessageRow
-          message={entry}
+          message={message}
           startsRun
           tombstone={false}
           kit={kit}
           {...rowProps}
         />
       </div>
-    </VirtuosoMockContext.Provider>,
+    </VirtuosoMockContext.Provider>
   );
+  const { rerender } = render(tree(entry));
   if (pointed) pointAtRows();
-  return { toggleReaction };
+  return {
+    toggleReaction,
+    /** The same row, as the message now is. */
+    become: (next: ChatMessage) => rerender(tree(next)),
+  };
 }
 
 function quickButtons(): string[] {
@@ -649,6 +654,24 @@ describe("a message whose files are still going up (#9543)", () => {
     draw({ ...going, content: "" });
     fireEvent.contextMenu(document.querySelector("[data-message-id]")!);
     expect(rows()).toEqual([MESSAGE_MENU_WORDS.delete]);
+  });
+
+  it("closes what was open once the files are in, and stays closed", async () => {
+    const user = userEvent.setup();
+    const { become } = draw(going);
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
+    );
+    expect(rows()).toHaveLength(2);
+    const up = { ...going, _uploading: undefined };
+    become(up);
+    expect(screen.queryByRole("menu")).toBeNull();
+    become({ ...up, _status: "confirmed" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    // Nothing holds the row as though its menu were open.
+    expect(document.querySelector("[data-message-id]")).not.toHaveClass(
+      "ui-message-frame-row--fill-held",
+    );
   });
 
   it("has neither on a message that is only on its way", () => {

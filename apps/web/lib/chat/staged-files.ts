@@ -3,7 +3,6 @@ import {
   type StagedUpload,
   stagedUploads,
 } from "@repo/chat-core/staged-uploads";
-import { useChapterStore } from "@/lib/stores/chapter-store";
 
 /** What web keeps of a file itself, to draw it before the server has it. */
 export type FileOwn = {
@@ -14,6 +13,9 @@ export type FileOwn = {
   previewUrl: string | null;
   /** A video's length in whole seconds, once it is prepared. */
   seconds?: number | null;
+  /** What the picture measures, once it is read. */
+  width?: number;
+  height?: number;
 };
 
 /** A photo, video or file waiting in the message box (#8179), or sent ahead. */
@@ -26,9 +28,9 @@ export type StagedFile = StagedUpload & FileOwn;
  * for it. Taking one out stops its upload, and whatever that upload still
  * answers is forgotten.
  *
- * They belong to the member and the chapter they were picked in, and go with
- * either: the chapter's below, the member's as they sign out
- * (`lib/auth/session.ts`) or another takes over the tab (`frapp-root.tsx`).
+ * They belong to the member who picked them, and go as they sign out
+ * (`lib/auth/session.ts`) or another takes over the tab (`frapp-root.tsx`). A
+ * sent message's go with its chapter too (`sending-files.ts`).
  */
 export const stagedFiles = stagedUploads<FileOwn>({
   net: browserNetworkState,
@@ -48,12 +50,3 @@ export function boxOf(
   if (!channelId) return null;
   return threadRootId ? `${channelId}|${threadRootId}` : channelId;
 }
-
-useChapterStore.subscribe((now, before) => {
-  if (
-    before.activeChapterId &&
-    now.activeChapterId !== before.activeChapterId
-  ) {
-    stagedFiles.dropAll();
-  }
-});

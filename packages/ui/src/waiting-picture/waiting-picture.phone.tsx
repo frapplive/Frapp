@@ -130,7 +130,7 @@ function UploadTile({
           </View>
         )}
         <UploadCover {...drawn.cover} />
-        {upload.length ? (
+        {upload.length && !drawn.cover.shows ? (
           <PictureMark says="length" words={upload.length} />
         ) : null}
       </Pressable>

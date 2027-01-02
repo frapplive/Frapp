@@ -1346,6 +1346,30 @@ describe("files and photos in a thread's reply", () => {
     );
   });
 
+  it("covers a file with no ring while it waits for a connection (#9543)", async () => {
+    uploads.put.mockImplementation(() => new Promise<void>(() => undefined));
+    const view = pane({ rootId: "root-wait" });
+    fireEvent.drop(
+      screen.getByRole("region", { name: SIDE_PANE_WORDS.thread }),
+      {
+        dataTransfer: {
+          types: ["Files"],
+          files: [new File(["p"], "wait.png", { type: "image/png" })],
+        },
+      },
+    );
+    expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+    view.unmount();
+    network.isOffline = true;
+    pane({ rootId: "root-wait" });
+    expect(
+      screen.getByRole("button", {
+        name: COMPOSER_WORDS.removeFile("wait.png"),
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
   it("keeps staged files isolated between different threads in the same channel", async () => {
     const user = userEvent.setup();
     const view = pane({ rootId: "root-a" });

@@ -74,7 +74,7 @@ export function RowFiles({
           onRead={files.onRead}
           onOpenPhoto={files.view}
           onHoldFile={menu.holdFile}
-          onRetry={() => kit.retry(message)}
+          onRetry={message._final ? undefined : () => kit.retry(message)}
         />
       ) : null}
       {files.gif ? (

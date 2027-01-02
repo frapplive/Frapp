@@ -70,6 +70,22 @@ describe("stagedUploads (#8742)", () => {
     expect(staged.rowsIn(ONE)).toBe(staged.rowsIn(null));
   });
 
+  it("answers the keys it took, and adds to a file wherever it has gone since", () => {
+    const keys = staged.stage(ONE, [file("a").picked, file("b").picked]);
+    expect(keys).toEqual([keyOf("a"), keyOf("b")]);
+    staged.move(ONE, TWO);
+    staged.draw(keys[1]!, { poster: "late" });
+    expect(staged.rowsIn(TWO)).toMatchObject([
+      { name: "a" },
+      { name: "b", poster: "late" },
+    ]);
+    expect(staged.rowsIn(TWO)[0]).not.toHaveProperty("poster");
+    staged.drop(staged.take(TWO));
+    staged.draw(keys[0]!, { poster: "late" });
+    expect(staged.rowsIn(TWO)).toEqual([]);
+    expect(staged.stage(null, [file("c").picked])).toEqual([]);
+  });
+
   it("stops telling a listener that left", () => {
     const heard = vi.fn();
     staged.subscribe(heard)();

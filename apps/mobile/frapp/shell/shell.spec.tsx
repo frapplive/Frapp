@@ -357,7 +357,7 @@ describe("the phone's shell and a chat photo that fails (#8182)", () => {
       );
     });
     await act(() =>
-      failingOnline(async () =>
+      failingOnline(async () => {
         stagePhotos(
           "member-a|general",
           [
@@ -371,8 +371,8 @@ describe("the phone's shell and a chat photo that fails (#8182)", () => {
             },
           ],
           stagedPhotosEra(),
-        ),
-      ),
+        );
+      }),
     );
     expect(JSON.stringify(state.toast.mock.calls)).toContain(
       COMPOSER_WORDS.photosFailed(1),

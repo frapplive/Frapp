@@ -27,8 +27,7 @@ import type {
 } from "./adapters";
 
 /** What a message reads once no page has its files any more. */
-export const OUTBOX_FILES_GONE_COPY =
-  "Not sent. Its files didn't finish uploading.";
+export const OUTBOX_FILES_GONE_COPY = "Not sent. The upload didn't finish.";
 
 /**
  * What the device wouldn't save: a message it has no copy of, a change to one

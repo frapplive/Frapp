@@ -2861,6 +2861,29 @@ describe("a channel on the phone", () => {
       expect(state.chat.remove).not.toHaveBeenCalled();
     });
 
+    it("closes that menu once the photos are in, and never turns it into another (#9543)", async () => {
+      const shown = state.chat.messages as ChatMessage[];
+      const become = (entry: Partial<ChatMessage>) => {
+        state.chat = {
+          ...state.chat,
+          messages: [
+            ...shown,
+            message("u2", "From the lake", "2026-12-04T18:06:00Z", entry),
+          ],
+        };
+      };
+      become({ _status: "pending", _uploading: true });
+      await draw();
+      await holdOn("From the lake");
+      expect(rows()).toHaveLength(2);
+      become({ _status: "pending" });
+      await act(async () => state.rerender());
+      expect(rows()).toEqual([]);
+      become({ _status: "confirmed" });
+      await act(async () => state.rerender());
+      expect(rows()).toEqual([]);
+    });
+
     it("gives a moderator Pin and Delete on their own", async () => {
       state.permissions = ["channels:manage"];
       await draw();

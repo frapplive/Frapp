@@ -207,6 +207,8 @@ export function useStagedFiles(
               draw({
                 previewUrl: made.poster ? objectUrl(made.poster) : null,
                 seconds: made.seconds,
+                width: made.width,
+                height: made.height,
               });
             }
             return uploadChatVideo({
@@ -275,7 +277,10 @@ export function useStagedFiles(
       if (asking > 0) {
         links = chatPickLinks(asking, channelId, forThread, mintAll);
       }
-      stagedFiles.stage(scope, taken);
+      const keys = stagedFiles.stage(scope, taken);
+      taken.forEach(({ previewUrl }, index) => {
+        if (previewUrl) void measure(keys[index]!, previewUrl);
+      });
       // Everything left out is said, in one line: a refusal, and the files
       // past the limit, which a refusal in the same pick would otherwise hide.
       const said = [
@@ -346,6 +351,20 @@ export function useStagedFiles(
 
 /** Takes one file out of the message, letting its preview go. */
 const remove = (key: string): void => stagedFiles.remove([key]);
+
+/** Keeps what a picture measures, so a lone one is drawn at its own shape. */
+async function measure(key: string, src: string): Promise<void> {
+  const image = new Image();
+  image.src = src;
+  try {
+    await image.decode();
+  } catch {
+    // The browser can't draw it: it stays a square.
+    return;
+  }
+  const { naturalWidth: width, naturalHeight: height } = image;
+  stagedFiles.draw(key, { width, height });
+}
 
 function objectUrl(file: Blob): string | null {
   if (typeof URL.createObjectURL !== "function") return null;

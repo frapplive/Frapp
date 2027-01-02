@@ -26,8 +26,12 @@ const CHANNELS = [
 
 /** The notice, listening to a store the test fails messages in. */
 function listening() {
-  const hearers = new Set<(notice: FilesFailedNotice) => void>();
-  const say = vi.fn();
+  const hearers = new Set<(notice: FilesFailedNotice) => (() => void) | void>();
+  let shown = 0;
+  const say = vi.fn<(said: { line: string; retry?: () => void }) => number>(
+    () => ++shown,
+  );
+  const dismiss = vi.fn();
   const view = renderHook(() =>
     useNotSentNotice(
       {
@@ -36,15 +40,21 @@ function listening() {
           return () => void hearers.delete(hear);
         },
       },
-      say,
+      { say, dismiss },
     ),
   );
   return {
     ...view,
     say,
+    dismiss,
     hearers,
-    fail: (channelId: string, retry: (() => void) | null = () => {}) =>
-      hearers.forEach((hear) => hear({ channelId, clientId: "c1", retry })),
+    /** Fails one, and answers what takes back all that was said of it. */
+    fail: (channelId: string, retry: (() => void) | null = () => {}) => {
+      const over = [...hearers].map((hear) =>
+        hear({ channelId, clientId: "c1", retry }),
+      );
+      return () => over.forEach((end) => end?.());
+    },
   };
 }
 
@@ -61,8 +71,27 @@ describe("a message whose files didn't go up, said away from its conversation (#
       MESSAGE_WORDS.notSentIn("#general"),
       MESSAGE_WORDS.notSentTo("Jordan Ellis"),
     ]);
-    say.mock.calls[0]![0].retry();
+    say.mock.calls[0]![0].retry!();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes once the message is tried again or is gone, and no other goes with it", () => {
+    const { dismiss, fail } = listening();
+    const over = fail("general");
+    fail("dm");
+    expect(dismiss).not.toHaveBeenCalled();
+    over();
+    expect(dismiss.mock.calls).toEqual([[1]]);
+  });
+
+  it("goes as its conversation opens, where the message says it", () => {
+    const { dismiss, fail } = listening();
+    const over = fail("general");
+    fail("dm");
+    claimViewedChannel("general")();
+    expect(dismiss.mock.calls).toEqual([[1]]);
+    over();
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it("offers no other try when none can work", () => {

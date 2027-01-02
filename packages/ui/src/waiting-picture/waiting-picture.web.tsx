@@ -95,7 +95,7 @@ function UploadTile({
           retrySays={drawn.retrySays}
           onRetry={onRetry}
         />
-        {upload.length ? (
+        {upload.length && !drawn.cover.shows ? (
           <PictureMark says="length" words={upload.length} />
         ) : null}
       </span>

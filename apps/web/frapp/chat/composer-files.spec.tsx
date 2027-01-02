@@ -824,7 +824,7 @@ describe("photos waiting in the box", () => {
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
-  it("stages a picked .mov with its poster, 0:42 length chip, progress ring, and Send waiting until uploaded", async () => {
+  it("stages a picked .mov with its poster and a progress ring, then its 0:42 length, with Send waiting until uploaded", async () => {
     let reportProgress: ((sent: number, total: number) => void) | undefined;
     let land: ((att: unknown) => void) | undefined;
     mocks.prepareChatVideo.mockResolvedValue({
@@ -854,7 +854,8 @@ describe("photos waiting in the box", () => {
       name: COMPOSER_WORDS.uploading("rush.mov"),
     });
     expect(waiting).toBeInTheDocument();
-    expect(screen.getByText("0:42")).toBeInTheDocument();
+    // Its length would lie over the ring, so it shows once the video is in.
+    expect(screen.queryByText("0:42")).not.toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
 
     act(() => reportProgress?.(500, 1000));

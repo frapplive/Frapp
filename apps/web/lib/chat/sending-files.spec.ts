@@ -95,8 +95,9 @@ describe("leaving while a sent message's files go up (#9543)", () => {
 });
 
 describe("another chapter (#9543)", () => {
-  it("stops the last one's uploads, in the box and in a message, and lets their messages go", async () => {
+  it("stops what the last one's messages were sending, and keeps what is only in a box", async () => {
     const [going] = await sendAhead("m1", "a.png");
+    const [waiting] = pickInto("c2", png("later.png"));
     useChapterStore.getState().setActiveChapterId("chapter-2");
     await heard();
     expect(going!.cancel).toHaveBeenCalledOnce();
@@ -104,6 +105,10 @@ describe("another chapter (#9543)", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:a.png");
     expect(outbox.letFilesGo).toHaveBeenCalledWith("m1");
     expect(asks()).toBe(false);
+    expect(waiting!.cancel).not.toHaveBeenCalled();
+    expect(stagedFiles.rowsIn("c2").map(({ filename }) => filename)).toEqual([
+      "later.png",
+    ]);
   });
 
   it("keeps them while the first chapter is only being read", async () => {

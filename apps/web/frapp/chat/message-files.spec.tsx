@@ -32,7 +32,7 @@ import { stagedFiles } from "@/lib/chat/staged-files";
 import { MessageAttachments } from "./message-files";
 import { FileDidntArrive } from "../ui/pdf-pieces";
 import { fileAt } from "./photo-viewer";
-import { pickInto } from "@/tests/picked-files";
+import { type PickedFile, pickInto } from "@/tests/picked-files";
 
 /**
  * A message's photos open in the photo viewer (R15Messages, "A photo opened
@@ -145,7 +145,7 @@ describe("the sender's own files", () => {
   } as unknown as ChatActionContext;
 
   /** Sends these while they are still going up. */
-  async function send(...picked: [name: string, type: string][]) {
+  async function send(...picked: PickedFile[]) {
     const files = pickInto("c1", ...picked);
     await sendingFiles.send(ctx, "c1", {
       channelId: "c1",
@@ -156,7 +156,10 @@ describe("the sender's own files", () => {
   }
   const show = (
     entry: ChatMessage,
-    { confirmed = false, onRetry = vi.fn() } = {},
+    {
+      confirmed = false,
+      onRetry = vi.fn(),
+    }: { confirmed?: boolean; onRetry?: () => void } = {},
   ) => (
     <MessageAttachments
       message={entry}
@@ -233,19 +236,26 @@ describe("the sender's own files", () => {
     ).toBeNull();
   });
 
-  it("keeps a lone picture's shape from the picture itself", async () => {
-    await send(["one.png", "image/png"]);
+  it("draws a lone picture at its own shape from the start", async () => {
+    await send(["one.png", "image/png", { width: 1600, height: 900 }]);
     const view = render(show({ ...going, attachment_count: 1 }));
-    const img = view.container.querySelector("img")!;
-    Object.defineProperties(img, {
-      naturalWidth: { value: 1600 },
-      naturalHeight: { value: 900 },
-    });
-    fireEvent.load(img);
     const tile = view.container
       .querySelector("img")!
       .closest<HTMLElement>("[style]");
     expect(tile?.style.aspectRatio).toBe("1.77778 / 1");
+  });
+
+  it("draws nothing for files that went with the tab they were picked in", () => {
+    const view = render(
+      show({
+        ...going,
+        attachment_count: 2,
+        _status: "failed",
+        _final: true,
+        _uploading: undefined,
+      }),
+    );
+    expect(view.container).toBeEmptyDOMElement();
   });
 
   it("still draws them once it is sent, and never fetches the photo back", async () => {

@@ -7,7 +7,7 @@ The old text is in Git history at `d12b766`.
 ## Sending Messages
 
 - A message is kept in the outbox before the network is touched, and stays there until the server has it or the member discards it.
-- A phone or browser with no storage left still sends. What it can't save is held in memory and lost when the app closes, so a message with no saved copy never waits: with no connection a new one is refused and goes back to the composer, and a try that fails shows as failed at once. One that waits for its files is the exception, because it says that it is on its way.
+- A phone or browser with no storage left still sends. What it can't save is held in memory and lost when the app closes, so a message with no saved copy never waits: with no connection a new one is refused and goes back to the composer, its files too, and a try that fails shows as failed at once. One whose files were already going up when the connection went is the exception, because it says that it is on its way.
 - A message that went back to the composer is never left in the outbox, or it could still go out after the member sends it again.
 - A device that can't save can't remove either. A message sent or discarded there is gone until the app closes. After that its saved copy is back: the server drops one it already has, but a discarded one may be sent.
 - A message in a conversation can be sent before its photos and files are up (#9543). It is drawn at once for its sender alone, with how far each has got, and nobody else has it until every one is in, or the others would see it with a picture missing. What a file waits on never holds the next message, which can arrive first. A thread's reply and a message sent later still wait in the box, because neither can be drawn as on its way.

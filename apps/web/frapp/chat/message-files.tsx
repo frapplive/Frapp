@@ -83,9 +83,12 @@ export function MessageAttachments({
     () => sendingFiles.filesOf(null),
   );
   if (!confirmed || query.isPending) {
-    return mine.length === message.attachment_count ? (
-      <FilesGoing files={mine} own={own} onRetry={onRetry} />
-    ) : (
+    if (mine.length === message.attachment_count) {
+      return <FilesGoing files={mine} own={own} onRetry={onRetry} />;
+    }
+    // The tab that had them closed, so no picture is coming.
+    if (message._final) return null;
+    return (
       <MessageFiles sending={message._status === "pending"}>
         <MessagePhotos own={own}>
           {Array.from(
@@ -210,10 +213,7 @@ function GoingPhoto({
   alone: boolean;
   upload: FileUpload;
 }) {
-  // Its shape is known from the picture itself before its upload says so.
-  const [drawn, setDrawn] = useState<{ width: number; height: number }>();
-  const width = file.attachment?.width ?? drawn?.width;
-  const height = file.attachment?.height ?? drawn?.height;
+  const { width, height } = file;
   return (
     <MessagePhoto
       name={file.filename}
@@ -221,9 +221,7 @@ function GoingPhoto({
       length={file.seconds != null ? formatTimer(file.seconds) : null}
       upload={upload}
     >
-      {file.previewUrl ? (
-        <Picture src={file.previewUrl} onShape={alone ? setDrawn : undefined} />
-      ) : null}
+      {file.previewUrl ? <Picture src={file.previewUrl} /> : null}
     </MessagePhoto>
   );
 }
@@ -264,28 +262,13 @@ function Photo({
   );
 }
 
-function Picture({
-  src,
-  onShape,
-}: {
-  src: string;
-  /** Told what it measures, once it is read. */
-  onShape?: (shape: { width: number; height: number }) => void;
-}) {
+function Picture({ src }: { src: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- this tab's own file, or a signed storage URL that expires within the hour; Next's optimiser would cache it past that.
     <img
       src={src}
       alt=""
       loading="lazy"
-      onLoad={
-        onShape &&
-        (({ currentTarget }) =>
-          onShape({
-            width: currentTarget.naturalWidth,
-            height: currentTarget.naturalHeight,
-          }))
-      }
       className="fr:block fr:size-full fr:object-cover"
     />
   );

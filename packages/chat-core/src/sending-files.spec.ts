@@ -80,7 +80,12 @@ function app(
     onHeld: vi.fn(),
   } as unknown as ChatActionContext & { onHeld: ReturnType<typeof vi.fn> };
   const failures: FilesFailedNotice[] = [];
-  sending.onFailed((notice) => failures.push(notice));
+  /** The messages whose failure is no longer so. */
+  const over: string[] = [];
+  sending.onFailed((notice) => {
+    failures.push(notice);
+    return () => void over.push(notice.clientId);
+  });
   return {
     ctx,
     disk,
@@ -90,6 +95,7 @@ function app(
     posts,
     track,
     failures,
+    over,
     go,
     stage: (...files: ReturnType<typeof file>[]) =>
       uploads.stage(
@@ -267,6 +273,7 @@ describe("a file that doesn't go up", () => {
     ]);
     // The second was still to go when the first went: it isn't a new failure.
     expect(here.failures).toHaveLength(1);
+    expect(here.over).toEqual(["m1"]);
     expect(here.message("m1")).toMatchObject({ _status: "pending" });
     expect(await here.row("m1")).toMatchObject({ status: "waiting" });
   });
@@ -282,6 +289,20 @@ describe("a file that doesn't go up", () => {
       _error: "Photos can be up to 25 MB.",
     });
     expect(here.failures).toMatchObject([{ channelId: CHAN, retry: null }]);
+    // However it is asked.
+    await here.sending.retry(here.ctx, await here.row("m1"));
+    expect(a.upload).toHaveBeenCalledTimes(1);
+    expect(here.message("m1")).toMatchObject({ _status: "failed" });
+    expect(here.over).toEqual([]);
+  });
+
+  it("is no longer so once the message is deleted", async () => {
+    const a = file("a");
+    here.stage(a);
+    await here.send("Look", "m1");
+    await a.settle(refused("Photos can be up to 25 MB."));
+    await here.sending.discard(here.ctx, await here.row("m1"));
+    expect(here.over).toEqual(["m1"]);
   });
 });
 
@@ -435,6 +456,27 @@ describe("after a restart", () => {
     here.stage(a);
     await here.send("Look", "m1");
     here.uploads.dropAll();
+    await a.settle(attached("a"));
+    expect(here.posts).toHaveLength(0);
+    expect(await here.row("m1")).toMatchObject({ status: "waiting" });
+  });
+
+  it("stops only what was sent when its chapter goes, not what waits in a box", async () => {
+    const [a, b, c] = [file("a"), file("b"), file("c")];
+    here.stage(a);
+    await here.send("Look", "m1");
+    here.stage(b);
+    await here.send("And", "m2");
+    await b.settle(refused("Photos can be up to 25 MB."));
+    here.stage(c);
+    here.sending.letAllGo();
+    expect(a.run().given[1].aborted).toBe(true);
+    expect(here.sending.filesOf("m1")).toEqual([]);
+    expect(here.sending.filesOf("m2")).toEqual([]);
+    expect(here.release).toHaveBeenCalledTimes(2);
+    expect(here.over).toEqual(["m2"]);
+    expect(c.run().given[1].aborted).toBe(false);
+    expect(here.uploads.rowsIn(BOX)).toMatchObject([{ name: "c" }]);
     await a.settle(attached("a"));
     expect(here.posts).toHaveLength(0);
     expect(await here.row("m1")).toMatchObject({ status: "waiting" });

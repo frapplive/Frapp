@@ -188,7 +188,7 @@ function kit(over: Partial<RowKit> = {}): RowKit {
 const sentWith = (
   ...photos: (Partial<NewStagedPhoto> & { uri?: string })[]
 ): Promise<void> =>
-  act(async () =>
+  act(async () => {
     stagePhotos(
       "sent:c1",
       photos.map(({ uri, ...photo }) => ({
@@ -197,8 +197,8 @@ const sentWith = (
         ...photo,
       })),
       stagedPhotosEra(),
-    ),
-  );
+    );
+  });
 const landed = (filename: string): NewStagedPhoto["ended"] => ({
   status: "attached",
   attachment: {

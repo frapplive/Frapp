@@ -35,7 +35,7 @@ import { type DropAction, dropNotice } from "@/lib/drop-notice";
  * A batch belongs to one account and one chapter, and ends with them: a
  * chapter switch or sign-out (the chapter store moving; every switch and
  * sign-out control asks first when something would be lost, through
- * `useConfirmDropBulkUploads`), or another account
+ * `useConfirmDropUploads`), or another account
  * signing in in this tab (`FrappProvider`, and `getBulkSession` itself). An
  * ended batch frees its documents, stops uploading, says once how many it
  * dropped (never which), and never warns or toasts again, so the next account
@@ -401,7 +401,7 @@ let watchingChapter = false;
  */
 export function getBulkSession(userId: string, chapterId: string): BulkSession {
   // A chapter change ends every batch the moment the store moves: the
-  // switcher and sign-out have already asked (`useConfirmDropBulkUploads`), and
+  // switcher and sign-out have already asked (`useConfirmDropUploads`), and
   // their reload mustn't stop on a second, browser leave prompt.
   if (!watchingChapter) {
     watchingChapter = true;

@@ -58,6 +58,8 @@ export function SendButton({
           // screen reader would read the reason twice.
           aria-describedby={why && !saying.open ? whyId : undefined}
           onPointerDown={saying.pressed}
+          // The caret stays in the box, ready for the next message.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (!ready) saying.say();
             onClick();

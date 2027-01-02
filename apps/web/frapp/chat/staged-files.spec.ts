@@ -482,6 +482,28 @@ describe("useStagedFiles, what leaves the box (#8742)", () => {
     expect(revoked).toHaveBeenLastCalledWith("blob:2");
   });
 
+  it("keeps what each picture measures, and a square for one the browser can't draw (#9543)", async () => {
+    previews();
+    mocks.uploadChatFile.mockResolvedValue(makeAttachment());
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        naturalWidth = 900;
+        naturalHeight = 1600;
+        decode = async () => {
+          if (this.src === "blob:2") throw new Error("not a picture");
+        };
+      },
+    );
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => result.current.add([photo("a.png"), photo("b.png")]));
+    await waitFor(() => expect(result.current.ready).toHaveLength(2));
+    vi.unstubAllGlobals();
+    expect(result.current.files[0]).toMatchObject({ width: 900, height: 1600 });
+    expect(result.current.files[1]!.width).toBeUndefined();
+  });
+
   it("puts nothing back over files staged since", async () => {
     const revoked = previews();
     mocks.uploadChatFile.mockResolvedValue(makeAttachment());

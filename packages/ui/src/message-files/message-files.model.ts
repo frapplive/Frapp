@@ -16,12 +16,12 @@ export type PictureEdges = { width: number; height: number };
  */
 export type FileUpload = UploadCoverProps & { onRetry?: () => void };
 
-/** The same, from the upload as it stands. */
+/** The same, from the upload as it stands. Without `onRetry`, no other try. */
 export const fileUpload = (
   upload: Upload & { retryable: boolean },
   { offline, onRetry }: { offline: boolean; onRetry?: () => void },
 ): FileUpload => ({
-  ...uploadCover(upload, { retries: upload.retryable, offline }),
+  ...uploadCover(upload, { retries: !!onRetry && upload.retryable, offline }),
   onRetry,
 });
 

@@ -66,6 +66,12 @@ export type FilesFailedNotice = {
   retry: (() => void) | null;
 };
 
+/**
+ * Hears a message fail. What it answers is run once that is no longer so: the
+ * message is tried again, or is gone.
+ */
+type HearsFailed = (notice: FilesFailedNotice) => (() => void) | void;
+
 /** A message waiting for its files, as this app runs it. */
 type Waiting = {
   ctx: ChatActionContext;
@@ -98,7 +104,9 @@ export function filesOnTheirWay<Own>(
   const waiting = new Map<string, Waiting>();
   /** The files of messages that have gone, to draw until the server's are read. */
   const drawn = new Map<string, readonly File[]>();
-  const onFailed = new Set<(notice: FilesFailedNotice) => void>();
+  const onFailed = new Set<HearsFailed>();
+  /** What takes back what was said of a message that failed. */
+  const said = new Map<string, (() => void)[]>();
 
   const filesOf = (clientId: string): readonly File[] =>
     uploads.rowsIn(scopeOf(clientId));
@@ -108,6 +116,11 @@ export function filesOnTheirWay<Own>(
   const forget = (clientId: string): void => {
     for (const file of drawn.get(clientId) ?? []) release?.(file);
     drawn.delete(clientId);
+  };
+  const takeBack = (clientId: string): void => {
+    const over = said.get(clientId) ?? [];
+    said.delete(clientId);
+    for (const end of over) end();
   };
   /** The message has gone: its files wait no more, and are still drawn. */
   const settle = (clientId: string): void => {
@@ -147,12 +160,16 @@ export function filesOnTheirWay<Own>(
       files: row.files?.length ?? 0,
       failed: failed.length,
     });
+    takeBack(row.clientId);
     const notice: FilesFailedNotice = {
       channelId: row.channelId,
       clientId: row.clientId,
       retry: refused ? null : () => void retry(ctx, row),
     };
-    for (const hear of [...onFailed]) hear(notice);
+    said.set(
+      row.clientId,
+      [...onFailed].flatMap((hear) => hear(notice) ?? []),
+    );
   };
 
   /** Moves a message on by what its files have come to. */
@@ -189,27 +206,33 @@ export function filesOnTheirWay<Own>(
     waiting.set(row.clientId, { ctx, row, saved, failed });
   };
 
-  uploads.subscribe((scope) => {
-    if (scope !== null) {
-      if (isSentScope(scope)) check(scope.slice(SENT.length));
-      return;
-    }
-    // Everything was dropped: these wait in their member's outbox.
-    for (const [clientId, { ctx }] of waiting) {
+  /** Lets every message's files go. Its words wait in its member's outbox. */
+  const letAllGo = (): void => {
+    const left = [...waiting];
+    waiting.clear();
+    for (const [clientId, { ctx }] of left) {
+      uploads.drop(uploads.take(scopeOf(clientId)));
       void ctx.outbox.letFilesGo(clientId);
     }
-    waiting.clear();
+    for (const clientId of [...said.keys()]) takeBack(clientId);
     for (const clientId of [...drawn.keys()]) forget(clientId);
+  };
+
+  uploads.subscribe((scope) => {
+    if (scope === null) letAllGo();
+    else if (isSentScope(scope)) check(scope.slice(SENT.length));
   });
 
   /**
    * Sends what failed up again. A message whose files are all up is the
-   * outbox's to retry.
+   * outbox's to retry, and one with a file that would be refused again has no
+   * other try.
    */
   async function retry(ctx: ChatActionContext, row: OutboxRow): Promise<void> {
     if (!row.files) return retryOutboxRow(ctx, row);
     const files = filesOf(row.clientId);
-    if (files.length !== row.files.length) return;
+    if (row.final || files.length !== row.files.length) return;
+    takeBack(row.clientId);
     const requeued = resumeHeldMessage(ctx, row);
     for (const { key, status } of files) {
       if (status === "failed") uploads.retry(key);
@@ -260,6 +283,8 @@ export function filesOnTheirWay<Own>(
     letGo: (clientId: string): void =>
       uploads.drop(uploads.take(scopeOf(clientId))),
 
+    letAllGo,
+
     retry,
 
     /**
@@ -270,6 +295,7 @@ export function filesOnTheirWay<Own>(
       const { clientId } = row;
       if (row.status === "waiting" && !waiting.has(clientId)) return;
       waiting.delete(clientId);
+      takeBack(clientId);
       uploads.drop(uploads.take(scopeOf(clientId)));
       forget(clientId);
       await discardOutboxRow(ctx, row);
@@ -315,7 +341,7 @@ export function filesOnTheirWay<Own>(
     },
 
     /** Hears each message that isn't sent because of its files. */
-    onFailed: (hear: (notice: FilesFailedNotice) => void): (() => void) => {
+    onFailed: (hear: HearsFailed): (() => void) => {
       onFailed.add(hear);
       return () => void onFailed.delete(hear);
     },

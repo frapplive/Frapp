@@ -8,6 +8,7 @@ import {
   isDangerRow,
   messageMenuRows,
   savePhotosLabel,
+  SENDING_MENU_ROWS,
   type MessageMenuRowId,
 } from "@repo/chat-core/message-menu";
 import {
@@ -334,24 +335,21 @@ export function sendingMenu(on: {
   copyText?: () => void;
   delete: () => void;
 }): MenuEntry[] {
-  const { copyText } = on;
-  return [
-    ...(copyText
-      ? [
-          {
-            label: MESSAGE_MENU_ROW_LABELS.copyText,
-            icon: "copy",
-            onSelect: copyText,
-          } satisfies MenuEntry,
-        ]
-      : []),
-    {
+  const entries = {
+    copyText: on.copyText && {
+      label: MESSAGE_MENU_ROW_LABELS.copyText,
+      icon: "copy",
+      onSelect: on.copyText,
+    },
+    delete: {
       label: MESSAGE_MENU_ROW_LABELS.delete,
       icon: "delete",
       onSelect: on.delete,
       danger: isDangerRow("delete"),
     },
-  ];
+  } satisfies Partial<Record<MessageMenuRowId, MenuEntry>>;
+  const { main, last } = SENDING_MENU_ROWS;
+  return [...main, ...last].flatMap((id) => entries[id] ?? []);
 }
 
 /**

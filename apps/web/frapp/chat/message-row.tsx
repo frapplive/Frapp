@@ -201,6 +201,9 @@ function SentMessageBody({
     (confirmed &&
       !message.is_deleted &&
       (kit.canReact || kit.canReply || kit.menuOf(message).length > 0));
+  // Its files landed while its menu was open: what that offered is no longer
+  // so, and it went with the toolbar.
+  if (menuOpen && !showToolbar) setMenuOpen(false);
   const held = menuOpen || picking || pickingMore;
   const agendaOffer =
     kit.agenda != null &&

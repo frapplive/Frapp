@@ -1,10 +1,22 @@
 import { filesOnTheirWay, isSentScope } from "@repo/chat-core/sending-files";
+import { useChapterStore } from "@/lib/stores/chapter-store";
 import { type DropAction, dropNotice } from "../drop-notice";
 import { type FileOwn, releaseFile, stagedFiles } from "./staged-files";
 
 /** The messages sent while their files were still going up (#9543). */
 export const sendingFiles = filesOnTheirWay<FileOwn>(stagedFiles, {
   release: releaseFile,
+});
+
+// A message goes out in the chapter it was written in, so leaving that stops
+// it. What waits in a message box is still there on the way back.
+useChapterStore.subscribe((now, before) => {
+  if (
+    before.activeChapterId &&
+    now.activeChapterId !== before.activeChapterId
+  ) {
+    sendingFiles.letAllGo();
+  }
 });
 
 /** The files a message still waits for: a browser loses them with the page. */
