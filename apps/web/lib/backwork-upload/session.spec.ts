@@ -86,6 +86,32 @@ describe("a Backwork upload", () => {
     );
   });
 
+  it("asks before the tab closes while files are being removed", async () => {
+    const listen = vi.spyOn(window, "addEventListener");
+    const stop = vi.spyOn(window, "removeEventListener");
+    const { batch } = open();
+    batch.adopt([
+      {
+        id: "d1",
+        storage_path: "chapters/c1/backwork/d1/a.pdf",
+        is_redacted: false,
+        created_at: "2027-01-01T00:00:00Z",
+        draft_fields: {},
+      },
+    ]);
+    const leaving = ["beforeunload", expect.any(Function)];
+    expect(listen).not.toHaveBeenCalledWith(...leaving);
+    batch.remove("draft-d1");
+    expect(listen).toHaveBeenCalledWith(...leaving);
+    // Nothing of theirs is lost by switching, so that doesn't ask.
+    expect(backworkDropNotice("switch")).toBeNull();
+    await vi.waitFor(() => expect(stop).toHaveBeenCalledWith(...leaving));
+    expect(post).toHaveBeenCalledWith(
+      "/v1/backwork/drafts/delete",
+      expect.objectContaining({ body: { ids: ["d1"] } }),
+    );
+  });
+
   it("ends with nothing lost without a word", () => {
     open();
     useChapterStore.setState({ activeChapterId: "c2" });

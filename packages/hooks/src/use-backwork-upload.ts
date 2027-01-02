@@ -78,9 +78,10 @@ export function useBackworkUpload<F extends BackworkFile>({
   );
   const drafts = useBackworkDrafts();
   const { data } = drafts;
+  const { putBack } = state;
   useEffect(() => {
     if (data) batch.adopt(data);
-  }, [batch, data]);
+  }, [batch, data, putBack]);
 
   const view = useMemo(() => backworkUploadView(state), [state]);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());

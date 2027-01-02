@@ -31,13 +31,18 @@ const draft = (
 const edit = vi.fn<(drafts: unknown) => Promise<undefined>>(
   async () => undefined,
 );
+const remove = vi.fn<(ids: string[]) => Promise<undefined>>(
+  async () => undefined,
+);
 const publish = vi.fn();
 const tell = vi.fn();
 const onSeeThem = vi.fn();
 
+let batch: BackworkBatch<BackworkFile>;
+
 async function setUp(drafts: BackworkDraft[]) {
   const reads: Record<string, unknown> = { "/v1/backwork/drafts": drafts };
-  const batch = new BackworkBatch<BackworkFile>({
+  batch = new BackworkBatch<BackworkFile>({
     device: {
       stored: ({
         id,
@@ -52,7 +57,7 @@ async function setUp(drafts: BackworkDraft[]) {
       read: () => new Promise(() => undefined),
       forget: () => undefined,
     } as unknown as BackworkDevice<BackworkFile>,
-    calls: () => ({ edit }) as unknown as BackworkCalls,
+    calls: () => ({ edit, remove }) as unknown as BackworkCalls,
     guard: () => undefined,
     onChangeLost: vi.fn(),
     onSaved: vi.fn(),
@@ -180,6 +185,19 @@ it("sets the picked files, whatever each said", async () => {
     ),
   ).toEqual(["Activity", "Activity", "Slides"]);
   expect(tell.mock.calls[0]![0].line).toBe("Activity for 2 files");
+});
+
+it("shows files again when they couldn't be removed", async () => {
+  const page = await setUp([draft("a", SLIDES), draft("b", SLIDES)]);
+  remove.mockRejectedValueOnce(
+    Object.assign(new Error("down"), { status: 500 }),
+  );
+  act(() => {
+    for (const { id } of page.current.view.order) batch.remove(id);
+  });
+  expect(page.current.view.total).toBe(0);
+  await waitFor(() => expect(page.current.view.total).toBe(2));
+  expect(remove).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
 });
 
 it("agrees with a guess on one file", async () => {
