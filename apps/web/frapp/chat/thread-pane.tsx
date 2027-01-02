@@ -61,7 +61,7 @@ import type { MessageExtras } from "./message-extras";
 import { MessageRow, type RowKit } from "./message-row";
 import { useSidePaneEdge } from "./side-pane-frame";
 import { TypingRow } from "./typing-row";
-import { useInSight } from "./use-in-sight";
+import { useInSight } from "../ui/use-in-sight";
 import { useMessageMenu } from "./use-message-menu";
 
 /** What a thread needs from the conversation it opened beside. */

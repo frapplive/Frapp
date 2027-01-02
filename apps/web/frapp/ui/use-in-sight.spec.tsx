@@ -4,7 +4,7 @@ import {
   PaneFrameContext,
   PanesCoveredContext,
   type PaneFrame,
-} from "../ui/pane-frame";
+} from "./pane-frame";
 
 const page = vi.hoisted(() => ({ seen: false }));
 vi.mock("../new-version/use-page-seen", () => ({

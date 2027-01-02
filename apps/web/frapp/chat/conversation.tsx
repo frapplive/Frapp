@@ -146,7 +146,7 @@ import { useSidePaneEdge } from "./side-pane-frame";
 import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
-import { useInSight } from "./use-in-sight";
+import { useInSight } from "../ui/use-in-sight";
 import { TypingRow } from "./typing-row";
 import { useOpen, useRouter } from "@repo/ui/web/page-move";
 

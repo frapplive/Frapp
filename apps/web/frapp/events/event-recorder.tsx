@@ -12,7 +12,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useShowsRecorder } from "@/frapp/recorder/recorder-on-page";
 import { useMeetGate } from "../ask/meet-dialog";
-import { useInSight } from "../chat/use-in-sight";
+import { useInSight } from "../ui/use-in-sight";
 import { RecordingNotes } from "../minutes/notes";
 import {
   RecordAsk,
