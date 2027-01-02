@@ -6,11 +6,14 @@ import {
   PHONE_PRESS_NAME_PROP,
   WEB_PRESS_NAME_ATTRIBUTE,
 } from "@repo/observability";
+import { COMPOSER_WORDS } from "@repo/validation";
 import { draw, drawnAlike, styleOnPhone, words } from "../../testing/parts";
 import { PictureMark as PhoneMark } from "../picture-mark/picture-mark.phone";
 import { PictureMark as WebMark } from "../picture-mark/picture-mark.web";
 import { PlayMark as PhonePlay } from "../play-mark/play-mark.phone";
 import { PlayMark as WebPlay } from "../play-mark/play-mark.web";
+import * as phoneCovers from "../upload-cover/upload-cover.phone";
+import * as webCovers from "../upload-cover/upload-cover.web";
 import { messageFilesLook } from "./message-files.look";
 import { photoSays, wholeShape } from "./message-files.model";
 import * as phoneParts from "./message-files.phone";
@@ -18,6 +21,7 @@ import {
   messageFileStates,
   messageGifStates,
   messagePhotoStates,
+  messageUploadStates,
 } from "./message-files.states";
 import * as webParts from "./message-files.web";
 
@@ -144,6 +148,45 @@ describe.each(Object.entries(messagePhotoStates))("%s", (_, state) => {
     }
   });
 });
+
+describe.each(Object.entries(messageUploadStates))(
+  "the sender's own, one %s",
+  (_, upload) => {
+    it.each([
+      ["photo", "MessagePhoto", "UploadCover"],
+      ["file", "MessageFile", "UploadMark"],
+    ] as const)("says so over a %s, pressed only to retry", (_, part, mark) => {
+      const onRetry = vi.fn();
+      const props = {
+        name: "flyer.png",
+        upload: { ...upload, onRetry },
+        children: picture,
+      };
+      const web = draw(webParts[part], props);
+      const phone = draw(phoneParts[part], props);
+      alike(web, phone);
+      for (const at of [
+        web.findByType(webCovers[mark]),
+        phone.findByType(phoneCovers[mark]),
+      ]) {
+        expect(at.props.shows).toBe(upload.shows);
+      }
+      const presses = upload.shows === "retry" ? 1 : 0;
+      const label = COMPOSER_WORDS.uploadFailed("flyer.png");
+      const onWeb = web.findAllByType("button");
+      const onPhone = phone.findAllByType(Pressable);
+      expect(onWeb.map(({ props }) => props["aria-label"])).toEqual(
+        presses ? [label] : [],
+      );
+      expect(onPhone.map(({ props }) => props.accessibilityLabel)).toEqual(
+        presses ? [label] : [],
+      );
+      onWeb[0]?.props.onClick();
+      onPhone[0]?.props.onPress();
+      expect(onRetry).toHaveBeenCalledTimes(presses * 2);
+    });
+  },
+);
 
 describe("a picture on its own", () => {
   it("keeps its shape inside the box, never larger than it is", () => {

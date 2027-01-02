@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { pickedPhoto } from "@/test/picked-photo";
 import type { AttachmentPickResult } from "./attachment-upload";
 import { dropAllStagedPhotos } from "./staged-photos";
 import { useStagedPhotos, type NewStagedPhoto } from "./use-staged-photos";
@@ -24,7 +25,7 @@ function waitingUpload() {
       signal.addEventListener("abort", () => resolve({ status: "cancelled" })),
     );
   };
-  return { seen, photo: { previewUri: "p", width: 1, height: 1, upload } };
+  return { seen, photo: { ...pickedPhoto(), upload } };
 }
 
 describe("useStagedPhotos (#8530)", () => {

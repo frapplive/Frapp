@@ -151,6 +151,14 @@ let viewedChannel: {
   settled: boolean;
 } | null = null;
 
+const viewedHearers = new Set<(channelId: string) => void>();
+
+/** Hears each thread as it comes on screen, until what it returns is run. */
+export function onChannelViewed(hear: (channelId: string) => void): () => void {
+  viewedHearers.add(hear);
+  return () => void viewedHearers.delete(hear);
+}
+
 /**
  * Says `channelId` is the thread on screen until the returned release runs.
  * Call it as the thread comes on screen, and release where it stamps on blur.
@@ -164,6 +172,7 @@ export function claimViewedChannel(
 ): () => void {
   const token = Symbol(channelId);
   viewedChannel = { channelId, token, settled };
+  for (const hear of [...viewedHearers]) hear(channelId);
   return () => {
     if (viewedChannel?.token === token) viewedChannel = null;
   };

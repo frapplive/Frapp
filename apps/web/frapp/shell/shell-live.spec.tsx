@@ -7,6 +7,7 @@ const live = vi.hoisted(() => ({
   table: vi.fn(),
   bidVote: vi.fn(),
   recorder: vi.fn(() => null),
+  notSent: vi.fn(() => null),
   reports: vi.fn(),
   access: { kind: "chapter", enabledModules: { rush: true } } as {
     kind?: string;
@@ -47,6 +48,7 @@ vi.mock("@/lib/realtime/use-realtime-table", () => ({
   useRealtimeTable: live.table,
 }));
 vi.mock("./recorder-host", () => ({ RecorderHost: live.recorder }));
+vi.mock("../chat/not-sent-notice", () => ({ NotSentNotice: live.notSent }));
 
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { ShellLive } from "./shell-live";
@@ -67,6 +69,7 @@ describe("the shell's live bindings", () => {
     expect(live.table).not.toHaveBeenCalled();
     expect(live.reports).not.toHaveBeenCalled();
     expect(live.recorder).not.toHaveBeenCalled();
+    expect(live.notSent).not.toHaveBeenCalled();
 
     view.rerender(at(true));
     expect(live.chat).toHaveBeenCalled();
@@ -74,6 +77,8 @@ describe("the shell's live bindings", () => {
     expect(live.reports).toHaveBeenCalled();
     // The meeting recorder runs above every page (#8011).
     expect(live.recorder).toHaveBeenCalled();
+    // A message that wasn't sent says so on every page (#9543).
+    expect(live.notSent).toHaveBeenCalled();
     expect(screen.getByText("the app")).toBe(app);
   });
 

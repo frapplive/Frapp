@@ -15,7 +15,7 @@
  * only its client's React wiring around those, so a fix to shared behaviour
  * belongs in chat-core, where both clients get it. What differs, and why:
  *
- * 1. **`ctx` comes from `useChatRuntime()`**, not from a provider. `app/_layout.tsx`
+ * 1. **`ctx` comes from `useChatActionContext()`**, not from a provider. `app/_layout.tsx`
  *    is a frozen hotspot file, so the runtime is a hook the chat screens call
  *    (`spec/ui/mobile/patterns.md` § Chat). That also means `ctx` is `null` until
  *    the viewer's `users.id` resolves, so every callback here guards on it. Web
@@ -37,8 +37,7 @@
  *    Web's `dispatchSlash`, `retryUnconfirmed` and the persisted-notice merge
  *    in its channel query all hang off slash dispatch.
  * 4. **The draft and the staged attachments live here.** Web's draft has its
- *    own hook (`useChannelDraft`, #2176) and its composer owns the attachments
- *    it passes to `send`. Here `send` claims whatever is staged. Both are kept
+ *    own hook (`useChannelDraft`, #2176). Here `send` takes whatever is staged. Both are kept
  *    per member and channel: the draft on disk, the photos in memory
  *    (`staged-photos.ts`, #8182).
  * 5. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
@@ -84,12 +83,10 @@ import {
   setMessagePinned as setMessagePinnedAction,
   deleteMessage,
   removeLinkPreview,
-  discardOutboxRow,
   editMessage,
   flushOutbox,
   hydrateOutboxIntoCache,
   react as reactAction,
-  retryOutboxRow,
   sendMessage,
   unreact as unreactAction,
   type CardActionArgs,
@@ -136,11 +133,6 @@ import {
 import { SIGNED_OUT_POST_COPY, type CardNote } from "@repo/chat-core/dispatch";
 import { randomClientId } from "@repo/api-sdk";
 import {
-  attachmentMatchKey,
-  forgetLocalPhotos,
-  rememberLocalPhotos,
-} from "./local-photos";
-import {
   askChatHint,
   useFrappClient,
   chatRecordKindForCard,
@@ -152,7 +144,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { isSharedChannel } from "@repo/hooks/shared-conversations-cache";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
-import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
+import { bootChatAdapters, useChatActionContext } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
 // to Sentry (#7581). Set where chat code loads, not at Sentry's init, so the
@@ -162,7 +154,7 @@ setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;
 
-import { removeStagedPhotos } from "./staged-photos";
+import { sendingPhotos } from "./sending-photos";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -326,9 +318,8 @@ export interface UseChatChannelResult {
    * was already started (#9020). Never rejects, except with `keepDraft`
    * (words written elsewhere), which has no draft to restore into.
    *
-   * Photos hold the send until every one is in (#8179): one still going up
-   * sends nothing (the composer's Send is grey meanwhile), and one that
-   * failed says so, so the member decides: try it again or remove it.
+   * Photos still going up go with it: the message shows at once, and is
+   * posted when the last one is in (#9543).
    */
   send: (content: string, options?: SendOptions) => Promise<boolean>;
   /**
@@ -494,7 +485,7 @@ export interface UseChatChannelResult {
 }
 
 export function useChatChannel(channelId: string | null): UseChatChannelResult {
-  const { ctx, viewerId, outbox, drafts } = useChatRuntime();
+  const { ctx, viewerId, outbox, drafts } = useChatActionContext();
   const apiClient = useFrappClient();
   const queryClient = useQueryClient();
 
@@ -621,7 +612,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     }
   }, [channelId, fetchPage, queryClient]);
 
-  // Ref-counted realtime attach. `useChatRuntime` configures the manager but
+  // Ref-counted realtime attach. `useChatRealtimeBinding` configures the manager but
   // deliberately does not subscribe — the screen owns its own pair, and the
   // manager refcounts so two screens on one channel cannot unsubscribe each
   // other. Backfill is not triggered here: the manager fires it on SUBSCRIBED.
@@ -783,11 +774,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const [sendError, setSendError] = useState<string | null>(null);
   const clearSendError = useCallback(() => setSendError(null), []);
   const {
+    scope: photoBox,
     photos,
     addPhotos,
     removePhoto,
     retryPhoto,
-    putBack: putBackPhotos,
   } = useStagedPhotos(channelId, {
     onMutate: composerChanged,
     onRetry: clearSendError,
@@ -1047,10 +1038,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         }
         return true;
       }
-      // Snapshotted before the await, and cleared by identity afterwards: a
-      // photo that finishes uploading while this send is in flight must not be
-      // cleared as though it had been claimed.
-      const staged = photos;
       // Refs, not state: this guards re-entry within a single tick, and a
       // state flag would not be visible to a second tap landing before the
       // re-render. Such a tap carries the message already on its way, and
@@ -1069,33 +1056,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       if (
         !channelId ||
         !ctx ||
-        (!body && staged.length === 0) ||
+        (!body && photos.length === 0) ||
         alreadySent(channelId)
       )
         return false;
-      // Send waits for every photo, and a failed one holds it (#8179): a
-      // message never goes up ahead of its pictures, nor drops one the
-      // member can still see in the box. The composer says why over the box
-      // with Send grey (the shared composer model), so a press that gets
-      // here anyway sends nothing.
-      if (
-        staged.some((photo) => photo.status !== "ready" || !photo.attachment)
-      ) {
-        return false;
-      }
       const clientMessageId = options?.clientMessageId ?? randomClientId();
-      rememberLocalPhotos(
-        clientMessageId,
-        staged.map((photo) => ({
-          uri: photo.previewUri,
-          width: photo.width,
-          height: photo.height,
-          match: attachmentMatchKey(
-            photo.attachment!.filename,
-            photo.attachment!.byteSize,
-          ),
-        })),
-      );
 
       sendsOutRef.current += 1;
       lastSentRef.current = {
@@ -1117,22 +1082,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       setDraftState("");
       latestDraftPicksRef.current = NO_DRAFT_PICKS;
       setDraftPicksState(NO_DRAFT_PICKS);
-      if (staged.length > 0) {
-        removeStagedPhotos(staged.map((photo) => photo.key));
-      }
       setSendError(null);
       try {
-        const result = await sendMessage(ctx, {
+        // Its photos go with it, up or not: it is posted once they are (#9543).
+        const result = await sendingPhotos.send(ctx, photoBox, {
           channelId,
           content: body,
           replyToId: options?.replyToId ?? null,
           mentionPicks: options?.mentionPicks ?? null,
           rolePicks: options?.rolePicks ?? null,
           clientMessageId,
-          attachments:
-            staged.length > 0
-              ? staged.map((photo) => photo.attachment!)
-              : undefined,
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) {
@@ -1152,7 +1111,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // text and naming the failure is the only way the member learns their
         // message did not go anywhere — but only onto the channel this send was
         // actually for; see the generation/channel guard above.
-        forgetLocalPhotos(clientMessageId);
         options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {
           if (
@@ -1180,13 +1138,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             setDraftPicksState(sentPicks);
             // The debounced write of it was cancelled for the send.
             scheduleDraftSave(forChannelId);
-            // Put the photos back too, or the member loses a photo that is
-            // still sitting in the bucket with no way to reach it again.
-            putBackPhotos(staged);
+            if (photoBox) sendingPhotos.giveBack(clientMessageId, photoBox);
             gone = false;
             setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
+        // What wasn't put back is gone with the message.
+        sendingPhotos.letGo(clientMessageId);
       } finally {
         sendsOutRef.current -= 1;
       }
@@ -1196,7 +1154,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       alreadySent,
       apiClient,
       queryClient,
-      putBackPhotos,
+      photoBox,
       photos,
       cancelDraftTimer,
       scheduleDraftSave,
@@ -1418,7 +1376,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     async (clientMessageId: string) => {
       if (!ctx) return;
       const row = await outbox.get(clientMessageId);
-      if (row) await retryOutboxRow(ctx, row);
+      if (row) await sendingPhotos.retry(ctx, row);
     },
     [ctx, outbox],
   );
@@ -1427,14 +1385,15 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     async (clientMessageId: string) => {
       if (!ctx) return;
       const row = await outbox.get(clientMessageId);
-      if (row) await discardOutboxRow(ctx, row);
+      if (row) await sendingPhotos.discard(ctx, row);
     },
     [ctx, outbox],
   );
 
-  // Best-effort flush whenever this channel's connection comes live. The runtime
-  // also flushes on boot and on every reconnect; this covers the case where the
-  // socket recovers without the platform reporting a connectivity flip.
+  // Best-effort flush whenever this channel's connection comes live. The app
+  // also flushes at launch and on every reconnect (`use-sending-runtime.ts`);
+  // this covers a socket that recovers without the platform reporting a
+  // connectivity flip.
   useEffect(() => {
     if (connection !== "live" || !ctx) return;
     void flushOutbox(ctx);

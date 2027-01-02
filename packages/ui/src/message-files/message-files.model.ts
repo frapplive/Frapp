@@ -2,8 +2,28 @@ import { gifBoxSize } from "@repo/chat-core/types";
 import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import type { ReactNode } from "react";
+import {
+  type Upload,
+  uploadCover,
+  type UploadCoverProps,
+} from "../upload-cover/upload-cover.model";
 
 export type PictureEdges = { width: number; height: number };
+
+/**
+ * One of the sender's own files before the message has gone (#9543): what
+ * covers it, and the press that tries one that didn't upload again.
+ */
+export type FileUpload = UploadCoverProps & { onRetry?: () => void };
+
+/** The same, from the upload as it stands. Without `onRetry`, no other try. */
+export const fileUpload = (
+  upload: Upload & { retryable: boolean },
+  { offline, onRetry }: { offline: boolean; onRetry?: () => void },
+): FileUpload => ({
+  ...uploadCover(upload, { retries: !!onRetry && upload.retryable, offline }),
+  onRetry,
+});
 
 export type MessagePhotoProps = {
   /** What it measures, when it is the only one: it keeps its own shape. */
@@ -12,6 +32,7 @@ export type MessagePhotoProps = {
   video?: boolean;
   /** How long a video runs: "0:42". */
   length?: string | null;
+  upload?: FileUpload;
   /** The picture. Without one it holds its place. */
   children?: ReactNode;
 };
@@ -33,6 +54,7 @@ export type MessageFileProps = {
   name?: string;
   /** How large it is: "240 KB". */
   size?: string | null;
+  upload?: FileUpload;
 };
 
 /**
@@ -82,6 +104,10 @@ export const photoSays = (
     ? MESSAGE_WORDS.playVideo(name, length ?? null)
     : MESSAGE_WORDS.openPhoto(name);
 
+/** Trying one again is a press only once it has failed. */
+export const retryOf = (upload: FileUpload | undefined) =>
+  upload?.shows === "retry" ? upload.onRetry : undefined;
+
 /**
  * What a press on each is recorded as in PostHog, the same on both sides.
  * Never the file's own name (`@repo/observability`'s `ui-events.ts`).
@@ -90,6 +116,7 @@ export const MESSAGE_FILE_PRESS = {
   photo: "Open photo",
   video: "Open video",
   gif: "Play GIF",
+  retry: "Retry file",
   open: "Open file",
   download: "Download file",
 } as const;

@@ -26,17 +26,22 @@ import {
   uploadFailureDescription,
 } from "@/lib/chat/chat-upload";
 import { canRetryUpload } from "@repo/hooks/error-copy";
+import {
+  boxOf,
+  type FileOwn,
+  type StagedFile,
+  stagedFiles,
+} from "@/lib/chat/staged-files";
 import { recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   failedUploadsNotice,
   type FailedUploadsNotice,
 } from "@repo/chat-core/failed-uploads-notice";
+import { isSentScope } from "@repo/chat-core/sending-files";
 import {
   type NewStagedUpload,
   sayFailedUploads,
-  type StagedUpload,
   type StagedUploadResult,
-  stagedUploads,
 } from "@repo/chat-core/staged-uploads";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import {
@@ -45,39 +50,16 @@ import {
   type PreparedVideo,
 } from "./video-prepare";
 
-/** What web keeps of a waiting file itself, to draw it in the box. */
-type FileOwn = {
-  filename: string;
-  contentType: string;
-  /** The picked image or video's first frame, drawn while it waits; null for a file. */
-  previewUrl: string | null;
-  /** Video length in whole seconds, drawn as a chip once prepared. */
-  seconds?: number | null;
-};
-
-/** A photo, video or file waiting in the composer's box (#8179). */
-export type StagedFile = StagedUpload & FileOwn;
-
-/**
- * What waits, per conversation, for this tab, in the store the phone's
- * photos wait in too (#8742). Removing one stops its upload, and whatever
- * that upload still answers is forgotten.
- */
-const staged = stagedUploads<FileOwn>({
-  release: ({ previewUrl }) => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-  },
-});
-
-// What says that a conversation's files didn't upload. Held here with the
-// files, so one that fails after the member looked elsewhere is still said,
-// and one they closed isn't said again when they come back.
+// What says that a message box's files didn't upload. Held outside React, as
+// the files are, so one that fails after the member looked elsewhere is still
+// said, and one they closed isn't said again when they come back. A message
+// already sent says so itself (`not-sent-notice.ts`).
 const notices = new Map<string, FailedUploadsNotice>();
-staged.subscribe((scope) => {
-  if (scope === null) return;
+stagedFiles.subscribe((scope) => {
+  if (scope === null || isSentScope(scope)) return;
   sayFailedUploads(
-    staged,
-    staged.rowsIn(scope),
+    stagedFiles,
+    stagedFiles.rowsIn(scope),
     (row) => ({ name: row.filename, photo: isPhoto(row) }),
     noticeOf(scope),
   );
@@ -100,7 +82,7 @@ function noticeOf(scope: string): FailedUploadsNotice {
           }),
         dismiss: dismissToast,
       },
-      staged.retry,
+      stagedFiles.retry,
     );
     notices.set(scope, notice);
   }
@@ -146,15 +128,7 @@ async function ended(
 /** Test seam: nothing waiting anywhere. */
 export function resetStagedFilesForTests(): void {
   notices.clear();
-  staged.dropAll();
-}
-
-function scopeKey(
-  channelId: string | null,
-  threadRootId: string | null,
-): string | null {
-  if (!channelId) return null;
-  return threadRootId ? `${channelId}|${threadRootId}` : channelId;
+  stagedFiles.dropAll();
 }
 
 /**
@@ -173,14 +147,14 @@ export function useStagedFiles(
   channelId: string | null,
   threadRootId: string | null = null,
 ) {
-  const scope = scopeKey(channelId, threadRootId);
+  const scope = boxOf(channelId, threadRootId);
   const forThread = Boolean(threadRootId);
   const requestUploadUrls = useRequestChatUploadUrls();
   const uploadSignedUrl = useUploadSignedUrl();
   const files = useSyncExternalStore(
-    staged.subscribe,
-    () => staged.rowsIn(scope),
-    () => staged.rowsIn(null),
+    stagedFiles.subscribe,
+    () => stagedFiles.rowsIn(scope),
+    () => stagedFiles.rowsIn(null),
   );
   const mintAll = requestUploadUrls.mutateAsync;
   const put = uploadSignedUrl.mutateAsync;
@@ -188,7 +162,10 @@ export function useStagedFiles(
   const add = useCallback(
     (picked: readonly File[]) => {
       if (!channelId || !scope || picked.length === 0) return;
-      const room = Math.max(0, CHAT_FILE_LIMIT - staged.rowsIn(scope).length);
+      const room = Math.max(
+        0,
+        CHAT_FILE_LIMIT - stagedFiles.rowsIn(scope).length,
+      );
       let refusedSize = false;
       let refusedVideoSize = false;
       let refusedType = false;
@@ -230,6 +207,8 @@ export function useStagedFiles(
               draw({
                 previewUrl: made.poster ? objectUrl(made.poster) : null,
                 seconds: made.seconds,
+                width: made.width,
+                height: made.height,
               });
             }
             return uploadChatVideo({
@@ -249,6 +228,7 @@ export function useStagedFiles(
           taken.push({
             filename: file.name,
             contentType,
+            byteSize: file.size,
             previewUrl: null,
             seconds: null,
             upload: (onProgress, signal, draw) =>
@@ -271,6 +251,7 @@ export function useStagedFiles(
         taken.push({
           filename: file.name,
           contentType,
+          byteSize: file.size,
           previewUrl: contentType.startsWith("image/") ? objectUrl(file) : null,
           upload: (onProgress, signal) => {
             const pick = first ? links : null;
@@ -296,7 +277,10 @@ export function useStagedFiles(
       if (asking > 0) {
         links = chatPickLinks(asking, channelId, forThread, mintAll);
       }
-      staged.stage(scope, taken);
+      const keys = stagedFiles.stage(scope, taken);
+      taken.forEach(({ previewUrl }, index) => {
+        if (previewUrl) void measure(keys[index]!, previewUrl);
+      });
       // Everything left out is said, in one line: a refusal, and the files
       // past the limit, which a refusal in the same pick would otherwise hide.
       const said = [
@@ -314,14 +298,17 @@ export function useStagedFiles(
   );
 
   /** Empties the row once a send has taken what was waiting. */
-  const clear = useCallback(() => staged.drop(staged.take(scope)), [scope]);
+  const clear = useCallback(
+    () => stagedFiles.drop(stagedFiles.take(scope)),
+    [scope],
+  );
 
   /**
    * Takes everything waiting off the row, previews kept, for a Send later
    * that clears the box as it goes (#4956): `putBack` returns them if it
    * fails, `drop` lets them go once they went or can't come back.
    */
-  const take = useCallback(() => staged.take(scope), [scope]);
+  const take = useCallback(() => stagedFiles.take(scope), [scope]);
 
   /**
    * Puts taken files back, into a row nothing new was staged in since;
@@ -331,11 +318,11 @@ export function useStagedFiles(
   const putBack = useCallback(
     (taken: readonly StagedFile[]): boolean => {
       if (taken.length === 0) return true;
-      if (!scope || staged.rowsIn(scope).length > 0) {
-        staged.drop(taken);
+      if (!scope || stagedFiles.rowsIn(scope).length > 0) {
+        stagedFiles.drop(taken);
         return false;
       }
-      staged.putBack(scope, taken);
+      stagedFiles.putBack(scope, taken);
       return true;
     },
     [scope],
@@ -352,18 +339,32 @@ export function useStagedFiles(
     ready: files.flatMap((row) => (row.attachment ? [row.attachment] : [])),
     add,
     remove,
-    retry: staged.retry,
+    retry: stagedFiles.retry,
     clear,
     take,
     putBack,
-    drop: staged.drop,
+    drop: stagedFiles.drop,
     /** How many wait right now, read at the call rather than the render. */
-    waitingNow: () => staged.rowsIn(scope).length,
+    waitingNow: () => stagedFiles.rowsIn(scope).length,
   };
 }
 
 /** Takes one file out of the message, letting its preview go. */
-const remove = (key: string): void => staged.remove([key]);
+const remove = (key: string): void => stagedFiles.remove([key]);
+
+/** Keeps what a picture measures, so a lone one is drawn at its own shape. */
+async function measure(key: string, src: string): Promise<void> {
+  const image = new Image();
+  image.src = src;
+  try {
+    await image.decode();
+  } catch {
+    // The browser can't draw it: it stays a square.
+    return;
+  }
+  const { naturalWidth: width, naturalHeight: height } = image;
+  stagedFiles.draw(key, { width, height });
+}
 
 function objectUrl(file: Blob): string | null {
   if (typeof URL.createObjectURL !== "function") return null;

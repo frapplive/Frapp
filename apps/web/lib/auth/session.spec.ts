@@ -72,6 +72,32 @@ describe("sign-out and the shell cache (#5049)", () => {
   });
 });
 
+describe("sign-out and the files still going up (#9543)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    signOut.mockReset().mockResolvedValue({ error: null });
+  });
+
+  it("stops them once it is done, and keeps them for a member who stays", async () => {
+    const { signOutCurrentSession } = await import("./session");
+    const { stagedFiles } = await import("@/lib/chat/staged-files");
+    stagedFiles.stage("c1", [
+      {
+        filename: "a.pdf",
+        contentType: "application/pdf",
+        byteSize: 1,
+        previewUrl: null,
+        upload: () => new Promise(() => undefined),
+      },
+    ]);
+    signOut.mockRejectedValueOnce(new Error("lock not acquired"));
+    await expect(signOutCurrentSession()).rejects.toThrow("lock not acquired");
+    expect(stagedFiles.rowsIn("c1")).toHaveLength(1);
+    await signOutCurrentSession();
+    expect(stagedFiles.rowsIn("c1")).toHaveLength(0);
+  });
+});
+
 describe("sign-out and the new Frapp preview cookie (#6443, #8023)", () => {
   beforeEach(() => {
     vi.resetModules();

@@ -1,24 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { forwardedAttachmentLabel } from "@repo/chat-core/forwarded";
+import { ownCopyOf } from "@repo/chat-core/sending-files";
 import { type AttachmentPhoto, type ChatMessage } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { isPdfAttachment } from "@repo/hooks/preview-kind";
 import { MESSAGE_WORDS, isDecodableThumbhash } from "@repo/validation";
-import {
-  attachmentMatchKey,
-  localPhotosFor,
-  type LocalPhoto,
-} from "@/lib/chat/local-photos";
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { sendingPhotos } from "@/lib/chat/sending-photos";
+import {
+  type StagedPhoto,
+  subscribeStagedPhotos,
+} from "@/lib/chat/staged-photos";
+import { useConnection } from "@/lib/connection/use-connection";
 import { PhotoImage, type PhotoSource } from "@repo/ui/phone/photo-image";
 import {
   FilesFailed,
+  type FileUpload,
+  fileUpload,
   MessageFile,
   MessageFiles,
   MessageGif,
@@ -29,6 +33,7 @@ import { errorToast } from "@repo/ui/phone/toast";
 import { viewerDraws } from "../resources/open-file";
 import { canDrawPdf } from "../resources/pdf-file";
 import { chatFilePath } from "../shell/places";
+import { uploadName } from "./composer-uploads";
 import { openLinkedPath } from "./open-link";
 
 /**
@@ -41,9 +46,9 @@ import { openLinkedPath } from "./open-link";
  * Before the read lands each photo's box is drawn at once from the
  * message's own geometry (`attachment_photos`, #3879), blurred from its
  * ThumbHash, so nothing below it moves when the photo arrives. The sender's
- * own photos draw from the phone while the message sends and after
- * (`lib/chat/local-photos.ts`), so the sender's thread never downloads back
- * what was just uploaded.
+ * own photos draw from the phone while they go up, each under a ring of its
+ * own (#9543), and after (`sendingPhotos.filesOf`), so the sender's thread
+ * never downloads back what was just uploaded.
  *
  * A photo opens the photo viewer (`./photo-viewer`, which the row hosts); a
  * file opens as `openChatFile` says. Each one passes the row's press and hold
@@ -55,6 +60,7 @@ export function MessageAttachments({
   onRead,
   onOpenPhoto,
   onHoldFile,
+  onRetry,
 }: {
   message: ChatMessage;
   /** The viewer's own message in Bubbles: drawn on the right. */
@@ -64,6 +70,8 @@ export function MessageAttachments({
   onOpenPhoto: (id: string) => void;
   /** A press and hold on a photo or a file: the message's sheet, naming it. */
   onHoldFile?: (id: string) => void;
+  /** Sends up again what didn't go: the press on a photo that failed. */
+  onRetry?: () => void;
 }) {
   const count = message.attachment_count;
   const confirmed = message._status === "confirmed";
@@ -77,25 +85,13 @@ export function MessageAttachments({
   useEffect(() => {
     if (data) onRead(data);
   }, [data, onRead]);
-  const local = localPhotosFor(message.client_message_id);
-  const localPhotos = local && local.length === count ? local : undefined;
+  const mine = useSyncExternalStore(subscribeStagedPhotos, () =>
+    sendingPhotos.filesOf(message.client_message_id),
+  );
 
   if (!confirmed || query.isPending) {
-    return localPhotos ? (
-      <MessageFiles waiting sending={sending}>
-        <MessagePhotos own={own}>
-          {localPhotos.map((photo, index) => (
-            <PhotoTile
-              key={index}
-              source={{ uri: photo.uri }}
-              recyclingKey={photo.uri}
-              width={photo.width}
-              height={photo.height}
-              alone={localPhotos.length === 1}
-            />
-          ))}
-        </MessagePhotos>
-      </MessageFiles>
+    return mine.length === count ? (
+      <PhotosGoing photos={mine} own={own} onRetry={onRetry} />
     ) : (
       <Waiting
         count={count}
@@ -110,10 +106,6 @@ export function MessageAttachments({
   if (!data) {
     return <FilesFailed own={own} count={count} />;
   }
-  const mine = new Map<string, LocalPhoto>();
-  for (const photo of localPhotos ?? []) {
-    mine.set(photo.match, photo);
-  }
   const photos = data.filter((file) => isViewableImage(file.content_type));
   const files = data.filter((file) => !isViewableImage(file.content_type));
   return (
@@ -121,9 +113,7 @@ export function MessageAttachments({
       {photos.length > 0 ? (
         <MessagePhotos own={own}>
           {photos.map((photo) => {
-            const local = mine.get(
-              attachmentMatchKey(photo.filename, photo.byte_size),
-            );
+            const local = ownCopyOf(mine, photo);
             // The timeline draws the preview copy where there is one; the
             // original is what a preview that fails, or a local file the OS
             // cleaned up, falls back to.
@@ -132,7 +122,7 @@ export function MessageAttachments({
               cacheKey: chatPhotoCacheKey(photo.id, "original"),
             };
             const source: PhotoSource = local
-              ? { uri: local.uri }
+              ? { uri: local.previewUri }
               : photo.preview_url
                 ? {
                     uri: photo.preview_url,
@@ -167,6 +157,37 @@ export function MessageAttachments({
           onLongPress={onHoldFile && (() => onHoldFile(file.id))}
         />
       ))}
+    </MessageFiles>
+  );
+}
+
+/** The sender's own photos, from the phone, until the server's are read. */
+function PhotosGoing({
+  photos,
+  own,
+  onRetry,
+}: {
+  photos: readonly StagedPhoto[];
+  own: boolean;
+  onRetry?: () => void;
+}) {
+  const { isOffline } = useConnection();
+  return (
+    <MessageFiles waiting={!photos.some(({ status }) => status === "failed")}>
+      <MessagePhotos own={own}>
+        {photos.map((photo, index) => (
+          <PhotoTile
+            key={photo.key}
+            source={{ uri: photo.previewUri }}
+            recyclingKey={photo.previewUri}
+            width={photo.width}
+            height={photo.height}
+            alone={photos.length === 1}
+            name={uploadName(index)}
+            upload={fileUpload(photo, { offline: isOffline, onRetry })}
+          />
+        ))}
+      </MessagePhotos>
     </MessageFiles>
   );
 }
@@ -287,6 +308,7 @@ function PhotoTile({
   height,
   alone,
   name,
+  upload,
   onOpen,
   onLongPress,
 }: {
@@ -298,6 +320,7 @@ function PhotoTile({
   height: number | null;
   alone: boolean;
   name?: string;
+  upload?: FileUpload;
   onOpen?: () => void;
   onLongPress?: () => void;
 }) {
@@ -325,6 +348,7 @@ function PhotoTile({
     <MessagePhoto
       whole={alone && width && height ? { width, height } : null}
       name={name}
+      upload={upload}
       onOpen={onOpen}
       onLongPress={onLongPress}
     >

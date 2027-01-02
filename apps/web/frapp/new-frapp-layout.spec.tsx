@@ -47,16 +47,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/stores/chapter-store", () => ({
-  useChapterStore: (
-    pick: (s: {
-      activeChapterId: string | null;
-      hasHydrated: boolean;
-    }) => unknown,
-  ) =>
-    pick({
-      activeChapterId: nav.activeChapterId,
-      hasHydrated: nav.hasHydrated,
-    }),
+  useChapterStore: Object.assign(
+    (
+      pick: (s: {
+        activeChapterId: string | null;
+        hasHydrated: boolean;
+      }) => unknown,
+    ) =>
+      pick({
+        activeChapterId: nav.activeChapterId,
+        hasHydrated: nav.hasHydrated,
+      }),
+    { subscribe: () => () => undefined },
+  ),
 }));
 
 vi.mock("@/lib/stores/role-preview-store", () => ({
@@ -105,10 +108,13 @@ vi.mock("@/lib/chat/offline-queue", () => ({
     enqueue: vi.fn(),
     dequeue: vi.fn(async () => {}),
     requeue: vi.fn(async () => {}),
+    fileIn: vi.fn(async () => {}),
+    letFilesGo: vi.fn(async () => {}),
     markFailed: vi.fn(async () => {}),
     bumpAttempt: vi.fn(async () => {}),
     listQueued: vi.fn(async () => []),
     listForChannel: vi.fn(async () => []),
+    listWithFiles: vi.fn(async () => []),
     clearDraft: vi.fn(async () => {}),
     get: async () => undefined,
   }),

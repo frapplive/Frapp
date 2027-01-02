@@ -7,17 +7,19 @@ import {
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_CARD_WORDS, COMPOSER_WORDS } from "@repo/validation";
 import type { Lands } from "../landing/landing.model";
+import {
+  percentOf,
+  type Upload,
+  uploadCover,
+} from "../upload-cover/upload-cover.model";
 
 /** A photo or a file on its way to the next send. */
-export type WaitingUpload = {
+export type WaitingUpload = Upload & {
   key: string;
   /** Its file's name, or "Photo 2" where it has none. */
   name: string;
   /** What to draw; a file that is no picture has none. */
   picture: string | null;
-  status: "uploading" | "ready" | "failed";
-  /** How much of it has gone up, 0 to 1. */
-  progress: number;
   /** How long a video runs: "0:42". */
   length?: string | null;
   /** Why it didn't upload, for a screen reader. */
@@ -32,35 +34,28 @@ export type UploadTilesProps = {
    * until its remove takes it off.
    */
   onRetry?: (key: string) => void;
+  /** They go up once the device is back online. */
+  offline?: boolean;
 };
 
 /** What a tile shows and says, worked out once for both drawings. */
 export function uploadDrawn(
-  { name, status, progress }: WaitingUpload,
-  retries: boolean,
+  { name, ...upload }: WaitingUpload,
+  how: Parameters<typeof uploadCover>[1],
 ) {
-  const going = status === "uploading";
-  const retry = status === "failed" && retries;
+  const going = upload.status === "uploading";
+  const cover = uploadCover(upload, how);
   return {
     going,
+    cover,
     /** Its retry symbol is there to press. */
-    retry,
-    /** Grey: not in yet, or not going to be. */
-    covered: status !== "ready",
-    percent: Math.round(progress * 100),
-    /** Never quite empty, so a ring reads as started. */
-    share: Math.max(composerAnatomy.uploadRingLeast, progress),
+    retry: cover.shows === "retry",
+    percent: percentOf(upload.progress),
     says: going ? COMPOSER_WORDS.uploading(name) : name,
     retrySays: COMPOSER_WORDS.uploadFailed(name),
     removeSays: COMPOSER_WORDS.removeFile(name),
   };
 }
-
-export const RING = {
-  size: composerAnatomy.uploadRing,
-  line: composerAnatomy.uploadRingLine,
-  on: "photo",
-} as const;
 
 export type WaitingGifProps = Lands & {
   picture: NonNullable<ComposerCard["face"]["picture"]>;

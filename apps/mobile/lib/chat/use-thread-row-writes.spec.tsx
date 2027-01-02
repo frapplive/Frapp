@@ -68,12 +68,8 @@ vi.mock("./use-chat-channel", async () => {
     },
   };
 });
-// The context without the outbox flush: the channel under the thread owns it.
 vi.mock("./use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: { queryClient: {}, apiClient: {} } }),
-  useChatRuntime: () => {
-    throw new Error("the thread must not run a second outbox flush");
-  },
 }));
 
 const CHANNEL = "chan-1";

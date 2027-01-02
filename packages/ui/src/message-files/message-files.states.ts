@@ -1,4 +1,5 @@
 import type {
+  FileUpload,
   MessageFileProps,
   MessageGifProps,
   MessagePhotoProps,
@@ -14,6 +15,14 @@ export const messagePhotoStates: Record<
   "a photo on its own": { whole: WIDE },
   "a tall photo on its own": { whole: { width: 300, height: 600 } },
   "a video": { whole: WIDE, video: true, length: "0:42" },
+};
+
+/** One of the sender's own, before the message has gone. */
+export const messageUploadStates: Record<string, FileUpload> = {
+  "going up": { shows: "ring", progress: 0.4 },
+  "waiting for the connection": { shows: "nothing", progress: 0 },
+  "that didn't upload": { shows: "retry", progress: 0 },
+  "that is in": { shows: null, progress: 1 },
 };
 
 export const messageGifStates: Record<

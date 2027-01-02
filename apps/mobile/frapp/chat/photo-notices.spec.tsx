@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttachmentPickResult } from "@/lib/chat/attachment-upload";
+import { pickedPhoto } from "@/test/picked-photo";
 import {
   dropAllStagedPhotos,
   stagedPhotosEra,
@@ -47,18 +49,15 @@ const stage = (...results: AttachmentPickResult[]) =>
   stageIn(SCOPE, ...results);
 async function stageIn(scope: string, ...results: AttachmentPickResult[]) {
   const uploads = results.map((result) => vi.fn(async () => result));
-  await act(async () => {
-    stagePhotos(
-      scope,
-      uploads.map((upload) => ({
-        previewUri: "p",
-        width: 1,
-        height: 1,
-        upload,
-      })),
-      stagedPhotosEra(),
-    );
-  });
+  await act(() =>
+    failingOnline(async () =>
+      stagePhotos(
+        scope,
+        uploads.map((upload) => ({ ...pickedPhoto(), upload })),
+        stagedPhotosEra(),
+      ),
+    ),
+  );
   return uploads;
 }
 
@@ -106,6 +105,12 @@ describe("usePhotoNotices (#8544, #8182)", () => {
     await act(async () => toasts.showing!.retry!());
     expect(first).toHaveBeenCalledTimes(2);
     expect(second).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves a sent message's photos to the message, which says so itself (#9543)", async () => {
+    renderHook(() => usePhotoNotices());
+    await stageIn("sent:m1", FAILED);
+    expect(toasts.said).toEqual([]);
   });
 
   it("takes its toast down when everything waiting is dropped", async () => {

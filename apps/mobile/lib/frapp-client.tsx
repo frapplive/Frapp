@@ -100,7 +100,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     // And every form draft kept for a screen to come back to (#4593).
     dropAllKeptDrafts();
     // And the chat photos waiting to send: the rest of their uploads would
-    // be asked for under the new chapter, and refused (#8182).
+    // be asked for under the new chapter, and refused (#8182). A message's own
+    // go up once its chapter is open again (`lib/chat/use-sending-runtime.ts`).
     dropAllStagedPhotos();
   }, [chapterId]);
 

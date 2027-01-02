@@ -3143,7 +3143,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     token: "signed",
   };
 
-  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", async () => {
+  it("uploads to this channel, drops on the whole pane, and sends what is in the box with the words", async () => {
     render(<Conversation channel={CHANNEL} />);
     const composer = page.composer!;
     expect(composer.uploadTo).toBe(CHANNEL.id);
@@ -3172,7 +3172,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       "work party pics @Maya Kim @Officers",
       {
         replyToId: undefined,
-        attachments: [photo],
+        box: CHANNEL.id,
         mentionPicks: [pick],
         rolePicks: [role],
         clientMessageId: expect.any(String),
