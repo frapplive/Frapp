@@ -62,6 +62,14 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2027-01-02",
+    title: "New in this update",
+    changes: [
+      "Folder permissions can now decide who opens each folder in Google Drive.",
+      "A role can keep its own email, so its Google Drive folders pass to the next officer.",
+    ],
+  },
+  {
     date: "2027-01-01",
     title: "New in this update",
     changes: [
