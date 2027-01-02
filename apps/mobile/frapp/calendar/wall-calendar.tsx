@@ -156,24 +156,22 @@ export function WallCalendar({
     <View style={styles.wall}>
       <Wall
         month={title}
-        aside={
-          <>
-            {wall.toToday ? (
-              <Pressable
-                {...pressTag("Calendar today")}
-                accessibilityRole="button"
-                onPress={wall.toToday}
-                style={({ pressed }) => [
-                  styles.toToday,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.todayWords}>{CALENDAR_WORDS.today}</Text>
-              </Pressable>
-            ) : null}
-            {aside}
-          </>
+        today={
+          wall.toToday ? (
+            <Pressable
+              {...pressTag("Calendar today")}
+              accessibilityRole="button"
+              onPress={wall.toToday}
+              style={({ pressed }) => [
+                styles.toToday,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.todayWords}>{CALENDAR_WORDS.today}</Text>
+            </Pressable>
+          ) : null
         }
+        aside={aside}
         letters={WEEKDAY_LETTERS}
         foot={
           <View style={styles.foot}>

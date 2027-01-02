@@ -79,6 +79,7 @@ function NewMinutesPane() {
             symbol="edit"
             variant="main"
             size="small"
+            foldsTo="edit"
             pending={starting}
             unmet={unmet}
             onClick={() => void write()}

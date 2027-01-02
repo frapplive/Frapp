@@ -1,5 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { editableEventOf, eventEditOpensFor } from "./event-edit-target";
+/** @vitest-environment jsdom */
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  editableEventOf,
+  eventEditOpensFor,
+  useEventEditTarget,
+} from "./event-edit-target";
+
+const event = vi.hoisted(() => ({ read: {} as Record<string, unknown> }));
+vi.mock("./use-events", () => ({
+  useEvent: () => event.read,
+  useEvents: () => ({ data: [], isLoading: false }),
+}));
+
+describe("useEventEditTarget", () => {
+  const LAST_READ = {
+    id: "e1",
+    name: "Chapter",
+    start_time: "2026-12-13T02:45:00.000Z",
+    end_time: "2026-12-13T04:00:00.000Z",
+  };
+  const after = (statusCode: number) => {
+    event.read = { data: LAST_READ, isError: true, error: { statusCode } };
+    return renderHook(() => useEventEditTarget("e1")).result.current;
+  };
+
+  it("has nothing to edit once the event is gone, whatever was read before", () => {
+    expect(after(404)).toMatchObject({ gone: true, target: null });
+    expect(after(500)).toMatchObject({
+      gone: false,
+      failed: false,
+      target: { event: { id: "e1" } },
+    });
+  });
+});
 
 describe("editableEventOf", () => {
   it("reads what Edit compares, check-in included (#7897), and leaves out the agenda, which the form has no field for", () => {

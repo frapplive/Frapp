@@ -51,7 +51,7 @@ it("lightens a role's color, so a deep one still shows on dark card", () => {
   );
 });
 
-it("keeps one that opens a pick on one line, and wraps a plain one", () => {
+it("cuts one that opens a pick only past a second line, and a plain one never", () => {
   const word = "Recruitment and Membership Education";
   const lines = (end?: string) => {
     const on = draw(WebChip, { word, end });
@@ -61,9 +61,9 @@ it("keeps one that opens a pick on one line, and wraps a plain one", () => {
     )[0]!.props;
     // A word gives way to nothing until it is told to.
     expect(classes).toContain("fr:shrink");
-    return [classes.includes("fr:truncate"), numberOfLines];
+    return [classes.includes("fr:line-clamp-2"), numberOfLines];
   };
-  expect(lines("opens")).toEqual([true, 1]);
+  expect(lines("opens")).toEqual([true, 2]);
   expect(lines()).toEqual([false, undefined]);
   expect(seen("a role", "frame")).toMatchObject({
     flexShrink: 1,

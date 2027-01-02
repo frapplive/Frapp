@@ -29,6 +29,7 @@ import {
   type CouncilEventSheetRow,
 } from "./council-events";
 import { canTryAgain, failureLine } from "./error-copy";
+import { overHeldRow } from "./held-row";
 import {
   readKeptDraft,
   useKeptDraftKeys,
@@ -102,7 +103,7 @@ export function useCouncilEvents({ enabled = true } = {}) {
 export function useCouncilEvent(id: string | null) {
   const client = useFrappClient();
   const councilId = useActiveChapterId();
-  return useQuery({
+  const read = useQuery({
     queryKey: keys.event(councilId, id ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/events/{id}", {
@@ -116,6 +117,7 @@ export function useCouncilEvent(id: string | null) {
     refetchInterval: (query) =>
       councilEventPollMs(query.state.data, Date.now()),
   });
+  return { ...read, data: overHeldRow(read, null).data };
 }
 
 /** Whether a read failed because the event is gone, not because it didn't load. */

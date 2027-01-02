@@ -49,6 +49,7 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { eventTicketEnd } from "@repo/hooks/event-ticket";
 import {
   useWhoChoices,
@@ -95,6 +96,7 @@ import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
@@ -263,7 +265,9 @@ export function EditEventPane({
       <Pane aria-label={EVENT_FORM_LABELS.editTitle}>
         <PaneHeader title={EVENT_FORM_LABELS.editTitle} compact />
         <PaneBody>
-          {edit.failed ? (
+          {edit.gone ? (
+            <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+          ) : edit.failed ? (
             <ErrorCard
               title={EVENT_FORM_LABELS.cantOpen}
               retrying={false}

@@ -410,6 +410,20 @@ export function useStartMeeting() {
   });
 }
 
+/**
+ * A save refused because someone else saved first: theirs are read, so every
+ * page that shows the minutes shows them, and the editor can say so however it
+ * is come back to.
+ */
+function readBeaten(
+  queryClient: QueryClient,
+  chapterId: string | null,
+  error: unknown,
+): void {
+  if (codeOf(error) !== "meeting.stale") return;
+  void queryClient.invalidateQueries({ queryKey: meetingsKey(chapterId) });
+}
+
 /** Save minutes. A 409 `meeting.stale` means someone else saved since. */
 export function useUpdateMeeting() {
   const client = useFrappClient();
@@ -433,6 +447,7 @@ export function useUpdateMeeting() {
       if (error) throw error;
       return data;
     },
+    onError: (error) => readBeaten(queryClient, chapterId, error),
     onSuccess: (data) => {
       queryClient.setQueryData(meetingKey(chapterId, data.id), data);
       // The checkboxes are keyed by where each action item sits, so an edit
@@ -499,6 +514,7 @@ export function usePostMeeting() {
       if (error) throw error;
       return data;
     },
+    onError: (error) => readBeaten(queryClient, chapterId, error),
     onSuccess: (data) => {
       queryClient.setQueryData(meetingKey(chapterId, data.id), data);
       // Posting is what turns the action items into suggested tasks (#4313),

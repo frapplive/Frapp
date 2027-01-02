@@ -11,8 +11,8 @@ export type PaperChipProps = {
   /** Before the word in the dot's place: who may read something. */
   lead?: ReactNode;
   /**
-   * After the word: the mark of one that opens a pick. A control stays on one
-   * line, so its word ends in an ellipsis where a plain pill's wraps.
+   * After the word: the mark of one that opens a pick. Its word takes a second
+   * line before it ends in an ellipsis, where a plain pill's takes all it needs.
    */
   end?: ReactNode;
   size?: "small";

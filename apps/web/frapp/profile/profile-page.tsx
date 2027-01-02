@@ -26,6 +26,7 @@ import {
   type HoursView,
   type ProfileDoor,
 } from "@repo/hooks/profile-records";
+import { useFiguresFailed } from "@repo/hooks/use-figures-failed";
 import { formatPhone } from "@repo/formatting";
 import { FigureBars, Figures } from "@repo/ui/web/figures";
 import { addressWith } from "@/lib/address/address";
@@ -37,6 +38,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useSearchParams } from "@repo/ui/web/page-move";
 import { wasCameBackTo } from "../shell/screen-history";
@@ -153,6 +155,10 @@ export function ProfilePage() {
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
+  const figuresFailed = useFiguresFailed(
+    { points: pointsRead, standing },
+    words,
+  );
   const own = useOwnStatus();
   const { nameComing, figuresComing, cardComing } = ownProfileComing({
     modules: modules.status,
@@ -325,6 +331,7 @@ export function ProfilePage() {
                 }}
               />
             ) : null}
+            {figuresFailed ? <ErrorCard {...figuresFailed} /> : null}
             {cardComing ? (
               <Skeleton label={WORDS.loading}>
                 <FactBars />

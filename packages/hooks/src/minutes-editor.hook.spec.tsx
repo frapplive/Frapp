@@ -313,6 +313,36 @@ describe("useMinutesEditor", () => {
     expect(state.update).toHaveBeenCalledTimes(1);
   });
 
+  it("says so as soon as someone else's words arrive under the typing, and Discard shows theirs", () => {
+    state.meeting = minutes({ status: "posted" });
+    const { result, rerender } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Mine" }));
+    state.meeting = minutes({
+      status: "posted",
+      updated_at: "2026-11-29T22:10:00.000Z",
+      content: { ...EMPTY_MEETING_CONTENT, tldr: "Theirs" },
+    });
+    rerender();
+    expect(ready(result).stale).toBe(true);
+    expect(ready(result).draft.content.tldr).toBe("Mine");
+    act(() => ready(result).revert());
+    expect(ready(result)).toMatchObject({ stale: false, dirty: false });
+    expect(ready(result).draft.content.tldr).toBe("Theirs");
+  });
+
+  it("goes on from a newer version that changed none of the words", async () => {
+    const { result, rerender } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Mine" }));
+    state.meeting = minutes({ updated_at: "2026-11-29T22:10:00.000Z" });
+    rerender();
+    expect(ready(result).stale).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS));
+    expect(state.update.mock.calls[0]?.[0].body).toMatchObject({
+      expected_updated_at: "2026-11-29T22:10:00.000Z",
+      content: { tldr: "Mine" },
+    });
+  });
+
   it("adopts their version on Load their version", async () => {
     state.update = vi.fn(async () => {
       throw { code: "meeting.stale" };

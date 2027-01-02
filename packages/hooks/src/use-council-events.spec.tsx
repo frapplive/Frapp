@@ -5,9 +5,12 @@ import { COUNCIL_EVENT_WORDS as WORDS } from "./council-events";
 import { dropAllKeptDrafts } from "./kept-drafts";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
+  councilEventIsGone,
+  useCouncilEvent,
   useCouncilEventActions,
   useCouncilEventForm,
 } from "./use-council-events";
+import { useCouncilVisit } from "./use-council-visits";
 import { sayLateFailuresWith } from "./use-failure-line";
 
 /** Making and running a council's event (#8909). */
@@ -231,5 +234,26 @@ describe("what an officer does to one", () => {
     const save = vi.fn();
     act(() => result.current.download(save));
     await waitFor(() => expect(save).toHaveBeenCalledWith(people));
+  });
+});
+
+describe("an event deleted while its page is open", () => {
+  it.each([
+    ["the council's", useCouncilEvent],
+    ["a chapter's", useCouncilVisit],
+  ])("leaves nothing on %s page", async (_whose, useRead) => {
+    api.GET.mockResolvedValue({ data: DETAIL });
+    const { result } = renderHook(() => useRead("event-1"), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    api.GET.mockResolvedValue({
+      error: { statusCode: 404, code: COUNCIL_EVENT_REFUSAL.notFound },
+    });
+    await act(async () => void (await result.current.refetch()));
+    await waitFor(() =>
+      expect(councilEventIsGone(result.current.error)).toBe(true),
+    );
+    expect(result.current.data).toBeUndefined();
   });
 });

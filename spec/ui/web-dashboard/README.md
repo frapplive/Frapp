@@ -79,6 +79,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ### Profile
 
 - It stands at the side of the page you are on. Points, Hours, one of your entries and each form stay in its pane, each with an arrow back to the one it was opened from. A form's arrow, Back and Escape keep what was typed. Opened straight from another page, Points and Hours go back there.
+- The numbers under your name say when they didn't load, with Try again.
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 
 ### Council and school links
@@ -177,7 +178,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **A page that was left moves nothing.** A save or a delete that lands after the member went on leaves what they opened since as it is; a toast says what it has to.
 - **What is opened large** (a photo, a PDF, a service hours proof, a sign-up code) is a step of Back with no address of its own: Back closes it and leaves the page as it was, and Forward doesn't open it again. An album's photo has an address, so Forward does.
 - **A question or a short form in a box** (Delete, Rename) closes when Back or Forward moves the page under it, as Escape closes it: with something typed it asks first, and it stays while it is saving. A move the app makes itself leaves it.
-- **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does: in its own place, where something was opened over it or took its place at the side since. A record deleted from a list's menu closes its page too, wherever that is open.
+- **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does: in its own place, where something was opened over it or took its place at the side since. A record deleted from a list's menu closes its page too, wherever that is open, and a series each meeting of it that went. One that is gone when its page or form is come back to says so, and can't be changed.
 - **One-shot marks erase themselves** with a replace once acted on: `&message=` once the jump lands, `&excuse=1` and `?setting=`.
 - **A dead or forbidden id** keeps its address. Its pane is headed with the kind of thing it was for (Prospect, Event) and says in one line that it is gone. A card or a level of a page (a member, an album) is said in a toast or a line, and its parameter is replaced away.
 

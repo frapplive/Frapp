@@ -27,6 +27,12 @@ const state = vi.hoisted(() => ({
   refetchMeetings: vi.fn(),
 }));
 
+/** The width the header is measured at; `null` is jsdom's, unmeasured. */
+const width = vi.hoisted(() => ({ current: null as number | null }));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: width.current }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: state.replace }),
 }));
@@ -82,6 +88,7 @@ function event(id: string, name: string, day: number, over: object = {}) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  width.current = null;
   state.failed = false;
   state.start.mockReset();
   state.replace.mockReset();
@@ -125,6 +132,20 @@ describe("NewMinutesRecord", () => {
       ["Exec meeting", "false"],
     ]);
     expect(noMeeting()).toBeInTheDocument();
+  });
+
+  it("draws Write minutes as its pencil on a phone's window, so its own name is read whole", () => {
+    width.current = 268;
+    render(<NewMinutesRecord />);
+    expect(
+      screen.getByRole("button", { name: NEW_MINUTES_WORDS.write }),
+    ).toHaveClass("ui-button-frame--size-folded");
+    cleanup();
+    width.current = 700;
+    render(<NewMinutesRecord />);
+    expect(
+      screen.getByRole("button", { name: NEW_MINUTES_WORDS.write }),
+    ).not.toHaveClass("ui-button-frame--size-folded");
   });
 
   it("starts minutes on the picked meeting and opens the one-page editor", async () => {
