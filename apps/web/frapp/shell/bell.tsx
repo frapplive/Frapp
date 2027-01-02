@@ -51,6 +51,7 @@ import {
   prospectAddress,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
+import { rolesViewAddress } from "../settings/roles-address";
 import {
   CALENDAR_TASKS_PATH,
   calendarPostingPath,
@@ -130,6 +131,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return serviceReviewWebPath();
     case "billing":
       return BILLING_PATH;
+    case "role":
+      return rolesViewAddress("role", opens.roleId);
     case "card-channel":
       return CARD_CHANNEL_PATH;
     case "bid-vote":
@@ -185,6 +188,8 @@ function screensOf(opens: NotificationDestination): readonly string[] {
       return ["settings/chapter/points"];
     case "billing":
       return ["settings/chapter/billing"];
+    case "role":
+      return ["settings/chapter/roles"];
     case "card-channel":
       return ["settings/chapter/recruitment"];
     case "bid-vote":

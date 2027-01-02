@@ -126,8 +126,8 @@ export function driveAccessRows(
       NAMED,
     );
   return {
-    losing: review.losing.map((each) => {
-      const address = each.address ?? "";
+    losing: review.losing.map((each, at) => {
+      const address = each.address || "A Google account";
       const member = each.user_id ? nameOf(each.user_id) : null;
       const who = {
         member: member ? null : "Member",
@@ -140,8 +140,8 @@ export function driveAccessRows(
       const title = {
         member: member ?? address,
         role: address,
-        account: address || "A Google account",
-        group: address || "A Google group",
+        account: address,
+        group: each.address || "A Google group",
         domain: `Anyone at ${address}`,
         link: "Anyone with the link",
       }[each.kind];
@@ -158,7 +158,8 @@ export function driveAccessRows(
         (!each.every_folder && each.folders.length > NAMED) ||
         each.view_only.length > NAMED;
       return {
-        key: each.user_id ?? each.role_id ?? `${each.kind}:${address}`,
+        // A member can have several accounts, and an account no address.
+        key: `${each.user_id ?? each.role_id ?? each.kind}:${each.address || at}`,
         lead:
           each.kind === "member" && each.user_id
             ? { kind: "face", userId: each.user_id }

@@ -1,8 +1,5 @@
-import {
-  settingsPageById,
-  settingsPagePath,
-  type SettingsPageView,
-} from "@repo/hooks";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
+import type { SettingsPageView } from "@repo/hooks/settings-search";
 
 /** The Roles page's own address, its list. */
 export const ROLES_PATH = settingsPagePath(settingsPageById("roles"));
