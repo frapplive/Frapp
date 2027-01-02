@@ -57,6 +57,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterRoleColors: () => [],
   useViewerDisplayName: () => "Alex Rivera",
 }));
+// The role's email is `roles-page.spec.tsx`'s.
+vi.mock("@repo/hooks/use-role-emails", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRoleEmail: () => ({ offered: false, email: null, notGoogle: false }),
+}));
 // A holder's Remove (#7898 row 1) writes through this, at its own path.
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),

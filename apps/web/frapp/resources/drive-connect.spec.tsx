@@ -113,7 +113,7 @@ describe("ConnectDriveDialog", () => {
     render(<ConnectDriveDialog open onClose={onClose} />);
     await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
     expect(
-      await screen.findByText("Share it with Frapp as a Viewer"),
+      await screen.findByText("Share it with Frapp as an Editor"),
     ).toBeInTheDocument();
     expect(screen.getByText("frapp@example.iam")).toBeInTheDocument();
     expect(screen.getByText("Waiting for the share")).toBeInTheDocument();

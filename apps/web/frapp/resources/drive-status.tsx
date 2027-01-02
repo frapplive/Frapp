@@ -13,17 +13,12 @@ import {
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { failureLine } from "@repo/hooks/error-copy";
-import { featurePage } from "@repo/hooks/settings-feature-page";
-import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { DriveMark, DriveStateLine } from "@repo/ui/web/drive-mark";
-import { drivePanelPath } from "./resource-paths";
+import { drivePanelPath, driveSettingsPath } from "./resource-paths";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "@repo/ui/web/popover";
 import { errorToast, toast } from "@repo/ui/web/toast";
-
-/** Drive's settings in the new Settings (3F8, #7450). */
-const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=documents&view=drive`;
 
 /**
  * Where Drive's settings open for this viewer: the Resources page of
@@ -35,7 +30,7 @@ function useDriveSettingsHref(): string {
   const granted = useMyPermissions().data?.permissions;
   const permissions = Array.isArray(granted) ? granted : [];
   return CHAPTER_CONFIG_PERMISSIONS.every((key) => can(key, permissions))
-    ? DRIVE_SETTINGS_PATH
+    ? driveSettingsPath("drive")
     : drivePanelPath();
 }
 
@@ -53,7 +48,7 @@ const CHAPTER_CONFIG_PERMISSIONS = [
  *
  * Check again now only marks the folder due: the pass runs within a minute,
  * so it says "asked", never "synced" (note 214 on #6453). Nothing here
- * claims an access sync: that is #6598.
+ * says who can open the folder in Drive: its settings do.
  */
 export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const status = useGoogleDriveStatus({ enabled });

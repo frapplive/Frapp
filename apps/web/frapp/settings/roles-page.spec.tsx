@@ -19,6 +19,12 @@ const presidency = vi.hoisted(() => ({ line: null as string | null }));
 const setRoles = vi.hoisted(() => vi.fn());
 // A holder's Remove reads the member again first (`useTakeRole`).
 const byUser = vi.hoisted(() => vi.fn());
+/** Every role's email (#6598), and what the card writes. */
+const emails = vi.hoisted(() => ({
+  read: { offered: false, emails: [] as Record<string, unknown>[] },
+  post: vi.fn(),
+  remove: vi.fn(),
+}));
 
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -94,6 +100,7 @@ import {
   PRESIDENCY_CLAIM_WORDS,
   pickRoleColor,
   EMPTY_PLACES,
+  EVERYONE_ROLE_SYSTEM_KEY,
 } from "@repo/validation";
 import { act, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
@@ -104,12 +111,20 @@ import {
 } from "@/tests/address-search-params";
 import { RolesPage } from "./roles-page";
 
+const client = {
+  GET: (path: string, options: { params?: unknown }) =>
+    path === "/v1/roles/emails"
+      ? Promise.resolve({ data: emails.read })
+      : byUser(path, { params: options.params }),
+  POST: emails.post,
+  DELETE: emails.remove,
+};
 const context = () => ({ permissions: state.permissions });
 const render = (ui: ReactNode) =>
   draw(ui, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={new QueryClient()}>
-        <FrappClientProvider client={{ GET: byUser } as never} chapterId="c1">
+        <FrappClientProvider client={client as never} chapterId="c1">
           {children}
         </FrappClientProvider>
       </QueryClientProvider>
@@ -138,6 +153,9 @@ const renderAt = (query = "") => {
 describe("Roles and permissions", () => {
   beforeEach(() => {
     presidency.line = null;
+    emails.read = { offered: false, emails: [] };
+    emails.post.mockReset();
+    emails.remove.mockReset().mockResolvedValue({});
     fixtures.seedRolesSpec(state, {
       over: { "r-vp": { permissions: ["events:create", "roles:manage"] } },
       extraRoles: [fixtures.roleFixture("r-alum", "Alumni", null, 0)],
@@ -483,6 +501,194 @@ describe("Roles and permissions", () => {
       expect(
         screen.getByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe("A role's email (#6598)", () => {
+    const ADDRESS = "recruitment@example.com";
+    const kept = (role_id: string, google_account = true) => {
+      emails.read = {
+        offered: true,
+        emails: [{ role_id, email: ADDRESS, google_account }],
+      };
+    };
+    const open = (item: string) =>
+      render(<RolesPage context={context()} view="role" item={item} />);
+    /** Long enough for the read to have landed. */
+    const read = () =>
+      act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    const pick = async (name: string) => {
+      await userEvent.click(
+        await screen.findByRole("button", { name: `More for ${ADDRESS}` }),
+      );
+      await userEvent.click(await screen.findByRole("menuitem", { name }));
+    };
+
+    it("isn't there before the chapter has a Drive folder, nor on Everyone", async () => {
+      const { unmount } = open("r-rec");
+      await read();
+      expect(screen.getByText("Held by")).toBeInTheDocument();
+      expect(screen.queryByText("Email")).toBeNull();
+      unmount();
+      emails.read = { offered: true, emails: [] };
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          is_system: true,
+          system_key: EVERYONE_ROLE_SYSTEM_KEY,
+        }),
+      ];
+      open("r-all");
+      await read();
+      expect(screen.getByText("Held by")).toBeInTheDocument();
+      expect(screen.queryByText("Email")).toBeNull();
+    });
+
+    it("is added from under Held by, with a code sent to it", async () => {
+      emails.read = { offered: true, emails: [] };
+      emails.post.mockImplementation((path: string) =>
+        Promise.resolve({
+          data: path.endsWith("/confirm")
+            ? { role_id: "r-rec", email: ADDRESS, google_account: true }
+            : { email: ADDRESS, resend_after_seconds: 60 },
+        }),
+      );
+      open("r-rec");
+      const add = await screen.findByRole("button", { name: "Email, Add" });
+      expect(
+        screen.getByText("Held by").compareDocumentPosition(add) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await userEvent.click(add);
+      const dialog = screen.getByRole("dialog", {
+        name: "Add an email to Recruitment Chair",
+      });
+      expect(dialog).toHaveTextContent(
+        "For this role's folders in Google Drive.",
+      );
+      await userEvent.type(
+        within(dialog).getByRole("textbox", { name: "Email" }),
+        ADDRESS,
+      );
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Send code" }),
+      );
+      expect(emails.post).toHaveBeenCalledWith("/v1/roles/{id}/email", {
+        params: { path: { id: "r-rec" } },
+        body: { email: ADDRESS },
+      });
+      await userEvent.type(
+        await within(dialog).findByRole("textbox", { name: "6-digit code" }),
+        "123456",
+      );
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({ line: "Email added" }),
+        ),
+      );
+      expect(emails.post).toHaveBeenLastCalledWith(
+        "/v1/roles/{id}/email/confirm",
+        { params: { path: { id: "r-rec" } }, body: { code: "123456" } },
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: `More for ${ADDRESS}` }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Not a Google account")).toBeNull();
+    });
+
+    it("says when it is no Google account, and changes from an empty field", async () => {
+      kept("r-rec", false);
+      open("r-rec");
+      expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
+      expect(screen.getByText("Not a Google account")).toHaveClass(
+        "fr:text-warn",
+      );
+      await pick("Change email");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Change Recruitment Chair's email",
+      });
+      expect(
+        within(dialog).getByRole("textbox", { name: "Email" }),
+      ).toHaveValue("");
+    });
+
+    it("is removed only after asking", async () => {
+      kept("r-rec");
+      open("r-rec");
+      await pick("Remove");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Remove this email?",
+      });
+      expect(dialog).toHaveTextContent(ADDRESS);
+      expect(emails.remove).not.toHaveBeenCalled();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Remove" }),
+      );
+      expect(emails.remove).toHaveBeenCalledWith("/v1/roles/{id}/email", {
+        params: { path: { id: "r-rec" } },
+      });
+      expect(
+        await screen.findByRole("button", { name: "Email, Add" }),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps it and says so when it can't be removed", async () => {
+      emails.remove.mockResolvedValue({ error: { statusCode: 500 } });
+      kept("r-rec");
+      open("r-rec");
+      await pick("Remove");
+      await userEvent.click(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Remove",
+        }),
+      );
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: expect.stringMatching(/^Couldn't remove the email/),
+          }),
+        ),
+      );
+      expect(screen.getByText(ADDRESS)).toBeInTheDocument();
+    });
+
+    it("can't be pressed offline", async () => {
+      state.offline = true;
+      emails.read = { offered: true, emails: [] };
+      open("r-rec");
+      expect(
+        await screen.findByRole("button", { name: "Email, Add" }),
+      ).toBeDisabled();
+    });
+
+    it("is the President's own to set, and a fact to every other officer", async () => {
+      emails.read = { offered: true, emails: [] };
+      const mine = open("r-pres");
+      expect(
+        await screen.findByRole("button", { name: "Email, Add" }),
+      ).toBeEnabled();
+      mine.unmount();
+
+      state.permissions = ["members:view", "roles:manage", "events:create"];
+      state.viewer = "u-jordan";
+      const none = open("r-pres");
+      const row = (await screen.findByText("Email")).parentElement!
+        .parentElement!;
+      expect(row).toHaveTextContent("Not set");
+      expect(
+        within(row).getByLabelText(/Changes with Transfer presidency/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Email, Add" })).toBeNull();
+      none.unmount();
+
+      kept("r-pres");
+      open("r-pres");
+      expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: `More for ${ADDRESS}` }),
+      ).toBeNull();
     });
   });
 
