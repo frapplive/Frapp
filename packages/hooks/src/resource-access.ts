@@ -364,9 +364,7 @@ type FolderAccessDraft = { state: AccessState; covers: boolean; read: string };
  * `start` is the rows for the folder's lists as last read; the caller works
  * it out each render, so a re-read reaches the form.
  *
- * `keep` holds what was changed when the form goes, for when it is opened
- * again: web's, whose pane something else can take. Left out, it goes with
- * its screen.
+ * What was changed is kept when the form goes, for when it is opened again.
  */
 export function useFolderAccessForm({
   folder,
@@ -376,7 +374,6 @@ export function useFolderAccessForm({
   reread,
   tell,
   onSaved,
-  keep = false,
 }: {
   folder: { id: string } & FolderLists;
   start: AccessState;
@@ -392,9 +389,8 @@ export function useFolderAccessForm({
   tell: (line: string) => void;
   /** Closes the form, if it is still there. */
   onSaved: () => void;
-  keep?: boolean;
 }) {
-  const form = keep ? `folder-access:${folder.id}` : null;
+  const form = `folder-access:${folder.id}`;
   const opening = useOpeningDraft<FolderAccessDraft>(form);
   const [state, setState] = useState(opening?.state ?? start);
   const [covers, setCovers] = useState(opening?.covers ?? inside > 0);

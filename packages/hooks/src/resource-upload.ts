@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { StatusSymbolName } from "@repo/validation";
 import { keptKey } from "./kept-drafts";
 import { keptPickedFiles, useDropGonePicks } from "./picked-files";
@@ -269,7 +269,7 @@ function makeUploadQueue<F>(): UploadQueue<F> {
   };
 }
 
-/** The queues of an app that keeps them, each for the place it was opened for. */
+/** The queues, each for the place it was opened for. */
 const keptQueues = keptPickedFiles(makeUploadQueue<unknown>);
 
 function keptQueue<F>(key: string): UploadQueue<F> {
@@ -316,17 +316,13 @@ export function useUploadsOfGoneFolders(
  * is over ("Uploaded 3 files"), or null when there was nothing to send. The
  * form may have gone by then, so it is said in a toast.
  *
- * `keep` is the id of the folder the files are picked for (`""` is the top),
- * and keeps the queue when the form goes: web's, whose pane something else
- * can take. Left out, the queue goes with its screen.
+ * `place` is the id of the folder the files are picked for (`""` is the top):
+ * its queue stays when the form goes, and is there again when it is opened
+ * for that folder.
  */
-export function useResourceUploadQueue<F>(send: SendUpload<F>, keep?: string) {
+export function useResourceUploadQueue<F>(send: SendUpload<F>, place: string) {
   const { userId, chapterId } = useClientScopeIfAny();
-  const [own] = useState(makeUploadQueue<F>);
-  const queue =
-    keep === undefined
-      ? own
-      : keptQueue<F>(keptKey(userId, chapterId, `upload:${keep}`));
+  const queue = keptQueue<F>(keptKey(userId, chapterId, `upload:${place}`));
   const { rows, sending } = useSyncExternalStore(
     queue.follow,
     queue.now,

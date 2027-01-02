@@ -134,7 +134,7 @@ type FileAccessDraft = {
  * A file's Permissions (3C9, #7301): the same as its folder, or only the
  * tiers and roles picked, of those who see the folder (`chapter-docs.md`
  * § Who can see). The tiers the member can't leave off (`locked`) are
- * ticked and fixed. `keep` is as a folder's (`useFolderAccessForm`).
+ * ticked and fixed. What was changed is kept, as a folder's is.
  */
 export function useFileAccessForm({
   doc,
@@ -142,7 +142,6 @@ export function useFileAccessForm({
   save,
   tell,
   onSaved,
-  keep = false,
 }: {
   doc: { id: string; who_can_see: string[] | null };
   locked: readonly string[];
@@ -152,9 +151,8 @@ export function useFileAccessForm({
   tell: (line: string) => void;
   /** Closes the form, if it is still there. */
   onSaved: () => void;
-  keep?: boolean;
 }) {
-  const form = keep ? `file-access:${doc.id}` : null;
+  const form = `file-access:${doc.id}`;
   const opening = useOpeningDraft<FileAccessDraft>(form);
   const startMode = doc.who_can_see === null ? "folder" : "only";
   const [mode, setMode] = useState(opening?.mode ?? startMode);

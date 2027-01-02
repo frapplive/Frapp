@@ -17,6 +17,7 @@ import {
   type MinutesListFilter,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
+import { useBringUploadsHome } from "@repo/hooks/resource-upload-form";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   minutesFilterRows,
@@ -48,7 +49,7 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
-import { useBringUploadsHome } from "./upload-settings";
+import { clearFailure } from "@repo/ui/web/toast";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 /**
@@ -86,7 +87,7 @@ export function LibraryPage({
   const mayStartMinutes = startsMinutes(access);
   const keptAccess = useShellLook().access;
   const data = useResourcesData();
-  useBringUploadsHome(data);
+  useBringUploadsHome(data, clearFailure);
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
   const files = usePlaceFiles(

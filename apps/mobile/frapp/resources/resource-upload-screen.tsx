@@ -9,21 +9,23 @@ import {
   documentTypeRows,
   UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
-  folderChoice,
-  placeNamer,
-  uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
   useDocumentTypes,
   useGoogleDriveLinkInfo,
   useRequestDocumentUploadUrl,
-  useResourceUploadQueue,
   useResourcesData,
+  type ResourcesData,
 } from "@repo/hooks";
 import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { fileKind } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useFieldFailure } from "@repo/hooks/use-failure-line";
+import {
+  uploadHome,
+  useBringUploadsHome,
+  useDriveLinkForm,
+  useResourceUploadForm,
+} from "@repo/hooks/resource-upload-form";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import {
   canPickFiles,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/more/document-upload";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { AtInset } from "@repo/ui/phone/edge";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
@@ -44,15 +47,12 @@ import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
-import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
+import { clearFailure, errorToast, tellAs } from "@repo/ui/phone/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { FileLead } from "./resource-rows";
 
-/**
- * Files that didn't go up. Taken down as they are sent again, and as the
- * folder or the type changes: its Try again sends them as they were set when
- * they failed, and the form's own as they are set.
- */
-const NOT_UPLOADED = "resource-upload-screen: not uploaded";
+const tell = tellAs("resource-upload-screen: line");
+const tellLink = tellAs("resource-upload-screen: drive link added");
 
 /**
  * Upload on the phone (3C6, #7298): web's `resources/resource-upload.tsx`
@@ -63,6 +63,10 @@ const NOT_UPLOADED = "resource-upload-screen: not uploaded";
  * from Photos, one at a time as the system picker gives them, each through
  * the same gate and the same three calls as today's upload sheet
  * (`lib/more/document-upload.ts`).
+ *
+ * What was picked is kept as web's is (`useResourceUploadForm`): the swipe
+ * back and Back leave it for when Upload is opened for that folder again, and
+ * Cancel asks before it lets go of it.
  */
 export function ResourceUploadScreen({
   folder: preset,
@@ -73,7 +77,19 @@ export function ResourceUploadScreen({
   onClose: () => void;
 }) {
   const data = useResourcesData();
-  if (!data.folderRows) {
+  useBringUploadsHome(data, clearFailure);
+  const folder = data.folderRows?.find(
+    ({ id, name }) => id === preset || name === preset,
+  );
+  // By its id, from then on: its name can change while this is open. A folder
+  // just made isn't in the list until it is read again, so that is waited for
+  // rather than Upload opening on another.
+  const [opened, setOpened] = useState<string | null>();
+  const waits = !data.folderRows || (preset && !folder && data.retrying);
+  if (opened === undefined && !waits) {
+    setOpened(folder?.id ?? uploadHome(data)?.id ?? null);
+  }
+  if (opened === undefined) {
     return (
       <Screen
         bar={{ onCancel: onClose }}
@@ -85,17 +101,12 @@ export function ResourceUploadScreen({
       </Screen>
     );
   }
-  const named = data.index ? placeNamer(data.index) : undefined;
   return (
     <UploadForm
-      choices={uploadFolderChoices(
-        data.folderRows,
-        data.viewer,
-        RESOURCES_WORDS.top,
-        named,
-      )}
-      named={named}
-      preset={data.folderRows.find(({ id }) => id === preset)?.name ?? preset}
+      key={opened}
+      data={data}
+      opened={opened}
+      onGone={setOpened}
       onClose={onClose}
     />
   );
@@ -108,71 +119,72 @@ export function ResourceUploadScreen({
 type QueuedPhoto = { image: PickedImage; sent?: SentUpload } | null;
 
 function UploadForm({
-  choices,
-  named,
-  preset,
+  data,
+  opened,
+  onGone,
   onClose,
 }: {
-  choices: ReturnType<typeof uploadFolderChoices>;
-  named: ReturnType<typeof placeNamer> | undefined;
-  preset: string | null;
+  data: ResourcesData;
+  opened: string | null;
+  onGone: (home: string | null) => void;
   onClose: () => void;
 }) {
-  const [folder, setFolder] = useState<string | null>(() =>
-    choices.some((choice) => choice.name === preset)
-      ? preset
-      : (choices[0]?.name ?? null),
-  );
   // The chapter's type, picked for every file this run sends (#7900 row 5),
   // as web's.
   const types = documentTypeRows(useDocumentTypes().data);
-  const [documentType, setDocumentType] = useState<string | null>(null);
   const requestUploadUrl = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
-  const queue = useResourceUploadQueue<QueuedPhoto>(async (queued, into) => {
-    if (!queued) return UPLOAD_WORDS.states.refused;
-    const result = await uploadDocumentPhoto(
-      queued.image,
-      {
-        title: titleFromFilename(queued.image.filename),
-        folder: into,
-        documentType,
-      },
-      {
-        requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
-        confirm: (body) => confirmUpload.mutateAsync(body),
-      },
-      queued.sent,
-    );
-    if (result.status === "uploaded") return null;
-    return result.sent
-      ? {
-          reason: result.reason,
-          file: { image: queued.image, sent: result.sent },
-        }
-      : result.reason;
+  const form = useResourceUploadForm<QueuedPhoto>({
+    data,
+    opened,
+    onGone,
+    onDone: onClose,
+    tell,
+    errorToast,
+    clearFailure,
+    send: async (queued, { folderNow, documentType }) => {
+      if (!queued) return UPLOAD_WORDS.states.refused;
+      let folder: string | null | undefined;
+      try {
+        folder = await folderNow();
+      } catch (error) {
+        return errorCopy(error, undefined, { serverWritesForMembers: true });
+      }
+      if (folder === undefined) return UPLOAD_WORDS.folderGone;
+      const result = await uploadDocumentPhoto(
+        queued.image,
+        {
+          title: titleFromFilename(queued.image.filename),
+          folder,
+          documentType,
+        },
+        {
+          requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
+          confirm: (body) => confirmUpload.mutateAsync(body),
+        },
+        // Bytes already up are filed where the form says by now: the folder
+        // they were first sent for may have been renamed or deleted since,
+        // and filing under its old name would make it again.
+        queued.sent && { ...queued.sent, folder, documentType },
+      );
+      if (result.status === "uploaded") return null;
+      return result.sent
+        ? {
+            reason: result.reason,
+            file: { image: queued.image, sent: result.sent },
+          }
+        : result.reason;
+    },
   });
-  const where = folderChoice(folder, RESOURCES_WORDS.top, named);
-  const send = async (retry = false) => {
-    clearFailure(NOT_UPLOADED);
-    const run = await queue.start(folder, { retry });
-    if (run?.failed) {
-      errorToast({
-        line: run.line,
-        track: NOT_UPLOADED,
-        retry: () => void send(true),
-      });
-    } else if (run) {
-      toast({ line: run.line, track: "resource-upload-screen: line" });
-    }
-  };
+  const { folder, sending, summary } = form;
+  const guard = useUnsavedGuard({ changed: form.unsent });
 
   const pick = async (from: "files" | "photos") => {
     const picked =
       from === "files" ? await pickDocumentFile() : await pickDocumentPhoto();
     if (picked.status === "cancelled") return;
     if (picked.status === "refused") {
-      queue.add([
+      form.add([
         {
           name: UPLOAD_WORDS.states.refused,
           file: null,
@@ -181,37 +193,59 @@ function UploadForm({
       ]);
       return;
     }
-    queue.add([{ name: picked.image.filename, file: { image: picked.image } }]);
+    form.add([{ name: picked.image.filename, file: { image: picked.image } }]);
   };
 
   // Leaving stops nothing that has gone, so there is nothing to cancel then.
-  const begun =
-    queue.sending || queue.summary.filed > 0 || queue.summary.finished;
+  const begun = sending || summary.filed > 0 || summary.finished;
   return (
     <Screen
       bar={{
-        onBack: onClose,
-        onCancel: begun ? undefined : onClose,
+        onBack: () => {
+          // Nothing left to send: it opens fresh the next time.
+          if (!sending && !form.unsent) form.drop();
+          onClose();
+        },
+        onCancel: begun
+          ? undefined
+          : () =>
+              guard.attempt(() => {
+                form.drop();
+                onClose();
+              }),
         main: {
           track: "resource-upload-screen: done",
-          label: queue.summary.button,
-          unmet: queue.summary.unmet,
-          pending: queue.sending,
-          onPress: () => {
-            if (queue.summary.finished) onClose();
-            else void send();
-          },
+          label: summary.button,
+          unmet: summary.unmet,
+          pending: sending,
+          onPress: form.submit,
         },
       }}
       header={
         <Header
           title={
-            folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title
+            folder
+              ? UPLOAD_WORDS.uploadHere(form.into!.label)
+              : UPLOAD_WORDS.title
           }
         />
       }
     >
       <View style={styles.form}>
+        {form.restored ? (
+          <AtInset>
+            <DraftRestored onDiscard={form.drop} />
+          </AtInset>
+        ) : null}
+        {form.folderGone ? (
+          <AtInset>
+            <Text style={styles.line} accessibilityLiveRegion="polite">
+              {UPLOAD_WORDS.folderGoneTo(
+                folder === null ? null : form.into!.label,
+              )}
+            </Text>
+          </AtInset>
+        ) : null}
         <Group>
           <Row
             title={UPLOAD_WORDS.folder}
@@ -220,16 +254,15 @@ function UploadForm({
                 size="small"
                 label={UPLOAD_WORDS.folder}
                 value={folder ?? TOP_FOLDER_VALUE}
-                disabled={queue.sending}
-                options={choices.map((choice) => ({
-                  value: choice.name ?? TOP_FOLDER_VALUE,
+                disabled={sending}
+                options={form.choices.map((choice) => ({
+                  value: choice.id ?? TOP_FOLDER_VALUE,
                   label: choice.label,
                   detail: choice.path ?? undefined,
                 }))}
-                onChange={(value) => {
-                  clearFailure(NOT_UPLOADED);
-                  setFolder(value === TOP_FOLDER_VALUE ? null : value);
-                }}
+                onChange={(value) =>
+                  form.setFolder(value === TOP_FOLDER_VALUE ? null : value)
+                }
               />
             }
           />
@@ -240,20 +273,21 @@ function UploadForm({
                 <Picker
                   size="small"
                   label={DOCUMENT_TYPES_WORDS.type}
-                  value={documentType ?? NO_DOCUMENT_TYPE}
-                  disabled={queue.sending}
+                  value={form.documentType ?? NO_DOCUMENT_TYPE}
+                  disabled={sending}
                   options={documentTypeChoices(types)}
-                  onChange={(value) => {
-                    clearFailure(NOT_UPLOADED);
-                    setDocumentType(value === NO_DOCUMENT_TYPE ? null : value);
-                  }}
+                  onChange={(value) =>
+                    form.setDocumentType(
+                      value === NO_DOCUMENT_TYPE ? null : value,
+                    )
+                  }
                 />
               }
             />
           ) : null}
         </Group>
         <Group>
-          {queue.rows.map((row) => (
+          {form.rows.map((row) => (
             <Row
               key={row.key}
               lead={
@@ -277,7 +311,7 @@ function UploadForm({
                       size="small"
                       symbol="close"
                       label={UPLOAD_WORDS.remove(row.name)}
-                      onPress={() => queue.remove(row.key)}
+                      onPress={() => form.remove(row)}
                     />
                   ) : null}
                 </View>
@@ -298,83 +332,69 @@ function UploadForm({
             label={UPLOAD_WORDS.addPhotos}
             onPress={() => void pick("photos")}
           />
-          {queue.summary.finished && queue.summary.retryable > 0 ? (
+          {summary.finished && summary.retryable > 0 ? (
             <Button
               symbol="retry"
               label={UPLOAD_WORDS.tryAgain}
-              pending={queue.sending}
-              onPress={() => void send(true)}
+              pending={sending}
+              onPress={form.tryAgain}
             />
           ) : null}
         </View>
-        <DriveLinkField folder={folder} />
+        <DriveLinkField
+          folder={folder}
+          link={form.link}
+          onLink={form.setLink}
+        />
       </View>
+      {guard.dialog}
     </Screen>
   );
 }
 
 /** A Google Drive file by its link: web's `DriveLinkField`. */
-function DriveLinkField({ folder }: { folder: string | null }) {
+function DriveLinkField({
+  folder,
+  link,
+  onLink,
+}: {
+  /** By its id; null for the top. */
+  folder: string | null;
+  link: string;
+  onLink: (link: string) => void;
+}) {
   const info = useGoogleDriveLinkInfo();
-  const addLink = useAddGoogleDriveLink();
-  const [link, setLink] = useState("");
-  const { error, failure, say, clear } = useFieldFailure();
-  const trimmed = link.trim();
-
-  const add = () => {
-    if (!trimmed || addLink.isPending) return;
-    clear();
-    addLink.mutate(
-      { link: trimmed, folder },
-      {
-        onSuccess: (doc) => {
-          setLink("");
-          toast({
-            line: UPLOAD_WORDS.driveLinkAdded(doc.title),
-            track: "resource-upload-screen: drive link added",
-          });
-        },
-        onError: (caught) =>
-          say(
-            caught,
-            errorCopy(caught, UPLOAD_WORDS.cantAddLink, {
-              serverWritesForMembers: true,
-            }),
-            UPLOAD_WORDS.cantAddLink,
-          ),
-      },
-    );
-  };
-  useFailureToast(failure, {
-    track: "resource-upload-screen: drive link not added",
-    retry: add,
+  const form = useDriveLinkForm({
+    folder,
+    link,
+    onLink,
+    addLink: useAddGoogleDriveLink(),
+    tell: tellLink,
   });
+  useFailureToast(form.failure, { track: form.track, retry: form.add });
 
   if (!info.data?.available) return null;
   const email = info.data.service_account_email;
 
   return (
     <View style={styles.inset}>
-      <Field label={UPLOAD_WORDS.driveLink} error={error}>
+      <Field label={UPLOAD_WORDS.driveLink} error={form.error}>
         <TextField
           value={link}
           placeholder={UPLOAD_WORDS.driveLinkPlaceholder}
           autoCapitalize="none"
           autoCorrect={false}
-          onChangeText={(next) => {
-            setLink(next);
-            clear();
-          }}
-          onSubmitEditing={add}
+          onChangeText={form.type}
+          onSubmitEditing={form.add}
           returnKeyType="done"
         />
       </Field>
       <View style={styles.adds}>
         <Button
           label={UPLOAD_WORDS.driveLinkAdd}
-          pending={addLink.isPending}
-          unmet={trimmed ? null : UPLOAD_WORDS.driveLinkUnmet}
-          onPress={add}
+          pending={form.adding}
+          unmet={link.trim() ? null : UPLOAD_WORDS.driveLinkUnmet}
+          onPress={form.add}
         />
       </View>
       {email ? (

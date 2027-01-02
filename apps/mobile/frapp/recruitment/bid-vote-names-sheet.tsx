@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type {
   RushBidVoteNamesTab,
@@ -6,6 +6,7 @@ import type {
 } from "@repo/hooks/rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
+import { space } from "@repo/theme/phone";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -70,7 +71,7 @@ function Names({
   return (
     <>
       {onOpenVote && voteId ? (
-        <AtInset>
+        <AtInset style={styles.door}>
           <LinkButton
             label={WORDS.openVote}
             opens
@@ -110,3 +111,5 @@ function People({ people }: { people: RushBidVoteNamesTab["people"] }) {
     />
   ));
 }
+
+const styles = StyleSheet.create({ door: { paddingBottom: space[2] } });

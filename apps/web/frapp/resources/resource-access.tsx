@@ -255,7 +255,6 @@ function FolderAccessForm({
     inside,
     save,
     reread,
-    keep: true,
     tell: (line) => toast({ line, track: "resource-access: line" }),
     onSaved,
   });
@@ -418,7 +417,6 @@ function FileAccessForm({
     doc,
     locked,
     save: useSetDocumentAccess(),
-    keep: true,
     tell: (line) => toast({ line, track: "resource-access: line" }),
     onSaved,
   });
