@@ -41,7 +41,7 @@ import {
   FolderImport,
   duplicateReasons,
   folderImportFor,
-  holdsUnsent,
+  unsentFiles,
   isIncluded,
   setFolderImport,
   subscribeFolderImport,
@@ -71,6 +71,7 @@ import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -234,6 +235,34 @@ function DropArea({
   );
 }
 
+/** Files that didn't import, taken down as they are sent again. */
+const NOT_IMPORTED = "folder-import: not imported";
+
+/** What an import came to, said as it ends: the member may have left it. */
+function sayImported(run: FolderImport) {
+  const { items } = run.getSnapshot().queue;
+  // Let go of with its chapter or its account.
+  if (items.length === 0) return;
+  const done = items.filter((item) => item.status === "done").length;
+  const line = W.imported(done, items.length);
+  if (done === items.length) {
+    toast({ line, track: "folder-import: imported" });
+    return;
+  }
+  errorToast({
+    line,
+    track: NOT_IMPORTED,
+    retry: () => importAgain(run),
+  });
+}
+
+/** Tries the file `id` again, or every one that didn't import. */
+function importAgain(run: FolderImport, id?: string) {
+  clearFailure(NOT_IMPORTED);
+  if (id === undefined) run.retryFailed();
+  else run.retry(id);
+}
+
 function FolderImportForm({
   data,
   library,
@@ -302,7 +331,7 @@ function FolderImportForm({
     const startedBy = userId;
     // Read now, not from this render: two drops in quick succession join
     // one import rather than the second replacing the first.
-    const next =
+    const next: FolderImport =
       folderImportFor(startedIn) ??
       new FolderImport({
         mint: async (files) =>
@@ -328,7 +357,10 @@ function FolderImportForm({
           message: W.switched,
         }),
         onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
-        onSettled: invalidate,
+        onSettled: () => {
+          invalidate();
+          sayImported(next);
+        },
       });
     next.add(collected.files, context, collected.unreadable.length);
     setFolderImport(startedIn, next);
@@ -338,7 +370,7 @@ function FolderImportForm({
     (it) => it.status === "waiting" || it.status === "finishing",
   ).length;
   const empty = view.rows.length === 0 && view.leftOut.length === 0;
-  const unsent = pending === 0 && holdsUnsent(view);
+  const unsent = pending === 0 && unsentFiles(view) > 0;
   const drop = () => {
     if (run && pending === 0) setFolderImport(chapterId, null);
   };
@@ -698,7 +730,7 @@ const ImportFileRow = memo(function ImportFileRow({
       ? [...typeNames, row.documentType]
       : typeNames;
   return (
-    <div className="fr:flex fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0">
+    <div className="fr:@container fr:flex fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:first:border-t-0">
       <div className="fr:pt-2">
         <Checkbox
           checked={included}
@@ -717,8 +749,9 @@ const ImportFileRow = memo(function ImportFileRow({
             : "fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1 fr:opacity-disabled"
         }
       >
-        <div className="fr:flex fr:min-w-0 fr:gap-2">
-          <div className="fr:min-w-0 fr:flex-1">
+        {/* The type under the title where beside it the title was cut. */}
+        <div className="fr:flex fr:min-w-0 fr:gap-2 fr:@max-property-fold:flex-col fr:@max-property-fold:items-start">
+          <div className="fr:w-full fr:min-w-0 fr:flex-1">
             <TextField
               size="base"
               aria-label={W.titleFor(row.path)}
@@ -796,7 +829,7 @@ function ImportProgress({
               failed.length > 1 ? (
                 <LinkButton
                   label={W.tryAllAgain}
-                  onClick={() => run.retryFailed()}
+                  onClick={() => importAgain(run)}
                 />
               ) : undefined
             }
@@ -813,7 +846,7 @@ function ImportProgress({
                     size="small"
                     label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
                     word={W.tryAgain}
-                    onClick={() => run.retry(item.id)}
+                    onClick={() => importAgain(run, item.id)}
                   />
                 }
               />

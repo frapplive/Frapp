@@ -365,6 +365,18 @@ describe("opening a file by its address", () => {
       expect(pdf.openPdf).toHaveBeenCalledTimes(1);
     });
 
+    it("is headed by nothing until its name is here, not by Resources", () => {
+      linked({ loading: true }, null);
+      open("d-bylaws");
+      const { rerender } = draw();
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^$/);
+      state.data = data();
+      rerender(<FileRecord />);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        "Bylaws",
+      );
+    });
+
     it("draws the file though the list failed, with Try again in reach", async () => {
       linked({ failed: true }, BYLAWS);
       open("d-bylaws");

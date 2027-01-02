@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { dropAllKeptDrafts } from "./kept-drafts";
 import {
   type UploadRowState,
+  type UploadRun,
   uploadSummary,
   useResourceUploadQueue,
 } from "./resource-upload";
@@ -24,9 +25,9 @@ describe("useResourceUploadQueue", () => {
         { name: "c", file: "c", refusal: "Too large" },
       ]),
     );
-    let line: string | null = null;
+    let run: UploadRun | null = null;
     await act(async () => {
-      line = await result.current.start("Rush");
+      run = await result.current.start("Rush");
     });
     expect(sent).toEqual(["a@Rush", "b@Rush"]);
     expect(result.current.rows.map((row) => [row.state, row.reason])).toEqual([
@@ -34,7 +35,7 @@ describe("useResourceUploadQueue", () => {
       ["refused", "That file type is not allowed."],
       ["refused", "Too large"],
     ]);
-    expect(line).toBe("Uploaded 1, 1 not uploaded");
+    expect(run).toEqual({ line: "Uploaded 1, 1 not uploaded", failed: true });
     // The send's refusal may be tried again; the type check's would only fail again.
     expect(result.current.summary.retryable).toBe(1);
   });
@@ -54,12 +55,36 @@ describe("useResourceUploadQueue", () => {
       ]),
     );
     act(() => result.current.remove(result.current.rows[0]!.key));
-    let line: string | null = null;
+    let run: UploadRun | null = null;
     await act(async () => {
-      line = await result.current.start(null);
+      run = await result.current.start(null);
     });
     expect(sent).toEqual(["b"]);
-    expect(line).toBe("Uploaded 1 file");
+    expect(run).toEqual({ line: "Uploaded 1 file", failed: false });
+  });
+
+  it("says so when none of them went up, and nothing when there was none to send", async () => {
+    const { result } = renderHook(() =>
+      useResourceUploadQueue<string>(async () => "Too slow"),
+    );
+    const start = async () => {
+      let run: UploadRun | null = null;
+      await act(async () => {
+        run = await result.current.start(null);
+      });
+      return run;
+    };
+    expect(await start()).toBeNull();
+    act(() =>
+      result.current.add([
+        { name: "a", file: "a" },
+        { name: "b", file: "b" },
+      ]),
+    );
+    expect(await start()).toEqual({
+      line: "2 files not uploaded",
+      failed: true,
+    });
   });
 
   it("leaves out a waiting file taken off while the queue runs", async () => {
@@ -78,7 +103,7 @@ describe("useResourceUploadQueue", () => {
         { name: "b", file: "b" },
       ]),
     );
-    let run: Promise<string | null> = Promise.resolve(null);
+    let run: Promise<UploadRun | null> = Promise.resolve(null);
     act(() => {
       run = result.current.start(null);
     });
@@ -193,7 +218,7 @@ describe("a kept queue", () => {
         ["a", "b", "c"].map((name) => ({ name, file: name })),
       ),
     );
-    let run: Promise<string | null> = Promise.resolve(null);
+    let run: Promise<UploadRun | null> = Promise.resolve(null);
     act(() => {
       run = first.result.current.start(null);
     });
@@ -228,14 +253,15 @@ describe("a kept queue", () => {
     act(() =>
       result.current.add(["a", "b"].map((name) => ({ name, file: name }))),
     );
-    let run: Promise<string | null> = Promise.resolve(null);
+    let run: Promise<UploadRun | null> = Promise.resolve(null);
     act(() => {
       run = result.current.start(null);
     });
     act(dropAllKeptDrafts);
     await act(async () => {
       release();
-      await run;
+      // Nor is the chapter moved to told of the one that was on its way.
+      expect(await run).toBeNull();
     });
     expect(sent).toEqual(["a"]);
   });

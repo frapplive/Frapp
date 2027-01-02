@@ -1,25 +1,36 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   folderRow,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { pickedFiles } from "@repo/hooks/picked-files";
 import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
 import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
 import { Link } from "@repo/ui/web/page-move";
 
-const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
-  mockMint: vi.fn(),
-  mockConfirm: vi.fn(),
-  mockInvalidate: vi.fn(),
-  state: {
-    hold: null as string | null,
-    typesFailed: false,
-    every: {} as object,
-    data: {} as object,
-  },
-}));
+const { toast, mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(
+  () => ({
+    toast: vi.fn(),
+    mockMint: vi.fn(),
+    mockConfirm: vi.fn(),
+    mockInvalidate: vi.fn(),
+    state: {
+      hold: null as string | null,
+      typesFailed: false,
+      every: {} as object,
+      data: {} as object,
+    },
+  }),
+);
 
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
@@ -42,6 +53,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
           },
   };
 });
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
@@ -311,7 +326,18 @@ describe("Import a folder", () => {
     // Uploading, so leaving loses nothing and the X doesn't ask.
     await close();
     await closed();
+    expect(pickedFiles()).toBe(1);
     await vi.advanceTimersByTimeAsync(7_000);
+    // Said wherever the member is by now, and sent again from there.
+    const refused = expect.objectContaining({
+      tone: "error",
+      line: "Imported 0 of 1 file",
+    });
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(refused));
+    toast.mock.lastCall![0].retry();
+    await vi.advanceTimersByTimeAsync(7_000);
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
+    expect(toast).toHaveBeenLastCalledWith(refused);
     await reopen();
     expect(await screen.findByText("Didn't import")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Permissions" }));
@@ -323,6 +349,36 @@ describe("Import a folder", () => {
     await reopen();
     expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
   });
+});
+
+it("goes with the chapter or the account, and stops what was on its way", async () => {
+  // Answers only when it is stopped, as a slow upload would.
+  const fetched = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, stop) =>
+        init.signal!.addEventListener("abort", () =>
+          stop(new DOMException("stopped", "AbortError")),
+        ),
+      ),
+  );
+  vi.stubGlobal("fetch", fetched);
+  setFolderImport("chap-1", null);
+  mockMint.mockResolvedValue({
+    tickets: [{ upload_url: "https://put/0", storage_path: "documents/0" }],
+  });
+  toast.mockClear();
+  draw();
+  pick([picked("Drop/notes.pdf", "b")]);
+  await screen.findByText(/1 file to import/);
+  expect(pickedFiles()).toBe(1);
+  await userEvent.click(screen.getByRole("button", { name: "Import 1 file" }));
+  await waitFor(() => expect(fetched).toHaveBeenCalled());
+  await act(async () => dropAllKeptDrafts());
+  expect(pickedFiles()).toBe(0);
+  expect(hasUnsavedWork()).toBe(false);
+  expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
+  expect(toast).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });
 
 describe("before every file is here to look for copies in (#7680)", () => {

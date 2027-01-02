@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import type { StatusSymbolName } from "@repo/validation";
-import { keptKey, onDropAllKeptDrafts } from "./kept-drafts";
+import { keptKey } from "./kept-drafts";
+import { keptPickedFiles } from "./picked-files";
 import { useCountsAsUnsaved } from "./unsaved-guard";
 import { useClientScopeIfAny } from "./use-frapp-client";
 
@@ -98,6 +98,10 @@ export const UPLOAD_WORDS = {
       : `Uploaded ${count.toLocaleString("en-US")} files`,
   filedSome: (filed: number, refused: number) =>
     `Uploaded ${filed.toLocaleString("en-US")}, ${refused.toLocaleString("en-US")} not uploaded`,
+  filedNone: (refused: number) =>
+    refused === 1
+      ? "1 file not uploaded"
+      : `${refused.toLocaleString("en-US")} files not uploaded`,
   /** Google Drive file by link (`chapter-docs.md` § Google Drive file by link). */
   driveLink: "Google Drive file by its link",
   driveLinkPlaceholder: "Paste a Docs, Sheets, Slides or Drive link",
@@ -115,6 +119,13 @@ export const UPLOAD_WORDS = {
 const isUnsent = (row: UploadRow<unknown>) =>
   row.state === "refused" ? row.retryable : row.state !== "filed";
 
+/** What to say of a run once it is over, wherever the member is by then. */
+export type UploadRun = {
+  line: string;
+  /** Some of it isn't up, and Try again sends that again. */
+  failed: boolean;
+};
+
 type QueueState<F> = { rows: readonly UploadRow<F>[]; sending: boolean };
 
 type UploadQueue<F> = {
@@ -129,7 +140,9 @@ type UploadQueue<F> = {
     send: SendUpload<F>,
     folder: string | null,
     options?: { retry?: boolean },
-  ) => Promise<string | null>;
+  ) => Promise<UploadRun | null>;
+  files: () => number;
+  unsaved: () => boolean;
 };
 
 let nextKey = 0;
@@ -179,6 +192,8 @@ function makeUploadQueue<F>(): UploadQueue<F> {
         } catch {
           answer = UPLOAD_WORDS.states.refused;
         }
+        // Everything was let go of meanwhile: nobody is told of this one.
+        if (!state.rows.some((each) => each.key === key)) continue;
         if (answer === null) {
           filed += 1;
           patch(key, { state: "filed", reason: null });
@@ -200,11 +215,20 @@ function makeUploadQueue<F>(): UploadQueue<F> {
     } finally {
       set({ sending: false });
     }
-    if (filed === 0) return null;
-    return refused > 0
-      ? UPLOAD_WORDS.filedSome(filed, refused)
-      : UPLOAD_WORDS.filedAll(filed);
+    if (refused === 0) {
+      return filed === 0
+        ? null
+        : { line: UPLOAD_WORDS.filedAll(filed), failed: false };
+    }
+    return {
+      line:
+        filed === 0
+          ? UPLOAD_WORDS.filedNone(refused)
+          : UPLOAD_WORDS.filedSome(filed, refused),
+      failed: true,
+    };
   };
+  const files = () => state.rows.filter(isUnsent).length;
 
   return {
     now: () => state,
@@ -234,28 +258,17 @@ function makeUploadQueue<F>(): UploadQueue<F> {
       }),
     clear: () => set({ rows: [] }),
     start,
+    files,
+    unsaved: () => files() > 0,
   };
 }
 
-/**
- * The queues of an app that keeps them: what was picked, and how far it got,
- * is there again when the member comes back to where they picked it. In
- * memory, as no storage can hold a picked file.
- */
-const keptQueues = new Map<string, UploadQueue<unknown>>();
-countsAsUnsaved(() =>
-  [...keptQueues.values()].some((queue) => queue.now().rows.some(isUnsent)),
-);
-onDropAllKeptDrafts(() => {
-  keptQueues.forEach((queue) => queue.clear());
-  keptQueues.clear();
-});
+/** The queues of an app that keeps them, each for the place it was opened for. */
+const keptQueues = keptPickedFiles(makeUploadQueue<unknown>);
 
 function keptQueue<F>(key: string): UploadQueue<F> {
-  const queue = keptQueues.get(key) ?? makeUploadQueue<unknown>();
-  keptQueues.set(key, queue);
   // A key is one form's, which only ever puts its own kind of file in.
-  return queue as unknown as UploadQueue<F>;
+  return keptQueues(key) as unknown as UploadQueue<F>;
 }
 
 /**
@@ -264,8 +277,9 @@ function keptQueue<F>(key: string): UploadQueue<F> {
  * is on its way.
  *
  * `start` sends every waiting file, in order; `retry` first marks the refused
- * rows Try again may send waiting. It answers the line to say once the run
- * is over ("Uploaded 3 files"), or null when nothing was filed in it.
+ * rows Try again may send waiting. It answers what to say once the run
+ * is over ("Uploaded 3 files"), or null when there was nothing to send. The
+ * form may have gone by then, so it is said in a toast.
  *
  * `keep` names the place the files are picked for, and keeps the queue when
  * the form goes: web's, whose pane something else can take. Left out, the

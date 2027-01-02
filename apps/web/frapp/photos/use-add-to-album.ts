@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import {
   useAddAlbumPhotos,
   useAlbumUploadTickets,
   useUploadSignedUrl,
   type AlbumUploadFile,
-  type PhotoAlbum,
 } from "@repo/hooks";
 import { readPreviewUpload, readSignedUpload } from "@repo/validation";
 import { describeChatPhoto } from "@/lib/chat/photo-preview";
@@ -63,86 +61,70 @@ export interface PickedUpload {
  * Nothing is added until every original is up, so a failed upload leaves the
  * album as it was and the member's picks in place to try again.
  */
-export function useAddToAlbum(): {
-  run: (input: {
-    albumId: string;
-    uploads: readonly PickedUpload[];
-    chatAttachmentIds: readonly string[];
-    /** The locked channel whose readers the member was told see the album. */
-    limitedToChannelId: string | null;
-  }) => Promise<PhotoAlbum>;
-  pending: boolean;
-} {
+export function useAddToAlbum() {
   const tickets = useAlbumUploadTickets();
   const upload = useUploadSignedUrl();
   const add = useAddAlbumPhotos();
-  const [pending, setPending] = useState(false);
 
-  async function run({
-    albumId,
-    uploads,
-    chatAttachmentIds,
-    limitedToChannelId,
-  }: {
-    albumId: string;
-    uploads: readonly PickedUpload[];
-    chatAttachmentIds: readonly string[];
-    limitedToChannelId: string | null;
-  }): Promise<PhotoAlbum> {
-    setPending(true);
-    try {
-      let uploaded: {
-        storage_path: string;
-        preview_storage_path: string | null;
-        width: number | null;
-        height: number | null;
-        thumbhash: string | null;
-      }[] = [];
-      if (uploads.length > 0) {
-        const described = await inPool(uploads, UPLOADS_AT_ONCE, (pick) =>
-          describeChatPhoto(pick.file, pick.contentType),
-        );
-        const files: AlbumUploadFile[] = uploads.map((pick, i) => ({
-          filename: pick.file.name,
-          content_type: pick.contentType,
-          size_bytes: pick.file.size,
-          with_preview: described[i]?.preview != null,
-        }));
-        const minted = await tickets.mutateAsync(files);
-        uploaded = await inPool(uploads, UPLOADS_AT_ONCE, async (pick, i) => {
-          const ticket = minted[i];
-          const { signedUrl, storagePath } = readSignedUpload(ticket);
-          const description = described[i];
-          const previewPath = await putPhotoWithPreview({
-            put: upload.mutateAsync,
-            signedUrl,
-            file: pick.file,
-            contentType: pick.contentType,
-            previewTicket: readPreviewUpload(ticket),
-            preview: description?.preview,
-          });
-          return {
-            storage_path: storagePath,
-            preview_storage_path: previewPath,
-            width: description?.width ?? null,
-            height: description?.height ?? null,
-            thumbhash: description?.thumbhash ?? null,
-          };
-        });
-      }
-      return await add.mutateAsync({
-        albumId,
-        ...(uploaded.length > 0 ? { uploads: uploaded } : {}),
-        ...(chatAttachmentIds.length > 0
-          ? { chat_attachment_ids: [...chatAttachmentIds] }
-          : {}),
-        // Null too: the member was told of no locked channel.
-        limited_to_channel_id: limitedToChannelId,
+  return async (
+    {
+      albumId,
+      uploads,
+      chatAttachmentIds,
+      limitedToChannelId,
+    }: {
+      albumId: string;
+      uploads: readonly PickedUpload[];
+      chatAttachmentIds: readonly string[];
+      /** The locked channel whose readers the member was told see the album. */
+      limitedToChannelId: string | null;
+    },
+    /** True once the chapter or the account it began in was left. */
+    stopped: () => boolean,
+  ): Promise<void> => {
+    const described = await inPool(uploads, UPLOADS_AT_ONCE, (pick) =>
+      describeChatPhoto(pick.file, pick.contentType),
+    );
+    if (stopped()) return;
+    const files: AlbumUploadFile[] = uploads.map((pick, i) => ({
+      filename: pick.file.name,
+      content_type: pick.contentType,
+      size_bytes: pick.file.size,
+      with_preview: described[i]?.preview != null,
+    }));
+    const minted = files.length > 0 ? await tickets.mutateAsync(files) : [];
+    const uploaded = await inPool(uploads, UPLOADS_AT_ONCE, async (pick, i) => {
+      if (stopped()) return null;
+      const ticket = minted[i];
+      const { signedUrl, storagePath } = readSignedUpload(ticket);
+      const description = described[i];
+      const previewPath = await putPhotoWithPreview({
+        put: upload.mutateAsync,
+        signedUrl,
+        file: pick.file,
+        contentType: pick.contentType,
+        previewTicket: readPreviewUpload(ticket),
+        preview: description?.preview,
       });
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return { run, pending };
+      return {
+        storage_path: storagePath,
+        preview_storage_path: previewPath,
+        width: description?.width ?? null,
+        height: description?.height ?? null,
+        thumbhash: description?.thumbhash ?? null,
+      };
+    });
+    if (stopped()) return;
+    await add.mutateAsync({
+      albumId,
+      ...(uploaded.length > 0
+        ? { uploads: uploaded.filter((each) => each !== null) }
+        : {}),
+      ...(chatAttachmentIds.length > 0
+        ? { chat_attachment_ids: [...chatAttachmentIds] }
+        : {}),
+      // Null too: the member was told of no locked channel.
+      limited_to_channel_id: limitedToChannelId,
+    });
+  };
 }

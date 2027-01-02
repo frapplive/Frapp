@@ -476,11 +476,11 @@ export function PaneHeader(given: PaneHeaderProps) {
   useLayoutEffect(() => onNamed?.(name), [onNamed, name]);
   const { ref, fold: byWidth, width, side, fills } = useFold<HTMLElement>();
   const tight = byWidth === "tight";
-  // An empty page's own button is the one main action while it shows. The
-  // header's keeps its room, so the views beside it don't slide as the page
-  // finds out it is empty. Tight, the title needs that room more.
+  // An empty page's own button is the one main action while it shows. Beside
+  // views the header's keeps its room, so they don't slide as the page finds
+  // out it is empty. Tight, the title needs that room more.
   const taken = useMainActionTaken();
-  const action = taken && tight ? undefined : pageAction;
+  const action = taken && (tight || !views) ? undefined : pageAction;
   const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // What crowds the title, or its meta line's links, goes behind one "...".
   const {

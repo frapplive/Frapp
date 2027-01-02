@@ -21,6 +21,8 @@
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import { onDropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { countsPickedFiles } from "@repo/hooks/picked-files";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import {
@@ -90,7 +92,7 @@ export type ImportDeps = {
    * Sentry.
    */
   onRateLimitGaveUp?: (error: unknown) => void;
-  /** Called whenever the import has nothing left uploading (to refresh the library). */
+  /** Called whenever the import has nothing left uploading: to refresh the library, and to say so. */
   onSettled?: () => void;
   sleep?: (ms: number) => Promise<void>;
   /** How long filing waits for a batch to fill (tests shorten it). */
@@ -169,7 +171,6 @@ export class FolderImport {
   private progress = new WeakMap<File, Progress>();
   private readonly mintBatch: (items: MintRequest[]) => Promise<MintTicket[]>;
   private readonly mintOne: { add: (item: MintRequest) => Promise<MintTicket> };
-  private unloadGuard: ((event: BeforeUnloadEvent) => void) | null = null;
   private wasBusy = false;
   readonly queue: BulkUploadQueue<Prepared, Submission>;
 
@@ -393,20 +394,11 @@ export class FolderImport {
   }
 
   /**
-   * While anything is uploading, the browser asks before the tab closes, and
-   * the library refreshes once the last one settles. Kept here rather than in
-   * the panel, so leaving the Documents page changes neither.
+   * Says once the last upload has settled. Kept here rather than in the
+   * panel, so leaving the Documents page changes nothing.
    */
   private watchBusy(): void {
     const busy = this.queue.pendingUploads() > 0;
-    if (busy && !this.unloadGuard && typeof window !== "undefined") {
-      this.unloadGuard = (event) => event.preventDefault();
-      window.addEventListener("beforeunload", this.unloadGuard);
-    }
-    if (!busy && this.unloadGuard) {
-      window.removeEventListener("beforeunload", this.unloadGuard);
-      this.unloadGuard = null;
-    }
     if (this.wasBusy && !busy) this.deps.onSettled?.();
     this.wasBusy = busy;
   }
@@ -499,24 +491,30 @@ function mintRequest(file: File, submission: Submission): MintRequest {
   };
 }
 
-/** Picked files that aren't in Resources: a review, or an import not all in. */
-export function holdsUnsent(view: ImportView): boolean {
+/** Picked files that aren't in Resources: a review's, or an import's not all in. */
+export function unsentFiles(view: ImportView): number {
   return view.applied
-    ? view.queue.items.some((item) => item.status !== "done")
-    : view.rows.length > 0;
+    ? view.queue.items.filter((item) => item.status !== "done").length
+    : view.rows.length;
 }
 
 /*
   The import in progress, kept outside React so leaving the Documents page
-  (which unmounts the panel) doesn't drop it: its uploads, its leave-page
-  guard and its progress are there when the panel opens again. One at a time,
-  for the chapter it began in; the panel shows none for another chapter.
+  (which unmounts the panel) doesn't drop it: its uploads and its progress are
+  there when the panel opens again. One at a time, for the chapter it began
+  in, which it goes with.
 */
 let current: { chapterId: string; run: FolderImport } | null = null;
 const currentListeners = new Set<() => void>();
-countsAsUnsaved(
-  () => current !== null && holdsUnsent(current.run.getSnapshot()),
-);
+const held = () => (current ? unsentFiles(current.run.getSnapshot()) : 0);
+const heldMoved = countsPickedFiles(held);
+countsAsUnsaved(() => held() > 0);
+onDropAllKeptDrafts(() => {
+  const gone = current?.run;
+  setFolderImport(null, null);
+  // Whatever it was doing: an upload under way stops.
+  gone?.discard();
+});
 
 export function subscribeFolderImport(listener: () => void): () => void {
   currentListeners.add(listener);
@@ -535,6 +533,8 @@ export function setFolderImport(
   if (current && current.run !== run && current.run.pending() === 0) {
     current.run.discard();
   }
+  if (run && run !== current?.run) run.subscribe(heldMoved);
   current = run && chapterId ? { chapterId, run } : null;
+  heldMoved();
   for (const listener of currentListeners) listener();
 }

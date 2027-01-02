@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useMyChatTimeout, useReportQueueFollowsNotices } from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
+import { followPickedFiles, pickedFiles } from "@repo/hooks/picked-files";
+import { useLeaveWarning } from "@repo/ui/web/unsaved-guard";
 import { isModuleEnabled } from "@repo/validation";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { useBidVoteLive } from "./use-bid-vote-live";
@@ -42,6 +44,8 @@ import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
  *   minutes: a recording goes on whichever page the officer reads meanwhile.
  * - **A message that wasn't sent** because its files didn't go up
  *   (`NotSentNotice`, #9543), said on whichever page its sender is now.
+ * - **Files picked and not up yet** (`@repo/hooks/picked-files`), which go on
+ *   with their form gone: closing or reloading the tab asks first.
  *
  * While the shell is drawn from its kept copy and the access check is still
  * out (`useGateOpen`, #8691), only chat's boot work runs: that is what puts
@@ -59,6 +63,9 @@ export function ShellLive({ children }: { children: ReactNode }) {
   );
 }
 
+const anyPicked = () => pickedFiles() > 0;
+const noneYet = () => false;
+
 function LiveBindings() {
   useChatRealtimeBinding();
   // The member's own timeout and mutes (#8299), read once for the shell and
@@ -74,6 +81,7 @@ function LiveBindings() {
     enabled: Boolean(userId),
   });
   useReportQueueFollowsNotices();
+  useLeaveWarning(useSyncExternalStore(followPickedFiles, anyPicked, noneYet));
   const { access } = useShellAccess();
   useBidVoteLive(
     access.kind === "chapter" && isModuleEnabled(access.enabledModules, "rush"),

@@ -98,6 +98,15 @@ export function useKeptDraftKeys(): {
   );
 }
 
+/** What a form that mounts as it opens was left holding, if anything. */
+export function useOpeningDraft<T>(form: string | null): T | undefined {
+  const keys = useKeptDraftKeys();
+  const [opening] = useState(() =>
+    form === null ? undefined : readKeptDraft<T>(keys.draft(form)),
+  );
+  return opening;
+}
+
 /**
  * A form's side: what it opens on, and keeping what it holds.
  *

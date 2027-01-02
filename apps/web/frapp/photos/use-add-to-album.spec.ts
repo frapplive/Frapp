@@ -32,19 +32,23 @@ async function run(input: {
   uploads?: ReturnType<typeof jpeg>[];
   chatAttachmentIds?: string[];
   limitedToChannelId?: string | null;
+  stopped?: () => boolean;
 }) {
   const { result } = renderHook(() => useAddToAlbum());
   let outcome: Promise<unknown> = Promise.resolve();
   await act(async () => {
-    outcome = result.current.run({
-      albumId: "a",
-      uploads: input.uploads ?? [],
-      chatAttachmentIds: input.chatAttachmentIds ?? [],
-      limitedToChannelId: input.limitedToChannelId ?? null,
-    });
+    outcome = result.current(
+      {
+        albumId: "a",
+        uploads: input.uploads ?? [],
+        chatAttachmentIds: input.chatAttachmentIds ?? [],
+        limitedToChannelId: input.limitedToChannelId ?? null,
+      },
+      input.stopped ?? (() => false),
+    );
     await outcome.catch(() => undefined);
   });
-  return { outcome, result };
+  return { outcome };
 }
 
 beforeEach(() => {
@@ -171,10 +175,19 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
 
   it("adds nothing when an original fails, and says it failed", async () => {
     state.upload.mockRejectedValue(new TypeError("Failed to fetch"));
-    const { outcome, result } = await run({ uploads: [jpeg("small.jpg")] });
+    const { outcome } = await run({ uploads: [jpeg("small.jpg")] });
     await expect(outcome).rejects.toThrow("Failed to fetch");
     expect(state.add).not.toHaveBeenCalled();
-    expect(result.current.pending).toBe(false);
+  });
+
+  it("adds nothing once the chapter it began in was left", async () => {
+    let left = false;
+    state.upload.mockImplementation(async () => {
+      left = true;
+    });
+    await run({ uploads: [jpeg("small.jpg")], stopped: () => left });
+    expect(state.upload).toHaveBeenCalled();
+    expect(state.add).not.toHaveBeenCalled();
   });
 
   it("never describes or uploads more than four photos at once", async () => {

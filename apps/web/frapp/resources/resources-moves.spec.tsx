@@ -67,6 +67,11 @@ const state = vi.hoisted(() => ({
   startMinutes: vi.fn(),
   deleteFile: vi.fn(),
   confirmUpload: vi.fn(),
+  toast: vi.fn(),
+}));
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
@@ -151,6 +156,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         tell?.(body);
         options?.onSuccess?.(answer());
       },
+      mutateAsync: async (body: unknown) => {
+        tell?.(body);
+        return answer();
+      },
     });
   return {
     ...(await importOriginal<object>()),
@@ -187,6 +196,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       isSuccess: true,
     }),
     useSetDocumentAccess: done(() => null),
+    useSetFolderLevels: done(() => null),
     useCreateDocumentFolder: done(() => state.made),
     useDeleteDocument: done(() => null, state.deleteFile),
     useDeleteDocumentFolder: done(() => null),
@@ -337,6 +347,7 @@ beforeEach(() => {
   state.startMinutes.mockReset();
   state.deleteFile.mockReset();
   state.confirmUpload.mockReset();
+  state.toast.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -476,6 +487,65 @@ describe("Permissions", () => {
     expect(list(/^House/)).toBe("middle");
   });
 
+  /** Upload takes their place, and they are opened again. */
+  const leaveAndReturn = async (row: RegExp) => {
+    await press("button", "Upload");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+    await fromMenuOf(row, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+  };
+  /** The X asks before the changes go, and Discard lets them. */
+  const xAsks = async () => {
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    await press("button", "Keep editing");
+    expect(pane(ACCESS_WORDS.title)).toBe("side");
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Discard",
+      }),
+    );
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+  };
+
+  it("keep a file's changes when something else takes their place, until the X has asked", async () => {
+    open("/documents?folder=House");
+    await fromMenuOf(/^Rush budget/, "Permissions");
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /Only these/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Treasurer" }));
+    await leaveAndReturn(/^Rush budget/);
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Treasurer" })).toBeChecked();
+    await xAsks();
+    await fromMenuOf(/^Rush budget/, "Permissions");
+    expect(
+      await screen.findByRole("radio", { name: /Same as its folder/ }),
+    ).toBeChecked();
+    // With nothing changed there is nothing to ask about.
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+  });
+
+  it("keep a folder's changes the same way, and Discard goes back to who has it now", async () => {
+    open("/documents?folder=House");
+    const level = () => screen.getByRole("button", { name: /^Treasurer/ });
+    await fromMenuOf(/^Kitchen/, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    const before = level().textContent;
+    await userEvent.click(level());
+    await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
+    await leaveAndReturn(/^Kitchen/);
+    expect(level()).toHaveTextContent("Can edit");
+    await press("button", "Discard");
+    expect(level().textContent).toBe(before);
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    await userEvent.click(level());
+    await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
+    await xAsks();
+  });
+
   it("leave for someone who can't set them", async () => {
     state.data = library();
     open("/documents?folder=House&access=f-gone");
@@ -492,7 +562,7 @@ describe("the forms", () => {
   it("Upload stands beside the folder, and so does Import in its place", async () => {
     open("/documents?folder=House");
     await press("button", "Upload");
-    await waitFor(() => expect(pane("Upload to House")).toBe("side"));
+    await waitFor(() => expect(pane("Upload")).toBe("side"));
     expect(list(/^Bylaws/)).toBe("middle");
     await press("button", "Import a folder");
     await waitFor(() => expect(pane("Import")).toBe("side"));
@@ -572,13 +642,13 @@ describe("what was picked for Upload", () => {
     );
   const openUpload = async () => {
     await press("button", "Upload");
-    await waitFor(() => expect(pane("Upload to House")).toBe("side"));
+    await waitFor(() => expect(pane("Upload")).toBe("side"));
   };
   /** Opens a file's Permissions where Upload stands, and closes them. */
   const permissionsInItsPlace = async () => {
     await fromMenuOf(/^Rush budget/, "Permissions");
     await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
-    expect(pane("Upload to House")).toBeNull();
+    expect(pane("Upload")).toBeNull();
     await press("button", `Close ${ACCESS_WORDS.title}`);
     await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
   };
@@ -608,17 +678,17 @@ describe("what was picked for Upload", () => {
     open("/documents?folder=House");
     await openUpload();
     await pick(pdf("Roster.pdf"));
-    await press("button", "Close Upload to House");
+    await press("button", "Close Upload");
     await press("button", "Keep editing");
     expect(screen.getByText("Roster.pdf")).toBeInTheDocument();
-    await press("button", "Close Upload to House");
+    await press("button", "Close Upload");
     await press("button", "Discard");
-    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await waitFor(() => expect(pane("Upload")).toBeNull());
     await openUpload();
     expect(screen.queryByText("Roster.pdf")).toBeNull();
     // With nothing picked there is nothing to ask about.
-    await press("button", "Close Upload to House");
-    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await press("button", "Close Upload");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
   });
 
   it("goes on uploading, and has each file's result when Upload is opened again", async () => {
@@ -638,15 +708,45 @@ describe("what was picked for Upload", () => {
     expect(screen.getByText("Uploading")).toBeInTheDocument();
     expect(screen.queryByText("Draft restored")).toBeNull();
     // Nothing is lost by leaving now, so the X doesn't ask.
-    await press("button", "Close Upload to House");
-    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await press("button", "Close Upload");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
     await act(async () => filed());
     await openUpload();
     expect(await screen.findByText("Uploaded")).toBeInTheDocument();
     await press("button", "Done");
-    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await waitFor(() => expect(pane("Upload")).toBeNull());
     await openUpload();
     expect(screen.queryByText("Roster.pdf")).toBeNull();
+  });
+
+  it("says it when none of them went up after it was left, and tries them again from there", async () => {
+    let refuse: () => void = () => {};
+    state.confirmUpload.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, fail) => (refuse = () => fail(new Error("no")))),
+    );
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"));
+    await press("button", "Upload 1 file");
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(1));
+    await press("button", "Close Upload");
+    await waitFor(() => expect(pane("Upload")).toBeNull());
+    await act(async () => refuse());
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "1 file not uploaded",
+        }),
+      ),
+    );
+    await act(async () => state.toast.mock.lastCall![0].retry());
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: "Uploaded 1 file" }),
+      ),
+    );
   });
 });
 
