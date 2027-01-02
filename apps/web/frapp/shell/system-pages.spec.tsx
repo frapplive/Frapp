@@ -38,6 +38,21 @@ describe("FrappLoading", () => {
     expect(screen.getByLabelText(CALENDAR_WORDS.loading)).toBeInTheDocument();
   });
 
+  it.each(["/settings/appearance", "/settings/chapter/logs"])(
+    "draws the page %s opens its window over, not a page of its own",
+    (pathname) => {
+      state.pathname = pathname;
+      const { container } = render(<FrappLoading />);
+      const drawn = container.innerHTML;
+      state.pathname = "/chat";
+      const behind = render(<FrappLoading />);
+      expect(drawn).toBe(behind.container.innerHTML);
+      expect(
+        screen.queryByRole("heading", { name: /settings|Appearance/i }),
+      ).toBeNull();
+    },
+  );
+
   it("draws plain rows for a page with no bars of its own", () => {
     state.pathname = "/whats-new";
     render(<FrappLoading />);
