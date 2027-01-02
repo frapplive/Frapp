@@ -609,6 +609,56 @@ describe("reactions that wait for the block list (#7607)", () => {
   });
 });
 
+describe("a message whose files are still going up (#9543)", () => {
+  const going = message({
+    sender_id: VIEWER,
+    content: "rides at six",
+    attachment_count: 1,
+    _status: "pending",
+    _uploading: true,
+  });
+  const rows = () =>
+    screen.getAllByRole("menuitem").map((row) => row.textContent);
+
+  it("offers only the dots, whose menu copies its words or stops it", async () => {
+    const discard = vi.fn();
+    const user = userEvent.setup();
+    draw(going, { discard, openThread: vi.fn() });
+    const dots = screen.getByRole("button", {
+      name: MESSAGE_MENU_WORDS.menuLabel,
+    });
+    expect(screen.getAllByRole("button")).toEqual([dots]);
+    await user.click(dots);
+    expect(rows()).toEqual([
+      MESSAGE_MENU_WORDS.copyText,
+      MESSAGE_MENU_WORDS.delete,
+    ]);
+    await user.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.copyText }),
+    );
+    expect(await navigator.clipboard.readText()).toBe("rides at six");
+
+    await user.click(dots);
+    await user.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.delete }),
+    );
+    expect(discard).toHaveBeenCalledExactlyOnceWith(going);
+  });
+
+  it("opens the same menu on a right click, with no words to copy where it has none", () => {
+    draw({ ...going, content: "" });
+    fireEvent.contextMenu(document.querySelector("[data-message-id]")!);
+    expect(rows()).toEqual([MESSAGE_MENU_WORDS.delete]);
+  });
+
+  it("has neither on a message that is only on its way", () => {
+    draw(message({ sender_id: VIEWER, _status: "pending" }));
+    expect(screen.queryByRole("button")).toBeNull();
+    fireEvent.contextMenu(document.querySelector("[data-message-id]")!);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
 describe("a message that didn't send", () => {
   it("offers Retry and Delete, under Not sent", () => {
     draw(message({ sender_id: VIEWER, _status: "failed", _error: "Offline" }));

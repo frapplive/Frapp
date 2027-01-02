@@ -7,13 +7,13 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 
 ## Where they live
 
-|                                |                                                                                                                       |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `packages/ui/`                                                                                                        |
-| Page frames, and what only one app has | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                               |
-| The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
-| Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
-| The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
+|                                        |                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The components                         | `packages/ui/`                                                                                                        |
+| Page frames, and what only one app has | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The words a component shows            | `@repo/validation`, read by both apps, so a word is written once                                                      |
+| Every component in every state         | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
+| The values                             | [`tokens.md`](tokens.md) says where                                                                                   |
 
 ## Rules
 
@@ -141,6 +141,7 @@ Its narrow width is the page beside chat.
 Chrome only: the sidebar, headers, and the phone's bar in each of its shapes, the box to write in included.
 Never under something that is read, and never inside content: on web, what is read over the composer (a status line) sits on a solid card above its glass; on the phone it stands inside the bar's, in the text colour, with any red kept to its mark.
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does. That quote ([`packages/ui/src/composer-quote`](../../../packages/ui/src/composer-quote)), the photos, files and GIF waiting for Send ([`waiting-picture`](../../../packages/ui/src/waiting-picture)), the card waiting for it ([`waiting-card`](../../../packages/ui/src/waiting-card)) and why someone timed out, muted or stopped can't write ([`held-line`](../../../packages/ui/src/held-line)) are each drawn from one look on web and the phone.
+A photo or file still going up has the same cover in the box as in the message it was sent with ([`upload-cover`](../../../packages/ui/src/upload-cover)): dark with a ring while it goes, dark alone while it waits for a connection, and a retry mark if it didn't go. One that is in has none, so a message's pictures brighten one by one; its words stay dim until it has gone.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
@@ -539,10 +540,10 @@ Every card is made of the same parts, each one look on both, from `@repo/ui`:
 - `CardHead` and `CardPart` are a card that is a list: its head with a count, and each part under a hairline. `CardStand` is where a posted event's ticket or a task stands.
 - [`ChatChoice`](../../../packages/ui/src/chat-choice) is a row someone picks: a poll's option, or a sign-up's place, over a bar for how full it is. [`ChatOffers`](../../../packages/ui/src/chat-offer) is a list of things to join, a button at each one's end. [`TimeAnswers`](../../../packages/ui/src/time-answers) is a Find a time's times.
 - [`ForwardedCard`](../../../packages/ui/src/forwarded-card) is a message sent on: who wrote it, when and where, over what it said.
-It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
-A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
-A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
-Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+  It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
+  A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
+  A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
+  Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ### A message
 
@@ -954,18 +955,18 @@ New message is a form: a plain `Header` with its To under it, and the box at its
 
 The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.com/frapplive/Frapp/issues/9140)): one piece of glass that takes the shape of where someone is. It stays where it is while the screens change under it.
 
-| Where                                                                                                                  | What it holds                                                                                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the four places under them                                                                     |
-| A page opened from there                                                                                               | The line or the page's own search, and the page's button                                                                                                      |
-| A page with something to answer                                                                                        | The quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut       |
-| A form, or a page being changed                                                                                        | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X                                                                     |
-| A meeting being recorded                                                                                               | The recorder: its level, the time, and Pause                                                                                                                  |
-| A page for writing (a conversation, a thread, New message, Frapp Intelligence, a suggestion, a note about the meeting) | The well the words are typed in, and Send (§ DropFoot)                                                                                                        |
-| An open file                                                                                                           | The page being read ("Page 3 of 14"), and Save or share, or Open in Google Drive for a file kept there                                                        |
-| A photo                                                                                                                | Two quiet actions, and Save (§ Viewer)                                                                                                                        |
-| A page inside a tab (your Points, inside Profile)                                                                      | The same as an opened page                                                                                                                                    |
-| A page opened from outside the app, before sign-in (a council's check-in)                                              | The page's own button. With none, there is no bar                                                                                                             |
+| Where                                                                                                                  | What it holds                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the four places under them                                                               |
+| A page opened from there                                                                                               | The line or the page's own search, and the page's button                                                                                                |
+| A page with something to answer                                                                                        | The quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut |
+| A form, or a page being changed                                                                                        | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X                                                               |
+| A meeting being recorded                                                                                               | The recorder: its level, the time, and Pause                                                                                                            |
+| A page for writing (a conversation, a thread, New message, Frapp Intelligence, a suggestion, a note about the meeting) | The well the words are typed in, and Send (§ DropFoot)                                                                                                  |
+| An open file                                                                                                           | The page being read ("Page 3 of 14"), and Save or share, or Open in Google Drive for a file kept there                                                  |
+| A photo                                                                                                                | Two quiet actions, and Save (§ Viewer)                                                                                                                  |
+| A page inside a tab (your Points, inside Profile)                                                                      | The same as an opened page                                                                                                                              |
+| A page opened from outside the app, before sign-in (a council's check-in)                                              | The page's own button. With none, there is no bar                                                                                                       |
 
 - **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit, or to Search's symbol alone. It is never cut. Words left half typed in the panel wait on it in white, until they are sent or emptied, or the panel is closed by its X.
 - **The button** is the one thing most visits to that screen come to do, or the form's commit, for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture. Edit is the button of an event, a task or a posting with nothing else to do there; otherwise it is the first row of the page's "...".
@@ -1032,14 +1033,14 @@ One never opens on top of another. The second takes the first one's place, growi
 - **The body**, which scrolls, at the sheet's one edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid). A long list that scrolls by itself is a `SheetList` in a sheet with `scrolls={false}`, and can open at a given row.
 - **The bar's own row**, at the foot, where the bar was: the same height, margin and round buttons, so nothing jumps under the thumb.
 
-| The sheet | Its row |
-| --- | --- |
-| A form | Cancel, and its `commit` last, red where it destroys. Other things to do with it (`options`) stand over the row |
-| A pick | An X last: the pick saves as it is tapped |
-| A long list | Its search, then the X. While someone types, the X empties the search |
-| Filters | Clear while any is on, how many are left where the page counts them ("12 of 41"), and the X |
-| A step inside a sheet (`onStepBack`) | Back, which Android's back takes too; every other way out still closes the sheet |
-| A form whose way out is an answer (`aside`) | That answer in Cancel's place: "Not now", "Keep it open" |
+| The sheet                                   | Its row                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A form                                      | Cancel, and its `commit` last, red where it destroys. Other things to do with it (`options`) stand over the row |
+| A pick                                      | An X last: the pick saves as it is tapped                                                                       |
+| A long list                                 | Its search, then the X. While someone types, the X empties the search                                           |
+| Filters                                     | Clear while any is on, how many are left where the page counts them ("12 of 41"), and the X                     |
+| A step inside a sheet (`onStepBack`)        | Back, which Android's back takes too; every other way out still closes the sheet                                |
+| A form whose way out is an answer (`aside`) | That answer in Cancel's place: "Not now", "Keep it open"                                                        |
 
 A tap outside, a drag down on the title, a screen reader's escape gesture and Android's back close it too. A form passes `changed`, and each of those and Cancel ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`. While a form is being sent (`busy`), nothing closes it.
 It rides on the keyboard, so its row is never under it. With Reduce Motion nothing in it slides or grows: it fades in and out.

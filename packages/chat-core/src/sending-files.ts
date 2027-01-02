@@ -230,10 +230,12 @@ export function filesOnTheirWay<Own>(
       box: string | null,
       args: SendMessageArgs,
     ): Promise<SendMessageResult> => {
+      // Nothing goes, and it says so: the box keeps its files.
+      if (!ctx.userId) return sendMessage(ctx, args);
       const clientId = args.clientMessageId ?? randomClientId();
       if (box) uploads.move(box, scopeOf(clientId));
       const files = filesOf(clientId);
-      if (!ctx.userId || claims(files).length === files.length) {
+      if (claims(files).length === files.length) {
         return post(ctx, clientId, args);
       }
       const row = await holdMessage(
@@ -310,12 +312,6 @@ export function filesOnTheirWay<Own>(
       const going = filesOf(clientId);
       return going.length > 0 ? going : (drawn.get(clientId) ?? NONE);
     },
-
-    /** Whether any message's files are going up, or wait to. */
-    going: (): boolean =>
-      [...waiting.values()].some(({ failed }) => failed === null),
-    /** Whether any message waits for its files, the ones that failed too. */
-    any: (): boolean => waiting.size > 0,
 
     /** Hears each message that isn't sent because of its files. */
     onFailed: (hear: (notice: FilesFailedNotice) => void): (() => void) => {

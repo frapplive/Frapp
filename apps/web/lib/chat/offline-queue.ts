@@ -127,7 +127,7 @@ interface DraftRow {
  * so no caller can come to depend on a field the `OutboxStore` port does not
  * promise.
  */
-interface StoredOutboxRow extends OutboxRow, ChatScope {}
+interface StoredOutboxRow extends Omit<OutboxRow, "chapterId">, ChatScope {}
 
 class ChatDB extends Dexie {
   drafts!: Table<DraftRow, [string, string]>;
@@ -240,7 +240,7 @@ export function resetChatDBForTests(): void {
  * to `OutboxRow` needs no change here.
  */
 function toPortRow(row: StoredOutboxRow): OutboxRow {
-  const port: OutboxRow & Partial<ChatScope> = { ...row };
+  const port: OutboxRow & { userId?: string } = { ...row };
   delete port.userId;
   delete port.chapterId;
   return port;
@@ -395,6 +395,48 @@ function dexieDisk(scope: ChatScope): OutboxDisk {
       return (rows ?? []).map(toPortRow);
     },
 
+    async listWithFiles() {
+      const rows = await getChatDB()
+        ?.outbox.where("[userId+chapterId+status]")
+        .anyOf(
+          [scope.userId, scope.chapterId, "waiting"],
+          [scope.userId, scope.chapterId, "failed"],
+        )
+        .toArray();
+      return (rows ?? []).filter(({ files }) => files).map(toPortRow);
+    },
+
     clearDraft: (channelId) => clearDraft(scope, channelId),
+    filesHere: filesInThisTab,
   };
 }
+
+/** The message whose files a tab has, as the browser's other tabs read it. */
+const filesLock = (clientId: string) => `frapp.chat-files.${clientId}`;
+const locks = () =>
+  typeof navigator === "undefined" ? undefined : navigator.locks;
+/** What ends each of this tab's holds. */
+const holds = new Map<string, () => void>();
+
+/**
+ * Which tab has a message's files, by a Web Lock, which the browser lets go of
+ * whatever way the tab ends. Where it has none, no other tab is known.
+ */
+const filesInThisTab: NonNullable<OutboxDisk["filesHere"]> = {
+  hold(clientId) {
+    const held = new Promise<void>((resolve) => holds.set(clientId, resolve));
+    void locks()
+      ?.request(filesLock(clientId), () => held)
+      .catch(() => undefined);
+  },
+  letGo(clientId) {
+    holds.get(clientId)?.();
+    holds.delete(clientId);
+  },
+  async elsewhere(clientId) {
+    const { held = [], pending = [] } = (await locks()?.query()) ?? {};
+    return [...held, ...pending].some(
+      ({ name }) => name === filesLock(clientId),
+    );
+  },
+};

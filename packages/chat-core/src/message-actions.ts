@@ -357,8 +357,9 @@ export function canOpenMessageActions(
 
 /**
  * Whether its sender can still stop a message: its files are still going up,
- * so nobody else has it (#9543). Its menu is then only `SENDING_MENU_ROWS`,
- * since nothing else can be done to what the server hasn't seen.
+ * so nobody else has it (#9543). Its menu is then only Copy text and Delete,
+ * since nothing else can be done to what the server hasn't seen, and Delete
+ * asks nothing first.
  */
 export function canStopSending(
   message: Pick<ChatMessage, "_status" | "_uploading">,

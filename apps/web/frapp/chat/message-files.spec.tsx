@@ -7,20 +7,32 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatActionContext } from "@repo/chat-core/chat-client";
+import { stubOutbox } from "@repo/chat-core/test/outbox-stub";
+import {
+  attached,
+  failingOnline,
+  refused,
+} from "@repo/chat-core/test/staged-file";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDayTime } from "@repo/formatting";
 import { RESOURCES_WORDS, type MessageAttachment } from "@repo/hooks";
 import {
+  COMPOSER_WORDS,
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { sendingFiles } from "@/lib/chat/sending-files";
+import { stagedFiles } from "@/lib/chat/staged-files";
 import { MessageAttachments } from "./message-files";
 import { FileDidntArrive } from "../ui/pdf-pieces";
 import { fileAt } from "./photo-viewer";
+import { pickInto } from "@/tests/picked-files";
 
 /**
  * A message's photos open in the photo viewer (R15Messages, "A photo opened
@@ -29,6 +41,7 @@ import { fileAt } from "./photo-viewer";
  * wrap, Escape closes, and Download is the signed URL.
  */
 const attachments = vi.hoisted(() => ({
+  isPending: false,
   data: [] as MessageAttachment[],
   /** What the next refetch brings. */
   next: null as MessageAttachment[] | null,
@@ -50,6 +63,10 @@ const pdf = vi.hoisted(() => ({
   releaseCanvas: () => undefined,
 }));
 vi.mock("../ui/pdf", () => pdf);
+const network = vi.hoisted(() => ({ isOffline: false }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => network,
+}));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/observability/identified-posthog")
@@ -60,7 +77,7 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMessageAttachments: () => ({
-    isPending: false,
+    isPending: attachments.isPending,
     isFetching: false,
     isPaused: false,
     isError: attachments.isError,
@@ -103,6 +120,155 @@ function renderFiles() {
 
 afterEach(() => {
   cleanup();
+});
+
+/** What its sender has of it, until the server's own are read (#9543). */
+describe("the sender's own files", () => {
+  const going = {
+    ...message,
+    client_message_id: "cm1",
+    content: "",
+    _status: "pending",
+    _uploading: true,
+  } as ChatMessage;
+  const ctx = {
+    queryClient: new QueryClient(),
+    apiClient: {
+      POST: async () => ({
+        data: { message: { ...message, client_message_id: "cm1" } },
+        response: { status: 201 },
+      }),
+    },
+    userId: "user-1",
+    outbox: stubOutbox(),
+    net: { isOffline: () => false, subscribe: () => () => undefined },
+  } as unknown as ChatActionContext;
+
+  /** Sends these while they are still going up. */
+  async function send(...picked: [name: string, type: string][]) {
+    const files = pickInto("c1", ...picked);
+    await sendingFiles.send(ctx, "c1", {
+      channelId: "c1",
+      content: "",
+      clientMessageId: "cm1",
+    });
+    return files;
+  }
+  const show = (
+    entry: ChatMessage,
+    { confirmed = false, onRetry = vi.fn() } = {},
+  ) => (
+    <MessageAttachments
+      message={entry}
+      confirmed={confirmed}
+      sender={sender}
+      onRetry={onRetry}
+    />
+  );
+  const pictures = (view: ReturnType<typeof render>) =>
+    Array.from(view.container.querySelectorAll("img"), (img) =>
+      img.getAttribute("src"),
+    );
+
+  beforeEach(() => {
+    attachments.isPending = true;
+    attachments.data = [];
+    URL.revokeObjectURL = vi.fn();
+  });
+  afterEach(() => {
+    attachments.isPending = false;
+    network.isOffline = false;
+    stagedFiles.dropAll();
+  });
+
+  it("draws each where it will stand, with its own ring and a video's length", async () => {
+    const [one] = await send(
+      ["one.png", "image/png"],
+      ["clip.mp4", "video/mp4"],
+      ["dues.pdf", "application/pdf"],
+    );
+    const view = render(show(going));
+    expect(pictures(view)).toEqual(["blob:one.png", "blob:clip.mp4"]);
+    expect(screen.getByText("0:42")).toBeInTheDocument();
+    expect(screen.getByText("dues.pdf")).toBeInTheDocument();
+    expect(screen.getByText("2 KB")).toBeInTheDocument();
+    expect(screen.getAllByRole("progressbar")).toHaveLength(3);
+    act(() => one!.run().given[0](0.4));
+    expect(screen.getAllByRole("progressbar")[0]).toHaveAttribute(
+      "aria-valuenow",
+      "40",
+    );
+    // One that is in loses its ring while the rest go on.
+    await act(() => one!.settle(attached("one.png")));
+    expect(screen.getAllByRole("progressbar")).toHaveLength(2);
+
+    // With no connection they wait, and no ring stands still.
+    network.isOffline = true;
+    view.rerender(show({ ...going }));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("offers a retry on the one that failed, which sends the message again", async () => {
+    const [one, two] = await send(
+      ["one.png", "image/png"],
+      ["two.png", "image/png"],
+    );
+    const onRetry = vi.fn();
+    const entry = { ...going, attachment_count: 2, _status: "failed" } as const;
+    render(show(entry, { onRetry }));
+    await act(() => one!.settle(attached("one.png")));
+    await act(() =>
+      failingOnline(() => two!.settle(refused("No connection", true))),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: COMPOSER_WORDS.uploadFailed("two.png"),
+      }),
+    );
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole("button", {
+        name: COMPOSER_WORDS.uploadFailed("one.png"),
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps a lone picture's shape from the picture itself", async () => {
+    await send(["one.png", "image/png"]);
+    const view = render(show({ ...going, attachment_count: 1 }));
+    const img = view.container.querySelector("img")!;
+    Object.defineProperties(img, {
+      naturalWidth: { value: 1600 },
+      naturalHeight: { value: 900 },
+    });
+    fireEvent.load(img);
+    const tile = view.container
+      .querySelector("img")!
+      .closest<HTMLElement>("[style]");
+    expect(tile?.style.aspectRatio).toBe("1.77778 / 1");
+  });
+
+  it("still draws them once it is sent, and never fetches the photo back", async () => {
+    const [one] = await send(["one.png", "image/png"]);
+    await act(() => one!.settle(attached("one.png")));
+    const entry = { ...going, attachment_count: 1, _status: "confirmed" };
+    const sent = entry as ChatMessage;
+    const view = render(show(sent, { confirmed: true }));
+    expect(pictures(view)).toEqual(["blob:one.png"]);
+    attachments.isPending = false;
+    attachments.data = [{ ...photo("p1", "one.png"), byte_size: 1 }];
+    view.rerender(show(sent, { confirmed: true }));
+    expect(pictures(view)).toEqual(["blob:one.png"]);
+    expect(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("one.png") }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds their places in a tab that doesn't have them", () => {
+    const view = render(show({ ...going, client_message_id: "elsewhere" }));
+    expect(pictures(view)).toEqual([]);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
 });
 
 describe("MessageFiles' photo viewer", () => {

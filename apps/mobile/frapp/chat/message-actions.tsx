@@ -39,7 +39,6 @@ import {
   messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
-  SENDING_MENU_ROWS,
 } from "@repo/chat-core/message-menu";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -743,6 +742,13 @@ async function savePhotosOf(
     savingMessages.delete(message.id);
   }
 }
+
+/** On a message whose photos are still going up (`canStopSending`). */
+const SENDING_MENU_ROWS: Parameters<typeof messageMenuEntries>[0] = {
+  main: ["copyText"],
+  rare: [],
+  last: ["delete"],
+};
 
 const copyWords = (words: string) =>
   copyToClipboard(words, MESSAGE_MENU_WORDS.copied, "Copy message");

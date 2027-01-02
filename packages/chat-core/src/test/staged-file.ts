@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { NetworkState, OutboxAttachment } from "../adapters";
-import type { NewStagedUpload, StagedUploadResult } from "../staged-uploads";
+import type { StagedUploadResult } from "../staged-uploads";
 
 /** Spec-only files and connection for what goes through `stagedUploads`. */
 
@@ -38,8 +38,14 @@ export async function failingOnline<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** A file whose upload the test settles by hand. */
-export function file(name: string) {
-  type Upload = NewStagedUpload<{ name: string; poster?: string }>["upload"];
+export function file<Own extends object = { name: string; poster?: string }>(
+  name: string,
+) {
+  type Upload = (
+    onProgress: (sent: number) => void,
+    signal: AbortSignal,
+    draw: (now: Partial<Own>) => void,
+  ) => Promise<StagedUploadResult>;
   const runs: {
     given: Parameters<Upload>;
     settle: (result: StagedUploadResult) => void;

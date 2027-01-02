@@ -4,14 +4,20 @@ import { memo, useCallback, useState, type SyntheticEvent } from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
-import { canOpenMessageActions } from "@repo/chat-core/message-actions";
+import {
+  canOpenMessageActions,
+  canStopSending,
+  copyableText,
+} from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMessageAttachments } from "@repo/hooks";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { copyText } from "@repo/ui/web/copy";
 import { ContextMenu } from "@repo/ui/web/menu";
 import { MessageFrame } from "@repo/ui/web/message-frame";
 import { mayShowAgendaOffer } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
+import { sendingMenu } from "./message-menu";
 import { fileAt } from "./photo-viewer";
 import { BubbleRow, chipsRideBubble } from "./row-bubbles";
 import type { RowKit } from "./row-kit";
@@ -169,26 +175,32 @@ function SentMessageBody({
   const [reached, setReached] = useState(false);
   const reach = useCallback(() => setReached(true), []);
   const confirmed = message._status === "confirmed";
-  const canOpenMenu = canOpenMessageActions(message, kit.viewerId);
+  // Nobody else has it yet, so its menu only copies its words or stops it.
+  const going = canStopSending(message);
+  const canOpenMenu = going || canOpenMessageActions(message, kit.viewerId);
   const menuEntries = useCallback(
-    () => kit.menuOf(message, photos),
-    [kit, message, photos],
+    () => (going ? goingMenu(message, kit) : kit.menuOf(message, photos)),
+    [going, kit, message, photos],
   );
   // The file a right click (or a finger's press and hold) landed on: a photo
   // is the one the row's own menu copies (#8634). Its "..." is about the whole message.
   const [pressedFileId, setPressedFileId] = useState<string | null>(null);
   const pressedEntries = useCallback(
-    () => kit.menuOf(message, photos, pressedFileId),
-    [kit, message, photos, pressedFileId],
+    () =>
+      going
+        ? goingMenu(message, kit)
+        : kit.menuOf(message, photos, pressedFileId),
+    [going, kit, message, photos, pressedFileId],
   );
   const notePressed = photos
     ? (event: SyntheticEvent) => setPressedFileId(fileAt(event.target))
     : undefined;
   // A request can't be answered, reacted to or acted on by its message.
   const showToolbar =
-    confirmed &&
-    !message.is_deleted &&
-    (kit.canReact || kit.canReply || kit.menuOf(message).length > 0);
+    going ||
+    (confirmed &&
+      !message.is_deleted &&
+      (kit.canReact || kit.canReply || kit.menuOf(message).length > 0));
   const held = menuOpen || picking || pickingMore;
   const agendaOffer =
     kit.agenda != null &&
@@ -259,3 +271,13 @@ function SentMessageBody({
     row
   );
 }
+
+const goingMenu = (message: ChatMessage, kit: RowKit) => {
+  const words = copyableText(message);
+  return sendingMenu({
+    copyText: words
+      ? () => void copyText(words, MESSAGE_MENU_WORDS.copied, "Copy message")
+      : undefined,
+    delete: () => kit.discard(message),
+  });
+};

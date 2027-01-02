@@ -21,6 +21,7 @@ import {
   composerStateTarget,
   type ComposerState,
 } from "@repo/chat-core/composer-states";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
 import { composerAnatomy, size } from "@repo/theme/tokens";
 import {
   composerCardSendError,
@@ -187,7 +188,8 @@ function Harness({
   onSendGif,
   target = null,
   create,
-}: {
+  ...rest
+}: Pick<ComponentProps<typeof Composer>, "sendsAhead" | "offline"> & {
   uploadTo?: string | null;
   onSend?: (
     text: string,
@@ -215,6 +217,7 @@ function Harness({
         onSendGif={onSendGif}
         dropZone={zone}
         create={create}
+        {...rest}
       />
     </div>
   );
@@ -535,6 +538,39 @@ describe("photos waiting in the box", () => {
     expect(send()).toHaveAttribute("aria-disabled", "false");
   });
 
+  it("sends at once where the files can follow: still going up, failed or offline (#9543)", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
+    const { rerender } = render(<Harness sendsAhead onSend={onSend} />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("progressbar");
+    expect(send()).toHaveAttribute("aria-disabled", "false");
+
+    // With no connection it waits, grey, with no ring to stand still.
+    rerender(<Harness sendsAhead offline onSend={onSend} />);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: COMPOSER_WORDS.uploading("beach.png") }),
+    ).toBeInTheDocument();
+    await user.click(send());
+    expect(onSend).toHaveBeenCalledWith("", [], [], []);
+
+    hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
+    await act(() =>
+      failingOnline(async () =>
+        fireEvent.change(fileInput(), { target: { files: [photo("b.png")] } }),
+      ),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: COMPOSER_WORDS.uploadFailed("b.png"),
+      }),
+    ).toBeInTheDocument();
+    await user.click(send());
+    expect(onSend).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps Send, and its focus, when the upload it waits for lands (#6830)", async () => {
     let land: () => void = () => undefined;
     hooks.put.mockImplementation(
@@ -758,8 +794,11 @@ describe("photos waiting in the box", () => {
     async (_, error) => {
       hooks.mint.mockRejectedValue(error);
       render(<Harness />);
-      fireEvent.change(fileInput(), { target: { files: [photo()] } });
-      await waitFor(() => expect(toast).toHaveBeenCalled());
+      await act(() =>
+        failingOnline(async () =>
+          fireEvent.change(fileInput(), { target: { files: [photo()] } }),
+        ),
+      );
       expect(toast.mock.calls[0]![0].line).toBe(COMPOSER_WORDS.photosFailed(1));
       expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
       // Nothing over the box: Send's own reason is all that names it.
@@ -1053,6 +1092,7 @@ describe("web's composer against the shared composer states", () => {
         needs={input.needs}
         busy={input.busy}
         uploadTo={input.adds.photos ? "c1" : null}
+        sendsAhead={input.sendsAhead}
         onSendGif={input.adds.gif ? vi.fn() : undefined}
         askPost={
           input.target === "ask"

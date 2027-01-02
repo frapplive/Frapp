@@ -8,6 +8,7 @@ import {
   reopenShellCache,
 } from "@/lib/shell-cache/shell-cache-clear";
 import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
+import { stagedFiles } from "@/lib/chat/staged-files";
 
 /**
  * When this tab last started signing itself out. Reads already on their way
@@ -53,5 +54,7 @@ export async function signOutCurrentSession() {
     getRecorder()?.stayed();
     throw error;
   }
+  // The same race again, and the page mustn't ask about files nobody can send.
+  stagedFiles.dropAll();
   resetObservabilityOnLogout();
 }

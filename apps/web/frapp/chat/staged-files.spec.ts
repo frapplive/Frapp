@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
+import { failingOnline } from "@repo/chat-core/test/staged-file";
 import type { MintChatUpload } from "@/lib/chat/chat-upload";
 import {
   COMPOSER_WORDS,
@@ -301,10 +302,12 @@ describe("useStagedFiles video path", () => {
       contentType: "video/mp4",
     });
     const { result } = renderHook(() => useStagedFiles("c1"));
-    act(() => {
-      result.current.add([makeFile("clip.mp4", "video/mp4", 3_000_000)]);
-    });
-    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    await act(() =>
+      failingOnline(async () =>
+        result.current.add([makeFile("clip.mp4", "video/mp4", 3_000_000)]),
+      ),
+    );
+    expect(result.current.failed).toHaveLength(1);
     const [{ line, retry }] = mocks.toast.mock.calls[0]! as [
       { line: string; retry: () => void },
     ];
@@ -332,7 +335,7 @@ describe("useStagedFiles video path", () => {
       result.current.add([makeFile("a.png", "image/png", 1000)]);
     });
     unmount();
-    await act(async () => fail(new TypeError("Failed to fetch")));
+    await failingOnline(async () => fail(new TypeError("Failed to fetch")));
     expect(mocks.toast).toHaveBeenCalledOnce();
     const again = renderHook(() => useStagedFiles("c1"));
     expect(again.result.current.failed).toHaveLength(1);
@@ -516,11 +519,17 @@ describe("useStagedFiles, what leaves the box (#8742)", () => {
   });
 
   it("no longer reads as going up once it failed", async () => {
-    mocks.uploadChatFile.mockRejectedValue(new TypeError("Failed to fetch"));
+    let fail: (error: Error) => void = () => undefined;
+    mocks.uploadChatFile.mockReturnValue(
+      new Promise((_, reject) => (fail = reject)),
+    );
     const { result } = renderHook(() => useStagedFiles("c1"));
     act(() => result.current.add([photo("a.png")]));
     expect(result.current.uploading).toBe(true);
-    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    await act(() =>
+      failingOnline(async () => fail(new TypeError("Failed to fetch"))),
+    );
+    expect(result.current.failed).toHaveLength(1);
     expect(result.current.uploading).toBe(false);
   });
 
@@ -531,8 +540,12 @@ describe("useStagedFiles, what leaves the box (#8742)", () => {
       new TypeError("Failed to fetch"),
     );
     const { result } = renderHook(() => useStagedFiles("c1"));
-    act(() => result.current.add([makeFile("a.mp4", "video/mp4", 1000)]));
-    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    await act(() =>
+      failingOnline(async () =>
+        result.current.add([makeFile("a.mp4", "video/mp4", 1000)]),
+      ),
+    );
+    expect(result.current.failed).toHaveLength(1);
     mocks.uploadChatVideo.mockResolvedValue(makeAttachment());
     act(() => result.current.retry(result.current.files[0]!.key));
     await waitFor(() => expect(result.current.ready).toHaveLength(1));

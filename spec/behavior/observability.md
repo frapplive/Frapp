@@ -5,6 +5,7 @@ What someone adding a screen, a route, an event or an error report has to know a
 Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
 
 ## Provider ownership
+
 - Exceptions are counted only in Sentry, and presses, route views and replay live only in PostHog. A named event goes to PostHog and is a row of our own ([§ Records](#records)). PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
 - A provider's dashboard setting counts as behaviour. One that disagrees with this page is a bug to fix, not a reason to rewrite the page.
 - Feature flags and analytics never decide what someone may do. Guards and permissions do.
@@ -16,12 +17,14 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Only the API's AI gateway reports on model calls. Clients never do.
 
 ### Route views
+
 - A route view carries the route's template, never an id from the address.
 - `capture_pageview` stays false, because the SDK's own page view reads the real address and fires before the opt-out is known.
 - On the phone, the same screen with new params is a new visit. On web, a changed query string is not.
 - The first launch events of a cold start usually go unrecorded, because an app's own SDK sends nothing before the chapter's opt-out is known. That loss is accepted.
 
 ### Interaction events
+
 - Every interaction is recorded with its context (Paul, 2026-12-19: "every event should be collected"), so a report like "Copy link did nothing" can be read from the data.
 - Build a new screen from the kit's controls, sheets and toasts, and copy through the app's `writeClipboard`. They record the press, the sheet, the toast and the copy. A hand-made control records nothing useful.
 - A control's recorded name is its `track` prop or its fixed label. It is never built from data, because the name would carry a member's or a chapter's words out.
@@ -32,6 +35,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Nothing is sent while the chapter is opted out.
 
 ## Correlation schema
+
 - The request id, the Sentry trace id, the Sentry event id and the PostHog ids are four different things. Never copy one into another's field.
 - `x-request-id` is a label, never a credential, because a caller can set it.
 - `GET /v1/analytics/identity` is the only source of the user and chapter pseudonyms. Clients never hash an id themselves.
@@ -40,11 +44,13 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Create spans through the Sentry SDK. A span made with `@opentelemetry/api` never reaches Sentry.
 
 ### What an event the API sends carries
+
 - `app` and the app version are labels, not authority, because any caller can set those headers. The desktop app reads as `web`.
 - A client payload that sets `app` or a `$` key is refused even where analytics isn't configured, so local runs fail the way production does.
 - Activation events are keyed by the chapter and carry no person's id. Feature events are keyed by the member and carry the chapter as a group.
 
 ## Privacy and replay
+
 - Never send to Sentry, PostHog or any other outside monitoring or analytics service: raw user or chapter ids, emails, IP addresses, tokens, query strings, request or response bodies, chat, document or upload content, or AI prompts and answers. The one exception is the keys of a database query, without their values.
 - Session replay stays off in every environment until Paul approves the disclosure, the consent and how long recordings are kept, and until chat and documents are shown to be masked. Masking inputs is the floor, not proof.
 - A chapter's opt-out takes effect at once, including for a recording already running.
@@ -52,15 +58,18 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - PostHog ids may be put on Sentry events. Sentry's exception never goes the other way.
 
 ## Release naming
+
 - A source map upload that fails doesn't fail a build. Failing to strip the maps or to restore `dist` does, because that would ship a wrong image.
 - The mobile release is the app id, version and build. The Git SHA is a tag, because one store build receives many updates.
 
 ## Logging sinks
+
 - The API's own logs may hold raw user and chapter ids. They never hold an email, an IP address, a token, a body or a query string.
 - The API's own output goes to Google's log and nowhere else. Never pipe it to PostHog or Sentry.
-- Google's request log keeps the full address and the caller's IP for every request. A new route that takes a credential in its query goes on the exclusion filter in `scripts/gcp/bootstrap.sh`, or the credential is logged *(untested)*.
+- Google's request log keeps the full address and the caller's IP for every request. A new route that takes a credential in its query goes on the exclusion filter in `scripts/gcp/bootstrap.sh`, or the credential is logged _(untested)_.
 
 ## Records
+
 - The API writes one row for each request that writes, for each read that failed, was refused, took over a second, was hung up on or had something to add, for each run of a scheduled job, for each try of an AI run, and for each named event. A row is a line in Google's log, in the shape of `Row` in `@repo/observability`.
 - Web and the phone write rows too, and send them to `POST /v1/rows`. No screen does anything for these:
   - One for each call the app makes to the API, by the same rule as the API's own row of it and with the same request id. Reads the API answers in one batch count as one call.
@@ -71,6 +80,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - The checks miss a newest message under Android's keyboard, or under the composer as the chat opens, a photo that is drawn as nothing, a name that was saved after the roster was read, and a stand-in name anywhere else: in an `@` chip, on a card, in an audit line, or beside the faces of who reacted or answered in a thread.
 - A call, an upload or a screen still going after 10 seconds, 3 for a chat message, or as the app leaves the front (a read, once it has gone on for a second), leaves a `waiting` row. A later row with the same request id says how it ended. With none, it never finished there. `away` says the app was in the background meanwhile, and `offline` that it had no connection. A file that failed (`upload-failed`) says them too, also when it never got its link, and a notification says `offline` when the connection was gone at any time since the press. A call can fail a moment before the device tells of it, so for a second after a failure its row can still be put right, unless it was sent. A quiet row can't say either, so a quiet feature's call or notification that heard nothing meanwhile ends `abandoned`.
 - A chat message sent with no connection starts no call until it is back, so it leaves `message-held`. `outbox-confirmed` later says how long it waited.
+- One sent before its files were up leaves `outbox-waiting` with how many there were and how many were still to go, and `outbox-failed-upload` each time some of them didn't go up. `outbox-confirmed` or `outbox-discarded` says how it ended.
 - A chat message the device can't save leaves `message-unsaved`: `new` when the device has no copy of it, `update` when it has an older one, and `removal` when it can't remove its copy.
 - A recording that the phone's own uploader sends leaves a row only when it fails: that goes on after Frapp has closed, so a missing ending would say nothing.
 - `visit` is one launch of the phone app or one load of the web app, for one account: signing in as someone else starts another. `seq` is a row's place in it.
@@ -98,15 +108,18 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - How long rows are kept, and the chapter's opt-out: [`data-retention.md`](data-retention.md#our-own-rows).
 
 ## Sampling
+
 - Errors are never sampled. A noisy source is limited where it reports.
 - The API picks its own trace rate and ignores the caller's, because following the phone's rate of 1.0 kept every API trace.
 - The phone traces everything while one chapter is on it. It goes back to the shared default before a second chapter joins.
 - Keep accepted spans under 60,000 a day in all: about 10,000 each for the API and web and 15,000 for the phone, with the rest spare. Sentry stops accepting spans at about 150,000 a day. Check a change that adds spans against this first.
 
 ## Verification and definition of done
+
 - Observability work is done when the provider's own setting has been read and matches, or the gap is an open issue. Never mark a dashboard setting done from what the repo says.
 
 ## Structured Logging
+
 - Log an address without its query, always, through `pathOnly`. Don't add a list of safe parameters, because the next parameter added would be logged before anyone thought about it.
 - Never log a handshake, session or CSRF value, not even one that is already used.
 - Text from a caller goes through `logSafe` first, because a newline in it can forge a log line.
@@ -114,34 +127,39 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - A new proxy or load balancer means measuring the hop count again, by sending forged `X-Forwarded-For` entries. Never set `trust proxy: true`, which would believe the forged ones.
 
 ## Request Tracing
+
 - The request id is set in middleware, not an interceptor, so a request a guard refuses still carries one.
 - An id the caller sends is kept only when it is one short word, because it is written to the logs, Sentry and the row.
 - The Sentry SDK's `traceLifecycle` stays `static`, because its streaming mode skips the hook that scrubs transactions.
 
 ## Health Check
+
 - `GET /health` always answers 2xx while the process is up, because an error there reads as a dead instance to anything that would replace it. Whether a dependency is down is `/health/ready`'s answer.
 - The probes behind both are untraced, so a slow one never counts as a member's slow database call (#8177).
 - `GET /health/ready` keeps `commit` in its body, because every deploy check reads it.
 - Its messages name a fixed kind of problem and nothing else, because the route is public.
-- The chat worker's Realtime connection is left out on purpose, because a Supabase Realtime outage would then fail every deploy *(untested)*.
+- The chat worker's Realtime connection is left out on purpose, because a Supabase Realtime outage would then fail every deploy _(untested)_.
 
 ## Error Tracking
+
 - A catch that drops work or serves less than was asked for calls `reportCaughtFailure`, because Sentry sees neither console output nor a swallowed error.
 - Its level is `error` when work, or what the member asked for, is lost. It is `warning` when the request survives on a default, or one row of many failed. Decoration, such as a preview or a signed photo, is only logged.
 - The site's own log message is never sent, because it can hold ids or a member's words.
 - Never pass on Postgres's `details`, even to a log, because it quotes the row's values. Wrap a cause with `toReportableError`.
 - Every mutation has a `mutationKey`, because failures without one are reported together as `unkeyed`.
 - The phone's breadcrumbs are scrubbed as they are recorded, because a native crash report never passes through `beforeSend`.
-- Never title a native route from data such as a member's or a channel's name. iOS puts the title in crash reports, and no option turns that off *(untested)*.
+- Never title a native route from data such as a member's or a channel's name. iOS puts the title in crash reports, and no option turns that off _(untested)_.
 - Read the native SDKs' breadcrumb sources again on every `@sentry/react-native` bump, and before adding Sentry's Android Gradle plugin, because either can add a breadcrumb that no JavaScript hook sees. The iOS source for the current version is still to be read (#7893).
 - On the phone, put a number in a breadcrumb's message or an event's tag. The hooks drop breadcrumb `data` and event `extra`.
 
 ### Signed-out auth failures
+
 - Sign-in failures go to Sentry, not PostHog, because a signed-out visitor has no chapter whose opt-out could be read. A public telemetry route was rejected for the same reason.
 - Never send the auth server's sentence, because it names the address. Send its code.
 - A refusal a person can cause, such as a wrong code, is recorded as information. Anything unknown is an error.
 
 ### Test Lab devices
+
 - Google's test robots report under their own environment and their own fingerprint. Both are needed: a Sentry issue spans environments, so a robot's event in a member's issue would reopen it without paging, and the member's next failure would then page no one.
 - Don't widen the test for a robot. An x86 device under Google's own brand, and any ARM phone, may be a real member's.
 - Apple's review iPhones are known only from each event, so they are sorted there and not at launch.
@@ -150,19 +168,21 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## Metrics
 
 ### Speed budget
+
 - Every change is held to these (Paul, 2026-11-11: "I need a higher standard for speed"). Measure on production over 7 days.
 
-| Surface | Budget |
-| --- | --- |
-| API reads | 150 ms p50, 600 ms p95 |
-| Phone, cold start | 1.5 s p50, 3 s p95 |
-| Phone, open until chat home shows its channels | 2 s p50 |
-| Phone, a channel shows its messages | 500 ms p50 |
-| Web, LCP and INP | 2.5 s and 200 ms p75 |
+| Surface                                        | Budget                 |
+| ---------------------------------------------- | ---------------------- |
+| API reads                                      | 150 ms p50, 600 ms p95 |
+| Phone, cold start                              | 1.5 s p50, 3 s p95     |
+| Phone, open until chat home shows its channels | 2 s p50                |
+| Phone, a channel shows its messages            | 500 ms p50             |
+| Web, LCP and INP                               | 2.5 s and 200 ms p75   |
 
 - The last state paints from the device at once and refreshes behind it. A wait on the server is one or two calls, not a dozen.
 
 #### Click to content
+
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - A file read straight from storage counts as one of the move's reads, because the stall alarm could otherwise not tell a slow download from a stuck screen.
 - What a swipe back brings is timed from its arrival, because the screen follows the finger and nobody is waiting. The move says `move.swiped`.
@@ -171,60 +191,72 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - A chat or a thread opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 
 ### Push delivery
+
 - An accepted push is not a delivered one. Only the receipt says whether Apple or Google took it.
 - Never log a push token. Redact by matching the tokens in play, because a token can be a bare UUID that no pattern would catch.
 
 ### Security events
 
 #### Auth-failure spikes
+
 - The spike counter is in memory, one per API instance, and can be evaded by changing origins. It is a hint for a person, never an audit record.
 - A request with no sign-in from none of our apps never counts, because a bot trying addresses is refused before anything is read and there is nothing to do about it. The same refusal from the phone app or the dashboard counts, because it means our app forgot to send the sign-in. A sign-in that was sent and refused counts from anyone.
 
 ## Which app members use
+
 - `member_app_seen` is written once per member, app and day, so a new version shows the next day. It is a label the client sent, and it holds no IP address, user agent or content.
 
 ## Product Analytics — Activation Funnel
+
 - The steps are recorded by the API, because a step lost with a closed browser tab would read as a chapter that gave up.
 
 ### Once per chapter, decided by the database
+
 - A unique key decides what "first" means, because two requests can race. Never check first and then write.
 - Recording a step never fails the action it follows.
 - The steps aren't a sequence to enforce. A chapter can buy a module before anyone joins, and measuring that is the point.
 
 ### Identifiers
+
 - The funnel is keyed by the chapter, because its steps are done by different people. Keyed by person, conversion would read as nearly zero.
 - Messages Frapp itself posts don't count as a chapter's first message.
 
 ## Outbox Telemetry
+
 - `ctx.track` reports under the chapter that is active when it is called. A message queued in one chapter and sent after a switch is counted, and opted out, under the new one.
 
 ## Search Telemetry
-- Send only the shape of a search, such as its length and how many results it had. Never send the words under any property name, because `query` isn't on the refused list and nothing would stop it *(untested)*.
+
+- Send only the shape of a search, such as its length and how many results it had. Never send the words under any property name, because `query` isn't on the refused list and nothing would stop it _(untested)_.
 
 ## Settings Search Telemetry
+
 - The same rule holds for the search in Settings.
 
 ## Recorder Telemetry
+
 - A recording's events go out only while its own chapter is active, because they would otherwise be sent under another chapter's opt-out. Sentry still hears about it.
 
 ## AI call telemetry
+
 - A provider's error message is never kept or sent, because a refusal can quote the prompt. Keep its code.
 
 ## AI question events
+
 - An AI event never carries a question, an answer, a source's name, or a tool's arguments or result. This holds for every new one.
 
 ## Connected AI app events
 
 Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None carries a question, an answer or a tool's arguments. `client` is `claude`, `chatgpt`, or `unknown` for an app Frapp doesn't connect. Which connection asked is in the API's log line, beside the member and the chapter, because a property holds only values from a fixed list.
 
-| Event                    | Recorded when                                                                                                                                   | Properties                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `ai-app-connect-opened`  | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                                       | `client`, `status`                   |
-| `ai-app-connected`       | A member connects an app to a chapter                                                                                                           | `client`                             |
-| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                            | `client`                             |
-| `ai-app-connect-released` | A member on the connect page lets the request go, to answer it from another account. `outcome` is `released` or `expired`                      | `outcome`                            |
-| `ai-app-tool-called`     | A connected app asks something. `outcome` is `answered`, `failed` or `switched_off` (the member's roles no longer allow an AI app)                 | `client`, `tool`, `outcome`, `latency_ms` |
-| `ai-app-disconnected`    | A member disconnects an app from a chapter in Settings                                                                                          | `client`                             |
+| Event                     | Recorded when                                                                                                                      | Properties                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `ai-app-connect-opened`   | The connect page opens. `status` is `ask`, `not_allowed` or `unknown_app`                                                          | `client`, `status`                        |
+| `ai-app-connected`        | A member connects an app to a chapter                                                                                              | `client`                                  |
+| `ai-app-connect-declined` | A member goes back to the app without connecting it                                                                                | `client`                                  |
+| `ai-app-connect-released` | A member on the connect page lets the request go, to answer it from another account. `outcome` is `released` or `expired`          | `outcome`                                 |
+| `ai-app-tool-called`      | A connected app asks something. `outcome` is `answered`, `failed` or `switched_off` (the member's roles no longer allow an AI app) | `client`, `tool`, `outcome`, `latency_ms` |
+| `ai-app-disconnected`     | A member disconnects an app from a chapter in Settings                                                                             | `client`                                  |
 
 ## Away summary telemetry
 
@@ -232,21 +264,25 @@ Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None 
 - It never carries a line, a channel or a name.
 
 ## Find a time endings
+
 - `find-time-ended` is sent by the API once per card, when its answers are in ([chat § Find a time cards](chat/integrations.md#find-a-time-cards)). It isn't in the feature event catalog, because no member's request ends most of them.
 - `outcome` says what followed: `made` (Frapp made the event), `asked` (its poster got a push), `shown` (they closed it themselves, so the card asks) or `no_organizer`. Read it against `on_end`, what the poster picked: `make` that ends in `asked` is a card Frapp couldn't decide, and `verdict` says why.
 - `ended_by` is `everyone`, `time` or `closed`. The rest are counts: times, people who answered, people there. It never carries the title, a time or a name.
 
 ## Member Onboarding Funnel
+
 - It follows a member, and the activation funnel follows a chapter. Both are read from events recorded elsewhere, so renaming one of those events breaks a funnel.
 - `sign_in_method` is a closed set the server works out. It never holds the email.
 
 ## Invite Card Funnel
+
 - Its route takes no account, so it asks for a real invite token, applies that chapter's opt-out, and accepts only a closed set of steps. Keep all three, because without them it is the public telemetry route that was rejected.
 - Steps are keyed by a random visit, not a person, and carry no chapter group, because either would make people out of visitors.
 - `invite-link-copied` says the invite went on the clipboard as someone left for the store, or opened the app on Android. It can't be joined to the paste that follows, which is a person's (`start-choose-way-in` with `way` `paste-button`), and the visit that opens in the app is a new one.
 - Joining sends nothing for analytics with it, because an API rolled back to an older version would refuse the unknown field and the join with it.
 
 ## Start Funnel
+
 - It follows someone who is signed in until they have a chapter. Someone who came by an invite link is in the invite card funnel instead.
 - Nothing is recorded before sign-in, for the same reason sign-in failures aren't ([§ Signed-out auth failures](#signed-out-auth-failures)).
 - The events name no chapter, so the API applies the opt-out across every chapter the person is in ([`data-retention.md`](data-retention.md#analytics-events-pseudonymous)). They don't go through the apps' `track`, because it sends nothing until a chapter allows it and these people have none.
@@ -258,9 +294,11 @@ Sent by the API ([`ai.md` § Connected AI apps](ai.md#connected-ai-apps)). None 
 - An event taken while offline is lost, so `offline` is counted too low.
 
 ## Feature Events
+
 - Each main thing a member can do in a module is recorded by the API once it has succeeded.
 
 ### How one is recorded
+
 - Properties are an allowlist per event, because a list of refused names can't know that `title` or `details` holds a member's words.
 - The opt-out is read after the handler runs, so the request that opts a chapter out isn't recorded.
 
@@ -270,19 +308,19 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 **Events (`events`)**
 
-| Event                        | Recorded when                                                                                                                                                                                                                                    | Properties                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `event-created`              | An officer creates an event (a recurring series is one event). Read from the created row, with the server's defaults applied                                                                                                                     | `is_mandatory`, `is_recurring`, `has_check_in_zone`, `has_point_value`, `posted_to_chat` |
-| `event-agenda-item-added`    | A member adds an item to a meeting's agenda as themselves (#7689). `from_chat` is whether it came from a chat message                                                                                                                            | `from_chat`                                                                              |
-| `attendance-checked-in`      | A member checks in. `method` is `qr` (a scanned token), `manual_code` (a typed code), `plain` (neither, as from the chat event card), or `qr_or_manual_code` when a request carries both, since either one admits it. A second check-in is a 409 | `method`, `has_location`                                                                 |
-| `attendance-marked`          | An officer sets a member's attendance. `status` is the attendance enum; counts requests                                                                                                                                                          | `status`, `has_excuse`                                                                   |
-| `attendance-marked-by-hand`  | An officer marks several members at once after a meeting nobody checked in to ([`events.md` § Attendance Management](events.md#attendance-management)). `status` is the status given; `count` is how many were sent                    | `status`, `count`                                                                        |
-| `attendance-roll-call`       | An officer ticks a member off in an event's roll call, or unticks a tick ([`events.md` § Attendance Management](events.md#attendance-management)). `ticked` is true for a tick, false for an untick                                                                      | `ticked`                                                                                 |
+| Event                        | Recorded when                                                                                                                                                                                                                                                                              | Properties                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `event-created`              | An officer creates an event (a recurring series is one event). Read from the created row, with the server's defaults applied                                                                                                                                                               | `is_mandatory`, `is_recurring`, `has_check_in_zone`, `has_point_value`, `posted_to_chat` |
+| `event-agenda-item-added`    | A member adds an item to a meeting's agenda as themselves (#7689). `from_chat` is whether it came from a chat message                                                                                                                                                                      | `from_chat`                                                                              |
+| `attendance-checked-in`      | A member checks in. `method` is `qr` (a scanned token), `manual_code` (a typed code), `plain` (neither, as from the chat event card), or `qr_or_manual_code` when a request carries both, since either one admits it. A second check-in is a 409                                           | `method`, `has_location`                                                                 |
+| `attendance-marked`          | An officer sets a member's attendance. `status` is the attendance enum; counts requests                                                                                                                                                                                                    | `status`, `has_excuse`                                                                   |
+| `attendance-marked-by-hand`  | An officer marks several members at once after a meeting nobody checked in to ([`events.md` § Attendance Management](events.md#attendance-management)). `status` is the status given; `count` is how many were sent                                                                        | `status`, `count`                                                                        |
+| `attendance-roll-call`       | An officer ticks a member off in an event's roll call, or unticks a tick ([`events.md` § Attendance Management](events.md#attendance-management)). `ticked` is true for a tick, false for an untick                                                                                        | `ticked`                                                                                 |
 | `attendance-mark-set`        | An event's organizer sets or clears one person's mark on Take attendance ([`events.md` § Take attendance](events.md#take-attendance)). `status` is `PRESENT`, `LATE`, `EXCUSED`, or `CLEARED`; `study_minutes_set` is whether the organizer picked the study time by hand; counts requests | `status`, `study_minutes_set`                                                            |
-| `attendance-marked-all-here` | An organizer presses Mark all here. `count` is how many it marked, not how many were sent: anyone already marked or not invited is left out                                                                                                      | `count`                                                                                  |
-| `event-excuse-sent`          | A member sends an excuse for an event that requires them ([`events.md` § Excuses](events.md#excuses))                                                                                                                                            | none                                                                                     |
-| `event-excuse-edited`        | A member edits their own excuse's reason (a declined one is sent again)                                                                                                                                                                          | none                                                                                     |
-| `event-excuse-decided`       | The receiver approves or declines an excuse. `decision` is `APPROVED` or `DECLINED`                                                                                                                                                              | `decision`                                                                               |
+| `attendance-marked-all-here` | An organizer presses Mark all here. `count` is how many it marked, not how many were sent: anyone already marked or not invited is left out                                                                                                                                                | `count`                                                                                  |
+| `event-excuse-sent`          | A member sends an excuse for an event that requires them ([`events.md` § Excuses](events.md#excuses))                                                                                                                                                                                      | none                                                                                     |
+| `event-excuse-edited`        | A member edits their own excuse's reason (a declined one is sent again)                                                                                                                                                                                                                    | none                                                                                     |
+| `event-excuse-decided`       | The receiver approves or declines an excuse. `decision` is `APPROVED` or `DECLINED`                                                                                                                                                                                                        | `decision`                                                                               |
 
 **Tasks (`tasks`)**
 
@@ -313,10 +351,10 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 **Polls (`polls`)**
 
-| Event          | Recorded when                                                                                                                                                                                                                                                                                                                                                                                              | Properties                                  |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `poll-created` | A poll card (`kind: 'poll'`) is sent in chat: web's `/poll`, web's New poll dialog (#3865) or mobile's New poll sheet (#3701). `choice_mode` is `multi` when a form's **Allow more than one choice** is on (#3793), otherwise `single`; `has_expiry` is `false` for a poll either form posted with **Doesn't close** (#3896); `between` as on `message-sent`                                                                               | `choice_mode`, `option_count`, `has_expiry`, `between` |
-| `poll-voted`   | A member votes, on the chat card (`surface: card`) or the REST vote route (`page`). No client calls that route since web's `/polls` page was retired (#3871), so `page` should read zero until #3887 removes it. On the card a second vote replaces the first and sets `is_revote`, even for the same option; the REST route can't tell, so it counts requests. Clearing a multi-choice vote is not a vote | `surface`, `selected_count`, `is_revote`    |
+| Event          | Recorded when                                                                                                                                                                                                                                                                                                                                                                                              | Properties                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `poll-created` | A poll card (`kind: 'poll'`) is sent in chat: web's `/poll`, web's New poll dialog (#3865) or mobile's New poll sheet (#3701). `choice_mode` is `multi` when a form's **Allow more than one choice** is on (#3793), otherwise `single`; `has_expiry` is `false` for a poll either form posted with **Doesn't close** (#3896); `between` as on `message-sent`                                               | `choice_mode`, `option_count`, `has_expiry`, `between` |
+| `poll-voted`   | A member votes, on the chat card (`surface: card`) or the REST vote route (`page`). No client calls that route since web's `/polls` page was retired (#3871), so `page` should read zero until #3887 removes it. On the card a second vote replaces the first and sets `is_revote`, even for the same option; the REST route can't tell, so it counts requests. Clearing a multi-choice vote is not a vote | `surface`, `selected_count`, `is_revote`               |
 
 **Points (`points`)**
 
@@ -338,26 +376,26 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 **Chat (`chat`) and announcements (`announcements`)**
 
-| Event                    | Recorded when                                                                                                                                                                                                                         | Properties                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `message-sent`           | Any message is sent, a retry on the same `client_message_id` excepted. `kind` is the stored message kind. This is the count of sends; the web outbox events measure delivery. `between` is `true` in a [conversation between chapters](chat/between-chapters.md), and `direct` in one of two people                                                          | `kind`, `is_reply`, `attachment_count`, `between`, `direct` |
-| `announcement-posted`    | An `/announce` message is sent (feature `announcements`)                                                                                                                                                                              | —                                      |
-| `message-forwarded`      | A member forwards a message to a channel or DM ([chat § Forward](chat/README.md)). Not counted in `message-sent`, which is the send route's. A retry on the same `client_message_id` answers `deduplicated: true` and records nothing | `has_comment`                          |
-| `message-reacted`        | A member adds a reaction. The emoji is never sent; a repeat is deduplicated, and removing one doesn't reach the API                                                                                                                   | —                                      |
-| `message-flagged`        | A member puts a flag on a message, or replaces one ([chat § Message flags](chat/README.md#message-flags)). Setting the flag a message already carries counts again; removing one sends nothing                                        | `flag` (which of the six flags)        |
-| `dm-opened`              | A member opens a 1-on-1 DM. Get-or-create, so reopening one counts again                                                                                                                                                              | —                                      |
-| `channel-created`        | An officer creates a channel                                                                                                                                                                                                          | `type`, `is_read_only`, `has_category` |
-| `message-reported`       | A member reports a message. `reason` is the report-reason enum, never the details; a repeat while the report is open counts again. `to` is who reads it: the chapter's officers, or Frapp's team between chapters                     | `reason`, `to`                         |
-| `shared-person-blocked`  | A member blocks someone in a [conversation between chapters](chat/between-chapters.md). Who is never sent; a repeat counts again                                                                                                      | —                                      |
-| `shared-person-unblocked` | A member unblocks someone there, which ends every block they made on them. A repeat counts again                                                                                                                                      | —                                      |
-| `outside-people-searched` | A member searches for someone at another chapter to write to. `results` is how many were found, never what was typed. Counts requests                                                                                   | `results`                              |
-| `chat-findable-changed`  | A member lets people at other chapters find them, or stops, in Settings. The school is never sent. Counts requests                                                                                                   | `on`                                   |
-| `conversation-reported`  | A member reports the other person in a conversation between two chapters. `reason` is the report-reason enum; `again` is `true` while their earlier report there is still open                                                          | `reason`, `again`                      |
-| `shared-request-declined` | A member declines a request from someone at another chapter. `block` is `true` when they blocked them too. Whose it was is never sent                                                                                    | `block`                                |
-| `shared-request-reported` | A member reports a request they were sent, which declines it. `reason` is the report-reason enum; `again` is `true` while their earlier report of it is still open                                                       | `reason`, `again`                      |
-| `album-created`          | A member makes a photo album ([`photos.md`](photos.md)). The title is never sent                                                                                                                                                      | —                                      |
-| `album-photos-added`     | Photos are added to an album, counted from the request: uploads and photos pulled from a channel. `limited` when the member was told only a locked channel's readers see the album                                                                                | `upload_count`, `chat_count`, `limited` |
-| `channel-album-set`      | A channel's "Keep a photo album" is turned on or off ([`photos.md`](photos.md) § A channel's album)                                                                                                                                   | `following`                            |
+| Event                     | Recorded when                                                                                                                                                                                                                                                                                       | Properties                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `message-sent`            | Any message is sent, a retry on the same `client_message_id` excepted. `kind` is the stored message kind. This is the count of sends; the web outbox events measure delivery. `between` is `true` in a [conversation between chapters](chat/between-chapters.md), and `direct` in one of two people | `kind`, `is_reply`, `attachment_count`, `between`, `direct` |
+| `announcement-posted`     | An `/announce` message is sent (feature `announcements`)                                                                                                                                                                                                                                            | —                                                           |
+| `message-forwarded`       | A member forwards a message to a channel or DM ([chat § Forward](chat/README.md)). Not counted in `message-sent`, which is the send route's. A retry on the same `client_message_id` answers `deduplicated: true` and records nothing                                                               | `has_comment`                                               |
+| `message-reacted`         | A member adds a reaction. The emoji is never sent; a repeat is deduplicated, and removing one doesn't reach the API                                                                                                                                                                                 | —                                                           |
+| `message-flagged`         | A member puts a flag on a message, or replaces one ([chat § Message flags](chat/README.md#message-flags)). Setting the flag a message already carries counts again; removing one sends nothing                                                                                                      | `flag` (which of the six flags)                             |
+| `dm-opened`               | A member opens a 1-on-1 DM. Get-or-create, so reopening one counts again                                                                                                                                                                                                                            | —                                                           |
+| `channel-created`         | An officer creates a channel                                                                                                                                                                                                                                                                        | `type`, `is_read_only`, `has_category`                      |
+| `message-reported`        | A member reports a message. `reason` is the report-reason enum, never the details; a repeat while the report is open counts again. `to` is who reads it: the chapter's officers, or Frapp's team between chapters                                                                                   | `reason`, `to`                                              |
+| `shared-person-blocked`   | A member blocks someone in a [conversation between chapters](chat/between-chapters.md). Who is never sent; a repeat counts again                                                                                                                                                                    | —                                                           |
+| `shared-person-unblocked` | A member unblocks someone there, which ends every block they made on them. A repeat counts again                                                                                                                                                                                                    | —                                                           |
+| `outside-people-searched` | A member searches for someone at another chapter to write to. `results` is how many were found, never what was typed. Counts requests                                                                                                                                                               | `results`                                                   |
+| `chat-findable-changed`   | A member lets people at other chapters find them, or stops, in Settings. The school is never sent. Counts requests                                                                                                                                                                                  | `on`                                                        |
+| `conversation-reported`   | A member reports the other person in a conversation between two chapters. `reason` is the report-reason enum; `again` is `true` while their earlier report there is still open                                                                                                                      | `reason`, `again`                                           |
+| `shared-request-declined` | A member declines a request from someone at another chapter. `block` is `true` when they blocked them too. Whose it was is never sent                                                                                                                                                               | `block`                                                     |
+| `shared-request-reported` | A member reports a request they were sent, which declines it. `reason` is the report-reason enum; `again` is `true` while their earlier report of it is still open                                                                                                                                  | `reason`, `again`                                           |
+| `album-created`           | A member makes a photo album ([`photos.md`](photos.md)). The title is never sent                                                                                                                                                                                                                    | —                                                           |
+| `album-photos-added`      | Photos are added to an album, counted from the request: uploads and photos pulled from a channel. `limited` when the member was told only a locked channel's readers see the album                                                                                                                  | `upload_count`, `chat_count`, `limited`                     |
+| `channel-album-set`       | A channel's "Keep a photo album" is turned on or off ([`photos.md`](photos.md) § A channel's album)                                                                                                                                                                                                 | `following`                                                 |
 
 Starting a conversation with another chapter is recorded by the service that decides it, with its refusals, because the catalog sees only what succeeded: `shared-conversation-started` (`created`, false when the two already had one), `shared-conversation-refused` (`reason`), and `message-refused-before-reply` (`reason`, `text_only` or `wait`). None says who it was to. A group is `shared-group-started` (`people` and `chapters`, both with whoever made it, and `from_all` when they pressed Message all), sent only for a new one, and its refusals are `shared-conversation-refused` with `group`. So are requests: `shared-request-sent` (`chapter_kind`), `shared-request-refused` (`reason`), and `shared-request-accepted` (`how`: `accept` for the button, `wrote` for writing to the sender).
 
@@ -375,29 +413,29 @@ Starting a conversation with another chapter is recorded by the service that dec
 
 **Recruitment (`rush`)**
 
-| Event                          | Recorded when                                                                                                                                      | Properties                           |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `rush-candidate-added`         | A member adds a candidate. No name is sent                                                                                                         | `is_existing_user`, `posted_to_chat` |
-| `rush-candidate-bid`           | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again | —                                    |
-| `rush-candidate-bid-undone`    | A member marks a bid not given                                                                                                                     | —                                    |
-| `rush-candidate-said-no`       | A member marks that a prospect said no to a bid                                                                                                    | —                                    |
-| `rush-candidate-said-no-undone` | A member marks that a prospect didn't say no | — |
-| `rush-candidate-joined`        | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                       | `by_hand`                            |
-| `rush-candidate-joined-undone` | A member marks a prospect not joined                                                                                                               | —                                    |
-| `rush-bid-vote-started` | A member starts a vote on bids. `mode` is `room` or `until` here, and `outside` for entered results. No event about a vote carries a result, a name or an answer | `mode`, `name_count` |
-| `rush-bid-vote-results-entered` | A member enters the results of a vote held elsewhere | `mode`, `name_count` |
-| `rush-bid-vote-ballot-cast` | A member answers on a name, or changes their answer. Which answer is never sent | `mode` |
-| `rush-bid-vote-closed` | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count` |
-| `rush-bid-vote-extended` | A member keeps a day vote's names that were short of quorum open another day | `mode`, `name_count` |
-| `rush-bid-vote-ended` | A member ends a vote | `mode`, `name_count`, `settled_count` |
-| `rush-bounty-posted` | A member posts a bounty. Its shape and points only, never what it says | `points`, `has_seats`, `has_limit`, `needs_prospect`, `has_end` |
-| `rush-bounty-changed` | A member changes a bounty | — |
-| `rush-bounty-ended` | A member takes a bounty down | — |
-| `rush-bounty-taken` | A member takes a place on a bounty | — |
-| `rush-bounty-turned-in` | A member turns in a bounty. The proof is never sent | `names_prospect` |
-| `rush-bounty-given-back` | A member gives back their claim on a bounty | — |
-| `rush-bounty-confirmed` | A member confirms a claim and its rush points are paid | `points` |
-| `rush-bounty-sent-back` | A member sends a claim back. The reason is never sent | — |
+| Event                           | Recorded when                                                                                                                                                                                                                                           | Properties                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `rush-candidate-added`          | A member adds a candidate. No name is sent                                                                                                                                                                                                              | `is_existing_user`, `posted_to_chat`                            |
+| `rush-candidate-bid`            | A member marks a bid given (`rush:bid`, [`rush.md` § Bids](rush.md#bids)). A repeat of this or any mark below succeeds again and is recorded again                                                                                                      | —                                                               |
+| `rush-candidate-bid-undone`     | A member marks a bid not given                                                                                                                                                                                                                          | —                                                               |
+| `rush-candidate-said-no`        | A member marks that a prospect said no to a bid                                                                                                                                                                                                         | —                                                               |
+| `rush-candidate-said-no-undone` | A member marks that a prospect didn't say no                                                                                                                                                                                                            | —                                                               |
+| `rush-candidate-joined`         | A prospect is marked joined: by a member, or by redeeming an invite sent from their prospect                                                                                                                                                            | `by_hand`                                                       |
+| `rush-candidate-joined-undone`  | A member marks a prospect not joined                                                                                                                                                                                                                    | —                                                               |
+| `rush-bid-vote-started`         | A member starts a vote on bids. `mode` is `room` or `until` here, and `outside` for entered results. No event about a vote carries a result, a name or an answer                                                                                        | `mode`, `name_count`                                            |
+| `rush-bid-vote-results-entered` | A member enters the results of a vote held elsewhere                                                                                                                                                                                                    | `mode`, `name_count`                                            |
+| `rush-bid-vote-ballot-cast`     | A member answers on a name, or changes their answer. Which answer is never sent                                                                                                                                                                         | `mode`                                                          |
+| `rush-bid-vote-closed`          | A member closes voting on one name in the room, or on a whole day vote before its time. A day vote that closes at its time is not recorded, because nobody pressed anything. Both counts are what this one close did, so a repeated close sends 0 and 0 | `mode`, `settled_count`, `short_count`                          |
+| `rush-bid-vote-extended`        | A member keeps a day vote's names that were short of quorum open another day                                                                                                                                                                            | `mode`, `name_count`                                            |
+| `rush-bid-vote-ended`           | A member ends a vote                                                                                                                                                                                                                                    | `mode`, `name_count`, `settled_count`                           |
+| `rush-bounty-posted`            | A member posts a bounty. Its shape and points only, never what it says                                                                                                                                                                                  | `points`, `has_seats`, `has_limit`, `needs_prospect`, `has_end` |
+| `rush-bounty-changed`           | A member changes a bounty                                                                                                                                                                                                                               | —                                                               |
+| `rush-bounty-ended`             | A member takes a bounty down                                                                                                                                                                                                                            | —                                                               |
+| `rush-bounty-taken`             | A member takes a place on a bounty                                                                                                                                                                                                                      | —                                                               |
+| `rush-bounty-turned-in`         | A member turns in a bounty. The proof is never sent                                                                                                                                                                                                     | `names_prospect`                                                |
+| `rush-bounty-given-back`        | A member gives back their claim on a bounty                                                                                                                                                                                                             | —                                                               |
+| `rush-bounty-confirmed`         | A member confirms a claim and its rush points are paid                                                                                                                                                                                                  | `points`                                                        |
+| `rush-bounty-sent-back`         | A member sends a claim back. The reason is never sent                                                                                                                                                                                                   | —                                                               |
 
 **Reports (`reports`)**
 
@@ -407,23 +445,23 @@ Starting a conversation with another chapter is recorded by the service that dec
 
 **Members (`members`), chapter setup (`chapter-settings`) and billing (`billing`)**
 
-| Event                         | Recorded when                                                                                                                                                                                                       | Properties                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `invite-created`              | An officer creates invites. `invite_method` is `link`, `email` or `chapter-link`; `count` is the invites created, never the addresses                                                                                      | `invite_method`, `count`                        |
-| `invite-redeemed`             | Someone joins by redeeming an invite. `sign_in_method` is how they signed in ([§ Member Onboarding Funnel](#member-onboarding-funnel))                                                                              | `sign_in_method`                                |
-| `member-onboarding-completed` | A member finishes onboarding. Counts requests that set it, not first completions                                                                                                                                    | —                                               |
-| `profile-photo-updated`       | A member confirms a new profile photo upload (`POST /users/me/avatar`). Removing a photo records nothing, since that route has no chapter                                                                           | —                                               |
-| `role-updated`              | An officer saves a role. `section` is the field the save changed (`permissions`, `included_in_tasks`, and so on), or `multiple`; never a name or a permission. Each `included_in_*` is what that switch was set to, when the save sent it. An empty save records nothing | `section`, `included_in_events`, `included_in_tasks`, `included_in_study_hours`, `included_in_points` |
-| `chapter-onboarded`           | The onboarding wizard creates a chapter (feature `chapter-settings`). `archetype` is the stored archetype key; `from_link` is whether another chapter's link brought it in; `sign_in_method` is how the founder signed in                                                        | `archetype`, `from_directory`, `from_link`, `sign_in_method` |
-| `semester-rolled-over`        | An officer rolls the chapter into a new semester (`chapter-settings`)                                                                                                                                               | `promote_new_members`                           |
-| `chapter-config-updated`      | An officer saves a chapter setting (`chapter-settings`). `section` is the field the save changed (`enabled_modules`, `branding`, `dues`, and so on), or `multiple`; never the values. An empty save records nothing | `section`                                       |
-| `checkout-started`            | Stripe issues a checkout session (`billing`). `interval` is `month` or `year`                                                                                                                                       | `interval`                                      |
-| `billing-interval-set`        | An officer picks monthly or yearly before the first charge (`billing`). `interval` is `month` or `year`                                                                                                             | `interval`                                      |
-| `billing-portal-opened`       | Stripe issues a customer portal session (`billing`). `flow` is the task it opened on, or `home` for the portal's own page                                                                                           | `flow`                                          |
-| `plan-canceled`               | An officer cancels the plan (`billing`). `reason` is the one picked, or `none`, never the text; `at_once` is a plan with nothing left paid for                                                                      | `reason`, `at_once`                             |
-| `plan-kept`                   | An officer takes a cancel back before the plan ends (`billing`)                                                                                                                                                     | —                                               |
-| `plan-offer-taken`            | An officer takes half off a month or the summer off (`billing`). `while_canceling` is whether the cancel screen offered it; `reason` as above                                                                       | `offer`, `while_canceling`, `reason`            |
-| `summer-off-ended`            | An officer gives a summer off up (`billing`). `paid` is whether it had begun and a month was charged                                                                                                                | `paid`                                          |
+| Event                         | Recorded when                                                                                                                                                                                                                                                            | Properties                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `invite-created`              | An officer creates invites. `invite_method` is `link`, `email` or `chapter-link`; `count` is the invites created, never the addresses                                                                                                                                    | `invite_method`, `count`                                                                              |
+| `invite-redeemed`             | Someone joins by redeeming an invite. `sign_in_method` is how they signed in ([§ Member Onboarding Funnel](#member-onboarding-funnel))                                                                                                                                   | `sign_in_method`                                                                                      |
+| `member-onboarding-completed` | A member finishes onboarding. Counts requests that set it, not first completions                                                                                                                                                                                         | —                                                                                                     |
+| `profile-photo-updated`       | A member confirms a new profile photo upload (`POST /users/me/avatar`). Removing a photo records nothing, since that route has no chapter                                                                                                                                | —                                                                                                     |
+| `role-updated`                | An officer saves a role. `section` is the field the save changed (`permissions`, `included_in_tasks`, and so on), or `multiple`; never a name or a permission. Each `included_in_*` is what that switch was set to, when the save sent it. An empty save records nothing | `section`, `included_in_events`, `included_in_tasks`, `included_in_study_hours`, `included_in_points` |
+| `chapter-onboarded`           | The onboarding wizard creates a chapter (feature `chapter-settings`). `archetype` is the stored archetype key; `from_link` is whether another chapter's link brought it in; `sign_in_method` is how the founder signed in                                                | `archetype`, `from_directory`, `from_link`, `sign_in_method`                                          |
+| `semester-rolled-over`        | An officer rolls the chapter into a new semester (`chapter-settings`)                                                                                                                                                                                                    | `promote_new_members`                                                                                 |
+| `chapter-config-updated`      | An officer saves a chapter setting (`chapter-settings`). `section` is the field the save changed (`enabled_modules`, `branding`, `dues`, and so on), or `multiple`; never the values. An empty save records nothing                                                      | `section`                                                                                             |
+| `checkout-started`            | Stripe issues a checkout session (`billing`). `interval` is `month` or `year`                                                                                                                                                                                            | `interval`                                                                                            |
+| `billing-interval-set`        | An officer picks monthly or yearly before the first charge (`billing`). `interval` is `month` or `year`                                                                                                                                                                  | `interval`                                                                                            |
+| `billing-portal-opened`       | Stripe issues a customer portal session (`billing`). `flow` is the task it opened on, or `home` for the portal's own page                                                                                                                                                | `flow`                                                                                                |
+| `plan-canceled`               | An officer cancels the plan (`billing`). `reason` is the one picked, or `none`, never the text; `at_once` is a plan with nothing left paid for                                                                                                                           | `reason`, `at_once`                                                                                   |
+| `plan-kept`                   | An officer takes a cancel back before the plan ends (`billing`)                                                                                                                                                                                                          | —                                                                                                     |
+| `plan-offer-taken`            | An officer takes half off a month or the summer off (`billing`). `while_canceling` is whether the cancel screen offered it; `reason` as above                                                                                                                            | `offer`, `while_canceling`, `reason`                                                                  |
+| `summer-off-ended`            | An officer gives a summer off up (`billing`). `paid` is whether it had begun and a month was charged                                                                                                                                                                     | `paid`                                                                                                |
 
 ### Modules with no event
 
@@ -443,12 +481,15 @@ Every module in `MODULE_CATALOG` has an event above or a row here.
 | `dues`         | Member dues and invoices were taken out (2026-12-18); the `/v1/invoices` routes left for the shipped phone builds do nothing                                                                   |
 
 ### Reading them
+
 - Feature events count successes only. A tap that failed, or an action that never reaches the API, isn't there.
 - An event with no `app` isn't an error. Expo Go and server-side calls carry none.
 
 ### PII exclusion
+
 - A property is a count, a flag or a value from a closed set. It is never text a member wrote, whatever the property is called.
 
 ### Adding one
+
 - A new main action gets `@FeatureEvent` on its handler, an entry in `FEATURE_EVENTS` and a row in the catalog above, in the same change.
 - The describer reads the body before validation has run, so it can't trust a field's type.

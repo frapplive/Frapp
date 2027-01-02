@@ -17,6 +17,7 @@ import {
   messageFileStates,
   messageGifStates,
   messagePhotoStates,
+  messageUploadStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/phone/day-line";
@@ -1922,6 +1923,22 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{state}</Note>
               </View>
             ))}
+            {Object.entries(messageUploadStates).map(([state, upload]) => {
+              const going = { ...upload, onRetry: () => say("Tries again") };
+              return (
+                <View key={state}>
+                  <MessagePhoto name={state} upload={going}>
+                    <SamplePicture />
+                  </MessagePhoto>
+                  <MessageFile
+                    name="Formal budget.xlsx"
+                    size="48 KB"
+                    upload={going}
+                  />
+                  <Note>{`a photo and a file ${state}`}</Note>
+                </View>
+              );
+            })}
             {Object.entries(messageGifStates).map(([state, gif]) => (
               <View key={state}>
                 <MessageGif {...gif} onToggle={() => say("Plays")}>

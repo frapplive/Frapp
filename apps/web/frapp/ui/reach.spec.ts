@@ -112,8 +112,8 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
   },
   {
     file: "message-files.web.tsx",
-    marker: "MESSAGE_FILE_PRESS.open",
-    why: "a sent PDF: the same row, 44 tall",
+    marker: 'retry ? "retry" : "open"',
+    why: "a sent PDF, or a file to send again: the same row, 44 tall",
   },
   {
     file: "reply-quote.web.tsx",

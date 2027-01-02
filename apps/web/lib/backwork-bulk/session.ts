@@ -21,6 +21,7 @@ import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { BoxesByPage } from "@/lib/backwork-bulk/geometry";
 import type { PagePreview } from "@/lib/backwork-bulk/pdf";
 import { BulkUploadQueue } from "@/lib/bulk-upload/queue";
+import { type DropAction, dropNotice } from "@/lib/drop-notice";
 
 /**
  * One bulk upload batch per chapter, kept for the life of the tab (#3499).
@@ -444,24 +445,15 @@ function unsavedBulkUploads(): number {
   return count;
 }
 
-export type BulkDropAction = "switch" | "sign-out" | "delete-account";
-
 /**
  * What a chapter switch, sign-out or account deletion would drop from Upload
  * backwork, as a sentence for its confirm dialog; null when nothing would be
- * lost. `useConfirmDropBulkUploads` asks with it.
+ * lost. `useConfirmDropUploads` asks with it.
  */
-export function bulkDropNotice(action: BulkDropAction): string | null {
-  const count = unsavedBulkUploads();
-  if (count === 0) return null;
-  const docs =
-    count === 1
-      ? "1 backwork document isn't"
-      : `${count} backwork documents aren't`;
-  const doing = {
-    switch: "Switching chapters",
-    "sign-out": "Signing out",
-    "delete-account": "Deleting your account",
-  }[action];
-  return `${docs} uploaded yet. ${doing} drops ${count === 1 ? "it" : "them"}.`;
+export function bulkDropNotice(action: DropAction): string | null {
+  return dropNotice(
+    unsavedBulkUploads(),
+    ["backwork document", "backwork documents"],
+    action,
+  );
 }

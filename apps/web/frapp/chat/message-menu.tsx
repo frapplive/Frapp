@@ -328,6 +328,32 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
 
 const noop = () => undefined;
 
+/** The menu on a message whose files are still going up (`canStopSending`). */
+export function sendingMenu(on: {
+  /** Left out where it has no words. */
+  copyText?: () => void;
+  delete: () => void;
+}): MenuEntry[] {
+  const { copyText } = on;
+  return [
+    ...(copyText
+      ? [
+          {
+            label: MESSAGE_MENU_ROW_LABELS.copyText,
+            icon: "copy",
+            onSelect: copyText,
+          } satisfies MenuEntry,
+        ]
+      : []),
+    {
+      label: MESSAGE_MENU_ROW_LABELS.delete,
+      icon: "delete",
+      onSelect: on.delete,
+      danger: isDangerRow("delete"),
+    },
+  ];
+}
+
 /**
  * Flag's row (#3921): its choices beside it, in the order and with the
  * ticks `flagChoices` gives both apps.

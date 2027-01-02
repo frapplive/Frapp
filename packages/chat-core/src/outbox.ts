@@ -26,9 +26,9 @@ import type {
   OutboxStore,
 } from "./adapters";
 
-/** What a message reads once the tab that had its files has closed. */
+/** What a message reads once no page has its files any more. */
 export const OUTBOX_FILES_GONE_COPY =
-  "Not sent. Frapp closed before its files were up.";
+  "Not sent. Its files didn't finish uploading.";
 
 /**
  * What the device wouldn't save: a message it has no copy of, a change to one

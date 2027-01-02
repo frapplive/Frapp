@@ -325,16 +325,6 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   return { main: shared(main), rare: shared(rare), last: shared(last) };
 }
 
-/**
- * The menu on a message whose files are still going up (`canStopSending`).
- * Delete drops it, and asks nothing first: nobody else has seen it.
- */
-export const SENDING_MENU_ROWS: ReturnType<typeof messageMenuRows> = {
-  main: ["copyText"],
-  rare: [],
-  last: ["delete"],
-};
-
 /** What a conversation between chapters has no use for, or no one to do. */
 const CHAPTER_ONLY_ROWS: ReadonlySet<MessageMenuRowId> = new Set([
   "flag",

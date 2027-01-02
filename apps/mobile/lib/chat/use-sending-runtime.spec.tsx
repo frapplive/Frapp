@@ -7,10 +7,9 @@ const mocks = vi.hoisted(() => ({
   ctx: null as null | { chapterId: string },
   network: null as null | ((online: boolean) => void),
   flushOutbox: vi.fn(async () => undefined),
-  resume: vi.fn(
-    async (_ctx: unknown, _bringBack: unknown, _signal: AbortSignal) =>
-      undefined,
-  ),
+  resume: vi.fn<
+    (ctx: unknown, bringBack: unknown, signal: AbortSignal) => Promise<void>
+  >(async () => undefined),
 }));
 vi.mock("./use-chat-runtime", () => ({
   bootChatAdapters: async () => undefined,

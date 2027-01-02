@@ -124,7 +124,6 @@ describe("a message sent before its files are up", () => {
       attachment_count: 2,
       content: "Look",
     });
-    expect(here.sending.going()).toBe(true);
     expect(await here.row("m1")).toMatchObject({
       status: "waiting",
       chapterId: "ch",
@@ -161,7 +160,6 @@ describe("a message sent before its files are up", () => {
     ]);
     expect(here.uploads.all()).toEqual([]);
     expect(here.release).not.toHaveBeenCalled();
-    expect(here.sending.any()).toBe(false);
     expect(here.told()).toEqual([
       OUTBOX_ANALYTICS_EVENTS.waiting,
       OUTBOX_ANALYTICS_EVENTS.queued,
@@ -219,8 +217,6 @@ describe("a file that doesn't go up", () => {
     await vi.waitFor(() => expect(here.failures).toHaveLength(1), 5_000);
     expect(here.message("m1")).toMatchObject({ _status: "failed" });
     expect(here.message("m1")!._final).toBeUndefined();
-    expect(here.sending.going()).toBe(false);
-    expect(here.sending.any()).toBe(true);
     await b.settle(attached("b"));
     expect(here.posts).toHaveLength(0);
     expect(await here.row("m1")).toMatchObject({
@@ -418,7 +414,6 @@ describe("after a restart", () => {
     here.uploads.dropAll();
     await a.settle(attached("a"));
     expect(here.posts).toHaveLength(0);
-    expect(here.sending.any()).toBe(false);
     expect(await here.row("m1")).toMatchObject({ status: "waiting" });
   });
 });
