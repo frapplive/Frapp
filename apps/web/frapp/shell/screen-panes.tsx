@@ -3,8 +3,10 @@
 import {
   memo,
   startTransition,
+  Suspense,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -125,15 +127,7 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState(() =>
     typeof window === "undefined" ? null : readScreen(),
   );
-  // Over every pane, so the browser's own.
-  const pathname = usePathname();
-  const search = useSearchParams();
-
   const held = useRef<unknown>(undefined);
-  useEffect(() => {
-    held.current = heldPage();
-    screenMayHaveMoved();
-  }, [pathname, search]);
   useEffect(() => keepOwnPagesOnBack(isOwnPage, () => held.current), []);
   useEffect(() => {
     const stop = followHistory();
@@ -149,9 +143,29 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
 
   return (
     <PageMovesContext value={MOVES}>
+      <Suspense>
+        <FollowsNext
+          onMoved={() => {
+            held.current = heldPage();
+            screenMayHaveMoved();
+          }}
+        />
+      </Suspense>
       <ScreenContext value={screen}>{children}</ScreenContext>
     </PageMovesContext>
   );
+}
+
+/**
+ * Tells of each move Next made itself. On its own under `Suspense`: a build
+ * can't know the query, and draws nothing of what reads it up to there.
+ */
+function FollowsNext({ onMoved }: { onMoved: () => void }) {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const moved = useEffectEvent(onMoved);
+  useEffect(() => moved(), [pathname, search]);
+  return null;
 }
 
 /** What the window shows. Inside the shell only. */

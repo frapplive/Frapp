@@ -347,11 +347,10 @@ describe("what another page opened closes to it (#8669)", () => {
     open(CHANNEL);
     await follow("page: a file");
     await follow("file: another file");
-    await press(/^Back to/);
-    await waitFor(() =>
-      expect(shown().address).toBe("/documents?folder=f1&document=d1"),
-    );
-    await press(/^Back to/);
+    await press("Back to file");
+    await screen.findByRole("button", { name: "Back to page" });
+    expect(shown().address).toBe("/documents?folder=f1&document=d1");
+    await press("Back to page");
     await closedTo(CHANNEL);
   });
 
