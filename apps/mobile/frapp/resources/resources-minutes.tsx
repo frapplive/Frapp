@@ -180,7 +180,7 @@ export function ResourcesMinutes({
           />
         </View>
       ) : null}
-      {/* Each series keeps its row and its menu (rename, who can see), and
+      {/* Each series keeps its row and its menu (Rename, Permissions), and
           opens the list for that series alone. */}
       {list.series.length > 0 ? (
         <Section title={WORDS.series} count={list.series.length}>

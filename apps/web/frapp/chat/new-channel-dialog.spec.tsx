@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,7 +63,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 
 import { CHAPTER_CHANNELS_WORDS as WORDS } from "@repo/hooks";
-import { CHANNEL_SETTINGS_COPY, SIDE_PANE_WORDS } from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY } from "@repo/validation";
 import { NewChannelDialog } from "./new-channel-dialog";
 
 const CATEGORIES = [
@@ -106,13 +106,16 @@ describe("NewChannelDialog", () => {
 
   it("asks who can see and post only of whoever may manage channels", () => {
     open();
-    expect(screen.queryByText(SIDE_PANE_WORDS.whoCanSee)).toBeNull();
+    expect(screen.queryByText("Permissions")).toBeNull();
+    expect(screen.queryByText(CHANNEL_SETTINGS_COPY.canSee)).toBeNull();
   });
 
   it("shows the category's lists to an officer, and sends them only once changed", async () => {
     state.permissions = ["channels:create", "channels:manage"];
     open();
-    expect(screen.getByText(SIDE_PANE_WORDS.whoCanSee)).toBeInTheDocument();
+    const permissions = screen.getByRole("group", { name: "Permissions" });
+    expect(within(permissions).getByText("Can see")).toBeInTheDocument();
+    expect(within(permissions).getByText("Can post")).toBeInTheDocument();
     expect(screen.getByText("Actives")).toBeInTheDocument();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(WORDS.channelName), "study");

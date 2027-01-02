@@ -11,7 +11,7 @@ import {
   CHANNEL_NAME_MAX,
   CHANNEL_DESCRIPTION_MAX,
 } from "@repo/hooks";
-import { CHANNEL_ACCESS_MODE_LABELS } from "@repo/hooks/channel-access";
+import { CHANNEL_ACCESS_EVERYONE } from "@repo/hooks/channel-access";
 import {
   useAlwaysFormal,
   useChannelBackgroundChoice,
@@ -125,7 +125,7 @@ export function ChannelDetails({
           pills.onChange
             ? undefined
             : pills.everyone
-              ? CHANNEL_ACCESS_MODE_LABELS[pills.question].everyone
+              ? CHANNEL_ACCESS_EVERYONE[pills.question]
               : pills.pills.map((pill) => pill.name).join(", ")
         }
       >
@@ -232,7 +232,7 @@ export function ChannelDetails({
       </Group>
 
       <View>
-        <SectionHeader title={SIDE_PANE_WORDS.theChannel} />
+        <SectionHeader title={CHANNEL_SETTINGS_COPY.permissions} />
         <Group>
           {access(details.see)}
           {access(details.post)}
@@ -264,11 +264,17 @@ export function ChannelDetails({
             />
           )}
           {matching?.coming ? (
-            <ChannelFact label={CHANNEL_SETTINGS_COPY.access} answer="control">
+            <ChannelFact
+              label={CHANNEL_SETTINGS_COPY.matchesCategory}
+              answer="control"
+            >
               <SkeletonControl size="chip" width="pill" />
             </ChannelFact>
           ) : matching ? (
-            <ChannelFact label={CHANNEL_SETTINGS_COPY.access} answer="control">
+            <ChannelFact
+              label={CHANNEL_SETTINGS_COPY.matchesCategory}
+              answer="control"
+            >
               <View style={styles.trailing}>
                 <StatusSymbol {...matching.status} />
                 {matching.match ? (
@@ -335,17 +341,17 @@ function ChannelSettingsGroup({
         <Row
           size="base"
           title={CHANNEL_EDIT_WORDS.defaultNotifications}
-          trailing={
-            <WithAbout about={CHANNEL_SETTINGS_COPY.defaultsFootnote}>
-              <Picker<string>
-                size="small"
-                label={CHANNEL_EDIT_WORDS.defaultNotifications}
-                disabled={edit.busy}
-                value={level.value}
-                options={level.options}
-                onChange={level.onChange}
-              />
-            </WithAbout>
+          trailing={<AboutMark word={CHANNEL_SETTINGS_COPY.defaultsFootnote} />}
+          // Under the name: a level's whole words leave no room beside it.
+          under={
+            <Picker<string>
+              size="small"
+              label={CHANNEL_EDIT_WORDS.defaultNotifications}
+              disabled={edit.busy}
+              value={level.value}
+              options={level.options}
+              onChange={level.onChange}
+            />
           }
         />
         <Row

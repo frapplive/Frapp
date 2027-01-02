@@ -524,7 +524,7 @@ Every chapter-side setting in this design goes on the **Recruitment module page*
 - the recruitment contacts role and the card channel;
 - the new-member role picked when someone is invited from their prospect;
 - turning on `rush:read_notes` for existing chapters (built in #5924, [`rush.md` § Notes](rush.md#notes));
-- its "Who can" list, which shows the `rush:*` keys in plain words like every other module page.
+- its "Permissions" list, which shows the `rush:*` keys in plain words like every other module page.
 
 Holders of `rush:manage` can edit them; the page is read-only to everyone else who can open Chapter settings.
 

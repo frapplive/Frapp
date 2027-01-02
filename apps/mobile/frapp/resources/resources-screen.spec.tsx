@@ -876,7 +876,7 @@ describe("the phone's Resources", () => {
     await act(async () => buttons.at(-1)!.props.onPress());
   };
 
-  it("opens a new top-level folder's Who can see and edit straight away (#7891)", async () => {
+  it("opens a new top-level folder's Permissions straight away (#7891)", async () => {
     await draw();
     await press("Add files");
     await press("New folder");
@@ -932,10 +932,10 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).toContain("New folder in House");
   });
 
-  it("opens a folder's Who can see and edit on its own screen (3C9)", async () => {
+  it("opens a folder's Permissions on its own screen (3C9)", async () => {
     await draw("folder-3");
     await press("More");
-    await press("Who can see and edit");
+    await press("Permissions");
     expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-3");
   });
 

@@ -8,7 +8,7 @@
  */
 
 /**
- * The footnote under a module page's Who can group, and on each permission's
+ * The footnote under a module page's Permissions group, and on each permission's
  * own page (#6030): the President's wildcard is said once here rather than
  * drawn as a holder on every row. The phone's module screens say the same.
  */

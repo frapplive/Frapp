@@ -85,7 +85,7 @@ Stage, fit rating and bid are three separate things, because a chapter acts on e
 
 - **Reading notes needs `rush:read_notes`; writing them needs `rush:notes`.** #4070's backfill gave `rush:notes` to every role that held `members:view`, New Member and Alumni included, so reading needed a key of its own to keep notes to a committee (Paul, 2026-11-11).
   - **New chapters:** the top two starting tiers (Exec board, Officers and chairs) hold `rush:read_notes`, as officer defaults (#4068 decision 9).
-  - **Existing chapters:** only the President holds it, until they turn it on in Settings › Chapter › Recruitment › Who can › **Read recruitment notes**. After that, an officer who holds it and `roles:manage` can too, because nobody gives a permission they don't hold ([`rbac.md`](rbac.md)).
+  - **Existing chapters:** only the President holds it, until they turn it on in Settings › Chapter › Recruitment › Permissions › **Read recruitment notes**. After that, an officer who holds it and `roles:manage` can too, because nobody gives a permission they don't hold ([`rbac.md`](rbac.md)).
   - A member who can write but not read sees the box to write a note and who can read it, and not the notes.
 - **Nobody reads notes about themselves.** On a prospect linked to the viewer's own account, the notes read is empty and writing, editing or deleting a note is refused, whatever keys they hold.
 - **The author edits or deletes their own note; `rush:manage` deletes any.**

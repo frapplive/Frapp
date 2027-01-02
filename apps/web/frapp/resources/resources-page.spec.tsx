@@ -1160,7 +1160,7 @@ describe("the one menu (R4Menus)", () => {
       "Rename in Google Drive",
       "Star",
       "Pin for the chapter",
-      "Who can see",
+      "Permissions",
     ]);
     // Only a row that leaves Frapp ends in the arrow that says so.
     expect(
@@ -1296,12 +1296,12 @@ describe("the one menu (R4Menus)", () => {
     expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8");
   });
 
-  it("opens Who can see over the place, and Move as a folder list", async () => {
+  it("opens Permissions over the place, and Move as a folder list", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(
-      screen.getByRole("menuitem", { name: "Who can see" }),
+      screen.getByRole("menuitem", { name: "Permissions" }),
     );
     expect(state.push).toHaveBeenCalledWith(
       "/documents?folder=House&access=doc-8",
@@ -1382,7 +1382,7 @@ describe("the one menu (R4Menus)", () => {
     );
   });
 
-  it("opens Who can see and edit on a top-level folder its maker manages (#7891)", async () => {
+  it("opens Permissions on a top-level folder its maker manages (#7891)", async () => {
     state.createFolder.mockImplementation((_body, { onSuccess }) =>
       onSuccess(folderRow("Rush", { id: "f-rush", my_level: "manage" })),
     );
@@ -1485,7 +1485,7 @@ describe("Back from a form a plus on Resources' own page opened", () => {
   it.each([
     ["Upload to a folder", "folder=House&panel=upload", "Back to Resources"],
     [
-      "Who can see a folder",
+      "a folder's Permissions",
       "folder=House&access=folder-4",
       "Back to Resources",
     ],
@@ -1692,7 +1692,7 @@ describe("New's Upload (3C13)", () => {
   });
 });
 
-describe("Who can see and edit (3C9)", () => {
+describe("Permissions (3C9)", () => {
   it("draws a row per tier and role and saves the levels", async () => {
     const library = officerLibrary();
     state.data = resources(library);
@@ -1724,6 +1724,9 @@ describe("Who can see and edit (3C9)", () => {
     };
     state.params = new URLSearchParams(`folder=House&access=${house.id}`);
     render(<ResourcesPage />);
+    // What the page is, and of which folder, can be read on it.
+    expect(screen.getByText("Permissions")).toBeInTheDocument();
+    expect(screen.getByText("House")).toBeInTheDocument();
     expect(
       screen.getByText("Always sees it: at or above your tier"),
     ).toBeInTheDocument();

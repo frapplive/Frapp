@@ -3,7 +3,11 @@
 import { useMemo } from "react";
 import { CONTROL_WORDS, can } from "@repo/validation";
 import { useChatOnly } from "./chapter-gates";
-import { fileMenu, type ResourceViewer } from "./resource-menu";
+import {
+  fileMenu,
+  RESOURCE_MENU_LABELS,
+  type ResourceViewer,
+} from "./resource-menu";
 import {
   buildResourceIndex,
   byName,
@@ -126,7 +130,7 @@ export const RESOURCES_WORDS = {
   detailsAddedBy: "Added by",
   detailsChanged: "Changed",
   detailsAdded: "Added",
-  detailsWho: "Who can see",
+  detailsWho: RESOURCE_MENU_LABELS.access,
   detailsFrom: "From",
   fromDrive: "Google Drive",
   top: "Top of Resources",
@@ -181,7 +185,7 @@ export const RESOURCES_WORDS = {
   selected: (count: number) => `${count.toLocaleString("en-US")} selected`,
   selectFile: (title: string) => `Select ${title}`,
   doneSelecting: "Done",
-  /** Who can see and edit (3C9, #7301). */
+  /** Permissions (3C9, #7301). */
   backTo: (place: string) => place,
 } as const;
 

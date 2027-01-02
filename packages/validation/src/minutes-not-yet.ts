@@ -150,10 +150,11 @@ export const MINUTES_LINK_COPY = {
 
 /**
  * Who reads a set of minutes, on its page (#7891, step B of #7889): the
- * Readers pill and its list, Filed in, and the lock chip on posted minutes.
+ * Permissions pill and its list, Filed in, and the lock chip on posted minutes.
  */
 export const MINUTES_READERS_COPY = {
-  readers: "Readers",
+  /** The pill and the heading of the list it opens. */
+  permissions: "Permissions",
   filedIn: "Filed in",
   /** Before the chapter has a Minutes folder: the first post makes one. */
   minutesFolder: "Minutes",
@@ -182,16 +183,15 @@ export const MINUTES_READERS_COPY = {
   folderList: (folder: string, names: string) => `${folder}: ${names}`,
   /** The same before there is a Minutes folder: the first post makes one. */
   newFolderList: (names: string) => `A new Minutes folder: ${names}`,
-  /** The list's heading under the pill. */
-  heading: "Who can read these minutes",
-  /** Under it: the meeting's invite caps every row. */
+  /** Under the heading: the meeting's invite caps every row. */
   headingLine:
-    "Only people the meeting invites. Tick a group to add it to these minutes alone.",
+    "Only people the meeting invites can read these minutes. Tick a group to add it here.",
   /** Read-only for someone who can't change the list. */
-  headingLineReadOnly: "Only people the meeting invites.",
-  loading: "Loading who can read them",
-  cantLoad: "Couldn't load who can read them",
-  cantSave: "Couldn't change who can read them",
+  headingLineReadOnly:
+    "Only people the meeting invites can read these minutes.",
+  loading: "Loading permissions",
+  cantLoad: "Permissions didn't load",
+  cantSave: "Couldn't save permissions",
   retry: "Try again",
 } as const;
 

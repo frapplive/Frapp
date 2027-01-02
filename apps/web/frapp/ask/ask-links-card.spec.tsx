@@ -294,7 +294,7 @@ describe("AskLinksCard", () => {
       "Everyone in the chapter will see it. The link was only in #cabinet.",
     );
     await user.click(
-      await within(panel).findByRole("button", { name: /Who can see/ }),
+      await within(panel).findByRole("button", { name: /Permissions/ }),
     );
     await user.click(
       within(panel).getByRole("radio", {

@@ -88,7 +88,7 @@ export function SettingsPageScreen({
   semester?: string;
   /** A feature page's tab (3F7, #7449). */
   tab?: string;
-  /** One permission's Who can on a feature page. */
+  /** One permission on a feature page. */
   can?: string;
   /** The row the page opens scrolled to (#8526). */
   setting?: string;
@@ -155,7 +155,7 @@ export type BuiltPageProps = {
   semester?: string;
   /** A feature page's tab (3F7, #7449). */
   tab?: string;
-  /** One permission's Who can on a feature page. */
+  /** One permission on a feature page. */
   can?: string;
   /** The row the page opens scrolled to. */
   setting?: string;

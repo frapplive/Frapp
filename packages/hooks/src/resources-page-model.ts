@@ -75,12 +75,7 @@ const ADDS = {
 
 /** Whether someone may start minutes: the rule New reads. */
 export function startsMinutes(access: ShellAccess): boolean {
-  return availableNewActions({
-    permissions: access.permissions,
-    enabledModules: access.enabledModules,
-    council: access.kind === "council",
-    chatOnly: access.chatOnly,
-  }).includes("newMinutes");
+  return availableNewActions(access).includes("newMinutes");
 }
 
 /**

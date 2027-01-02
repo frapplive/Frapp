@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(""),
 }));
 vi.mock("./who-can", () => ({
-  WhoCanGroup: () => <p>Who can</p>,
+  WhoCanGroup: () => <p>Permissions</p>,
   PermissionView: () => null,
 }));
 vi.mock("../resources/drive-connect", () => ({
@@ -155,16 +155,16 @@ describe("Settings › Chapter › Resources", () => {
     );
   });
 
-  it("opens the connected folder's Who can see and edit in Resources", () => {
+  it("opens the connected folder's Permissions in Resources", () => {
     render(<ResourcesPage view="drive" />);
-    const link = screen.getByRole("link", { name: /Who sees its files/ });
+    const link = screen.getByRole("link", { name: /Permissions/ });
     expect(link.getAttribute("href")).toBe(
       "/documents?folder=Chapter+files&access=folder-9",
     );
     expect(link.getAttribute("href")).not.toContain("app=");
   });
 
-  it("leaves Who sees its files out until the viewer can manage the folder", () => {
+  it("leaves Permissions out until the viewer can manage the folder", () => {
     state.folders = [
       {
         id: "folder-9",
@@ -174,7 +174,7 @@ describe("Settings › Chapter › Resources", () => {
       },
     ];
     render(<ResourcesPage view="drive" />);
-    expect(screen.queryByText("Who sees its files")).toBeNull();
+    expect(screen.queryByText("Permissions")).toBeNull();
   });
 
   it("offers Connect while no folder is connected", async () => {

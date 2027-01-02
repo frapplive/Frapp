@@ -71,7 +71,7 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
     case "arrange":
       return "handle";
     case "category-access":
-      return "verified";
+      return "permissions";
     case "hide":
       return "hide";
     case "report":
@@ -100,7 +100,7 @@ export type MenuChannel = RowMenuChannel;
  * group, or Delete a channel, red, asking for its name.
  *
  * A right click on a category's heading offers New channel there and, to
- * whoever may manage channels, Rename category, Who can see and post, and
+ * whoever may manage channels, Rename category, Permissions, and
  * Delete category, last.
  *
  * The rows and what each does are `useChannelRowMenuModel` in `@repo/hooks`,

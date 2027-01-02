@@ -54,7 +54,7 @@ import { settingId } from "@repo/hooks/settings-search";
  * `apps/web/frapp/settings/recruitment-page.tsx`. Its switch, then Rules
  * (voting on bids, the follow-up days, the three picks), Tools (the interest form,
  * the stages and the tags, each its own screen: `&view=interest-form`,
- * `stages`, `tags`; one question `&item=`), and Who can.
+ * `stages`, `tags`; one question `&item=`), and Permissions.
  */
 export function RecruitmentScreen({
   can,

@@ -192,20 +192,18 @@ describe("the phone's Chapter › Resources", () => {
     expect(state.disconnect).toHaveBeenCalled();
   });
 
-  it("opens the connected folder's Who can see and edit, never today's Documents", async () => {
+  it("opens the connected folder's Permissions, never today's Documents", async () => {
     await draw(<DriveScreen />);
     const row = tree!.root.findAll(
       (each) =>
         (each.type as unknown) === "Pressable" &&
-        String(each.props.accessibilityLabel ?? "").startsWith(
-          "Who sees its files",
-        ),
+        String(each.props.accessibilityLabel ?? "").startsWith("Permissions"),
     )[0];
     await act(async () => row!.props.onPress());
     expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-9");
   });
 
-  it("leaves Who sees its files out until the viewer can manage the folder", async () => {
+  it("leaves Permissions out until the viewer can manage the folder", async () => {
     state.folders = [
       {
         id: "folder-9",
@@ -215,7 +213,7 @@ describe("the phone's Chapter › Resources", () => {
       },
     ];
     await draw(<DriveScreen />);
-    expect(screenText(tree!)).not.toContain("Who sees its files");
+    expect(screenText(tree!)).not.toContain("Permissions");
   });
 
   it("offers Connect while no folder is connected", async () => {

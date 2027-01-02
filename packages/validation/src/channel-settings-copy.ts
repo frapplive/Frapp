@@ -1,31 +1,27 @@
 import type { ChatNotificationLevel } from "./chat-notification-defaults";
 
 /**
- * Words a channel's settings say on both apps (#6031): web's
- * `/settings?tab=chat&channel=<id>` and the phone's Channel settings screen,
- * in the shape of Discord's channel settings (Paul, 2026-11-20): the name and
- * description on top, then Access, Defaults and Moderation, then Delete
- * channel. One module, so the two pages can't drift.
+ * Words a channel's settings say on both apps (#6031): its Details, New
+ * channel and a category's Permissions. One module, so they can't drift.
  */
 export const CHANNEL_SETTINGS_COPY = {
   name: "Name",
   description: "Description",
-  /** Covers the two typed fields only; every row saves on its own. */
-  save: "Save channel",
-  revert: "Revert changes",
-  access: "Access",
   category: "Category",
-  noCategory: "No category",
-  whoCanSee: "Who can see",
-  whoCanPost: "Who can post",
-  everyone: "Everyone",
-  everyoneWhoCanSee: "Everyone who can see it",
+  /**
+   * What someone may do in a channel, under the one name every list of who
+   * may do what has (#9509), and its two answers.
+   */
+  permissions: "Permissions",
+  canSee: "Can see",
+  canPost: "Can post",
+  /** Whether those two still follow the channel's category. */
+  matchesCategory: "Matches category",
   /** A private channel's answers: its members decide, so there is nothing to pick. */
   privateSee: "Only people added",
   privatePost: "Everyone in it",
   /** A private channel made read-only before #3722 opens to everyone in it. */
   letEveryonePost: "Let everyone in it post",
-  defaults: "Defaults",
   defaultNotifications: "Default notifications",
   defaultChannel: "Chapter default channel",
   defaultChannelLine:
@@ -33,20 +29,16 @@ export const CHANNEL_SETTINGS_COPY = {
   leaveOutOfActivity: "Leave out of Activity",
   leaveOutOfActivityLine: "Its sign-up links never show as new.",
   defaultsFootnote: "A member's own notification level always wins.",
-  /** A channel's album (#6438): its group and its switch. */
-  photos: "Photos",
+  /** A channel's album (#6438). */
   keepPhotoAlbum: "Keep a photo album",
   photoAlbumFailed: "Couldn't change the photo album.",
-  moderation: "Moderation",
-  pinnedMessages: "Pinned messages",
   reports: "Reports",
-  saved: (name: string) => `#${name} saved.`,
   saveFailed: "Couldn't save the channel.",
   nameRequired: "Name can't be empty.",
 } as const;
 
 /**
- * Whether a channel still follows its category's who can see and post, as
+ * Whether a channel still follows its category's permissions, as
  * a status symbol in its Details (#7899 row 9): a green check, "Matches
  * Social", or a grey dash, "Set differently from Social", each word shown
  * on hover or a tap.

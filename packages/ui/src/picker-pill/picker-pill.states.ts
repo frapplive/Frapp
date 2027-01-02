@@ -40,9 +40,9 @@ export const pickerPillStates: Record<
     name: "Repeats, Every week",
   },
   "not right now": {
-    props: { shown: "Everyone", label: "Who can see it", disabled: true },
+    props: { shown: "Everyone", label: "Permissions", disabled: true },
     draws: DRAWS,
     words: "Everyone",
-    name: "Who can see it, Everyone",
+    name: "Permissions, Everyone",
   },
 };

@@ -87,7 +87,7 @@ import { useRouter } from "@repo/ui/web/page-move";
  * The pane turns into the job an address names: `?document=<id>` a file
  * (`resource-file.tsx`), `?panel=upload` Upload over the place,
  * `?panel=import` Import a folder, `?panel=drive` Drive's settings,
- * `?access=<id>` who can see a folder or a file, and
+ * `?access=<id>` a folder's or a file's Permissions, and
  * `?type=minutes&new=minutes` New minutes, for whoever may do each.
  * `?type=minutes` alone stands in the Minutes folder, and New's `?new=1` is
  * replaced by Upload over the place.
@@ -223,7 +223,7 @@ export function LibraryPage({
     );
   }
 
-  // Back from Upload or Who can see: Resources' own page where its plus or a
+  // Back from Upload or Permissions: Resources' own page where its plus or a
   // folder's menu there opened it, or the place it is over.
   const backToPlace =
     backToTop?.onBack ?? (() => router.push(folderPath(folderParam)));

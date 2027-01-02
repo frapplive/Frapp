@@ -7,7 +7,7 @@ import { SettingsPageScreen } from "@/frapp/settings/settings-page-screen";
  * `&view=` for a list the page opens as its own screen (3F2, #7444), and
  * `&item=` for the tier, role or group that screen opens (3F5, #7447), with
  * `&semester=` for the past one a person's study hours are shown in (#8758),
- * and on a feature page `&tab=` and `&can=<permission>` for one Who can (3F7).
+ * and on a feature page `&tab=` and `&can=<permission>` for one of its Permissions (3F7).
  * `&setting=` is the row the page opens scrolled to (#8526).
  */
 export default function NewFrappSettingsPage() {

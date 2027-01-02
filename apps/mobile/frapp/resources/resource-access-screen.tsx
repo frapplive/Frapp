@@ -84,9 +84,9 @@ function Loading({ title, onClose }: { title: string; onClose: () => void }) {
 }
 
 /**
- * Who can see and edit on the phone (3C9, #7301; R4Phones): web's
+ * Permissions on the phone (3C9, #7301; R4Phones): web's
  * `resources/resource-access.tsx` as a pushed screen, for a folder by its
- * id, or a file's Who can see by its id.
+ * id, or a file's by its id.
  */
 export function ResourceAccessScreen({
   id,
@@ -328,11 +328,11 @@ function FileAccess({
   const query = useDocumentAccessOptions();
   const choices = documentAccessChoices(query);
   if (choices.optionsState === "loading") {
-    return <Loading title={ACCESS_WORDS.fileTitle} onClose={onClose} />;
+    return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
   }
   if (choices.optionsState === "error") {
     return (
-      <Frame title={ACCESS_WORDS.fileTitle} onClose={onClose}>
+      <Frame title={ACCESS_WORDS.title} onClose={onClose}>
         <ErrorCard
           title={ACCESS_WORDS.cantLoad}
           error={query.error}
@@ -394,11 +394,11 @@ function FileAccessForm({
     >
       <View style={styles.inset}>
         <Text style={styles.heading} accessibilityRole="header">
-          {ACCESS_WORDS.fileTitle}
+          {ACCESS_WORDS.title}
         </Text>
       </View>
       <RadioGroup
-        label={ACCESS_WORDS.fileTitle}
+        label={ACCESS_WORDS.title}
         value={mode}
         onChange={form.setMode}
       >

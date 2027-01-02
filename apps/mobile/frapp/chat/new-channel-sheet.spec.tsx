@@ -65,7 +65,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 import { CHAPTER_CHANNELS_WORDS as WORDS } from "@repo/hooks";
-import { CHANNEL_SETTINGS_COPY, SIDE_PANE_WORDS } from "@repo/validation";
+import { CHANNEL_SETTINGS_COPY } from "@repo/validation";
 import { NewChannelSheet } from "@/frapp/chat/new-channel-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -122,14 +122,16 @@ describe("New channel on the phone", () => {
 
   it("asks who can see and post only of whoever may manage channels", async () => {
     await draw();
-    expect(screenText(tree!)).not.toContain(SIDE_PANE_WORDS.whoCanSee);
+    expect(screenText(tree!)).not.toContain("Permissions");
+    expect(screenText(tree!)).not.toContain(CHANNEL_SETTINGS_COPY.canSee);
   });
 
   it("shows the category's lists to an officer, and sends them only once changed", async () => {
     state.permissions = ["channels:create", "channels:manage"];
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(SIDE_PANE_WORDS.whoCanSee);
+    expect(text).toContain("Permissions\nCan see");
+    expect(text).toContain("Can post");
     expect(text).toContain("Actives");
     act(() => input(WORDS.channelName).props.onChangeText("study"));
     act(() =>
