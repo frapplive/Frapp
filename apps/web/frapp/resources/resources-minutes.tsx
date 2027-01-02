@@ -24,6 +24,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast } from "@repo/ui/web/toast";
 import { MeetingTicket } from "./meeting-ticket";
+import { sameOpen } from "../shell/use-address";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
 import { Section } from "./section";
@@ -77,9 +78,10 @@ export function ResourcesMinutes({
   const write = async (row: Extract<MinutesListRow, { kind: "to-write" }>) => {
     if (starting) return;
     setStarting(row.key);
+    const stillHere = sameOpen();
     try {
       const started = await minutes.start({ kind: "event", event: row.event });
-      router.push(minutesEditorWebHref(started.id));
+      if (stillHere()) router.push(minutesEditorWebHref(started.id));
     } catch (error) {
       // Someone else started them: read again, and the offer leaves.
       if (error instanceof MinutesStartError && error.alreadyStarted) reread();

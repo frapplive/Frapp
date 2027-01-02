@@ -16,7 +16,12 @@ import {
 import { addressWith } from "@/lib/address/address";
 import { useListSteps } from "../shell/list-steps";
 import { PAGE_PATHS } from "../shell/pages";
-import { showInstead, useAddress, useOpenId } from "../shell/use-address";
+import {
+  isOpenNow,
+  showInstead,
+  useAddress,
+  useOpenId,
+} from "../shell/use-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
@@ -70,10 +75,10 @@ export function SuggestionsPage() {
     onEdit: (id) =>
       router.push(addressWith(suggestionPath(id), { [PARAMS.edit]: "1" })),
     onGone: (id) => {
-      if (id === openId) frame?.onClearSide();
+      if (isOpenNow(suggestionPath(id))) frame?.onClearSide();
     },
     onMerged: (id, into) => {
-      if (id === openId) showInstead(suggestionPath(into));
+      if (isOpenNow(suggestionPath(id))) showInstead(suggestionPath(into));
     },
   });
 
