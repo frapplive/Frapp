@@ -555,6 +555,24 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'ChatOrderController.reorderChannels': {
+    'channels-arranged': [
+      [
+        'a section of two',
+        { body: { category_id: 'cat', channel_ids: ['a', 'b'] } },
+        { count: 2 },
+      ],
+    ],
+  },
+  'ChatOrderController.reorderCategories': {
+    'categories-arranged': [
+      [
+        'three categories',
+        { body: { category_ids: ['a', 'b', 'c'] } },
+        { count: 3 },
+      ],
+    ],
+  },
   'MeetingController.send': {
     'minutes-sent-to-channel': [
       [

@@ -53,7 +53,7 @@ import {
   applyNicknameEdit,
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
-import { mapWithConcurrency } from './email-send-pool';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import {
   OfficePreviewService,
   type OfficePreview,

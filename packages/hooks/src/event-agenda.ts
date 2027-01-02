@@ -470,16 +470,16 @@ export function useEventAgenda(
     menuFor,
     remove,
     /** Nests the item under the one above; answers what to say. */
-    indent: (id: string): string | null => {
+    indent: (id: string): string | false => {
       const item = agenda.find((entry) => entry.id === id);
       indent(id);
-      return item ? AGENDA_WORDS.indented(item.text) : null;
+      return item ? AGENDA_WORDS.indented(item.text) : false;
     },
     /** Brings a sub-item back out; answers what to say. */
-    outdent: (id: string): string | null => {
+    outdent: (id: string): string | false => {
       const item = agenda.find((entry) => entry.id === id);
       outdent(id);
-      return item ? AGENDA_WORDS.outdented(item.text) : null;
+      return item ? AGENDA_WORDS.outdented(item.text) : false;
     },
     /** Sets the check to what the row will show (#6483: a replay never undoes it). */
     setDone: (id: string, done: boolean) =>
@@ -493,10 +493,10 @@ export function useEventAgenda(
      * reader's Move up and Move down). Answers where the row lands, said
      * as `SORTABLE_WORDS.movedTo`.
      */
-    step: (id: string, direction: "up" | "down"): string | null => {
+    step: (id: string, direction: "up" | "down"): string | false => {
       const item = agenda.find((entry) => entry.id === id);
       change((current) => stepAgendaItem(current, id, direction));
-      if (!item) return null;
+      if (!item) return false;
       const after = agendaOutlineRows(
         stepAgendaItem(agenda, id, direction),
         item.section === "new_business" ? "new_business" : "agenda",

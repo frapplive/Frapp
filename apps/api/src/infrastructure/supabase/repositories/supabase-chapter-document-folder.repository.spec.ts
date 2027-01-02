@@ -176,6 +176,31 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
     ]);
   });
 
+  it('createSyncedInside names the chapter it is given, and is null when the parent is gone', async () => {
+    const made = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.createSyncedInside(
+        FOLDER_B,
+        CHAPTER_B,
+        'Bylaws / 2026',
+        7,
+        'drive-id',
+      ),
+    );
+    expect(made).toBeNull();
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'create_drive_folder_inside',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_parent_id: FOLDER_B,
+          p_name: 'Bylaws / 2026',
+          p_sort_order: 7,
+          p_drive_folder_id: 'drive-id',
+        },
+      },
+    ]);
+  });
+
   it('findByChapter returns only the caller chapter folders', async () => {
     const folders = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByChapter(CHAPTER_B),

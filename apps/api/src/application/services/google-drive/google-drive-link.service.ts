@@ -31,11 +31,8 @@ import {
   ChapterDocumentService,
   normalizeFolderName,
 } from '../chapter-document.service';
-import {
-  driveCopyPath,
-  planFile,
-  sameInstant,
-} from './google-drive-sync.service';
+import { driveCopyPath, sameInstant } from './google-drive-sync.service';
+import { planFile } from './google-drive-tree';
 import { holdsCode } from './google-drive.service';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
 import { withoutPhotoMetadata } from '#domain/utils/image-metadata';
@@ -357,7 +354,7 @@ export class GoogleDriveLinkService {
       return 'updated';
     } catch (error) {
       if (error instanceof GoogleDriveApiError) {
-        if (error.kind === 'not_found' || error.kind === 'forbidden') {
+        if (error.outOfReach) {
           return this.lostAccess(link, document, 'no_access');
         }
         await this.links
@@ -458,7 +455,7 @@ export class GoogleDriveLinkService {
       return await call();
     } catch (error) {
       if (error instanceof GoogleDriveApiError) {
-        if (error.kind === 'not_found' || error.kind === 'forbidden') {
+        if (error.outOfReach) {
           throw new InvalidInputError(
             `Frapp can’t open that file. In Google Drive, set it to Anyone with the link, or share it with ${email} as a Viewer, then add it again.`,
           );

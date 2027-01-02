@@ -48,8 +48,8 @@ const CHAPTER_CONFIG_PERMISSIONS = [
 /**
  * The Drive symbol in Resources' header (3C11, #7303; board R4Sync), for
  * whoever manages the chapter's Drive folder once one is connected: its
- * mark and colour say up to date, copying, or can't reach the folder, and its words
- * open on hover; a press opens the state line, what a pass left out, Check
+ * mark and colour say up to date, copying, can't reach the folder, or stopped,
+ * and its words open on hover; a press opens the state line, what a pass left out, Check
  * again now and the folder in Drive.
  *
  * Check again now only marks the folder due: the pass runs within a minute,
@@ -64,12 +64,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const settingsHref = useDriveSettingsHref();
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data || !connection) return null;
-  const { available } = status.data;
+  const { available, service_account_email: email } = status.data;
   const state = driveSyncState(connection, {
     available,
     asked: sync.isPending,
   });
-  const shortfall = driveShortfallNote(connection);
+  const shortfall = driveShortfallNote(connection, email);
 
   const ask = () =>
     sync.mutate(undefined, {
@@ -100,7 +100,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           <p className="fr:m-0 fr:text-label">{connection.folder_name}</p>
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {state === "lost"
-              ? DRIVE_STATUS_WORDS.lostLine(status.data.service_account_email)
+              ? DRIVE_STATUS_WORDS.lostLine(email)
               : driveFolderLine(connection)}
           </p>
           {shortfall ? (

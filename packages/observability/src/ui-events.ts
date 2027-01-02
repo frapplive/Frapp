@@ -151,6 +151,16 @@ export const UI_EVENTS = {
   /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
   "toast-shown": ["toast", "tone"],
   /**
+   * A row of a list, or a heading with the rows under it, was moved to another
+   * place. `list` is the list's name in code, `what` is `row` or `group`, and
+   * `how` is `drag`, `keys` (the arrows on its grip) or `step` (a screen
+   * reader's Move up and Move down). `outcome` is `moved`, `same-place`,
+   * `cancelled`, `refused` (the list doesn't take it there) or `list-changed`
+   * (someone else changed the list while it was held, so it was let go).
+   * Whether the new order saved is on `request-failed`.
+   */
+  "reorder-ended": ["list", "what", "how", "outcome"],
+  /**
    * A copy to the clipboard, and whether the clipboard took it. A picture
    * that didn't get there says `why` (#8634): `download` (its file couldn't
    * be read), `convert` (it couldn't be made into a picture the clipboard
@@ -290,7 +300,7 @@ export function pickUiEventProperties(
       picked[key] = value;
     } else if (typeof value === "string") {
       const clean =
-        key === "sheet" || key === "toast" || key === "target"
+        key === "sheet" || key === "toast" || key === "target" || key === "list"
           ? pressName(value)
           : value.slice(0, NAME_MAX);
       if (clean) picked[key] = clean;

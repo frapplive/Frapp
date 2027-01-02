@@ -169,8 +169,6 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     sort_order: number;
     who_can_see?: string[] | null;
     drive_folder_id?: string | null;
-    can_edit?: string[];
-    can_manage?: string[];
   }): Promise<ChapterDocumentFolder> {
     const row: TablesInsert<'chapter_document_folders'> = data;
     const { data: created, error } = await this.supabase
@@ -212,6 +210,27 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async createSyncedInside(
+    parentId: string,
+    chapterId: string,
+    name: string,
+    sortOrder: number,
+    driveFolderId: string,
+  ): Promise<ChapterDocumentFolder | null> {
+    const { data, error } = await this.supabase.rpc(
+      'create_drive_folder_inside',
+      {
+        p_chapter_id: chapterId,
+        p_parent_id: parentId,
+        p_name: name,
+        p_sort_order: sortOrder,
+        p_drive_folder_id: driveFolderId,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data?.[0] ?? null;
   }
 
   async createInside(

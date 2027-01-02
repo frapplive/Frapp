@@ -932,6 +932,35 @@ describe("the Directory's fraternal order on the phone", () => {
     );
   });
 
+  it("answers a screen reader's move, or that there was none", async () => {
+    const drop = vi.fn().mockResolvedValue(vi.fn());
+    state.dir = ordered({ drop });
+    await draw();
+    await press("Edit order");
+    const step = async (at: number, to: "up" | "down") => {
+      let said: unknown;
+      await act(async () => void (said = sortable().props.onStep(at, to)));
+      return said;
+    };
+    // The last row has nothing under it.
+    expect(await step(4, "down")).toBe(false);
+    expect(drop).not.toHaveBeenCalled();
+    expect(await step(1, "down")).toBe("");
+    expect(drop).toHaveBeenCalledWith("u1", "c1", 1);
+    expect(await step(0, "up")).toBe(false);
+    expect(await step(0, "down")).toBe("Spring 2025, 2 of 2");
+  });
+
+  it("is recorded by a name that isn't the chapter's own word for it", async () => {
+    state.dir = ordered();
+    await draw();
+    await press("Edit order");
+    expect(sortable().props).toMatchObject({
+      label: "Fraternal order",
+      track: "Directory order",
+    });
+  });
+
   it("moves a class by its heading's grip", async () => {
     state.dir = ordered();
     await draw();

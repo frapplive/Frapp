@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, useRef } from "react";
 import { vi } from "vitest";
 
 // `react-native-svg` ships as source no test runner loads. A shape is an
@@ -49,12 +49,26 @@ vi.mock("react-native-reanimated", () => ({
   ReduceMotion: { Never: "never" },
   interpolate: (at: number, from: number[], to: number[]) =>
     to[from.indexOf(at)],
+  // No page to measure a view on, and no frames.
+  measure: vi.fn(() => null),
+  scrollTo: vi.fn(),
+  useAnimatedRef: () => vi.fn(),
+  useFrameCallback: vi.fn(() => ({ setActive: vi.fn() })),
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
+  // Worked out afresh at each read.
+  useDerivedValue: (valueOf: () => unknown) => ({ get: valueOf }),
   useReducedMotion: () => false,
-  useSharedValue: (first: unknown) => {
-    let held = first;
-    return { get: () => held, set: (next: unknown) => void (held = next) };
-  },
+  useSharedValue: <T>(first: T) =>
+    useRef(
+      (() => {
+        let held = first;
+        return {
+          get: () => held,
+          set: (next: T) => void (held = next),
+          modify: (change: (now: T) => T) => void (held = change(held)),
+        };
+      })(),
+    ).current,
   withDelay: vi.fn((_: number, value: unknown) => value),
   withRepeat: vi.fn((value: unknown) => value),
   withSequence: (...values: unknown[]) => values.at(-1),

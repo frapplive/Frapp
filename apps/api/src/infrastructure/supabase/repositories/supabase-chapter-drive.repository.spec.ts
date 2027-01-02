@@ -20,6 +20,8 @@ const CONN_A = '0a000000-0000-4000-8000-000000000510';
 const CONN_B = '0b000000-0000-4000-8000-000000000510';
 const CONN_A_OLD = '0a000000-0000-4000-8000-000000000511';
 const CONN_B_OLD = '0b000000-0000-4000-8000-000000000511';
+const TOKEN = '0c000000-0000-4000-8000-000000000513';
+const LEASED_UNTIL = '2026-11-16T00:05:00.000Z';
 
 const connection = (
   id: string,
@@ -33,7 +35,8 @@ const connection = (
   connected_by: USER_SHARED,
   status,
   sync_due_at: '2026-11-16T00:00:00.000Z',
-  sync_lease_until: null,
+  sync_lease_until: LEASED_UNTIL,
+  sync_lease_token: TOKEN,
   last_synced_at: null,
   last_error: null,
   synced_count: 0,
@@ -173,9 +176,62 @@ describe('SupabaseChapterDriveRepository — tenant scope', () => {
     ).resolves.toEqual(new Set());
   });
 
-  it('finishSync leaves a disconnecting row disconnecting', async () => {
-    await repo.finishSync(CONN_A_OLD, { status: 'active', last_error: null });
-    expect(row(CONN_A_OLD)?.status).toBe('disconnecting');
+  it('finishSync leaves a disconnecting row disconnecting, and lets it go', async () => {
+    await repo.finishSync(CONN_A_OLD, TOKEN, {
+      status: 'active',
+      last_error: null,
+    });
+    expect(row(CONN_A_OLD)).toMatchObject({
+      status: 'disconnecting',
+      sync_lease_until: null,
+      sync_lease_token: null,
+    });
+  });
+
+  it('only the claim that holds a connection renews it, writes its result or lets it go', async () => {
+    const until = new Date('2026-11-16T02:00:00.000Z');
+    await expect(repo.renewLease(CONN_A, 'stale', until, {})).resolves.toBe(
+      false,
+    );
+    await repo.finishSync(CONN_A, 'stale', { synced_count: 9 });
+    await repo.releaseLease(CONN_A, 'stale');
+    expect(row(CONN_A)).toMatchObject({
+      synced_count: 0,
+      sync_lease_until: LEASED_UNTIL,
+      sync_lease_token: TOKEN,
+    });
+
+    await expect(
+      repo.renewLease(CONN_A, TOKEN, until, { synced_count: 4 }),
+    ).resolves.toBe(true);
+    expect(row(CONN_A)).toMatchObject({
+      synced_count: 4,
+      sync_lease_until: until.toISOString(),
+    });
+
+    await repo.finishSync(CONN_A, TOKEN, { synced_count: 9 });
+    expect(row(CONN_A)).toMatchObject({
+      synced_count: 9,
+      sync_lease_until: null,
+      sync_lease_token: null,
+    });
+    // Let go: what the old holder writes after that changes nothing.
+    await expect(repo.renewLease(CONN_A, TOKEN, until, {})).resolves.toBe(
+      false,
+    );
+  });
+
+  it('renewLease refuses a copying pass whose folder an officer disconnected, not the cleanup', async () => {
+    const until = new Date('2026-11-16T02:00:00.000Z');
+    await expect(
+      repo.renewLease(CONN_A_OLD, TOKEN, until, { synced_count: 4 }),
+    ).resolves.toBe(false);
+    expect(row(CONN_A_OLD)?.synced_count).toBe(0);
+
+    await expect(repo.renewLease(CONN_A_OLD, TOKEN, until, null)).resolves.toBe(
+      true,
+    );
+    expect(row(CONN_A_OLD)?.sync_lease_until).toBe(until.toISOString());
   });
 
   it('delete removes only a disconnecting row', async () => {
