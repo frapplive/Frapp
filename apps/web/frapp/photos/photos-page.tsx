@@ -24,6 +24,7 @@ import {
   searchAlbumsLabel,
   toastLine,
 } from "@repo/validation";
+import { partsOf } from "../shell/opens-as";
 import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { FrappLoading } from "../shell/system-pages";
 import { useAddress, usePlacePathname } from "../shell/use-address";
@@ -77,7 +78,7 @@ export function PhotosPage() {
 }
 
 function AlbumsPage() {
-  const { push, replace, close, closeTo, finish } = useAddress();
+  const { now, push, replace, close, closeTo, finish } = useAddress();
   const page = shellPage(PLACE_PATHS.photos);
   const { access } = useShellAccess();
   const albumsQuery = usePhotoAlbums({ enabled: access.kind !== "council" });
@@ -139,7 +140,8 @@ function AlbumsPage() {
     setBusyId(album.id);
     try {
       await deleteAlbum.mutateAsync(album.id);
-      if (openId === album.id) {
+      // Another may have been opened since.
+      if (partsOf(now()).query.get(A.album) === album.id) {
         if (over) finish();
         else toCovers();
       }

@@ -41,15 +41,18 @@ import { drawnAt, isOwnPage, type Drawn } from "./page-views";
 import { shellPageFor } from "./pages";
 import {
   backOf,
+  expanded,
   namedFor,
   paneKeyOf,
   panesOf,
+  shrunk,
   underWindow,
   type Screen,
   type ShownPane,
 } from "./screen";
 import {
   arriveAt,
+  clearSide,
   closeLarge,
   coverScreen,
   followHistory,
@@ -402,8 +405,8 @@ function Framed({
       if (spot === "side") return larger({ size: "middle" });
       if (!front || !opened || !fills) return null;
       return size === "full"
-        ? { to: "smaller", onResize: () => resize({ size: "middle" }) }
-        : larger({ size: "full" });
+        ? { to: "smaller", onResize: () => resize(shrunk(readScreen())) }
+        : { to: "larger", onResize: () => resize(expanded(readScreen())) };
     };
     return {
       spot,
@@ -424,7 +427,7 @@ function Framed({
       onCovered: (name) => coverScreen(paneKey, name),
       onOwnPane: (open) =>
         setOwnPane((was) => (open ? paneKey : was === paneKey ? null : was)),
-      onClearSide: () => leave(null, "page"),
+      onClearSide: () => clearSide(paneKey),
     };
   }, [
     paneKey,

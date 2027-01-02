@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   backOf,
+  expanded,
   landsAs,
   namedFor,
   opened,
   paneKeyOf,
   panesOf,
   rootOf,
+  shrunk,
   stepped,
+  swapped,
   withAddressIn,
-  without,
   type Screen,
 } from "./screen";
 
@@ -78,6 +80,21 @@ describe("a press", () => {
     );
   });
 
+  it("in no pane goes back to all that was open, by every way", () => {
+    const two = after(EVENT);
+    // What takes the side from a record has an arrow to it, and its X closes
+    // to the page.
+    const task = opened(two, null, TASK)!.to;
+    expect(backOf(task)).toEqual(two);
+    expect(task.over).toEqual(chat);
+    // What takes the middle goes back to the two, by the page's name.
+    const minutes = opened(two, null, MINUTES)!.to;
+    expect(seen(minutes)).toBe(`${MINUTES} | ${chat.address}`);
+    expect(backOf(minutes)).toEqual(two);
+    expect(namedFor(minutes, false)).toBe(chat);
+    expect(namedFor(minutes, true)).toEqual(two);
+  });
+
   it("on a place leaves everything that was open", () => {
     expect(after(EVENT, "/documents")).toEqual(place("/documents"));
   });
@@ -140,7 +157,7 @@ describe("a press", () => {
     expect(people.over!.over).toMatchObject({ address: EVENT });
     expect(withAddressIn(people, paneKeyOf(people), EVENT)).toEqual(both);
     // With the one between them done, the part stands beside what the page did.
-    expect(seen(without(people, paneKeyOf(both)))).toBe(
+    expect(seen(swapped(people, EDITOR, backOf(both)!))).toBe(
       `${chat.address} | ${PEOPLE}`,
     );
   });
@@ -177,6 +194,36 @@ describe("a press", () => {
     const next = opened(settings, paneKeyOf(settings), EVENT)!.to;
     expect(seen(next)).toBe(`${chat.address} | ${EVENT}`);
     expect(next.from).toEqual(settings);
+  });
+
+  it("over Settings, in Search or on a toast, is one in Settings", () => {
+    const settings = after("/settings/roles");
+    for (const key of [null, paneKeyOf(chat)]) {
+      for (const address of [EVENT, MINUTES, "/documents"]) {
+        for (const single of [false, true]) {
+          const next = opened(settings, key, address, { single })!;
+          expect(backOf(next.to)).toEqual(settings);
+          expect(next.insteadOver).toBeUndefined();
+        }
+      }
+      // Another of its pages is a step in the same window.
+      expect(opened(settings, key, "/settings/billing")!.to).toEqual({
+        ...settings,
+        address: "/settings/billing",
+      });
+    }
+    // Open under it already, it shows, and still goes back there.
+    const over = after(EVENT, "/settings/roles");
+    expect(opened(over, null, EVENT)!.to).toMatchObject({
+      address: EVENT,
+      from: over,
+    });
+    // What the page under it opens of its own stays under it.
+    const moved = opened(settings, paneKeyOf(chat), "/chat?channel=c2")!.to;
+    expect(moved).toMatchObject({
+      address: "/settings/roles",
+      over: { address: "/chat?channel=c2" },
+    });
   });
 
   it("in Settings on a place leaves everything, with an arrow back to it", () => {
@@ -224,6 +271,63 @@ describe("a press", () => {
     const screen = after(...many);
     expect(rootOf(screen)).toEqual(chat);
     expect(JSON.stringify(screen).length).toBeLessThan(2_000);
+  });
+});
+
+/**
+ * The arrow and the browser's Back are two ways to one place, whatever was
+ * open and wherever the press was: every pair of presses, one after another.
+ */
+describe("what an arrow goes back to", () => {
+  const PRESSES = [
+    [EVENT],
+    [EVENT_2],
+    [`${EVENT}&edit=1`],
+    [`${EVENT}&tab=people`],
+    ["/events?minutes=m1"],
+    ["/events?new=event"],
+    [TASK],
+    [MINUTES],
+    ["/events"],
+    ["/events?view=tasks"],
+    ["/documents?folder=a"],
+    ["/documents?document=d1"],
+    ["/chat?channel=c2"],
+    ["/chat?channel=c2", "side"],
+    ["/chat?channel=c2", "result"],
+    ["/settings/roles"],
+    ["/suggestions"],
+    ["/rush?vote=v1"],
+  ] as const;
+  const keysOf = (screen: Screen): string[] => [
+    paneKeyOf(screen),
+    ...(screen.over ? keysOf(screen.over) : []),
+  ];
+  const at = (screen: Screen) => [screen.address, screen.over?.address];
+
+  it.each([
+    ["two", false],
+    ["one", true],
+  ])("is what Back shows, with room for %s", (_, single) => {
+    const wrong: string[] = [];
+    const walk = (now: Screen, left: number, path: string) => {
+      for (const key of [null, ...keysOf(now)]) {
+        for (const [address, where] of PRESSES) {
+          const move = opened(now, key, address, { at: where, single });
+          if (!move) continue;
+          const { to, insteadOver } = move;
+          const pressed = `${path}, ${address} in ${key}`;
+          const arrow = backOf(to);
+          // A page that moves in its own pane has its own way back.
+          const moved = keysOf(now).includes(paneKeyOf(to));
+          if (arrow && !moved && `${at(arrow)}` !== `${at(insteadOver ?? now)}`)
+            wrong.push(pressed);
+          if (left > 0) walk(to, left - 1, pressed);
+        }
+      }
+    };
+    walk(chat, 1, "chat");
+    expect(wrong.slice(0, 5)).toEqual([]);
   });
 });
 
@@ -338,21 +442,19 @@ describe("one in place of another", () => {
   it("puts what a form made where the form was, at the size it opens at", () => {
     const form = after("/events?new=event");
     expect(seen(form)).toBe(`/events?new=event | ${chat.address}`);
-    expect(seen(stepped(form, paneKeyOf(form), EVENT))).toBe(
-      `${chat.address} | ${EVENT}`,
-    );
+    expect(seen(stepped(form, EVENT))).toBe(`${chat.address} | ${EVENT}`);
   });
 
   it("shows a page once when what was opened over it turns out to be it", () => {
     const draft = after("/events?minutes=m1");
     const again = opened(draft, null, MINUTES)!.to;
     expect(seen(again)).toBe(`${MINUTES} | ${draft.address}`);
-    expect(stepped(again, paneKeyOf(again), draft.address)).toEqual(draft);
+    expect(stepped(again, draft.address)).toEqual(draft);
   });
 
   it("keeps the next of the same sort the size the last was made", () => {
     const large: Screen = { ...after(TASK), size: "middle" };
-    const next = stepped(large, null, "/events?task=t2");
+    const next = stepped(large, "/events?task=t2");
     expect(seen(next)).toBe(`/events?task=t2 | ${chat.address}`);
   });
 
@@ -361,11 +463,11 @@ describe("one in place of another", () => {
     const writing = opened(calendar, "/events", "/messages?new=1", {
       at: "side",
     })!.to;
-    const sent = stepped(writing, paneKeyOf(writing), "/messages?channel=c2");
+    const sent = stepped(writing, "/messages?channel=c2");
     expect(seen(sent)).toBe("/events | /messages?channel=c2");
     // On its own page it stays a place.
     const alone = place("/messages?new=1");
-    expect(stepped(alone, null, "/messages?channel=c2")).toEqual(
+    expect(stepped(alone, "/messages?channel=c2")).toEqual(
       place("/messages?channel=c2"),
     );
   });
@@ -380,10 +482,46 @@ describe("one in place of another", () => {
     expect(event.result).toBeUndefined();
   });
 
+  it("stands as it opens under what was opened over the form", () => {
+    const form = after("/events?new=event");
+    const covered = opened(form, null, TASK)!.to;
+    const shows = swapped(covered, form.address, stepped(form, EVENT));
+    expect(seen(shows)).toBe(`${EVENT} | ${TASK}`);
+    expect(shows.over).toMatchObject({ size: "side", over: chat });
+    expect(shows.over!.title).toBeUndefined();
+  });
+
+  it("is what an arrow leads to, where that was the page it is in place of", () => {
+    const two = after(EVENT);
+    const tasks = opened(two, null, "/events?view=tasks")!.to;
+    const next = swapped(tasks, EVENT, stepped(two, EVENT_2));
+    expect(backOf(next)).toMatchObject({ address: EVENT_2, over: chat });
+    // And nothing is touched where it isn't there.
+    expect(swapped(tasks, TASK, chat)).toBe(tasks);
+  });
+
   it("moves the page at the side without touching what is open", () => {
     const now = after(MINUTES);
-    const next = stepped(now, paneKeyOf(chat), "/chat?channel=c2");
+    const to = stepped(chat, "/chat?channel=c2");
+    const next = swapped(now, chat.address, to);
     expect(seen(next)).toBe(`${MINUTES} | /chat?channel=c2`);
+  });
+});
+
+describe("the size a record gives the window back to", () => {
+  it("is the one it had: the side, or the middle beside its page", () => {
+    const event = after(EVENT);
+    const large = { ...event, ...expanded(event) };
+    expect(seen(large)).toBe(`${EVENT} | -`);
+    // With room for one it stands alone too, and is still at the side of it.
+    expect(seen({ ...large, ...shrunk(large) })).toBe(seen(event));
+    const middle: Screen = { ...event, size: "middle" };
+    const whole = { ...middle, ...expanded(middle) };
+    expect(seen({ ...whole, ...shrunk(whole) })).toBe(seen(middle));
+    // The next of its sort stands as it did, and another thing as it opens.
+    const next = stepped(large, EVENT_2);
+    expect(shrunk(next).size).toBe("side");
+    expect(opened(large, paneKeyOf(large), TASK)!.to.shrinksTo).toBe(undefined);
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -668,6 +669,43 @@ describe("an album (#7694)", () => {
     expect(state.deleteAlbum).toHaveBeenCalledWith("a");
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(screen.queryByText(PHOTOS_COPY.albumGone)).toBeNull();
+  });
+
+  it("leaves an album opened since where it is once the delete lands", async () => {
+    state.albumRead = {
+      data: fullAlbum({ can_edit: true }),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    let deleted: (id: string) => void = () => {};
+    state.deleteAlbum.mockReturnValue(
+      new Promise((resolve) => (deleted = resolve)),
+    );
+    setAddress("/photos");
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Spring formal/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Spring formal" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete album" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Delete album",
+      }),
+    );
+    await goBack();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Big little reveal/ }),
+    );
+    await act(async () => deleted("a"));
+    // A close goes Back, which lands a little later.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(shown().address).toBe("/photos?album=b");
   });
 
   it("steps by a sideways swipe on the open photo", async () => {

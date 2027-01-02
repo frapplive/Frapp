@@ -830,6 +830,35 @@ describe("a meeting's ticket", () => {
       expect(shown().address).toBe("/documents?folder=Minutes");
     },
   );
+
+  it.each([
+    ["the ticket's Write", async () => press("button", /^Write/)],
+    [
+      "New minutes",
+      async () => {
+        await press("button", "New minutes");
+        await press("button", NEW_MINUTES_WORDS.noMeeting);
+      },
+    ],
+  ])(
+    "opened while %s is still starting some stays, and nothing opens over it",
+    async (_how, start) => {
+      state.permissions = ["meetings:record"];
+      let started: (minutes: object) => void = () => {};
+      state.startMinutes.mockReturnValue(
+        new Promise((resolve) => (started = resolve)),
+      );
+      open("/documents?type=minutes");
+      await start();
+      expect(state.startMinutes).toHaveBeenCalledOnce();
+      await press("link", /^Recruitment Committee, Tuesday/);
+      await waitFor(() => expect(pane("Event")).toBe("side"));
+      const before = shown();
+      await act(async () => started({ id: "m-new", existing: false }));
+      expect(shown()).toEqual(before);
+      expect(pane("Minutes editor")).toBeNull();
+    },
+  );
 });
 
 describe("Backwork", () => {

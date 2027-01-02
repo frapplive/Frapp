@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   chapterListingLine,
   chapterSettingsPages,
@@ -39,7 +39,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useListSteps } from "../shell/list-steps";
 import { PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useOpenId } from "../shell/use-address";
+import { isOpenNow, useOpenId } from "../shell/use-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
@@ -116,15 +116,11 @@ export function ChaptersPage() {
   );
   const onOfficers = view.officers && list === "officers";
   const openId = useOpenId("council-chapter");
-  const openNow = useRef(openId);
-  useEffect(() => {
-    openNow.current = openId;
-  }, [openId]);
   const { steps, questions } = useChapterSteps({
     held,
     // Its page goes with it, unless another has been opened since.
     onEnded: (id) => {
-      if (openNow.current === id) frame?.onClearSide();
+      if (isOpenNow(chapterAddress(id))) frame?.onClearSide();
     },
   });
   const rowSteps = useListSteps(ROWS_OPEN);
