@@ -14,7 +14,7 @@
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
  * `rush_settings`, `bid_vote`, `chat_reports`, `council_link`,
- * `council_chapters`.
+ * `council_chapters`, `roles`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
@@ -150,6 +150,8 @@ const ROUTES: Record<
     ...addressedScreen("/suggestions", WEB.suggestions.suggestion),
     param: "suggestionId",
   },
+  // Word to whoever just got a role that keeps an email (#6598): its page.
+  roles: { pathname: "/role", param: "roleId" },
 };
 
 /**

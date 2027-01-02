@@ -35,6 +35,10 @@ describe("resolveNotificationTarget", () => {
       pathname: "/settings-page",
       params: { page: "billing" },
     });
+    // A role that keeps an email (#6598).
+    expect(
+      resolveNotificationTarget(payload({ screen: "roles", roleId: "r1" })),
+    ).toEqual({ pathname: "/role", params: { roleId: "r1" } });
     expect(resolveNotificationTarget(payload({ screen: "service" }))).toEqual({
       pathname: "/service-hours",
     });

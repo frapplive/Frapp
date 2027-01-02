@@ -1325,6 +1325,10 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     [{ screen: "tasks", taskId: "t1", view: "extension" }, "/task?id=t1"],
     // These name the new screen already, so the flip map has no line for them.
     [{ screen: "billing" }, "/settings-page?page=billing"],
+    [
+      { screen: "roles", roleId: "r1" },
+      "/settings-page?page=roles&view=role&item=r1",
+    ],
     [{ screen: "suggestions", suggestionId: "s1" }, "/suggestion?id=s1"],
     [{ screen: "bid_vote", voteId: "v1" }, "/bid-vote?vote=v1"],
   ])(
@@ -1590,6 +1594,11 @@ describe("usePushRuntime tells what became of each push", () => {
       "settings-page/points-and-hours/view",
     ],
     ["billing", { screen: "billing" }, "settings-page/billing"],
+    [
+      "admin",
+      { screen: "roles", roleId: "r1" },
+      "settings-page/roles/item/view",
+    ],
     [
       "council",
       { screen: "council_link" },

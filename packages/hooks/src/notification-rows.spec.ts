@@ -122,6 +122,7 @@ describe("notificationLook", () => {
     expect(tile("activity").kind).toBe("recap");
     expect(tile("bid_vote").kind).toBe("bid-vote");
     expect(tile("rush").kind).toBe("recruitment");
+    expect(tile("roles").kind).toBe("role");
     expect(tile("something-new").kind).toBe("other");
     expect(notificationLook({ title: "t", body: null, data: null }).kind).toBe(
       "other",
@@ -604,6 +605,12 @@ describe("notificationDestination", () => {
     expect(opens(at("billing"), nowhere)).toEqual({ to: "billing" });
     // "Recruitment cards stopped": Settings, not the pipeline (#8526).
     expect(opens(at("rush_settings"), nowhere)).toEqual({ to: "card-channel" });
+    // The role's page is in Settings too (#6598). One naming no role is nowhere.
+    expect(opens(at("roles", { roleId: "r1" }), nowhere)).toEqual({
+      to: "role",
+      roleId: "r1",
+    });
+    expect(opens(at("roles"))).toBeNull();
     expect(opens({})).toBeNull();
   });
 
@@ -675,6 +682,7 @@ describe("what a notification promises", () => {
     ["admin", { screen: "chat_reports" }, "reports"],
     ["admin", { screen: "events", eventId: "e1" }, "event"],
     ["admin", { screen: "events", meetingId: "m1" }, "minutes"],
+    ["admin", { screen: "roles", roleId: "r1" }, "role"],
     ["announcements", { screen: "chat", channelId: "c1" }, "chat"],
     ["billing", { screen: "billing" }, "billing"],
     ["chat", { screen: "chat", channelId: "c1", threadRootId: "m1" }, "chat"],
@@ -856,6 +864,7 @@ describe("notificationBadge and notificationSymbol", () => {
     expect(notificationSymbol("billing")).toBe("billing");
     expect(notificationSymbol("import")).toBe("folder");
     expect(notificationSymbol("bid-vote")).toBe("vote");
+    expect(notificationSymbol("role")).toBe("roles");
     expect(notificationSymbol("suggestions")).toBeNull();
     expect(notificationSymbol("announcement")).toBe("announcement");
     expect(notificationSymbol("chat")).toBe("notifications");
