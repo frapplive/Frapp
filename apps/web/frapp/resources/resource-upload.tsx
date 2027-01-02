@@ -33,6 +33,7 @@ import {
 import { fileKind } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { localIsoDate } from "@repo/formatting";
 import {
   CONTROL_WORDS,
@@ -50,12 +51,14 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { toast } from "@repo/ui/web/toast";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
 import { useAddress } from "../shell/use-address";
 import { importPath } from "./resource-paths";
 import { FileLead } from "./resource-rows";
 import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import { useRouter, useSearchParams } from "@repo/ui/web/page-move";
 
 const P = WEB_ADDRESS_PARAMS.documents;
@@ -86,22 +89,30 @@ function OpenUpload() {
   if (!data.index || !opens) {
     return <WaitingForLibrary heading={UPLOAD_WORDS.title} data={data} />;
   }
+  const place = params.get(P.folder);
   const folder =
-    placeFromAddress(data.index, params.get(P.folder), params.get(P.type))
-      ?.folder?.name ?? null;
+    placeFromAddress(data.index, place, params.get(P.type))?.folder?.name ??
+    null;
   return (
     <ResourceUploadPane
+      key={place}
       data={data}
       folder={folder}
+      place={place ?? ""}
       onDone={() => finish()}
       onImportFolder={
-        uploads
-          ? () => router.replace(importPath(folder ?? params.get(P.folder)))
-          : undefined
+        uploads ? () => router.replace(importPath(folder ?? place)) : undefined
       }
     />
   );
 }
+
+/** What is set for the files, and a Drive link not added yet. */
+type UploadSettings = {
+  folder: string | null;
+  documentType: string | null;
+  link: string;
+};
 
 /**
  * Upload and Upload here (3C6, #7298): a row per file saying how far it got (Delphi's and AirOps' uploads
@@ -109,6 +120,9 @@ function OpenUpload() {
  * file is filed under (#7900), and a Google
  * Drive file added by its link under it. It stands beside the list, where the
  * files land.
+ *
+ * What was picked and how far it got is kept while the app is open, per
+ * place it was opened from, so a page that takes this pane loses none of it.
  *
  * Every file goes through the shared allowlist before a link is asked for
  * (`@repo/hooks/document-file-upload`), then the same signed link and
@@ -118,12 +132,15 @@ function OpenUpload() {
 function ResourceUploadPane({
   data,
   folder: preset,
+  place,
   onDone,
   onImportFolder,
 }: {
   data: ResourcesData;
   /** The folder it opens on, by its full name; null for the top. */
   folder: string | null;
+  /** The place its address names, which its files are kept for. */
+  place: string;
   onDone: () => void;
   /**
    * Opens Import a folder (#7900 row 6), for whoever may upload documents;
@@ -138,15 +155,24 @@ function ResourceUploadPane({
     RESOURCES_WORDS.top,
     named,
   );
-  const [folder, setFolder] = useState<string | null>(() =>
-    choices.some((choice) => choice.name === preset)
-      ? preset
-      : (choices[0]?.name ?? null),
+  const offers = (name: string | null) =>
+    choices.some((choice) => choice.name === name);
+  const fresh: UploadSettings = {
+    folder: offers(preset) ? preset : (choices[0]?.name ?? null),
+    documentType: null,
+    link: "",
+  };
+  const [kept, setKept] = useKeptView<UploadSettings | null>(
+    `upload:${place}`,
+    null,
   );
+  const { documentType, link } = kept ?? fresh;
+  const folder = kept && offers(kept.folder) ? kept.folder : fresh.folder;
+  const set = (change: Partial<UploadSettings>) =>
+    setKept((now) => ({ ...(now ?? fresh), ...change }));
   // The chapter's type, picked for every file this run sends (#7900 row 5);
   // the list is kept in Settings › Resources › Document types.
   const types = documentTypeRows(useDocumentTypes().data);
-  const [documentType, setDocumentType] = useState<string | null>(null);
   const requestUrl = useRequestDocumentUploadUrl();
   const confirm = useConfirmDocumentUpload();
   const queue = useResourceUploadQueue<File>(async (file, into) => {
@@ -176,6 +202,17 @@ function ResourceUploadPane({
     } catch (error) {
       return errorCopy(error, undefined, { serverWritesForMembers: true });
     }
+  }, place);
+  const unsent = !queue.sending && (queue.unsent || link.trim() !== "");
+  const [restored] = useState(unsent);
+  const drop = () => {
+    queue.clear();
+    setKept(null);
+  };
+  const leaving = useLeaveFiles({
+    unsent,
+    sending: queue.sending,
+    onDrop: drop,
   });
   const input = useRef<HTMLInputElement>(null);
   const where = folderChoice(folder, RESOURCES_WORDS.top, named);
@@ -201,6 +238,7 @@ function ResourceUploadPane({
   // is said once, when it ends.
   const send = async (retry = false) => {
     if (queue.summary.finished && !retry) {
+      drop();
       onDone();
       return;
     }
@@ -213,6 +251,7 @@ function ResourceUploadPane({
       <PaneHeader
         title={title}
         compact
+        onLeave={leaving.onLeave}
         action={
           <Button
             label={queue.summary.button}
@@ -226,6 +265,7 @@ function ResourceUploadPane({
         }
       />
       <PaneBody className="fr:gap-4">
+        {restored && unsent ? <DraftRestored onDiscard={drop} /> : null}
         <Group>
           <div className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2">
             <span className="fr:text-label fr:text-text-muted">
@@ -242,7 +282,7 @@ function ResourceUploadPane({
                 detail: choice.path ?? undefined,
               }))}
               onChange={(value) =>
-                setFolder(value === TOP_FOLDER_VALUE ? null : value)
+                set({ folder: value === TOP_FOLDER_VALUE ? null : value })
               }
             />
           </div>
@@ -258,7 +298,9 @@ function ResourceUploadPane({
                 align="end"
                 options={documentTypeChoices(types)}
                 onChange={(value) =>
-                  setDocumentType(value === NO_DOCUMENT_TYPE ? null : value)
+                  set({
+                    documentType: value === NO_DOCUMENT_TYPE ? null : value,
+                  })
                 }
               />
             </div>
@@ -272,7 +314,7 @@ function ResourceUploadPane({
               onRemove={() => queue.remove(row.key)}
             />
           ))}
-          <div className="fr:flex fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
+          <div className="fr:flex fr:flex-wrap fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
             <Button
               label={UPLOAD_WORDS.addFiles}
               symbol="plus"
@@ -308,8 +350,13 @@ function ResourceUploadPane({
             event.target.value = "";
           }}
         />
-        <DriveLinkField folder={folder} />
+        <DriveLinkField
+          folder={folder}
+          link={link}
+          onLink={(next) => set({ link: next })}
+        />
       </PaneBody>
+      {leaving.dialog}
     </Pane>
   );
 }
@@ -354,40 +401,45 @@ function UploadFileRow({
  * link): Frapp copies it in now and keeps it matching Drive. Shown only
  * where the server offers Drive.
  */
-function DriveLinkField({ folder }: { folder: string | null }) {
+function DriveLinkField({
+  folder,
+  link,
+  onLink,
+}: {
+  folder: string | null;
+  link: string;
+  onLink: (link: string) => void;
+}) {
   const info = useGoogleDriveLinkInfo();
   const addLink = useAddGoogleDriveLink();
-  const [link, setLink] = useState("");
   const problem = useFieldFailure();
 
-  const add = () => {
+  // Awaited, not told by callbacks: those go with the pane, and a link that
+  // was added would be offered again.
+  const add = async () => {
     const trimmed = link.trim();
     if (!trimmed || addLink.isPending) return;
     problem.clear();
-    addLink.mutate(
-      { link: trimmed, folder },
-      {
-        onSuccess: (doc) => {
-          setLink("");
-          toast({
-            line: UPLOAD_WORDS.driveLinkAdded(doc.title),
-            track: "resource-upload: drive link added",
-          });
-        },
-        onError: (error) =>
-          problem.say(
-            error,
-            errorCopy(error, UPLOAD_WORDS.cantAddLink, {
-              serverWritesForMembers: true,
-            }),
-            UPLOAD_WORDS.cantAddLink,
-          ),
-      },
-    );
+    try {
+      const doc = await addLink.mutateAsync({ link: trimmed, folder });
+      onLink("");
+      toast({
+        line: UPLOAD_WORDS.driveLinkAdded(doc.title),
+        track: "resource-upload: drive link added",
+      });
+    } catch (error) {
+      problem.say(
+        error,
+        errorCopy(error, UPLOAD_WORDS.cantAddLink, {
+          serverWritesForMembers: true,
+        }),
+        UPLOAD_WORDS.cantAddLink,
+      );
+    }
   };
   useFailureToast(problem.failure, {
     track: "resource-upload: drive link not added",
-    retry: add,
+    retry: () => void add(),
   });
 
   if (!info.data?.available) return null;
@@ -397,7 +449,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
     <form
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        add();
+        void add();
       }}
       className="fr:flex fr:flex-col fr:gap-2"
     >
@@ -408,7 +460,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
             value={link}
             placeholder={UPLOAD_WORDS.driveLinkPlaceholder}
             onChange={(event) => {
-              setLink(event.target.value);
+              onLink(event.target.value);
               problem.clear();
             }}
           />

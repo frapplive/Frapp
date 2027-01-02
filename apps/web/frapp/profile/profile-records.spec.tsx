@@ -168,9 +168,14 @@ const Providers = ({ children }: { children: ReactNode }) => (
 );
 
 /** Your Profile at the side, with a stand-in for every other page. */
-function open(at = "/profile", over = <p>The page</p>) {
+function open(
+  at = "/profile",
+  over = <p>The page</p>,
+  form: "wide" | "narrow" = "wide",
+) {
   return inShell({
     at,
+    form,
     wrapper: Providers,
     draw: ({ address }) =>
       address.startsWith("/profile") ? (
@@ -312,6 +317,55 @@ describe("a page from the address (3D7, #7439)", () => {
     ).toBe("side");
     await goBack();
     expect(onPage("Profile")).toBe(true);
+  });
+
+  describe("opened from another page", () => {
+    const links = (
+      <>
+        <p>The page</p>
+        <Link href="/profile?open=points">Your points</Link>
+        <Link href="/profile?open=service&entry=wait">Your hours</Link>
+      </>
+    );
+    const arrow = () => screen.queryByRole("button", { name: /^Back to/ });
+
+    it("closes to that page, with no arrow to a Profile you weren't on", async () => {
+      const user = userEvent.setup();
+      open("/chat", links);
+      await user.click(screen.getByRole("link", { name: "Your points" }));
+      await waitFor(() => expect(onPage("Points")).toBe(true));
+      expect(arrow()).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Close Points" }));
+      await waitFor(() => expect(onPage("Points")).toBe(false));
+      expect(shown()).toMatchObject({ address: "/chat", over: null });
+    });
+
+    it("has the arrow to that page in a window with one pane", async () => {
+      const user = userEvent.setup();
+      open("/chat", links, "narrow");
+      await user.click(screen.getByRole("link", { name: "Your hours" }));
+      await user.click(await screen.findByRole("button", { name: /^Back to/ }));
+      await waitFor(() =>
+        expect(shown()).toMatchObject({ address: "/chat", over: null }),
+      );
+    });
+
+    it("leaves for that page once an entry is withdrawn", async () => {
+      const user = userEvent.setup();
+      state.remove.mockImplementation((_id, { onSuccess }) => onSuccess());
+      open("/chat", links);
+      await user.click(screen.getByRole("link", { name: "Your hours" }));
+      await user.click(await screen.findByRole("button", { name: /More for/ }));
+      await user.click(screen.getByRole("menuitem", { name: "Withdraw" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Withdraw",
+        }),
+      );
+      await waitFor(() =>
+        expect(shown()).toMatchObject({ address: "/chat", over: null }),
+      );
+    });
   });
 
   it("opens Log hours over your hours from a link, once", async () => {

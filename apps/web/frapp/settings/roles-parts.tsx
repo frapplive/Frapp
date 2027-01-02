@@ -26,6 +26,7 @@ import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import { TwoColumns } from "../ui/two-columns";
 import { SkeletonSection } from "./skeleton-section";
+import { useWayBack } from "./use-levels";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -128,14 +129,15 @@ export function ViewHead({
   /** The view's one worded action, at the title's right: "Add people". */
   action?: ReactNode;
 }) {
+  const back = useWayBack({ to: backTo, onBack });
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div>
         <LinkButton
-          label={backTo}
+          label={back.to}
           symbol="back"
           track="roles-parts: back to"
-          onClick={onBack}
+          onClick={back.onBack}
         />
       </div>
       {title ? (

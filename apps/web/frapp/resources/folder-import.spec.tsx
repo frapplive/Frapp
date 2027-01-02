@@ -6,6 +6,8 @@ import {
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
 import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { Link } from "@repo/ui/web/page-move";
 
 const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
   mockMint: vi.fn(),
@@ -95,7 +97,17 @@ const draw = () =>
   inShell({
     at: "/documents?panel=import",
     draw: ({ address }) =>
-      address === "/documents" ? <p>The files</p> : <ImportRecord />,
+      address === "/documents" ? (
+        <>
+          <p>The files</p>
+          <Link href="/documents?panel=import">Import</Link>
+          <Link href="/documents?access=f-1">Permissions</Link>
+        </>
+      ) : address.includes("access=") ? (
+        <p>Who can see it</p>
+      ) : (
+        <ImportRecord />
+      ),
   });
 const closed = () =>
   waitFor(() =>
@@ -260,19 +272,56 @@ describe("Import a folder", () => {
     );
   });
 
-  it("keeps a review when it is closed", async () => {
+  /** The clock only ticks every 200ms here, and a press waits on it. */
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const close = () =>
+    user.click(screen.getByRole("button", { name: "Close Import a folder" }));
+  const answer = async (name: string) =>
+    user.click(await screen.findByRole("button", { name }));
+  const reopen = () => user.click(screen.getByRole("link", { name: "Import" }));
+
+  it("keeps a review when something else takes its place, until the X has asked", async () => {
     draw();
     pick([picked("Drop/notes.pdf", "b")]);
-    await waitFor(() =>
-      expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close Import a folder" }),
-    );
+    await screen.findByText(/1 file to import/);
+    expect(hasUnsavedWork()).toBe(true);
+    await user.click(screen.getByRole("link", { name: "Permissions" }));
     await closed();
-    // Drawn again, as Resources draws it when the address comes back.
+    expect(hasUnsavedWork()).toBe(true);
+    await reopen();
+    await screen.findByText(/1 file to import/);
+
+    await close();
+    await answer("Keep editing");
+    expect(screen.getByText(/1 file to import/)).toBeInTheDocument();
+    await close();
+    await answer("Discard");
+    await closed();
+    expect(hasUnsavedWork()).toBe(false);
+    await reopen();
+    expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
+  });
+
+  it("keeps the files that didn't import for trying again, until Done", async () => {
+    mockConfirm.mockRejectedValue(new Error("no"));
     draw();
-    expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);
+    pick([picked("Drop/bylaws.pdf")]);
+    await screen.findByText(/1 file to import/);
+    await answer("Import 1 file");
+    // Uploading, so leaving loses nothing and the X doesn't ask.
+    await close();
+    await closed();
+    await vi.advanceTimersByTimeAsync(7_000);
+    await reopen();
+    expect(await screen.findByText("Didn't import")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Permissions" }));
+    await closed();
+    await reopen();
+    expect(await screen.findByText("Didn't import")).toBeInTheDocument();
+    await answer("Done");
+    await closed();
+    await reopen();
+    expect(await screen.findByText("Drop a folder here")).toBeInTheDocument();
   });
 });
 

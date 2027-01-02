@@ -1,8 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inSettings } from "@/tests/in-settings";
 import { goBack } from "@/tests/in-shell";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { RUSH_SETTINGS_COPY } from "@repo/validation";
 
@@ -246,6 +247,7 @@ const FORM = {
 
 describe("Settings › Chapter › Recruitment", () => {
   beforeEach(() => {
+    dropAllKeptDrafts();
     state.permissions = MANAGE;
     state.on = true;
     state.offline = false;
@@ -608,6 +610,59 @@ describe("Settings › Chapter › Recruitment", () => {
       screen.getByText("Write the question to save it."),
     ).toBeInTheDocument();
     expect(state.formUpdate).not.toHaveBeenCalled();
+  });
+
+  describe("a question that couldn't be saved", () => {
+    const press = async (name: RegExp | string) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+    const openForm = () =>
+      inSettings(
+        "/settings/chapter/recruitment?view=interest-form",
+        (level) => <RecruitmentPage {...level} />,
+      );
+
+    it("is there when a new one is opened again, until it is discarded", async () => {
+      state.formUpdate.mockRejectedValue(new Error("boom"));
+      openForm();
+      await press("Add a question");
+      await userEvent.type(screen.getByLabelText("Question"), "Hometown");
+      await press("Sign-up form");
+      expect(state.formUpdate).toHaveBeenCalled();
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("Hometown");
+      expect(screen.getByText("Draft restored")).toBeInTheDocument();
+      await press("Discard");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+      await press("Sign-up form");
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+      expect(screen.queryByText("Draft restored")).toBeNull();
+    });
+
+    it("keeps a change to one on the form, until it saves", async () => {
+      state.formUpdate.mockRejectedValueOnce(new Error("boom"));
+      openForm();
+      await press(/^Major/);
+      await userEvent.type(screen.getByLabelText("Question"), " and year");
+      await press("Sign-up form");
+      await press(/^Major/);
+      expect(screen.getByLabelText("Question")).toHaveValue("Major and year");
+      await userEvent.click(screen.getByLabelText("Question"));
+      await userEvent.tab();
+      expect(state.formUpdate).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(screen.queryByText("Draft restored")).toBeNull(),
+      );
+    });
+
+    it("isn't offered again once it saved", async () => {
+      openForm();
+      await press("Add a question");
+      await userEvent.type(screen.getByLabelText("Question"), "Hometown");
+      await press("Sign-up form");
+      await press("Add a question");
+      expect(screen.getByLabelText("Question")).toHaveValue("");
+    });
   });
 
   it("says a question that's gone", () => {

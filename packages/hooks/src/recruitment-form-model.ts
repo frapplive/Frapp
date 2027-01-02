@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   INTEREST_QUESTION_TYPES,
   newInterestFormId,
 } from "./interest-form-questions";
+import {
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "./kept-drafts";
 import {
   NEW_QUESTION,
   RECRUITMENT_WORDS as WORDS,
@@ -45,17 +50,35 @@ export function addQuestionUnmet(
  * shows at once and saves the whole list once the question is ready; until
  * then `problem` says why, but only after the first change. `draft` is null
  * when the question is gone from the form.
+ *
+ * What isn't saved, because the save failed or the question isn't ready, is
+ * kept for when it is opened again (`restored`). It stays kept while it is on
+ * its way: it carries its own id, so sending it twice adds it once.
  */
 export function useInterestQuestionDraft(
   item: string,
   editor: Pick<Editor, "questions" | "saveQuestion">,
   locked: boolean,
 ) {
-  const [draft, setDraft] = useState<InterestFormQuestion | null>(() => {
-    const saved = editor.questions.find((question) => question.id === item);
-    return saved ? saved : item === NEW_QUESTION ? newInterestQuestion() : null;
-  });
+  const keys = useKeptDraftKeys();
+  // A new question is kept as one until it's on the form, then by its own id.
+  const [keptAs, setKeptAs] = useState(item);
+  const form = `interest-question:${keptAs}`;
+  const fresh = (): InterestFormQuestion | null =>
+    editor.questions.find((question) => question.id === keptAs) ??
+    (keptAs === NEW_QUESTION ? newInterestQuestion() : null);
+  const [opening] = useState(() =>
+    readKeptDraft<InterestFormQuestion>(keys.draft(form)),
+  );
+  const [draft, setDraft] = useState(() => opening ?? fresh());
   const [touched, setTouched] = useState(false);
+  const kept = useKeptFormDraft(form, draft !== null, draft, {
+    restoredAtMount: opening !== undefined,
+  });
+  const latest = useRef(draft);
+  useEffect(() => {
+    latest.current = draft;
+  });
   const options = draft?.options ?? [];
 
   /** The question as changed: shown at once, saved once it's ready. */
@@ -63,7 +86,12 @@ export function useInterestQuestionDraft(
     setDraft(next);
     setTouched(true);
     if (locked || questionProblem(next)) return;
-    void editor.saveQuestion(next);
+    void editor.saveQuestion(next).then((saved) => {
+      // What was changed since it was sent is still to be saved.
+      if (!saved || latest.current !== next) return;
+      kept.discard();
+      setKeptAs(next.id);
+    });
   };
   /** A typed change, saved on blur through `commit`. */
   const edit = (patch: Partial<InterestFormQuestion>) => {
@@ -78,6 +106,15 @@ export function useInterestQuestionDraft(
       draft !== null &&
       editor.questions.some((question) => question.id === draft.id),
     options,
+    /** It opened on what an earlier visit couldn't save. */
+    restored: kept.restored,
+    discard: () => {
+      kept.discard();
+      setDraft(fresh());
+      setTouched(false);
+    },
+    /** It was deleted, so nothing of it is kept. */
+    forget: kept.drop,
     commit,
     setTitle: (title: string) => edit({ title }),
     setOption: (id: string, label: string) =>

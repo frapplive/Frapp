@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link } from "@repo/ui/web/page-move";
-import { inShell } from "@/tests/in-shell";
+import { goBack, inShell } from "@/tests/in-shell";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
@@ -131,9 +131,39 @@ vi.mock("./billing-page", () => ({
 vi.mock("./logs-page", () => ({
   LogsPage: () => {
     if (state.logsBroken) throw new Error("Logs broke");
-    return <p>logs page</p>;
+    return (
+      <>
+        <p>logs page</p>
+        <Link href="/settings/chapter/billing">A line about billing</Link>
+        <Link href="/settings/chapter/roles?view=role&item=r-1">
+          A line about a role
+        </Link>
+      </>
+    );
   },
 }));
+vi.mock("./roles-page", async () => {
+  const { ViewHead } = await import("./roles-parts");
+  const { useLevels } = await import("./use-levels");
+  function RolesPage({ view, item }: { view?: string; item?: string }) {
+    const levels = useLevels();
+    return view ? (
+      <>
+        <ViewHead
+          backTo="Roles and permissions"
+          onBack={() => levels.back()}
+          title={`role ${item}`}
+        />
+        <button type="button" onClick={() => levels.open("tier", "t-1")}>
+          Its tier
+        </button>
+      </>
+    ) : (
+      <p>roles page</p>
+    );
+  }
+  return { RolesPage };
+});
 vi.mock("../root/frapp-error", () => ({
   FrappError: ({ retry }: { retry: () => void }) => (
     <button type="button" onClick={retry}>
@@ -958,6 +988,92 @@ describe("the Settings window", () => {
       const user = await over();
       await user.keyboard("{Escape}");
       await closed();
+    });
+  });
+
+  describe("what a line of Logs opens", () => {
+    const openLogs = async (form: "wide" | "rail" = "wide") => {
+      state.permissions = ["*"];
+      inShell({
+        at: "/documents",
+        form,
+        draw: ({ address }) =>
+          address.startsWith("/settings") ? (
+            <SettingsWindow area="chapter" />
+          ) : (
+            <Link href="/settings/chapter">Settings</Link>
+          ),
+      });
+      await userEvent.click(screen.getByRole("link"));
+      await userEvent.click(list().getByRole("button", { name: "Logs" }));
+    };
+    const line = (name: string) =>
+      userEvent.click(screen.getByRole("link", { name }));
+    const arrows = () =>
+      screen
+        .queryAllByRole("button", { name: /^(Back to|Logs$|Roles and)/ })
+        .filter((button) => button.closest("nav") === null)
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent,
+        );
+    const column = () =>
+      screen.getByRole("heading", { level: 1 }).closest("section")!;
+
+    it("has one arrow back to Logs, which finds it where it was left", async () => {
+      const tops: number[] = [];
+      Element.prototype.scrollTo = vi.fn((to) => {
+        tops.push((to as ScrollToOptions).top!);
+      }) as never;
+      await openLogs();
+      expect(arrows()).toEqual([]);
+      column().scrollTop = 420;
+      fireEvent.scroll(column());
+
+      await line("A line about billing");
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(tops.at(-1)).toBe(0);
+      expect(arrows()).toEqual(["Back to Logs"]);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Back to Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(tops.at(-1)).toBe(420);
+      expect(arrows()).toEqual([]);
+
+      await line("A line about a role");
+      expect(screen.getByRole("heading", { name: "role r-1" })).toBeVisible();
+      expect(arrows()).toEqual(["Logs"]);
+      // What the role opens goes up to where that was opened from, not Logs.
+      await userEvent.click(screen.getByRole("button", { name: "Its tier" }));
+      expect(arrows()).toEqual(["Roles and permissions"]);
+      await goBack();
+      await userEvent.click(
+        within(column()).getByRole("button", { name: "Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(tops.at(-1)).toBe(420);
+    });
+
+    it("has none once the page is picked from the list", async () => {
+      await openLogs();
+      await line("A line about billing");
+      await goBack();
+      await userEvent.click(
+        list().getByRole("button", { name: "Plan and billing" }),
+      );
+      expect(screen.getByText("billing page")).toBeInTheDocument();
+      expect(arrows()).toEqual([]);
+    });
+
+    it("goes back to Logs, not to the list, in a phone's window", async () => {
+      await openLogs("rail");
+      expect(arrows()).toEqual(["Back to Settings"]);
+      await line("A line about billing");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Back to Logs" }),
+      );
+      expect(await screen.findByText("logs page")).toBeInTheDocument();
+      expect(arrows()).toEqual(["Back to Settings"]);
     });
   });
 

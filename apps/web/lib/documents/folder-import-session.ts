@@ -19,6 +19,7 @@
  * down.
  */
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
@@ -435,7 +436,8 @@ export class FolderImport {
       chunk.forEach(({ file }, index) => {
         const ticket = minted.then((tickets) => {
           const entry = tickets[index];
-          if (!entry) throw new Error("The server answered fewer links than asked.");
+          if (!entry)
+            throw new Error("The server answered fewer links than asked.");
           return entry;
         });
         // Each file's upload awaits its own ticket, so a failed batch fails it
@@ -498,6 +500,13 @@ function mintRequest(file: File, submission: Submission): MintRequest {
   };
 }
 
+/** Picked files that aren't in Resources: a review, or an import not all in. */
+export function holdsUnsent(view: ImportView): boolean {
+  return view.applied
+    ? view.queue.items.some((item) => item.status !== "done")
+    : view.rows.length > 0;
+}
+
 /*
   The import in progress, kept outside React so leaving the Documents page
   (which unmounts the panel) doesn't drop it: its uploads, its leave-page
@@ -506,6 +515,9 @@ function mintRequest(file: File, submission: Submission): MintRequest {
 */
 let current: { chapterId: string; run: FolderImport } | null = null;
 const currentListeners = new Set<() => void>();
+countsAsUnsaved(
+  () => current !== null && holdsUnsent(current.run.getSnapshot()),
+);
 
 export function subscribeFolderImport(listener: () => void): () => void {
   currentListeners.add(listener);

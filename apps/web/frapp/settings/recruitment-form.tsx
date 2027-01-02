@@ -56,6 +56,7 @@ import { SavedField } from "./saved-field";
 import { SkeletonSection } from "./skeleton-section";
 import { useLevels } from "./use-levels";
 import { CopyButton } from "@repo/ui/web/copy-button";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
 
 /**
  * Settings › Chapter › Recruitment › Sign-up form on web (3F9, #7451):
@@ -430,6 +431,9 @@ function Question({
         title={question.onForm ? WORDS.question : WORDS.newQuestion}
         action={role ? <ViewOnly why={role} /> : undefined}
       />
+      {question.restored ? (
+        <DraftRestored onDiscard={question.discard} />
+      ) : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
           <LockedValue why={role} tone="body">
@@ -441,7 +445,9 @@ function Question({
             maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
             placeholder={WORDS.questionPlaceholder}
             disabled={locked}
-            autoFocus={!question.onForm}
+            // Leaving the field saves it, so a restored one waits to be
+            // pressed: its Discard would save it first.
+            autoFocus={!question.onForm && !question.restored}
             onChange={(event) => question.setTitle(event.target.value)}
             onBlur={() => question.commit(draft)}
           />
@@ -555,7 +561,9 @@ function Question({
         onOpenChange={setDeleting}
         onConfirm={() =>
           void editor.deleteQuestion(draft.id).then((gone) => {
-            if (gone) onGone();
+            if (!gone) return;
+            question.forget();
+            onGone();
           })
         }
       />

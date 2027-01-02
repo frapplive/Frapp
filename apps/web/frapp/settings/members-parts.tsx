@@ -6,6 +6,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { errorToast } from "@repo/ui/web/toast";
+import { useWayBack } from "./use-levels";
 
 /**
  * The pieces Members and invites' views share on web (3F6, #7448): the back
@@ -23,13 +24,14 @@ export function BackLink({
   to: string;
   onBack: () => void;
 }) {
+  const back = useWayBack({ to, onBack });
   return (
     <div className="fr:mb-2">
       <LinkButton
-        label={to}
+        label={back.to}
         symbol="back"
         track="members-parts: to"
-        onClick={onBack}
+        onClick={back.onBack}
       />
     </div>
   );

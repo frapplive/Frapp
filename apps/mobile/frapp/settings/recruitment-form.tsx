@@ -64,6 +64,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
 import { CopyButton } from "@repo/ui/phone/copy-button";
+import { DraftRestored } from "@repo/ui/phone/unsaved-guard";
 
 /**
  * Settings › Chapter › Recruitment › Sign-up form on the phone (3F9,
@@ -449,6 +450,9 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   return (
     <>
       {role ? <ReadOnlyLine why={role} /> : null}
+      {question.restored ? (
+        <DraftRestored onDiscard={question.discard} />
+      ) : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
           <LockedValue why={role} tone="body">
@@ -460,7 +464,9 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
             maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
             placeholder={WORDS.questionPlaceholder}
             disabled={locked}
-            autoFocus={!question.onForm}
+            // Leaving the field saves it, so a restored one waits to be
+            // pressed: its Discard would save it first.
+            autoFocus={!question.onForm && !question.restored}
             onChangeText={question.setTitle}
             onBlur={() => question.commit(draft)}
           />
@@ -575,7 +581,9 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
         onClose={() => setDeleting(false)}
         onConfirm={() =>
           void editor.deleteQuestion(draft.id).then((gone) => {
-            if (gone) router.back();
+            if (!gone) return;
+            question.forget();
+            router.back();
           })
         }
       />

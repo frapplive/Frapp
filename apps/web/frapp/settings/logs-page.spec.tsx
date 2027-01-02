@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { goBack, inShell } from "@/tests/in-shell";
 
 type Entry = Record<string, unknown>;
@@ -81,6 +82,7 @@ const entry = (id: string, at: Date, action = "role.created"): Entry => ({
 /** Settings › Chapter › Logs (3F10, #7452; R15Settings). */
 describe("Chapter › Logs", () => {
   beforeEach(() => {
+    dropAllKeptDrafts();
     state.permissions = ["chapter-config:view", "members:view"];
     state.pages = [
       [
@@ -136,6 +138,19 @@ describe("Chapter › Logs", () => {
     ).toBeInTheDocument();
     await goBack();
     expect(screen.getByText("Today")).toBeInTheDocument();
+  });
+
+  it("is filtered as it was when it is come back to", async () => {
+    state.permissions = [...state.permissions, "roles:manage"];
+    state.pages = [[about("role_updated", "role", "r-1")]];
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: /Filter/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Person/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Sam Rivera" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("link", { name: /Treasurer$/ }));
+    await goBack();
+    expect(state.filters.at(-1)).toMatchObject({ person: "u2" });
   });
 
   it("opens a member's card over the list", async () => {

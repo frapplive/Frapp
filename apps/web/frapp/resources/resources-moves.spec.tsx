@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -13,6 +14,7 @@ import {
   ACCESS_WORDS,
   BACKWORK_UPLOAD_WORDS,
   BACKWORK_WORDS,
+  DRIVE_STATUS_WORDS,
   FrappClientProvider,
   RESOURCES_WORDS,
   type ActivityMinutesToWrite,
@@ -28,6 +30,7 @@ import {
   r7FindToWrite,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import { backworkFileWebHref } from "@repo/validation";
 import { Link } from "@repo/ui/web/page-move";
@@ -63,6 +66,7 @@ const state = vi.hoisted(() => ({
   rereadMinutes: () => {},
   startMinutes: vi.fn(),
   deleteFile: vi.fn(),
+  confirmUpload: vi.fn(),
 }));
 
 vi.mock("../shell/reads-notices", () => ({ ReadsNotices: () => null }));
@@ -95,6 +99,10 @@ vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u1" }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: false }),
+}));
+vi.mock("@repo/hooks/document-file-upload", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  putDocumentFile: async () => "documents/a-file",
 }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -150,6 +158,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useNowDate: () => NOW,
     useResourcesData: () => state.data,
     useGoogleDriveStatus: () => ({ data: state.drive }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useDriveSettings: () => ({
       manages: true,
       rootFolder: null,
@@ -181,6 +190,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useCreateDocumentFolder: done(() => state.made),
     useDeleteDocument: done(() => null, state.deleteFile),
     useDeleteDocumentFolder: done(() => null),
+    useRequestDocumentUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useConfirmDocumentUpload: () => ({ mutateAsync: state.confirmUpload }),
   };
 });
 
@@ -189,6 +200,26 @@ const KITCHEN = namedFolderRow("House / Kitchen", { my_level: "manage" });
 const BUDGET = houseFileRow("d-budget", "Rush budget", {
   my_level: "manage",
 } as object);
+
+/** Synced an hour ago by the real clock, which the Drive symbol reads. */
+const DRIVE = {
+  available: true,
+  service_account_email: null,
+  picker: null,
+  connection: {
+    folder_id: "d-root",
+    folder_name: "Chapter files",
+    folder_url: "https://drive.google.com/drive/folders/d-root",
+    status: "active",
+    connected_at: new Date(Date.now() - 90_000_000).toISOString(),
+    last_synced_at: new Date(Date.now() - 3_600_000).toISOString(),
+    synced_count: 494,
+    skipped_count: 0,
+    folders_left_out: 0,
+    syncing: false,
+    who_can_see: null,
+  },
+};
 
 const library = (over: Partial<ResourcesData> = {}): ResourcesData =>
   resourcesDataFixture({
@@ -305,8 +336,12 @@ beforeEach(() => {
   state.drive = undefined;
   state.startMinutes.mockReset();
   state.deleteFile.mockReset();
+  state.confirmUpload.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  dropAllKeptDrafts();
+});
 
 describe("a file", () => {
   it("takes the middle, its folder at the side with its row lit, and an arrow named for it", async () => {
@@ -495,6 +530,123 @@ describe("the forms", () => {
     open("/documents?panel=drive");
     expect(pane("Google Drive")).toBe("side");
     expect(list(/^House/)).toBe("middle");
+  });
+
+  it("Drive settings open from the Drive symbol beside the folder", async () => {
+    state.drive = DRIVE;
+    open("/documents?folder=House");
+    await press("button", "Drive up to date");
+    await press("button", DRIVE_STATUS_WORDS.settings);
+    await waitFor(() => expect(pane("Google Drive")).toBe("side"));
+    expect(list(/^Bylaws/)).toBe("middle");
+    await press("button", "Close Google Drive");
+    await waitFor(() => expect(pane("Google Drive")).toBeNull());
+    expect(shown()).toMatchObject({
+      address: "/documents?folder=House",
+      over: null,
+    });
+  });
+
+  it("Drive settings open in Settings, over the folder, for who has its page", async () => {
+    state.drive = DRIVE;
+    state.permissions = ["chapter-config:view", "chapter-config:manage"];
+    open("/documents?folder=House");
+    await press("button", "Drive up to date");
+    await press("button", DRIVE_STATUS_WORDS.settings);
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/settings/chapter/resources?tab=documents&view=drive",
+        over: { address: "/documents?folder=House" },
+      }),
+    );
+  });
+});
+
+describe("what was picked for Upload", () => {
+  const pdf = (name: string) =>
+    new File(["%PDF"], name, { type: "application/pdf" });
+  const pick = async (...files: File[]) =>
+    userEvent.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"][multiple]')!,
+      files,
+    );
+  const openUpload = async () => {
+    await press("button", "Upload");
+    await waitFor(() => expect(pane("Upload to House")).toBe("side"));
+  };
+  /** Opens a file's Permissions where Upload stands, and closes them. */
+  const permissionsInItsPlace = async () => {
+    await fromMenuOf(/^Rush budget/, "Permissions");
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBe("side"));
+    expect(pane("Upload to House")).toBeNull();
+    await press("button", `Close ${ACCESS_WORDS.title}`);
+    await waitFor(() => expect(pane(ACCESS_WORDS.title)).toBeNull());
+  };
+
+  it("is there again after something else took its place, for its folder alone", async () => {
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"), pdf("Map.pdf"));
+    await permissionsInItsPlace();
+    await openUpload();
+    expect(screen.getByText("Roster.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Map.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Upload 2 files" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    open("/documents");
+    await press("button", RESOURCES_WORDS.addFiles);
+    await press("menuitem", "Upload files");
+    await waitFor(() => expect(pane("Upload")).toBe("side"));
+    expect(screen.queryByText("Roster.pdf")).toBeNull();
+  });
+
+  it("goes only once the X has asked", async () => {
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"));
+    await press("button", "Close Upload to House");
+    await press("button", "Keep editing");
+    expect(screen.getByText("Roster.pdf")).toBeInTheDocument();
+    await press("button", "Close Upload to House");
+    await press("button", "Discard");
+    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await openUpload();
+    expect(screen.queryByText("Roster.pdf")).toBeNull();
+    // With nothing picked there is nothing to ask about.
+    await press("button", "Close Upload to House");
+    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+  });
+
+  it("goes on uploading, and has each file's result when Upload is opened again", async () => {
+    let filed: () => void = () => {};
+    state.confirmUpload
+      .mockImplementationOnce(
+        () => new Promise<void>((done) => (filed = () => done())),
+      )
+      .mockRejectedValueOnce(new Error("no"));
+    open("/documents?folder=House");
+    await openUpload();
+    await pick(pdf("Roster.pdf"), pdf("Map.pdf"));
+    await press("button", "Upload 2 files");
+    await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(1));
+    await permissionsInItsPlace();
+    await openUpload();
+    expect(screen.getByText("Uploading")).toBeInTheDocument();
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    // Nothing is lost by leaving now, so the X doesn't ask.
+    await press("button", "Close Upload to House");
+    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await act(async () => filed());
+    await openUpload();
+    expect(await screen.findByText("Uploaded")).toBeInTheDocument();
+    await press("button", "Done");
+    await waitFor(() => expect(pane("Upload to House")).toBeNull());
+    await openUpload();
+    expect(screen.queryByText("Roster.pdf")).toBeNull();
   });
 });
 

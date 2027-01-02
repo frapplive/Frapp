@@ -41,6 +41,7 @@ import {
   FolderImport,
   duplicateReasons,
   folderImportFor,
+  holdsUnsent,
   isIncluded,
   setFolderImport,
   subscribeFolderImport,
@@ -55,6 +56,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { OpeningForm, useLeaveUnopened } from "../shell/opening-form";
 import { useAddress } from "../shell/use-address";
 import { WaitingForLibrary, useDocumentsOpen } from "./resources-open";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
@@ -143,8 +145,9 @@ const keepAll = () => true;
  * again for any that fail.
  *
  * The behaviour is today's, shared through `lib/documents/folder-import*`:
- * the import outlives the pane (`setFolderImport`), so leaving Resources
- * mid-import keeps its uploads and its review. Web only: the phone has no
+ * the import outlives the pane (`setFolderImport`), so a page that takes its
+ * place, or leaving Resources mid-import, keeps its uploads and its review.
+ * Only its X drops a review, and asks first. Web only: the phone has no
  * folder picker. Comparable apps: Google Drive's and Dropbox's folder
  * upload, and Box's and M-Files' review of suggested metadata in sets.
  */
@@ -220,7 +223,7 @@ function DropArea({
     <div className="fr:flex fr:flex-col fr:items-center fr:gap-3 fr:pt-16 fr:text-center">
       <h2 className="fr:m-0 fr:text-display">{W.dropHere}</h2>
       <p className="fr:m-0 fr:text-label fr:text-text-muted">{W.dropLine}</p>
-      <div className="fr:flex fr:gap-2">
+      <div className="fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
         <Button
           label={W.chooseFolder}
           symbol="upFolder"
@@ -338,15 +341,22 @@ function FolderImportForm({
     (it) => it.status === "waiting" || it.status === "finishing",
   ).length;
   const empty = view.rows.length === 0 && view.leftOut.length === 0;
-
-  // Left once it is finished, however it is left: it goes. One uploading stays.
-  const onLeft = useEffectEvent(() => {
-    if (run && view.applied && pending === 0) setFolderImport(chapterId, null);
-  });
-  useEffect(() => () => onLeft(), []);
-  const startOver = () => {
+  const unsent = pending === 0 && holdsUnsent(view);
+  const drop = () => {
     if (run && pending === 0) setFolderImport(chapterId, null);
   };
+
+  // Left once every file is in, however it is left: it goes. One uploading
+  // stays, and so does one with files to try again.
+  const onLeft = useEffectEvent(() => {
+    if (view.applied && !unsent) drop();
+  });
+  useEffect(() => () => onLeft(), []);
+  const leaving = useLeaveFiles({
+    unsent,
+    sending: pending > 0,
+    onDrop: drop,
+  });
 
   const pickFolder = useRef<HTMLInputElement>(null);
   const pickFiles = useRef<HTMLInputElement>(null);
@@ -371,7 +381,15 @@ function FolderImportForm({
   let action = null;
   if (view.applied) {
     action = (
-      <Button label={W.done} variant="main" size="small" onClick={onDone} />
+      <Button
+        label={W.done}
+        variant="main"
+        size="small"
+        onClick={() => {
+          drop();
+          onDone();
+        }}
+      />
     );
   } else if (!empty && run) {
     action = (
@@ -399,7 +417,12 @@ function FolderImportForm({
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
-      <PaneHeader title={W.title} compact action={action} />
+      <PaneHeader
+        title={W.title}
+        compact
+        onLeave={leaving.onLeave}
+        action={action}
+      />
       <PaneBody className="fr:gap-4">
         {empty ? (
           <DropArea
@@ -417,7 +440,7 @@ function FolderImportForm({
             folders={context.folders}
             typeNames={context.typeOptions}
             onAddMore={() => pickFiles.current?.click()}
-            onStartOver={startOver}
+            onStartOver={drop}
             hold={hold}
           />
         ) : null}
@@ -445,6 +468,7 @@ function FolderImportForm({
           }}
         />
       </PaneBody>
+      {leaving.dialog}
     </Pane>
   );
 }

@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hasUnsavedWork } from "@repo/chat-core/unsaved-work";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { openedAlbum } from "@/tests/photo-albums";
 
 const state = vi.hoisted(() => ({
@@ -72,6 +74,7 @@ const pane = () => (
 const draw = () => render(pane());
 
 beforeEach(() => {
+  dropAllKeptDrafts();
   state.run.mockReset().mockResolvedValue({});
   state.pending = false;
   state.album = openedAlbum();
@@ -139,6 +142,61 @@ describe("Add photos (#7694)", () => {
       }),
     );
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("has the picks again after something else took its place, for this album alone", async () => {
+    const first = draw();
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    await pickChannelPhoto("Photo 2 of 2");
+    first.unmount();
+
+    const again = draw();
+    expect(screen.getByText("Draft restored")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add 2 photos" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove one.jpg" }),
+    ).toBeInTheDocument();
+    again.unmount();
+
+    const other = render(
+      <AddPhotosPane
+        albumId="b"
+        albumTitle="Big little reveal"
+        onBack={onBack}
+        onDone={onDone}
+      />,
+    );
+    expect(screen.queryByText("Draft restored")).toBeNull();
+    other.unmount();
+
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it("keeps the picks when the add fails with the pane gone, and none once it lands", async () => {
+    let fail: (error: Error) => void = () => {};
+    state.run.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+    const first = draw();
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
+    first.unmount();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    const again = draw();
+    await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
+    expect(onDone).toHaveBeenCalled();
+    again.unmount();
+    draw();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 
   it("lists the channels by name, a locked one with its lock", async () => {

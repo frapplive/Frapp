@@ -101,8 +101,17 @@ function AccessFrame({
   const { title } = ACCESS_WORDS;
   return (
     <Pane aria-label={of ? `${title} · ${of}` : title}>
-      <PaneHeader title={title} meta={of} stacked compact action={action} />
-      <PaneBody className="fr:gap-4">{children}</PaneBody>
+      <PaneHeader title={title} compact action={action} />
+      <PaneBody className="fr:gap-4">
+        {/* In the page, so it shows at the side too, where the header has
+            room for its title only. */}
+        {of ? (
+          <p className="fr:m-0 fr:text-title fr:text-text fr:wrap-anywhere">
+            {of}
+          </p>
+        ) : null}
+        {children}
+      </PaneBody>
     </Pane>
   );
 }

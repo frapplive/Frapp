@@ -1585,7 +1585,9 @@ describe("Permissions (3C9)", () => {
     render(<PermissionsRecord />);
     // What the page is, and of which folder, can be read on it.
     expect(screen.getByText("Permissions")).toBeInTheDocument();
-    expect(screen.getByText("House")).toBeInTheDocument();
+    // The folder's name is in the page: a narrow header drops what isn't its
+    // title.
+    expect(screen.getByText("House").closest("header")).toBeNull();
     expect(
       screen.getByText("Always sees it: at or above your tier"),
     ).toBeInTheDocument();
@@ -1879,23 +1881,6 @@ describe("Google Drive (3C11)", () => {
       );
     },
   );
-
-  it("sends a Documents officer without Settings to Drive's settings over Resources", async () => {
-    state.data = resources(officerLibrary());
-    state.drive = {
-      available: true,
-      service_account_email: null,
-      picker: null,
-      connection,
-    };
-    render(<ResourcesPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Drive up to date" }),
-    );
-    expect(
-      screen.getByRole("link", { name: "Drive settings" }),
-    ).toHaveAttribute("href", "/documents?panel=drive");
-  });
 
   it("draws Drive's settings at ?panel=drive, only for a manager", () => {
     state.data = resources(officerLibrary());

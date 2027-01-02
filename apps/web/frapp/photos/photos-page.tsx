@@ -26,13 +26,12 @@ import {
 } from "@repo/validation";
 import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { FrappLoading } from "../shell/system-pages";
-import { useAddress } from "../shell/use-address";
+import { useAddress, usePlacePathname } from "../shell/use-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { usePaneFrame } from "../ui/pane-frame";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -96,7 +95,7 @@ function AlbumsPage() {
   const adding = openId !== null && params.get(A.panel) === ADD_PANEL;
   const openAlbum = (id: string) => push({ [A.album]: id, [A.panel]: null });
   // Over another page, the way back is that page, which the shell draws.
-  const over = Boolean(usePaneFrame()?.back);
+  const over = usePlacePathname() !== PLACE_PATHS.photos;
   const toCovers = () => closeTo(PLACE_PATHS.photos);
   const openAdd = () => push({ [A.panel]: ADD_PANEL });
   const closeAdd = () => close([A.panel]);

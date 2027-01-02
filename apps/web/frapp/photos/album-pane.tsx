@@ -366,7 +366,13 @@ export function AlbumPane({
                       ? PHOTOS_COPY.pickCover
                       : PHOTOS_COPY.changeCover,
                 }
-              : { title: title ?? PHOTOS_COPY.title, back, more })}
+              : {
+                  title: title ?? PHOTOS_COPY.title,
+                  // Large over the photos, so it is said once.
+                  titleHidden: album !== undefined || albumQuery.isPending,
+                  back,
+                  more,
+                })}
             action={action}
             className="fr:relative fr:z-sticky"
           />

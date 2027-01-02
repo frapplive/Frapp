@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { countsAsUnsaved } from "@repo/chat-core/unsaved-work";
 import type { StatusSymbolName } from "@repo/validation";
+import { keptKey, onDropAllKeptDrafts } from "./kept-drafts";
 import { useCountsAsUnsaved } from "./unsaved-guard";
+import { useClientScopeIfAny } from "./use-frapp-client";
 
 /**
  * Upload in Resources (cutover 3C6, #7298): a row per file, each saying how
@@ -90,7 +93,9 @@ export const UPLOAD_WORDS = {
         : `Upload ${count.toLocaleString("en-US")} files`,
   done: "Done",
   filedAll: (count: number) =>
-    count === 1 ? "Uploaded 1 file" : `Uploaded ${count.toLocaleString("en-US")} files`,
+    count === 1
+      ? "Uploaded 1 file"
+      : `Uploaded ${count.toLocaleString("en-US")} files`,
   filedSome: (filed: number, refused: number) =>
     `Uploaded ${filed.toLocaleString("en-US")}, ${refused.toLocaleString("en-US")} not uploaded`,
   /** Google Drive file by link (`chapter-docs.md` § Google Drive file by link). */
@@ -106,86 +111,68 @@ export const UPLOAD_WORDS = {
   cantNewVersion: "Couldn't upload the new version",
 } as const;
 
-let nextKey = 0;
+/** A file not up yet, or one that Try again may still send. */
+const isUnsent = (row: UploadRow<unknown>) =>
+  row.state === "refused" ? row.retryable : row.state !== "filed";
 
-/**
- * The queue: add picked files, take one off before it's sent, send them
- * all, and send again what was refused. `sending` is true while any file
- * is on its way.
- */
-export function useResourceUploadQueue<F>(send: SendUpload<F>) {
-  const [rows, setRows] = useState<UploadRow<F>[]>([]);
-  const [sending, setSending] = useState(false);
-  // Every file not up yet, and any that Try again may still send.
-  useCountsAsUnsaved(
-    rows.some((row) => (row.state === "refused" ? row.retryable : row.state !== "filed")),
-  );
-  // The rows as the loop last left them, read between awaits.
-  const latest = useRef(rows);
-  useEffect(() => {
-    latest.current = rows;
-  }, [rows]);
+type QueueState<F> = { rows: readonly UploadRow<F>[]; sending: boolean };
 
-  const patch = (key: string, change: Partial<UploadRow<F>>) =>
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...change } : row)),
-    );
-
-  const add = useCallback((picked: readonly PickedUpload<F>[]) => {
-    setRows((current) => [
-      ...current,
-      ...picked.map(
-        (pick): UploadRow<F> => ({
-          key: `upload-${++nextKey}`,
-          name: pick.name,
-          file: pick.file,
-          state: pick.refusal ? "refused" : "waiting",
-          reason: pick.refusal ?? null,
-          retryable: false,
-        }),
-      ),
-    ]);
-  }, []);
-
-  // Taken off while the queue runs: the loop skips it.
-  const removed = useRef(new Set<string>());
-  const remove = useCallback((key: string) => {
-    removed.current.add(key);
-    setRows((current) => current.filter((row) => row.key !== key || row.state === "sending"));
-  }, []);
-
-  // One run at a time, held in a ref so a second press in the same render
-  // doesn't start a second loop.
-  const running = useRef(false);
-
-  /**
-   * Sends every waiting file, in order; `retry` first marks the refused
-   * rows Try again may send waiting. Answers the line to say once the run
-   * is over ("Uploaded 3 files"), or null when nothing was filed in it.
-   */
-  const start = async (
+type UploadQueue<F> = {
+  now: () => QueueState<F>;
+  follow: (listener: () => void) => () => void;
+  add: (picked: readonly PickedUpload<F>[]) => void;
+  /** Takes a file off, unless it is on its way. */
+  remove: (key: string) => void;
+  /** Takes every file off: what is still waiting is never sent. */
+  clear: () => void;
+  start: (
+    send: SendUpload<F>,
     folder: string | null,
     options?: { retry?: boolean },
-  ): Promise<string | null> => {
-    if (running.current) return null;
-    running.current = true;
-    setSending(true);
+  ) => Promise<string | null>;
+};
+
+let nextKey = 0;
+
+/** A queue that goes on sending when the screen that started it is gone. */
+function makeUploadQueue<F>(): UploadQueue<F> {
+  let state: QueueState<F> = { rows: [], sending: false };
+  const listeners = new Set<() => void>();
+  const set = (change: Partial<QueueState<F>>) => {
+    state = { ...state, ...change };
+    listeners.forEach((listener) => listener());
+  };
+  const patch = (key: string, change: Partial<UploadRow<F>>) =>
+    set({
+      rows: state.rows.map((row) =>
+        row.key === key ? { ...row, ...change } : row,
+      ),
+    });
+
+  const start: UploadQueue<F>["start"] = async (send, folder, options) => {
+    if (state.sending) return null;
+    set({
+      sending: true,
+      rows: options?.retry
+        ? state.rows.map((row) =>
+            row.state === "refused" && row.retryable
+              ? { ...row, state: "waiting", reason: null }
+              : row,
+          )
+        : state.rows,
+    });
     let filed = 0;
     let refused = 0;
     try {
-      let rows = latest.current;
-      if (options?.retry) {
-        rows = rows.map((row) =>
-          row.state === "refused" && row.retryable
-            ? { ...row, state: "waiting" as const, reason: null }
-            : row,
-        );
-        latest.current = rows;
-        setRows(rows);
-      }
-      for (const row of rows) {
-        if (row.state !== "waiting" || removed.current.has(row.key)) continue;
-        patch(row.key, { state: "sending" });
+      // A file added from here on waits for the next press. One taken off
+      // meanwhile is no longer among the rows when its turn comes.
+      const turns = state.rows
+        .filter((row) => row.state === "waiting")
+        .map((row) => row.key);
+      for (const key of turns) {
+        const row = state.rows.find((each) => each.key === key);
+        if (!row) continue;
+        patch(key, { state: "sending" });
         let answer: Awaited<ReturnType<SendUpload<F>>>;
         try {
           answer = await send(row.file, folder);
@@ -194,20 +181,24 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
         }
         if (answer === null) {
           filed += 1;
-          patch(row.key, { state: "filed", reason: null });
+          patch(key, { state: "filed", reason: null });
         } else {
           refused += 1;
           patch(
-            row.key,
+            key,
             typeof answer === "string"
               ? { state: "refused", reason: answer, retryable: true }
-              : { state: "refused", reason: answer.reason, file: answer.file, retryable: true },
+              : {
+                  state: "refused",
+                  reason: answer.reason,
+                  file: answer.file,
+                  retryable: true,
+                },
           );
         }
       }
     } finally {
-      running.current = false;
-      setSending(false);
+      set({ sending: false });
     }
     if (filed === 0) return null;
     return refused > 0
@@ -215,12 +206,103 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
       : UPLOAD_WORDS.filedAll(filed);
   };
 
-  return { rows, sending, add, remove, start, summary: uploadSummary(rows) };
+  return {
+    now: () => state,
+    follow: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    add: (picked) =>
+      set({
+        rows: [
+          ...state.rows,
+          ...picked.map((pick): UploadRow<F> => ({
+            key: `upload-${++nextKey}`,
+            name: pick.name,
+            file: pick.file,
+            state: pick.refusal ? "refused" : "waiting",
+            reason: pick.refusal ?? null,
+            retryable: false,
+          })),
+        ],
+      }),
+    remove: (key) =>
+      set({
+        rows: state.rows.filter(
+          (row) => row.key !== key || row.state === "sending",
+        ),
+      }),
+    clear: () => set({ rows: [] }),
+    start,
+  };
+}
+
+/**
+ * The queues of an app that keeps them: what was picked, and how far it got,
+ * is there again when the member comes back to where they picked it. In
+ * memory, as no storage can hold a picked file.
+ */
+const keptQueues = new Map<string, UploadQueue<unknown>>();
+countsAsUnsaved(() =>
+  [...keptQueues.values()].some((queue) => queue.now().rows.some(isUnsent)),
+);
+onDropAllKeptDrafts(() => {
+  keptQueues.forEach((queue) => queue.clear());
+  keptQueues.clear();
+});
+
+function keptQueue<F>(key: string): UploadQueue<F> {
+  const queue = keptQueues.get(key) ?? makeUploadQueue<unknown>();
+  keptQueues.set(key, queue);
+  // A key is one form's, which only ever puts its own kind of file in.
+  return queue as unknown as UploadQueue<F>;
+}
+
+/**
+ * The queue: add picked files, take one off before it's sent, send them
+ * all, and send again what was refused. `sending` is true while any file
+ * is on its way.
+ *
+ * `start` sends every waiting file, in order; `retry` first marks the refused
+ * rows Try again may send waiting. It answers the line to say once the run
+ * is over ("Uploaded 3 files"), or null when nothing was filed in it.
+ *
+ * `keep` names the place the files are picked for, and keeps the queue when
+ * the form goes: web's, whose pane something else can take. Left out, the
+ * queue goes with its screen.
+ */
+export function useResourceUploadQueue<F>(send: SendUpload<F>, keep?: string) {
+  const { userId, chapterId } = useClientScopeIfAny();
+  const [own] = useState(makeUploadQueue<F>);
+  const queue =
+    keep === undefined
+      ? own
+      : keptQueue<F>(keptKey(userId, chapterId, `upload:${keep}`));
+  const { rows, sending } = useSyncExternalStore(
+    queue.follow,
+    queue.now,
+    queue.now,
+  );
+  const unsent = rows.some(isUnsent);
+  useCountsAsUnsaved(unsent);
+  return {
+    rows,
+    sending,
+    /** Files that would be lost if the queue were cleared now. */
+    unsent,
+    add: queue.add,
+    remove: queue.remove,
+    clear: queue.clear,
+    start: (folder: string | null, options?: { retry?: boolean }) =>
+      queue.start(send, folder, options),
+    summary: uploadSummary(rows),
+  };
 }
 
 /** How the queue stands, for its main button and the line once it's done. */
 export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
-  const count = (state: UploadRowState) => rows.filter((row) => row.state === state).length;
+  const count = (state: UploadRowState) =>
+    rows.filter((row) => row.state === state).length;
   const waiting = count("waiting");
   const filed = count("filed");
   const refused = count("refused");
@@ -232,7 +314,8 @@ export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
     filed,
     refused,
     /** Refused rows Try again would send. */
-    retryable: rows.filter((row) => row.state === "refused" && row.retryable).length,
+    retryable: rows.filter((row) => row.state === "refused" && row.retryable)
+      .length,
     finished,
     /** The main button's words, and why it can't be pressed yet. */
     button: finished ? UPLOAD_WORDS.done : UPLOAD_WORDS.send(waiting + sending),

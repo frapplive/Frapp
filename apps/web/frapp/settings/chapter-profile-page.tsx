@@ -47,7 +47,7 @@ import { SavedOnPlate } from "./saved-field";
 import { BackgroundView, MarkView } from "./chapter-profile-look";
 import { ProfilePlate } from "./profile-plate";
 import { TwoColumns } from "../ui/two-columns";
-import { useLevels } from "./use-levels";
+import { useLevels, useWayBack } from "./use-levels";
 import { SkeletonSection } from "./skeleton-section";
 
 /**
@@ -208,14 +208,15 @@ function Subpage({
   onBack: () => void;
   children: ReactNode;
 }) {
+  const back = useWayBack({ to: backTo, onBack });
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton
-          label={backTo}
+          label={back.to}
           symbol="back"
           track="chapter-profile-page: back to"
-          onClick={onBack}
+          onClick={back.onBack}
         />
       </div>
       <SectionHeader title={CHAPTER_PROFILE_VIEW_TITLES[view]} />

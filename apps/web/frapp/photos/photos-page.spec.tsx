@@ -22,6 +22,8 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { setAddress } from "@/tests/address-search-params";
+import { Pane } from "../ui/pane";
+import { PaneHeader } from "../ui/pane-header";
 import { albumPhoto, listedAlbum, openedAlbum } from "@/tests/photo-albums";
 
 const state = vi.hoisted(() => ({
@@ -111,7 +113,10 @@ function renderPage() {
     at: window.location.pathname + window.location.search,
     draw: ({ address }) =>
       address.startsWith("/chat") ? (
-        <Link href="/photos?album=a">See the album</Link>
+        <Pane>
+          <PaneHeader title="Chat" />
+          <Link href="/photos?album=a">See the album</Link>
+        </Pane>
       ) : (
         <PhotosPage />
       ),
@@ -734,6 +739,36 @@ describe("where an album stands", () => {
         over: null,
       }),
     );
+  });
+
+  it("has no arrow to Photos at the side of a page it was opened over, only its X", async () => {
+    setAddress("/chat?channel=c1");
+    renderPage();
+    await userEvent.click(screen.getByRole("link", { name: "See the album" }));
+    await screen.findByRole("button", { name: "Back to Chat" });
+    await press("Expand Chat");
+    await waitFor(() =>
+      expect(
+        spotOf(screen.queryByRole("heading", { name: "Spring formal" })),
+      ).toBe("side"),
+    );
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+    await press("Close Spring formal");
+    await waitFor(() =>
+      expect(shown()).toMatchObject({
+        address: "/chat?channel=c1",
+        over: null,
+      }),
+    );
+  });
+
+  it("says its name once, large over its photos", async () => {
+    setAddress("/chat?channel=c1");
+    renderPage();
+    await userEvent.click(screen.getByRole("link", { name: "See the album" }));
+    // The page's heading is for a screen reader; the one drawn is the cover's.
+    expect(await title("Spring formal")).toHaveClass("fr:sr-only");
+    expect(screen.getAllByText("Spring formal")).toHaveLength(2);
   });
 
   it("goes back to the chat once it is deleted there", async () => {

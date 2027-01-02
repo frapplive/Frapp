@@ -49,6 +49,7 @@ import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { LitWords } from "@repo/ui/web/lit";
+import { partsOf } from "../shell/opens-as";
 import { PageBoundary } from "../shell/page-boundary";
 import { warmQuietly } from "../shell/page-code";
 import { useAddress } from "../shell/use-address";
@@ -70,10 +71,13 @@ import { PageLock } from "./page-lock";
 import { BUILT_PAGE_VIEWS, settingsPageCode } from "./settings-page-views";
 import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
+import { OpenedFromContext } from "./use-levels";
 import {
+  PageMovesContext,
   usePathname,
   useRouter,
   useSearchParams,
+  type PageMoves,
 } from "@repo/ui/web/page-move";
 
 /**
@@ -143,6 +147,22 @@ function openedPage(
   // The chapter's door for someone with no Chapter page lands on their own.
   return inArea[0] ?? pages[0];
 }
+
+/** Where the window is: a page, or what it opens inside itself. */
+const placeKey = (to: {
+  area: SettingsArea;
+  slug?: string;
+  view?: SettingsPageView;
+  item?: string;
+}) => [to.area, to.slug, to.view, to.item].join("|");
+
+/** The last place one page of the window opened from another. */
+type OpenedFrom = {
+  at: string;
+  /** The address it was opened from, and what its arrow back says. */
+  from: string;
+  to: string;
+};
 
 export function SettingsWindow(props: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
@@ -229,21 +249,48 @@ export function SettingsWindow(props: {
   // names (`ScrollToSetting`) after it.
   const column = useRef<HTMLElement>(null);
   const shown = page?.id;
-  // A view the page opens (a role, a person's hours) starts at its top too,
-  // and going back finds what it was opened over where it was left: the
-  // places from the page down to the one shown.
-  const at = view ? `${view}:${item ?? ""}` : "";
+  // What a page opens (a role, a person's hours, what a line of Logs is
+  // about) starts at its top too, and going back finds what it was opened
+  // over where it was left: the places from the page the list opened down to
+  // the one shown.
+  const at = placeKey({ area, slug, view, item });
   const places = useRef<{ at: string; top: number }[]>([]);
   useLayoutEffect(() => {
     places.current = [];
-  }, [shown, opening]);
+  }, [opening]);
   useLayoutEffect(() => {
     const under = places.current.findIndex((place) => place.at === at);
     if (under === -1) places.current.push({ at, top: 0 });
     else places.current.length = under + 1;
     column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
   }, [shown, opening, at]);
-  const { leave: close } = useAddress();
+  const { leave: close, now, lastAt, closeTo } = useAddress();
+  // A page opened from inside another one has an arrow back to that one. The
+  // list and a search open pages of their own, and take no one back.
+  const [opened, setOpened] = useState<OpenedFrom | null>(null);
+  const moves = useContext(PageMovesContext);
+  const from = page?.title;
+  const pageMoves = useMemo<PageMoves | null>(
+    () =>
+      moves && {
+        ...moves,
+        go: (href, mode, to) => {
+          const next = partsOf(href);
+          const place = settingsAddress(next.pathname, next.query);
+          if (from && place && next.pathname !== partsOf(now()).pathname) {
+            setOpened({ at: placeKey(place), from: now(), to: from });
+          }
+          return moves.go(href, mode, to);
+        },
+      },
+    [moves, from, now],
+  );
+  const wayBack =
+    opened && opened.at === at && lastAt(() => true) === opened.from
+      ? { to: opened.to, onBack: () => closeTo(opened.from) }
+      : null;
+  // A page inside one draws its own arrow (`useWayBack`).
+  const pageBack = view ? null : wayBack;
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, list.context) : null),
     [typed, list.context],
@@ -291,6 +338,7 @@ export function SettingsWindow(props: {
         // A match on the page already open would otherwise leave its
         // results up: the address doesn't change.
         setTyped("");
+        setOpened(null);
         router.push(href);
       }}
     />
@@ -371,6 +419,7 @@ export function SettingsWindow(props: {
                       onOpen={(next) => {
                         setTyped("");
                         setOpening((count) => count + 1);
+                        setOpened(null);
                         router.push(settingsPagePath(next));
                       }}
                     />
@@ -393,13 +442,13 @@ export function SettingsWindow(props: {
                 className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
               >
                 <div className="fr:flex fr:shrink-0 fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
-                  {oneColumn ? (
+                  {oneColumn || pageBack ? (
                     <IconButton
                       symbol="back"
                       ref={arrow}
-                      label={backLabel(SHELL_WORDS.settings)}
+                      label={backLabel(pageBack?.to ?? SHELL_WORDS.settings)}
                       word={CONTROL_WORDS.back}
-                      onClick={backToList}
+                      onClick={pageBack?.onBack ?? backToList}
                     />
                   ) : null}
                   <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
@@ -420,13 +469,17 @@ export function SettingsWindow(props: {
                         inPage
                         waiting={<PageLoading />}
                       >
-                        <OpenPage
-                          key={opening}
-                          page={page}
-                          context={context}
-                          view={view}
-                          item={item}
-                        />
+                        <PageMovesContext value={pageMoves}>
+                          <OpenedFromContext value={view ? wayBack : null}>
+                            <OpenPage
+                              key={opening}
+                              page={page}
+                              context={context}
+                              view={view}
+                              item={item}
+                            />
+                          </OpenedFromContext>
+                        </PageMovesContext>
                       </PageBoundary>
                     ) : (
                       <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />

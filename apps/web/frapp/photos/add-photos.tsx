@@ -14,6 +14,11 @@ import {
   type ChannelPhoto,
 } from "@repo/hooks";
 import { albumAudience } from "@repo/hooks/album-audience";
+import {
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "@repo/hooks/kept-drafts";
 import { useCountsAsUnsaved } from "@repo/hooks/unsaved-guard";
 import {
   describeLoadFailure,
@@ -50,6 +55,8 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "@repo/ui/web/audience-line";
 import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { PhotoSquare } from "@repo/ui/web/photo-square";
+import { DraftRestored } from "@repo/ui/web/unsaved-guard";
+import { useLeaveFiles } from "../ui/use-leave-files";
 import {
   AddPhotoSquare,
   AlbumImage,
@@ -69,8 +76,16 @@ const SOURCES = [
   { value: "channel", label: PHOTOS_COPY.fromChannel },
 ] as const satisfies readonly { value: Source; label: string }[];
 
-/** A picked file, with a local URL to draw it by until it is sent. */
-type LocalUpload = PickedUpload & { key: string; previewUrl: string };
+type LocalUpload = PickedUpload & { key: string };
+
+/** What was picked for an album, kept until it is added. */
+type AlbumPicks = {
+  uploads: LocalUpload[];
+  /** Each picked channel photo, with the channel it was picked from. */
+  picks: ReadonlyMap<string, string>;
+};
+
+const NO_PICKS: AlbumPicks = { uploads: [], picks: new Map() };
 
 let uploadKeys = 0;
 
@@ -86,6 +101,9 @@ let uploadKeys = 0;
  * header's one button adds them all, naming how many ("Add 12 photos"), up to
  * `ALBUM_ADD_MAX`. With photos from a locked channel, one line says who will
  * see them (`albumAudience`).
+ *
+ * Left before they are added, the picks are kept for this album while the app
+ * is open, as a form's draft is; only the X lets them go, and asks first.
  *
  * While it sends, the picks dim in place and the button reads Uploading; a
  * refusal is said in the error toast and the picks stay to try again.
@@ -104,11 +122,15 @@ export function AddPhotosPane({
   onDone: () => void;
 }) {
   const [source, setSource] = useState<Source>("upload");
-  const [uploads, setUploads] = useState<LocalUpload[]>([]);
-  // Each picked channel photo, with the channel it was picked from.
-  const [picks, setPicks] = useState<ReadonlyMap<string, string>>(
-    () => new Map(),
-  );
+  const form = `album-photos:${albumId}`;
+  const keys = useKeptDraftKeys();
+  const [opening] = useState(() => readKeptDraft<AlbumPicks>(keys.draft(form)));
+  const [picked, setPicked] = useState(opening ?? NO_PICKS);
+  const { uploads, picks } = picked;
+  const kept = useKeptFormDraft(form, true, picked, {
+    signature: [...uploads.map((upload) => upload.key), ...picks.keys()].join(),
+    restoredAtMount: opening !== undefined,
+  });
   const [channelId, setChannelId] = useState<string | null>(null);
   const channels = useAlbumSourceChannels({
     enabled: source === "channel" || picks.size > 0,
@@ -126,17 +148,15 @@ export function AddPhotosPane({
     showing: source === "channel" ? channelId : null,
   });
 
-  // Each local URL is let go when its photo is, and all of them on close.
-  const live = useRef(uploads);
-  useEffect(() => {
-    live.current = uploads;
-  }, [uploads]);
-  useEffect(
-    () => () => {
-      for (const upload of live.current) URL.revokeObjectURL(upload.previewUrl);
-    },
-    [],
-  );
+  const drop = () => {
+    setPicked(NO_PICKS);
+    kept.discard();
+  };
+  const leaving = useLeaveFiles({
+    unsent: count > 0 && !busy,
+    sending: busy,
+    onDrop: drop,
+  });
 
   // Said by hand, not kept in state: the same refusal twice is said twice.
   const refuse = (line: string) => errorToast({ line, track: PICK_REFUSED });
@@ -162,10 +182,11 @@ export function AddPhotosPane({
         key: `upload-${(uploadKeys += 1)}`,
         file,
         contentType: inspected.contentType,
-        previewUrl: URL.createObjectURL(file),
       });
     }
-    if (accepted.length > 0) setUploads((current) => [...current, ...accepted]);
+    if (accepted.length > 0) {
+      setPicked((now) => ({ ...now, uploads: [...now.uploads, ...accepted] }));
+    }
     if (over) refuse(PHOTOS_COPY.tooMany);
     else if (skipped) refuse(PHOTOS_COPY.skipped);
     else clearFailure(PICK_REFUSED);
@@ -173,13 +194,10 @@ export function AddPhotosPane({
 
   function removeUpload(key: string) {
     if (busy) return;
-    setUploads((current) =>
-      current.filter((upload) => {
-        if (upload.key !== key) return true;
-        URL.revokeObjectURL(upload.previewUrl);
-        return false;
-      }),
-    );
+    setPicked((now) => ({
+      ...now,
+      uploads: now.uploads.filter((upload) => upload.key !== key),
+    }));
   }
 
   function togglePick(photo: ChannelPhoto, from: string) {
@@ -190,17 +208,18 @@ export function AddPhotosPane({
       return;
     }
     clearFailure(PICK_REFUSED);
-    setPicks((current) => {
-      const next = new Map(current);
+    setPicked((now) => {
+      const next = new Map(now.picks);
       if (next.has(photo.attachment_id)) next.delete(photo.attachment_id);
       else next.set(photo.attachment_id, from);
-      return next;
+      return { ...now, picks: next };
     });
   }
 
   async function commit() {
     if (count === 0 || busy) return;
     setFailure(null);
+    kept.hold();
     try {
       await adder.run({
         albumId,
@@ -208,8 +227,10 @@ export function AddPhotosPane({
         chatAttachmentIds: [...picks.keys()],
         limitedToChannelId: audience.limitedToChannelId,
       });
+      kept.drop();
       onDone();
     } catch (error) {
+      kept.release();
       setFailure(
         actionFailure(
           error,
@@ -230,6 +251,7 @@ export function AddPhotosPane({
       <PaneHeader
         title={PHOTOS_COPY.addPhotos}
         back={{ to: albumTitle, onBack }}
+        onLeave={leaving.onLeave}
         action={
           <Button
             label={busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
@@ -257,6 +279,9 @@ export function AddPhotosPane({
         <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
           {PHOTOS_COPY.addPhotos}
         </p>
+        {kept.restored && count > 0 && !busy ? (
+          <DraftRestored onDiscard={drop} />
+        ) : null}
         <div className="fr:flex fr:self-start">
           <Choice
             label={PHOTOS_COPY.addPhotos}
@@ -292,6 +317,7 @@ export function AddPhotosPane({
           )}
         </div>
       </PaneBody>
+      {leaving.dialog}
     </Pane>
   );
 }
@@ -334,9 +360,7 @@ function UploadPicks({
       </li>
       {uploads.map((upload) => (
         <li key={upload.key}>
-          <PhotoSquare
-            picture={<AlbumImage photo={{ url: upload.previewUrl }} />}
-          >
+          <PhotoSquare picture={<LocalPicture file={upload.file} />}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
                 symbol="close"
@@ -352,6 +376,18 @@ function UploadPicks({
       ))}
     </ul>
   );
+}
+
+/** A picked photo drawn from this device, its local address freed with it. */
+function LocalPicture({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const made = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- made and freed together
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [file]);
+  return url ? <AlbumImage photo={{ url }} /> : null;
 }
 
 /** Channel: the channel, then its photos to press, a page at a time. */

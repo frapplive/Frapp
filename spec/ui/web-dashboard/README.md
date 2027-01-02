@@ -66,7 +66,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 - The card is read by `users.id`, so chat can open it with only a sender or mention id.
 
 ### Profile
-- It stands at the side of the page you are on. Points, Hours, one of your entries and each form stay in its pane, each with an arrow back.
+- It stands at the side of the page you are on. Points, Hours, one of your entries and each form stay in its pane, each with an arrow back to the one it was opened from. Opened straight from another page, Points and Hours go back there.
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 
 ### Council and school links
@@ -88,6 +88,7 @@ Who sees the page, and what the phone shows: [`settings/README.md` § Plan and b
 - The list of pages is drawn at once, from the grants this browser last had, and the live ones correct it. Nothing waits to learn whether the server has AI: its pages are listed until the answer says there is none. A page opens only by the live grants.
 - The page that is opened loads first. The code of the others comes while the app is idle, or as the pointer rests on a row.
 - In a window too narrow for the list and a page side by side, Settings shows one of them: the list at its own address, a page at the page's, with an arrow back to the list. A link straight to a page opens that page.
+- A page opened from another page of Settings, as from a line of Logs, has an arrow back to it, which finds it as it was left.
 - With the room, a page's groups stand in two columns that fill the window, and hold their places while they load. In one column they keep the order they are read in, Permissions last on a feature's page.
 - View as a role is for looking only. The API still answers as the officer, so pages show the officer's data; the client refuses every write but the app's own bookkeeping (`BOOKKEEPING_WRITES`, shared with the phone), and Ask, Do and Catch me up are off because each starts with a request the preview would refuse. It lives in memory only.
 - Rank controls are disabled with their reason from shared code the phone also reads, but the API stays the authority.
@@ -166,6 +167,7 @@ Going back to a page finds it as it was left: its view, month, filters, search, 
 - **The page under what is open is never left,** so closing shows it exactly as it was, typing included. One under several that were opened on top of it is drawn again from what it kept.
 - **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the place, never what was read over it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
+- **Files that were picked are kept too,** for the folder or album they were picked for, until they are sent or discarded.
 - **Kept in memory, for this tab.** A reload keeps only the address and what was under it. Signing out, another account or another chapter drops all of it.
 
 A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen` (a record's `PaneBody` needs none: it opens at its top, and where it was left once gone back to); where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).

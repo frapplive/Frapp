@@ -28,6 +28,7 @@ import {
 } from "@repo/hooks/profile-records";
 import { formatPhone } from "@repo/formatting";
 import { FigureBars, Figures } from "@repo/ui/web/figures";
+import { addressWith } from "@/lib/address/address";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
@@ -38,6 +39,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { useSearchParams } from "@repo/ui/web/page-move";
+import { placeBefore } from "../shell/screen-history";
 import { useAddress } from "../shell/use-address";
 import { useChapterDirectory } from "../directory/use-chapter-directory";
 import { useOwnStatus } from "../shell/own-status";
@@ -58,6 +60,9 @@ import { FactBars, FactRow, Facts } from "@repo/ui/web/fact";
 
 const P = WEB_ADDRESS_PARAMS.profile;
 
+/** The arrow of a level of the Profile, to the one it was opened from. */
+type LevelBack = { to: string; onBack: () => void };
+
 /**
  * Your own Profile (#9149), at the side of whatever page is open.
  *
@@ -73,7 +78,8 @@ const P = WEB_ADDRESS_PARAMS.profile;
  *
  * A number opens its page in this same pane with an arrow back (3D6, #7438;
  * 3D7, #7439), and one of your service entries opens over the page it was
- * pressed on. The address names both (`?open=`, `&entry=`), so Back, a reload
+ * pressed on. Opened from another page (a notice, a source), a page or an
+ * entry goes back to that page. The address names both (`?open=`, `&entry=`), so Back, a reload
  * and the bell's notices land on them. A page the chapter turned off shows
  * your Profile.
  */
@@ -155,6 +161,16 @@ export function ProfilePage() {
 
   // Points and Hours are pages of their own, opened from the numbers,
   // with a back arrow to your Profile (Paul, 2026-12-14), not tabs.
+  // So is an entry of them, from its list. One opened straight from another
+  // page has the shell's arrow, back to that page; a link from outside was
+  // pressed on no page, and goes up.
+  const levelBack = (to: string, part: string): LevelBack | undefined => {
+    const above = addressWith(address.now(), { [part]: null });
+    return address.lastAt((was) => was === above) !== undefined ||
+      placeBefore() === undefined
+      ? { to, onBack: () => address.close([part]) }
+      : undefined;
+  };
   if (shownTab !== "about") {
     const title = shownTab === "points" ? pointsTitle(words) : WORDS.hours;
     const entryId = hoursOn ? params.get(P.entry) : null;
@@ -164,7 +180,8 @@ export function ProfilePage() {
           key={entryId}
           id={entryId}
           userId={profile.id}
-          back={{ to: title, onBack: () => address.close([P.entry]) }}
+          back={levelBack(title, P.entry)}
+          onGone={() => address.finish()}
         />
       );
     }
@@ -173,10 +190,7 @@ export function ProfilePage() {
         <PaneHeader
           title={title}
           compact
-          back={{
-            to: WORDS.title,
-            onBack: () => address.close([P.open]),
-          }}
+          back={levelBack(WORDS.title, P.open)}
         />
         <PaneBody>
           {shownTab === "points" ? (
@@ -343,15 +357,22 @@ function OwnServiceEntry({
   id,
   userId,
   back,
+  onGone,
 }: {
   id: string;
   userId: string;
-  back: { to: string; onBack: () => void };
+  back: LevelBack | undefined;
+  /** Withdrawn, with no list to go back to. */
+  onGone: () => void;
 }) {
   const read = useServiceEntries(userId);
   const entry = serviceEntries(read.data).find((each) => each.id === id);
   return entry ? (
-    <ServiceEntryPane entry={entry} back={back} />
+    <ServiceEntryPane
+      entry={entry}
+      back={back}
+      onWithdrawn={back?.onBack ?? onGone}
+    />
   ) : (
     <Pane>
       <PaneHeader

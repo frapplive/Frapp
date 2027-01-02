@@ -337,13 +337,15 @@ function useEntryActions(
 export function ServiceEntryPane({
   entry,
   back,
+  onWithdrawn,
 }: {
   entry: ServiceEntryModel;
-  /** To the page of your Profile it was opened from. */
-  back: { to: string; onBack: () => void };
+  /** To the page of your Profile it was opened from, if it was from one. */
+  back: { to: string; onBack: () => void } | undefined;
+  onWithdrawn: () => void;
 }) {
   const faces = useMemberDisplayNames();
-  const actions = useEntryActions(entry, back.onBack);
+  const actions = useEntryActions(entry, onWithdrawn);
   const mayLog = useMayLogHours();
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
