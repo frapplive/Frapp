@@ -14,7 +14,6 @@ import {
 import type { IChapterDriveAccessRepository } from '#domain/repositories/chapter-drive-access.repository.interface';
 import type { IChapterDriveRepository } from '#domain/repositories/chapter-drive.repository.interface';
 import type { IContactEmailRepository } from '#domain/repositories/contact-email.repository.interface';
-import type { IRoleEmailRepository } from '#domain/repositories/role-email.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import {
   createAuditLogServiceMock,
@@ -109,7 +108,7 @@ describe('RoleEmailService', () => {
           kept.delete(roleId);
           return email;
         },
-      } as unknown as IRoleEmailRepository,
+      },
       {
         findByChapter: async () => tieredChapterRoles(),
       } as unknown as IRoleRepository,
