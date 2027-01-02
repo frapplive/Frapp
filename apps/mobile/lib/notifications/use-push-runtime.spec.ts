@@ -46,6 +46,7 @@ const mockState = vi.hoisted(() => ({
       options?: { onRefused?: () => void },
     ) => Promise<boolean>
   >(async () => true),
+  confirmDrop: vi.fn(async () => true),
   /** What a parent's effect last pointed `x-chapter-id` at (FrappProvider). */
   headerChapterId: null as string | null,
   pathname: "/",
@@ -84,6 +85,10 @@ vi.mock("../auth-session", () => ({
 
 vi.mock("../select-chapter", () => ({
   useSelectChapter: () => mockState.selectChapter,
+}));
+
+vi.mock("@/lib/backwork/session", () => ({
+  confirmDropUploads: mockState.confirmDrop,
 }));
 
 vi.mock("../use-is-api-authenticated", () => ({
@@ -619,6 +624,22 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     await waitFor(() =>
       expect(mockState.selectChapter).toHaveBeenCalledTimes(1),
     );
+    expect(mockState.markRead).not.toHaveBeenCalled();
+  });
+
+  it("leaves them where they are when they keep an upload the switch would drop", async () => {
+    mockState.confirmDrop.mockResolvedValueOnce(false);
+    mockState.launchResponse = tap("chap-x");
+    const { rerender } = renderHook(() => usePushRuntime());
+
+    await waitFor(() =>
+      expect(mockState.confirmDrop).toHaveBeenCalledWith("switch"),
+    );
+    rerender();
+    await act(async () => undefined);
+    expect(mockState.confirmDrop).toHaveBeenCalledTimes(1);
+    expect(mockState.selectChapter).not.toHaveBeenCalled();
+    expect(mockState.router.push).not.toHaveBeenCalled();
     expect(mockState.markRead).not.toHaveBeenCalled();
   });
 

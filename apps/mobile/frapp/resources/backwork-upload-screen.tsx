@@ -251,9 +251,7 @@ function UploadList({
           pills={upload.shared(view.order)}
         />
       )}
-      {view.total > 0 ? (
-        <SortButton sorting={state.sorting} onSort={() => batch.sortAgain()} />
-      ) : null}
+      {upload.canSort ? <SortButton onSort={() => batch.sortAgain()} /> : null}
       {view.check.length > 0 ? section(W.checkThese, view.check, true) : null}
       {view.groups.map((group) => (
         <Fragment key={group.key}>
@@ -306,15 +304,8 @@ function SharedBlock({
 }
 
 /** Where Frapp Intelligence hasn't sorted them: it waits for a yes, or failed. */
-function SortButton({
-  sorting,
-  onSort,
-}: {
-  sorting: Upload["state"]["sorting"];
-  onSort: () => void;
-}) {
+function SortButton({ onSort }: { onSort: () => void }) {
   const { ensureConsent, consentSheet } = useMeetGate();
-  if (sorting !== "ask" && sorting !== "failed") return null;
   return (
     <AtInset>
       <Button

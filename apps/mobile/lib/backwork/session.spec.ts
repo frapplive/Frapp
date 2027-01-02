@@ -163,7 +163,7 @@ describe("the phone's one Backwork upload", () => {
     await expect(confirmDropUploads("sign-out")).resolves.toBe(false);
     expect(state.ask).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: "1 file isn't uploaded yet.",
+        body: "1 backwork file isn't uploaded yet. Signing out drops it.",
         confirmLabel: "Sign out",
       }),
     );

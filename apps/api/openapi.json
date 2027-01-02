@@ -49299,6 +49299,13 @@
                 "$ref": "#/components/schemas/BackworkFieldsDto"
               }
             ]
+          },
+          "pages_checked": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published."
           }
         },
         "required": [

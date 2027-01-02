@@ -2,7 +2,12 @@ import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import { throwIfAborted } from "@repo/api-sdk/abort";
-import type { BackworkDevice, BackworkFile } from "@repo/hooks/backwork-batch";
+import {
+  hasBackworkPages,
+  isBackworkPhoto,
+  type BackworkDevice,
+  type BackworkFile,
+} from "@repo/hooks/backwork-batch";
 import { MemberFacingError, canRetryUpload } from "@repo/hooks/error-copy";
 import { recordUpload } from "@repo/hooks/upload-record";
 import type { PageSize } from "@repo/redact/page-asks";
@@ -44,12 +49,6 @@ const REST_MS = 60_000;
 
 const CANT_OPEN =
   "This PDF couldn't be opened. It may be damaged or password-protected.";
-
-const isPhoto = ({ contentType }: BackworkFile) =>
-  contentType.startsWith("image/");
-/** Its pages can be drawn here, so names can be covered on them. */
-export const hasPages = (file: BackworkFile) =>
-  file.contentType === "application/pdf" || isPhoto(file);
 
 /** Whether this build can read a file at all (`lib/webview.ts`). */
 const canReadBackwork = (): boolean =>
@@ -187,7 +186,10 @@ export function phoneBackworkDevice({
     work(async (on) => {
       const held = shelf.get(file.key) ?? {
         sizes: sendBytes(on, file).then(() =>
-          reader.ask(on, "open", { file: file.key, photo: isPhoto(file) }),
+          reader.ask(on, "open", {
+            file: file.key,
+            photo: isBackworkPhoto(file),
+          }),
         ),
         uses: 0,
       };
@@ -221,7 +223,7 @@ export function phoneBackworkDevice({
       const names = await roster();
       const hash = await hashOf(await local(file));
       const sorted = { names, path: file.path, maxWords };
-      if (hasPages(file)) {
+      if (hasBackworkPages(file)) {
         try {
           const read = await withPages(
             file,
@@ -232,7 +234,7 @@ export function phoneBackworkDevice({
           return { hash, ...read };
         } catch (error) {
           if (!(error instanceof CantOpenError)) throw error;
-          if (!isPhoto(file)) throw new MemberFacingError(CANT_OPEN);
+          if (!isBackworkPhoto(file)) throw new MemberFacingError(CANT_OPEN);
           // A photo the page can't draw goes up as it is.
         }
       }

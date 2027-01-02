@@ -471,8 +471,17 @@ describe("a folder of files", () => {
     await waitFor(() => list());
     await userEvent.click(screen.getByLabelText("Select all Exams"));
     await userEvent.click(screen.getByLabelText("Select Exam 3"));
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    const remove = async (answer: string) => {
+      await userEvent.click(screen.getByRole("button", { name: "More" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+      const asked = screen.getByRole("dialog", { name: "Remove 2 files?" });
+      await userEvent.click(
+        within(asked).getByRole("button", { name: answer }),
+      );
+    };
+    await remove("Cancel");
+    expect(calls.remove).not.toHaveBeenCalled();
+    await remove("Remove");
     expect(list()).toHaveAccessibleName("2 files");
     expect(calls.remove).toHaveBeenCalledTimes(2);
   });

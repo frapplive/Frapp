@@ -328,6 +328,15 @@ export class EditBackworkDraftDto {
   @ValidateNested()
   @Type(() => BackworkFieldsDto)
   fields: BackworkFieldsDto;
+
+  @ApiPropertyOptional({
+    enum: [false],
+    description:
+      'False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.',
+  })
+  @IsOptional()
+  @IsIn([false])
+  pages_checked?: false;
 }
 
 export class EditBackworkDraftsDto {

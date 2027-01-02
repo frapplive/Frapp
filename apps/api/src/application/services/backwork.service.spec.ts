@@ -1748,6 +1748,21 @@ describe('BackworkService', () => {
         'user-1',
         { set: { title: 'Exam 2' }, clear: ['year'] },
       );
+
+      // One that turns out to need a look can't be published until it has one.
+      await service.editDrafts('ch-1', 'user-1', [
+        {
+          id: 'a',
+          fields: { assignment_type: 'Exam' },
+          pages_checked: false,
+        },
+      ]);
+      expect(mockResourceRepo.editDraftFields).toHaveBeenLastCalledWith(
+        ['a'],
+        'ch-1',
+        'user-1',
+        { set: { assignment_type: 'Exam', pages_unchecked: true }, clear: [] },
+      );
     });
 
     it('an edit sends a blank value as a clear and leaves unsent fields out', async () => {
@@ -2273,7 +2288,7 @@ describe('BackworkService', () => {
           'user-1',
           // Only the file: the SQL clears `pages_unchecked` and `ai_fill`
           // from the fields as they stand (#5237).
-          replacement,
+          { ...replacement, unseen: false },
         );
         expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith(
           'backwork',
@@ -2282,24 +2297,37 @@ describe('BackworkService', () => {
         expect(calls).toEqual(['row', 'file']);
       });
 
-      it('a file covered without its uploader looking still waits for them', async () => {
+      it('a file covered without its uploader looking waits for them from the swap itself', async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([draftRow()]);
         mockResourceRepo.findByFileHash.mockResolvedValue(null);
-        mockResourceRepo.replaceDraftFile.mockResolvedValue(draftRow());
-        mockResourceRepo.editDraftFields.mockResolvedValue([unchecked()]);
+        mockResourceRepo.replaceDraftFile.mockResolvedValue(unchecked());
 
         const row = await service.checkDraft('draft-1', 'ch-1', 'user-1', {
           ...replacement,
           unseen: true,
         });
 
-        expect(mockResourceRepo.editDraftFields).toHaveBeenCalledWith(
-          ['draft-1'],
+        // In one write: between two, it could be published.
+        expect(mockResourceRepo.replaceDraftFile).toHaveBeenCalledWith(
+          'draft-1',
           'ch-1',
           'user-1',
-          { set: { pages_unchecked: true }, clear: [] },
+          { ...replacement, unseen: true },
         );
+        expect(mockResourceRepo.editDraftFields).not.toHaveBeenCalled();
         expect(row.draft_fields?.pages_unchecked).toBe(true);
+      });
+
+      it('answers the same when it is asked again after a lost answer', async () => {
+        mockResourceRepo.findDraftsByIds.mockResolvedValue([
+          draftRow(replacement),
+        ]);
+
+        await expect(
+          service.checkDraft('draft-1', 'ch-1', 'user-1', replacement),
+        ).resolves.toMatchObject(replacement);
+        expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
+        expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
       });
 
       it("keeps the check when the old file won't delete", async () => {
@@ -2362,7 +2390,7 @@ describe('BackworkService', () => {
           'draft-1',
           'ch-1',
           'user-1',
-          replacement,
+          { ...replacement, unseen: false },
         );
       });
 

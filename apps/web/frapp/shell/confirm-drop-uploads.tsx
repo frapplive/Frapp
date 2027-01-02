@@ -13,8 +13,9 @@ type DropAction = "switch" | "sign-out";
  * Asks before a chapter switch or a sign-out drops Backwork files that
  * aren't uploaded yet (`spec/behavior/backwork.md` § Sorting an upload). The
  * upload (`lib/backwork-upload/session.ts`) ends itself when the chapter or
- * the account moves, and counts on whoever moved it having asked. `confirmDrop` resolves true when nothing would be
- * lost or the member agrees; render `dialog` beside the control.
+ * the account moves, and counts on whoever moved it having asked.
+ * `confirmDrop` resolves true when nothing would be lost or the member agrees;
+ * render `dialog` beside the control.
  */
 export function useConfirmDropUploads() {
   const [asking, setAsking] = useState<{

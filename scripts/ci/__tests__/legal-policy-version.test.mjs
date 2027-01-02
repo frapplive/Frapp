@@ -164,6 +164,11 @@
 //   everyone in it has left (2026-12-30, #9443) was ruled non-material by the
 //   owner on his decision card ("Add it, without asking again"), so it moved
 //   only the Privacy pin.
+//   Saying that Frapp Intelligence reads pictures of uploaded coursework pages
+//   before the names on them are covered (2027-01-02, #9546) is put to the
+//   owner as non-material, pending his ruling, so it moved only the Privacy
+//   pin. If he rules it material, the page's date and VERSION_DUE_ONCE_LIVE
+//   move too.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -215,7 +220,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "67dfef6094d88c9d",
+    fingerprint: "4bbfbf3fb6a361d7",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

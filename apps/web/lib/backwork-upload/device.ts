@@ -1,5 +1,10 @@
 import { BACKWORK_UPLOAD_WORDS as W, putSignedUpload } from "@repo/hooks";
-import type { BackworkDevice, BackworkFile } from "@repo/hooks/backwork-batch";
+import {
+  hasBackworkPages,
+  isBackworkPhoto,
+  type BackworkDevice,
+  type BackworkFile,
+} from "@repo/hooks/backwork-batch";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import { MAX_BACKWORK_UPLOAD_BYTES, inspectUploadFile } from "@repo/validation";
 import type { PdfDocument } from "@/frapp/ui/pdf";
@@ -26,12 +31,6 @@ export type WebBackworkDevice = BackworkDevice<WebBackworkFile> & {
 
 /** PDFs kept open with nobody reading them, for the next to ask. */
 const KEPT_OPEN = 4;
-
-const isPhoto = ({ contentType }: BackworkFile) =>
-  contentType.startsWith("image/");
-/** Its pages are drawn here, so names can be covered on them. */
-export const hasPages = (file: BackworkFile) =>
-  file.contentType === "application/pdf" || isPhoto(file);
 
 /** What only a file being read needs, which is most of the page's weight. */
 const importPdfWork = async () => {
@@ -83,7 +82,7 @@ export function webBackworkDevice({
 
   const load = async (file: WebBackworkFile): Promise<PdfDocument> => {
     const { loadPdf, photoToPdf } = await loadPdfWork();
-    const bytes = isPhoto(file)
+    const bytes = isBackworkPhoto(file)
       ? await photoToPdf(await blobOf(file))
       : await bytesOf(file);
     try {
@@ -118,7 +117,7 @@ export function webBackworkDevice({
         hash: await sha256Hex(bytes),
         path: leaveOutNames(file.path, names),
       };
-      if (hasPages(file)) {
+      if (hasBackworkPages(file)) {
         try {
           const read = await reading(file, (doc) =>
             readDocument(doc, namePatterns(names), { maxWords, signal }),
@@ -126,7 +125,7 @@ export function webBackworkDevice({
           return { ...whole, ...read };
         } catch (error) {
           // A photo this browser can't draw (HEIC, most often) goes up as it is.
-          if (signal.aborted || !isPhoto(file)) throw error;
+          if (signal.aborted || !isBackworkPhoto(file)) throw error;
         }
       }
       const extension = file.name.split(".").pop() ?? "";

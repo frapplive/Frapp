@@ -6,7 +6,7 @@ import {
   backworkDropNotice,
   backworkSession,
   endBackworkSessions,
-  type BackworkSession,
+  type WebBackworkSession,
 } from "./session";
 
 /** One upload per account and chapter, which outlives its page (#9546). */
@@ -48,7 +48,7 @@ const notes = (name: string): WebBackworkFile => ({
   contentType: "text/markdown",
   from: { file: new File([name], name) },
 });
-const add = ({ batch }: BackworkSession, ...names: string[]) =>
+const add = ({ batch }: WebBackworkSession, ...names: string[]) =>
   batch.add(names.map(notes), null);
 
 beforeEach(() => {

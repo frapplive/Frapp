@@ -60,6 +60,9 @@ describe("leaveOutNames", () => {
     expect(leaveOutNames("CHEM 1010 jordan@example.edu 660123456", names)).toBe(
       "CHEM 1010",
     );
+    expect(
+      leaveOutNames("Exams/Ellis_Jordan_661234567_Midterm.pdf", names),
+    ).toBe("Exams/ _ _Midterm.pdf");
   });
 
   it("never looks for a name of one word", () => {

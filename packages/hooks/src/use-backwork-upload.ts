@@ -19,6 +19,7 @@ import type {
   BackworkItem,
 } from "./backwork-batch";
 import {
+  BACKWORK_DETAIL_WORDS,
   BACKWORK_SHARED_DETAILS,
   BACKWORK_UPLOAD_WORDS as W,
   backworkAgreed,
@@ -110,7 +111,7 @@ export function useBackworkUpload<F extends BackworkFile>({
   const says = (detail: BackworkDetail, value: string) =>
     detail === "copy"
       ? BACKWORK_COPY_LABELS[value as keyof typeof BACKWORK_COPY_LABELS]
-      : value;
+      : value || BACKWORK_DETAIL_WORDS[detail].none!;
   const optionsFor = (
     detail: BackworkDetail,
     items: readonly BackworkItem<F>[],
@@ -144,7 +145,7 @@ export function useBackworkUpload<F extends BackworkFile>({
         .items.filter(
           (item) =>
             now.has(item.id) &&
-            backworkDetail(item.fields, detail)?.toLowerCase() ===
+            (backworkDetail(item.fields, detail) ?? "").toLowerCase() ===
               value.toLowerCase(),
         ).length;
       tell({
@@ -166,19 +167,21 @@ export function useBackworkUpload<F extends BackworkFile>({
   const selectedPill = (detail: BackworkDetail): BackworkPill => {
     const shared = backworkShared(selected, detail);
     const value = shared.all ? shared.value : null;
+    const set = (value: string) => {
+      const fields = backworkDetailFields(detail, value);
+      const undo = batch.edit(idsOf(selected), () => fields);
+      tell({
+        line: W.setFor(says(detail, value), selected.length),
+        action: { label: TOAST_UNDO_WORD, onAction: undo },
+      });
+    };
+    const guessed = selected.some((item) => isGuess(item, detail));
     return {
       detail,
       value,
       ...optionsFor(detail, selected, value),
-      onPick: (value) => {
-        const fields = backworkDetailFields(detail, value);
-        const undo = batch.edit(idsOf(selected), () => fields);
-        tell({
-          line: W.setFor(says(detail, value), selected.length),
-          action: { label: TOAST_UNDO_WORD, onAction: undo },
-        });
-      },
-      onAgree: undefined,
+      onPick: set,
+      onAgree: value && guessed ? () => set(value) : undefined,
     };
   };
 
@@ -215,7 +218,8 @@ export function useBackworkUpload<F extends BackworkFile>({
     setPublishing(true);
     let sent = 0;
     try {
-      await batch.settled();
+      // One that didn't save was put back, with a toast: look before it goes.
+      if (!(await batch.settled())) return;
       const { ready } = backworkUploadView(batch.getState());
       const shared = backworkShared(ready, "class");
       const ids = ready.flatMap(({ draftId }) => draftId ?? []);

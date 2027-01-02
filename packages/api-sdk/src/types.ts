@@ -16290,6 +16290,11 @@ export interface components {
             id: string;
             /** @description Fields to set on this draft. Fields left out keep their value; a field sent as null clears it. */
             fields: components["schemas"]["BackworkFieldsDto"];
+            /**
+             * @description False when one of its pages turned out to need a look, so it waits for POST /v1/backwork/drafts/{id}/check before it can be published.
+             * @enum {boolean}
+             */
+            pages_checked?: false;
         };
         EditBackworkDraftsDto: {
             /** @description The caller's drafts. Other ids are left out. */

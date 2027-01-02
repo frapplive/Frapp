@@ -19,6 +19,7 @@ import {
   SHELL_WORDS,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { confirmDropUploads } from "@/lib/backwork/session";
 import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
 import { HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
@@ -159,7 +160,9 @@ export function AppGate({ children }: { children: ReactNode }) {
           <Button
             variant="quiet"
             label={SHELL_WORDS.signOut}
-            onPress={() => void signOut()}
+            onPress={async () => {
+              if (await confirmDropUploads("sign-out")) await signOut();
+            }}
           />
         </View>
       </GateFrame>

@@ -62,7 +62,7 @@ function setUp({
       path: one.path,
       ...reads[one.name],
     })),
-    picture: vi.fn(async (_file: BackworkFile, _page: number) => ({
+    picture: vi.fn<BackworkDevice<BackworkFile>["picture"]>(async () => ({
       image: "/9j/",
       width: 60,
       height: 80,
@@ -91,14 +91,10 @@ function setUp({
     ),
     save: vi.fn(async (files: Parameters<BackworkCalls["save"]>[0]) =>
       files.map((one) => {
-        const {
-          storage_path,
-          file_hash: _hash,
-          is_redacted,
-          draft: _draft,
-          pages_checked,
-          ...fields
-        } = one;
+        const { storage_path, is_redacted, pages_checked, ...rest } = one;
+        const fields: Record<string, unknown> = { ...rest };
+        delete fields.file_hash;
+        delete fields.draft;
         const resource = draft(
           `saved-${server.size + 1}`,
           {
@@ -130,15 +126,8 @@ function setUp({
         heading: null,
       })),
     })),
-    edit: vi.fn(
-      async (_: { id: string; fields: BackworkDraftFields }[]) => undefined,
-    ),
-    check: vi.fn(
-      async (
-        _id: string,
-        _replacement?: Parameters<BackworkCalls["check"]>[1],
-      ) => undefined,
-    ),
+    edit: vi.fn<BackworkCalls["edit"]>(async () => undefined),
+    check: vi.fn<BackworkCalls["check"]>(async () => undefined),
     remove: vi.fn(async () => undefined),
     drafts: vi.fn(async () => [...server.values()]),
   };
@@ -206,7 +195,8 @@ describe("a folder on its way in", () => {
     for (const item of batch.getState().items) {
       expect(item).toMatchObject({
         stage: "saved",
-        unsure: ["professor_name"],
+        // Nothing said a term, so it is asked for.
+        unsure: ["professor_name", "semester"],
         fields: { assignment_type: "Slides", professor_name: "Dana Ito" },
       });
     }
@@ -327,7 +317,10 @@ describe("Frapp Intelligence", () => {
     await settle();
     expect(batch.getState().sorting).toBe("on");
     expect(calls.edit).toHaveBeenCalledWith([
-      { id: "saved-1", fields: { assignment_type: "Notes", unsure: [] } },
+      {
+        id: "saved-1",
+        fields: expect.objectContaining({ assignment_type: "Notes" }),
+      },
     ]);
   });
 
@@ -503,15 +496,48 @@ describe("names", () => {
     expect(item("jrivers_exam2.pdf").covering).toBe(false);
   });
 
-  it("puts the boxes back when the covered copy doesn't get there", async () => {
+  it("puts the boxes back when the covered copy is refused", async () => {
     const { batch, calls, deps, item } = setUp(student);
     batch.add([file("jrivers_exam2.pdf")], null);
     await settle();
-    calls.check.mockRejectedValueOnce(refusal(500));
+    calls.check.mockRejectedValueOnce(refusal(409));
     batch.setBoxes(item("jrivers_exam2.pdf").id, {});
+    // Publish waits on this, and stops.
+    const settled = batch.settled();
     await settle();
+    await expect(settled).resolves.toBe(false);
     expect(item("jrivers_exam2.pdf").boxes).toEqual({ 1: [NAME] });
     expect(deps.onChangeLost).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again when the answer to a covered copy is lost, and never shows the other file's boxes", async () => {
+    const { batch, calls, deps, item } = setUp(student);
+    batch.add([file("jrivers_exam2.pdf")], null);
+    await settle();
+    const { id } = item("jrivers_exam2.pdf");
+    calls.check.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    batch.setBoxes(id, {});
+    await settle();
+    // The same file, which the server answers the same if it already has it.
+    expect(calls.check.mock.calls[0]).toEqual(calls.check.mock.calls[1]);
+    expect(deps.onChangeLost).not.toHaveBeenCalled();
+    expect(item("jrivers_exam2.pdf").boxes).toEqual({});
+
+    // Nobody knows which file is stored, so it goes again before a publish.
+    calls.check.mockClear();
+    calls.check
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    batch.setBoxes(id, { 1: [NAME] });
+    await settle();
+    expect(deps.onChangeLost).toHaveBeenCalledTimes(1);
+    expect(item("jrivers_exam2.pdf").boxes).toEqual({ 1: [NAME] });
+    expect(batch.unsaved()).toBe(1);
+    const settled = batch.settled();
+    await settle();
+    await expect(settled).resolves.toBe(true);
+    expect(calls.check).toHaveBeenCalledTimes(3);
+    expect(batch.unsaved()).toBe(0);
   });
 
   it("covers a file before it says it is a Student copy", async () => {
@@ -532,6 +558,149 @@ describe("names", () => {
     await settle();
     expect(order).toEqual(["covered", "said"]);
     expect(item("exam.pdf").covered).toBe(true);
+  });
+
+  const unsure: BackworkCalls["findNames"] = async (pages) => ({
+    status: "ok",
+    pages: pages.map(({ ref }) => ({
+      ref,
+      boxes: [],
+      sure: false,
+      filled_in: false,
+      heading: null,
+    })),
+  });
+
+  it.each(["Exam", "Notes", "Slides"] as const)(
+    "asks for a look at a scan of %s the AI wasn't sure of",
+    async (assignment_type) => {
+      const { batch, calls, device, item, saved } = setUp({
+        reads: { "scan.pdf": { pages: [SCAN, SCAN, SCAN] } },
+        sorted: {
+          "scan.pdf": answer({
+            assignment_type,
+            document_variant: "Blank Copy",
+          }),
+        },
+      });
+      calls.findNames.mockImplementation(unsure);
+      batch.add([file("scan.pdf")], null);
+      await settle();
+      expect(device.picture).toHaveBeenCalledTimes(3);
+      expect(item("scan.pdf")).toMatchObject({ look: true, lookAt: 1 });
+      expect(saved("scan.pdf")).toMatchObject({ pages_checked: false });
+    },
+  );
+
+  it("doesn't take a typed deck's pictures for scans", async () => {
+    const { batch, calls, item } = setUp({
+      reads: { "deck.pdf": { pages: [TYPED, SCAN, TYPED, TYPED] } },
+      sorted: { "deck.pdf": answer({ assignment_type: "Slides" }) },
+    });
+    batch.add([file("deck.pdf")], null);
+    await settle();
+    expect(calls.findNames).not.toHaveBeenCalled();
+    expect(item("deck.pdf").look).toBe(false);
+  });
+
+  it("asks for a look at a Student copy with no name found on it", async () => {
+    const { batch, item } = setUp({
+      sorted: { "exam.pdf": answer(STUDENT) },
+    });
+    batch.add([file("exam.pdf")], null);
+    await settle();
+    expect(item("exam.pdf")).toMatchObject({ look: true, lookAt: 1 });
+  });
+
+  it("asks for the same look when a person says it is a Student copy", async () => {
+    const { batch, calls, item } = setUp();
+    calls.sort.mockRejectedValue(refusal(404));
+    batch.add([file("exam 1.pdf")], null);
+    await settle();
+    expect(item("exam 1.pdf").look).toBe(false);
+    batch.edit([item("exam 1.pdf").id], () => ({
+      document_variant: "Student Copy",
+    }));
+    const settled = batch.settled();
+    await settle();
+    await expect(settled).resolves.toBe(true);
+    expect(item("exam 1.pdf").look).toBe(true);
+    expect(calls.check).toHaveBeenLastCalledWith(
+      "saved-1",
+      expect.objectContaining({ pages_checked: false }),
+    );
+  });
+
+  it("reads a draft from before when a person says it is a Student copy", async () => {
+    const found = { 1: [{ ...NAME, why: "other" as const }] };
+    const { batch, device, item } = setUp({
+      reads: { "file.pdf": { found } },
+    });
+    batch.adopt([draft("d1", { ...EXAM, document_variant: "Blank Copy" })]);
+    batch.edit(["draft-d1"], () => ({ document_variant: "Student Copy" }));
+    await settle();
+    expect(device.cover.mock.calls[0]![1]).toEqual({ 1: [NAME] });
+    expect(item("file.pdf")).toMatchObject({ covered: true, look: false });
+  });
+
+  it("holds a draft it can't read back for a look", async () => {
+    const { batch, calls, device, deps, item } = setUp();
+    device.read.mockRejectedValue(new Error("no"));
+    batch.adopt([draft("d1", { title: "a", assignment_type: "Notes" })]);
+    batch.edit(["draft-d1"], () => ({
+      ...EXAM,
+      document_variant: "Blank Copy",
+    }));
+    const settled = batch.settled();
+    await settle();
+    await expect(settled).resolves.toBe(false);
+    expect(deps.onChangeLost).toHaveBeenCalledTimes(1);
+    expect(item("file.pdf").look).toBe(true);
+    // So another visit can't publish it either.
+    expect(calls.edit).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "d1", pages_checked: false }),
+    ]);
+  });
+
+  it("looks for names when a file is said to be an exam while it is saving", async () => {
+    const found = { 1: [{ ...NAME, why: "other" as const }] };
+    const { batch, calls, item } = setUp({
+      reads: { "a.pdf": { pages: [TYPED, SCAN, TYPED], found } },
+      sorted: { "a.pdf": answer({ assignment_type: "Notes" }) },
+    });
+    batch.add([file("a.pdf")], null);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(item("a.pdf").stage).toBe("saving");
+    batch.edit([item("a.pdf").id], () => EXAM);
+    await settle();
+    expect(calls.findNames).toHaveBeenCalled();
+    expect(item("a.pdf")).toMatchObject({
+      stage: "saved",
+      boxes: { 1: [NAME] },
+      covered: true,
+    });
+    expect(batch.getState().progress).toBeNull();
+  });
+
+  it("waits to be covered before it is settled", async () => {
+    const { batch, calls, item } = setUp(student);
+    batch.add([file("jrivers_exam2.pdf")], null);
+    await settle();
+    let stored = () => {};
+    calls.check.mockImplementationOnce(
+      () => new Promise((done) => (stored = () => done(undefined))),
+    );
+    batch.setBoxes(item("jrivers_exam2.pdf").id, {
+      1: [NAME, { ...NAME, y: 60 }],
+    });
+    const done = vi.fn();
+    void batch.settled().then(done);
+    await settle();
+    expect(calls.check).toHaveBeenCalledTimes(1);
+    expect(done).not.toHaveBeenCalled();
+    stored();
+    await settle();
+    expect(done).toHaveBeenCalledWith(true);
   });
 
   it("looks for names once a file turns out to be an exam", async () => {
@@ -573,7 +742,7 @@ describe("an edit", () => {
     }));
     expect(item("a.pdf")).toMatchObject({
       fields: { semester: "Spring", year: 2026 },
-      unsure: [],
+      unsure: expect.not.arrayContaining(["semester"]),
     });
     await settle();
     expect(calls.edit).toHaveBeenCalledTimes(1);
@@ -582,11 +751,59 @@ describe("an edit", () => {
     undo();
     expect(item("a.pdf")).toMatchObject({
       fields: { semester: "Fall", title: "Week 3" },
-      unsure: ["semester"],
+      unsure: expect.arrayContaining(["semester"]),
     });
     expect(item("a.pdf").fields.year).toBeUndefined();
     await settle();
     expect(calls.edit).toHaveBeenCalledTimes(2);
+  });
+
+  it("to a kind gives back which copy it was when it is undone", async () => {
+    const { batch, item } = setUp({
+      sorted: {
+        "a.pdf": answer({ ...EXAM, document_variant: "Answer Key" }, [
+          "document_variant",
+        ]),
+      },
+    });
+    batch.add([file("a.pdf")], null);
+    await settle();
+    const undo = batch.edit([item("a.pdf").id], () => ({
+      assignment_type: "Slides",
+    }));
+    await settle();
+    expect(item("a.pdf").fields.document_variant).toBeUndefined();
+    undo();
+    await settle();
+    expect(item("a.pdf")).toMatchObject({
+      fields: { ...EXAM, document_variant: "Answer Key" },
+    });
+    expect(item("a.pdf").unsure).toContain("document_variant");
+  });
+
+  it("to a title takes its number along", async () => {
+    const { batch, item } = setUp();
+    batch.add([file("CHEM 1010/Week 12 HW 3.pdf")], null);
+    await settle();
+    const { id } = item("Week 12 HW 3.pdf");
+    batch.edit([id], () => ({ title: "Homework 3" }));
+    expect(item("Week 12 HW 3.pdf").fields.assignment_number).toBe(3);
+    batch.edit([id], () => ({ title: "Recursion" }));
+    expect(item("Week 12 HW 3.pdf").fields).not.toHaveProperty(
+      "assignment_number",
+    );
+  });
+
+  it("that leaves a detail out isn't asked about again", async () => {
+    const { batch, item } = setUp();
+    batch.add([file("a.pdf")], null);
+    await settle();
+    expect(item("a.pdf").unsure).toContain("professor_name");
+    batch.edit([item("a.pdf").id], () => ({ professor_name: null }));
+    batch.sortAgain();
+    await settle();
+    expect(item("a.pdf").unsure).not.toContain("professor_name");
+    expect(item("a.pdf").unsure).toContain("semester");
   });
 
   it("the server refuses goes back to what it has", async () => {
@@ -676,6 +893,18 @@ describe("drafts from before", () => {
     batch.adopt([draft("d1", { title: "Exam 1" })]);
     expect(batch.getState().items[0]!.fields.title).toBe("Exam 2");
   });
+});
+
+it("counts a file that can be tried again as not uploaded, and no other failure", async () => {
+  const { batch, device, item } = setUp({
+    reads: { "b.pdf": { hash: "same" }, "c.pdf": { hash: "same" } },
+  });
+  device.put.mockRejectedValueOnce(new Error("offline"));
+  batch.add([file("a.pdf"), file("b.pdf"), file("c.pdf")], null);
+  await settle();
+  expect(item("a.pdf").stage).toBe("failed");
+  expect(item("c.pdf").stage).toBe("failed");
+  expect(batch.unsaved()).toBe(1);
 });
 
 it("sends nothing more once it has ended", async () => {

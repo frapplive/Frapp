@@ -35,16 +35,16 @@ What someone changing backwork has to know and can't get from the code or the te
 - The browser builds the zip, so the API never carries the files.
 
 ## Sorting an upload
-- A folder is usually one class and one term, so Frapp Intelligence sorts the files of one drop together, and a detail only one file states reaches the rest. What it guesses is marked unsure, because a likely answer is one tap to agree with where a blank is typing.
+- A folder is usually one class and one term, so Frapp Intelligence sorts the files of one drop together, and a detail only one file states reaches the rest. A guess is marked, because a likely answer is one tap to agree with where a blank is typing. One that the other files bear out is marked and no more; any other is for a person to check.
 - It is sent each file's folders and name and its opening words, without the covered words, members' names, emails and ID numbers, which the uploader's device takes out first.
 - It needs the chapter's questions switch and the uploader's own yes, and has no setting of its own. Without them every file still uploads, with what its name and folders say.
-- What a person sets is never changed by it, and a file nobody is sure of waits under Check these. Only a file whose details are complete can be published.
+- What a person sets is never changed by it, and a file nobody is sure of waits under Check these. So does one with no class, professor or term when other files have one, until someone fills it in or says it has none. Only a file nothing is left to check on can be published.
 - A detail set for all changes the files that say the same as the rest and leaves one that someone set apart.
 - A batch belongs to one account and one chapter and ends when either changes, so a file is never filed under the wrong one. It outlives the page, so files keep going up while the member is elsewhere.
 
 ## Names on scans
 - No text says what a picture of a page shows, so for an exam, quiz, homework or lab the first page and every scanned page are sent to Frapp Intelligence as they are, before anything is covered, and it answers with where the names are (Paul, 2027-01-02). That finds handwritten names, and the privacy page says so. The picture is never stored.
-- The first scanned page of any other file is read the same way, because it is the only thing that says what the file is.
+- Every page of any other file that is mostly scans is read the same way, because notes can carry names and nothing else says what the file is. A few pictures in a typed deck aren't scans.
 - A scan that wasn't read, or that it wasn't sure of, is for a person to look at. So is a Student Copy with no name found on it.
 - A page filled in by a student makes the file a Student Copy, whatever its name says, unless it is an Answer Key.
 
@@ -52,7 +52,7 @@ What someone changing backwork has to know and can't get from the code or the te
 - A flattened page is an image with the boxes burned in, because a box laid over a PDF leaves the text under it selectable.
 - Names, emails and ID numbers are covered without anyone asking, and a person can uncover one, move it or cover another. On anything but an exam, quiz, homework or lab only members' own names are, because a name on a slide is usually the professor's.
 - A Student Copy, or any PDF with a box, is always flattened on the member's own device, and no path uploads its original.
-- A file that isn't a PDF can't be covered on the device, so it can't be a Student Copy.
+- Only a PDF or a photo can be covered on the device, so no other file can be a Student Copy.
 - A text item that touches a box is left out of the search layer whole, because a box that clips a name must drop the whole name.
 - Text the rendered page doesn't show is left out as well, because an earlier tool's black bar or white text can hide a name. The check looks for ink, so hidden text over a photo or pattern is still kept. This is a known limit.
 - A flattened file is named from its title, never from the original file name, because a Student Copy's name is often the student's.

@@ -142,6 +142,10 @@ export function guessFromPath(path: string): BackworkNameGuess {
   };
 }
 
+/** The 2 of "Exam 2", or null for a title that numbers nothing. */
+export const numberInTitle = (title: string | null): number | null =>
+  guessFromPath((title ?? "").replaceAll("/", " ")).assignment_number ?? null;
+
 /**
  * A name to show: "Lecture 7" or "Exam 2" where the file says it, else its own
  * name with its words apart.

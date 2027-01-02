@@ -56,6 +56,8 @@ export const BACKWORK_UPLOAD_WORDS = {
   notAdded: (n: number) => `${files(n)} not added`,
   tryAgain: "Try again",
   remove: "Remove",
+  removeTitle: (n: number) => `Remove ${files(n)}?`,
+  removeLine: "This can't be undone.",
   check: (page: number | null) => (page ? `Check page ${page}` : "Check pages"),
   looksRight: "Looks right",
   covered: (names: number) =>
@@ -113,21 +115,31 @@ const UNSURE_KEY: Record<BackworkDetail, BackworkUnsureKey> = {
   copy: "document_variant",
 };
 
+/** What a list's way to say it has none is worth. */
+export const NO_DETAIL = "";
+
 export const BACKWORK_DETAIL_WORDS: Record<
   BackworkDetail,
-  { label: string; add: string; search?: string }
+  { label: string; add: string; search?: string; none?: string }
 > = {
   class: {
     label: "Class",
     add: "Add a class",
     search: "Find or add a class",
+    none: "No class",
   },
   professor: {
     label: "Professor",
     add: "Add a professor",
     search: "Find or add a professor",
+    none: "No professor",
   },
-  term: { label: "Term", add: "Add a term", search: "Find or add a term" },
+  term: {
+    label: "Term",
+    add: "Add a term",
+    search: "Find or add a term",
+    none: "No term",
+  },
   kind: { label: "Kind", add: "Add a kind" },
   copy: { label: "Copy", add: "Which copy?" },
 };
@@ -187,6 +199,14 @@ export function backworkDetailFields(
   detail: BackworkDetail,
   value: string,
 ): BackworkDraftFields {
+  if (value === NO_DETAIL) {
+    return {
+      ...Object.fromEntries(
+        UNSURE_FIELDS[UNSURE_KEY[detail]].map((key) => [key, null]),
+      ),
+      ...(detail === "class" ? { course_name: null } : {}),
+    };
+  }
   switch (detail) {
     case "class":
       return classFields(value);
@@ -214,6 +234,7 @@ export const backworkAgreed = (
     UNSURE_FIELDS[UNSURE_KEY[detail]].map((key) => [key, fields[key] ?? null]),
   );
 
+/** It needs a person: what it says is a guess, or nothing says it. */
 export const isGuess = (
   { unsure }: Pick<BackworkItem, "unsure">,
   detail: BackworkDetail,
@@ -222,7 +243,7 @@ export const isGuess = (
 export type BackworkShared = {
   /** What most of them say, or null where none says. */
   value: string | null;
-  /** Nobody has agreed with it yet. */
+  /** Most that say it only guess it, or some are still asked for it. */
   guess: boolean;
   /** Every one of them says it. */
   all: boolean;
@@ -234,9 +255,13 @@ export function backworkShared(
   detail: BackworkDetail,
 ): BackworkShared {
   const said = new Map<string, { value: string; n: number; guesses: number }>();
+  let asked = false;
   for (const item of items) {
     const value = backworkDetail(item.fields, detail);
-    if (!value) continue;
+    if (!value) {
+      asked ||= isGuess(item, detail);
+      continue;
+    }
     const key = value.toLowerCase();
     const at = said.get(key) ?? { value, n: 0, guesses: 0 };
     at.n += 1;
@@ -247,7 +272,7 @@ export function backworkShared(
   return top
     ? {
         value: top.value,
-        guess: top.guesses * 2 > top.n,
+        guess: asked || top.guesses * 2 > top.n,
         all: top.n === items.length,
       }
     : { value: null, guess: false, all: items.length > 0 };
@@ -262,7 +287,10 @@ export type BackworkUploadRow<F extends BackworkFile = BackworkFile> = {
   doubts: readonly BackworkDoubt[];
   /** Its pages wait for a look. */
   page: boolean;
-  /** What it says apart from the rest: its copy, and a term of its own. */
+  /**
+   * What it says apart from the rest: its copy, a term of its own, and a guess
+   * that the files around it bear out.
+   */
   notes: readonly string[];
   /** Names covered on it, or null while it has none. */
   covered: number | null;
@@ -304,7 +332,7 @@ const BY_TITLE = new Intl.Collator("en", {
   sensitivity: "base",
 });
 
-/** The shared details a file says something of its own about. */
+/** The shared details a file says something of its own about, or guesses. */
 export function backworkApart<F extends BackworkFile>(
   { groups }: Pick<BackworkUploadView<F>, "groups">,
   item: BackworkItem<F>,
@@ -316,7 +344,9 @@ export function backworkApart<F extends BackworkFile>(
       (detail === "class" && group.code) ||
       backworkShared(group.items, detail).value;
     const own = backworkDetail(item.fields, detail);
-    return own ? !same(own, shared) : detail === "class" && shared !== null;
+    return (
+      (own ?? shared) !== null && (!same(own, shared) || isGuess(item, detail))
+    );
   });
 }
 
@@ -335,7 +365,7 @@ function classesIn(items: readonly BackworkItem[]): string[] {
 
 function rowOf<F extends BackworkFile>(
   item: BackworkItem<F>,
-  shared: Record<"class" | "term" | "professor", string | null>,
+  shared: Record<BackworkSharedDetail, Omit<BackworkShared, "all">>,
 ): BackworkUploadRow<F> {
   const { fields } = item;
   // A guess still on its way is nothing to answer yet.
@@ -348,19 +378,14 @@ function rowOf<F extends BackworkFile>(
   else if (backworkAsksCopy(kind) && (!copy || isGuess(item, "copy"))) {
     doubts.push({ detail: "copy", value: copy });
   }
-  const course = backworkDetail(fields, "class");
-  if (
-    course
-      ? isGuess(item, "class") && !same(course, shared.class)
-      : shared.class
-  ) {
-    doubts.push({ detail: "class", value: course ?? shared.class });
-  }
-  for (const detail of ["term", "professor"] as const) {
+  const guesses: string[] = [];
+  for (const detail of BACKWORK_SHARED_DETAILS) {
+    if (!isGuess(item, detail)) continue;
+    const { value: theirs, guess } = shared[detail];
     const value = backworkDetail(fields, detail);
-    if (value && isGuess(item, detail) && !same(value, shared[detail])) {
-      doubts.push({ detail, value });
-    }
+    if (!same(value, theirs)) doubts.push({ detail, value: value ?? theirs });
+    // Said once over all of them while most are guesses.
+    else if (value && !guess) guesses.push(`${value}?`);
   }
   const term = backworkDetail(fields, "term");
   const names = countBoxes(item.boxes);
@@ -373,7 +398,10 @@ function rowOf<F extends BackworkFile>(
       copy && copy !== "Student Copy" && !isGuess(item, "copy")
         ? BACKWORK_COPY_LABELS[copy as keyof typeof BACKWORK_COPY_LABELS]
         : null,
-      term && !isGuess(item, "term") && !same(term, shared.term) ? term : null,
+      term && !isGuess(item, "term") && !same(term, shared.term.value)
+        ? term
+        : null,
+      ...guesses,
     ].filter((note): note is string => !!note),
     covered: names > 0 ? names : item.covered ? 0 : null,
   };
@@ -399,18 +427,22 @@ export function backworkUploadView<F extends BackworkFile>({
   const ready: BackworkItem<F>[] = [];
   const groups = [...inClass].map(([code, inIt]): BackworkUploadGroup<F> => {
     const shared = {
-      class: code || backworkShared(inIt, "class").value,
-      term: backworkShared(inIt, "term").value,
-      professor: backworkShared(inIt, "professor").value,
+      class: code
+        ? { value: code, guess: false }
+        : backworkShared(inIt, "class"),
+      term: backworkShared(inIt, "term"),
+      professor: backworkShared(inIt, "professor"),
     };
     const byKind = new Map<BackworkKind | null, BackworkUploadRow<F>[]>();
     for (const item of inIt) {
       const row = rowOf(item, shared);
-      if (row.doubts.length > 0 || row.page || item.refusal) {
+      const asks = row.doubts.length > 0 || row.page;
+      // One that Publish left behind is sent again with the next press.
+      if (!asks && item.stage === "saved") ready.push(item);
+      if (asks || item.refusal) {
         check.push(row);
         continue;
       }
-      if (item.stage === "saved") ready.push(item);
       const kind = item.fields.assignment_type ?? null;
       byKind.set(kind, [...(byKind.get(kind) ?? []), row]);
     }
@@ -528,6 +560,7 @@ export function backworkDetailOptions(
       ).map((copy) => ({ value: copy, label: BACKWORK_COPY_LABELS[copy] })),
     };
   }
+  const { none } = BACKWORK_DETAIL_WORDS[detail];
   const here = items.flatMap(
     (item) => backworkDetail(item.fields, detail) ?? [],
   );
@@ -548,7 +581,14 @@ export function backworkDetailOptions(
   const values = [...seen.values()];
   if (detail !== "term") values.sort(BY_TITLE.compare);
   return {
-    options: values.map(option),
+    options: [
+      ...values.map(option),
+      // Only where there is something to take off, or something is asked.
+      ...(none &&
+      (here.length > 0 || items.some((item) => isGuess(item, detail)))
+        ? [{ value: NO_DETAIL, label: none }]
+        : []),
+    ],
     adds: (typed) => {
       const fields = backworkDetailFields(detail, typed);
       const value = backworkDetail(fields, detail);

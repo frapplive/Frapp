@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   /** What the next pick gives. */
   picked: {} as unknown,
   yes: vi.fn(),
+  ask: vi.fn(async () => true),
   setOnScreen: vi.fn(),
 }));
 
@@ -30,10 +31,7 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/lib/backwork/session", () => ({
   backworkSession: () => state.session,
 }));
-vi.mock("@/lib/backwork/device", () => ({
-  hasPages: ({ contentType }: { contentType: string }) =>
-    contentType === "application/pdf",
-}));
+vi.mock("@/lib/ask", () => ({ ask: state.ask }));
 vi.mock("@/lib/backwork/pick", () => ({
   pickBackworkFiles: async () => state.picked,
   pickBackworkPhotos: async () => state.picked,
@@ -307,6 +305,13 @@ describe("Add to Backwork on the phone", () => {
         .items.map(({ fields }) => fields.assignment_type),
     ).toEqual(["Quiz", "Quiz", "Exam"]);
     await press("More");
+    state.ask.mockResolvedValueOnce(false);
+    await press("Remove");
+    expect(state.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Remove 2 files?" }),
+    );
+    expect(session.batch.getState().items).toHaveLength(3);
+    await press("More");
     await press("Remove");
     expect(session.batch.getState().items).toHaveLength(1);
     expect(text()).toContain("For all");
@@ -442,11 +447,14 @@ describe("one file, opened", () => {
     const drag = tree!.root.findAll(
       ({ props }) => props.gesture?.config?.maxPointers === 1,
     )[0]!.props.gesture;
-    const at = { x: 200, y: 100, translationX: 150, translationY: 2 };
+    // Zoomed in, the finger goes further over the screen than over the page.
+    const at = { x: 200, y: 100, translationX: 600, translationY: 8 };
+    act(() => drag.handlers.onBegin({ x: 50, y: 98 }));
     act(() => drag.handlers.onUpdate(at));
     act(() => drag.handlers.onEnd(at));
     expect(boxes()[1]).toHaveLength(1);
     expect(boxes()[1]![0]!.width).toBeGreaterThan(boxes()[1]![0]!.height);
+    expect(boxes()[1]![0]!.x).toBeGreaterThan(0);
     expect(layer()).toHaveLength(0);
 
     // Armed again, a drag from a box moves it.
@@ -455,7 +463,8 @@ describe("one file, opened", () => {
     const again = tree!.root.findAll(
       ({ props }) => props.gesture?.config?.maxPointers === 1,
     )[0]!.props.gesture;
-    const down = { x: 200, y: 160, translationX: 0, translationY: 60 };
+    const down = { x: 200, y: 160 };
+    act(() => again.handlers.onBegin({ x: 200, y: 100 }));
     act(() => again.handlers.onEnd(down));
     expect(boxes()[1]).toHaveLength(1);
     expect(boxes()[1]![0]).toMatchObject({

@@ -18,6 +18,7 @@ import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Picker, type PickerSize } from "@repo/ui/phone/picker";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
+import { ask } from "@/lib/ask";
 import { useAuthSession } from "@/lib/auth-session";
 import type { PhoneFile } from "@/lib/backwork/device";
 import { backworkSession } from "@/lib/backwork/session";
@@ -120,7 +121,10 @@ export const rowPill =
       row.doubts.find((doubt) => doubt.detail === detail)?.value ?? undefined,
     );
 
-/** Takes files off the page, and out of the drafts they were saved as. */
+/**
+ * Takes files off the page, and out of the drafts they were saved as. Asked
+ * first, because nothing brings back what was covered and set on them.
+ */
 export const removal = (
   batch: BackworkBatch<PhoneFile>,
   ids: readonly string[],
@@ -129,7 +133,14 @@ export const removal = (
   label: W.remove,
   icon: "delete",
   danger: true,
-  onSelect: () => {
+  onSelect: async () => {
+    const yes = await ask({
+      title: W.removeTitle(ids.length),
+      body: W.removeLine,
+      confirmLabel: W.remove,
+      destructive: true,
+    });
+    if (!yes) return;
     onRemoved?.();
     for (const id of ids) batch.remove(id);
   },

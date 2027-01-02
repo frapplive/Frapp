@@ -11,12 +11,14 @@ const row = (id: string, title = id) =>
 
 function setUp(answers: Record<string, unknown> = {}) {
   const send = (method: string) =>
-    vi.fn(async (path: string, _init: { headers: unknown }) => {
-      const data = answers[`${method} ${path}`];
-      return data instanceof Response
-        ? { response: data, error: {} }
-        : { response: new Response(null, { status: 200 }), data };
-    });
+    vi.fn<(path: string, init: { headers: unknown }) => Promise<unknown>>(
+      async (path) => {
+        const data = answers[`${method} ${path}`];
+        return data instanceof Response
+          ? { response: data, error: {} }
+          : { response: new Response(null, { status: 200 }), data };
+      },
+    );
   const client = {
     GET: send("GET"),
     POST: send("POST"),

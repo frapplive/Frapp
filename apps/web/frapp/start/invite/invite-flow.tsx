@@ -90,8 +90,10 @@ export function InviteFlow({ token }: { token: string }) {
       opened: () => wentIn(token),
       open: () => rememberDoor(token),
     },
-    signOut: () => signOutCurrentSession(),
-    // Switching chapter ends this tab's bulk upload.
+    // Either one ends this tab's backwork upload.
+    signOut: async () => {
+      if (await confirmDrop("sign-out")) await signOutCurrentSession();
+    },
     confirmSwitch: () => confirmDrop("switch"),
     selectChapter,
     forget: forgetDoor,

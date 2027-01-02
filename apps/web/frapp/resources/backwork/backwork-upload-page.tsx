@@ -20,8 +20,13 @@ import {
   useMyPermissions,
   type BackworkCourseFields,
 } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS, acceptAttribute } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  WEB_ADDRESS_PARAMS,
+  acceptAttribute,
+} from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -232,16 +237,48 @@ function Workspace({
     batch.looked(id);
     if (next) show(next.item.id);
   };
+  // Asked first, because nothing brings back what was covered and set on them.
+  const [leavingIds, setLeavingIds] = useState<readonly string[]>([]);
+  const [askingRemove, setAskingRemove] = useState(false);
   const removal = (ids: readonly string[]): MenuEntry => ({
     label: W.remove,
     icon: "delete",
     danger: true,
     onSelect: () => {
-      upload.pick(ids, false);
-      if (!wide && named && ids.includes(named.id)) closeFile();
-      for (const id of ids) batch.remove(id);
+      setLeavingIds(ids);
+      setAskingRemove(true);
     },
   });
+  const removeAsked = () => {
+    setAskingRemove(false);
+    upload.pick(leavingIds, false);
+    if (!wide && named && leavingIds.includes(named.id)) closeFile();
+    for (const id of leavingIds) batch.remove(id);
+  };
+  const removeDialog = (
+    <Dialog
+      open={askingRemove}
+      onOpenChange={setAskingRemove}
+      title={W.removeTitle(leavingIds.length)}
+      track="Backwork upload: remove files"
+      line={W.removeLine}
+      actions={
+        <>
+          <Button
+            label={CONTROL_WORDS.cancel}
+            size="small"
+            onClick={() => setAskingRemove(false)}
+          />
+          <Button
+            label={W.remove}
+            size="small"
+            variant="danger"
+            onClick={removeAsked}
+          />
+        </>
+      }
+    />
+  );
 
   const pickFiles = useRef<HTMLInputElement>(null);
   const pickFolder = useRef<HTMLInputElement>(null);
@@ -415,6 +452,7 @@ function Workspace({
           </PaneBody>
         )}
         {inputs}
+        {removeDialog}
       </Pane>
     );
   }
@@ -429,6 +467,7 @@ function Workspace({
         />
         {file ?? <PaneBody>{empty}</PaneBody>}
         {inputs}
+        {removeDialog}
       </Pane>
       {total > 0 || view.notAdded.length > 0 ? (
         <Pane width="side" aria-label={W.files(total)} {...drops}>

@@ -15,6 +15,7 @@ export * from "./backwork-classes";
 export * from "./backwork-course-edit";
 export * from "./backwork-fields";
 export * from "./backwork-library";
+export * from "./backwork-session";
 export * from "./backwork-upload";
 export * from "./backwork-view";
 export * from "./calendar-birthdays";

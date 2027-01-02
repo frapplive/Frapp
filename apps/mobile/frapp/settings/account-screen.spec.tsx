@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   confirmUnlink: vi.fn(),
   signOut: vi.fn(),
   deleteAccount: vi.fn(),
+  dropNotice: vi.fn(() => null as string | null),
   toast: vi.fn(),
   emails: {} as ReturnType<typeof useContactEmails>,
   preferEmail: vi.fn(),
@@ -96,6 +97,10 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: state.signOut }),
+}));
+vi.mock("@/lib/backwork/session", () => ({
+  backworkDropNotice: state.dropNotice,
+  confirmDropUploads: async () => true,
 }));
 vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => null }));
 vi.mock("@/lib/settings/sign-in-link", () => ({
@@ -310,9 +315,11 @@ describe("the phone's Account settings", () => {
 
   it("asks before deleting the account, then deletes and signs out", async () => {
     state.deleteAccount.mockResolvedValue(undefined);
+    state.dropNotice.mockReturnValueOnce("2 files aren't uploaded yet.");
     await draw();
     await press("Delete account");
     expect(screenText(tree!)).toContain("Delete your account?");
+    expect(screenText(tree!)).toContain("2 files aren't uploaded yet.");
     expect(state.deleteAccount).not.toHaveBeenCalled();
     const confirms = pressables().filter(
       (node) => node.props.accessibilityLabel === "Delete account",

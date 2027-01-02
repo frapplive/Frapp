@@ -7,7 +7,10 @@ import {
   RESOURCES_WORDS,
   useBackworkDraftPreview,
 } from "@repo/hooks";
-import type { BackworkBatch } from "@repo/hooks/backwork-batch";
+import {
+  hasBackworkPages,
+  type BackworkBatch,
+} from "@repo/hooks/backwork-batch";
 import type { Box } from "@repo/redact/geometry";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -17,11 +20,7 @@ import { TextField } from "@repo/ui/phone/field";
 import { toast } from "@repo/ui/phone/toast";
 import { TOAST_UNDO_WORD, officeFileType } from "@repo/validation";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import {
-  hasPages,
-  type PhoneDevice,
-  type PhoneFile,
-} from "@/lib/backwork/device";
+import { type PhoneDevice, type PhoneFile } from "@/lib/backwork/device";
 import { BACKWORK_FILE_PARAM } from "../shell/places";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -132,7 +131,7 @@ function FileScreen({
     if (now) batch.setBoxes(item.id, { ...now.boxes, [page]: boxes });
   };
 
-  const draws = hasPages(item.file) && item.coverable;
+  const draws = hasBackworkPages(item.file) && item.coverable;
   const step = { label: W.next, track: "Next backwork file", onPress: next };
   const many = rows.length > 1;
   const details = <Details row={row} upload={upload} batch={batch} />;
@@ -163,7 +162,7 @@ function FileScreen({
         {details}
       </BackworkPages>
     );
-  } else if (hasPages(item.file)) {
+  } else if (hasBackworkPages(item.file)) {
     body = <NoPreview>{details}</NoPreview>;
   } else if (officeFileType({ storage_path: item.file.name })) {
     body = (

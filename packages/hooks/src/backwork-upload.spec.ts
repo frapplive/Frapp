@@ -154,9 +154,46 @@ describe("what a person is asked", () => {
     expect(
       doubts([
         item(SLIDES),
-        item({ title: "stray", assignment_type: "Slides", ...FALL }),
+        item(
+          { title: "stray", assignment_type: "Slides", ...FALL },
+          { unsure: ["department_code"] },
+        ),
       ]),
     ).toEqual([["stray", "class: ITWS 4310"]]);
+  });
+
+  it("is a term or a professor nothing says, once another file says it", () => {
+    const ASKED = { unsure: ["semester", "professor_name"] as const };
+    const bare = { ...ITWS, assignment_type: "Slides" } as const;
+    const files = [
+      item({ ...SLIDES, professor_name: "Dana Ito" }),
+      item({ ...bare, title: "blank" }, ASKED),
+    ];
+    expect(doubts(files)).toEqual([
+      ["blank", "professor: Dana Ito", "term: Fall 2026"],
+    ]);
+    expect(view(files).ready).toHaveLength(1);
+    // Asked once, over all of them, while none says it.
+    expect(doubts([item(bare, ASKED), item(bare, ASKED)])).toEqual([]);
+    // Nobody is asked again about one left blank on purpose.
+    expect(doubts([files[0]!, item(bare)])).toEqual([]);
+  });
+
+  it("marks a guess the other files bear out, without holding it back", () => {
+    const files = [
+      item(SLIDES),
+      item(SLIDES),
+      item({ ...SLIDES, title: "guess" }, { unsure: ["semester"] }),
+    ];
+    const { check, ready, groups } = view(files);
+    expect([check.length, ready.length]).toEqual([0, 3]);
+    const notes = groups[0]!.sections[0]!.rows.map(({ title, notes }) => [
+      title,
+      ...notes,
+    ]);
+    expect(notes[0]).toEqual(["guess", "Fall 2026?"]);
+    expect(notes.slice(1).flatMap((row) => row.slice(1))).toEqual([]);
+    expect(backworkApart(view(files), files[2]!)).toEqual(["term"]);
   });
 
   it("is nothing while a file is still on its way", () => {
@@ -171,10 +208,14 @@ describe("what a person is asked", () => {
     ]);
   });
 
-  it("comes back with why, when Publish left a file behind", () => {
-    const { check, ready } = view([item(SLIDES, { refusal: "No." })]);
-    expect(check).toHaveLength(1);
-    expect(ready).toEqual([]);
+  it("comes back with why, when Publish left a file behind, and goes with the next", () => {
+    const { check, ready, groups } = view([
+      item(SLIDES, { refusal: "No." }),
+      item(SLIDES, { refusal: "No.", look: true }),
+    ]);
+    expect(check).toHaveLength(2);
+    expect(groups[0]!.sections).toEqual([]);
+    expect(ready).toHaveLength(1);
   });
 });
 
@@ -231,7 +272,7 @@ describe("one pick for all", () => {
     expect(files.map(change)).toEqual([winter, winter, winter, null]);
   });
 
-  it("is a guess only while most of them are", () => {
+  it("is a guess while most of them are, or one still says nothing", () => {
     const unsure = { unsure: ["semester" as const] };
     expect(
       backworkShared(
@@ -239,6 +280,9 @@ describe("one pick for all", () => {
         "term",
       ).guess,
     ).toBe(true);
+    expect(
+      backworkShared([item(SLIDES), item(SLIDES), item(ITWS, unsure)], "term"),
+    ).toMatchObject({ value: "Fall 2026", guess: true });
     expect(backworkShared([], "term")).toMatchObject({
       value: null,
       all: false,
@@ -257,10 +301,25 @@ describe("a detail", () => {
     ["term", "2019", "2019"],
     ["kind", "Final Exam", "Final Exam"],
     ["copy", "Blank Copy", "Blank Copy"],
+    ["class", "", null],
+    ["professor", "", null],
+    ["term", "", null],
   ] as const)("%s typed as %s reads %s", (detail, typed, says) => {
     expect(backworkDetail(backworkDetailFields(detail, typed), detail)).toBe(
       says,
     );
+  });
+
+  it("taken off clears every field it stands for", () => {
+    expect(backworkDetailFields("term", "")).toEqual({
+      semester: null,
+      year: null,
+    });
+    expect(backworkDetailFields("class", "")).toEqual({
+      department_code: null,
+      course_number: null,
+      course_name: null,
+    });
   });
 
   it("agreed with is set to what it already says", () => {
@@ -279,7 +338,9 @@ describe("a detail", () => {
       "ITWS 4310",
       "MATH 220",
       "MATH 1020",
+      "",
     ]);
+    expect(classes.options.at(-1)!.label).toBe("No class");
     expect(classes.adds!("phys 1100")).toEqual({
       value: "PHYS 1100",
       label: "Add PHYS 1100",
@@ -321,7 +382,7 @@ describe("what a file says apart from the rest", () => {
         item(EXAM),
         item({ ...SLIDES, semester: "Spring", professor_name: "Priya Raman" }),
       ),
-    ).toEqual([[], [], ["term"]]);
+    ).toEqual([["professor"], ["professor"], ["term"]]);
   });
 });
 

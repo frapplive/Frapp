@@ -28,7 +28,9 @@ const draft = (
   draft_fields: { title: id, ...draft_fields },
 });
 
-const edit = vi.fn(async () => undefined);
+const edit = vi.fn<(drafts: unknown) => Promise<undefined>>(
+  async () => undefined,
+);
 const publish = vi.fn();
 const tell = vi.fn();
 const onSeeThem = vi.fn();
@@ -106,6 +108,58 @@ it("sets a term for all, says for how many, and puts it back", async () => {
   });
   act(() => tell.mock.calls[0]![0].action.onAction());
   expect(terms()).toEqual(["Fall", undefined, "Spring"]);
+});
+
+it("asks for a term only one file says, and fills in the rest with one press", async () => {
+  const blank = { ...SLIDES, unsure: ["semester" as const] };
+  const page = await setUp([
+    draft("a", { ...SLIDES, ...FALL }),
+    draft("b", blank),
+    draft("c", blank),
+  ]);
+  expect(page.current.view.check).toHaveLength(2);
+  const term = page.current
+    .shared(page.current.view.groups[0]!.items)
+    .find(({ detail }) => detail === "term")!;
+  expect(term.value).toBe("Fall 2026");
+  act(() => term.onAgree!());
+  expect(page.current.view.ready).toHaveLength(3);
+  expect(tell.mock.calls[0]![0].line).toBe("Fall 2026 for all 3");
+});
+
+it("takes a wrong guess off", async () => {
+  const page = await setUp([
+    draft("a", SLIDES),
+    draft("b", {
+      ...SLIDES,
+      professor_name: "Jordan Lee",
+      unsure: ["professor_name"],
+    }),
+  ]);
+  const pill = page.current.filePill(
+    page.current.view.ready.find(({ draftId }) => draftId === "b")!,
+    "professor",
+  );
+  expect(pill.options.at(-1)).toEqual({ value: "", label: "No professor" });
+  act(() => pill.onPick(""));
+  const [, b] = page.current.view.groups[0]!.items;
+  expect(b!.fields.professor_name).toBeUndefined();
+  expect(b!.unsure).toEqual([]);
+});
+
+it("doesn't publish once a change couldn't be saved", async () => {
+  const page = await setUp([draft("a", SLIDES)]);
+  edit.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 500 }));
+  act(
+    () =>
+      void page.current
+        .filePill(page.current.view.ready[0]!, "kind")
+        .onPick("Notes"),
+  );
+  act(() => page.current.publish());
+  await waitFor(() => expect(page.current.publishing).toBe(false));
+  expect(edit).toHaveBeenCalled();
+  expect(publish).not.toHaveBeenCalled();
 });
 
 it("sets the picked files, whatever each said", async () => {

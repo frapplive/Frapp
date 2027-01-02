@@ -59,7 +59,7 @@ const FIELD_END = /[\p{L}#.]+\s*:/gu;
 export const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 /** Seven to ten digits, optionally after one letter: most school ID shapes. */
-export const ID_NUMBER = /\b[A-Za-z]?\d{7,10}\b/g;
+export const ID_NUMBER = /(?<![A-Za-z0-9])[A-Za-z]?\d{7,10}(?![A-Za-z0-9])/g;
 
 type Line = {
   text: string;

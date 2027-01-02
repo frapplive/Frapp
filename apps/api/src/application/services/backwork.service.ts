@@ -493,8 +493,13 @@ export class BackworkService {
     uploaderId: string,
     ids: string[],
     fields: BackworkFieldsInput,
+    /** False holds them back until somebody looks at their pages. */
+    pagesChecked?: false,
   ): Promise<BackworkResource[]> {
-    const set = draftFieldsFrom(fields);
+    const set = {
+      ...draftFieldsFrom(fields),
+      ...(pagesChecked === false ? { pages_unchecked: true as const } : {}),
+    };
     const cleared = DRAFT_FIELD_KEYS.filter(
       (key) => key in fields && fields[key] !== undefined && !(key in set),
     );
@@ -511,13 +516,17 @@ export class BackworkService {
   async editDrafts(
     chapterId: string,
     uploaderId: string,
-    edits: { id: string; fields: BackworkFieldsInput }[],
+    edits: {
+      id: string;
+      fields: BackworkFieldsInput;
+      pages_checked?: false;
+    }[],
   ): Promise<BackworkResource[]> {
     const rows = await mapWithConcurrency(
       edits,
       CONFIRM_CONCURRENCY,
-      ({ id, fields }) =>
-        this.updateDrafts(chapterId, uploaderId, [id], fields),
+      ({ id, fields, pages_checked }) =>
+        this.updateDrafts(chapterId, uploaderId, [id], fields, pages_checked),
     );
     return rows.flat();
   }
@@ -704,6 +713,13 @@ export class BackworkService {
       return row;
     }
 
+    // Asked again because the answer was lost: the file is already in place.
+    if (
+      draft.storage_path === replacement.storage_path &&
+      draft.file_hash === replacement.file_hash
+    ) {
+      return draft;
+    }
     await this.claimUnusedStoragePath(chapterId, replacement.storage_path);
     const existing = await this.resourceRepo.findByFileHash(
       chapterId,
@@ -716,8 +732,9 @@ export class BackworkService {
       });
     }
     // Whatever an earlier fill read is stale: it may read the file again. The
-    // swap clears `pages_unchecked` and `ai_fill` in SQL and keeps every other
-    // key as it stands, so an edit landing meanwhile stays (#5237).
+    // swap sets `pages_unchecked`, clears `ai_fill` and keeps every other key
+    // as it stands, in one statement: an edit landing meanwhile stays (#5237),
+    // and a file nobody has looked at is never publishable in between.
     const row = await this.resourceRepo.replaceDraftFile(
       id,
       chapterId,
@@ -725,6 +742,7 @@ export class BackworkService {
       {
         storage_path: replacement.storage_path,
         file_hash: replacement.file_hash,
+        unseen: replacement.unseen ?? false,
       },
     );
     if (!row) throw new NotFoundError('Draft not found');
@@ -733,14 +751,7 @@ export class BackworkService {
       draft.storage_path,
       `Replaced backwork draft ${id}'s file`,
     );
-    if (!replacement.unseen) return row;
-    const [waiting] = await this.resourceRepo.editDraftFields(
-      [id],
-      chapterId,
-      uploaderId,
-      { set: { pages_unchecked: true }, clear: [] },
-    );
-    return waiting ?? row;
+    return row;
   }
 
   /**

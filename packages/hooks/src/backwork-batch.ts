@@ -21,7 +21,7 @@ import {
   type BackworkUnsureKey,
 } from "@repo/validation";
 import type { BackworkCourseFields } from "./backwork-fields";
-import { guessFromPath } from "./backwork-file-name";
+import { guessFromPath, numberInTitle } from "./backwork-file-name";
 import { MemberFacingError, errorCopy } from "./error-copy";
 import { signedUploadTimeoutMs } from "./put-signed-upload";
 import { waitOutRateLimit } from "./rate-limit-waits";
@@ -149,7 +149,14 @@ export type BackworkCalls = {
     }>
   >;
   findNames(pages: PagePicture[]): Promise<Answered<{ pages: PageNames[] }>>;
-  edit(drafts: { id: string; fields: BackworkDraftFields }[]): Promise<unknown>;
+  /** `pages_checked: false` holds one back until somebody looks at it. */
+  edit(
+    drafts: {
+      id: string;
+      fields: BackworkDraftFields;
+      pages_checked?: false;
+    }[],
+  ): Promise<unknown>;
   check(
     id: string,
     replacement?: {
@@ -187,7 +194,7 @@ export type BackworkItem<F extends BackworkFile = BackworkFile> = {
   /** Trying again could work. */
   retryable: boolean;
   fields: BackworkDraftFields;
-  /** The details among `fields` that are guesses. */
+  /** The details that need a person: a guess, or one nothing says. */
   unsure: readonly BackworkUnsureKey[];
   /** Names can be covered on it. */
   coverable: boolean;
@@ -223,6 +230,9 @@ export type BackworkBatchState<F extends BackworkFile = BackworkFile> = {
 
 /** A file that will be turned down again however often it is sent. */
 class Refused extends MemberFacingError {}
+
+/** The server never said whether it did what it was asked. */
+class Unanswered extends Error {}
 
 /** What the batch keeps about a file that no screen shows. */
 type Behind = {
@@ -288,6 +298,13 @@ export const UNSURE_FIELDS: Record<
   document_variant: ["document_variant"],
 };
 
+/** The details asked for when nothing says them. A kind and a copy always are. */
+const BACKWORK_ASKED_KEYS = [
+  "department_code",
+  "professor_name",
+  "semester",
+] as const satisfies readonly BackworkUnsureKey[];
+
 export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private items: BackworkItem<F>[] = [];
   private readonly behind = new Map<string, Behind>();
@@ -325,6 +342,10 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private readonly coverRuns = new Map<string, Promise<void>>();
   /** Saved files whose kind changed, being looked through for names. */
   private readonly placing = new Map<string, Promise<void>>();
+  /** Looks on their way to the server. */
+  private readonly telling = new Set<Promise<void>>();
+  /** How many changes didn't reach the server. */
+  private lost = 0;
 
   constructor(private readonly deps: BackworkBatchDeps<F>) {
     this.state = this.view();
@@ -354,8 +375,16 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   /** Files that would be lost with the page, and changes still on their way. */
   unsaved(): number {
     return this.items.filter((item) => {
-      if (item.stage !== "saved") return item.stage !== "failed";
-      return item.covering || this.changed(item);
+      if (item.stage === "failed") {
+        // One that was never read, or was refused, has nothing to lose.
+        return item.retryable && this.behind.get(item.id)?.read != null;
+      }
+      return (
+        item.stage !== "saved" ||
+        item.covering ||
+        this.changed(item) ||
+        this.coverStale(item.id)
+      );
     }).length;
   }
 
@@ -413,7 +442,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
             : {}),
         },
         unsure: [],
-        coverable: canCover(file.contentType),
+        coverable: hasBackworkPages(file),
         pages: null,
         boxes: {},
         look: false,
@@ -494,7 +523,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       reason: null,
       retryable: true,
       ...saved,
-      coverable: canCover(contentType),
+      coverable: hasBackworkPages({ contentType }),
       pages: null,
       boxes: {},
       lookAt: null,
@@ -526,27 +555,37 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     >();
     for (const id of ids) {
       const item = this.item(id);
-      const fields = item && change(item);
+      let fields = item && change(item);
       if (!item || !fields) continue;
+      // The number is nowhere on the page but in the title.
+      if (fields.title !== undefined) {
+        fields = { ...fields, assignment_number: numberInTitle(fields.title) };
+      }
       const keys = Object.keys(fields) as (keyof BackworkDraftFields)[];
-      const answered = item.unsure.filter((key) =>
-        UNSURE_FIELDS[key].some((field) => keys.includes(field)),
-      );
+      const touching = (touched: readonly (keyof BackworkDraftFields)[]) =>
+        item.unsure.filter((key) =>
+          UNSURE_FIELDS[key].some((field) => touched.includes(field)),
+        );
+      const answered = touching(keys);
+      // A kind that isn't handed in drops which copy it is (`settle`).
+      const undone: typeof keys = keys.includes("assignment_type")
+        ? [...new Set([...keys, "document_variant" as const])]
+        : keys;
       before.set(id, {
         fields: Object.fromEntries(
-          keys.map((key) => [key, item.fields[key] ?? null]),
+          undone.map((key) => [key, item.fields[key] ?? null]),
         ),
-        unsure: answered,
+        unsure: touching(undone),
       });
       const behind = this.behind.get(id)!;
-      const wasGraded = backworkAsksCopy(item.fields.assignment_type);
+      const sought = namesSought(item.fields);
       for (const key of keys) behind.own.add(key);
       this.patch(id, {
         fields: tidy({ ...item.fields, ...fields }),
         unsure: item.unsure.filter((key) => !answered.includes(key)),
         refusal: null,
       });
-      this.followKind(id, wasGraded);
+      this.followKind(id, sought);
     }
     this.changedSoon();
     return () => {
@@ -559,7 +598,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
             (key) => was.unsure.includes(key) || item.unsure.includes(key),
           ),
         });
-        this.followKind(id, backworkAsksCopy(item.fields.assignment_type));
+        this.followKind(id, namesSought(item.fields));
       }
       this.changedSoon();
     };
@@ -584,7 +623,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     this.publish();
     if (item.stage !== "saved") return;
     if (this.coverTimers.has(id)) void this.coverNow(id);
-    else if (!this.coverRuns.has(id)) void this.sendLooked(id);
+    else if (!this.coverRuns.has(id)) this.tellLooked(id);
   }
 
   remove(id: string): void {
@@ -605,7 +644,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       } catch (error) {
         if (statusOf(error) === 404) return;
         this.left.delete(draftId);
-        this.deps.onChangeLost(error);
+        this.changeLost(error);
         this.deps.onSaved();
       }
     })();
@@ -622,17 +661,26 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     this.publish();
   }
 
-  /** Every change so far is with the server. */
-  async settled(): Promise<void> {
+  /**
+   * Sends every change so far. False when one didn't get there: what the page
+   * shows is then not what somebody last saw.
+   */
+  async settled(): Promise<boolean> {
+    const { lost } = this;
     await Promise.all(this.placing.values());
-    for (const id of [...this.coverTimers.keys()]) void this.coverNow(id);
-    await Promise.all(this.coverRuns.values());
+    for (const { id } of this.items) {
+      if (!this.coverRuns.has(id) && this.coverStale(id)) {
+        void this.coverNow(id);
+      }
+    }
+    await Promise.all([...this.coverRuns.values(), ...this.telling]);
     if (this.editTimer) {
       clearTimeout(this.editTimer);
       this.editTimer = null;
       this.sendEdits();
     }
     await this.editing;
+    return this.lost === lost;
   }
 
   /** Sorts what is here again, once Frapp Intelligence is on or back. */
@@ -689,9 +737,14 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   }
 
   private async place(id: string): Promise<void> {
-    await this.lookForNames(id);
-    this.settle(id);
-    await this.store(id);
+    let sought: ReturnType<typeof namesSought>;
+    do {
+      await this.lookForNames(id);
+      this.settle(id);
+      sought = namesSought(this.item(id)?.fields);
+      await this.store(id);
+      // Someone may have said what it is while it was being saved.
+    } while (this.live(id) && namesSought(this.item(id)!.fields) !== sought);
     this.running.delete(id);
   }
 
@@ -703,7 +756,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     } catch (error) {
       if (!this.item(id)) return;
       this.running.delete(id);
-      if (this.item(id)!.stage === "saved") this.deps.onChangeLost(error);
+      if (this.item(id)!.stage === "saved") this.changeLost(error);
       else {
         this.patch(id, {
           stage: "failed",
@@ -877,17 +930,18 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   }
 
   /**
-   * An exam, a quiz or homework may have a student's name written on it, which
-   * no text says, so its first page and every scanned one are read for them.
-   * A file nobody can place is treated as one of those.
+   * A scanned page may have a name on it that no text says, so every one is
+   * read for them. An exam, a quiz or homework may have one written on its
+   * typed first page too. A file nobody can place is treated as one of those.
    */
   private async lookForNames(id: string): Promise<void> {
     const item = this.item(id);
     const pages = this.behind.get(id)?.read?.pages;
-    if (!item || !pages || !backworkAsksCopy(item.fields.assignment_type)) {
-      return;
-    }
-    await this.readPages(id, pagesToRead(pages).slice(0, MAX_PAGES_READ));
+    if (!item || !pages) return;
+    const graded = backworkAsksCopy(item.fields.assignment_type);
+    const scans = scansIn(pages, graded);
+    const first = graded && !scans.includes(1) ? [1] : [];
+    await this.readPages(id, [...first, ...scans].slice(0, MAX_PAGES_READ));
   }
 
   /** What the pages say about the copy, the boxes that stay, and who looks. */
@@ -918,10 +972,18 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     const boxes = own.has("boxes")
       ? item.boxes
       : boxesOf(read.found, (box) => graded || box.why === "member");
-    const lookAt =
-      graded && !own.has("look")
-        ? pageToCheck(fields, boxes, read.pages, seen)
-        : null;
+    const lookAt = own.has("look")
+      ? null
+      : pageToCheck(fields, boxes, read.pages, seen);
+    if (item.stage !== "saved" || behind.sorted) {
+      // Nothing says it, so it is asked for.
+      const asked = BACKWORK_ASKED_KEYS.filter((key) =>
+        UNSURE_FIELDS[key].every((field) => !fields[field] && !own.has(field)),
+      );
+      unsure = BACKWORK_UNSURE_KEYS.filter(
+        (key) => unsure.includes(key) || asked.some((blank) => blank === key),
+      );
+    }
     this.patch(id, { fields, unsure, boxes, look: lookAt !== null, lookAt });
   }
 
@@ -932,6 +994,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       // Sorted again after it was saved: send what that changed.
       this.changedSoon();
       if (this.coverStale(id)) await this.coverNow(id);
+      else this.tellLooked(id);
       return;
     }
     this.patch(id, { stage: "saving" });
@@ -967,7 +1030,7 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     this.patch(id, { stage: "saved", draftId: draft.id, covered: cover });
     // Anything touched while it was on its way goes up after it.
     if (this.coverStale(id)) this.coverSoon(id);
-    else void this.sendLooked(id);
+    else this.tellLooked(id);
     this.changedSoon();
   }
 
@@ -1057,11 +1120,13 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   // What changed after it was saved.
 
   private changed(item: BackworkItem<F>): boolean {
-    return Object.keys(this.changeOf(item) ?? {}).length > 0;
+    return this.changeOf(item) !== null;
   }
 
-  /** What the server doesn't have yet, as an edit sends it. */
-  private changeOf(item: BackworkItem<F>): BackworkDraftFields | null {
+  /** What the server doesn't have yet, as an edit sends it; null for nothing. */
+  private changeOf(
+    item: BackworkItem<F>,
+  ): Omit<Parameters<BackworkCalls["edit"]>[0][number], "id"> | null {
     const saved = this.behind.get(item.id)?.saved;
     if (!saved || item.stage !== "saved") return null;
     const change: Record<string, unknown> = {};
@@ -1077,7 +1142,12 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     ) {
       change.unsure = [...item.unsure];
     }
-    return change as BackworkDraftFields;
+    const held = item.look && !saved.look;
+    if (!held && Object.keys(change).length === 0) return null;
+    return {
+      fields: change as BackworkDraftFields,
+      ...(held ? { pages_checked: false as const } : {}),
+    };
   }
 
   private changedSoon(): void {
@@ -1092,12 +1162,9 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private sendEdits(): void {
     this.editing = this.editing.then(async () => {
       const edits = this.items.flatMap((item) => {
-        const fields = this.changeOf(item);
+        const change = this.changeOf(item);
         // A file becoming a Student copy is covered before it says it is one.
-        if (!fields || this.coverStale(item.id)) return [];
-        return Object.keys(fields).length > 0
-          ? [{ item, id: item.draftId!, fields }]
-          : [];
+        return change && !this.coverStale(item.id) ? [{ item, change }] : [];
       });
       for (const some of chunks(edits, MAX_BACKWORK_DRAFT_BATCH)) {
         await this.sendSome(some);
@@ -1107,18 +1174,27 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   }
 
   private async sendSome(
-    edits: { item: BackworkItem<F>; id: string; fields: BackworkDraftFields }[],
+    edits: {
+      item: BackworkItem<F>;
+      change: NonNullable<ReturnType<BackworkBatch<F>["changeOf"]>>;
+    }[],
   ): Promise<void> {
     try {
       await this.patiently(() =>
-        this.deps.calls().edit(edits.map(({ id, fields }) => ({ id, fields }))),
+        this.deps
+          .calls()
+          .edit(
+            edits.map(({ item, change }) => ({ id: item.draftId!, ...change })),
+          ),
       );
-      for (const { item } of edits) {
+      for (const { item, change } of edits) {
         const saved = this.behind.get(item.id)?.saved;
-        if (saved) {
-          saved.fields = item.fields;
-          saved.unsure = item.unsure;
-        }
+        if (!saved) continue;
+        saved.fields = item.fields;
+        saved.unsure = item.unsure;
+        if (change.pages_checked === false) saved.look = true;
+        // Someone looked while it was on its way.
+        this.tellLooked(item.id);
       }
     } catch (error) {
       for (const { item } of edits) {
@@ -1128,31 +1204,35 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
         if (!now || !saved || now.fields !== item.fields) continue;
         this.patch(item.id, { fields: saved.fields, unsure: saved.unsure });
       }
-      this.deps.onChangeLost(error);
+      this.changeLost(error);
     }
   }
 
   /**
-   * A file that turns out to be an exam, or not to be one, has its names
-   * looked for again. One that only becomes a Student copy is covered.
+   * A file that turns out to be an exam or a Student copy, or not to be one,
+   * is looked through for names again.
    */
-  private followKind(id: string, wasGraded: boolean): void {
+  private followKind(id: string, sought: ReturnType<typeof namesSought>): void {
     const item = this.item(id)!;
-    const graded = backworkAsksCopy(item.fields.assignment_type);
-    if (graded !== wasGraded && item.stage !== "failed") {
-      // Still on its way in: that run settles it.
-      if (!this.running.has(id)) this.placeAgain(id);
-      return;
-    }
-    if (!graded && item.look) this.looked(id);
-    if (this.coverStale(id)) this.coverSoon(id);
+    // One still on its way in is settled by that run.
+    if (item.stage !== "saved" || this.running.has(id)) return;
+    if (namesSought(item.fields) !== sought) this.placeAgain(id);
   }
 
   private placeAgain(id: string): void {
     const run = (this.placing.get(id) ?? Promise.resolve())
       .then(() =>
         this.step(id, async () => {
-          await this.reading(() => this.readFile(id));
+          try {
+            await this.reading(() => this.readFile(id));
+          } catch (error) {
+            // Nobody knows what is on it, so a person looks.
+            if (namesSought(this.item(id)?.fields) !== "members") {
+              this.patch(id, { look: true });
+              this.changedSoon();
+            }
+            throw error;
+          }
           await this.place(id);
         }),
       )
@@ -1214,17 +1294,15 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
   private async coverAgain(id: string): Promise<void> {
     if (!this.coverStale(id)) return this.sendLooked(id);
     const item = this.item(id)!;
-    const { boxes, look, draftId } = item;
+    const { boxes, look } = item;
     const behind = this.behind.get(id)!;
     try {
       await this.deps.guard();
       const stored = await this.upload(item, true);
-      await this.patiently(() =>
-        this.deps.calls().check(draftId!, {
-          ...stored,
-          pages_checked: !look,
-        }),
-      );
+      await this.replaceStored(item.draftId!, {
+        ...stored,
+        pages_checked: !look,
+      });
       Object.assign(behind.saved!, { boxes, look });
       if (!this.item(id)) return;
       this.patch(id, { covered: true });
@@ -1232,20 +1310,56 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
     } catch (error) {
       const now = this.item(id);
       if (!now) return;
-      // Put back: what is shown has to be what would be published.
-      const saved = behind.saved!;
-      this.patch(id, {
-        boxes: saved.boxes,
-        fields:
-          now.fields.document_variant === "Student Copy"
-            ? tidy({
-                ...now.fields,
-                document_variant: saved.fields.document_variant,
-              })
-            : now.fields,
-      });
-      this.deps.onChangeLost(error);
+      // With no answer, either file may be the stored one. What is shown stays,
+      // and is sent again before anything is published (`settled`).
+      if (!(error instanceof Unanswered)) {
+        // Put back: what is shown has to be what would be published.
+        const saved = behind.saved!;
+        this.patch(id, {
+          boxes: saved.boxes,
+          fields:
+            now.fields.document_variant === "Student Copy"
+              ? tidy({
+                  ...now.fields,
+                  document_variant: saved.fields.document_variant,
+                })
+              : now.fields,
+        });
+      }
+      this.changeLost(error instanceof Unanswered ? error.cause : error);
     }
+  }
+
+  /**
+   * Points a draft at its new file. A lost answer may be to a swap that was
+   * made, which the server answers the same when it is asked again.
+   */
+  private async replaceStored(
+    draftId: string,
+    file: NonNullable<Parameters<BackworkCalls["check"]>[1]>,
+  ): Promise<void> {
+    const swap = () =>
+      this.patiently(() => this.deps.calls().check(draftId, file));
+    const refused = (error: unknown) => (statusOf(error) ?? 500) < 500;
+    try {
+      await swap();
+    } catch (first) {
+      if (refused(first)) throw first;
+      try {
+        await swap();
+      } catch (second) {
+        throw refused(second)
+          ? second
+          : new Unanswered(undefined, { cause: second });
+      }
+    }
+  }
+
+  private tellLooked(id: string): void {
+    const run: Promise<void> = this.sendLooked(id).finally(() =>
+      this.telling.delete(run),
+    );
+    this.telling.add(run);
   }
 
   /** Tells the server someone looked, if it hasn't been told. */
@@ -1261,8 +1375,13 @@ export class BackworkBatch<F extends BackworkFile = BackworkFile> {
       if (!this.item(id)) return;
       this.patch(id, { look: true });
       this.publish();
-      this.deps.onChangeLost(error);
+      this.changeLost(error);
     }
+  }
+
+  private changeLost(error: unknown): void {
+    this.lost += 1;
+    this.deps.onChangeLost(error);
   }
 
   // Plumbing.
@@ -1326,9 +1445,13 @@ function aiShut(error: unknown): "ask" | "off" | null {
   return status === 403 || status === 404 ? "off" : null;
 }
 
-/** PDFs and photos have pages to cover. */
-const canCover = (contentType: string) =>
-  contentType === "application/pdf" || contentType.startsWith("image/");
+export const isBackworkPhoto = ({
+  contentType,
+}: Pick<BackworkFile, "contentType">) => contentType.startsWith("image/");
+
+/** PDFs and photos have pages to draw, and to cover names on. */
+export const hasBackworkPages = (file: Pick<BackworkFile, "contentType">) =>
+  file.contentType === "application/pdf" || isBackworkPhoto(file);
 
 /** A Student copy is always covered, and so is anything with a box on it. */
 const mustCover = (
@@ -1353,15 +1476,31 @@ export function coveredFileName(title: string | null | undefined): string {
   return `${base || "backwork"}.pdf`;
 }
 
-/** The first page, where a name is written by hand, and every scanned one. */
-const pagesToRead = (pages: NonNullable<BackworkRead["pages"]>): number[] =>
-  pages.flatMap(({ chars }, at) =>
-    at === 0 || chars < SCAN_CHARS ? [at + 1] : [],
-  );
+/** What is looked for on a file's pages, by what it is said to be. */
+function namesSought(
+  fields: BackworkDraftFields | undefined,
+): "members" | "graded" | "student" {
+  if (!backworkAsksCopy(fields?.assignment_type)) return "members";
+  return fields?.document_variant === "Student Copy" ? "student" : "graded";
+}
 
 /**
- * The first page a name may still show on: a scan nobody read or the AI wasn't
- * sure of, and a Student copy's first when no name was found on any.
+ * The pages no text says anything about. A typed deck's few pictures aren't
+ * scans, and on an exam any of them may be one.
+ */
+function scansIn(
+  pages: NonNullable<BackworkRead["pages"]>,
+  graded: boolean,
+): number[] {
+  const scans = pages.flatMap(({ chars }, at) =>
+    chars < SCAN_CHARS ? [at + 1] : [],
+  );
+  return graded || scans.length * 2 > pages.length ? scans : [];
+}
+
+/**
+ * The first page a name may still show on: a scan nobody read, any page the AI
+ * wasn't sure of, and a Student copy's first when no name was found on any.
  */
 function pageToCheck(
   fields: BackworkDraftFields,
@@ -1370,13 +1509,17 @@ function pageToCheck(
   seen: Behind["seen"],
 ): number | null {
   if (!pages) return null;
-  const at = pages.findIndex(({ chars }, index) => {
+  const graded = backworkAsksCopy(fields.assignment_type);
+  const scans = scansIn(pages, graded);
+  const at = pages.findIndex((_, index) => {
     const read = seen.get(index + 1);
-    return read ? !read.sure : chars < SCAN_CHARS;
+    return read ? !read.sure : scans.includes(index + 1);
   });
   if (at >= 0) return at + 1;
   const bare =
-    fields.document_variant === "Student Copy" && countBoxes(boxes) === 0;
+    graded &&
+    fields.document_variant === "Student Copy" &&
+    countBoxes(boxes) === 0;
   return bare ? 1 : null;
 }
 

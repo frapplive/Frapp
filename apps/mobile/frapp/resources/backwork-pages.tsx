@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useSharedValue } from "react-native-reanimated";
 import { useQuery } from "@tanstack/react-query";
 import { BACKWORK_UPLOAD_WORDS as W, RESOURCES_WORDS } from "@repo/hooks";
 import { dragBox, type Box, type BoxesByPage } from "@repo/redact/geometry";
@@ -201,24 +202,21 @@ function Boxes({
   const boxes = all[number] ?? NONE;
   const scale = width / size.width;
   const [drag, setDrag] = useState<ReturnType<typeof dragBox>>(null);
+  // Kept, not worked back from how far the finger went: that is measured on
+  // the screen, and these are points on a page that may be zoomed.
+  const from = useSharedValue({ x: 0, y: 0 });
   const pan = useMemo(() => {
-    const dragOf = (event: {
-      x: number;
-      y: number;
-      translationX: number;
-      translationY: number;
-    }) => {
-      const to = { x: event.x / scale, y: event.y / scale };
-      const from = {
-        x: to.x - event.translationX / scale,
-        y: to.y - event.translationY / scale,
-      };
-      return dragBox(boxes, [from, to], size, true);
-    };
+    type Touch = { x: number; y: number };
+    const pointOf = ({ x, y }: Touch) => ({ x: x / scale, y: y / scale });
+    const dragOf = (event: Touch) =>
+      dragBox(boxes, [from.get(), pointOf(event)], size, true);
     return Gesture.Pan()
       .minDistance(1)
       .maxPointers(1)
       .runOnJS(true)
+      .onBegin((event) => {
+        from.set(pointOf(event));
+      })
       .onUpdate((event) => setDrag(dragOf(event)))
       .onEnd((event) => {
         const done = dragOf(event);
@@ -227,7 +225,7 @@ function Boxes({
         onDrawn();
       })
       .onFinalize(() => setDrag(null));
-  }, [scale, size, boxes, number, onChange, onDrawn]);
+  }, [scale, size, boxes, number, from, onChange, onDrawn]);
 
   const place = (box: Box) => ({
     left: box.x * scale,

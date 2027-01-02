@@ -10,7 +10,10 @@ import {
   type BackworkUploadRow,
   type useBackworkUpload,
 } from "@repo/hooks";
-import type { BackworkBatch } from "@repo/hooks/backwork-batch";
+import {
+  hasBackworkPages,
+  type BackworkBatch,
+} from "@repo/hooks/backwork-batch";
 import { moreLabel, officeFileType } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -19,7 +22,6 @@ import { TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Picker, type PickerSize } from "@repo/ui/web/picker";
 import {
-  hasPages,
   type WebBackworkDevice,
   type WebBackworkFile,
 } from "@/lib/backwork-upload/device";
@@ -100,7 +102,7 @@ export function UploadFile({
         ) : null}
         <MoreMenu label={moreLabel(row.title)} entries={[removal]} />
       </div>
-      {hasPages(file) ? (
+      {hasBackworkPages(file) ? (
         item.coverable ? (
           <Pages key={id} row={row} batch={batch} device={device} />
         ) : (
