@@ -13,7 +13,7 @@ describe('FinancialInvoiceService', () => {
   let mockInvoiceRepo: jest.Mocked<IFinancialInvoiceRepository>;
   let mockTransactionRepo: jest.Mocked<IFinancialTransactionRepository>;
   let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter'>
+    Pick<NotificationService, 'notifyUser'>
   >;
 
   const baseInvoice: FinancialInvoice = {
@@ -46,7 +46,6 @@ describe('FinancialInvoiceService', () => {
 
     mockNotificationService = {
       notifyUser: jest.fn().mockResolvedValue(undefined),
-      notifyChapter: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -341,7 +340,7 @@ describe('FinancialInvoiceService', () => {
         'Your card was declined.',
       );
       expect(mockInvoiceRepo.applyPayment).not.toHaveBeenCalled();
-      expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyUser).toHaveBeenCalledTimes(1);
       expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
         'user-1',
         'ch-1',

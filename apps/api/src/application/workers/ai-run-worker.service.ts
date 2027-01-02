@@ -10,7 +10,11 @@ import { CoalescingRunner, laterDate } from './coalescing-runner';
 import { ReportedCron } from './reported-cron.decorator';
 import { keepLease } from '#domain/utils/keep-lease';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { noteOnRow } from '../../infrastructure/observability/request-trips';
+import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import {
+  noteCaughtOnRow,
+  noteOnRow,
+} from '../../infrastructure/observability/request-trips';
 import { runJob } from '../../infrastructure/observability/run-job';
 import type {
   AiRun,
@@ -516,6 +520,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       error instanceof LanguageModelError && OUR_FAULT.has(error.kind);
     const retryable =
       !ours && (timedOut || failure === null || failure.retryable);
+    const triedAgain = retryable && run.attempt_count < run.max_attempts;
 
     if (failure) {
       noteOnRow({ code: failure.reason });
@@ -527,16 +532,26 @@ export class AiRunWorkerService implements OnApplicationShutdown {
         `AI run ${run.id} (${run.kind}) try ${run.attempt_count} of ${run.max_attempts} ran past its time limit`,
       );
     } else {
-      reportCaughtFailure(this.logger, {
-        level: ours ? 'error' : 'warning',
-        site: 'ai-run-handler-threw',
-        message: `AI run ${run.id} (${run.kind}) threw on try ${run.attempt_count} of ${run.max_attempts}`,
-        error: withoutMessage(error),
-        tags: { kind: run.kind },
-      });
+      const site = 'ai-run-handler-threw';
+      const message = `AI run ${run.id} (${run.kind}) threw on try ${run.attempt_count} of ${run.max_attempts}`;
+      if (triedAgain) {
+        // Nothing is lost while a try is left, so Sentry isn't told: one
+        // failed file read, tried again 30 seconds later, rolled a healthy
+        // deploy back (#9563). The log and the row still say it.
+        logThrowable(this.logger, 'warn', message, withoutMessage(error));
+        noteCaughtOnRow(site, false);
+      } else {
+        reportCaughtFailure(this.logger, {
+          level: ours ? 'error' : 'warning',
+          site,
+          message,
+          error: withoutMessage(error),
+          tags: { kind: run.kind },
+        });
+      }
     }
 
-    if (retryable && run.attempt_count < run.max_attempts) {
+    if (triedAgain) {
       await this.runs.retryLater(
         run.id,
         token,
@@ -585,13 +600,14 @@ export function withoutMessage(error: unknown): Error {
       : typeof error;
   // A provider error's kind and status are codes, never the provider's
   // words: keep them, so one kind of failure is told from another (an
-  // invalid request is not an overload) in the message and the grouping.
+  // invalid request is not an overload) in the message and the grouping. The
+  // HTTP status any other service answered with is kept for the same reason.
   const code =
     error instanceof LanguageModelError
       ? [error.kind, error.details.status]
           .filter((p) => p !== undefined)
           .join('.')
-      : undefined;
+      : httpStatusOf(error);
   const safe = new Error(
     `AI run handler threw ${name}${code ? ` (${code})` : ''}`,
   ) as Error & { code?: string };
@@ -603,6 +619,23 @@ export function withoutMessage(error: unknown): Error {
       : [];
   safe.stack = [`${name}: ${safe.message}`, ...frames].join('\n');
   return safe;
+}
+
+/**
+ * The HTTP status another service answered with, when the error carries one.
+ * Supabase Storage answers 400 to most of what goes wrong and says what it
+ * really was in `statusCode`, so that is read first.
+ */
+function httpStatusOf(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const { statusCode, status } = error as Error & {
+    statusCode?: unknown;
+    status?: unknown;
+  };
+  return [statusCode, status]
+    .filter((said) => typeof said === 'string' || typeof said === 'number')
+    .map(String)
+    .find((said) => /^[1-5]\d\d$/.test(said));
 }
 
 /** Provider errors that mean the request is wrong: no retry fixes them. */

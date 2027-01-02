@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import { createClient } from '@supabase/supabase-js';
 import { AiRunWorkerService, withoutMessage } from './ai-run-worker.service';
 import {
   AiRunFailure,
@@ -348,6 +350,55 @@ describe('AiRunWorkerService', () => {
     );
   });
 
+  it('tells Sentry of an unexpected error only when no try is left, with the status it came with', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    registry.register(
+      handler({
+        run: jest
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('<html>Bad gateway'), { status: 502 }),
+          ),
+      }),
+    );
+    const queued = await enqueue();
+
+    let now = T0;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const w = worker(now);
+      await w.drain(now);
+      await w.idle();
+      if (attempt < 3) {
+        expect(report).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenLastCalledWith(
+          expect.stringMatching(
+            new RegExp(
+              `threw on try ${attempt} of 3: AI run handler threw Error \\(502\\)$`,
+            ),
+          ),
+        );
+        now = new Date(runs.row(queued.id).lease_expires_at!);
+      }
+    }
+
+    expect(report.mock.calls.map(([, failure]) => failure)).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        site: 'ai-run-handler-threw',
+        error: expect.objectContaining({
+          message: 'AI run handler threw Error (502)',
+          code: '502',
+        }),
+      }),
+      expect.objectContaining({ level: 'error', site: 'ai-run-failed' }),
+    ]);
+    report.mockRestore();
+    warn.mockRestore();
+  });
+
   it('ends a run at once when the provider says the request is wrong, and reports it as an error (2026-12-07)', async () => {
     const report = jest
       .spyOn(caught, 'reportCaughtFailure')
@@ -431,6 +482,38 @@ describe('AiRunWorkerService', () => {
         }),
       }),
     );
+    report.mockRestore();
+  });
+
+  it('reports a run its handler ended on the last try, after tries that were only logged', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    registry.register(
+      handler({
+        run: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('socket hang up'))
+          .mockRejectedValue(
+            new AiRunFailure('attempts_exhausted', 'provider overloaded'),
+          ),
+      }),
+    );
+    const queued = await enqueue();
+
+    const w = worker();
+    await w.drain(T0);
+    await w.idle();
+    expect(report).not.toHaveBeenCalled();
+    const resume = new Date(runs.row(queued.id).lease_expires_at!);
+    const w2 = worker(resume);
+    await w2.drain(resume);
+    await w2.idle();
+
+    expect(runs.row(queued.id).status).toBe('failed');
+    expect(report.mock.calls.map(([, failure]) => failure)).toEqual([
+      expect.objectContaining({ level: 'error', site: 'ai-run-failed' }),
+    ]);
     report.mockRestore();
   });
 
@@ -896,4 +979,31 @@ describe('AiRunWorkerService', () => {
       'text',
     );
   });
+
+  // Both answers as Storage and a gateway in front of it send them, through
+  // the real client. Storage sends 400 whatever went wrong.
+  it.each([
+    [
+      "storage's own answer",
+      400,
+      '{"statusCode":"403","error":"Unauthorized","message":"no access"}',
+      '403',
+    ],
+    ['a gateway page', 502, '<html>Bad gateway</html>', '502'],
+  ])(
+    'keeps the status of a failed file read: %s',
+    async (_what, status, body, kept) => {
+      const client = createClient('http://storage.test', 'key', {
+        auth: { persistSession: false },
+        global: { fetch: async () => new Response(body, { status }) },
+      });
+      const { error } = await client.storage.from('documents').download('a');
+
+      const safe = withoutMessage(error);
+      expect(safe).toMatchObject({
+        message: `AI run handler threw StorageApiError (${kept})`,
+        code: kept,
+      });
+    },
+  );
 });

@@ -348,6 +348,10 @@ describe('EventSeriesService', () => {
         new Error('insert failed'),
       );
       mockEventRepo.delete.mockResolvedValue(undefined);
+      // Someone to tell, or an announcement would reach nobody and not show.
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-a', role_ids: [] },
+      ]);
 
       await expect(
         service.create({
@@ -366,7 +370,7 @@ describe('EventSeriesService', () => {
       expect(mockEventRepo.deleteMany).not.toHaveBeenCalled();
       expect(mockEventRepo.delete).toHaveBeenCalledWith('evt-1', 'ch-1');
       // Nothing announced an event that no longer exists.
-      expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
     });
 
     it('deletes occurrences that landed although the insert reported a failure', async () => {
@@ -2063,6 +2067,10 @@ describe('EventSeriesService', () => {
         mockEventRepo.createMany.mockRejectedValueOnce(
           new Error('insert failed'),
         );
+        // Someone to tell, or an announcement would reach nobody and not show.
+        mockMemberRepo.findByChapter.mockResolvedValue([
+          { user_id: 'user-a', role_ids: [] },
+        ]);
 
         await expect(changeRule()).rejects.toThrow('insert failed');
 
@@ -2070,7 +2078,7 @@ describe('EventSeriesService', () => {
         // retried edit still reads as a rule change and regenerates.
         expect(mockEventRepo.deleteReplacedOccurrences).not.toHaveBeenCalled();
         expect(mockEventRepo.update).not.toHaveBeenCalled();
-        expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
+        expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
       });
 
       it('removes rows that landed although the insert reported a failure', async () => {

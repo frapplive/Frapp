@@ -784,7 +784,11 @@ describe('MeetingRecordingService', () => {
         harness.context(target.upload_id, { attempt_count: 3 }),
       );
       await expect(failure).rejects.toBeInstanceOf(AiRunFailure);
-      await expect(failure).rejects.toMatchObject({ retryable: false });
+      // The reason the worker tells Sentry of: the recording is lost.
+      await expect(failure).rejects.toMatchObject({
+        reason: 'attempts_exhausted',
+        retryable: false,
+      });
       expect(harness.recordings.row).toMatchObject({
         status: 'failed',
         failure_code: 'failed',

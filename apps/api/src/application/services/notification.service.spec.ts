@@ -36,7 +36,6 @@ import type {
   NotificationPreference,
   UserSettings,
 } from '#domain/entities/notification.entity';
-import type { Member } from '#domain/entities/member.entity';
 import {
   LIST_QUERY_LIMIT_DEFAULT,
   LIST_QUERY_LIMIT_MAX,
@@ -230,18 +229,6 @@ describe('NotificationService', () => {
     updated_at: '2026-02-27T00:00:00.000Z',
   };
 
-  const chapterMember = (
-    userId: string,
-    overrides: Partial<Member> = {},
-  ): Member =>
-    memberFixture({
-      id: `m-${userId}`,
-      user_id: userId,
-      created_at: '',
-      updated_at: '',
-      ...overrides,
-    });
-
   const notificationsFor = (userIds: string[]): Notification[] =>
     userIds.map((userId, index) => ({
       ...baseNotification,
@@ -284,9 +271,8 @@ describe('NotificationService', () => {
     ]);
   };
 
-  const stubChapterNotify = ({
+  const stubNotifyMembers = ({
     userIds = ['u-1'],
-    members,
     prefs = [],
     settings = [],
     created,
@@ -294,16 +280,12 @@ describe('NotificationService', () => {
     createManyImpl,
   }: {
     userIds?: string[];
-    members?: Member[];
     prefs?: NotificationPreference[];
     settings?: UserSettings[];
     created?: Notification[];
     tokens?: PushToken[];
     createManyImpl?: (rows: Partial<Notification>[]) => Promise<Notification[]>;
   } = {}): string[] => {
-    mockMemberRepo.findByChapter.mockResolvedValue(
-      members ?? userIds.map((id) => chapterMember(id)),
-    );
     mockPreferenceRepo.findByUsersChapterCategory.mockResolvedValue(prefs);
     mockSettingsRepo.findByUserIds.mockResolvedValue(settings);
     if (createManyImpl) {
@@ -584,7 +566,7 @@ describe('NotificationService', () => {
     it('should deliver URGENT even when the category preference is disabled', async () => {
       mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue({
         ...basePreference,
-        category: 'announcements',
+        category: 'events',
         is_enabled: false,
       });
       mockSettingsRepo.findByUser.mockResolvedValue(null);
@@ -595,7 +577,8 @@ describe('NotificationService', () => {
         title: 'New Announcement',
         body: 'Chapter meeting moved to 6pm',
         priority: 'URGENT',
-        category: 'announcements',
+        // One a member can switch off, so only URGENT explains the delivery.
+        category: 'events',
       });
 
       // The in-app row as well as the push: suppressing the row would leave a
@@ -605,7 +588,7 @@ describe('NotificationService', () => {
         user_id: 'u-1',
         title: 'New Announcement',
         body: 'Chapter meeting moved to 6pm',
-        data: { category: 'announcements', priority: 'URGENT' },
+        data: { category: 'events', priority: 'URGENT' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
         [basePushTarget],
@@ -686,7 +669,7 @@ describe('NotificationService', () => {
     // it, so an URGENT payload never reads the preference at all. Pinned
     // because a later refactor back to "read, then check priority" would be
     // behaviourally identical but cost every emergency broadcast one query per
-    // recipient on `notifyUser` — `notifyChapter` skips the batched preference
+    // recipient on `notifyUser` — `notifyMembers` skips the batched preference
     // read entirely for URGENT.
     it('should not read the category preference at all for URGENT', async () => {
       mockSettingsRepo.findByUser.mockResolvedValue(null);
@@ -697,7 +680,7 @@ describe('NotificationService', () => {
         title: 'New Announcement',
         body: 'Body',
         priority: 'URGENT',
-        category: 'announcements',
+        category: 'events',
       });
 
       expect(
@@ -1141,13 +1124,16 @@ describe('NotificationService', () => {
         warn.mockRestore();
       });
 
-      it('does not drop the member from a chapter-wide notify', async () => {
-        stubChapterNotify({
+      it('does not drop the member from a batched send', async () => {
+        stubNotifyMembers({
           prefs: [basePreference],
           settings: [invalidSettings],
         });
 
-        await service.notifyChapter('ch-1', { title: 'Test', body: 'Body' });
+        await service.notifyMembers('ch-1', ['u-1'], {
+          title: 'Test',
+          body: 'Body',
+        });
 
         expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(1);
         expect(mockNotificationRepo.create).not.toHaveBeenCalled();
@@ -1186,7 +1172,7 @@ describe('NotificationService', () => {
     beforeEach(() => personalize.mockClear());
 
     it('writes each member their own copy, in their reported zone, on the batched path', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         settings: [
           {
@@ -1250,7 +1236,7 @@ describe('NotificationService', () => {
     });
 
     it('reads settings for zones even for an URGENT personalized send', async () => {
-      stubChapterNotify({ userIds: ['u-1'], createManyImpl: echoCreateMany });
+      stubNotifyMembers({ userIds: ['u-1'], createManyImpl: echoCreateMany });
       mockPushProvider.sendBatch.mockResolvedValue({
         invalidTokens: [],
         accepted: [],
@@ -1271,7 +1257,7 @@ describe('NotificationService', () => {
     });
 
     it('notifies only the members it is given', async () => {
-      stubChapterNotify({ userIds: ['u-2'], createManyImpl: echoCreateMany });
+      stubNotifyMembers({ userIds: ['u-2'], createManyImpl: echoCreateMany });
 
       await service.notifyMembers('ch-1', ['u-2', 'u-2'], {
         title: 'Hi',
@@ -1319,18 +1305,17 @@ describe('NotificationService', () => {
     });
   });
 
-  describe('notifyChapter', () => {
+  describe('notifyMembers', () => {
     const roster = (n: number) => Array.from({ length: n }, (_, i) => `u-${i}`);
 
-    it('should notify all chapter members', async () => {
-      stubChapterNotify({ userIds: ['u-1', 'u-2'] });
+    it('writes one row and sends one push for each member, in one batch', async () => {
+      stubNotifyMembers({ userIds: ['u-1', 'u-2'] });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'Chapter Announcement',
         body: 'Hello everyone',
       });
 
-      expect(mockMemberRepo.findByChapter).toHaveBeenCalledWith('ch-1');
       expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(1);
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
         expect.objectContaining({ user_id: 'u-1' }),
@@ -1350,14 +1335,14 @@ describe('NotificationService', () => {
     });
 
     it('skips members who disabled the category and still delivers the rest', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         prefs: [{ ...basePreference, user_id: 'u-1', is_enabled: false }],
         created: notificationsFor(['u-2']),
         tokens: tokensFor(['u-2']),
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'Chapter Announcement',
         body: 'Hello everyone',
         category: 'events',
@@ -1372,7 +1357,7 @@ describe('NotificationService', () => {
     });
 
     it('reads no preference for a category without a member switch', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         prefs: [
           {
@@ -1384,7 +1369,7 @@ describe('NotificationService', () => {
         ],
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'New message',
         body: 'Hello',
         category: 'chat',
@@ -1399,14 +1384,15 @@ describe('NotificationService', () => {
       ]);
     });
 
-    it('does not read category preferences for an URGENT chapter broadcast', async () => {
-      stubChapterNotify();
+    it('does not read category preferences for an URGENT batched send', async () => {
+      stubNotifyMembers();
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1'], {
         title: 'Emergency',
         body: 'Evacuate',
         priority: 'URGENT',
-        category: 'announcements',
+        // One a member can switch off, so only URGENT explains the missing read.
+        category: 'events',
       });
 
       expect(
@@ -1416,23 +1402,11 @@ describe('NotificationService', () => {
       expect(mockNotificationRepo.createMany).toHaveBeenCalled();
     });
 
-    it('deduplicates roster rows that share a user_id', async () => {
-      stubChapterNotify({
-        members: [chapterMember('u-1'), chapterMember('u-1', { id: 'm-dup' })],
-      });
-
-      await service.notifyChapter('ch-1', { title: 'Test', body: 'Body' });
-
-      expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
-        expect.objectContaining({ user_id: 'u-1' }),
-      ]);
-    });
-
     it('downgrades NORMAL to SILENT during quiet hours on the batched path', async () => {
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2026-06-15T15:00:00Z'));
 
-      stubChapterNotify({
+      stubNotifyMembers({
         settings: [
           {
             ...baseSettings,
@@ -1442,7 +1416,7 @@ describe('NotificationService', () => {
         ],
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1'], {
         title: 'Test',
         body: 'Body',
         priority: 'NORMAL',
@@ -1459,7 +1433,7 @@ describe('NotificationService', () => {
     });
 
     it('downgrades NORMAL to SILENT for a member with DND on, on the batched path (#3845)', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         settings: [
           {
             ...baseSettings,
@@ -1470,7 +1444,7 @@ describe('NotificationService', () => {
         ],
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1'], {
         title: 'Test',
         body: 'Body',
         priority: 'NORMAL',
@@ -1480,7 +1454,7 @@ describe('NotificationService', () => {
     });
 
     it('still rings URGENT for a member with DND on, on the batched path (#3845)', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         settings: [
           {
             ...baseSettings,
@@ -1491,7 +1465,7 @@ describe('NotificationService', () => {
         ],
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1'], {
         title: 'Urgent',
         body: 'Emergency',
         priority: 'URGENT',
@@ -1511,7 +1485,7 @@ describe('NotificationService', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       const users = roster(150);
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: users,
         createManyImpl: echoCreateMany,
         tokens: tokensFor(users.slice(100)),
@@ -1520,7 +1494,10 @@ describe('NotificationService', () => {
         new Error('insert failed'),
       );
 
-      await service.notifyChapter('ch-1', { title: 'Test', body: 'Body' });
+      await service.notifyMembers('ch-1', users, {
+        title: 'Test',
+        body: 'Body',
+      });
 
       expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(2);
       expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
@@ -1559,7 +1536,7 @@ describe('NotificationService', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       const users = roster(150);
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: users,
         createManyImpl: echoCreateMany,
         tokens: tokensFor(users.slice(100)),
@@ -1568,12 +1545,14 @@ describe('NotificationService', () => {
         .mockRejectedValueOnce(new Error('prefs failed'))
         .mockResolvedValue([]);
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', users, {
         title: 'Test',
         body: 'Body',
         category: 'events',
       });
 
+      // The members whose switch could not be read get no row, in any insert.
+      expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(1);
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith(
         users
           .slice(100)
@@ -1608,19 +1587,18 @@ describe('NotificationService', () => {
 
     it('keeps query count bounded for a 200-member chapter', async () => {
       const users = roster(200);
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: users,
         createManyImpl: echoCreateMany,
         tokens: tokensFor(users),
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', users, {
         title: 'Chapter Announcement',
         body: 'Hello everyone',
         category: 'events',
       });
 
-      expect(mockMemberRepo.findByChapter).toHaveBeenCalledTimes(1);
       expect(
         mockPreferenceRepo.findByUsersChapterCategory,
       ).toHaveBeenCalledTimes(2);
@@ -1644,7 +1622,7 @@ describe('NotificationService', () => {
 
   describe('notifyMembers per-recipient overrides, summary, and batching', () => {
     it('applies per-recipient mentioned and withheldPreview overrides, cleans U+FFFC, and returns delivery summary', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-plain', 'u-mentioned', 'u-withheld', 'u-skipped'],
         prefs: [{ ...basePreference, user_id: 'u-skipped', is_enabled: false }],
         settings: [
@@ -1743,7 +1721,7 @@ describe('NotificationService', () => {
     });
 
     it('drops rows silently with no pushes or errors when notifications_skip_deleted_message returns empty', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         created: [],
       });
@@ -1772,7 +1750,7 @@ describe('NotificationService', () => {
     });
 
     it('deduplicates invalid tokens returned by sendBatch before pruning', async () => {
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         createManyImpl: echoCreateMany,
         tokens: tokensFor(['u-1', 'u-2']),
@@ -1805,7 +1783,7 @@ describe('NotificationService', () => {
       const errorSpy = jest
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         createManyImpl: echoCreateMany,
         tokens: tokensFor(['u-1', 'u-2']),
@@ -1834,7 +1812,7 @@ describe('NotificationService', () => {
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
       const cause = new Error('insert timeout');
-      stubChapterNotify({
+      stubNotifyMembers({
         userIds: ['u-1', 'u-2'],
         createManyImpl: () => Promise.reject(cause),
       });
@@ -3951,7 +3929,7 @@ describe('NotificationService', () => {
       ]);
     });
 
-    it('keeps the tickets of a chapter-wide send', async () => {
+    it('keeps the tickets of a batched send', async () => {
       const tokens: PushToken[] = [
         {
           ...basePushToken,
@@ -3966,7 +3944,7 @@ describe('NotificationService', () => {
           token: 'ExponentPushToken[b]',
         },
       ];
-      stubChapterNotify({ userIds: ['u-1', 'u-2'], tokens });
+      stubNotifyMembers({ userIds: ['u-1', 'u-2'], tokens });
       mockPushProvider.sendBatch.mockResolvedValue({
         invalidTokens: [],
         accepted: [
@@ -3975,7 +3953,7 @@ describe('NotificationService', () => {
         ],
       });
 
-      await service.notifyChapter('ch-1', {
+      await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'Task',
         body: 'Due tomorrow',
         category: 'tasks',

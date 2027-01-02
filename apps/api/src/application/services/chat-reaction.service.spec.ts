@@ -66,7 +66,6 @@ describe('ChatReactionService', () => {
       );
 
       expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
-      expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
     });
   });
 
