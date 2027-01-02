@@ -36,11 +36,12 @@ import {
   type ICouncilReviewRepository,
 } from '#domain/repositories/council-review.repository.interface';
 import { sha256Hex } from '#domain/utils/token-hash';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AnalyticsService } from './analytics.service';
 import { pushUpAcceptedChapters } from './council-push-up';
-import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
+import { EMAIL_SEND_CONCURRENCY } from './email-send-pool';
 import { InterestFormService } from './interest-form.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

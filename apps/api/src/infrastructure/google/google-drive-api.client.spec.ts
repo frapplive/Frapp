@@ -344,6 +344,65 @@ describe('GoogleDriveApiClient', () => {
     ).toContain("'folder_1' in parents and trashed = false");
   });
 
+  // What a listing leaves out looks deleted in Drive, and its copies go.
+  it('reads a folder of any size to its end, an empty page in the middle included', async () => {
+    const client = new GoogleDriveApiClient(ACCOUNT);
+    Object.assign(client, { listTurn: () => Promise.resolve() });
+    withToken();
+    const pages = 25;
+    for (let page = 1; page <= pages; page += 1) {
+      fetchMock.mockResolvedValueOnce(
+        json(200, {
+          files: page === 12 ? [] : [{ id: `f${page}`, name: 'F' }],
+          ...(page < pages ? { nextPageToken: `p${page + 1}` } : {}),
+        }),
+      );
+    }
+
+    await expect(client.listChildren('folder_1')).resolves.toHaveLength(
+      pages - 1,
+    );
+  });
+
+  it('fails a listing that never ends rather than answer with part of it', async () => {
+    const client = new GoogleDriveApiClient(ACCOUNT);
+    Object.assign(client, { listTurn: () => Promise.resolve() });
+    withToken();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(200, { files: [], nextPageToken: 'same' })),
+    );
+
+    await expect(client.listChildren('folder_1')).rejects.toMatchObject({
+      kind: 'failed',
+      reason: 'endless_list',
+    });
+  });
+
+  it('starts listings a twentieth of a second apart, whoever asks', async () => {
+    const client = new GoogleDriveApiClient(ACCOUNT);
+    withToken();
+    await client.getItem('warm-up').catch(() => {});
+    jest.useFakeTimers({ now: 0 });
+    try {
+      const at: number[] = [];
+      fetchMock.mockImplementation(() => {
+        at.push(Date.now());
+        return Promise.resolve(json(200, { files: [] }));
+      });
+      const all = Promise.all(
+        ['a', 'b', 'c', 'd'].map((id) => client.listChildren(id)),
+      );
+      await jest.advanceTimersByTimeAsync(1000);
+      await all;
+      expect(at).toEqual([0, 50, 100, 150]);
+      // A listing after a pause waits for nobody.
+      await client.listChildren('e');
+      expect(at[4]).toBe(1000);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('refuses a folder id that could change the query', async () => {
     const client = new GoogleDriveApiClient(ACCOUNT);
     await expect(client.listChildren("x' or '1'='1")).rejects.toThrow(

@@ -62,26 +62,32 @@ describe("driveFolderLine", () => {
 });
 
 describe("driveShortfallNote", () => {
+  const EMAIL = "docs@frapp.example";
+
   it("says nothing when the pass brought everything in", () => {
-    expect(driveShortfallNote(base)).toBeNull();
+    expect(driveShortfallNote(base, EMAIL)).toBeNull();
   });
 
-  it("says why files were left out and folders not read, and the fix", () => {
-    const note = driveShortfallNote({
-      ...base,
-      skipped_count: 3,
-      folders_left_out: 2,
-    });
+  it("says why files were left out and folders not read, and who to share those with", () => {
+    const short = { ...base, skipped_count: 3, folders_left_out: 2 };
+    const note = driveShortfallNote(short, EMAIL);
     expect(note).toMatch(/^Left out: Forms and shortcuts/);
-    expect(note).toMatch(/Move them higher up in Drive/);
+    expect(note).toContain("files Frapp can't download.");
+    expect(note).toMatch(
+      /Share them with docs@frapp\.example to bring them in\.$/,
+    );
+    expect(driveShortfallNote(short, null)).toMatch(/Share them with Frapp to/);
   });
 
   it("waits out a pass and a lost folder", () => {
     expect(
-      driveShortfallNote({ ...base, skipped_count: 3, syncing: true }),
+      driveShortfallNote({ ...base, skipped_count: 3, syncing: true }, EMAIL),
     ).toBeNull();
     expect(
-      driveShortfallNote({ ...base, skipped_count: 3, status: "no_access" }),
+      driveShortfallNote(
+        { ...base, skipped_count: 3, status: "no_access" },
+        EMAIL,
+      ),
     ).toBeNull();
   });
 });

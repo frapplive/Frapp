@@ -333,9 +333,7 @@ export class GoogleDriveService {
       // folder or its drive), not an outage: retrying won't change it.
       if (
         error instanceof GoogleDriveApiError &&
-        (error.kind === 'forbidden' ||
-          error.kind === 'not_found' ||
-          error.status === 400)
+        (error.outOfReach || error.status === 400)
       ) {
         // A 403 never reaches Sentry or the request's row with its cause, and
         // this one is Google's setting, not ours: record Google's reason so
@@ -501,8 +499,7 @@ export class GoogleDriveService {
     } catch (error) {
       if (
         error instanceof GoogleDriveApiError &&
-        (error.kind === 'not_found' ||
-          error.kind === 'forbidden' ||
+        (error.outOfReach ||
           // Made with the officer's own sign-in (`asMember`): a 401 is that
           // sign-in expiring or revoked, which picking again fixes. As the
           // service account it is a setup fault, for the logs.

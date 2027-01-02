@@ -24,6 +24,7 @@ import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { RbacService } from './rbac.service';
 import type { RoleInclusions } from '#domain/utils/role-inclusions';
 import { clampListLimit } from '#domain/constants/list-query-limits';
+import { mapWithConcurrency } from '#domain/utils/map-with-concurrency';
 import { instantOrThrow } from './instant-bound';
 import {
   resolveWindowSince,
@@ -385,19 +386,10 @@ export class PointsService {
     chapterId: string,
     keys: readonly string[],
   ): Promise<Set<string>> {
-    const landed = new Set<string>();
-    const queue = [...keys];
-    const work = async () => {
-      for (;;) {
-        const key = queue.shift();
-        if (key === undefined) return;
-        if (await this.pointTxnRepo.findByClientMessageId(chapterId, key)) {
-          landed.add(key);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(8, keys.length) }, work));
-    return landed;
+    const rows = await mapWithConcurrency(keys, 8, (key) =>
+      this.pointTxnRepo.findByClientMessageId(chapterId, key),
+    );
+    return new Set(keys.filter((_, index) => rows[index]));
   }
 
   async adjustPoints(asked: AdjustPointsInput): Promise<AdjustPointsResult> {
