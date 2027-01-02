@@ -48,6 +48,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 const { AddPhotosPane } = await import("./add-photos");
 
+/** What a send is given, as far as these look. */
+type Sent = { uploads: { file: File }[]; chatAttachmentIds: string[] };
+/** Everything sent went in. */
+const allIn = ({ uploads, chatAttachmentIds }: Sent) => ({
+  count: uploads.length + chatAttachmentIds.length,
+  refused: null,
+});
+
 const jpeg = (name: string) => new File(["x"], name, { type: "image/jpeg" });
 const channelPhoto = (id: string) => ({
   attachment_id: id,
@@ -76,7 +84,7 @@ const draw = () => render(pane());
 beforeEach(() => {
   dropAllKeptDrafts();
   said.toast.mockReset();
-  state.run.mockReset().mockResolvedValue({});
+  state.run.mockReset().mockImplementation(async (sent: Sent) => allIn(sent));
   state.album = openedAlbum();
   state.locked = ["c9"];
   state.channelPhotos = [channelPhoto("x1"), channelPhoto("x2")];
@@ -184,16 +192,30 @@ describe("Add photos (#7694)", () => {
   function held() {
     let land = () => {};
     let fail = () => {};
+    let landBut: (name: string, retryable: boolean) => void = () => {};
     state.run.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          land = resolve;
-          fail = () => reject(new TypeError("Failed to fetch"));
+      (sent: Sent) =>
+        new Promise((resolve, reject) => {
+          const why = new TypeError("Failed to fetch");
+          land = () => resolve(allIn(sent));
+          fail = () => reject(why);
+          landBut = (name, retryable) =>
+            resolve({
+              count: allIn(sent).count - 1,
+              refused: {
+                photos: sent.uploads.filter(({ file }) => file.name === name),
+                why,
+                retryable,
+              },
+            });
         }),
     );
     return {
       land: () => act(async () => land()),
       fail: () => act(async () => fail()),
+      /** All of it but the photo named, which didn't go up. */
+      landBut: (name: string, { retryable = true } = {}) =>
+        act(async () => landBut(name, retryable)),
     };
   }
   const upload = (...names: string[]) =>
@@ -223,12 +245,55 @@ describe("Add photos (#7694)", () => {
     again.unmount();
     await act(async () => said.toast.mock.lastCall![0].retry());
     expect(state.run).toHaveBeenCalledTimes(2);
+    // The very same picks, so the ones already up aren't sent again (#9488).
+    const [sentFirst, sentAgain] = state.run.mock.calls.map(
+      ([sent]) => (sent as Sent).uploads[0],
+    );
+    expect(sentAgain).toBe(sentFirst);
     expect(said.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({ line: "Added 1 photo" }),
     );
     expect(onDone).not.toHaveBeenCalled();
     draw();
     expect(removable()).toEqual([]);
+  });
+
+  it("keeps only the photo that didn't go up when the rest went in, and sends that one again", async () => {
+    const sending = held();
+    draw();
+    await upload("one.jpg", "two.jpg");
+    await pickChannelPhoto("Photo 2 of 2");
+    await pressAdd("Add 3 photos");
+    await sending.landBut("two.jpg");
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringMatching(/^Couldn't add 1 photo\. /),
+      }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
+    expect(removable()).toEqual(["Remove two.jpg"]);
+    expect(
+      screen.getByRole("button", { name: "Add 1 photo" }),
+    ).toBeInTheDocument();
+
+    await act(async () => said.toast.mock.lastCall![0].retry());
+    const again = state.run.mock.lastCall![0] as Sent;
+    expect(again.uploads.map(({ file }) => file.name)).toEqual(["two.jpg"]);
+    expect(again.chatAttachmentIds).toEqual([]);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no Try again for a photo that can't go up, and keeps it to take out", async () => {
+    const sending = held();
+    draw();
+    await upload("one.jpg", "two.jpg");
+    await pressAdd("Add 2 photos");
+    await sending.landBut("two.jpg", { retryable: false });
+    expect(said.toast.mock.lastCall![0].retry).toBeUndefined();
+    expect(removable()).toEqual(["Remove two.jpg"]);
   });
 
   it("shows what is on its way when come back to, and keeps what is picked meanwhile", async () => {

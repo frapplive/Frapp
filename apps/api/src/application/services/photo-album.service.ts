@@ -603,7 +603,8 @@ export class PhotoAlbumService {
 
   /**
    * Adds uploads and pulled chat photos, in that order, to the end of the
-   * album. A chat photo already in it is skipped.
+   * album. One already in it is skipped, so an app whose answer was lost can
+   * send the same add again.
    *
    * An empty album whose maker's first photos come from a locked channel is
    * limited to that channel's readers in the same write, so what is uploaded
@@ -634,7 +635,7 @@ export class PhotoAlbumService {
       );
     }
 
-    const uploadRows = await this.checkedUploads(chapterId, uploads);
+    const uploadRows = await this.checkedUploads(chapterId, albumId, uploads);
     const pulled = await this.checkedPulls(
       chapterId,
       albumId,
@@ -664,17 +665,20 @@ export class PhotoAlbumService {
             : [],
         ),
       );
-      const outcome = await this.albums.addPhotos(
-        chapterId,
-        albumId,
-        userId,
-        rows,
-        {
+      const write = (photos: readonly NewAlbumPhoto[]) =>
+        this.albums.addPhotos(chapterId, albumId, userId, photos, {
           max: ALBUM_PHOTOS_MAX,
           lockedChannelId: pulled.lockedChannelId,
           toldChannelId: input.limited_to_channel_id,
-        },
-      );
+        });
+      let outcome = await write(rows);
+      if (outcome === 'duplicate') {
+        // The same add, sent again while the first was still being worked on,
+        // finds the first's photos here only now.
+        const rest = await this.notYetIn(chapterId, albumId, rows);
+        if (rest.length === 0) outcome = 'added';
+        else if (rest.length < rows.length) outcome = await write(rest);
+      }
       switch (outcome) {
         case 'added':
           break;
@@ -897,10 +901,12 @@ export class PhotoAlbumService {
    * a preview copy (`<upload id>/preview/preview.jpg`) sits under the same
    * prefix and exists, and claiming another photo's preview as an original
    * would let removing it delete a file another album shows. A preview path
-   * is kept only when it is the one the ticket minted for that photo.
+   * is kept only when it is the one the ticket minted for that photo. The ones
+   * the album already holds are dropped.
    */
   private async checkedUploads(
     chapterId: string,
+    albumId: string,
     uploads: readonly UploadedPhotoInput[],
   ): Promise<NewAlbumPhoto[]> {
     const paths = uploads.map((upload) => upload.storage_path.trim());
@@ -915,8 +921,14 @@ export class PhotoAlbumService {
         );
       }
     }
+    const held = new Set(
+      await this.albums.findUploadPathsIn(chapterId, albumId, paths),
+    );
+    const fresh = uploads.flatMap((upload, index) =>
+      held.has(paths[index]) ? [] : [{ upload, path: paths[index] }],
+    );
     await Promise.all(
-      paths.map((path) =>
+      fresh.map(({ path }) =>
         assertUploadedPathUnder(
           this.storage,
           PHOTOS_BUCKET,
@@ -931,8 +943,7 @@ export class PhotoAlbumService {
         ),
       ),
     );
-    return uploads.map((upload, index) => {
-      const path = paths[index];
+    return fresh.map(({ upload, path }) => {
       const preview =
         upload.preview_storage_path &&
         upload.preview_storage_path === chatPreviewPathFor(path) &&
@@ -951,6 +962,40 @@ export class PhotoAlbumService {
         thumbhash: keptThumbhash(upload.thumbhash),
       };
     });
+  }
+
+  /** Of `rows`, the ones the album doesn't hold. */
+  private async notYetIn(
+    chapterId: string,
+    albumId: string,
+    rows: readonly NewAlbumPhoto[],
+  ): Promise<NewAlbumPhoto[]> {
+    const held = new Set(
+      (
+        await Promise.all([
+          this.albums.findUploadPathsIn(
+            chapterId,
+            albumId,
+            rows.flatMap((row) =>
+              'storage_path' in row ? [row.storage_path] : [],
+            ),
+          ),
+          this.albums.findPulledAttachmentIds(
+            chapterId,
+            albumId,
+            rows.flatMap((row) =>
+              'chat_attachment_id' in row ? [row.chat_attachment_id] : [],
+            ),
+          ),
+        ])
+      ).flat(),
+    );
+    return rows.filter(
+      (row) =>
+        !held.has(
+          'storage_path' in row ? row.storage_path : row.chat_attachment_id,
+        ),
+    );
   }
 
   /**

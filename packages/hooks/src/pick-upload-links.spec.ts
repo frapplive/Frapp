@@ -1,11 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  batchLink,
   GATHER_LINKS,
   gatherUploadLinks,
   LINK_PACE,
   pickUploadLinks,
+  UPLOAD_LINK_LIFE_MS,
 } from "./pick-upload-links";
 import { requestPace } from "./request-pace";
+
+describe("batchLink (one file's link out of a batch's)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is the batch's the first time, and the file's own after that", async () => {
+    const own = vi.fn(async (body: string) => `own for ${body}`);
+    const link = batchLink(Promise.resolve("batch"), own);
+    expect([await link("a"), await link("a")]).toEqual(["batch", "own for a"]);
+  });
+
+  it("is the file's own at once when the batch's lapsed before its turn came", async () => {
+    vi.useFakeTimers();
+    const own = vi.fn(async (body: string) => `own for ${body}`);
+    const link = batchLink(Promise.resolve("batch"), own);
+    await Promise.resolve();
+    vi.advanceTimersByTime(UPLOAD_LINK_LIFE_MS);
+    expect(await link("a")).toBe("own for a");
+  });
+});
 
 describe("pickUploadLinks (one request per pick, #8530)", () => {
   it("sends one request once every file has asked, in file order", async () => {

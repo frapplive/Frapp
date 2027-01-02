@@ -54815,7 +54815,7 @@
         "type": "object",
         "properties": {
           "uploads": {
-            "description": "Photos uploaded through `POST /v1/albums/upload-urls`.",
+            "description": "Photos uploaded through `POST /v1/albums/upload-urls`. One already in the album is skipped.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AlbumUploadedPhotoDto"

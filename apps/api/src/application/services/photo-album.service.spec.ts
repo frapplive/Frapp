@@ -194,6 +194,7 @@ describe('PhotoAlbumService (#6263)', () => {
       findAlbumChannelIds: jest.fn().mockResolvedValue([]),
       countPhotos: jest.fn().mockResolvedValue(0),
       findPulledAttachmentIds: jest.fn().mockResolvedValue([]),
+      findUploadPathsIn: jest.fn().mockResolvedValue([]),
       addPhotos: jest.fn().mockResolvedValue('added'),
       deletePhoto: jest.fn(),
       findPullableAttachments: jest.fn().mockResolvedValue([]),
@@ -920,6 +921,69 @@ describe('PhotoAlbumService (#6263)', () => {
         }),
       ).resolves.toMatchObject({ id: ALBUM });
       expect(repo.addPhotos).not.toHaveBeenCalled();
+    });
+
+    it('skips an upload the album already holds, and answers with the album when that is all of them (#9488)', async () => {
+      const uploads = [U1, U2].map((id) => ({
+        storage_path: `${PREFIX}${id}/a.jpg`,
+      }));
+      repo.findUploadPathsIn.mockResolvedValue([uploads[0].storage_path]);
+
+      await service.addPhotos(ALBUM, CHAPTER, MEMBER, { uploads });
+
+      expect(repo.addPhotos.mock.calls.map((call) => call[3])).toEqual([
+        [expect.objectContaining(uploads[1])],
+      ]);
+
+      repo.findUploadPathsIn.mockResolvedValue(
+        uploads.map((upload) => upload.storage_path),
+      );
+      await expect(
+        service.addPhotos(ALBUM, CHAPTER, MEMBER, { uploads }),
+      ).resolves.toMatchObject({ id: ALBUM });
+      expect(repo.addPhotos).toHaveBeenCalledTimes(1);
+    });
+
+    describe('sent again while the first was still being worked on (#9488)', () => {
+      const uploads = [{ storage_path: `${PREFIX}${U1}/a.jpg` }];
+      /** What the first has filed by the time this one's write is refused. */
+      const filedMeanwhile = (paths: string[], pulled: string[]) => {
+        repo.addPhotos.mockImplementationOnce(async () => {
+          repo.findUploadPathsIn.mockResolvedValue(paths);
+          repo.findPulledAttachmentIds.mockResolvedValue(pulled);
+          return 'duplicate';
+        });
+      };
+
+      beforeEach(() => {
+        repo.findPullableAttachments.mockResolvedValue([pullable('att-1')]);
+      });
+
+      it('answers with the album when the first filed them all', async () => {
+        filedMeanwhile([uploads[0].storage_path], ['att-1']);
+
+        await expect(
+          service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+            uploads,
+            chat_attachment_ids: ['att-1'],
+          }),
+        ).resolves.toMatchObject({ id: ALBUM });
+        expect(repo.addPhotos).toHaveBeenCalledTimes(1);
+      });
+
+      it('adds only what the first did not file', async () => {
+        filedMeanwhile([uploads[0].storage_path], []);
+
+        await service.addPhotos(ALBUM, CHAPTER, MEMBER, {
+          uploads,
+          chat_attachment_ids: ['att-1'],
+        });
+
+        expect(repo.addPhotos).toHaveBeenCalledTimes(2);
+        expect(repo.addPhotos.mock.calls[1][3]).toEqual([
+          { chat_attachment_id: 'att-1' },
+        ]);
+      });
     });
 
     it("refuses an upload path outside the chapter's photos folder or never uploaded", async () => {

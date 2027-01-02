@@ -16,7 +16,6 @@ import {
 import { albumAudience } from "@repo/hooks/album-audience";
 import { useStillHere } from "@repo/hooks/still-here";
 import {
-  canTryAgain,
   describeLoadFailure,
   errorCopy,
   failureLine,
@@ -31,6 +30,7 @@ import {
   addedPhotosLine,
   inspectUploadFile,
   photosFailure,
+  photosNotAddedLine,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
@@ -105,8 +105,8 @@ let uploadKeys = 0;
  * here or come back to, and what is picked meanwhile waits for the next
  * press. The member goes to the album once it lands only from the pane they
  * pressed Add in, with nothing more picked; anywhere else a toast says so. A
- * refusal is said in the error toast wherever they are, and the picks are
- * here to try again.
+ * refusal is said in the error toast wherever they are, and what didn't go in
+ * is here to try again, alone when the rest did.
  */
 export function AddPhotosPane({
   albumTitle,
@@ -230,23 +230,24 @@ export function AddPhotosPane({
       again,
     );
     if (!run) return;
-    if ("refused" in run) {
+    const { added, refused, left } = run;
+    if (refused) {
       errorToast({
-        line: failureLine(run.error, PHOTOS_WRITE_FAILED.add, {
-          serverWritesForMembers: true,
-        }),
+        line: failureLine(
+          refused.why,
+          // Some of a send reads by how many: the rest of it is in.
+          added > 0
+            ? photosNotAddedLine(countPicks(refused.picks))
+            : PHOTOS_WRITE_FAILED.add,
+          { serverWritesForMembers: true },
+        ),
         track: ADD_FAILED,
-        retry: canTryAgain(run.error)
-          ? () => void commit(run.refused)
-          : undefined,
+        retry: refused.retryable ? () => void commit(refused.picks) : undefined,
       });
-    } else if (here.current && run.left === 0) {
+    } else if (here.current && left === 0) {
       onDone();
     } else {
-      toast({
-        line: addedPhotosLine(countPicks(run.added)),
-        track: "add-photos: added",
-      });
+      toast({ line: addedPhotosLine(added), track: "add-photos: added" });
     }
   }
 

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { keptKey } from "@repo/hooks/kept-drafts";
 import { keptPickedFiles, useDropGonePicks } from "@repo/hooks/picked-files";
 import { useClientScopeIfAny } from "@repo/hooks";
+import type { AlbumAddEnd } from "@repo/hooks/add-to-album";
+import { canTryAgain } from "@repo/hooks/error-copy";
 import type { PickedUpload } from "./use-add-to-album";
 
 export type LocalUpload = PickedUpload & { key: string };
@@ -44,14 +46,24 @@ type AlbumAdds = {
   going: AlbumPicks | null;
 };
 
-/** How a run ended: all of it is in the album, or none of it is. */
-type AlbumRun =
-  { added: AlbumPicks; left: number } | { refused: AlbumPicks; error: unknown };
+/** How a run ended. */
+type AlbumRun = {
+  /** How many of it went in: none when the add itself was refused. */
+  added: number;
+  /** What of it didn't, which is picked again; null when all of it did. */
+  refused: {
+    picks: AlbumPicks;
+    why: unknown;
+    /** At least some of it may go in on another try. */
+    retryable: boolean;
+  } | null;
+  /** How many are picked now. */
+  left: number;
+};
 
 /**
  * What one album's Add photos holds, and its sending, which goes on when the
- * pane has gone: as Upload's queue does (`@repo/hooks/resource-upload`), but
- * a run's photos reach the album all together or not at all.
+ * pane has gone, as Upload's queue does (`@repo/hooks/resource-upload`).
  */
 function makeAlbumAdds() {
   let state: AlbumAdds = { picked: NO_PICKS, going: null };
@@ -78,7 +90,10 @@ function makeAlbumAdds() {
      * sent nothing, or was let go of on the way. `stopped` tells `send` so.
      */
     start: async (
-      send: (going: AlbumPicks, stopped: () => boolean) => Promise<unknown>,
+      send: (
+        going: AlbumPicks,
+        stopped: () => boolean,
+      ) => Promise<AlbumAddEnd<LocalUpload, unknown>>,
       again?: AlbumPicks,
     ): Promise<AlbumRun | null> => {
       if (state.going) return null;
@@ -89,16 +104,25 @@ function makeAlbumAdds() {
       if (countPicks(going) === 0) return null;
       set({ picked: rest, going });
       const stopped = () => state.going !== going;
+      let added = 0;
+      let refused: AlbumRun["refused"] = null;
       try {
-        await send(going, stopped);
-      } catch (error) {
-        if (stopped()) return null;
-        set({ picked: bothPicks(going, state.picked), going: null });
-        return { refused: going, error };
+        const end = await send(going, stopped);
+        added = end.count;
+        if (end.refused) {
+          const { photos, why, retryable } = end.refused;
+          const picks = { ...NO_PICKS, uploads: photos };
+          refused = { picks, why, retryable };
+        }
+      } catch (why) {
+        refused = { picks: going, why, retryable: canTryAgain(why) };
       }
       if (stopped()) return null;
-      set({ going: null });
-      return { added: going, left: countPicks(state.picked) };
+      set({
+        picked: refused ? bothPicks(refused.picks, state.picked) : state.picked,
+        going: null,
+      });
+      return { added, refused, left: countPicks(state.picked) };
     },
     files: () =>
       state.picked.uploads.length + (state.going?.uploads.length ?? 0),

@@ -4,11 +4,11 @@ import {
   type AlbumUploadFile,
   type AlbumUploadTicket,
 } from "@repo/hooks";
+import { addPhotosToAlbum } from "@repo/hooks/add-to-album";
 import { againOnReturn } from "@/lib/return-from-background";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import {
-  batchLink,
   pickImages,
   takeImage,
   uploadPickedImage,
@@ -28,11 +28,10 @@ import {
  *
  * Uploads go up only on the commit, as a task's photos do
  * (`lib/tasks/task-photos.ts`), so a photo dropped before Add leaves nothing
- * in the bucket. The send is: describe each picked photo (size, ThumbHash and
- * a smaller copy, on the phone, as chat's photos are,
- * `lib/chat/photo-preview.ts`), mint every upload URL in one request, PUT
- * each photo with its copy, then one add with the uploads and the channel
- * photos picked beside them.
+ * in the bucket. The send's steps are web's too (`addPhotosToAlbum`); here are
+ * the phone's own parts: how it describes a photo, as chat's are
+ * (`lib/chat/photo-preview.ts`), how it PUTs one, and going again after the
+ * app was left.
  */
 
 /**
@@ -64,29 +63,6 @@ export function pickAlbumPhotos(room: number): Promise<ImagesPickResult> {
  */
 export function takeAlbumPhoto(): Promise<ImageTakeResult> {
   return takeImage({ kind: "image", copy: PICK_COPY });
-}
-
-/** PUTs at once: a phone's uplink gains nothing from fifty in parallel. */
-const UPLOADS_AT_ONCE = 4;
-
-/** Run `work` over `items`, `limit` at a time, results in order. */
-async function inPool<T, R>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const lane = async () => {
-    while (next < items.length) {
-      const at = next++;
-      results[at] = await work(items[at]!, at);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, lane),
-  );
-  return results;
 }
 
 /** What the send needs from the screen: its mutations, and the device steps. */
@@ -139,72 +115,45 @@ async function sendAlbumPhotosUntracked(
 ): Promise<AddPhotosResult> {
   const describe = deps.describe ?? describeChatPhoto;
   const upload = deps.upload ?? uploadPickedImage;
-
-  const described = await inPool(images, UPLOADS_AT_ONCE, (image) =>
-    describe(image.uri, image.contentType),
+  const { count, refused } = await addPhotosToAlbum<
+    PickedImage,
+    PhotoDescription,
+    string
+  >(
+    { albumId, photos: images, chatAttachmentIds, limitedToChannelId },
+    {
+      describe: (image) => describe(image.uri, image.contentType),
+      file: (image, { previewUri }) => ({
+        filename: image.filename,
+        content_type: image.contentType,
+        size_bytes: image.byteSize,
+        ...(previewUri ? { with_preview: true } : {}),
+      }),
+      requestTickets: (files) =>
+        againOnReturn(() => deps.requestTickets(files), {
+          worthAnother: canRetryUpload,
+        }),
+      upload: async (image, { previewUri }, link) => {
+        const result = await upload(image, link, { previewUri });
+        return result.status === "uploaded"
+          ? {
+              storagePath: result.image.storagePath,
+              previewStoragePath: result.image.previewStoragePath ?? null,
+            }
+          : { why: result.reason, retryable: result.retryable };
+      },
+      add: deps.add,
+    },
   );
-  const tickets =
-    images.length > 0
-      ? await againOnReturn(
-          () =>
-            deps.requestTickets(
-              images.map((image, at) => ({
-                filename: image.filename,
-                content_type: image.contentType,
-                size_bytes: image.byteSize,
-                ...(described[at]!.previewUri ? { with_preview: true } : {}),
-              })),
-            ),
-          { worthAnother: canRetryUpload },
-        )
-      : [];
-  const links = images.map((_, at) =>
-    batchLink(
-      Promise.resolve(tickets[at]),
-      async (body) => (await deps.requestTickets([body]))[0],
-    ),
-  );
-
-  const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
-    upload(image, links[at]!, { previewUri: described[at]!.previewUri }),
-  );
-
-  const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];
-  const failed: PickedImage[] = [];
-  let reason: string | null = null;
-  let retryable = false;
-  uploaded.forEach((result, at) => {
-    if (result.status === "uploaded") {
-      const { width, height, thumbhash } = described[at]!;
-      uploads.push({
-        storage_path: result.image.storagePath,
-        preview_storage_path: result.image.previewStoragePath ?? null,
-        width,
-        height,
-        thumbhash,
-      });
-    } else {
-      failed.push(images[at]!);
-      reason ??= result.reason;
-      retryable ||= result.retryable;
-    }
-  });
-
-  const count = uploads.length + chatAttachmentIds.length;
-  if (count > 0) {
-    await deps.add({
-      albumId,
-      ...(uploads.length > 0 ? { uploads } : {}),
-      ...(chatAttachmentIds.length > 0
-        ? { chat_attachment_ids: [...chatAttachmentIds] }
-        : {}),
-      // Null too: the member was told of no locked channel.
-      limited_to_channel_id: limitedToChannelId,
-    });
-  }
-  return failed.length === 0
-    ? { status: "added", count }
-    : { status: "partial", count, failed, reason: reason!, retryable };
+  return refused
+    ? {
+        status: "partial",
+        count,
+        failed: refused.photos,
+        reason: refused.why,
+        retryable: refused.retryable,
+      }
+    : { status: "added", count };
 }
 
 /**

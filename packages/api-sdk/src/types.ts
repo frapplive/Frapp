@@ -18317,7 +18317,7 @@ export interface components {
             thumbhash?: string | null;
         };
         AddAlbumPhotosDto: {
-            /** @description Photos uploaded through `POST /v1/albums/upload-urls`. */
+            /** @description Photos uploaded through `POST /v1/albums/upload-urls`. One already in the album is skipped. */
             uploads?: components["schemas"]["AlbumUploadedPhotoDto"][];
             /** @description Photos posted in a channel the caller can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
