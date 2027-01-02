@@ -14,7 +14,7 @@ import { addressWith } from "@/lib/address/address";
 import { partsOf } from "./opens-as";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { paneKeyOf, rootOf } from "./screen";
-import { openInPlaceOf, readScreen } from "./screen-history";
+import { moveTo, openInPlaceOf, readScreen } from "./screen-history";
 import { PaneKeyContext, ScreenContext, useAddress } from "./use-address";
 
 /**
@@ -95,7 +95,9 @@ export function chatAddress(
  * member is in, it is what its header's buttons do (`useConversationPanes`):
  * the pane takes the place of what is open there, and is one step from the
  * conversation. Any other is opened first (`onOpen`) and the pane a step after
- * it. So Back closes the pane, as its arrow does.
+ * it, in the conversation's own pane: what was pressed is in a page that one
+ * has left, and the arrow still goes back there. So Back closes the pane, as
+ * its arrow does.
  */
 export function useOpenPane(
   onOpen: (channelId: string) => void,
@@ -120,7 +122,13 @@ export function useOpenPane(
         return;
       }
       if (!inIt) onOpen(channelId);
-      router.push(to);
+      const opened = rootOf(readScreen());
+      if (opened.address === addressWith(to, NO_PANES)) {
+        moveTo(to, { key: paneKeyOf(opened), mode: "push" });
+      } else {
+        // Not there yet: only Next leaves a page it drew itself.
+        router.push(to);
+      }
     },
     [onOpen, router, view],
   );
