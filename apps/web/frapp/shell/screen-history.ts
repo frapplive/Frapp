@@ -287,6 +287,13 @@ let cameBack = false;
 export const wasCameBackTo = (): boolean => cameBack;
 
 /**
+ * Whether this very step was there before, and Back, Forward or a close went
+ * to it. A row in the sidebar comes back to its page by a new one.
+ */
+let stoodHere = false;
+export const wasStoodAt = (): boolean => stoodHere;
+
+/**
  * What to do on the entry a `history.go` is on its way to. Until it lands the
  * address is still the one being left, so a second press of a way out (a
  * double click, Escape held down) would count again from there: it does
@@ -398,6 +405,7 @@ export function followHistory(): () => void {
     if (offEmptyLarge()) return;
     arriving = null;
     cameBack = true;
+    stoodHere = true;
     if (then) then();
     // All that was here is done with, and the entry under it shows the same.
     else if (back && sameEntry(under().at(-1), entryOf(readScreen()))) {
@@ -409,6 +417,7 @@ export function followHistory(): () => void {
   window.addEventListener("popstate", onPop);
   return () => {
     arriving = null;
+    stoodHere = false;
     window.removeEventListener("popstate", onPop);
   };
 }
@@ -423,6 +432,7 @@ function write(
   moved: Moved[] = mode === "push" ? [] : current.moved,
 ): void {
   arriving = null;
+  if (mode === "push") stoodHere = false;
   const own = ownState();
   if (mode === "push") delete own[OPENER_KEY];
   window.history[mode === "push" ? "pushState" : "replaceState"](

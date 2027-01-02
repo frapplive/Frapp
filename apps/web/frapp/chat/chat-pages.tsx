@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useContext, useEffect, useMemo } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import {
   channelPreviewLine,
@@ -82,6 +82,7 @@ import {
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
 import { shellPageFor } from "../shell/pages";
+import { wasStoodAt } from "../shell/screen-history";
 import { partsOf } from "../shell/opens-as";
 import { useAddress } from "../shell/use-address";
 import { warmsAddress } from "../shell/warms-address";
@@ -297,6 +298,7 @@ export function MessagesPage() {
   // open from it with a back arrow. With none named it shows the list rather
   // than landing on one.
   const single = !useRoomBeside();
+  const stoodBare = useStoodBare(params);
   const state = useNamedConversation(
     "direct",
     named,
@@ -305,7 +307,7 @@ export function MessagesPage() {
     query,
     // A new message or a request opens on itself: landing would write the
     // address over it.
-    !single && !writing && requestId === null,
+    !single && !writing && requestId === null && !stoodBare,
   );
   const open = state.kind === "open" ? state.channel : null;
   const go = useGoToConversation();
@@ -632,6 +634,18 @@ const listsConversations = (address: string) => {
 };
 const listsRequests = (address: string) =>
   partsOf(address).query.get(REQUEST_PARAM) === REQUESTS_ALL;
+
+/**
+ * Whether Messages stood at its own address, with nothing open, before
+ * something was picked there, and Back came to that again: it asks what to
+ * open, as it did then, and doesn't open what was just gone back from.
+ */
+function useStoodBare(params: Pick<URLSearchParams, "toString">): boolean {
+  const at = params.toString();
+  const [read, setRead] = useState(() => ({ at, stood: wasStoodAt() }));
+  if (read.at !== at) setRead({ at, stood: wasStoodAt() });
+  return read.stood;
+}
 
 /** Every conversation the member can open, between chapters included. */
 function useOpenableChannels() {

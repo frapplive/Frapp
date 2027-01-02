@@ -50,7 +50,7 @@ import {
   sentRequestFixture,
   sharedListFixture,
 } from "@repo/hooks/shared-conversation-fixtures";
-import { goBack, inShell, spotOf } from "@/tests/in-shell";
+import { goBack, goForward, inShell, spotOf } from "@/tests/in-shell";
 import { groupRow, outsideRow } from "@/tests/outside-row";
 
 /**
@@ -1009,6 +1009,25 @@ describe("opened over another page", () => {
       }),
     );
     await waitFor(() => expect(address()).toBe("/events"));
+  });
+});
+
+describe("Back to Messages with none open", () => {
+  it("asks which to open, as it did before one was picked", async () => {
+    page.wrote.mockImplementation((_viewer, _chapter, id) => {
+      page.last = id;
+    });
+    render(MessagesPage);
+    const asks = () => screen.queryByText(MESSAGES_PAGE_WORDS.pick);
+    expect(asks()).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /Sam Whitlock/ }));
+    expect(middle()).toBe("conversation dm-sam");
+    await goBack();
+    expect(address()).toBe("/messages");
+    expect(asks()).toBeVisible();
+    await goForward();
+    expect(middle()).toBe("conversation dm-sam");
+    page.wrote.mockReset();
   });
 });
 
