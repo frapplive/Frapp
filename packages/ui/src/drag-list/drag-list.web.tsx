@@ -23,9 +23,9 @@ import {
   groupsOf,
   heldGroup,
   heldOffset,
-  landingRange,
   NO_EDGE,
   placeOf,
+  scrollRange,
   slideOf,
   type DragGroup,
   type DragRow,
@@ -343,17 +343,14 @@ export function useDragList({
     const current = held.current;
     if (!current?.scroller) return;
     const { from, boxes, y, startY, scroller, startScroll } = current;
-    const { first, last } = landingRange(boxes, groups, from);
+    const { top, bottom } = scrollRange(boxes, groups, from);
     const at = scroller.scrollTop;
     const scrolled = at - startScroll;
     const { edge, by } = edgeScroll(current.edge, ms, {
       at: y,
       from: startY,
       view: scroller.getBoundingClientRect(),
-      places: {
-        top: first - scrolled,
-        bottom: last + (boxes[from]?.h ?? 0) - scrolled,
-      },
+      reach: { top: top - scrolled, bottom: bottom - scrolled },
     });
     current.edge = edge;
     scroller.scrollTop = at + by;

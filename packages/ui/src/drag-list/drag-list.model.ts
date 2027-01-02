@@ -212,6 +212,12 @@ export function slideOf(
   return closes;
 }
 
+/** A stretch of the screen. */
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
 /** The held row's top at the first and at the last place it can land. */
 export function landingRange(
   rows: RowBoxes,
@@ -232,6 +238,22 @@ export function landingRange(
   };
 }
 
+/**
+ * What a held row can scroll its list to: every place it can land, and the row
+ * over the first of them, so what stays first is seen to.
+ */
+export function scrollRange(
+  rows: RowBoxes,
+  groups: readonly DragGroup[],
+  held: number,
+): Span {
+  "worklet";
+  const { first, last } = landingRange(rows, groups, held);
+  let top = first;
+  for (const row of rows) if (row && row.y < first) top = row.y;
+  return { top, bottom: last + (rows[held]?.h ?? 0) };
+}
+
 /** How far the held row is drawn from its place: a group stops at its ends. */
 export function heldOffset(
   rows: RowBoxes,
@@ -244,12 +266,6 @@ export function heldOffset(
   if (!own || heldGroup(groups, held) < 0) return dy;
   const { first, last } = landingRange(rows, groups, held);
   return Math.min(Math.max(own.y + dy, first), last) - own.y;
-}
-
-/** A stretch of the screen. */
-export interface Span {
-  top: number;
-  bottom: number;
 }
 
 /**
@@ -273,7 +289,7 @@ const EDGE = {
   ramp: 500,
   /** How far a row picked up at the edge goes toward it before it counts. */
   toward: space[5],
-  /** What shows past the first and the last place it can land. */
+  /** What shows past the ends of what it can scroll to. */
   room: space[2],
 } as const;
 
@@ -300,21 +316,21 @@ export function edgeScroll(
     from: number;
     /** What shows of the list. */
     view: Span;
-    /** The first and the last place to land, from the top of one to the foot of the other. */
-    places: Span;
+    /** All it can scroll to (`scrollRange`), where it is now. */
+    reach: Span;
   },
 ): { edge: EdgeHold; by: number } {
   "worklet";
-  const { at, from, view, places } = now;
+  const { at, from, view, reach } = now;
   const over = view.top + EDGE.zone - at;
   const under = at - (view.bottom - EDGE.zone);
   const up = was.up || over <= 0 || from - at > EDGE.toward;
   const down = was.down || under <= 0 || at - from > EDGE.toward;
   const more =
     over > 0 && up
-      ? view.top + EDGE.room - places.top
+      ? view.top + EDGE.room - reach.top
       : under > 0 && down
-        ? places.bottom + EDGE.room - view.bottom
+        ? reach.bottom + EDGE.room - view.bottom
         : 0;
   if (more <= 0) return { edge: { up, down, ms: 0 }, by: 0 };
   const held = was.ms + ms;

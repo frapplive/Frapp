@@ -42,11 +42,11 @@ import {
   groupsOf,
   heldGroup,
   heldOffset,
-  landingRange,
   NO_EDGE,
   placeOf,
   type RowBox,
   type RowBoxes,
+  scrollRange,
   showGroupBy,
   slideOf,
   type Span,
@@ -168,15 +168,14 @@ export function useDragList({
       "worklet";
       const at = held.get();
       const start = shown.get();
-      const box = boxes.get()[at];
-      if (!holding.get() || !lifted.get() || !start || !view || !box) return;
-      const { first, last } = landingRange(boxes.get(), groups.get(), at);
+      if (!holding.get() || !lifted.get() || !start || !view) return;
+      const reach = scrollRange(boxes.get(), groups.get(), at);
       const top = start.top - scrolled.get();
       const next = edgeScroll(edge.get(), timeSincePreviousFrame ?? 0, {
         at: finger.get().at,
         from: finger.get().from,
         view: start.view,
-        places: { top: top + first, bottom: top + last + box.h },
+        reach: { top: top + reach.top, bottom: top + reach.bottom },
       });
       edge.set(next.edge);
       if (next.by === 0) return;

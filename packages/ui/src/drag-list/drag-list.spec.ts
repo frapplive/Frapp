@@ -8,6 +8,7 @@ import {
   landingRange,
   NO_EDGE,
   placeOf,
+  scrollRange,
   showGroupBy,
   slideOf,
   type DragRow,
@@ -178,6 +179,20 @@ describe("a held group", () => {
   });
 });
 
+describe("how far a held row can scroll its list", () => {
+  it("is past the first place, to what stays over it", () => {
+    // general, the last row under Channels, and down to where Cabinet is now.
+    expect(scrollRange(BOXES, GROUPS, at("trips"))).toEqual({
+      top: 30,
+      bottom: 240,
+    });
+  });
+
+  it("is the whole list for a row that can go anywhere in it", () => {
+    expect(scrollRange(ROWS, [], 0)).toEqual({ top: 0, bottom: 160 });
+  });
+});
+
 describe("a group just dropped", () => {
   const view = { top: 100, bottom: 500 };
   const show = (top: number, bottom: number) =>
@@ -199,11 +214,11 @@ describe("a group just dropped", () => {
 
 describe("holding a row at the edge of what shows", () => {
   const view = { top: 100, bottom: 500 };
-  const places = { top: -300, bottom: 900 };
+  const reach = { top: -300, bottom: 900 };
   const scroll = (
-    now: Partial<{ at: number; from: number; places: typeof places }>,
+    now: Partial<{ at: number; from: number; reach: typeof reach }>,
     edge = { up: true, down: true, ms: 1000 },
-  ) => edgeScroll(edge, 16, { at: 300, from: 300, view, places, ...now }).by;
+  ) => edgeScroll(edge, 16, { at: 300, from: 300, view, reach, ...now }).by;
 
   it("scrolls toward the edge it is held at, faster the nearer", () => {
     expect(scroll({})).toBe(0);
@@ -219,7 +234,7 @@ describe("holding a row at the edge of what shows", () => {
       at: 490,
       from: 300,
       view,
-      places,
+      reach,
     });
     expect(first.by).toBeLessThan(scroll({ at: 490 }) / 10);
     expect(first.edge.ms).toBe(16);
@@ -235,14 +250,14 @@ describe("holding a row at the edge of what shows", () => {
       at: 300,
       from: 480,
       view,
-      places,
+      reach,
     }).edge;
     expect(scroll(picked, { ...away, ms: 1000 })).toBeGreaterThan(0);
   });
 
   it("stops where there is nowhere further to land", () => {
-    expect(scroll({ at: 490, places: { top: 0, bottom: 480 } })).toBe(0);
-    expect(scroll({ at: 490, places: { top: 0, bottom: 495 } })).toBe(3);
-    expect(scroll({ at: 110, places: { top: 120, bottom: 900 } })).toBe(0);
+    expect(scroll({ at: 490, reach: { top: 0, bottom: 480 } })).toBe(0);
+    expect(scroll({ at: 490, reach: { top: 0, bottom: 495 } })).toBe(3);
+    expect(scroll({ at: 110, reach: { top: 120, bottom: 900 } })).toBe(0);
   });
 });
