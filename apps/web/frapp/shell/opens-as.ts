@@ -62,6 +62,7 @@ export type RecordKind =
   | "council-event"
   | "edit-council-event"
   | "new-council-event"
+  | "suggestions"
   | "suggestion"
   | "edit-suggestion"
   | "new-suggestion"
@@ -339,7 +340,10 @@ const inCouncilCalendar: Rows = (query, address) => {
       };
 };
 
-/** The suggestions board: one of them, and the form for a new one. */
+/**
+ * The suggestions board, which has no row in the sidebar and so opens over
+ * the page it was opened from, and what opens over the board.
+ */
 const inSuggestions: Rows = (query, address) => {
   const closed = (...names: string[]) => without(address, names);
   if (query.get(suggestions.panel) === DOCKED_PANELS.suggestions.new) {
@@ -351,7 +355,7 @@ const inSuggestions: Rows = (query, address) => {
     };
   }
   const id = query.get(suggestions.suggestion);
-  if (!id) return null;
+  if (!id) return { kind: "suggestions", id: "", at: "alone", home: CHAT_PATH };
   return query.has(suggestions.edit)
     ? {
         kind: "edit-suggestion",

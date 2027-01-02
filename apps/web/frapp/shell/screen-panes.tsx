@@ -59,6 +59,7 @@ import {
   screenMayHaveMoved,
   setSingle,
   showPlace,
+  wasCameBackTo,
 } from "./screen-history";
 import { FrappLoading } from "./system-pages";
 import { PaneKeyContext, ScreenContext } from "./use-address";
@@ -131,10 +132,11 @@ export function ScreenProvider({ children }: { children: ReactNode }) {
   useEffect(() => keepOwnPagesOnBack(isOwnPage, () => held.current), []);
   useEffect(() => {
     const stop = followHistory();
-    const unfollow = followScreen(() =>
-      // The page that is open stays until the next one's code is here.
-      startTransition(() => setScreen(readScreen())),
-    );
+    // The page that is open stays until the next one's code is here.
+    const follow = () => startTransition(() => setScreen(readScreen()));
+    const unfollow = followScreen(follow);
+    // Next may have moved already: Back to a page of ours from one of its own.
+    follow();
     return () => {
       stop();
       unfollow();
@@ -349,14 +351,16 @@ function Framed({
   escapes,
   fills,
 }: Standing) {
+  const { beside = false } = screen;
   const from = screen.from ?? screen.over;
-  const to = useNameOf(from);
+  const to = useNameOf(beside ? screen.over : from);
   const aside = spot === "side" && !front;
   // Its own page is beside it, so only the record it took the pane from is
   // somewhere to go back to.
-  const goesBack = Boolean(spot === "side" ? !aside && screen.from : from);
+  const goesBack = Boolean(
+    spot === "side" ? !aside && !beside && screen.from : from,
+  );
   const opened = screen.over !== null;
-  const wayBack = from !== null;
   const { size } = screen;
   const frame = useMemo<PaneFrame>(() => {
     const larger = (next: Parameters<typeof resize>[0]) => ({
@@ -384,7 +388,8 @@ function Framed({
             ? () => resize({ size: "middle", alone: true })
             : () => leave(paneKey, "page"),
       resize: sizes(),
-      top: escapes && wayBack,
+      top: escapes,
+      cameBack: wasCameBackTo,
       onNamed: (name) => nameScreen(paneKey, name),
       onOwnPane: (open) =>
         setOwnPane((was) => (open ? paneKey : was === paneKey ? null : was)),
@@ -402,7 +407,6 @@ function Framed({
     fills,
     goesBack,
     opened,
-    wayBack,
     size,
     to,
   ]);

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { metaLineCrowded } from "./header-fit";
+import { besideCrowded, metaLineCrowded } from "./header-fit";
 
 /** A header's meta line laid out: jsdom lays nothing out, so its widths are said. */
 function line({
@@ -45,5 +45,27 @@ describe("a header's meta line", () => {
     expect(
       metaLineCrowded(line({ count: whole, search: size.paneTitleFloor })),
     ).toBe(false);
+  });
+});
+
+describe("a name at the side", () => {
+  const name = (words: number, room: number, heard = false) => {
+    const { container } = render(
+      <header>
+        <div>
+          <h1>A name</h1>
+        </div>
+      </header>,
+    );
+    const heading = container.querySelector("h1")!;
+    Object.defineProperty(heading, "scrollWidth", { value: words });
+    Object.defineProperty(heading, "clientWidth", { value: heard ? 1 : room });
+    return container.querySelector("div")!;
+  };
+
+  it("is crowded as soon as it is cut, unless it is only heard", () => {
+    expect(besideCrowded(name(200, 150))).toBe(true);
+    expect(besideCrowded(name(150, 150))).toBe(false);
+    expect(besideCrowded(name(200, 150, true))).toBe(false);
   });
 });

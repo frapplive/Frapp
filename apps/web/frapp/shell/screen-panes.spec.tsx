@@ -56,9 +56,9 @@ function Page({
   const { finish, takeMiddle, push } = useAddress();
   const open = useOpen();
   const frame = usePaneFrame();
-  const [thread, setThread] = useState<string | null>(
-    threadOpen ? "one" : null,
-  );
+  const [kept, setThread] = useState<string | null>(threadOpen ? "one" : null);
+  // As a conversation leaves its Members behind at the side.
+  const thread = frame?.aside ? null : kept;
   const place = useOwnPane(thread);
   return (
     <>
@@ -150,9 +150,11 @@ const where = (name: string) =>
   screen.queryByText(`${name} body`)
     ? (spotOf(screen.getByText(`${name} body`)) ?? "hidden")
     : "gone";
+/** What goes Back lands a little later. */
+const settled = () => act(() => new Promise((done) => setTimeout(done, 20)));
 const leave = async (name: string, by: RegExp) => {
   await userEvent.click(within(pane(name)).getByRole("button", { name: by }));
-  await act(() => new Promise((done) => setTimeout(done, 20)));
+  await settled();
 };
 
 describe("what opens where", () => {
@@ -231,6 +233,31 @@ describe("what opens where", () => {
     expect(window.location.pathname).toBe("/documents");
   });
 
+  it("goes back to the page at the side from anything opened in the middle beside it", async () => {
+    open("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press("event e1 part");
+    await leave("event e1", /^Expand/);
+    await press("/documents to /events?event=e2");
+    await settled();
+    expect(where("event e2")).toBe("middle");
+    expect(outs("event e2")[0]).toBe("Back to /documents");
+    await goBack();
+    expect(shown()).toMatchObject({ address: "/documents", over: null });
+    await goForward();
+    expect(where("event e2")).toBe("middle");
+  });
+
+  it("goes back to both pages from what took the middle from them", async () => {
+    open("/documents");
+    await press(`/documents to ${EVENT}`);
+    await press(`/documents to ${MINUTES}`);
+    expect(outs("minutes m1")[0]).toBe("Back to /documents");
+    await leave("minutes m1", /^Back to/);
+    expect(where("/documents")).toBe("middle");
+    expect(where("event e1")).toBe("side");
+  });
+
   it("opens the next event in the same pane, with an arrow to the first", async () => {
     open("/documents");
     await press(`/documents to ${EVENT}`);
@@ -282,10 +309,10 @@ describe("the ways out", () => {
     expect(where("/documents")).toBe("middle");
   });
 
-  it("leaves with Escape, but not from a field", async () => {
+  it("leaves with Escape, but not from a field being typed in", async () => {
     open("/documents");
     await press(`/documents to ${EVENT}`);
-    await userEvent.click(screen.getByLabelText("event e1 field"));
+    await userEvent.type(screen.getByLabelText("event e1 field"), "Hi");
     await userEvent.keyboard("{Escape}");
     expect(where("event e1")).toBe("side");
     act(() => (document.activeElement as HTMLElement).blur());
@@ -399,6 +426,15 @@ describe("a pane of the page's own", () => {
         .getByRole("heading", { name: "Thread", hidden: true })
         .closest("section"),
     ).not.toBeVisible();
+  });
+
+  it("closes nothing when the page comes back to the middle with it open", async () => {
+    open("/documents");
+    await press("/documents thread");
+    await press(`/documents to ${MINUTES}`);
+    await leave("/documents", /^Expand/);
+    expect(where("/documents")).toBe("middle");
+    expect(where("minutes m1")).toBe("side");
   });
 
   it("waits under what is at the side when the page comes with it open", async () => {

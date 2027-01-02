@@ -29,10 +29,14 @@ const crowded = vi.hoisted(() => ({ current: false }));
 const overflows = vi.hoisted(() => ({ current: false }));
 /** Whether the meta line has no room for its count and links. */
 const lineCrowded = vi.hoisted(() => ({ current: false }));
+/** What a header at the side still cuts: a count of folds until nothing is. */
+const cuts = vi.hoisted(() => ({ line: false, name: 0 }));
 vi.mock("./header-fit", () => ({
   titleCrowded: () => crowded.current,
   rowOverflows: () => overflows.current,
   metaLineCrowded: () => lineCrowded.current,
+  lineCut: () => cuts.line,
+  besideCrowded: () => cuts.name-- > 0,
 }));
 
 /**
@@ -44,6 +48,8 @@ afterEach(() => {
   width.current = null;
   crowded.current = false;
   lineCrowded.current = false;
+  cuts.line = false;
+  cuts.name = 0;
 });
 
 describe("a pane header's meta line", () => {
@@ -589,6 +595,61 @@ describe("a pane header at a phone's width", () => {
     expect(
       screen.queryByRole("button", { name: "More controls for Task" }),
     ).toBeNull();
+  });
+});
+
+/** Its expand and its X always show, and its name comes before the rest (#9526). */
+describe("a pane header at the side", () => {
+  const conversation = () => (
+    <HoverWords>
+      <Pane width="side">
+        <PaneHeader
+          title="# general"
+          meta="26 members"
+          panes={<IconButton symbol="people" label="Members" />}
+          action={<NewButton thing="poll" />}
+          more={[{ label: "Mute", icon: "mute", onSelect: () => {} }]}
+          onClose={() => {}}
+        />
+      </Pane>
+    </HoverWords>
+  );
+  const named = () =>
+    within(screen.getByRole("banner"))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+  it("draws everything while it fits", () => {
+    render(conversation());
+    expect(screen.getByText("26 members")).toBeInTheDocument();
+    expect(named()).toEqual([
+      "Members",
+      "New poll",
+      "More for # general",
+      "Close # general",
+    ]);
+  });
+
+  it("leaves out the quiet words first", () => {
+    cuts.line = true;
+    render(conversation());
+    expect(screen.queryByText("26 members")).toBeNull();
+    expect(named()).toContain("Members");
+  });
+
+  it("then puts its panes behind the dots, and last keeps only its action's glyph", () => {
+    cuts.name = 1;
+    const { unmount } = render(conversation());
+    expect(named()).toEqual([
+      "New poll",
+      "More controls for # general",
+      "Close # general",
+    ]);
+    expect(document.querySelector("[data-symbol=plus]")).toBeNull();
+    unmount();
+    cuts.name = 2;
+    render(conversation());
+    expect(document.querySelector("[data-symbol=plus]")).not.toBeNull();
   });
 });
 

@@ -50,6 +50,7 @@ const open = (at = "/events", form?: "narrow") =>
         <Pane>
           <PaneHeader title="Record" />
           <button>In the record</button>
+          <Link href={E2}>The next event</Link>
         </Pane>
       ),
   });
@@ -72,6 +73,16 @@ it("opens the row below or above in the same pane, one step of Back from the lis
   expect(shown().address).toBe(TASK);
   await goBack();
   expect(shown()).toMatchObject({ address: "/events", over: null });
+});
+
+it("leaves the list where it is when the record beside it opens another", async () => {
+  open();
+  await press("First");
+  await press("The next event");
+  expect(shown()).toMatchObject({ address: E2, size: "side" });
+  await goBack();
+  expect(shown().address).toBe(E1);
+  expect(scrolled).toEqual(["First"]);
 });
 
 it("stops at either end", async () => {

@@ -51,6 +51,7 @@ export function useListSteps(
   const frame = usePaneFrame();
   const steps = key !== null && frame?.taken === true;
 
+  const stepping = useRef(false);
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -68,6 +69,7 @@ export function useListSteps(
     if (!next) return;
     event.preventDefault();
     // A step takes this one's place, so Back leaves in one press.
+    stepping.current = true;
     showInstead(next.href);
   });
   useEffect(() => {
@@ -82,8 +84,12 @@ export function useListSteps(
     const shown = key ?? was;
     if (shown === null) return;
     const row = drawn(kinds).find(({ record }) => record.key === shown)?.link;
-    if (key !== null) scrollWithin(row ?? null);
-    else if (isNowhere(document.activeElement)) row?.focus();
+    // One opened from the record beside it leaves the list where it is.
+    const follows = was === null || stepping.current;
+    stepping.current = false;
+    if (key !== null) {
+      if (follows) scrollWithin(row ?? null);
+    } else if (isNowhere(document.activeElement)) row?.focus();
   });
   useLayoutEffect(() => {
     onOpen(last.current);

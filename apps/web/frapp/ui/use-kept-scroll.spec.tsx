@@ -6,7 +6,9 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PageAddressContext } from "@repo/ui/web/page-move";
 import { PaneBody } from "./pane";
+import { PaneFrameContext, type PaneFrame } from "./pane-frame";
 
 /**
  * A list is scrolled where it was left (#8644). jsdom lays nothing out, so
@@ -148,5 +150,47 @@ describe("a list that keeps its place", () => {
     first.unmount();
     render(<List rows={50} />);
     expect(box().scrollTop).toBe(0);
+  });
+});
+
+/** An event gone back to is where it was left (#9526). */
+describe("a record's body", () => {
+  function Record({ at, back }: { at: string; back: boolean }) {
+    return (
+      <PageAddressContext
+        value={{
+          pathname: "/events",
+          search: new URLSearchParams(at) as never,
+        }}
+      >
+        <PaneFrameContext value={{ cameBack: () => back } as PaneFrame}>
+          <List rows={50} />
+        </PaneFrameContext>
+      </PageAddressContext>
+    );
+  }
+
+  it("opens at its top, and where it was left once gone back to", () => {
+    const first = render(<Record at="event=e1" back={false} />);
+    scrollTo(300);
+    first.unmount();
+    const next = render(<Record at="event=e2" back={false} />);
+    expect(box().scrollTop).toBe(0);
+    next.unmount();
+    const back = render(<Record at="event=e1" back />);
+    expect(box().scrollTop).toBe(300);
+    back.unmount();
+    render(<Record at="event=e1" back={false} />);
+    expect(box().scrollTop).toBe(0);
+  });
+
+  it("keeps its place as a mark is taken off its address", () => {
+    const first = render(<Record at="event=e3&attend=1" back={false} />);
+    scrollTo(300);
+    first.rerender(<Record at="event=e3" back={false} />);
+    expect(box().scrollTop).toBe(300);
+    first.unmount();
+    render(<Record at="event=e3" back />);
+    expect(box().scrollTop).toBe(300);
   });
 });

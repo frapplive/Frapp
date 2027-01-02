@@ -15,9 +15,12 @@ export function titleCrowded(title: HTMLElement): boolean {
     title.tagName === "H1" || title.tagName === "BUTTON"
       ? title
       : (title.querySelector("h1") ?? title);
-  const cut = text.scrollWidth > text.clientWidth + 1;
-  return cut && title.clientWidth <= size.paneTitleFloor + 1;
+  return isCut(text) && title.clientWidth <= size.paneTitleFloor + 1;
 }
+
+/** Whether words drawn in `node` don't fit it. Words only heard always do. */
+const isCut = (node: HTMLElement): boolean =>
+  node.clientWidth > 1 && node.scrollWidth > node.clientWidth + 1;
 
 /**
  * Whether the header's controls run past its edge, where nobody can reach
@@ -30,13 +33,29 @@ export function rowOverflows(title: HTMLElement): boolean {
 }
 
 /**
+ * The same for a pane at the side, where there is never room to spare: any
+ * of its name cut is enough.
+ */
+export function besideCrowded(title: HTMLElement): boolean {
+  return (
+    rowOverflows(title) ||
+    isCut(title) ||
+    [...title.querySelectorAll<HTMLElement>("h1, h1 *")].some(isCut)
+  );
+}
+
+/** Whether the quiet words beside a name at the side don't fit. */
+export const lineCut = (line: HTMLElement): boolean =>
+  isCut(line) || [...line.querySelectorAll("p")].some(isCut);
+
+/**
  * Whether a header has no room for its meta line's words and links: the
  * count is cut, or the search, which narrows for them first, has less room
  * for its own words than a title's floor.
  */
 export function metaLineCrowded(line: HTMLElement): boolean {
   const count = line.querySelector("p");
-  if (count && count.scrollWidth > count.clientWidth + 1) return true;
+  if (count && isCut(count)) return true;
   const search = line
     .closest("header")
     ?.querySelector<HTMLElement>('[role="searchbox"]');

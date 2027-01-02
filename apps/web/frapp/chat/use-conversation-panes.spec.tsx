@@ -88,6 +88,7 @@ const MIDDLE: PaneFrame = {
   onClose: null,
   resize: null,
   top: false,
+  cameBack: () => false,
   onNamed: nothing,
   onOwnPane: nothing,
   onClearSide: () => {

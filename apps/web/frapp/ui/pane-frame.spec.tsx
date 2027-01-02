@@ -23,6 +23,7 @@ const frame = (over: Partial<PaneFrame> = {}): PaneFrame => ({
   onClose: null,
   resize: null,
   top: false,
+  cameBack: () => false,
   onNamed: vi.fn(),
   onOwnPane: vi.fn(),
   onClearSide: vi.fn(),
@@ -79,6 +80,23 @@ describe("useOwnPane", () => {
     rerender(null);
     expect(at.onClearSide).toHaveBeenCalledTimes(1);
   });
+
+  it("closes nothing when the page comes back to the middle with its own pane open", () => {
+    const aside = frame({ spot: "side" });
+    const middle = frame({ taken: true });
+    let at = aside;
+    const { rerender } = renderHook((name: string | null) => useOwnPane(name), {
+      initialProps: null as string | null,
+      wrapper: ({ children }) => (
+        <PaneFrameContext value={at}>{children}</PaneFrameContext>
+      ),
+    });
+    at = middle;
+    rerender("members");
+    expect(middle.onClearSide).not.toHaveBeenCalled();
+    rerender("thread");
+    expect(middle.onClearSide).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("useEscapeOut", () => {
@@ -111,9 +129,16 @@ describe("useEscapeOut", () => {
     expect(leave).not.toHaveBeenCalled();
   });
 
-  it("does nothing from a field, or while a word is being composed", async () => {
-    draw(<input aria-label="A field" />);
+  it("leaves from a field with nothing typed in it", async () => {
+    draw(<textarea aria-label="A field" />);
     await userEvent.click(screen.getByLabelText("A field"));
+    await escape();
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing from a field being typed in, or while a word is being composed", async () => {
+    draw(<input aria-label="A field" />);
+    await userEvent.type(screen.getByLabelText("A field"), "Hi");
     await escape();
     (document.activeElement as HTMLElement).blur();
     document.body.dispatchEvent(

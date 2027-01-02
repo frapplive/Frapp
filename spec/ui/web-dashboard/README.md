@@ -120,9 +120,9 @@ A press says what the member wants to do, and that decides where it opens ([#952
 
 What an address opens, and where, is one table, [`opens-as.ts`](../../../apps/web/frapp/shell/opens-as.ts). A page never decides it. Only a conversation can go either way, so its press says which: at the side from someone's card, a forward or Send in chat, in the middle from a search or an answer's source.
 
-- **Never more than two pages at once.** What opens from the page at the side takes the place of what was open beside it. A pane of a page's own (a thread, a conversation's details) has the side while it is open.
+- **Never more than two pages at once.** What opens from the page at the side takes the place of what was open beside it. What takes the middle from a page with something at its side goes back to both. A pane of a page's own (a thread, a conversation's details) has the side while it is open.
 - **Expand** on a side pane trades the two. In the middle it takes the window, and the sidebar folds to its symbols. Pressed again, it gives the room back.
-- **The arrow goes back to where the member was, and is named for it.** The browser's Back and Escape do the same. Only a pane at the side has an X, and it closes only that pane. What took another's pane (the next event, a form for what was open) has an arrow back to it.
+- **The arrow goes back to where the member was, and is named for it.** The browser's Back and Escape do the same, wherever a header has an arrow; a field keeps Escape only while something is typed in it. Only a pane at the side has an X, and it closes only that pane. What took another's pane (the next event, a form for what was open) has an arrow back to it.
 - **A page moved to the side shows only its name, expand and X**, so there are never two sets of controls. Its list stays pressable, and a row opens in the middle.
 - **With room for one** (a narrow window, or Frapp Intelligence at the side) what was opened last shows alone, with the arrow. The other page is kept as it was.
 - **A level of a place** (a folder, a class, an album) opens in the place's own pane. From another page it opens over that page.
@@ -146,7 +146,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 ### History rules
 
 - **Push:** a page; a named view; a folder, a record or a form; a conversation or thread on `/chat` and `/messages`, and a search jump there.
-- **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, and every expand or trade.
+- **Replace:** moving through days and months, changing the sort, stepping through a list with a row open beside it, another row of the page at the side, and every expand or trade. Another row takes the place of everything opened from the last one, so Back is the list in one press.
 - **Closing.** An arrow, X or Escape on something opened in this tab goes Back to the entry that shows what was under it, so Forward opens it again and Back never does.
   On something that arrived from a link, a notification or a reload, it replaces the address with what is under it.
 - **A form that made something is replaced by it,** and a form that saved, or a record that was deleted, leaves as its arrow does.
@@ -168,7 +168,7 @@ Going back to a page finds it as it was left: its view, month, filters, search, 
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
 - **Kept in memory, for this tab.** A reload keeps only the address and what was under it. Signing out, another account or another chapter drops all of it.
 
-A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen`; where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).
+A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen` (a record's `PaneBody` needs none: it opens at its top, and where it was left once gone back to); where each place was left is [`kept-places.ts`](../../../apps/web/frapp/shell/kept-places.ts).
 
 ### The table
 
@@ -189,7 +189,7 @@ It can't see a parameter a page reads without listing it there, so each family's
 | `/preferences?section=` | Old address: opens the Settings window, and a sign-in's return on the page that finishes it (`WEB_FLIP_MAP`) | Preferences |
 | `/settings?tab=&page=&channel=&tool=&tier=&role=&group=&groups=&from=&class=&field=&member=&focus=` | The window's list. Its pages are `/settings/<page>` and `/settings/chapter/<page>`, and what one of them opens inside it is a step, `view=` and `item=`, pushed: a role, a channel's settings (`/settings/chapter/chat?view=channel&item=<id>`), a pledge class. The parameters named here are old links', each sent on to its page. | `/channel-settings` (`channelId`, `focus`) for a channel (#6553), `/role` (`roleId`), `/role-tier` (`tierId`); bare: Chapter settings. Any other page stays in the browser |
 | `/ask` | Old address: goes to Messages on the web and opens Frapp Intelligence on the phone. A thread has no address (above) | Frapp Intelligence |
-| `/suggestions?view=&suggestion=&edit=&panel=` | The suggestions board (#8869): `view=` is `new`, `yours` or, for Frapp's team, `unanswered`, replaced as it changes; the bare address is the view the board opens on. At the side: `suggestion=<id>`, its `edit=1`, and `panel=new`, New suggestion, where a suggestion like it opens in the same pane with an arrow back to what was typed. One that was merged is replaced with the one it went into. | Suggestions, and one suggestion's own screen |
+| `/suggestions?view=&suggestion=&edit=&panel=` | The suggestions board (#8869), over the page it was opened from, as no row of the sidebar is its own: `view=` is `new`, `yours` or, for Frapp's team, `unanswered`, replaced as it changes; the bare address is the view the board opens on. At the side: `suggestion=<id>`, its `edit=1`, and `panel=new`, New suggestion, where a suggestion like it opens in the same pane with an arrow back to what was typed. One that was merged is replaced with the one it went into. | Suggestions, and one suggestion's own screen |
 | `/whats-new` | Path only. Alone in the middle, with an arrow back | What's new |
 | `/setup` | Path only. First steps, a place while there are some left | Setup |
 | `/meetings/<id>?part=`, `/meetings/<id>/notes`, `/meetings/<id>/transcript` | A meeting's minutes, in the middle; from a link, alone with an arrow to Resources' Minutes. `part=` is a part of them, pushed in the same pane. `/transcript` is the transcript on its own, so the minutes can stand beside it. `/notes` is the meeting's page, whose start card holds the notes. Minutes still a draft go on to their editor, `/events?minutes=<id>`. | Web only |

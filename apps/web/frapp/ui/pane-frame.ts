@@ -35,8 +35,10 @@ export type PaneFrame = {
   /** Only a pane at the side closes. */
   onClose: (() => void) | null;
   resize: { to: "larger" | "smaller"; onResize: () => void } | null;
-  /** It was opened last, over a page, so Escape leaves it. */
+  /** It was opened last, so Escape does what its header's arrow or X does. */
   top: boolean;
+  /** Whether it was come back to, and so is scrolled where it was left. */
+  cameBack: () => boolean;
   /** Tells the shell what the page is called, for the arrow of what opens over it. */
   onNamed: (name: string) => void;
   /** The page has a pane of its own beside it, which takes the side. */
@@ -79,8 +81,10 @@ export function useOwnPane(open: string | null): OwnPanePlace {
     return () => onOwnPane?.(false);
   }, [takesSide, onOwnPane]);
   // Opened after what is at the side, it takes that one's place. What the page
-  // came with was open before, and waits under it.
-  const was = useRef(open);
+  // came with was open before, and waits under it: as it was drawn, or as it
+  // came back to the middle.
+  const spot = frame?.spot;
+  const was = useRef({ open, spot });
   // Clearing goes Back, which lands after this: once is enough.
   const clearing = useRef(false);
   const onOpened = useEffectEvent(() => {
@@ -92,9 +96,10 @@ export function useOwnPane(open: string | null): OwnPanePlace {
     if (place !== "hidden") clearing.current = false;
   }, [place]);
   useEffect(() => {
-    if (open !== null && open !== was.current) onOpened();
-    was.current = open;
-  }, [open]);
+    const stayed = was.current.spot === spot;
+    if (stayed && open !== null && open !== was.current.open) onOpened();
+    was.current = { open, spot };
+  }, [open, spot]);
   return place;
 }
 
@@ -110,10 +115,20 @@ export function somethingOver(): boolean {
   );
 }
 
+/** Whether a field has the key: there is something typed in it. */
+function isTypedIn(target: EventTarget | null): boolean {
+  if (!isTextEntry(target)) return false;
+  return target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement
+    ? target.value !== ""
+    : (target as HTMLElement).textContent !== "";
+}
+
 /**
- * Escape does what the pane's leftmost way out does, from anywhere but a
- * field, once nothing open over the page has used the key. `null` for a pane
- * Escape leaves alone.
+ * Escape does what the pane's leftmost way out does, once nothing open over
+ * the page has used the key. A field keeps it while something is typed there:
+ * a page that opens with the cursor in an empty one is still left at once.
+ * `null` for a pane Escape leaves alone.
  */
 export function useEscapeOut(leave: (() => void) | null): void {
   const onEscape = useEffectEvent(() => leave?.());
@@ -123,7 +138,7 @@ export function useEscapeOut(leave: (() => void) | null): void {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (event.isComposing) return;
-      if (isTextEntry(event.target) || somethingOver()) return;
+      if (isTypedIn(event.target) || somethingOver()) return;
       event.preventDefault();
       onEscape();
     };

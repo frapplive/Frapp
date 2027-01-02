@@ -33,6 +33,11 @@ export type Screen = {
    * record it took the pane from, or Settings, from a place too.
    */
   from?: Screen;
+  /**
+   * `from` is the page it is over with something at its side, which are both
+   * there again on the way back. The arrow is named for the page.
+   */
+  beside?: boolean;
   /** What it was called when something opened over it, for that one's arrow. */
   title?: string;
 };
@@ -187,18 +192,21 @@ const sizeFor = (
     : { size: where, alone: undefined };
 };
 
-/** Where a move comes from and how it joins the browser's history. */
+/** What a press shows, and how it joins the browser's history. */
 export type Move = {
   to: Screen;
-  /** A press that opens adds a step to Back; one that swaps doesn't. */
-  mode: "push" | "replace";
+  /**
+   * It takes the place of everything opened over this, so Back goes here.
+   * Left out, it is one more step.
+   */
+  insteadOver?: Screen;
 };
 
 /** A place, whole: a sidebar row, and any link to a place. */
 export function toPlace(now: Screen, address: string): Move | null {
   return now.over === null && now.address === address
     ? null
-    : { to: placeAt(address), mode: "push" };
+    : { to: placeAt(address) };
 }
 
 /**
@@ -209,7 +217,8 @@ export function toPlace(now: Screen, address: string): Move | null {
  *
  * The pane the press was in stays on screen. Another record of the page at
  * the side, or of the page a record is beside, takes the place of the one
- * open, so Back still goes to that page.
+ * open, so Back still goes to that page. One that takes the middle from that
+ * page is a step on: Back shows the two again.
  */
 export function opened(
   now: Screen,
@@ -228,17 +237,14 @@ export function opened(
   const moved = (screen: Screen): Move | null =>
     screen.address === address
       ? null
-      : {
-          to: withAddressIn(now, paneKeyOf(screen), address),
-          mode: "push",
-        };
+      : { to: withAddressIn(now, paneKeyOf(screen), address) };
 
   if (pressedIn && same(pressedIn)) return moved(pressedIn);
   /** Pressed in Settings, which closes, and the arrow goes back to it. */
   const fromWindow = now !== shown && pressedIn === now;
   if (!record || (record.at === null && !at)) {
     return fromWindow
-      ? { to: trimmed({ ...placeAt(address), from: now }), mode: "push" }
+      ? { to: trimmed({ ...placeAt(address), from: now }) }
       : toPlace(now, address);
   }
 
@@ -246,43 +252,53 @@ export function opened(
   const seen = panesOf(now, single);
   const there = [now, shown, shown.over].find((each) => each && same(each));
   if (there && fromWindow) {
-    return { to: trimmed({ ...there, address, from: now }), mode: "push" };
+    return { to: trimmed({ ...there, address, from: now }) };
   }
   if (there) {
     const hidden = seen.some(
       (pane) => pane.screen === there && pane.spot === "hidden",
     );
-    return hidden ? { to: { ...there, address }, mode: "push" } : moved(there);
+    return hidden ? { to: { ...there, address } } : moved(there);
   }
 
+  const sized = sizeFor(record, at);
   const over = (to: Screen, rest: Partial<Screen> = {}): Screen =>
-    trimmed({ address, ...sizeFor(record, at), over: to, ...rest });
-  if (record.at === "window") return { to: over(now), mode: "push" };
+    trimmed({ address, ...sized, over: to, ...rest });
+  if (record.at === "window") return { to: over(now) };
   // From Settings: over the page under it.
-  if (fromWindow) return { to: over(shown, { from: now }), mode: "push" };
+  if (fromWindow) return { to: over(shown, { from: now }) };
   if (pressedIn && pressedIn === shown.over) {
-    // The page at the side stays there, and this opens in the middle too.
-    const kept =
-      shown.size === "side" ? {} : { size: shown.size, alone: shown.alone };
-    return { to: over(pressedIn, kept), mode: "replace" };
+    if (shown.size !== "side") {
+      // The page at the side stays there, and this opens in the middle too.
+      const { size, alone, from, beside } = shown;
+      return beside
+        ? {
+            to: over(pressedIn, { size, alone, from, beside }),
+            insteadOver: from,
+          }
+        : { to: over(pressedIn, { size, alone }), insteadOver: pressedIn };
+    }
+    return sized.size === "side"
+      ? { to: over(pressedIn), insteadOver: pressedIn }
+      : { to: over(pressedIn, { from: shown, beside: true }) };
   }
   if (pressedIn === shown) {
     const opener = shown.over ? recordAt(shown.address) : null;
     return opener && !at && opensInPlaceOf(opener.kind, record.kind)
-      ? { to: trimmed({ ...shown, address, from: shown }), mode: "push" }
-      : { to: over(shown), mode: "push" };
+      ? { to: trimmed({ ...shown, address, from: shown, beside: undefined }) }
+      : { to: over(shown) };
   }
   // From the sidebar: the page in the middle stays.
   return {
     to: over(shown.over && shown.size === "side" ? shown.over : shown),
-    mode: "push",
   };
 }
 
 /**
  * What `address` in place of the page in the pane `key` shows: an event just
  * made for its form, minutes that turned out to be a draft, the next meeting
- * of a series. What was under it stays under it.
+ * of a series. What was under it stays under it, and is what shows when it
+ * turns out to be that page itself.
  */
 export function stepped(
   now: Screen,
@@ -296,6 +312,10 @@ export function stepped(
     return withAddressIn(now, paneKeyOf(moving), address);
   }
   if (!record) return placeAt(address);
+  const under = [now.from, now.over].find(
+    (each) => each && keyAt(each, address) === paneKeyOf(each),
+  );
+  if (under) return { ...under, address };
   // The next of the same sort: a new message that is a conversation once sent.
   const next = recordAt(now.address)?.kind === record.kind;
   if (record.at === null && !at && !(now.over && next)) return placeAt(address);

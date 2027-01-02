@@ -12,7 +12,7 @@ import { MainActionPlace } from "@repo/hooks/main-action";
 import { cn } from "./cn";
 import { PaneFrameContext, usePaneFrame } from "./pane-frame";
 import { useFocusBack } from "./use-focus-back";
-import { useKeptScroll } from "./use-kept-scroll";
+import { useKeptScroll, useScrollOnReturn } from "./use-kept-scroll";
 
 const PANE_WIDTH_CLASSES = {
   fill: "fr:flex-1",
@@ -138,7 +138,8 @@ export function Pane({
  *
  * `keep` names the list it holds (`calendar:month`, a folder), so going back
  * to it finds it scrolled where it was (`useKeptScroll`). A place's list
- * always has one; a form or a record leaves it out. `fresh` opens it at its
+ * always has one; a form or a record leaves it out, and is where it was left
+ * only when it is gone back to (`useScrollOnReturn`). `fresh` opens it at its
  * top instead, for a link to what is there.
  */
 export function PaneBody({
@@ -162,6 +163,7 @@ export function PaneBody({
   const box = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
   useKeptScroll(box, keep, "down", fresh);
+  useScrollOnReturn(box, keep === undefined);
   return (
     <div
       ref={box}

@@ -36,6 +36,14 @@ const seen = (screen: Screen, single = false) => {
 };
 
 describe("a link from outside", () => {
+  it("opens the suggestions board over chat, which has no row of its own", () => {
+    expect(seen(landsAs("/suggestions"))).toBe("/suggestions | -");
+    expect(rootOf(landsAs("/suggestions")).address).toBe("/chat");
+    expect(seen(landsAs("/suggestions?suggestion=s1"))).toBe(
+      "/suggestions | /suggestions?suggestion=s1",
+    );
+  });
+
   it("opens an event beside its Calendar, and minutes by themselves", () => {
     expect(seen(landsAs(EVENT))).toBe(`/events | ${EVENT}`);
     expect(seen(landsAs(MINUTES))).toBe(`${MINUTES} | -`);
@@ -88,7 +96,27 @@ describe("a press", () => {
     const now = after(MINUTES);
     const next = opened(now, paneKeyOf(chat), "/meetings/m2")!;
     expect(seen(next.to)).toBe(`/meetings/m2 | ${chat.address}`);
-    expect(next.mode).toBe("replace");
+    expect(next.insteadOver).toBe(chat);
+  });
+
+  it("that takes the middle from a page with something at its side keeps both for the way back", () => {
+    const now = after(EVENT);
+    for (const [address, where] of [
+      [MINUTES, `${MINUTES} | ${chat.address}`],
+      // A vote opens by itself.
+      ["/rush?vote=v1", "/rush?vote=v1 | -"],
+    ] as const) {
+      const next = opened(now, paneKeyOf(chat), address)!;
+      expect(seen(next.to)).toBe(where);
+      expect(next.insteadOver).toBeUndefined();
+      expect(next.to.from).toEqual(now);
+      // The next one in the list takes its place, and leads back to the same.
+      const other = opened(next.to, paneKeyOf(chat), "/meetings/m2");
+      if (address === MINUTES) {
+        expect(other!.insteadOver).toEqual(now);
+        expect(other!.to.from).toEqual(now);
+      }
+    }
   });
 
   it("in Settings closes its window, and the arrow goes back to it", () => {
@@ -153,6 +181,13 @@ describe("one in place of another", () => {
     expect(seen(stepped(form, paneKeyOf(form), EVENT))).toBe(
       `${chat.address} | ${EVENT}`,
     );
+  });
+
+  it("shows a page once when what was opened over it turns out to be it", () => {
+    const draft = after("/events?minutes=m1");
+    const again = opened(draft, null, MINUTES)!.to;
+    expect(seen(again)).toBe(`${MINUTES} | ${draft.address}`);
+    expect(stepped(again, paneKeyOf(again), draft.address)).toEqual(draft);
   });
 
   it("keeps the next of the same sort the size the last was made", () => {

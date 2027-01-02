@@ -144,7 +144,7 @@ const channelReports = record(() =>
 const whatsNew = record(() =>
   import("./whats-new-page").then((page) => page.WhatsNewPage),
 );
-const suggestions = view(() =>
+const suggestions = record(() =>
   import("../suggestions/suggestions-page").then(
     (page) => page.SuggestionsPage,
   ),
@@ -200,7 +200,6 @@ const PAGES: Readonly<Record<string, Drawn>> = {
   "/members": drawnBy(directory),
   "/rush": drawnBy(recruitment),
   "/photos": drawnBy(photos),
-  "/suggestions": drawnBy(suggestions),
   "/setup": drawnBy(setup),
   "/chapters": drawnBy(chapters),
   "/council-events": drawnBy(councilCalendar),
@@ -247,6 +246,7 @@ const RECORDS: Readonly<
   "council-event": drawnBy(councilEventRecord),
   "edit-council-event": drawnBy(councilEventRecord),
   "new-council-event": drawnBy(councilEventRecord),
+  suggestions: drawnBy(suggestions),
   suggestion: drawnBy(suggestionRecord),
   "edit-suggestion": drawnBy(suggestionRecord),
   "new-suggestion": drawnBy(suggestionRecord),

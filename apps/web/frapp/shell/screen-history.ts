@@ -152,8 +152,8 @@ export function followHistory(): () => void {
   const onPop = () => {
     const then = arriving;
     arriving = null;
-    then?.();
     cameBack = true;
+    then?.();
     changed();
   };
   window.addEventListener("popstate", onPop);
@@ -227,8 +227,27 @@ function closeTo(to: Screen): void {
     changed();
     return;
   }
-  arriving = () => push(to);
+  arriving = () => {
+    push(to);
+    cameBack = true;
+  };
   window.history.go(was - entries.length);
+}
+
+/**
+ * Opens `to` in the place of everything opened over `base`: Back to the entry
+ * that shows `base`, and on from there. From a link there is no such entry,
+ * and it takes this one's place.
+ */
+function openInstead(base: Screen, to: Screen): void {
+  const entries = under();
+  const at = lastUnder(entries, (entry) => sameEntry(entry, entryOf(base)));
+  if (at === -1 || at === entries.length - 1) {
+    replace(to);
+    return;
+  }
+  arriving = () => push(to);
+  window.history.go(at - entries.length);
 }
 
 /** Whether the window has room for one pane only, as the shell measures it. */
@@ -285,8 +304,8 @@ export function moveTo(
   } else {
     const move = opened(now, key, address, { at, single });
     if (!move) return;
-    if (move.mode === "push") push(move.to);
-    else replace(move.to);
+    if (move.insteadOver) openInstead(move.insteadOver, move.to);
+    else push(move.to);
   }
   changed();
 }
