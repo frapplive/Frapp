@@ -75,7 +75,10 @@ export function SectionHeader({
   const words = ui("title", { size: size === "label" ? size : undefined });
   const drawn = emojiText(title, size);
   return (
-    <View {...frame} style={[frame.style, { paddingHorizontal: inset }]}>
+    <View
+      {...frame}
+      style={[frame.style, styles.frame, { paddingHorizontal: inset }]}
+    >
       <View {...ui("head")}>
         {lead}
         {onFoldedChange ? (
@@ -143,5 +146,8 @@ export function SectionHeader({
 }
 
 const styles = StyleSheet.create({
+  // React Native packs the lines of a box that wraps at its top, where CSS
+  // stretches the only one: the words stay centered in the heading's height.
+  frame: { alignContent: "center" },
   action: { marginLeft: "auto", maxWidth: "100%" },
 });

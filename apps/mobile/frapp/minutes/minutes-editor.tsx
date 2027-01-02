@@ -213,7 +213,11 @@ function EditorBody({
       }}
     >
       <View style={styles.body}>
-        {editor.restored ? <DraftRestored onDiscard={editor.revert} /> : null}
+        {editor.restored ? (
+          <AtInset>
+            <DraftRestored onDiscard={editor.revert} />
+          </AtInset>
+        ) : null}
         <MinutesTicket meeting={meeting}>
           {meeting.event_id ? (
             <MinutesProperties

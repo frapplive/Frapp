@@ -96,6 +96,17 @@ it("keeps its words in one piece, which an action goes under", () => {
   expect(words(action!)).toEqual(["Give to recruiters"]);
 });
 
+it("keeps its one line in the middle of its height on the phone", () => {
+  // The heading is taller than its words, and a box that wraps would stand
+  // them at its top there.
+  const phone = draw(PhoneHeader, { title: "Excuses", count: "1 to decide" });
+  expect(styleOnPhone(sectionHeaderLook, phone, "frame")).toMatchObject({
+    minHeight: size.controlSmall,
+    alignItems: "center",
+    alignContent: "center",
+  });
+});
+
 it("holds an action to its own width, so a long picker there shortens", () => {
   const props = { title: "Books", count: 2 };
   const web = draw(WebHeader, { ...props, action: <WebLink label="Add" /> });

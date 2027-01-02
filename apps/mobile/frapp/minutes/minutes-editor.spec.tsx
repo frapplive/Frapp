@@ -255,6 +255,8 @@ import {
   type MeetingContent,
 } from "@repo/validation";
 import { color } from "@repo/theme/phone";
+import { AtInset } from "@repo/ui/phone/edge";
+import { DraftRestored } from "@repo/ui/phone/unsaved-guard";
 import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
 import { resourceAccessPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -595,6 +597,12 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.draftRestored);
+    // At the screen's inset, as the cards under it: the page adds none.
+    expect(
+      tree!.root
+        .findAllByType(AtInset)
+        .flatMap((inset) => inset.findAllByType(DraftRestored)),
+    ).toHaveLength(1);
     await press(UNSAVED_CHANGES_WORDS.discard);
     expect(read.revert).toHaveBeenCalled();
   });
